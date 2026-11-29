@@ -113,7 +113,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - uses: zeabur-oss/website/.github/actions/docs-check@2e35930439db8ffcf686c95abef945087697a9ec # main
+      - uses: zeabur-oss/website/.github/actions/docs-check@9f21d79471b469e51dd15a6fefb1ee02469d85b7 # main
 
   ok:
     name: check / ok
@@ -140,7 +140,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
