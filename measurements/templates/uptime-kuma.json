@@ -14,23 +14,23 @@
         {
           "workload": "uptime-kuma",
           "kind": "StatefulSet",
-          "memory": "118Mi",
+          "memory": "120Mi",
           "cpu": "3m"
         }
       ],
       "versions": [
         {
           "image": "louislam/uptime-kuma",
-          "version": "2.5.11-rootless",
-          "digest": "sha256:d213a1d2b6a7d7c00afbcb936b53f585afea3e1620432b3a161b68bfffa13dac"
+          "version": "2.5.12-rootless",
+          "digest": "sha256:e37da4d06fc3ac2c9f2a8a73304cca5d8efd2c539dad16e17b211646a15556c0"
         }
       ],
-      "sourceDigest": "h1:kh8cNKvw/WixvJ/as7Ie6+/V4KrVx2w5OCf+iWVdCOA=",
+      "sourceDigest": "h1:e0YCMZKpbTRHTHyafdPaou+O12zGMss06DYl7gA4lMo=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-23"
+      "measuredAt": "2026-11-29"
     }
   ]
 }
