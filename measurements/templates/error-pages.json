@@ -27,9 +27,9 @@
       ],
       "sourceDigest": "h1:qFB6yiDZxs5RIWp/qySA9o4r9eNte66LORUMawqs7Xo=",
       "dependencies": {
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-21"
+      "measuredAt": "2026-11-29"
     }
   ]
 }

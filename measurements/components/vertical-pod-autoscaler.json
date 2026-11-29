@@ -15,21 +15,21 @@
         {
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "10Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "vpa",
-          "version": "0.16.0"
+          "version": "0.17.0"
         }
       ],
-      "sourceDigest": "h1:hVCWKWUMtsiaLUqOIcBAoU65yFhsoHuUatEsXx5MDNk=",
+      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY=",
       "dependencies": {
         "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "k3s",
@@ -52,14 +52,14 @@
       "versions": [
         {
           "release": "vpa",
-          "version": "0.16.0"
+          "version": "0.17.0"
         }
       ],
-      "sourceDigest": "h1:hVCWKWUMtsiaLUqOIcBAoU65yFhsoHuUatEsXx5MDNk=",
+      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY=",
       "dependencies": {
         "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -74,21 +74,21 @@
         {
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "0"
+          "memory": "9Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "vpa",
-          "version": "0.16.0"
+          "version": "0.17.0"
         }
       ],
-      "sourceDigest": "h1:hVCWKWUMtsiaLUqOIcBAoU65yFhsoHuUatEsXx5MDNk=",
+      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY=",
       "dependencies": {
         "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -110,14 +110,14 @@
       "versions": [
         {
           "release": "vpa",
-          "version": "0.16.0"
+          "version": "0.17.0"
         }
       ],
-      "sourceDigest": "h1:hVCWKWUMtsiaLUqOIcBAoU65yFhsoHuUatEsXx5MDNk=",
+      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY=",
       "dependencies": {
         "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -132,21 +132,21 @@
         {
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
-          "memory": "9Mi",
+          "memory": "10Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "vpa",
-          "version": "0.16.0"
+          "version": "0.17.0"
         }
       ],
-      "sourceDigest": "h1:hVCWKWUMtsiaLUqOIcBAoU65yFhsoHuUatEsXx5MDNk=",
+      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY=",
       "dependencies": {
         "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -168,14 +168,14 @@
       "versions": [
         {
           "release": "vpa",
-          "version": "0.16.0"
+          "version": "0.17.0"
         }
       ],
-      "sourceDigest": "h1:hVCWKWUMtsiaLUqOIcBAoU65yFhsoHuUatEsXx5MDNk=",
+      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY=",
       "dependencies": {
         "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kubesolo",
@@ -191,24 +191,24 @@
         {
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
-          "memory": "9Mi",
+          "memory": "10Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "vpa",
-          "version": "0.16.0"
+          "version": "0.17.0"
         }
       ],
-      "sourceDigest": "h1:hVCWKWUMtsiaLUqOIcBAoU65yFhsoHuUatEsXx5MDNk=",
+      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY=",
       "dependencies": {
         "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
       },
       "addOns": {
         "helm-controller": "v0.17.9"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kubesolo",
@@ -231,17 +231,17 @@
       "versions": [
         {
           "release": "vpa",
-          "version": "0.16.0"
+          "version": "0.17.0"
         }
       ],
-      "sourceDigest": "h1:hVCWKWUMtsiaLUqOIcBAoU65yFhsoHuUatEsXx5MDNk=",
+      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY=",
       "dependencies": {
         "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
       },
       "addOns": {
         "helm-controller": "v0.17.9"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "rke2",
@@ -258,23 +258,23 @@
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
           "memory": "12Mi",
-          "cpu": "0"
+          "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "vpa",
-          "version": "0.16.0"
+          "version": "0.17.0"
         }
       ],
-      "sourceDigest": "h1:hVCWKWUMtsiaLUqOIcBAoU65yFhsoHuUatEsXx5MDNk=",
+      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY=",
       "dependencies": {
         "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "rke2",
@@ -290,24 +290,24 @@
         {
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "10Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "vpa",
-          "version": "0.16.0"
+          "version": "0.17.0"
         }
       ],
-      "sourceDigest": "h1:hVCWKWUMtsiaLUqOIcBAoU65yFhsoHuUatEsXx5MDNk=",
+      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY=",
       "dependencies": {
         "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     }
   ]
 }
