@@ -26,8 +26,8 @@ releases:
     namespace: keda
     repo: https://kedacore.github.io/charts
     chart: keda
-    version: 2.21.0
-    chartDigest: sha256:a7da56bf41a33dad9d2fc82a6fdecee552fff947d80bf1e1dbcf4db0f9e26dee
+    version: 2.21.1
+    chartDigest: sha256:76b45621e48e18c9872cdc0c46295e4cbac1236fd379d06bca38ef91d8fb883e
     values: |
       # Pinned by digest; a tag alone can move. An empty registry lets
       # repository hold the full name, which Renovate looks up.
