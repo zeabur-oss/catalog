@@ -33,7 +33,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       initContainers:
         - name: configure
-          image: eceasy/cli-proxy-api:v8.1.0@sha256:098ee6aaadf399f1812f3bba959c593182e3a44f5f1d28a8ec44b8c827ebd942
+          image: eceasy/cli-proxy-api:v8.1.1@sha256:e2f9c436ff992ef5830227ccc9fb67d40246bb1420708fbcd18e1de675e88c98
           command: [/bin/sh, -ec]
           args:
             - |
@@ -72,7 +72,7 @@ spec:
             - {name: runtime, mountPath: /runtime}
       containers:
         - name: cliproxyapi
-          image: eceasy/cli-proxy-api:v8.1.0@sha256:098ee6aaadf399f1812f3bba959c593182e3a44f5f1d28a8ec44b8c827ebd942
+          image: eceasy/cli-proxy-api:v8.1.1@sha256:e2f9c436ff992ef5830227ccc9fb67d40246bb1420708fbcd18e1de675e88c98
           command: [/CLIProxyAPI/CLIProxyAPI]
           args: [--config, /runtime/config.yaml, --local-model]
           env:
