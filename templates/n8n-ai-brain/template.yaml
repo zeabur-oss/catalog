@@ -6,7 +6,7 @@ kind: Template
 metadata:
   name: n8n (AI Brain)
   # renovate: depName=n8nio/n8n
-  version: "3.2.2"
+  version: "3.3.0"
   summary: Like n8n PostgreSQL, with half the CPU and memory reserved for n8n and no extra AI parts.
   locales:
     zh-TW:
