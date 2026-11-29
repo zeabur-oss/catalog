@@ -6,7 +6,7 @@ kind: Template
 metadata:
   name: n8n PostgreSQL
   # renovate: depName=docker.io/n8nio/n8n
-  version: "3.2.2"
+  version: "3.3.0"
   summary: Workflow automation with its own PostgreSQL database, the usual choice for a team.
   locales:
     zh-TW:
