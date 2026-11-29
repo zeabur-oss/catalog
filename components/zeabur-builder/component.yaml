@@ -205,8 +205,8 @@ releases:
     namespace: zot
     repo: https://zotregistry.dev/helm-charts
     chart: zot
-    version: 0.1.134
-    chartDigest: sha256:5b4f617b2fe4ce3d21b8071f7992501d9ec8310f5e83fad20afe137760f84bb0
+    version: 0.1.135
+    chartDigest: sha256:75b20fa291d4e9a99057324e1ed3e244771aa56e8bd6b65620728761d2498493
     values: |
       # Pinned by digest; a tag alone can move.
       image:
@@ -295,7 +295,7 @@ releases:
                 tolerations: [{operator: Exists}]
                 containers:
                   - name: registry-host
-                    image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+                    image: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
                     env:
                       - name: ADDRESS
                         value: '{{ .Values.service.clusterIP }}'
