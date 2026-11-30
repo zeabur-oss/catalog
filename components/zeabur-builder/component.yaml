@@ -50,9 +50,8 @@ inputs:
   # The `agent` ClusterBuilder: a model writes the Dockerfile for a repository
   # that has none (Builder's docs/builds/ai-builder.mdx). Off by default: each
   # Dockerfile it writes costs tokens, and the model reads the repository. The
-  # inputs map onto the chart's agent values one to one. agentEnabled and
-  # agentAuth have no testValue: config/e2e.yaml turns the agent on with a
-  # token exchange, because the published v1 API has no map input values.
+  # inputs map onto the chart's agent values one to one. The e2e turns the
+  # agent on with an API key that no Secret holds.
   - name: agentEnabled
     description: >
       Off by default. Set true to install the `agent` builder, which asks a
@@ -62,6 +61,7 @@ inputs:
     release: builder
     path: agent.enabled
     default: false
+    testValue: true
   - name: agentProvider
     description: >
       The model provider by its name in Rig, such as anthropic, openai,
@@ -93,6 +93,7 @@ inputs:
       ServiceAccount.
     release: builder
     path: agent.auth
+    testValue: {type: apiKey, apiKey: {name: model, key: catalog-e2e}}
 
 provides:
   capability: builds
@@ -543,10 +544,9 @@ smoke:
     wait:
       - {resource: deployment/zeabur-builder, namespace: builder-system}
       - {resource: crd/builds.builder.zeabur.com, condition: condition=Established}
-  # With the agent on in config/e2e.yaml, the agent inputs reach the
-  # ClusterBuilder, and a run reads its auth: with no ServiceAccount
-  # builder-agent in the namespace, the run waits with ModelKeyMissing before
-  # it creates a Job or calls the model. An archive source with a made-up
+  # The agent inputs' test values reach the ClusterBuilder, and a run reads its
+  # auth: with no Secret model in the namespace, the run waits with
+  # ModelKeyMissing before it creates a Job or calls the model. An archive source with a made-up
   # digest needs no Git server; nothing pulls it.
   - name: agent
     manifest: |
@@ -561,7 +561,9 @@ smoke:
     wait:
       - {resource: clusterbuilder/agent, condition: "jsonpath={.spec.agent.model.provider}=openai"}
       - {resource: clusterbuilder/agent, condition: "jsonpath={.spec.agent.model.baseUrl}=https://model.invalid/v1"}
-      - {resource: clusterbuilder/agent, condition: "jsonpath={.spec.agent.model.auth.tokenExchange.serviceAccountName}=builder-agent"}
+      - {resource: clusterbuilder/agent, condition: "jsonpath={.spec.agent.model.auth.type}=apiKey"}
+      - {resource: clusterbuilder/agent, condition: "jsonpath={.spec.agent.model.auth.apiKey.name}=model"}
+      - {resource: clusterbuilder/agent, condition: "jsonpath={.spec.agent.model.auth.apiKey.key}=catalog-e2e"}
       - resource: buildrun
         selector: {builder.zeabur.com/build: smoke}
         namespace: catalog-smoke
