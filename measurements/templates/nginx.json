@@ -25,12 +25,12 @@
           "digest": "sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e"
         }
       ],
-      "sourceDigest": "h1:+U3VdJZt7jGXY8GpvbZxIwLfY6TfpVxsZ4fO2GcAu4A=",
+      "sourceDigest": "h1:zgVcoGKgCJPZVU5KhDKgoZA2xv7pyw1M8s40NkxDLic=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-11-30"
     }
   ]
 }
