@@ -2,6 +2,46 @@
 
 All notable changes to this catalog are documented in this file; each section comes from the change files in `.changeset/` (CONTRIBUTING.md, "Releases").
 
+## 0.6.5 (2026-11-30)
+
+### Features
+
+#### `zeabur-catalog` runs the dry run and the crosscheck in Rust
+
+`zeabur-catalog dry-run` sends every render to a local kube-apiserver with `--dry-run=server` and checks profile switches and upgrades from the base. `zeabur-catalog crosscheck` writes `crosscheck.json`. `scripts/ci/check.sh` runs `zeabur-catalog check`, `render` and `dry-run`. The command line is parsed with clap, so `--help` lists every command.
+
+#### Zeabur Builder's AI builder can be turned on with component inputs
+
+Zeabur Builder is now v0.3.1. The inputs `agentEnabled`, `agentProvider`, `agentModel`, `agentBaseUrl` and `agentAuth` set the chart's `agent` values, so the component can install the `agent` ClusterBuilder, which has a model write a Dockerfile for a repository without one. It stays off by default. `agentAuth` takes an API key Secret, Anthropic or OpenAI service account federation, or `tokenExchange` with another OAuth 2.0 token endpoint.
+
+An input value can now be a map, which goes to its `path` as one object, so an installer can pass `agentAuth`. No component file has a map value yet.
+
+#### Parts of the catalog that nothing reads are removed
+
+- `types/v1/catalog.ts` and the TypeScript half of `zeabur-catalog schema` are removed. The JSON Schemas under `schema/` stay.
+- The `utoipa` feature of `zeabur-catalog-format` is removed.
+- `zeabur-catalog licenses-update` is removed. `config/licenses.yaml` says how to refresh it.
+- The Go `catalog` commands `template`, `template lint`, `crosscheck` and `e2e -tier check` are removed. Deploy a template with `zeaburctl templates export`.
+- The `.#catalog` Go package and its vendor-hash workflow are removed. The release reads its version from `.#zeabur-catalog`.
+
+### Fixes
+
+#### `zeabur-catalog-engine` has the install's object types and progress
+
+The engine crate now holds the labels, annotations and field manager an install writes, the K3s/RKE2 `HelmChart` and `HelmChartConfig` types, and the progress of a chart, an object or a health check, moved from Zeabur with their tests.
+
+#### `zeabur-catalog-engine` has kstatus readiness and the Pod Security levels
+
+The engine crate now holds the kstatus readiness rules, the Pod Security level with its namespace labels, and the check for Kubernetes' own namespaces, moved from Zeabur with their tests.
+
+#### `zeabur-catalog render` checks each template's rendered objects
+
+It renders every template with its e2e values, checks the objects against the template rules (namespace, pinned images, resources, Pod Security, NetworkPolicies, operator resources and the services of `template.yaml`), and runs kubeconform against the CRDs of the components the template installs. The Go `catalog template lint` command is removed.
+
+#### Velero keeps its `default` backup location across upgrades
+
+The chart's `default` `BackupStorageLocation` has `helm.sh/resource-policy: keep`, so Helm does not delete it when a later release stops rendering it. Backups work as before.
+
 ## 0.6.4 (2026-11-26)
 
 ### Features
