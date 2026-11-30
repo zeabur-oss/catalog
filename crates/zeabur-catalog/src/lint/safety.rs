@@ -542,16 +542,6 @@ mod tests {
             "labels: {app: app}",
         );
         assert_breaks!(safety(&app, &label), LintRule::TemplateLabel);
-        let docs = "org.opencontainers.image.documentation: https://example.test/app/";
-        for broken in [
-            "",
-            "org.opencontainers.image.documentation: http://example.test/app/",
-        ] {
-            assert_breaks!(
-                safety(&app, &replace(SAFE, docs, broken)),
-                LintRule::DocumentationAnnotation
-            );
-        }
         for peer in [
             "{podSelector: {matchLabels: {app: other}}}",
             "{podSelector: {matchLabels: {templates.zeabur.com/other-client: 'true'}}}",
@@ -668,6 +658,21 @@ mod tests {
             "apiVersion: batch/v1\nkind: {kind}\nmetadata: {{name: app, annotations: \
              {{org.opencontainers.image.documentation: https://example.test/app/}}}}\nspec:\n{spec}"
         )
+    }
+
+    #[test]
+    fn a_workload_without_an_https_documentation_link_breaks_a_rule() {
+        let app = template(&[("app", "restricted")], &[]);
+        let docs = "org.opencontainers.image.documentation: https://example.test/app/";
+        for broken in [
+            "",
+            "org.opencontainers.image.documentation: http://example.test/app/",
+        ] {
+            assert_breaks!(
+                safety(&app, &replace(SAFE, docs, broken)),
+                LintRule::DocumentationAnnotation
+            );
+        }
     }
 
     /// A `Job` or `CronJob` runs to completion, so it needs no probes, but the rest of the pod
