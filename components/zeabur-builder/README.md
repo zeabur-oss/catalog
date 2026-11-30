@@ -19,16 +19,11 @@ In a Zeabur OSS project, select **Add** → **Deploy from Git** and enter the re
 
 The AI builder (`builderRef: agent`) has a model write a Dockerfile for a repository that has none and that Railpack can't build. The model reads the repository's files, so they go to the model provider, and each Dockerfile it writes uses tokens. Later builds reuse that Dockerfile and don't call the model. The builder is off by default. See [Build with the AI builder](https://oss.zeabur.com/docs/builder/builds/ai-builder/).
 
-1. Choose how runs sign in to the model API, and create what that needs in every namespace with a Build on the AI builder: a Secret with the API key, or for a token exchange, a ServiceAccount named in `agentAuth`.
-2. Set the component's inputs: `agentEnabled` to `true`, `agentProvider` (the provider's name in Rig, such as `anthropic` or `openai`), `agentModel` and `agentAuth`. Set `agentBaseUrl` only to send requests to a proxy or a server you run. The component then installs a ClusterBuilder named `agent`.
+1. Choose how runs sign in to the model API, and create what that needs in every namespace with a Build on the AI builder: a Secret named in `agentApiKeySecret` with the API key, or for a token exchange, a ServiceAccount named in `agentAuth`.
+2. Set the component's inputs: `agentEnabled` to `true`, `agentProvider` (the provider's name in Rig, such as `anthropic` or `openai`), `agentModel`, `agentApiKeySecret` (the Secret's name, `model` by default) and `agentApiKeyKey` (its key). Set `agentBaseUrl` only to send requests to a proxy or a server you run. The component then installs a ClusterBuilder named `agent`.
 3. Set a Build's `spec.builderRef` to `agent`. The Zeabur OSS interface can't pick the AI builder yet ([zeabur-oss/zeabur#1021](https://github.com/zeabur-oss/zeabur/issues/1021)).
 
-`agentAuth` is the ClusterBuilder's `spec.agent.model.auth`. An API key in the key `anthropic` of the Secret `model`:
-
-```yaml
-type: apiKey
-apiKey: {name: model, key: anthropic}
-```
+`agentApiKeySecret` and `agentApiKeyKey` are text, so an installer such as Zeabur OSS can set them. With the key `anthropic` of the Secret `model`, the ClusterBuilder's `spec.agent.model.auth` is `{type: apiKey, apiKey: {name: model, key: anthropic}}`. `agentAuth` sets that whole object instead and replaces both inputs.
 
 Anthropic and OpenAI can exchange a service account token instead, so no namespace keeps an API key: `type: anthropicFederation` or `type: openaiFederation`. Any other OAuth 2.0 token endpoint works with `type: tokenExchange`; for Azure OpenAI with Microsoft Entra ID:
 
@@ -66,4 +61,4 @@ Pods stay in `ImagePullBackOff`. Run `kubectl describe pod <name>` and read the 
 
 ### A run on the AI builder waits with `ModelKeyMissing`
 
-The Secret, its key or the ServiceAccount that `agentAuth` names is missing from the Build's namespace. Run `kubectl -n <namespace> get buildrun` and read the message, then create what it names. The run starts by itself.
+The Secret and its key that `agentApiKeySecret` and `agentApiKeyKey` name, or the ServiceAccount that `agentAuth` names, is missing from the Build's namespace. Run `kubectl -n <namespace> get buildrun` and read the message, then create what it names. The run starts by itself.

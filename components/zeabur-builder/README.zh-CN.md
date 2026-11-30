@@ -19,16 +19,11 @@ Builder 会读取、创建、更新和删除每个 Namespace 的 Secret（Git �
 
 AI 构建器（`builderRef: agent`）会让模型为没有 Dockerfile、Railpack 也构建不了的仓库写一份 Dockerfile。模型会读取仓库的文件，这些文件会发给模型提供商，而且每写一份 Dockerfile 都会消耗 token。之后的构建沿用这份 Dockerfile，不再调用模型。这个构建器默认关闭，详见[用 AI 构建器构建](https://oss.zeabur.com/zh-CN/docs/builder/builds/ai-builder/)。
 
-1. 决定 run 怎样登录模型 API，并在每个有 Build 使用 AI 构建器的 Namespace 创建它需要的东西：存放 API 密钥的 Secret；用令牌交换时，则是 `agentAuth` 指定的 ServiceAccount。
-2. 设置组件的输入项：`agentEnabled` 设为 `true`，再设置 `agentProvider`（提供商在 Rig 里的名称，例如 `anthropic` 或 `openai`）、`agentModel` 和 `agentAuth`。只有要把请求发到代理服务器或自建的服务器时，才设置 `agentBaseUrl`。设置好后，组件会安装名为 `agent` 的 ClusterBuilder。
+1. 决定 run 怎样登录模型 API，并在每个有 Build 使用 AI 构建器的 Namespace 创建它需要的东西：存放 API 密钥的 Secret，名称就是 `agentApiKeySecret`；用令牌交换时，则是 `agentAuth` 指定的 ServiceAccount。
+2. 设置组件的输入项：`agentEnabled` 设为 `true`，再设置 `agentProvider`（提供商在 Rig 里的名称，例如 `anthropic` 或 `openai`）、`agentModel`、`agentApiKeySecret`（Secret 的名称，默认为 `model`）和 `agentApiKeyKey`（Secret 里的 key）。只有要把请求发到代理服务器或自建的服务器时，才设置 `agentBaseUrl`。设置好后，组件会安装名为 `agent` 的 ClusterBuilder。
 3. 把 Build 的 `spec.builderRef` 设为 `agent`。Zeabur 开源版的界面还不能选 AI 构建器（[zeabur-oss/zeabur#1021](https://github.com/zeabur-oss/zeabur/issues/1021)）。
 
-`agentAuth` 就是 ClusterBuilder 的 `spec.agent.model.auth`。API 密钥存放在 Secret `model` 的 key `anthropic` 时：
-
-```yaml
-type: apiKey
-apiKey: {name: model, key: anthropic}
-```
+`agentApiKeySecret` 和 `agentApiKeyKey` 都是文本，所以 Zeabur 开源版这类安装程序可以直接设置。API 密钥存放在 Secret `model` 的 key `anthropic` 时，ClusterBuilder 的 `spec.agent.model.auth` 会是 `{type: apiKey, apiKey: {name: model, key: anthropic}}`。`agentAuth` 则直接设置整个对象，会取代这两个输入项。
 
 Anthropic 和 OpenAI 也可以改用服务账号令牌交换，这样每个 Namespace 都不必保存 API 密钥：设置 `type: anthropicFederation` 或 `type: openaiFederation`。其他 OAuth 2.0 令牌端点用 `type: tokenExchange`。以搭配 Microsoft Entra ID 的 Azure OpenAI 为例：
 
@@ -66,4 +61,4 @@ Pod 停在 `ImagePullBackOff`。执行 `kubectl describe pod <name>` 查看事�
 
 ### AI 构建器的 run 停在 `ModelKeyMissing` 等待
 
-Build 所在的 Namespace 缺少 `agentAuth` 指定的 Secret、Secret 里的 key 或 ServiceAccount。运行 `kubectl -n <namespace> get buildrun` 查看消息，创建它说缺少的东西。补好后 run 会自己开始。
+Build 所在的 Namespace 缺少 `agentApiKeySecret` 和 `agentApiKeyKey` 指定的 Secret 与 key，或是 `agentAuth` 指定的 ServiceAccount。运行 `kubectl -n <namespace> get buildrun` 查看消息，创建它说缺少的东西。补好后 run 会自己开始。
