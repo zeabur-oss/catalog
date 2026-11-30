@@ -31,6 +31,8 @@ kind: Deployment
 metadata:
   name: nginx
   namespace: {{ .Namespace }}
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/nginx/
 spec:
   replicas: 1
   revisionHistoryLimit: 3

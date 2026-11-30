@@ -15,6 +15,8 @@ kind: Deployment
 metadata:
   name: ollama
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/ollama/
 spec:
   replicas: 1
   strategy:

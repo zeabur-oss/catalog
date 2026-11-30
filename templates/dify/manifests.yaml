@@ -278,6 +278,8 @@ metadata:
   namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/dify/
 spec:
   replicas: 1
   strategy:
@@ -414,6 +416,8 @@ metadata:
   namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-api
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/dify/
 spec:
   replicas: 1
   strategy:
@@ -663,6 +667,8 @@ metadata:
   namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-worker
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/dify/
 spec:
   replicas: 1
   strategy:
@@ -912,6 +918,8 @@ metadata:
   namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-beat
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/dify/
 spec:
   replicas: 1
   strategy:
@@ -1166,6 +1174,8 @@ metadata:
   namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-web
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/dify/
 spec:
   replicas: 1
   strategy:
@@ -1263,6 +1273,8 @@ metadata:
   namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-plugin
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/dify/
 spec:
   replicas: 1
   strategy:
@@ -1406,6 +1418,8 @@ metadata:
   namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-sandbox
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/dify/
 spec:
   replicas: 1
   strategy:
@@ -1568,6 +1582,8 @@ metadata:
   namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-proxy
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/dify/
 spec:
   replicas: 1
   strategy:

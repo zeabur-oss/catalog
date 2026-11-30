@@ -3,6 +3,8 @@ kind: Cluster
 metadata:
   name: postgresql
   namespace: {{ .Namespace }}
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/postgresql-pgvector/
 spec:
   inheritedMetadata:
     labels:

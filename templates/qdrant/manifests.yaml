@@ -14,6 +14,8 @@ kind: StatefulSet
 metadata:
   name: qdrant
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/qdrant/
 spec:
   serviceName: qdrant
   replicas: 1

@@ -201,6 +201,9 @@ pub enum LintRule {
     ClusterIssuerProvider,
     /// A pod without the template label set to the template ID.
     TemplateLabel,
+    /// A workload without the annotation `org.opencontainers.image.documentation` set to an
+    /// https URL of its documentation.
+    DocumentationAnnotation,
     /// A pod breaks the Pod Security Standard of its service.
     PodSecurity {
         /// The level checked, or `None` when a security context does not read.
@@ -455,6 +458,10 @@ impl fmt::Display for LintRule {
             }
             Self::TemplateLabel => f.write_str(
                 "pods must have the label templates.zeabur.com/template set to the template ID",
+            ),
+            Self::DocumentationAnnotation => f.write_str(
+                "workloads must have the annotation org.opencontainers.image.documentation set \
+                 to an https URL",
             ),
             Self::PodSecurity { level, refusal } => {
                 f.write_str("pod breaks the Pod Security Standard of its service: ")?;

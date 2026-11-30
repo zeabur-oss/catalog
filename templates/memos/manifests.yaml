@@ -30,6 +30,8 @@ kind: StatefulSet
 metadata:
   name: memos
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/memos/
 spec:
   serviceName: memos
   replicas: 1

@@ -45,6 +45,8 @@ kind: Deployment
 metadata:
   name: wordpress
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/wordpress/
 spec:
   replicas: 1
   strategy:
