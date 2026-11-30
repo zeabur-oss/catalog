@@ -90,6 +90,8 @@ mod tests {
 kind: Deployment
 metadata:
   name: app
+  annotations:
+    org.opencontainers.image.documentation: https://example.test/app/
 spec:
   template:
     metadata:

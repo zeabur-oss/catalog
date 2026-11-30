@@ -14,6 +14,8 @@ kind: StatefulSet
 metadata:
   name: ntfy
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/ntfy/
 spec:
   serviceName: ntfy
   replicas: 1

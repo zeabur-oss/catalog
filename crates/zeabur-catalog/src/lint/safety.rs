@@ -61,6 +61,9 @@ const CLUSTER_SCOPED: [&str; 12] = [
     "CertificateSigningRequest",
 ];
 
+/// The annotation that links a workload to its documentation, from the OCI image annotations.
+const DOCUMENTATION_ANNOTATION: &str = "org.opencontainers.image.documentation";
+
 /// The sysctls a pod may set. Stricter than baseline, which also allows
 /// `kernel.shm_rmid_forced`, `net.ipv4.ip_local_port_range` and `net.ipv4.tcp_*`.
 const SAFE_SYSCTLS: [&str; 2] = [
@@ -130,6 +133,16 @@ pub(super) fn check(subject: &Subject<'_>, docs: &[Value], found: &mut Found) {
                 };
                 if label(TEMPLATE_LABEL) != subject.id {
                     found.push(at, LintRule::TemplateLabel);
+                }
+                if !head
+                    .metadata
+                    .0
+                    .annotations
+                    .as_ref()
+                    .and_then(|a| a.get(DOCUMENTATION_ANNOTATION))
+                    .is_some_and(|url| url.starts_with("https://"))
+                {
+                    found.push(at, LintRule::DocumentationAnnotation);
                 }
                 pod_security(&meta, &spec, level, at, found);
                 check_pod(&spec, at, kind != "Job" && kind != "CronJob", found);
@@ -519,8 +532,8 @@ mod tests {
         assert_breaks!(safety(&app, &tag), LintRule::ImageDigest);
         let namespace = replace(
             SAFE,
-            "name: app\nspec:",
-            "name: app\n  namespace: kube-system\nspec:",
+            "  name: app\n",
+            "  name: app\n  namespace: kube-system\n",
         );
         assert_breaks!(safety(&app, &namespace), LintRule::NamespaceEscape);
         let label = replace(
@@ -529,6 +542,16 @@ mod tests {
             "labels: {app: app}",
         );
         assert_breaks!(safety(&app, &label), LintRule::TemplateLabel);
+        let docs = "org.opencontainers.image.documentation: https://example.test/app/";
+        for broken in [
+            "",
+            "org.opencontainers.image.documentation: http://example.test/app/",
+        ] {
+            assert_breaks!(
+                safety(&app, &replace(SAFE, docs, broken)),
+                LintRule::DocumentationAnnotation
+            );
+        }
         for peer in [
             "{podSelector: {matchLabels: {app: other}}}",
             "{podSelector: {matchLabels: {templates.zeabur.com/other-client: 'true'}}}",
@@ -641,7 +664,10 @@ mod tests {
         } else {
             indent(&job, "  ")
         };
-        format!("apiVersion: batch/v1\nkind: {kind}\nmetadata: {{name: app}}\nspec:\n{spec}")
+        format!(
+            "apiVersion: batch/v1\nkind: {kind}\nmetadata: {{name: app, annotations: \
+             {{org.opencontainers.image.documentation: https://example.test/app/}}}}\nspec:\n{spec}"
+        )
     }
 
     /// A `Job` or `CronJob` runs to completion, so it needs no probes, but the rest of the pod

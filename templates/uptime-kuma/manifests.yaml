@@ -15,6 +15,8 @@ kind: StatefulSet
 metadata:
   name: uptime-kuma
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/uptime-kuma/
 spec:
   serviceName: uptime-kuma
   replicas: 1

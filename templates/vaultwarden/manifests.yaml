@@ -14,6 +14,8 @@ kind: StatefulSet
 metadata:
   name: vaultwarden
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/vaultwarden/
 spec:
   serviceName: vaultwarden
   replicas: 1

@@ -27,6 +27,8 @@ kind: Deployment
 metadata:
   name: open-webui
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/open-webui/
 spec:
   replicas: 1
   strategy:
@@ -236,6 +238,8 @@ kind: Deployment
 metadata:
   name: pipeline
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/open-webui/
 spec:
   replicas: 1
   strategy:

@@ -14,6 +14,8 @@ kind: Deployment
 metadata:
   name: gitea
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/gitea/
 spec:
   replicas: 1
   strategy:

@@ -15,6 +15,8 @@ kind: Deployment
 metadata:
   name: n8n
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/n8n/
 spec:
   replicas: 1
   strategy:
@@ -236,6 +238,8 @@ kind: Deployment
 metadata:
   name: task-runner
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/n8n/
 spec:
   replicas: 1
   strategy:

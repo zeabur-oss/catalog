@@ -5,6 +5,8 @@ metadata:
   namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: lobechat
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/lobechat/
 spec:
   replicas: 1
   strategy:

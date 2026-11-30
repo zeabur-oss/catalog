@@ -70,6 +70,8 @@ kind: Deployment
 metadata:
   name: librechat
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/librechat/
 spec:
   replicas: 1
   strategy:
@@ -455,6 +457,8 @@ kind: Deployment
 metadata:
   name: rag-api
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/librechat/
 spec:
   replicas: 1
   strategy:
@@ -577,6 +581,8 @@ kind: StatefulSet
 metadata:
   name: meilisearch
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/librechat/
 spec:
   serviceName: meilisearch
   replicas: 1

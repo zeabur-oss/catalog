@@ -3,6 +3,8 @@ kind: Deployment
 metadata:
   name: litellm
   namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/litellm/
 spec:
   replicas: 1
   strategy:
