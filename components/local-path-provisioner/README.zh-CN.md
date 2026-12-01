@@ -4,13 +4,13 @@ Local Path Provisioner 把每个卷建成单个节点磁盘上的一个目录。
 
 它几乎不增加 CPU、内存或磁盘负担，适合小型集群和单副本的工作负载，例如单个数据库。k3s 和 KubeSolo 已内置同名的 StorageClass；RKE2，或用 `--disable=local-storage` 启动的 k3s，才需要安装这个组件。
 
-## 先了解限制
+## 安装前准备
 
 - **只在一个节点上。** 卷存在一个节点上，使用它的 Pod 永远在那里运行。节点丢失时，数据也会一起丢失。
 - **没有复制，也没有快照。** 请自己备份数据，例如用数据库本身的备份功能，或用 Velero、K8up。
 - **容量不会强制限制。** claim 请求的大小不是配额，卷可能把节点的磁盘用满。
 
-## 设置
+## 使用方法
 
 三个输入控制这个 class：
 
@@ -28,7 +28,7 @@ kubectl get storageclass local-path
 
 移除组件会删除 StorageClass 和 provisioner。已有的卷和数据会留在节点上，但之后删除 claim 时，因为已没有程序负责清理，它的卷和目录会留下来。
 
-## 疑难解答
+## 故障排除
 
 ### claim 一直是 Pending
 

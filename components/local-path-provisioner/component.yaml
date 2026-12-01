@@ -80,7 +80,9 @@ releases:
         # always runs there.
         volumeBindingMode: WaitForFirstConsumer
       nodePathMap:
+        # Every node, since no node is listed by name.
         - node: DEFAULT_PATH_FOR_NON_LISTED_NODES
+          # The dataPath input replaces this; it is k3s's own storage directory.
           paths: [/var/lib/rancher/k3s/storage]
       # The provisioner only calls the API server; the helper Pods that touch
       # the disk keep the chart's defaults (root, hostPath).
@@ -90,9 +92,11 @@ releases:
         runAsGroup: 65534
         seccompProfile: {type: RuntimeDefault}
       securityContext:
+        # Pod Security restricted, for the provisioner container only.
         allowPrivilegeEscalation: false
         capabilities: {drop: [ALL]}
       resources:
+        # It watches claims and volumes and holds little state.
         requests: {cpu: 10m, memory: 32Mi}
         limits: {memory: 128Mi}
 
