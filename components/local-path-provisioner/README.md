@@ -18,7 +18,7 @@ Three inputs control the class:
 - `defaultClass`: set `true` to make `local-path` the default StorageClass, so claims without a class use it. Leave it `false` where a default class already exists.
 - `reclaimPolicy`: `Delete` (the default) removes a volume's directory when its claim is deleted. Set `Retain` to keep the data on the node until you remove it yourself.
 
-Check the class and a test claim:
+Check that the class exists:
 
 ```sh
 kubectl get storageclass local-path
