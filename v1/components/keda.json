@@ -1,6 +1,6 @@
 {
   "id": "keda",
-  "sourceDigest": "h1:JuhEX27cw9mYpmFjcQuMBHUPfITEpEB+M7MTqHeU2+I=",
+  "sourceDigest": "h1:/ngb7e+OOA4BrGK+4zGPAKI0t5xHkkT33mY9iDycO7w=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v1",
     "defaults": {
@@ -75,7 +75,7 @@
     "releases": [
       {
         "chart": "keda",
-        "chartDigest": "sha256:a7da56bf41a33dad9d2fc82a6fdecee552fff947d80bf1e1dbcf4db0f9e26dee",
+        "chartDigest": "sha256:76b45621e48e18c9872cdc0c46295e4cbac1236fd379d06bca38ef91d8fb883e",
         "name": "keda",
         "namespace": "keda",
         "profiles": {
@@ -85,7 +85,7 @@
         "repo": "https://kedacore.github.io/charts",
         "type": "helm",
         "values": "# Pinned by digest; a tag alone can move. An empty registry lets\n# repository hold the full name, which Renovate looks up.\nimage:\n  keda:\n    registry: \"\"\n    repository: ghcr.io/kedacore/keda\n    tag: 2.21.0@sha256:81fe6547ce8d1cc29273f887b76507e9b853e5bc1f875ec23fe60061a38ed809\n  metricsApiServer:\n    registry: \"\"\n    repository: ghcr.io/kedacore/keda-metrics-apiserver\n    tag: 2.21.0@sha256:255375037fe592732eeb554743aae360c2da88cf0b9b1258d0a987ef885f0881\n  webhooks:\n    registry: \"\"\n    repository: ghcr.io/kedacore/keda-admission-webhooks\n    tag: 2.21.0@sha256:e1969628cca6123e32eea13c47c75817091af2657fa68d9d0d58a8620d1b75b1\n",
-        "version": "2.21.0"
+        "version": "2.21.1"
       }
     ],
     "security": {
@@ -243,7 +243,7 @@
         {
           "workload": "keda-admission-webhooks",
           "kind": "Deployment",
-          "memory": "9Mi",
+          "memory": "10Mi",
           "cpu": "0"
         },
         {
@@ -255,18 +255,18 @@
         {
           "workload": "keda-operator-metrics-apiserver",
           "kind": "Deployment",
-          "memory": "31Mi",
-          "cpu": "2m"
+          "memory": "32Mi",
+          "cpu": "3m"
         }
       ],
       "versions": [
         {
           "release": "keda",
-          "version": "2.21.0"
+          "version": "2.21.1"
         }
       ],
-      "sourceDigest": "h1:JuhEX27cw9mYpmFjcQuMBHUPfITEpEB+M7MTqHeU2+I=",
-      "measuredAt": "2026-11-24"
+      "sourceDigest": "h1:/ngb7e+OOA4BrGK+4zGPAKI0t5xHkkT33mY9iDycO7w=",
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "k3s",
@@ -294,18 +294,18 @@
         {
           "workload": "keda-operator-metrics-apiserver",
           "kind": "Deployment",
-          "memory": "31Mi",
+          "memory": "32Mi",
           "cpu": "2m"
         }
       ],
       "versions": [
         {
           "release": "keda",
-          "version": "2.21.0"
+          "version": "2.21.1"
         }
       ],
-      "sourceDigest": "h1:JuhEX27cw9mYpmFjcQuMBHUPfITEpEB+M7MTqHeU2+I=",
-      "measuredAt": "2026-11-24"
+      "sourceDigest": "h1:/ngb7e+OOA4BrGK+4zGPAKI0t5xHkkT33mY9iDycO7w=",
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -325,307 +325,307 @@
         },
         {
           "workload": "keda-operator",
-          "kind": "Deployment",
-          "memory": "29Mi",
-          "cpu": "2m"
-        },
-        {
-          "workload": "keda-operator-metrics-apiserver",
-          "kind": "Deployment",
-          "memory": "29Mi",
-          "cpu": "3m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "keda",
-          "version": "2.21.0"
-        }
-      ],
-      "sourceDigest": "h1:JuhEX27cw9mYpmFjcQuMBHUPfITEpEB+M7MTqHeU2+I=",
-      "measuredAt": "2026-11-24"
-    },
-    {
-      "distribution": "kind",
-      "profile": "multi-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "keda-admission-webhooks",
-          "kind": "Deployment",
-          "memory": "9Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "keda-operator",
-          "kind": "Deployment",
-          "memory": "30Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "keda-operator-metrics-apiserver",
-          "kind": "Deployment",
-          "memory": "28Mi",
-          "cpu": "3m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "keda",
-          "version": "2.21.0"
-        }
-      ],
-      "sourceDigest": "h1:JuhEX27cw9mYpmFjcQuMBHUPfITEpEB+M7MTqHeU2+I=",
-      "measuredAt": "2026-11-24"
-    },
-    {
-      "distribution": "kind",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "keda-admission-webhooks",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "keda-operator",
-          "kind": "Deployment",
-          "memory": "30Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "keda-operator-metrics-apiserver",
-          "kind": "Deployment",
-          "memory": "31Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "keda",
-          "version": "2.21.0"
-        }
-      ],
-      "sourceDigest": "h1:JuhEX27cw9mYpmFjcQuMBHUPfITEpEB+M7MTqHeU2+I=",
-      "measuredAt": "2026-11-24"
-    },
-    {
-      "distribution": "kind",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "keda-admission-webhooks",
-          "kind": "Deployment",
-          "memory": "9Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "keda-operator",
-          "kind": "Deployment",
-          "memory": "31Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "keda-operator-metrics-apiserver",
-          "kind": "Deployment",
-          "memory": "30Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "keda",
-          "version": "2.21.0"
-        }
-      ],
-      "sourceDigest": "h1:JuhEX27cw9mYpmFjcQuMBHUPfITEpEB+M7MTqHeU2+I=",
-      "measuredAt": "2026-11-24"
-    },
-    {
-      "distribution": "kubesolo",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "keda-admission-webhooks",
-          "kind": "Deployment",
-          "memory": "9Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "keda-operator",
-          "kind": "Deployment",
-          "memory": "31Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "keda-operator-metrics-apiserver",
-          "kind": "Deployment",
-          "memory": "30Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "keda",
-          "version": "2.21.0"
-        }
-      ],
-      "sourceDigest": "h1:JuhEX27cw9mYpmFjcQuMBHUPfITEpEB+M7MTqHeU2+I=",
-      "addOns": {
-        "helm-controller": "v0.17.9"
-      },
-      "measuredAt": "2026-11-24"
-    },
-    {
-      "distribution": "kubesolo",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "keda-admission-webhooks",
-          "kind": "Deployment",
-          "memory": "9Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "keda-operator",
-          "kind": "Deployment",
-          "memory": "31Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "keda-operator-metrics-apiserver",
-          "kind": "Deployment",
-          "memory": "29Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "keda",
-          "version": "2.21.0"
-        }
-      ],
-      "sourceDigest": "h1:JuhEX27cw9mYpmFjcQuMBHUPfITEpEB+M7MTqHeU2+I=",
-      "addOns": {
-        "helm-controller": "v0.17.9"
-      },
-      "measuredAt": "2026-11-24"
-    },
-    {
-      "distribution": "rke2",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "keda-admission-webhooks",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "keda-operator",
-          "kind": "Deployment",
-          "memory": "30Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "keda-operator-metrics-apiserver",
-          "kind": "Deployment",
-          "memory": "31Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "keda",
-          "version": "2.21.0"
-        }
-      ],
-      "sourceDigest": "h1:JuhEX27cw9mYpmFjcQuMBHUPfITEpEB+M7MTqHeU2+I=",
-      "addOns": {
-        "local-path-provisioner": "v0.0.37"
-      },
-      "measuredAt": "2026-11-24"
-    },
-    {
-      "distribution": "rke2",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "keda-admission-webhooks",
-          "kind": "Deployment",
-          "memory": "9Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "keda-operator",
-          "kind": "Deployment",
-          "memory": "31Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "keda-operator-metrics-apiserver",
           "kind": "Deployment",
           "memory": "32Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "keda-operator-metrics-apiserver",
+          "kind": "Deployment",
+          "memory": "29Mi",
           "cpu": "3m"
         }
       ],
       "versions": [
         {
           "release": "keda",
-          "version": "2.21.0"
+          "version": "2.21.1"
         }
       ],
-      "sourceDigest": "h1:JuhEX27cw9mYpmFjcQuMBHUPfITEpEB+M7MTqHeU2+I=",
+      "sourceDigest": "h1:/ngb7e+OOA4BrGK+4zGPAKI0t5xHkkT33mY9iDycO7w=",
+      "measuredAt": "2026-11-29"
+    },
+    {
+      "distribution": "kind",
+      "profile": "multi-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "keda-admission-webhooks",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "keda-operator",
+          "kind": "Deployment",
+          "memory": "30Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "keda-operator-metrics-apiserver",
+          "kind": "Deployment",
+          "memory": "30Mi",
+          "cpu": "3m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "keda",
+          "version": "2.21.1"
+        }
+      ],
+      "sourceDigest": "h1:/ngb7e+OOA4BrGK+4zGPAKI0t5xHkkT33mY9iDycO7w=",
+      "measuredAt": "2026-11-29"
+    },
+    {
+      "distribution": "kind",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "keda-admission-webhooks",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "keda-operator",
+          "kind": "Deployment",
+          "memory": "31Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "keda-operator-metrics-apiserver",
+          "kind": "Deployment",
+          "memory": "29Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "keda",
+          "version": "2.21.1"
+        }
+      ],
+      "sourceDigest": "h1:/ngb7e+OOA4BrGK+4zGPAKI0t5xHkkT33mY9iDycO7w=",
+      "measuredAt": "2026-11-29"
+    },
+    {
+      "distribution": "kind",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "keda-admission-webhooks",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "keda-operator",
+          "kind": "Deployment",
+          "memory": "29Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "keda-operator-metrics-apiserver",
+          "kind": "Deployment",
+          "memory": "30Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "keda",
+          "version": "2.21.1"
+        }
+      ],
+      "sourceDigest": "h1:/ngb7e+OOA4BrGK+4zGPAKI0t5xHkkT33mY9iDycO7w=",
+      "measuredAt": "2026-11-29"
+    },
+    {
+      "distribution": "kubesolo",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "keda-admission-webhooks",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "keda-operator",
+          "kind": "Deployment",
+          "memory": "32Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "keda-operator-metrics-apiserver",
+          "kind": "Deployment",
+          "memory": "30Mi",
+          "cpu": "3m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "keda",
+          "version": "2.21.1"
+        }
+      ],
+      "sourceDigest": "h1:/ngb7e+OOA4BrGK+4zGPAKI0t5xHkkT33mY9iDycO7w=",
+      "addOns": {
+        "helm-controller": "v0.17.9"
+      },
+      "measuredAt": "2026-11-29"
+    },
+    {
+      "distribution": "kubesolo",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "keda-admission-webhooks",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "keda-operator",
+          "kind": "Deployment",
+          "memory": "33Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "keda-operator-metrics-apiserver",
+          "kind": "Deployment",
+          "memory": "29Mi",
+          "cpu": "3m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "keda",
+          "version": "2.21.1"
+        }
+      ],
+      "sourceDigest": "h1:/ngb7e+OOA4BrGK+4zGPAKI0t5xHkkT33mY9iDycO7w=",
+      "addOns": {
+        "helm-controller": "v0.17.9"
+      },
+      "measuredAt": "2026-11-29"
+    },
+    {
+      "distribution": "rke2",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.2",
+      "distributionVersion": "v1.37.2+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "keda-admission-webhooks",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "keda-operator",
+          "kind": "Deployment",
+          "memory": "31Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "keda-operator-metrics-apiserver",
+          "kind": "Deployment",
+          "memory": "31Mi",
+          "cpu": "3m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "keda",
+          "version": "2.21.1"
+        }
+      ],
+      "sourceDigest": "h1:/ngb7e+OOA4BrGK+4zGPAKI0t5xHkkT33mY9iDycO7w=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
+    },
+    {
+      "distribution": "rke2",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.2",
+      "distributionVersion": "v1.37.2+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "keda-admission-webhooks",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "keda-operator",
+          "kind": "Deployment",
+          "memory": "31Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "keda-operator-metrics-apiserver",
+          "kind": "Deployment",
+          "memory": "30Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "keda",
+          "version": "2.21.1"
+        }
+      ],
+      "sourceDigest": "h1:/ngb7e+OOA4BrGK+4zGPAKI0t5xHkkT33mY9iDycO7w=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredAt": "2026-11-29"
     }
   ],
   "readmes": [

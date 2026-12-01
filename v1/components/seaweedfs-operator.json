@@ -1,6 +1,6 @@
 {
   "id": "seaweedfs-operator",
-  "sourceDigest": "h1:evcla7qREi3hktguB1gpKGIX5yvANm9P4391gKPPKTY=",
+  "sourceDigest": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v1",
     "defaults": {
@@ -67,7 +67,7 @@
     "releases": [
       {
         "chart": "seaweedfs-operator",
-        "chartDigest": "sha256:fe16b903e5a06f8d9fba6a7822362fc0bb1262e641c284453a5747126fd22815",
+        "chartDigest": "sha256:b9aba3be5edb2af5efde668cb00e7540ae86f3ac817d5d8d92b78f6b0c3c0ca9",
         "name": "seaweedfs-operator",
         "namespace": "seaweedfs-operator",
         "profiles": {
@@ -76,8 +76,8 @@
         },
         "repo": "https://seaweedfs.github.io/seaweedfs-operator/",
         "type": "helm",
-        "values": "# Pinned by digest; a tag alone can move. An empty registry lets\n# repository hold the full name, which Renovate looks up.\nimage:\n  registry: \"\"\n  repository: chrislusf/seaweedfs-operator\n  tag: 1.0.44@sha256:c5614e3ddff68a4b7a82defa6bf56536f2ff3f320185b07c86e2b869072ba829\nwebhook:\n  certManager:\n    # cert-manager issues the webhook certificate instead of the chart's\n    # certgen hook Job.\n    enabled: true\n  # Restricted Pod Security; the chart's default.\n  podSecurityContext:\n    runAsNonRoot: true\n    runAsUser: 65532\n    fsGroup: 65532\n    seccompProfile: {type: RuntimeDefault}\ngrafanaDashboard:\n  # On by default; no Grafana assumed.\n  enabled: false\n# Restricted Pod Security; the chart leaves out the seccomp profile.\npodSecurityContext:\n  runAsNonRoot: true\n  runAsUser: 65532\n  fsGroup: 65532\n  seccompProfile: {type: RuntimeDefault}\n",
-        "version": "0.1.47"
+        "values": "# Pinned by digest; a tag alone can move. An empty registry lets\n# repository hold the full name, which Renovate looks up.\nimage:\n  registry: \"\"\n  repository: chrislusf/seaweedfs-operator\n  tag: 1.0.45@sha256:12b07850f05e5d657cd16c41d496ba53c25a2d0e2f51e01564e1291064e062f2\nwebhook:\n  certManager:\n    # cert-manager issues the webhook certificate instead of the chart's\n    # certgen hook Job.\n    enabled: true\n  # Restricted Pod Security; the chart's default.\n  podSecurityContext:\n    runAsNonRoot: true\n    runAsUser: 65532\n    fsGroup: 65532\n    seccompProfile: {type: RuntimeDefault}\ngrafanaDashboard:\n  # On by default; no Grafana assumed.\n  enabled: false\n# Restricted Pod Security; the chart leaves out the seccomp profile.\npodSecurityContext:\n  runAsNonRoot: true\n  runAsUser: 65532\n  fsGroup: 65532\n  seccompProfile: {type: RuntimeDefault}\n",
+        "version": "0.1.48"
       }
     ],
     "requires": [
@@ -91,7 +91,7 @@
     },
     "smoke": [
       {
-        "manifest": "# Proves SeaweedFS runs under restricted Pod Security.\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: catalog-smoke\n  labels: {pod-security.kubernetes.io/enforce: restricted}\n---\napiVersion: seaweed.seaweedfs.com/v1\nkind: Seaweed\nmetadata: {name: smoke, namespace: catalog-smoke}\nspec:\n  image: chrislusf/seaweedfs:4.53\n  volumeServerDiskCount: 1\n  master:\n    replicas: 1\n    podSecurityContext: &pod\n      runAsNonRoot: true\n      runAsUser: 1000\n      runAsGroup: 1000\n      fsGroup: 1000\n      seccompProfile: {type: RuntimeDefault}\n    containerSecurityContext: &container\n      allowPrivilegeEscalation: false\n      capabilities: {drop: [ALL]}\n  volume:\n    replicas: 1\n    requests: {storage: 1Gi}\n    podSecurityContext: *pod\n    containerSecurityContext: *container\n  filer:\n    replicas: 1\n    podSecurityContext: *pod\n    containerSecurityContext: *container\n  s3:\n    replicas: 1\n    podSecurityContext: *pod\n    containerSecurityContext: *container\n",
+        "manifest": "# Proves SeaweedFS runs under restricted Pod Security.\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: catalog-smoke\n  labels: {pod-security.kubernetes.io/enforce: restricted}\n---\napiVersion: seaweed.seaweedfs.com/v1\nkind: Seaweed\nmetadata: {name: smoke, namespace: catalog-smoke}\nspec:\n  image: chrislusf/seaweedfs:4.54\n  volumeServerDiskCount: 1\n  master:\n    replicas: 1\n    podSecurityContext: &pod\n      runAsNonRoot: true\n      runAsUser: 1000\n      runAsGroup: 1000\n      fsGroup: 1000\n      seccompProfile: {type: RuntimeDefault}\n    containerSecurityContext: &container\n      allowPrivilegeEscalation: false\n      capabilities: {drop: [ALL]}\n  volume:\n    replicas: 1\n    requests: {storage: 1Gi}\n    podSecurityContext: *pod\n    containerSecurityContext: *container\n  filer:\n    replicas: 1\n    podSecurityContext: *pod\n    containerSecurityContext: *container\n  s3:\n    replicas: 1\n    podSecurityContext: *pod\n    containerSecurityContext: *container\n",
         "name": "one-node-s3",
         "timeout": "600s",
         "wait": [
@@ -180,15 +180,15 @@
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.47"
+          "version": "0.1.48"
         }
       ],
-      "sourceDigest": "h1:evcla7qREi3hktguB1gpKGIX5yvANm9P4391gKPPKTY=",
+      "sourceDigest": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "k3s",
@@ -211,19 +211,79 @@
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.47"
+          "version": "0.1.48"
         }
       ],
-      "sourceDigest": "h1:evcla7qREi3hktguB1gpKGIX5yvANm9P4391gKPPKTY=",
+      "sourceDigest": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
       "profile": "multi-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "26Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.1.48"
+        }
+      ],
+      "sourceDigest": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
+      "dependencies": {
+        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
+      },
+      "measuredAt": "2026-11-29"
+    },
+    {
+      "distribution": "kind",
+      "profile": "multi-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "24Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.1.48"
+        }
+      ],
+      "sourceDigest": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
+      "dependencies": {
+        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
+      },
+      "measuredAt": "2026-11-29"
+    },
+    {
+      "distribution": "kind",
+      "profile": "single-node",
       "platform": {
         "os": "linux",
         "architecture": "amd64"
@@ -241,52 +301,22 @@
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.47"
+          "version": "0.1.48"
         }
       ],
-      "sourceDigest": "h1:evcla7qREi3hktguB1gpKGIX5yvANm9P4391gKPPKTY=",
+      "sourceDigest": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-24"
-    },
-    {
-      "distribution": "kind",
-      "profile": "multi-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "seaweedfs-operator",
-          "kind": "Deployment",
-          "memory": "27Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "seaweedfs-operator",
-          "version": "0.1.47"
-        }
-      ],
-      "sourceDigest": "h1:evcla7qREi3hktguB1gpKGIX5yvANm9P4391gKPPKTY=",
-      "dependencies": {
-        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
-      },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
       "profile": "single-node",
       "platform": {
         "os": "linux",
-        "architecture": "amd64"
+        "architecture": "arm64"
       },
       "kubernetesVersion": "v1.37.0",
       "result": "passed",
@@ -301,45 +331,15 @@
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.47"
+          "version": "0.1.48"
         }
       ],
-      "sourceDigest": "h1:evcla7qREi3hktguB1gpKGIX5yvANm9P4391gKPPKTY=",
+      "sourceDigest": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-24"
-    },
-    {
-      "distribution": "kind",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "seaweedfs-operator",
-          "kind": "Deployment",
-          "memory": "25Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "seaweedfs-operator",
-          "version": "0.1.47"
-        }
-      ],
-      "sourceDigest": "h1:evcla7qREi3hktguB1gpKGIX5yvANm9P4391gKPPKTY=",
-      "dependencies": {
-        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
-      },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kubesolo",
@@ -355,25 +355,25 @@
         {
           "workload": "seaweedfs-operator",
           "kind": "Deployment",
-          "memory": "25Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.47"
+          "version": "0.1.48"
         }
       ],
-      "sourceDigest": "h1:evcla7qREi3hktguB1gpKGIX5yvANm9P4391gKPPKTY=",
+      "sourceDigest": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
       "addOns": {
         "helm-controller": "v0.17.9"
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kubesolo",
@@ -389,25 +389,25 @@
         {
           "workload": "seaweedfs-operator",
           "kind": "Deployment",
-          "memory": "27Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.47"
+          "version": "0.1.48"
         }
       ],
-      "sourceDigest": "h1:evcla7qREi3hktguB1gpKGIX5yvANm9P4391gKPPKTY=",
+      "sourceDigest": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
       "addOns": {
         "helm-controller": "v0.17.9"
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "rke2",
@@ -430,18 +430,18 @@
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.47"
+          "version": "0.1.48"
         }
       ],
-      "sourceDigest": "h1:evcla7qREi3hktguB1gpKGIX5yvANm9P4391gKPPKTY=",
+      "sourceDigest": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "rke2",
@@ -457,25 +457,25 @@
         {
           "workload": "seaweedfs-operator",
           "kind": "Deployment",
-          "memory": "28Mi",
+          "memory": "29Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.47"
+          "version": "0.1.48"
         }
       ],
-      "sourceDigest": "h1:evcla7qREi3hktguB1gpKGIX5yvANm9P4391gKPPKTY=",
+      "sourceDigest": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     }
   ],
   "readmes": [

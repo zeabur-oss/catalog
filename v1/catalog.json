@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.6.4",
-    "commit": "b7f0e673aa69dd6df7a5dffaec9698b6c5161868"
+    "version": "0.6.5",
+    "commit": "78e675ff3f577dce35245f690141d065c27504af"
   },
   "profiles": [
     "single-node",
@@ -38,7 +38,7 @@
     },
     {
       "id": "cloudnative-pg",
-      "sourceDigest": "h1:kxR2I/yV/uEYbOKkmqnpEBZvRo8+vX6+eVHsYbxjO1Q="
+      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc="
     },
     {
       "id": "crowdsec",
@@ -62,7 +62,7 @@
     },
     {
       "id": "keda",
-      "sourceDigest": "h1:JuhEX27cw9mYpmFjcQuMBHUPfITEpEB+M7MTqHeU2+I="
+      "sourceDigest": "h1:/ngb7e+OOA4BrGK+4zGPAKI0t5xHkkT33mY9iDycO7w="
     },
     {
       "id": "keda-http-add-on",
@@ -98,7 +98,7 @@
     },
     {
       "id": "seaweedfs-operator",
-      "sourceDigest": "h1:evcla7qREi3hktguB1gpKGIX5yvANm9P4391gKPPKTY="
+      "sourceDigest": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw="
     },
     {
       "id": "system-upgrade-controller",
@@ -110,7 +110,7 @@
     },
     {
       "id": "traefik",
-      "sourceDigest": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+      "sourceDigest": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
     },
     {
       "id": "trivy-operator",
@@ -118,11 +118,11 @@
     },
     {
       "id": "velero",
-      "sourceDigest": "h1:HmdfgedYQFpzdtX40XNzNkun+ntT2bIbRYwSlOZZM0A="
+      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo="
     },
     {
       "id": "vertical-pod-autoscaler",
-      "sourceDigest": "h1:hVCWKWUMtsiaLUqOIcBAoU65yFhsoHuUatEsXx5MDNk="
+      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY="
     },
     {
       "id": "victoria-logs",
@@ -138,7 +138,7 @@
     },
     {
       "id": "zeabur-builder",
-      "sourceDigest": "h1:s2k4cyL32aMqwXoI+dEqqrqc1ZIcMP02PgePdrjmgmM="
+      "sourceDigest": "h1:hfcbvXlrMlJka02DsC6y6HASl3jph29tq7A3/rFWdGg="
     }
   ],
   "templates": [
@@ -148,7 +148,7 @@
     },
     {
       "id": "cliproxyapi",
-      "sourceDigest": "h1:0gWZx87XHNe+ZlJm4/N7PeWnrk04TzYHduK4kEpBKF0="
+      "sourceDigest": "h1:U5vGx87YOgNMx3FR07CwuAXrPTNZMTdvor2YKclyQfU="
     },
     {
       "id": "dify",
@@ -176,7 +176,7 @@
     },
     {
       "id": "librechat",
-      "sourceDigest": "h1:oSl/cqrdI0vXmX6royB6t8/zEcTQtrVqjHOBtdmnhG0="
+      "sourceDigest": "h1:Ji3ZbB04JZC4D8RMtw1haPqzAnlcPsOBtzbDxt48eqA="
     },
     {
       "id": "litellm",
@@ -188,11 +188,11 @@
     },
     {
       "id": "meilisearch",
-      "sourceDigest": "h1:gizzOjWkLQ2b61MfuBhw0ubEcQzLnDEh5Fx4lvXUpjg="
+      "sourceDigest": "h1:ZwvTiwGWUnMF/jDAFtS7q1RO5y61fV+EJinuE63C7Ak="
     },
     {
       "id": "memos",
-      "sourceDigest": "h1:qwqajGrIsVCrAJ8bqeTI7wV3bneX4nR0JATC9yqMWQE="
+      "sourceDigest": "h1:gyRTKwf2MCQgohciCtiapixMOORZj+YtNDRVue8BXPw="
     },
     {
       "id": "miniflux",
@@ -200,15 +200,15 @@
     },
     {
       "id": "n8n",
-      "sourceDigest": "h1:eaCTsZVhvNA8Katj6IQ79eygbhno7kvLhFSReZv94TM="
+      "sourceDigest": "h1:ZMlibF3r6uVJ0v7gxhmQ7qLjSNZKc6hPBTH7hSxeglI="
     },
     {
       "id": "n8n-ai-brain",
-      "sourceDigest": "h1:pLuIkbbAPlZibYqbw1tYjPD+9XDM+9Z4SuG64lCD6XM="
+      "sourceDigest": "h1:0Qzs+clifG6pYVVyA24comCqEpSayGg9qvPm72zD41Q="
     },
     {
       "id": "n8n-sqlite",
-      "sourceDigest": "h1:OoIAoKvMJ+C2zEQElKvSLjC1uJi8kKk2HM5ojePZ4cU="
+      "sourceDigest": "h1:+E74Jji4Dah/FlXSRsJr3NzRM3pMQsipcrw+L9nGHXA="
     },
     {
       "id": "new-api",
@@ -224,7 +224,7 @@
     },
     {
       "id": "ollama",
-      "sourceDigest": "h1:ovtpEdAcRTZb26pEf9AWs3jtjpyfSf+COsgjsLUMBPo="
+      "sourceDigest": "h1:ct2xuxkukeZ9tXrz1TljT6VRoSlVELi+e13uadJTv9E="
     },
     {
       "id": "open-webui",
@@ -248,7 +248,7 @@
     },
     {
       "id": "qdrant",
-      "sourceDigest": "h1:6rGn63MyGJ64CbzR5KPEB6zwPjsH3+erlrWcB5KiJJM="
+      "sourceDigest": "h1:YwyzMa4Wmq/d1GRlitE7U2Ajp9EzxDYH0vVUqbXCi1g="
     },
     {
       "id": "searxng",
@@ -264,7 +264,7 @@
     },
     {
       "id": "uptime-kuma",
-      "sourceDigest": "h1:kh8cNKvw/WixvJ/as7Ie6+/V4KrVx2w5OCf+iWVdCOA="
+      "sourceDigest": "h1:e0YCMZKpbTRHTHyafdPaou+O12zGMss06DYl7gA4lMo="
     },
     {
       "id": "vaultwarden",

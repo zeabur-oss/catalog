@@ -1,6 +1,6 @@
 {
   "id": "velero",
-  "sourceDigest": "h1:HmdfgedYQFpzdtX40XNzNkun+ntT2bIbRYwSlOZZM0A=",
+  "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v1",
     "defaults": {
@@ -140,7 +140,7 @@
         },
         "repo": "https://vmware-tanzu.github.io/helm-charts",
         "type": "helm",
-        "values": "# Pinned by digest; a tag alone can move.\nimage:\n  repository: docker.io/velero/velero\n  tag: v1.18.4@sha256:c89fb5b6d1fd6afd368e0f483e6f5555fd62851a1eada8ac5c72482e674ca17b\n# The chart sets no security context; the namespace enforces Pod Security restricted.\n# The image runs as the name cnb, so runAsNonRoot needs its numeric ids from /etc/passwd.\npodSecurityContext:\n  runAsNonRoot: true\n  runAsUser: 1002\n  runAsGroup: 1000\n  seccompProfile: {type: RuntimeDefault}\n# Pod Security restricted requires both settings.\ncontainerSecurityContext:\n  allowPrivilegeEscalation: false\n  capabilities: {drop: [ALL]}\ninitContainers:\n  # AWS plugin covers any S3-compatible store; v1.14.x matches Velero 1.18.\n  - name: velero-plugin-for-aws\n    image: velero/velero-plugin-for-aws:v1.14.4@sha256:c85a7fa803569e3128c33e4f5766f84ab156c8d171c9f1dd2715581d45ce98fa\n    securityContext:\n      allowPrivilegeEscalation: false\n      capabilities: {drop: [ALL]}\n    volumeMounts:\n      - mountPath: /target\n        name: plugins\ncredentials:\n  # Secret comes from the credentials input, not the chart.\n  useSecret: true\n  existingSecret: velero-credentials\nconfiguration:\n  backupStorageLocation:\n    # One S3 location; bucket and URL are inputs.\n    - name: default\n      provider: aws\n      default: true\n      # The caCert input; Velero checks the store's certificate with it.\n      caCertRef: {name: velero-ca, key: ca.crt}\n      config:\n        region: us-east-1\n        s3ForcePathStyle: \"true\"\n        # Velero writes Secrets into the backup as they are. The\n        # store encrypts them with the backupKey input (SSE-C).\n        customerKeyEncryptionSecret: velero-backup-key/key\n  # Kopia file-system backups work on any storage class, local-path included.\n  uploaderType: kopia\n  # No node agent by default, so no volume copy. Backups opt in with fileBackup.\n  defaultVolumesToFsBackup: false\n# CSI snapshots need per-driver setup; use file-system backups instead.\nsnapshotsEnabled: false\n",
+        "values": "# Pinned by digest; a tag alone can move.\nimage:\n  repository: docker.io/velero/velero\n  tag: v1.18.4@sha256:c89fb5b6d1fd6afd368e0f483e6f5555fd62851a1eada8ac5c72482e674ca17b\n# The chart sets no security context; the namespace enforces Pod Security restricted.\n# The image runs as the name cnb, so runAsNonRoot needs its numeric ids from /etc/passwd.\npodSecurityContext:\n  runAsNonRoot: true\n  runAsUser: 1002\n  runAsGroup: 1000\n  seccompProfile: {type: RuntimeDefault}\n# Pod Security restricted requires both settings.\ncontainerSecurityContext:\n  allowPrivilegeEscalation: false\n  capabilities: {drop: [ALL]}\ninitContainers:\n  # AWS plugin covers any S3-compatible store; v1.14.x matches Velero 1.18.\n  - name: velero-plugin-for-aws\n    image: velero/velero-plugin-for-aws:v1.14.4@sha256:c85a7fa803569e3128c33e4f5766f84ab156c8d171c9f1dd2715581d45ce98fa\n    securityContext:\n      allowPrivilegeEscalation: false\n      capabilities: {drop: [ALL]}\n    volumeMounts:\n      - mountPath: /target\n        name: plugins\ncredentials:\n  # Secret comes from the credentials input, not the chart.\n  useSecret: true\n  existingSecret: velero-credentials\nconfiguration:\n  backupStorageLocation:\n    # One S3 location; bucket and URL are inputs.\n    - name: default\n      # Helm keeps the location when a later chart stops rendering it.\n      annotations: {helm.sh/resource-policy: keep}\n      provider: aws\n      default: true\n      # The caCert input; Velero checks the store's certificate with it.\n      caCertRef: {name: velero-ca, key: ca.crt}\n      config:\n        region: us-east-1\n        s3ForcePathStyle: \"true\"\n        # Velero writes Secrets into the backup as they are. The\n        # store encrypts them with the backupKey input (SSE-C).\n        customerKeyEncryptionSecret: velero-backup-key/key\n  # Kopia file-system backups work on any storage class, local-path included.\n  uploaderType: kopia\n  # No node agent by default, so no volume copy. Backups opt in with fileBackup.\n  defaultVolumesToFsBackup: false\n# CSI snapshots need per-driver setup; use file-system backups instead.\nsnapshotsEnabled: false\n",
         "version": "12.2.5"
       }
     ],
@@ -272,7 +272,7 @@
         {
           "workload": "velero",
           "kind": "Deployment",
-          "memory": "25Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
@@ -282,8 +282,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:HmdfgedYQFpzdtX40XNzNkun+ntT2bIbRYwSlOZZM0A=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "k3s",
@@ -309,8 +309,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:HmdfgedYQFpzdtX40XNzNkun+ntT2bIbRYwSlOZZM0A=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -335,8 +335,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:HmdfgedYQFpzdtX40XNzNkun+ntT2bIbRYwSlOZZM0A=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -361,8 +361,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:HmdfgedYQFpzdtX40XNzNkun+ntT2bIbRYwSlOZZM0A=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -377,7 +377,7 @@
         {
           "workload": "velero",
           "kind": "Deployment",
-          "memory": "23Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
@@ -387,8 +387,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:HmdfgedYQFpzdtX40XNzNkun+ntT2bIbRYwSlOZZM0A=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -413,8 +413,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:HmdfgedYQFpzdtX40XNzNkun+ntT2bIbRYwSlOZZM0A=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kubesolo",
@@ -440,11 +440,11 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:HmdfgedYQFpzdtX40XNzNkun+ntT2bIbRYwSlOZZM0A=",
+      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
       "addOns": {
         "helm-controller": "v0.17.9"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kubesolo",
@@ -470,11 +470,11 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:HmdfgedYQFpzdtX40XNzNkun+ntT2bIbRYwSlOZZM0A=",
+      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
       "addOns": {
         "helm-controller": "v0.17.9"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "rke2",
@@ -491,7 +491,7 @@
           "workload": "velero",
           "kind": "Deployment",
           "memory": "25Mi",
-          "cpu": "1m"
+          "cpu": "0"
         }
       ],
       "versions": [
@@ -500,11 +500,11 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:HmdfgedYQFpzdtX40XNzNkun+ntT2bIbRYwSlOZZM0A=",
+      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "rke2",
@@ -520,7 +520,7 @@
         {
           "workload": "velero",
           "kind": "Deployment",
-          "memory": "25Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
@@ -530,11 +530,11 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:HmdfgedYQFpzdtX40XNzNkun+ntT2bIbRYwSlOZZM0A=",
+      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-11-29"
     }
   ],
   "readmes": [

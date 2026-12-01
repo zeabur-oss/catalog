@@ -1,6 +1,6 @@
 {
   "id": "cloudnative-pg",
-  "sourceDigest": "h1:kxR2I/yV/uEYbOKkmqnpEBZvRo8+vX6+eVHsYbxjO1Q=",
+  "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v1",
     "defaults": {
@@ -75,7 +75,7 @@
     "releases": [
       {
         "chart": "cloudnative-pg",
-        "chartDigest": "sha256:b53d3991fe84bcf38767e7702cae78666265427a127a26fff168ab4207d2b1df",
+        "chartDigest": "sha256:9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887655960",
         "name": "cloudnative-pg",
         "namespace": "cnpg-system",
         "profiles": {
@@ -86,7 +86,7 @@
         "repo": "https://cloudnative-pg.github.io/charts",
         "type": "helm",
         "values": "# Pinned by digest; a tag alone can move.\nimage:\n  repository: ghcr.io/cloudnative-pg/cloudnative-pg\n  tag: 1.30.1@sha256:923c267ec29636db3bee20f993d0ec4973fa22998e1adad37da79e4d32b5bc07\nconfig:\n  # Reconcile Clusters in every namespace.\n  clusterWide: true\nmonitoring:\n  # No Prometheus operator assumed; metrics stay on the pod port.\n  podMonitorEnabled: false\n  grafanaDashboard:\n    create: false\n",
-        "version": "0.29.1"
+        "version": "0.29.2"
       },
       {
         "chart": "plugin-barman-cloud",
@@ -256,19 +256,19 @@
       "versions": [
         {
           "release": "cloudnative-pg",
-          "version": "0.29.1"
+          "version": "0.29.2"
         },
         {
           "release": "plugin-barman-cloud",
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:kxR2I/yV/uEYbOKkmqnpEBZvRo8+vX6+eVHsYbxjO1Q=",
+      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "k3s",
@@ -290,26 +290,26 @@
         {
           "workload": "plugin-barman-cloud",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "12Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "cloudnative-pg",
-          "version": "0.29.1"
+          "version": "0.29.2"
         },
         {
           "release": "plugin-barman-cloud",
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:kxR2I/yV/uEYbOKkmqnpEBZvRo8+vX6+eVHsYbxjO1Q=",
+      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -337,19 +337,19 @@
       "versions": [
         {
           "release": "cloudnative-pg",
-          "version": "0.29.1"
+          "version": "0.29.2"
         },
         {
           "release": "plugin-barman-cloud",
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:kxR2I/yV/uEYbOKkmqnpEBZvRo8+vX6+eVHsYbxjO1Q=",
+      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -377,19 +377,19 @@
       "versions": [
         {
           "release": "cloudnative-pg",
-          "version": "0.29.1"
+          "version": "0.29.2"
         },
         {
           "release": "plugin-barman-cloud",
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:kxR2I/yV/uEYbOKkmqnpEBZvRo8+vX6+eVHsYbxjO1Q=",
+      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -417,19 +417,19 @@
       "versions": [
         {
           "release": "cloudnative-pg",
-          "version": "0.29.1"
+          "version": "0.29.2"
         },
         {
           "release": "plugin-barman-cloud",
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:kxR2I/yV/uEYbOKkmqnpEBZvRo8+vX6+eVHsYbxjO1Q=",
+      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -444,7 +444,7 @@
         {
           "workload": "cnpg-cloudnative-pg",
           "kind": "Deployment",
-          "memory": "21Mi",
+          "memory": "20Mi",
           "cpu": "2m"
         },
         {
@@ -457,19 +457,19 @@
       "versions": [
         {
           "release": "cloudnative-pg",
-          "version": "0.29.1"
+          "version": "0.29.2"
         },
         {
           "release": "plugin-barman-cloud",
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:kxR2I/yV/uEYbOKkmqnpEBZvRo8+vX6+eVHsYbxjO1Q=",
+      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kubesolo",
@@ -498,22 +498,22 @@
       "versions": [
         {
           "release": "cloudnative-pg",
-          "version": "0.29.1"
+          "version": "0.29.2"
         },
         {
           "release": "plugin-barman-cloud",
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:kxR2I/yV/uEYbOKkmqnpEBZvRo8+vX6+eVHsYbxjO1Q=",
+      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
       "addOns": {
         "helm-controller": "v0.17.9"
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "kubesolo",
@@ -529,35 +529,35 @@
         {
           "workload": "cnpg-cloudnative-pg",
           "kind": "Deployment",
-          "memory": "22Mi",
+          "memory": "20Mi",
           "cpu": "2m"
         },
         {
           "workload": "plugin-barman-cloud",
           "kind": "Deployment",
-          "memory": "12Mi",
+          "memory": "11Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "cloudnative-pg",
-          "version": "0.29.1"
+          "version": "0.29.2"
         },
         {
           "release": "plugin-barman-cloud",
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:kxR2I/yV/uEYbOKkmqnpEBZvRo8+vX6+eVHsYbxjO1Q=",
+      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
       "addOns": {
         "helm-controller": "v0.17.9"
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "rke2",
@@ -573,8 +573,8 @@
         {
           "workload": "cnpg-cloudnative-pg",
           "kind": "Deployment",
-          "memory": "24Mi",
-          "cpu": "2m"
+          "memory": "23Mi",
+          "cpu": "3m"
         },
         {
           "workload": "plugin-barman-cloud",
@@ -586,22 +586,22 @@
       "versions": [
         {
           "release": "cloudnative-pg",
-          "version": "0.29.1"
+          "version": "0.29.2"
         },
         {
           "release": "plugin-barman-cloud",
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:kxR2I/yV/uEYbOKkmqnpEBZvRo8+vX6+eVHsYbxjO1Q=",
+      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     },
     {
       "distribution": "rke2",
@@ -630,22 +630,22 @@
       "versions": [
         {
           "release": "cloudnative-pg",
-          "version": "0.29.1"
+          "version": "0.29.2"
         },
         {
           "release": "plugin-barman-cloud",
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:kxR2I/yV/uEYbOKkmqnpEBZvRo8+vX6+eVHsYbxjO1Q=",
+      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:pW/IOZjWHt3Rdag6Xn/6Uv1tK7hJ/qc0lxQtmiZq8YU="
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-24"
+      "measuredAt": "2026-11-29"
     }
   ],
   "readmes": [
