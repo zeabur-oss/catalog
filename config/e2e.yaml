@@ -33,6 +33,12 @@ overrides:
             url: https://token.invalid/token
             subjectField: subject_token
             form: {grant_type: "urn:ietf:params:oauth:grant-type:token-exchange"}
+  local-path-provisioner:
+    local-path-provisioner: |
+      storageClass:
+        # k3s, RKE2's test cluster and KubeSolo already have a class named
+        # local-path, owned by their own add-on.
+        name: local-path-catalog
   velero:
     velero: |
       configuration:
