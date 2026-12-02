@@ -1,0 +1,249 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metabase
+  namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/metabase/
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: metabase
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: metabase
+        app.kubernetes.io/name: metabase
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: metabase
+        image: metabase/metabase:v0.65.7@sha256:f8dbde1aa67b525ed64637f1903a79c9320319360a9d7a3b995d68b8c0f3c2bb
+        ports:
+        - name: http
+          containerPort: 3000
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 200m
+            memory: 768Mi
+          limits:
+            cpu: '2'
+            memory: 1536Mi
+        env:
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: metabase-db-app
+              key: password
+        - name: MB_DB_TYPE
+          value: postgres
+        - name: MB_DB_CONNECTION_URI
+          value: jdbc:postgresql://metabase-db-rw:5432/metabase?user=metabase&password=$(DB_PASSWORD)&sslmode=verify-full&sslrootcert=/db-ca/ca.crt
+        - name: MB_ENCRYPTION_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: metabase-secrets
+              key: encryption-key
+        - name: MB_SITE_URL
+          value: https://{{ .Domain }}
+        - name: MB_ANON_TRACKING_ENABLED
+          value: 'false'
+        - name: MB_CHECK_FOR_UPDATES
+          value: 'false'
+        # The JVM heap defaults to a quarter of the memory limit.
+        - name: JAVA_OPTS
+          value: -XX:MaxRAMPercentage=65
+        volumeMounts:
+        - name: db-ca
+          mountPath: /db-ca
+          readOnly: true
+        # Database drivers that Metabase unpacks at start.
+        - name: plugins
+          mountPath: /plugins
+        # The log4j2 file appender writes to target/log under the working directory.
+        - name: target
+          mountPath: /target
+        - name: tmp
+          mountPath: /tmp
+        startupProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 20
+          failureThreshold: 6
+      volumes:
+      - name: db-ca
+        secret:
+          secretName: metabase-db-ca
+          items:
+          - {key: ca.crt, path: ca.crt}
+      - name: plugins
+        emptyDir:
+          sizeLimit: 512Mi
+      - name: target
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: tmp
+        emptyDir:
+          sizeLimit: 512Mi
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: metabase-setup
+  namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/metabase/
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: metabase
+        app.kubernetes.io/name: metabase-setup
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: setup
+        image: metabase/metabase:v0.65.7@sha256:f8dbde1aa67b525ed64637f1903a79c9320319360a9d7a3b995d68b8c0f3c2bb
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        env:
+        - name: ADMIN_EMAIL
+          value: '{{ .Inputs.adminEmail }}'
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: metabase-secrets
+              key: admin-password
+        command:
+        - /bin/bash
+        - -ec
+        - |
+          base=http://metabase:3000
+          until curl -fsS "$base/api/health" | grep -q '"ok"'; do sleep 2; done
+          token=$(curl -fsS "$base/api/session/properties" | sed -n 's/.*"setup-token":"\([^"]*\)".*/\1/p')
+          if [ -z "$token" ]; then
+            echo 'Metabase already has a user.'
+            exit 0
+          fi
+          printf '{"token":"%s","user":{"email":"%s","password":"%s","first_name":"Admin"},"prefs":{"site_name":"Metabase"}}' \
+            "$token" "$ADMIN_EMAIL" "$ADMIN_PASSWORD" |
+            curl -fsS -X POST -H 'Content-Type: application/json' --data-binary @- "$base/api/setup" > /dev/null
+          echo 'Administrator created.'
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: metabase
+  namespace: '{{ .Namespace }}'
+spec:
+  selector:
+    app.kubernetes.io/name: metabase
+  ports:
+  - name: http
+    port: 3000
+    targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: metabase
+  namespace: '{{ .Namespace }}'
+  annotations:
+    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: ['{{ .Domain }}']
+    secretName: metabase-tls
+  rules:
+  - host: '{{ .Domain }}'
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: metabase
+            port:
+              number: 3000
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: metabase-db
+  namespace: '{{ .Namespace }}'
+spec:
+  inheritedMetadata:
+    labels:
+      templates.zeabur.com/template: metabase
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie@sha256:0675340b02be838319b9b6f323c206693e519dcd62ec729d539be9f46bb7a2f9
+  enableSuperuserAccess: false
+  enablePDB: true
+  postgresUID: 26
+  postgresGID: 26
+  seccompProfile:
+    type: RuntimeDefault
+  bootstrap:
+    initdb:
+      database: metabase
+      owner: metabase
+      encoding: UTF8
+  storage:
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: '1'
+      memory: 1Gi
+  postgresql:
+    parameters:
+      shared_buffers: 128MB
+      max_connections: '100'
