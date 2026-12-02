@@ -1,0 +1,152 @@
+# Volumes on the disk of the node that runs the pod: a hostPath directory per
+# claim, with no network hop and no replication. Light enough for a single-node
+# cluster, where it fits a database that replicates itself or is backed up
+# elsewhere. k3s and KubeSolo already ship it as `local-path`; this component
+# is for clusters that do not (RKE2, or k3s started with `--disable=local-storage`)
+# or that want the storage class chosen and tuned from the catalog.
+apiVersion: catalog.zeabur.com/v1
+kind: Component
+metadata:
+  name: Local Path Provisioner
+  summary: Stores each volume on the disk of one node. Light, but with no copy on another node.
+  locales:
+    zh-TW:
+      summary: "把每個磁碟區存在單一節點的磁碟上。很輕量，但沒有其他節點的副本。"
+    zh-CN:
+      summary: "把每个卷存在单个节点的磁盘上。很轻量，但没有其他节点的副本。"
+  license: Apache-2.0
+  homepage: https://github.com/rancher/local-path-provisioner
+provides: {capability: local-storage}
+defaults:
+  single-node: optional
+  multi-node: optional
+kubeVersion: ">=1.34.0-0"
+distributions: [k3s, rke2, kubesolo]
+
+inputs:
+  - name: dataPath
+    description: >
+      The directory on each node where volumes are stored, as an absolute path.
+      k3s keeps its own volumes in /var/lib/rancher/k3s/storage, which is the
+      default. Set /var/lib/rancher/rke2/storage on RKE2, or another path on a
+      disk with enough room. Existing volumes stay where they are when you
+      change it.
+    release: local-path-provisioner
+    path: nodePathMap.0.paths.0
+    default: /var/lib/rancher/k3s/storage
+  - name: defaultClass
+    description: >
+      Make local-path the default StorageClass, so claims without a class use it.
+      Leave it false where another default class exists, such as the one k3s ships.
+    release: local-path-provisioner
+    path: storageClass.defaultClass
+    default: false
+  - name: reclaimPolicy
+    description: >
+      What happens to a volume's data when its claim is deleted: Delete removes
+      the directory, Retain leaves it on the node for you to remove.
+    release: local-path-provisioner
+    path: storageClass.reclaimPolicy
+    default: Delete
+
+releases:
+  - name: local-path-provisioner
+    type: helm
+    namespace: local-path-provisioner
+    chart: oci://ghcr.io/rancher/local-path-provisioner/charts/local-path-provisioner
+    version: 0.0.37
+    chartDigest: sha256:81033683ce790e593524b2105945ee0d81bf6608f0c85eb5e0c1082cc74ff03d
+    values: |
+      # One name for every object, so they never clash with the add-on of k3s
+      # or KubeSolo, whose objects are named local-path-provisioner-role and so on.
+      fullnameOverride: local-path-provisioner
+      # One provisioner process; two would race to create the same volume.
+      replicaCount: 1
+      image:
+        # Pinned by digest; a tag alone can move.
+        repository: docker.io/rancher/local-path-provisioner
+        tag: v0.0.37@sha256:e757967a5ec338f6a9b371c5a9688bedaa8c3578ea3dd4db329ea0084be0a86f
+      helperImage:
+        # The Pods that create and remove a volume's directory; the chart's latest has no digest.
+        repository: docker.io/library/busybox
+        tag: 1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+      # The upstream creates the class `local-path`. The provisioner name differs
+      # from the `rancher.io/local-path` of k3s, so two provisioners never claim
+      # the same volume.
+      storageClass:
+        create: true
+        name: local-path
+        # A volume binds to the node of the first pod that uses it, which then
+        # always runs there.
+        volumeBindingMode: WaitForFirstConsumer
+      nodePathMap:
+        # Every node, since no node is listed by name.
+        - node: DEFAULT_PATH_FOR_NON_LISTED_NODES
+          # The dataPath input replaces this; it is k3s's own storage directory.
+          paths: [/var/lib/rancher/k3s/storage]
+      # The provisioner only calls the API server; the helper Pods that touch
+      # the disk keep the chart's defaults (root, hostPath).
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      securityContext:
+        # Pod Security restricted, for the provisioner container only.
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+      resources:
+        # It watches claims and volumes and holds little state.
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 128Mi}
+
+detection:
+  helmCharts: [local-path-provisioner]
+  workloads:
+    - kind: Deployment
+      labels: {app.kubernetes.io/name: local-path-provisioner}
+    # The manifest of upstream and the add-on of k3s and KubeSolo.
+    - kind: Deployment
+      labels: {app: local-path-provisioner}
+
+security:
+  summary: >
+    ClusterRole: reads nodes, ConfigMaps, Pods and StorageClasses; reads and
+    updates PersistentVolumeClaims; creates, updates and deletes
+    PersistentVolumes. Role in its namespace: creates and deletes Pods. Those
+    helper Pods run as root with a hostPath mount of the data directory of a
+    node, so the namespace is privileged.
+  podSecurity: privileged
+
+smoke:
+  - name: provision
+    manifest: |
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata: {name: smoke, namespace: catalog-smoke}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path-catalog
+        resources:
+          requests: {storage: 1Gi}
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: smoke, namespace: catalog-smoke}
+      spec:
+        selector: {matchLabels: {app: smoke}}
+        template:
+          metadata: {labels: {app: smoke}}
+          spec:
+            containers:
+              - name: pause
+                image: registry.k8s.io/pause:3.10
+                volumeMounts: [{name: data, mountPath: /data}]
+            volumes:
+              - name: data
+                persistentVolumeClaim: {claimName: smoke}
+    wait:
+      # The claim stays Pending until the pod is scheduled, then the provisioner creates the volume.
+      - {resource: pvc/smoke, namespace: catalog-smoke, condition: "jsonpath={.status.phase}=Bound"}
+      - {resource: deployment/smoke, namespace: catalog-smoke}
+      - {resource: storageclass/local-path-catalog, condition: "jsonpath={.volumeBindingMode}=WaitForFirstConsumer"}
