@@ -1,0 +1,135 @@
+apiVersion: catalog.zeabur.com/v1
+kind: Template
+metadata:
+  name: Metabase
+  # renovate: depName=metabase/metabase
+  version: "v0.65.7"
+  summary: Dashboards and questions on your own databases, with PostgreSQL and an admin account ready.
+  locales:
+    zh-TW:
+      summary: "用你自己的資料庫做儀表板和查詢，搭配 PostgreSQL，並先建好管理員帳號。"
+    zh-CN:
+      summary: "用你自己的数据库做仪表盘和查询，搭配 PostgreSQL，并预先建好管理员账号。"
+  license: AGPL-3.0-only AND PostgreSQL AND Apache-2.0
+  # Also: https://cloudnative-pg.io/
+  # The metabase/metabase image is the open-source edition under the AGPL. The
+  # enterprise directory of the repository, under the Metabase Commercial
+  # License, goes only into the separate metabase/metabase-enterprise image:
+  # https://github.com/metabase/metabase/blob/v0.65.7/LICENSE.txt
+  homepage: https://www.metabase.com/
+  docs: https://www.metabase.com/docs/v0.65/installation-and-operation/running-metabase-on-docker
+
+requires:
+  - {component: traefik}
+  - {component: cert-manager}
+  - {component: cloudnative-pg}
+
+services:
+  - name: metabase
+    podSecurity: restricted
+    ports: [{name: http, port: 3000}]
+    resources: {requests: {cpu: 200m, memory: 768Mi}, limits: {cpu: "2", memory: 1536Mi}}
+    domains: ['{{ .Domain }}']
+  - name: metabase-db
+    podSecurity: restricted
+    ports: [{name: postgresql, port: 5432}]
+    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+
+inputs:
+  - name: adminEmail
+    label: Administrator email
+    locales:
+      zh-TW:
+        label: 管理員 Email
+        description: "第一個管理員的 Email，部署時就會建立好。密碼會自動產生，放在機密 metabase-secrets 的 admin-password。"
+      zh-CN:
+        label: 管理员邮箱
+        description: "第一个管理员的邮箱，部署时就会创建好。密码会自动生成，放在机密 metabase-secrets 的 admin-password。"
+    description: >-
+      Email of the first administrator, created at deploy time. The password
+      is generated in metabase-secrets/admin-password.
+    required: true
+    validation: {pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+  - name: adminPassword
+    description: Generated password of the first administrator. It is 64 hexadecimal characters, so it meets the digit and length rules of Metabase.
+    generate: {type: random, bytes: 32, encoding: hex}
+    secret: {name: metabase-secrets, key: admin-password}
+    validation: {pattern: '^[0-9a-f]{64}$'}
+  - name: encryptionKey
+    description: >-
+      Encrypts the connection details of the databases you add to Metabase. If
+      you lose it, Metabase cannot read them again.
+    generate: {type: random, bytes: 32, encoding: hex}
+    secret: {name: metabase-secrets, key: encryption-key}
+    validation: {pattern: '^[0-9a-f]{64}$'}
+
+security:
+  summary: >-
+    The container runs as UID 2000 with a read-only filesystem, no Kubernetes
+    token and all extra system privileges removed. Outbound traffic is not
+    limited. Usage reports and update checks are off.
+  locales:
+    zh-TW:
+      summary: "以 UID 2000 執行，檔案系統唯讀，沒有 Kubernetes 權杖，也拿掉了所有額外的系統權限。對外連線沒有限制。使用情況回報和更新檢查都已關閉。"
+    zh-CN:
+      summary: "以 UID 2000 运行，文件系统只读，没有 Kubernetes 令牌，也去掉了所有额外的系统权限。对外连接没有限制。使用情况上报和更新检查都已关闭。"
+  risks:
+    - risk: On an empty instance, the first visitor can create the administrator.
+      mitigation: >-
+        As soon as Metabase answers, the metabase-setup Job creates the
+        administrator from adminEmail and the generated password in
+        metabase-secrets/admin-password. It checks every two seconds, so the
+        window before it runs is short. If Metabase already has a user, the
+        Job changes nothing.
+      locales:
+        zh-TW:
+          risk: "全新的實例上，第一個連進來的人可以建立管理員。"
+          mitigation: "Metabase 一能回應，metabase-setup Job 就會用 adminEmail 和 metabase-secrets/admin-password 裡產生的密碼建立管理員。它每兩秒檢查一次，所以空窗期很短。Metabase 已經有使用者的話，Job 什麼都不會改。"
+        zh-CN:
+          risk: "全新的实例上，第一个连进来的人可以创建管理员。"
+          mitigation: "Metabase 一能响应，metabase-setup Job 就会用 adminEmail 和 metabase-secrets/admin-password 里生成的密码创建管理员。它每两秒检查一次，所以空窗期很短。Metabase 已经有用户的话，Job 什么都不会改。"
+    - risk: >-
+        Metabase connects to the databases that administrators add, and its
+        users run queries on them.
+      mitigation: >-
+        Give Metabase a read-only database user. The template does not limit
+        outbound traffic. To limit it, add an egress NetworkPolicy (a rule
+        that limits outbound traffic).
+      locales:
+        zh-TW:
+          risk: "Metabase 會連到管理員加入的資料庫，使用者會在上面執行查詢。"
+          mitigation: "請給 Metabase 一個唯讀的資料庫使用者。範本沒有限制對外連線，需要限制時，請加一條 egress NetworkPolicy（限制對外連線的規則）。"
+        zh-CN:
+          risk: "Metabase 会连到管理员添加的数据库，用户会在上面执行查询。"
+          mitigation: "请给 Metabase 一个只读的数据库用户。模板没有限制对外连接，需要限制时，请加一条 egress NetworkPolicy（限制对外连接的规则）。"
+    - risk: >-
+        The database pods (CloudNativePG) call the Kubernetes API with an
+        identity that the database operator creates.
+      mitigation: >-
+        The cloudnative-pg component creates separate permissions for each
+        database cluster. The Metabase Pod has no token.
+      locales:
+        zh-TW:
+          risk: "資料庫 Pod（CloudNativePG）會用資料庫 operator 建立的身分去呼叫 Kubernetes API。"
+          mitigation: "cloudnative-pg 元件會為每個資料庫叢集各建一組權限。Metabase 的 Pod 沒有權杖。"
+        zh-CN:
+          risk: "数据库 Pod（CloudNativePG）会用数据库 operator 创建的身份去调用 Kubernetes API。"
+          mitigation: "cloudnative-pg 组件会为每个数据库集群各建一组权限。Metabase 的 Pod 没有令牌。"
+
+smoke:
+  - name: postgresql-ready
+    resource: cluster/metabase-db
+    condition: condition=Ready
+    timeout: 900s
+  - name: metabase-ready
+    resource: deployment/metabase
+    timeout: 900s
+    http: {service: metabase, port: 3000, path: /api/health, status: 200, contains: '"ok"'}
+  - name: administrator-created
+    resource: deployment/metabase
+    timeout: 300s
+    http: {service: metabase, port: 3000, path: /api/session/properties, status: 200, contains: '"has-user-setup":true'}
+  - name: authentication-required
+    resource: deployment/metabase
+    timeout: 120s
+    http: {service: metabase, port: 3000, path: /api/user/current, status: 401}
