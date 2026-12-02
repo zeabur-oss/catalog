@@ -305,7 +305,7 @@ smoke:
   - name: dify-web reads system features from dify-api
     resource: deployment/dify-web
     timeout: 15m
-    http: {service: dify-web, port: 3000, path: /signin, status: 200, contains: sso_enforced_for_signin}
+    http: {service: dify-web, port: 3000, path: /install, status: 200, contains: sso_enforced_for_signin}
   - name: dify-proxy available
     resource: deployment/dify-proxy
     timeout: 15m
