@@ -36,7 +36,7 @@ rke2:
 # the standalone k3s-io one. v1.3.0 runs
 # Kubernetes 1.36.6: KubeSolo has no 1.37 release yet.
 kubesolo:
-  version: v1.3.0 # renovate: github-releases portainer/kubesolo
+  version: v1.3.1 # renovate: github-releases portainer/kubesolo
   sha256:
     amd64: 4c7b36d5553a9f5706ab8bdb7da3d7d2105591feddaf487c12fa2101985455f1 # kubesolo-<version>-linux-amd64.tar.gz
     arm64: 3535679e7ad04b0455829ceb578ae12f2f7821d372cfc0bd0f1a825bcb40db2b # kubesolo-<version>-linux-arm64.tar.gz
