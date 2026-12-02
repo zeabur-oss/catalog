@@ -81,6 +81,9 @@ spec:
         env:
         - name: PAPERLESS_URL
           value: https://{{ .Domain }}
+        # The smoke checks connect through 127.0.0.1.
+        - name: PAPERLESS_ALLOWED_HOSTS
+          value: 127.0.0.1
         - name: PAPERLESS_SECRET_KEY
           valueFrom:
             secretKeyRef:
@@ -135,7 +138,8 @@ spec:
           mountPath: /tmp
         - name: run
           mountPath: /run
-        # Paperless accepts only the hosts of PAPERLESS_URL and localhost.
+        # Paperless accepts only the hosts of PAPERLESS_URL and PAPERLESS_ALLOWED_HOSTS,
+        # and localhost.
         startupProbe:
           httpGet:
             path: /accounts/login/
