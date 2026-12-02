@@ -45,7 +45,7 @@ jobs:
           persist-credentials: false
       # The catalog command builds zeabur-catalog to work out sourceDigest, with the dev shell's Rust.
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@524114afd5e6616c12966c3b54cc5ffdc5a44805 # main
+        uses: zeabur-oss/.github/actions/ci-setup@a563e950a438622374b4bfe1dc3c0cb8b558ecd5 # main
       - name: List the components to test
         id: list
         env:
@@ -72,7 +72,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@524114afd5e6616c12966c3b54cc5ffdc5a44805 # main
+        uses: zeabur-oss/.github/actions/ci-setup@a563e950a438622374b4bfe1dc3c0cb8b558ecd5 # main
       - name: Restore the downloads
         uses: ./.github/actions/downloads
       - name: iSCSI module for Longhorn
@@ -131,7 +131,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@524114afd5e6616c12966c3b54cc5ffdc5a44805 # main
+        uses: zeabur-oss/.github/actions/ci-setup@a563e950a438622374b4bfe1dc3c0cb8b558ecd5 # main
       - name: Restore the downloads
         uses: ./.github/actions/downloads
       - name: Download the single-node amd64 measurements
