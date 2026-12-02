@@ -1,0 +1,153 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: anythingllm-data
+  namespace: '{{ .Namespace }}'
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: anythingllm
+  namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/anythingllm/
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: anythingllm
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: anythingllm
+        app.kubernetes.io/name: anythingllm
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: anythingllm
+        image: mintplexlabs/anythingllm:1.20.0@sha256:3e2b7bc8eb0f73a130fc575f1372bd4e7189e399a63c037497fc183c141fc0ae
+        ports:
+        - name: http
+          containerPort: 3001
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          # The entrypoint runs prisma generate and migrate in /app at every start.
+          readOnlyRootFilesystem: false
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 200m
+            memory: 512Mi
+          limits:
+            cpu: '2'
+            memory: 2Gi
+        env:
+        - name: SERVER_PORT
+          value: '3001'
+        - name: STORAGE_DIR
+          value: /app/server/storage
+        - name: AUTH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: anythingllm-secrets
+              key: auth-token
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: anythingllm-secrets
+              key: jwt-secret
+        - name: SIG_KEY
+          valueFrom:
+            secretKeyRef:
+              name: anythingllm-secrets
+              key: sig-key
+        - name: SIG_SALT
+          valueFrom:
+            secretKeyRef:
+              name: anythingllm-secrets
+              key: sig-salt
+        - name: DISABLE_TELEMETRY
+          value: 'true'
+        - name: DISABLE_SWAGGER_DOCS
+          value: 'true'
+        - name: DISABLE_METRICS_ENDPOINT
+          value: 'true'
+        volumeMounts:
+        - name: data
+          mountPath: /app/server/storage
+        startupProbe:
+          httpGet:
+            path: /api/ping
+            port: http
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /api/ping
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /api/ping
+            port: http
+          periodSeconds: 20
+          failureThreshold: 6
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: anythingllm-data
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: anythingllm
+  namespace: '{{ .Namespace }}'
+spec:
+  selector:
+    app.kubernetes.io/name: anythingllm
+  ports:
+  - name: http
+    port: 3001
+    targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: anythingllm
+  namespace: '{{ .Namespace }}'
+  annotations:
+    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: ['{{ .Domain }}']
+    secretName: anythingllm-tls
+  rules:
+  - host: '{{ .Domain }}'
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: anythingllm
+            port:
+              number: 3001
