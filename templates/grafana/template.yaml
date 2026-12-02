@@ -1,0 +1,134 @@
+apiVersion: catalog.zeabur.com/v1
+kind: Template
+metadata:
+  name: Grafana
+  # renovate: depName=grafana/grafana
+  version: "13.3.2"
+  summary: Dashboards and alerts for your metrics and logs, with PostgreSQL and an admin account ready.
+  locales:
+    zh-TW:
+      summary: "把指標和日誌做成儀表板與告警，搭配 PostgreSQL，並先建好管理員帳號。"
+    zh-CN:
+      summary: "把指标和日志做成仪表盘与告警，搭配 PostgreSQL，并预先建好管理员账号。"
+  license: AGPL-3.0-only AND Apache-2.0 AND PostgreSQL
+  # Also: https://cloudnative-pg.io/
+  homepage: https://grafana.com/oss/grafana/
+  docs: https://grafana.com/docs/grafana/v13.3/setup-grafana/installation/docker/
+
+requires:
+  - {component: traefik}
+  - {component: cert-manager}
+  - {component: cloudnative-pg}
+
+services:
+  - name: grafana
+    podSecurity: restricted
+    ports: [{name: http, port: 3000}]
+    resources: {requests: {cpu: 100m, memory: 192Mi}, limits: {cpu: "1", memory: 512Mi}}
+    domains: ['{{ .Domain }}']
+  - name: grafana-db
+    podSecurity: restricted
+    ports: [{name: postgresql, port: 5432}]
+    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+
+inputs:
+  - name: adminPassword
+    description: >-
+      Password of the administrator account admin, created at the first start.
+      Change it in Grafana after you sign in; the Secret is not applied again.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secret: {name: grafana-secrets, key: admin-password}
+    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+  - name: secretKey
+    description: >-
+      Encrypts the passwords and tokens that data sources and alert contact
+      points store. If you lose it, Grafana cannot read them again.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secret: {name: grafana-secrets, key: secret-key}
+    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    The container runs as UID 472 with a read-only filesystem, no Kubernetes
+    token and all extra system privileges removed. Outbound traffic is not
+    limited. Public sign-up is off, and so is anonymous access.
+  locales:
+    zh-TW:
+      summary: "以 UID 472 執行，檔案系統唯讀，沒有 Kubernetes 權杖，也拿掉了所有額外的系統權限。對外連線沒有限制。公開註冊和匿名存取都已關閉。"
+    zh-CN:
+      summary: "以 UID 472 运行，文件系统只读，没有 Kubernetes 令牌，也去掉了所有额外的系统权限。对外连接没有限制。公开注册和匿名访问都已关闭。"
+  risks:
+    - risk: Grafana creates the administrator admin with the published password admin.
+      mitigation: >-
+        The template gives Grafana a generated password through the
+        grafana-secrets Secret, so the account never has the default
+        password. Grafana reads the Secret only when it creates the account.
+      locales:
+        zh-TW:
+          risk: "Grafana 會用公開的密碼 admin 建立管理員帳號 admin。"
+          mitigation: "範本透過機密變數 grafana-secrets 給 Grafana 一組自動產生的密碼，所以帳號從來不會用預設密碼。Grafana 只在建立帳號時讀取這個機密。"
+        zh-CN:
+          risk: "Grafana 会用公开的密码 admin 创建管理员账号 admin。"
+          mitigation: "模板通过机密变量 grafana-secrets 给 Grafana 一个自动生成的密码，所以账号从来不会用默认密码。Grafana 只在创建账号时读取这个机密。"
+    - risk: >-
+        Data sources and alert webhooks make the server request addresses
+        that editors and administrators choose.
+      mitigation: >-
+        Only users with the right to add data sources or contact points can
+        choose an address. The template does not limit outbound traffic. To
+        limit it, add an egress NetworkPolicy (a rule that limits outbound
+        traffic).
+      locales:
+        zh-TW:
+          risk: "資料來源和告警 webhook 會讓伺服器去連編輯者和管理員指定的位址。"
+          mitigation: "只有能新增資料來源或聯絡點的使用者才能指定位址。範本沒有限制對外連線，需要限制時，請加一條 egress NetworkPolicy（限制對外連線的規則）。"
+        zh-CN:
+          risk: "数据源和告警 webhook 会让服务器去访问编辑者和管理员指定的地址。"
+          mitigation: "只有能添加数据源或联系点的用户才能指定地址。模板没有限制对外连接，需要限制时，请加一条 egress NetworkPolicy（限制对外连接的规则）。"
+    - risk: >-
+        The database pods (CloudNativePG) call the Kubernetes API with an
+        identity that the database operator creates.
+      mitigation: >-
+        The cloudnative-pg component creates separate permissions
+        for each database cluster. The Grafana Pod has no token.
+      locales:
+        zh-TW:
+          risk: "資料庫 Pod（CloudNativePG）會用資料庫 operator 建立的身分去呼叫 Kubernetes API。"
+          mitigation: "cloudnative-pg 元件會為每個資料庫叢集各建一組權限。Grafana 的 Pod 沒有權杖。"
+        zh-CN:
+          risk: "数据库 Pod（CloudNativePG）会用数据库 operator 创建的身份去调用 Kubernetes API。"
+          mitigation: "cloudnative-pg 组件会为每个数据库集群各建一组权限。Grafana 的 Pod 没有令牌。"
+    - risk: A plugin is code that runs inside the Grafana container.
+      mitigation: >-
+        The template turns off plugin downloads, at start and from the web
+        interface, and sends no usage reports.
+      locales:
+        zh-TW:
+          risk: "外掛是在 Grafana 容器裡執行的程式碼。"
+          mitigation: "範本關閉了外掛下載，啟動時和從網頁介面都不能下載，也不會回報使用情況。"
+        zh-CN:
+          risk: "插件是在 Grafana 容器里运行的代码。"
+          mitigation: "模板关闭了插件下载，启动时和从网页界面都不能下载，也不会上报使用情况。"
+
+smoke:
+  - name: postgresql-ready
+    resource: cluster/grafana-db
+    condition: condition=Ready
+    timeout: 900s
+  - name: grafana-ready
+    resource: deployment/grafana
+    timeout: 600s
+    http: {service: grafana, port: 3000, path: /api/health, status: 200, contains: '"database": "ok"'}
+  - name: authentication-required
+    resource: deployment/grafana
+    timeout: 120s
+    http: {service: grafana, port: 3000, path: /api/org, status: 401}
+  - name: administrator-created
+    resource: cluster/grafana-db
+    condition: condition=Ready
+    timeout: 120s
+    sql:
+      cluster: grafana-db
+      database: grafana
+      query: SELECT count(*) FROM "user" WHERE login = 'admin' AND is_admin
+      expect: "1"
