@@ -1,0 +1,128 @@
+apiVersion: catalog.zeabur.com/v1
+kind: Template
+metadata:
+  name: Listmonk
+  # renovate: depName=docker.io/listmonk/listmonk
+  version: "v6.2.0"
+  summary: A newsletter and mailing list manager, with PostgreSQL and an admin account ready.
+  locales:
+    zh-TW:
+      summary: "電子報與郵件名單管理工具，搭配 PostgreSQL，並先建好管理員帳號。"
+    zh-CN:
+      summary: "电子报与邮件列表管理工具，搭配 PostgreSQL，并预先建好管理员账号。"
+  license: AGPL-3.0-only AND PostgreSQL AND Apache-2.0
+  # Also: https://cloudnative-pg.io/
+  homepage: https://listmonk.app/
+  docs: https://listmonk.app/docs/installation/
+
+requires:
+  - {component: traefik}
+  - {component: cert-manager}
+  - {component: cloudnative-pg}
+
+services:
+  - name: listmonk
+    podSecurity: restricted
+    ports: [{name: http, port: 9000}]
+    resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: "1", memory: 512Mi}}
+    domains: ['{{ .Domain }}']
+  - name: listmonk-db
+    podSecurity: restricted
+    ports: [{name: postgresql, port: 5432}]
+    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+
+inputs:
+  - name: adminPassword
+    description: >-
+      Password of the super admin user admin, created when the database is
+      empty. Change it in Listmonk after you sign in; the Secret is not
+      applied again.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secret: {name: listmonk-secrets, key: admin-password}
+    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    The container runs as UID 1000 with a read-only filesystem, no Kubernetes
+    token and all extra system privileges removed. Outbound traffic is not
+    limited. After installation, only the admin user exists.
+  locales:
+    zh-TW:
+      summary: "以 UID 1000 執行，檔案系統唯讀，沒有 Kubernetes 權杖，也拿掉了所有額外的系統權限。對外連線沒有限制。安裝完只有 admin 一個使用者。"
+    zh-CN:
+      summary: "以 UID 1000 运行，文件系统只读，没有 Kubernetes 令牌，也去掉了所有额外的系统权限。对外连接没有限制。安装完只有 admin 一个用户。"
+  risks:
+    - risk: On an empty database, the first visitor can create the super admin on the setup page.
+      mitigation: >-
+        An init container creates the user admin with the generated password
+        when it installs the database, before Listmonk serves any request.
+      locales:
+        zh-TW:
+          risk: "資料庫是空的時候，第一個來訪的人可以在設定頁建立超級管理員。"
+          mitigation: "初始化容器在安裝資料庫時，就用自動產生的密碼建好使用者 admin，這發生在 Listmonk 開始處理請求之前。"
+        zh-CN:
+          risk: "数据库是空的时候，第一个来访的人可以在设置页创建超级管理员。"
+          mitigation: "初始化容器在安装数据库时，就用自动生成的密码建好用户 admin，这发生在 Listmonk 开始处理请求之前。"
+    - risk: >-
+        The subscription form and the archive pages are public, so anyone can
+        sign up to a public list.
+      mitigation: >-
+        Listmonk adds only the lists that you mark as public to the form. A
+        list can ask a subscriber to confirm by email (double opt-in).
+      locales:
+        zh-TW:
+          risk: "訂閱表單和存檔頁面是公開的，任何人都可以訂閱公開名單。"
+          mitigation: "Listmonk 只會把你標成公開的名單放進表單。名單可以要求訂閱者用電子郵件確認（雙重確認）。"
+        zh-CN:
+          risk: "订阅表单和存档页面是公开的，任何人都可以订阅公开列表。"
+          mitigation: "Listmonk 只会把你标成公开的列表放进表单。列表可以要求订阅者用电子邮件确认（双重确认）。"
+    - risk: >-
+        Webhooks and bounce mailboxes make the server connect to addresses
+        that administrators choose.
+      mitigation: >-
+        Only signed-in users with the right permissions can set these
+        addresses. The template does not limit outbound traffic. To limit it,
+        add an egress NetworkPolicy (a rule that limits outbound traffic).
+      locales:
+        zh-TW:
+          risk: "Webhook 和退信信箱會讓伺服器去連管理員指定的位址。"
+          mitigation: "只有已登入且有相應權限的使用者可以設定這些位址。範本沒有限制對外連線，需要限制時，請加一條 egress NetworkPolicy（限制對外連線的規則）。"
+        zh-CN:
+          risk: "Webhook 和退信邮箱会让服务器去连接管理员指定的地址。"
+          mitigation: "只有已登录且有相应权限的用户可以设置这些地址。模板没有限制对外连接，需要限制时，请加一条 egress NetworkPolicy（限制对外连接的规则）。"
+    - risk: >-
+        The database pods (CloudNativePG) call the Kubernetes API with an
+        identity that the database operator creates.
+      mitigation: >-
+        The cloudnative-pg component creates separate permissions
+        for each database cluster. The Listmonk Pod has no token.
+      locales:
+        zh-TW:
+          risk: "資料庫 Pod（CloudNativePG）會用資料庫 operator 建立的身分去呼叫 Kubernetes API。"
+          mitigation: "cloudnative-pg 元件會為每個資料庫叢集各建一組權限。Listmonk 的 Pod 沒有權杖。"
+        zh-CN:
+          risk: "数据库 Pod（CloudNativePG）会用数据库 operator 创建的身份去调用 Kubernetes API。"
+          mitigation: "cloudnative-pg 组件会为每个数据库集群各建一组权限。Listmonk 的 Pod 没有令牌。"
+
+smoke:
+  - name: postgresql-ready
+    resource: cluster/listmonk-db
+    condition: condition=Ready
+    timeout: 900s
+  - name: listmonk-ready
+    resource: deployment/listmonk
+    timeout: 600s
+    http: {service: listmonk, port: 9000, path: /health, status: 200, contains: '"data":true'}
+  - name: authentication-required
+    resource: deployment/listmonk
+    timeout: 120s
+    http: {service: listmonk, port: 9000, path: /api/lists, status: 403}
+  - name: administrator-created
+    resource: cluster/listmonk-db
+    condition: condition=Ready
+    timeout: 120s
+    sql:
+      cluster: listmonk-db
+      database: listmonk
+      query: SELECT count(*) FROM users WHERE username = 'admin' AND status = 'enabled'
+      expect: "1"
