@@ -51,10 +51,10 @@ inputs:
     required: true
     validation: {pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
   - name: adminPassword
-    description: Generated password of the first administrator.
-    generate: {type: random, bytes: 32, encoding: base64url}
+    description: Generated password of the first administrator. It is 64 hexadecimal characters, so it meets the digit and length rules of Metabase.
+    generate: {type: random, bytes: 32, encoding: hex}
     secret: {name: metabase-secrets, key: admin-password}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    validation: {pattern: '^[0-9a-f]{64}$'}
   - name: encryptionKey
     description: >-
       Encrypts the connection details of the databases you add to Metabase. If
