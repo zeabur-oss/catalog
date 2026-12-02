@@ -1,0 +1,70 @@
+apiVersion: catalog.zeabur.com/v1
+kind: Template
+metadata:
+  name: Excalidraw
+  # renovate: depName=excalidraw/excalidraw
+  version: "latest"
+  summary: A whiteboard in the browser for hand-drawn diagrams, served as static files.
+  locales:
+    zh-TW:
+      summary: "在瀏覽器裡畫手繪風格圖表的白板，以靜態檔案提供。"
+    zh-CN:
+      summary: "在浏览器里画手绘风格图表的白板，以静态文件提供。"
+  license: MIT
+  homepage: https://excalidraw.com/
+  docs: https://github.com/excalidraw/excalidraw/blob/master/README.md
+
+requires: [{component: traefik}, {component: cert-manager}]
+
+services:
+  - name: excalidraw
+    podSecurity: restricted
+    ports: [{name: http, port: 8080}]
+    resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 200m, memory: 64Mi}}
+    domains: ['{{ .Domain }}']
+
+security:
+  summary: >-
+    The container runs nginx as UID 101 with a read-only filesystem, no
+    Kubernetes token and all extra system privileges removed. It serves static
+    files only and stores nothing, so the service has no login and no data.
+    Drawings stay in the visitor's browser.
+  locales:
+    zh-TW:
+      summary: "容器以 UID 101 執行 nginx，檔案系統唯讀，沒有 Kubernetes 權杖，也拿掉了所有額外的系統權限。它只提供靜態檔案、不儲存任何東西，所以服務沒有登入，也沒有資料。圖都留在訪客自己的瀏覽器裡。"
+    zh-CN:
+      summary: "容器以 UID 101 运行 nginx，文件系统只读，没有 Kubernetes 令牌，也去掉了所有额外的系统权限。它只提供静态文件、不存储任何东西，所以服务没有登录，也没有数据。图都留在访客自己的浏览器里。"
+  risks:
+    - risk: Anyone who opens the domain can use the whiteboard.
+      mitigation: >-
+        The service holds no drawings, so there is nothing to read. To limit who
+        can reach it, put an authentication layer in front of the domain.
+      locales:
+        zh-TW:
+          risk: "任何打開網域的人都能使用這個白板。"
+          mitigation: "服務裡沒有存任何圖，所以沒有東西可讀。想限制誰能連進來，請在網域前面加一層身分驗證。"
+        zh-CN:
+          risk: "任何打开域名的人都能使用这个白板。"
+          mitigation: "服务里没有存任何图，所以没有东西可读。想限制谁能连进来，请在域名前面加一层身份验证。"
+    - risk: >-
+        The published image is built with the settings of excalidraw.com.
+        Live collaboration, shareable links and the shape libraries connect the
+        visitor's browser to Excalidraw's own hosted servers.
+      mitigation: >-
+        Drawing, saving to a file and exporting work without those servers.
+        Skip collaboration, shareable links and the library browser if the
+        drawings must not leave your network. The image has no setting to
+        change these addresses.
+      locales:
+        zh-TW:
+          risk: "發佈的映像檔是用 excalidraw.com 的設定建置的。即時協作、分享連結和圖形庫，會讓訪客的瀏覽器連到 Excalidraw 自己代管的伺服器。"
+          mitigation: "繪圖、存成檔案和匯出都不需要那些伺服器。如果圖不能離開你的網路，請不要用協作、分享連結和圖形庫瀏覽。映像檔沒有設定可以更改這些位址。"
+        zh-CN:
+          risk: "发布的镜像是用 excalidraw.com 的配置构建的。实时协作、分享链接和图形库，会让访客的浏览器连到 Excalidraw 自己托管的服务器。"
+          mitigation: "绘图、保存为文件和导出都不需要那些服务器。如果图不能离开你的网络，请不要用协作、分享链接和图形库浏览。镜像没有设置可以更改这些地址。"
+
+smoke:
+  - name: excalidraw-ready
+    resource: deployment/excalidraw
+    timeout: 300s
+    http: {service: excalidraw, port: 8080, path: /, status: 200, contains: Excalidraw}
