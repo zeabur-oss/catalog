@@ -160,66 +160,6 @@
       "measuredAt": "2026-11-20"
     },
     {
-      "distribution": "kubesolo",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "dragonfly-operator",
-          "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "dragonfly-operator",
-          "version": "v1.7.1"
-        }
-      ],
-      "sourceDigest": "h1:agJtm4yj1j5dfIdccXsZNcfRIthgHy+cvHc3fVqfES4=",
-      "addOns": {
-        "helm-controller": "v0.17.9"
-      },
-      "measuredAt": "2026-11-20"
-    },
-    {
-      "distribution": "kubesolo",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "dragonfly-operator",
-          "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "dragonfly-operator",
-          "version": "v1.7.1"
-        }
-      ],
-      "sourceDigest": "h1:agJtm4yj1j5dfIdccXsZNcfRIthgHy+cvHc3fVqfES4=",
-      "addOns": {
-        "helm-controller": "v0.17.9"
-      },
-      "measuredAt": "2026-11-20"
-    },
-    {
       "distribution": "rke2",
       "profile": "single-node",
       "platform": {
