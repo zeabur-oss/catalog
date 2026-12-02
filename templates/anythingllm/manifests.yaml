@@ -83,6 +83,10 @@ spec:
             secretKeyRef:
               name: anythingllm-secrets
               key: sig-salt
+        # The upstream replacement for the SYS_ADMIN capability, which a
+        # restricted pod cannot have.
+        - name: ANYTHINGLLM_CHROMIUM_ARGS
+          value: --no-sandbox,--disable-setuid-sandbox
         - name: DISABLE_TELEMETRY
           value: 'true'
         - name: DISABLE_SWAGGER_DOCS
