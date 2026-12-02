@@ -110,7 +110,7 @@ spec:
           periodSeconds: 10
         livenessProbe:
           httpGet:
-            path: /api/health
+            path: /healthz
             port: http
           periodSeconds: 20
           failureThreshold: 6
