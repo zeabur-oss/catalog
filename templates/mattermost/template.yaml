@@ -72,18 +72,18 @@ security:
   risks:
     - risk: On an empty server, the first account that signs up becomes the system administrator.
       mitigation: >-
-        An init container creates the administrator admin with the generated
-        password before Mattermost serves any request, and an account needs an
-        invitation. The administrator invites other people. After the
-        first start, a marker on the data volume stops the init container
-        from setting the password again.
+        As soon as Mattermost answers, the mattermost-setup Job signs up the
+        administrator admin with the generated password. It checks every two
+        seconds, so the window before it runs is short. After that, an account
+        needs an invitation, and the administrator invites other people. The
+        Job never changes the password of an existing account.
       locales:
         zh-TW:
           risk: "全新的伺服器上，第一個註冊的帳號會變成系統管理員。"
-          mitigation: "Mattermost 開始處理請求之前，初始化容器就用自動產生的密碼建好管理員 admin，而且建立帳號需要邀請。其他人由管理員邀請加入。第一次啟動之後，資料磁碟區上的標記會讓初始化容器不再重設密碼。"
+          mitigation: "Mattermost 一能回應，mattermost-setup Job 就會用自動產生的密碼註冊管理員 admin。它每兩秒檢查一次，所以空窗期很短。之後建立帳號需要邀請，其他人由管理員邀請加入。這個 Job 不會改動既有帳號的密碼。"
         zh-CN:
           risk: "全新的服务器上，第一个注册的账号会变成系统管理员。"
-          mitigation: "Mattermost 开始处理请求之前，初始化容器就用自动生成的密码建好管理员 admin，而且创建账号需要邀请。其他人由管理员邀请加入。第一次启动之后，数据卷上的标记会让初始化容器不再重置密码。"
+          mitigation: "Mattermost 一能响应，mattermost-setup Job 就会用自动生成的密码注册管理员 admin。它每两秒检查一次，所以空窗期很短。之后创建账号需要邀请，其他人由管理员邀请加入。这个 Job 不会改动现有账号的密码。"
     - risk: >-
         Webhooks, slash commands and link previews make the server request
         addresses that users and administrators choose.
