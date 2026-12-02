@@ -2,7 +2,7 @@
 
 [Grafana](https://grafana.com/oss/grafana/) 把指标、日志和其他数据做成仪表盘与告警。数据来自你连接的数据源，例如 Prometheus、Loki 或 SQL 数据库。
 
-这个模板在你的域名后面运行一个 Grafana。仪表盘和设置用 SQLite 存在 5 GiB 的卷上。公开注册已关闭，第一次启动时会建好名为 `admin` 的管理员账号。
+这个模板在你的域名后面运行一个 Grafana，并附带专属的 PostgreSQL 数据库。公开注册已关闭，第一次启动时会建好名为 `admin` 的管理员账号。
 
 ## 开始使用
 
@@ -34,11 +34,7 @@ curl -H "Authorization: Bearer <token>" https://grafana.example.com/api/search
 
 ### 备份数据
 
-Grafana 把仪表盘、用户和设置用 SQLite 存在卷 `grafana-data` 上，挂载在 `/var/lib/grafana`。用 `grafana` 服务的**文件**标签页就能复制。文件夹很大时改用 kubectl。`kubectl -n <namespace> get pods` 会列出副本名称：
-
-```sh
-kubectl -n <namespace> cp <replica>:/var/lib/grafana ./grafana-data
-```
+Grafana 把仪表盘、用户和设置存在 `grafana-db` 数据库，没有往卷里放任何东西。在项目中打开 `grafana-db` 数据库。到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
 
 ## 故障排除
 

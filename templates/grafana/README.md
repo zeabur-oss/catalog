@@ -2,7 +2,7 @@
 
 [Grafana](https://grafana.com/oss/grafana/) turns metrics, logs and other data into dashboards and alerts. It reads the data from the data sources you connect, such as Prometheus, Loki or a SQL database.
 
-This template runs one Grafana behind your domain. It stores dashboards and settings in SQLite on a 5 GiB volume. Sign-up is off, and an administrator account named `admin` is created at the first start.
+This template runs one Grafana behind your domain. It has its own PostgreSQL database. Sign-up is off, and an administrator account named `admin` is created at the first start.
 
 ## Getting started
 
@@ -34,11 +34,7 @@ See [Service accounts](https://grafana.com/docs/grafana/v13.3/administration/ser
 
 ### Back up the data
 
-Grafana keeps dashboards, users and settings in SQLite on the volume `grafana-data`, mounted at `/var/lib/grafana`. Copy it with the **Files** tab of the `grafana` service. For a large folder, use kubectl. `kubectl -n <namespace> get pods` lists the replica names:
-
-```sh
-kubectl -n <namespace> cp <replica>:/var/lib/grafana ./grafana-data
-```
+Grafana keeps dashboards, users and settings in the `grafana-db` database. It keeps nothing on a volume. In the project, open the `grafana-db` database. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
 
 ## Troubleshooting
 
