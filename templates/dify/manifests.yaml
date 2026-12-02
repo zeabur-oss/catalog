@@ -266,7 +266,7 @@ data:
     \ /tmp/uwsgi;\n  scgi_temp_path /tmp/scgi;\n  client_max_body_size 100m;\n  proxy_set_header Host $host;\n  proxy_set_header\
     \ X-Forwarded-For $proxy_add_x_forwarded_for;\n  proxy_set_header X-Forwarded-Proto https;\n  proxy_set_header X-Forwarded-Port\
     \ 443;\n  proxy_http_version 1.1;\n  proxy_set_header Connection \"\";\n  proxy_buffering off;\n  proxy_read_timeout 3600s;\n\
-    \  proxy_send_timeout 3600s;\n  server {\n    listen 8080;\n    server_name _;\n    location ~ ^/(console/api|api|v1|files|mcp|triggers)(/|$)\
+    \  proxy_send_timeout 3600s;\n  server {\n    listen 8080;\n    server_name _;\n    location ~ ^/(console/api|api|v1|openapi|files|mcp|triggers|callbacks/human-input/v2/im)(/|$)\
     \ { proxy_pass http://dify-api:5001; }\n    location ~ ^/e/([^/]+)(/.*)?$ {\n      set $hook_id $1;\n      proxy_pass\
     \ http://dify-plugin:5002;\n      proxy_set_header Dify-Hook-Url https://$host$request_uri;\n      proxy_redirect ~^/(?!e/)(.+)$\
     \ /e/$hook_id/$1;\n    }\n    location / { proxy_pass http://dify-web:3000; }\n  }\n}\n"
@@ -444,7 +444,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: dify-api
-        image: docker.io/langgenius/dify-api:1.19.0@sha256:0d67842aedcb9b5884f75b88c4a5dd812e637916bff1ca892831f7ace2f3204f
+        image: docker.io/langgenius/dify-api:1.20.0@sha256:9acb839cd797532ee2fd7a357c9bca0c15710ace99ceca3702ea990239d5c8b7
         ports:
         - name: http
           containerPort: 5001
@@ -694,7 +694,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: dify-worker
-        image: docker.io/langgenius/dify-api:1.19.0@sha256:0d67842aedcb9b5884f75b88c4a5dd812e637916bff1ca892831f7ace2f3204f
+        image: docker.io/langgenius/dify-api:1.20.0@sha256:9acb839cd797532ee2fd7a357c9bca0c15710ace99ceca3702ea990239d5c8b7
         env:
         - name: DB_TYPE
           value: postgresql
@@ -945,7 +945,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: dify-beat
-        image: docker.io/langgenius/dify-api:1.19.0@sha256:0d67842aedcb9b5884f75b88c4a5dd812e637916bff1ca892831f7ace2f3204f
+        image: docker.io/langgenius/dify-api:1.20.0@sha256:9acb839cd797532ee2fd7a357c9bca0c15710ace99ceca3702ea990239d5c8b7
         env:
         - name: DB_TYPE
           value: postgresql
@@ -1200,7 +1200,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: dify-web
-        image: docker.io/langgenius/dify-web:1.19.0@sha256:f5f1ad000d6a268ae6b29b84c5095069fbd5994cbe43f937a3d32caa00038b4c
+        image: docker.io/langgenius/dify-web:1.20.0@sha256:70bfcf68a607a38d65fdc3b84a00386bd76413ffb293e2ab1fe5e6768f6b3efc
         ports:
         - name: http
           containerPort: 3000
