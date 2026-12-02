@@ -1,0 +1,57 @@
+## 简介
+
+[Paperless-ngx](https://docs.paperless-ngx.com/) 是文档归档系统。你上传扫描件和文档，它用 OCR 识别文字，之后可以用搜索、标签和往来对象找回来。
+
+这个模板在你的域名后面运行一个 Paperless-ngx，并附带专属的 PostgreSQL 数据库和 Dragonfly 队列。文档放在 20 GiB 的卷上。公开注册已关闭，第一次启动时会建好名为 `admin` 的管理员账号。
+
+## 开始使用
+
+1. 在 Zeabur 开源版打开 `paperless-ngx` 服务。**概览**显示副本已就绪，服务就启动好了。第一次启动要几分钟。域名在**网络**标签页的**公开域名**中，就是你在安装表单填的域名，例如 `paperless.example.com`。
+2. 以 `admin` 登录。密码从 `paperless-ngx` 服务获取：打开**变量**，在**来自配置文件和机密变量**中点击 `paperless-ngx-secrets`，再点击 `admin-password` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `paperless-ngx-secrets` 的 `admin-password`：
+
+   ```sh
+   kubectl -n <namespace> get secret paperless-ngx-secrets -o jsonpath='{.data.admin-password}' | base64 -d
+   ```
+
+3. 登录后在 Paperless-ngx 里改密码。Paperless-ngx 不会改已存在账号的密码，所以之后改机密不会改变密码。
+4. 用上传按钮上传第一份文档。
+
+同一个机密还有 `secret-key`（用来签署会话）和 `redis-password`（队列的密码）。登录用不到它们。
+
+## 配置
+
+### 设置 OCR 语言
+
+输入项 `ocrLanguage` 设置 Paperless-ngx 预期文档使用的语言，用 Tesseract 的代码，例如 `eng` 或 `deu+eng`。镜像内置英文、德文、意大利文、西班牙文和法文。其他语言要在启动时另外安装，模板不会这样做。详见 Paperless-ngx 文档的 [`PAPERLESS_OCR_LANGUAGE`](https://docs.paperless-ngx.com/configuration/#PAPERLESS_OCR_LANGUAGE)。
+
+### 创建 API 令牌
+
+打开用户菜单，进入 **My Profile**，创建 API 验证令牌。把令牌放在 `Authorization` 头里发送：
+
+```sh
+curl -H "Authorization: Token <token>" https://paperless.example.com/api/documents/
+```
+
+详见 Paperless-ngx 文档的 [The REST API](https://docs.paperless-ngx.com/api/)。
+
+### 备份数据
+
+Paperless-ngx 把记录存在 `paperless-ngx-db` 数据库。在项目中打开 `paperless-ngx-db`，到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。原始文档和归档文档放在卷 `paperless-ngx-media` 上，挂载在 `/usr/src/paperless/media`。搜索索引和分类模型放在卷 `paperless-ngx-data` 上。用 `paperless-ngx` 服务的**文件**标签页复制媒体卷。文件夹很大时，改用 kubectl。`kubectl -n <namespace> get pods` 会列出副本名称：
+
+```sh
+kubectl -n <namespace> cp <replica>:/usr/src/paperless/media ./paperless-media
+```
+
+`consume` 和 `export` 文件夹是临时的，重启后会是空的，请不要把文件留在里面。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+
+## 故障排除
+
+### 页面显示 502 或打不开
+
+在 Zeabur 开源版打开 `paperless-ngx` 服务。确认**概览**显示副本已就绪，再看**日志**标签页。副本没有就绪时，打开**部署记录**，切换到**事件**。事件出现 `OOMKilled`，表示服务的内存不够，到**设置** → **计算资源**调高**内存上限**。域名或证书一直没有完成时，见域名文档的[遇到问题](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/domains/#遇到问题)。
+
+详见 Zeabur 开源版文档的[调整副本、资源和健康检查](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/service-settings/)和[查看日志、事件和用量，打开终端](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/logs-terminal/)。
+
+### 页面显示 Bad Request (400)
+
+Paperless-ngx 只接受你在安装表单填的域名。请用那个域名打开网站，不要用 IP 地址或其他名称。
