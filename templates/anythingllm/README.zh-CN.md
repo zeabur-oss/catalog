@@ -27,7 +27,7 @@ AnythingLLM 用 `anythingllm-secrets` 里的 `sig-key` 和 `sig-salt`，加密�
 
 ### 备份数据
 
-AnythingLLM 的所有数据都在卷 `anythingllm-data` 上，挂载在 `/app/server/storage`。用 `anythingllm` 服务的**文件**标签页就能复制。文件夹很大时改用 kubectl。`kubectl -n <namespace> get pods` 会列出副本名称：
+AnythingLLM 的所有数据都在卷 `anythingllm-data` 上，挂载在 `/app/server/storage`。里面的 `.env` 文件存着你在网页界面改过的设置。用 `anythingllm` 服务的**文件**标签页就能复制。文件夹很大时改用 kubectl。`kubectl -n <namespace> get pods` 会列出副本名称：
 
 ```sh
 kubectl -n <namespace> cp <replica>:/app/server/storage ./anythingllm-data

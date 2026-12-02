@@ -27,7 +27,7 @@ AnythingLLM encrypts the keys and settings it stores with `sig-key` and `sig-sal
 
 ### Back up the data
 
-AnythingLLM keeps everything on the volume `anythingllm-data`, mounted at `/app/server/storage`. Copy it with the **Files** tab of the `anythingllm` service. For a large folder, use kubectl. `kubectl -n <namespace> get pods` lists the replica names:
+AnythingLLM keeps everything on the volume `anythingllm-data`, mounted at `/app/server/storage`. The file `.env` in it holds the settings that you change in the web interface. Copy it with the **Files** tab of the `anythingllm` service. For a large folder, use kubectl. `kubectl -n <namespace> get pods` lists the replica names:
 
 ```sh
 kubectl -n <namespace> cp <replica>:/app/server/storage ./anythingllm-data

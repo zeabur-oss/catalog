@@ -38,6 +38,29 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+      # AnythingLLM saves the settings that you change in its web interface to
+      # /app/server/.env. The file lives on the volume, as the upstream Docker
+      # docs do, and a mounted file has to exist first.
+      - name: settings-file
+        image: mintplexlabs/anythingllm:1.20.0@sha256:3e2b7bc8eb0f73a130fc575f1372bd4e7189e399a63c037497fc183c141fc0ae
+        command: [/bin/sh, -ec, 'touch /storage/.env']
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
+        volumeMounts:
+        - name: data
+          mountPath: /storage
       containers:
       - name: anythingllm
         image: mintplexlabs/anythingllm:1.20.0@sha256:3e2b7bc8eb0f73a130fc575f1372bd4e7189e399a63c037497fc183c141fc0ae
@@ -96,6 +119,9 @@ spec:
         volumeMounts:
         - name: data
           mountPath: /app/server/storage
+        - name: data
+          mountPath: /app/server/.env
+          subPath: .env
         startupProbe:
           httpGet:
             path: /api/ping
