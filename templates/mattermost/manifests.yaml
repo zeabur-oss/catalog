@@ -1,0 +1,293 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mattermost-data
+  namespace: '{{ .Namespace }}'
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mattermost
+  namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mattermost/
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mattermost
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: mattermost
+        app.kubernetes.io/name: mattermost
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      # Writes the file that creates the first administrator. Once the
+      # marker exists on the data volume, the file holds no user, so a
+      # password that you change in Mattermost stays.
+      - name: prepare-admin
+        image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+        command:
+        - /bin/sh
+        - -ec
+        - |
+          printf '{"type":"version","version":1}\n' > /bootstrap/admin.jsonl
+          if [ ! -e /mattermost/data/.admin-created ]; then
+            printf '{"type":"user","user":{"username":"admin","email":"%s","password":"%s","roles":"system_admin system_user"}}\n' "$ADMIN_EMAIL" "$ADMIN_PASSWORD" >> /bootstrap/admin.jsonl
+          fi
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 100m
+            memory: 32Mi
+        env:
+        - name: ADMIN_EMAIL
+          value: '{{ .Inputs.adminEmail }}'
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mattermost-secrets
+              key: admin-password
+        volumeMounts:
+        - name: bootstrap
+          mountPath: /bootstrap
+        - name: data
+          mountPath: /mattermost/data
+          readOnly: true
+      - name: import-admin
+        image: docker.io/mattermost/mattermost-team-edition:12.1.1@sha256:f27a03a3a2ef808fb9c82b95ee22a4b9fc6466b423812202f6831307e6336434
+        command: [/mattermost/bin/mattermost]
+        args: [import, bulk, /bootstrap/admin.jsonl, --apply]
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        env: &env
+        - name: DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mattermost-db-app
+              key: password
+        - name: MM_SQLSETTINGS_DRIVERNAME
+          value: postgres
+        - name: MM_SQLSETTINGS_DATASOURCE
+          value: postgres://mattermost:$(DATABASE_PASSWORD)@mattermost-db-rw:5432/mattermost?sslmode=verify-full&sslrootcert=/db-ca/ca.crt
+        - name: MM_CONFIG
+          value: postgres://mattermost:$(DATABASE_PASSWORD)@mattermost-db-rw:5432/mattermost?sslmode=verify-full&sslrootcert=/db-ca/ca.crt
+        - name: MM_SERVICESETTINGS_SITEURL
+          value: https://{{ .Domain }}
+        - name: MM_LOGSETTINGS_ENABLEFILE
+          value: 'false'
+        - name: MM_LOGSETTINGS_ENABLEDIAGNOSTICS
+          value: 'false'
+        - name: MM_SERVICESETTINGS_ENABLESECURITYFIXALERT
+          value: 'false'
+        - name: MM_TEAMSETTINGS_ENABLEOPENSERVER
+          value: 'false'
+        - name: MM_PLUGINSETTINGS_ENABLE
+          value: 'false'
+        volumeMounts: &mounts
+        - name: bootstrap
+          mountPath: /bootstrap
+          readOnly: true
+        - name: db-ca
+          mountPath: /db-ca
+          readOnly: true
+        - name: data
+          mountPath: /mattermost/data
+        - name: plugins
+          mountPath: /mattermost/plugins
+        - name: client-plugins
+          mountPath: /mattermost/client/plugins
+        - name: tmp
+          mountPath: /tmp
+        - name: tmp
+          mountPath: /var/tmp
+          subPath: var-tmp
+      - name: mark-admin
+        image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+        command: [/bin/touch, /mattermost/data/.admin-created]
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 100m
+            memory: 32Mi
+        volumeMounts:
+        - name: data
+          mountPath: /mattermost/data
+      containers:
+      - name: mattermost
+        image: docker.io/mattermost/mattermost-team-edition:12.1.1@sha256:f27a03a3a2ef808fb9c82b95ee22a4b9fc6466b423812202f6831307e6336434
+        ports:
+        - name: http
+          containerPort: 8065
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 384Mi
+          limits:
+            cpu: '2'
+            memory: 1536Mi
+        env: *env
+        volumeMounts: *mounts
+        startupProbe:
+          httpGet:
+            path: /api/v4/system/ping
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /api/v4/system/ping
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /api/v4/system/ping
+            port: http
+          periodSeconds: 20
+          failureThreshold: 6
+      volumes:
+      - name: bootstrap
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Mi
+      - name: db-ca
+        secret:
+          secretName: mattermost-db-ca
+          items:
+          - {key: ca.crt, path: ca.crt}
+      - name: data
+        persistentVolumeClaim:
+          claimName: mattermost-data
+      - name: plugins
+        emptyDir:
+          sizeLimit: 64Mi
+      - name: client-plugins
+        emptyDir:
+          sizeLimit: 64Mi
+      - name: tmp
+        emptyDir:
+          sizeLimit: 512Mi
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mattermost
+  namespace: '{{ .Namespace }}'
+spec:
+  selector:
+    app.kubernetes.io/name: mattermost
+  ports:
+  - name: http
+    port: 8065
+    targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mattermost
+  namespace: '{{ .Namespace }}'
+  annotations:
+    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: ['{{ .Domain }}']
+    secretName: mattermost-tls
+  rules:
+  - host: '{{ .Domain }}'
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: mattermost
+            port:
+              number: 8065
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: mattermost-db
+  namespace: '{{ .Namespace }}'
+spec:
+  inheritedMetadata:
+    labels:
+      templates.zeabur.com/template: mattermost
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie@sha256:0675340b02be838319b9b6f323c206693e519dcd62ec729d539be9f46bb7a2f9
+  enableSuperuserAccess: false
+  enablePDB: true
+  postgresUID: 26
+  postgresGID: 26
+  seccompProfile:
+    type: RuntimeDefault
+  bootstrap:
+    initdb:
+      database: mattermost
+      owner: mattermost
+      encoding: UTF8
+  storage:
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: '1'
+      memory: 1Gi
+  postgresql:
+    parameters:
+      shared_buffers: 128MB
+      max_connections: '100'
