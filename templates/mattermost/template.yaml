@@ -72,20 +72,20 @@ security:
   risks:
     - risk: On an empty server, the first account that signs up becomes the system administrator.
       mitigation: >-
-        As soon as Mattermost answers, the mattermost-setup Job signs up the
-        administrator admin with the generated password. Until it finishes,
-        whoever signs up first on the domain becomes the administrator, and the
-        Job leaves that account as it is. After that, an account needs an
-        invitation, and the administrator invites other people. The Job never
-        changes the password of an existing account. After you install, check
-        that you can sign in as admin.
+        The mattermost Pod is not ready until the administrator admin exists,
+        so the public Service has no endpoint before then. The
+        mattermost-setup Job signs up admin with the generated password
+        through a second Service that reaches the Pod before it is ready.
+        After that, an account needs an invitation, and the administrator
+        invites other people. The Job never changes the password of an existing
+        account.
       locales:
         zh-TW:
           risk: "全新的伺服器上，第一個註冊的帳號會變成系統管理員。"
-          mitigation: "Mattermost 一能回應，mattermost-setup Job 就會用自動產生的密碼註冊管理員 admin。在它完成之前，網域上第一個註冊的人會成為管理員，Job 不會動那個帳號。之後建立帳號需要邀請，其他人由管理員邀請加入。這個 Job 不會改動既有帳號的密碼。安裝後請確認能用 admin 登入。"
+          mitigation: "管理員 admin 建好之前，mattermost 的 Pod 不會就緒，公開的 Service 也沒有後端。mattermost-setup Job 透過另一個在 Pod 就緒前就連得到的 Service，用自動產生的密碼註冊 admin。之後建立帳號需要邀請，其他人由管理員邀請加入。這個 Job 不會改動既有帳號的密碼。"
         zh-CN:
           risk: "全新的服务器上，第一个注册的账号会变成系统管理员。"
-          mitigation: "Mattermost 一能响应，mattermost-setup Job 就会用自动生成的密码注册管理员 admin。在它完成之前，域名上第一个注册的人会成为管理员，Job 不会动那个账号。之后创建账号需要邀请，其他人由管理员邀请加入。这个 Job 不会改动现有账号的密码。安装后请确认能用 admin 登录。"
+          mitigation: "管理员 admin 建好之前，mattermost 的 Pod 不会就绪，公开的 Service 也没有后端。mattermost-setup Job 通过另一个在 Pod 就绪前就能访问的 Service，用自动生成的密码注册 admin。之后创建账号需要邀请，其他人由管理员邀请加入。这个 Job 不会改动现有账号的密码。"
     - risk: >-
         Webhooks, slash commands and link previews make the server request
         addresses that users and administrators choose.

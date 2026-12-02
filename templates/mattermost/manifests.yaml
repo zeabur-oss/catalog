@@ -81,6 +81,8 @@ spec:
           value: 'false'
         - name: MM_PLUGINSETTINGS_ENABLE
           value: 'false'
+        - name: MM_SERVICESETTINGS_ENABLELOCALMODE
+          value: 'true'
         volumeMounts:
         - name: db-ca
           mountPath: /db-ca
@@ -102,11 +104,13 @@ spec:
             port: http
           periodSeconds: 5
           failureThreshold: 60
+        # Ready only once the administrator exists, so the public Service has
+        # no endpoint before then. The command exits 1 when the user is missing.
         readinessProbe:
-          httpGet:
-            path: /api/v4/system/ping
-            port: http
+          exec:
+            command: [/mattermost/bin/mmctl, --local, user, search, admin]
           periodSeconds: 10
+          timeoutSeconds: 10
         livenessProbe:
           httpGet:
             path: /api/v4/system/ping
@@ -184,12 +188,27 @@ spec:
         - /bin/sh
         - -ec
         - |
-          url=http://mattermost:8065/api/v4
+          url=http://mattermost-setup:8065/api/v4
           until wget -q -O /dev/null "$url/system/ping"; do sleep 2; done
           body=$(printf '{"username":"admin","email":"%s","password":"%s"}' "$ADMIN_EMAIL" "$ADMIN_PASSWORD")
           code=$(wget -S -q -O /dev/null --header 'Content-Type: application/json' --post-data "$body" "$url/users" 2>&1 | sed -n 's|^ *HTTP/[0-9.]* \([0-9]*\).*|\1|p' | tail -n 1)
           # 403: Mattermost accepts the first account only, so an account exists already.
           case "$code" in 201|403) ;; *) echo "sign-up answered $code" >&2; exit 1 ;; esac
+---
+# Reaches the Pod before it is Ready, for the mattermost-setup Job.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mattermost-setup
+  namespace: '{{ .Namespace }}'
+spec:
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/name: mattermost
+  ports:
+  - name: http
+    port: 8065
+    targetPort: http
 ---
 apiVersion: v1
 kind: Service
