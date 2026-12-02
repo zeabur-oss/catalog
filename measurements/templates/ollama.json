@@ -14,7 +14,7 @@
         {
           "workload": "ollama",
           "kind": "Deployment",
-          "memory": "178Mi",
+          "memory": "170Mi",
           "cpu": "0"
         }
       ],

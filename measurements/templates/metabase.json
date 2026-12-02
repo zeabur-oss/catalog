@@ -14,14 +14,14 @@
         {
           "workload": "metabase-db",
           "kind": "Cluster",
-          "memory": "129Mi",
-          "cpu": "6m"
+          "memory": "120Mi",
+          "cpu": "5m"
         },
         {
           "workload": "metabase",
           "kind": "Deployment",
-          "memory": "1316Mi",
-          "cpu": "7m"
+          "memory": "1315Mi",
+          "cpu": "10m"
         }
       ],
       "versions": [

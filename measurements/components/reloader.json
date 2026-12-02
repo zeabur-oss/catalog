@@ -22,11 +22,11 @@
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
+      "measuredAt": "2026-12-02"
     },
     {
       "distribution": "k3s",
@@ -42,18 +42,18 @@
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "15Mi",
+          "memory": "14Mi",
           "cpu": "0"
         }
       ],
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
+      "measuredAt": "2026-12-02"
     },
     {
       "distribution": "kind",
@@ -68,18 +68,18 @@
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "9Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
+      "measuredAt": "2026-12-02"
     },
     {
       "distribution": "kind",
@@ -94,18 +94,18 @@
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "9Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
+      "measuredAt": "2026-12-02"
     },
     {
       "distribution": "kind",
@@ -127,11 +127,11 @@
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
+      "measuredAt": "2026-12-02"
     },
     {
       "distribution": "kind",
@@ -146,18 +146,18 @@
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "9Mi",
+          "memory": "8Mi",
           "cpu": "0"
         }
       ],
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
+      "measuredAt": "2026-12-02"
     },
     {
       "distribution": "rke2",
@@ -180,14 +180,14 @@
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-12-02"
     },
     {
       "distribution": "rke2",
@@ -203,21 +203,21 @@
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "17Mi",
+          "memory": "18Mi",
           "cpu": "0"
         }
       ],
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-12-02"
     }
   ]
 }
