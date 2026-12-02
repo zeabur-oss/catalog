@@ -1,0 +1,171 @@
+# The Dragonfly engine is BUSL-1.1
+# (https://github.com/dragonflydb/dragonfly/blob/main/LICENSE.md): offering it
+# to third parties as a hosted service or in-memory data store product needs a
+# separate license.
+apiVersion: catalog.zeabur.com/v1
+kind: Template
+metadata:
+  name: Paperless-ngx
+  # renovate: depName=ghcr.io/paperless-ngx/paperless-ngx
+  version: "3.5.1"
+  summary: A document archive that reads your scans with OCR, with PostgreSQL, a Dragonfly queue and an admin account ready.
+  locales:
+    zh-TW:
+      summary: "文件封存系統，用 OCR 辨識掃描檔，搭配 PostgreSQL 和 Dragonfly 佇列，並先建好管理員帳號。"
+    zh-CN:
+      summary: "文档归档系统，用 OCR 识别扫描件，搭配 PostgreSQL 和 Dragonfly 队列，并预先建好管理员账号。"
+  license: GPL-3.0-only AND BUSL-1.1 AND PostgreSQL AND Apache-2.0
+  # Also: https://cloudnative-pg.io/, https://github.com/dragonflydb/dragonfly-operator
+  homepage: https://docs.paperless-ngx.com/
+  docs: https://docs.paperless-ngx.com/setup/
+
+requires:
+  - {component: traefik}
+  - {component: cert-manager}
+  - {component: cloudnative-pg}
+  - {component: dragonfly-operator}
+
+services:
+  - name: paperless-ngx
+    podSecurity: restricted
+    ports: [{name: http, port: 8000}]
+    resources: {requests: {cpu: 250m, memory: 768Mi}, limits: {cpu: "2", memory: 2Gi}}
+    domains: ['{{ .Domain }}']
+  - name: paperless-ngx-dragonfly
+    podSecurity: restricted
+    ports: [{name: redis, port: 6379}]
+    resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
+  - name: paperless-ngx-db
+    podSecurity: restricted
+    ports: [{name: postgresql, port: 5432}]
+    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+
+inputs:
+  - name: ocrLanguage
+    label: OCR language
+    locales:
+      zh-TW:
+        label: OCR 語言
+        description: "辨識文件文字用的語言，使用 Tesseract 的三個字母代碼，例如 eng、deu+eng。映像檔內建英文、德文、義大利文、西班牙文和法文。"
+      zh-CN:
+        label: OCR 语言
+        description: "识别文档文字用的语言，使用 Tesseract 的三个字母代码，例如 eng、deu+eng。镜像内置英文、德文、意大利文、西班牙文和法文。"
+    description: >-
+      Language of your documents as Tesseract three-letter codes, such as eng
+      or deu+eng. The image includes English, German, Italian, Spanish and
+      French.
+    required: false
+    default: eng
+    validation: {pattern: '^[a-z]{3}(_[a-z]+)?(\+[a-z]{3}(_[a-z]+)?)*$'}
+  - name: adminPassword
+    description: >-
+      Password of the administrator account admin, created at the first start.
+      Change it in Paperless-ngx after you sign in; the Secret is not applied
+      again.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secret: {name: paperless-ngx-secrets, key: admin-password}
+    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+  - name: secretKey
+    description: Signs sessions and tokens. Rotating it signs everyone out.
+    generate: {type: random, bytes: 48, encoding: base64url}
+    secret: {name: paperless-ngx-secrets, key: secret-key}
+    validation: {pattern: '^[A-Za-z0-9_-]{64}$'}
+  - name: redisPassword
+    description: Password of the Dragonfly queue.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secret: {name: paperless-ngx-secrets, key: redis-password}
+    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    The container runs as UID 1000 with no Kubernetes token and all extra
+    system privileges removed. Its root filesystem is writable, because the
+    process supervisor in the image writes to it. Outbound traffic is not
+    limited. Public sign-up is off.
+  locales:
+    zh-TW:
+      summary: "以 UID 1000 執行，沒有 Kubernetes 權杖，也拿掉了所有額外的系統權限。根檔案系統可寫入，因為映像檔裡的程序管理器會寫入。對外連線沒有限制。公開註冊已關閉。"
+    zh-CN:
+      summary: "以 UID 1000 运行，没有 Kubernetes 令牌，也去掉了所有额外的系统权限。根文件系统可写入，因为镜像里的进程管理器会写入。对外连接没有限制。公开注册已关闭。"
+  risks:
+    - risk: On an empty instance, the first account created becomes the administrator.
+      mitigation: >-
+        Paperless-ngx creates the user admin with the generated password at
+        startup, before the web server takes requests. It does not change the
+        password of an account that already exists.
+      locales:
+        zh-TW:
+          risk: "全新的實例上，第一個建立的帳號會變成管理員。"
+          mitigation: "Paperless-ngx 在啟動時、網頁伺服器開始處理請求之前，就用自動產生的密碼建好使用者 admin。已經存在的帳號，它不會改密碼。"
+        zh-CN:
+          risk: "全新的实例上，第一个创建的账号会变成管理员。"
+          mitigation: "Paperless-ngx 在启动时、Web 服务器开始处理请求之前，就用自动生成的密码建好用户 admin。已经存在的账号，它不会改密码。"
+    - risk: >-
+        The Dragonfly engine uses the BUSL-1.1 license, which is
+        source-available. Its Additional Use Grant excludes offering Dragonfly
+        to third parties as a hosted or managed service or as an in-memory data
+        store product.
+      mitigation: >-
+        The template description names the license. Use it only within the
+        pinned license grant, or get a separate license. The Apache-2.0
+        operator does not change the engine's license.
+      locales:
+        zh-TW:
+          risk: "Dragonfly 引擎採用 BUSL-1.1 授權，原始碼可看但不算開源。它的額外使用授權不允許你把 Dragonfly 當成託管服務或記憶體資料庫產品提供給第三方。"
+          mitigation: "範本說明裡有寫明授權。請只在固定版本的授權範圍內使用，或另外取得授權。Apache-2.0 的 operator 並不會改變引擎的授權。"
+        zh-CN:
+          risk: "Dragonfly 引擎采用 BUSL-1.1 许可，源码可看但不算开源。它的附加使用授权不允许你把 Dragonfly 作为托管服务或内存数据库产品提供给第三方。"
+          mitigation: "模板说明里有写明许可证。请只在固定版本的授权范围内使用，或另外获得授权。Apache-2.0 的 operator 并不会改变引擎的许可。"
+    - risk: >-
+        The consume and export folders are temporary. A restart empties them,
+        and a file that is not consumed yet is lost.
+      mitigation: >-
+        Upload documents in the web interface or with the API, which store them
+        on the volume. Copy exports out of the Pod before you restart it.
+      locales:
+        zh-TW:
+          risk: "consume 和 export 資料夾是暫時的。重新啟動會清空它們，還沒處理的檔案會不見。"
+          mitigation: "請從網頁介面或 API 上傳文件，文件會存到磁碟區。重新啟動 Pod 之前，先把匯出的檔案複製出來。"
+        zh-CN:
+          risk: "consume 和 export 文件夹是临时的。重启会清空它们，还没处理的文件会丢失。"
+          mitigation: "请从网页界面或 API 上传文档，文档会存到卷上。重启 Pod 之前，先把导出的文件复制出来。"
+    - risk: >-
+        The database pods (CloudNativePG) call the Kubernetes API with an
+        identity that the operator creates.
+      mitigation: >-
+        The cloudnative-pg component creates separate permissions for each
+        database cluster. The Paperless-ngx Pod has no token.
+      locales:
+        zh-TW:
+          risk: "資料庫 Pod（CloudNativePG）會用 operator 建立的身分去呼叫 Kubernetes API。"
+          mitigation: "cloudnative-pg 元件會為每個資料庫叢集各建一組權限。Paperless-ngx 的 Pod 沒有權杖。"
+        zh-CN:
+          risk: "数据库 Pod（CloudNativePG）会用 operator 创建的身份去调用 Kubernetes API。"
+          mitigation: "cloudnative-pg 组件会为每个数据库集群各建一组权限。Paperless-ngx 的 Pod 没有令牌。"
+
+smoke:
+  - name: postgresql-ready
+    resource: cluster/paperless-ngx-db
+    condition: condition=Ready
+    timeout: 900s
+  - name: queue-ready
+    resource: dragonfly/paperless-ngx-dragonfly
+    condition: jsonpath={.status.phase}=Ready
+    timeout: 600s
+  - name: paperless-ngx-ready
+    resource: deployment/paperless-ngx
+    timeout: 900s
+    http: {service: paperless-ngx, port: 8000, path: /accounts/login/, status: 200}
+  - name: authentication-required
+    resource: deployment/paperless-ngx
+    timeout: 120s
+    http: {service: paperless-ngx, port: 8000, path: /api/documents/, status: 401}
+  - name: administrator-created
+    resource: cluster/paperless-ngx-db
+    condition: condition=Ready
+    timeout: 120s
+    sql:
+      cluster: paperless-ngx-db
+      database: paperless
+      query: SELECT count(*) FROM auth_user WHERE username = 'admin' AND is_superuser
+      expect: "1"

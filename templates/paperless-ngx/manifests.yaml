@@ -1,0 +1,309 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: paperless-ngx-data
+  namespace: '{{ .Namespace }}'
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: paperless-ngx-media
+  namespace: '{{ .Namespace }}'
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: paperless-ngx-dragonfly
+  namespace: '{{ .Namespace }}'
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paperless-ngx
+  namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/paperless-ngx/
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: paperless-ngx
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: paperless-ngx
+        app.kubernetes.io/name: paperless-ngx
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: paperless-ngx
+        image: ghcr.io/paperless-ngx/paperless-ngx:3.5.1@sha256:8508853b8a0f8394074260957d0be186c8c64f346973b24a7583de4580f306b9
+        ports:
+        - name: http
+          containerPort: 8000
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          # The s6 init and the application write under /run, /tmp and the
+          # application directory.
+          readOnlyRootFilesystem: false
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 250m
+            memory: 768Mi
+          limits:
+            cpu: '2'
+            memory: 2Gi
+        env:
+        - name: PAPERLESS_URL
+          value: https://{{ .Domain }}
+        # The smoke checks connect through 127.0.0.1.
+        - name: PAPERLESS_ALLOWED_HOSTS
+          value: 127.0.0.1
+        - name: PAPERLESS_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: paperless-ngx-secrets
+              key: secret-key
+        - name: PAPERLESS_ADMIN_USER
+          value: admin
+        - name: PAPERLESS_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: paperless-ngx-secrets
+              key: admin-password
+        - name: PAPERLESS_ACCOUNT_ALLOW_SIGNUPS
+          value: 'false'
+        - name: PAPERLESS_OCR_LANGUAGE
+          value: '{{ .Inputs.ocrLanguage }}'
+        - name: PAPERLESS_DBENGINE
+          value: postgresql
+        - name: PAPERLESS_DBHOST
+          value: paperless-ngx-db-rw
+        - name: PAPERLESS_DBNAME
+          value: paperless
+        - name: PAPERLESS_DBUSER
+          value: paperless
+        - name: PAPERLESS_DBPASS
+          valueFrom:
+            secretKeyRef:
+              name: paperless-ngx-db-app
+              key: password
+        - name: PAPERLESS_DB_OPTIONS
+          value: sslmode=verify-full,sslrootcert=/db-ca/ca.crt
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: paperless-ngx-secrets
+              key: redis-password
+        - name: PAPERLESS_REDIS
+          value: redis://:$(REDIS_PASSWORD)@paperless-ngx-dragonfly:6379
+        volumeMounts:
+        - name: data
+          mountPath: /usr/src/paperless/data
+        - name: media
+          mountPath: /usr/src/paperless/media
+        - name: consume
+          mountPath: /usr/src/paperless/consume
+        - name: export
+          mountPath: /usr/src/paperless/export
+        - name: db-ca
+          mountPath: /db-ca
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+        - name: run
+          mountPath: /run
+        # Paperless accepts only the hosts of PAPERLESS_URL and PAPERLESS_ALLOWED_HOSTS,
+        # and localhost.
+        startupProbe:
+          httpGet:
+            path: /accounts/login/
+            port: http
+            httpHeaders:
+            - {name: Host, value: localhost}
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /accounts/login/
+            port: http
+            httpHeaders:
+            - {name: Host, value: localhost}
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /accounts/login/
+            port: http
+            httpHeaders:
+            - {name: Host, value: localhost}
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: paperless-ngx-data
+      - name: media
+        persistentVolumeClaim:
+          claimName: paperless-ngx-media
+      - name: consume
+        emptyDir:
+          sizeLimit: 1Gi
+      - name: export
+        emptyDir:
+          sizeLimit: 5Gi
+      - name: db-ca
+        secret:
+          secretName: paperless-ngx-db-ca
+          items:
+          - {key: ca.crt, path: ca.crt}
+      - name: tmp
+        emptyDir:
+          sizeLimit: 2Gi
+      - name: run
+        emptyDir:
+          medium: Memory
+          sizeLimit: 64Mi
+      terminationGracePeriodSeconds: 60
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: paperless-ngx
+  namespace: '{{ .Namespace }}'
+spec:
+  selector:
+    app.kubernetes.io/name: paperless-ngx
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: paperless-ngx
+  namespace: '{{ .Namespace }}'
+  annotations:
+    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: ['{{ .Domain }}']
+    secretName: paperless-ngx-tls
+  rules:
+  - host: '{{ .Domain }}'
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: paperless-ngx
+            port:
+              number: 8000
+---
+apiVersion: dragonflydb.io/v1alpha1
+kind: Dragonfly
+metadata:
+  name: paperless-ngx-dragonfly
+  namespace: '{{ .Namespace }}'
+spec:
+  podMetadata:
+    labels:
+      templates.zeabur.com/template: paperless-ngx
+  replicas: 1
+  image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.0.2@sha256:061f00b201b58e12f974e4e96c761a881ee1c05e9d8ee967466a604b7299753b
+  serviceAccountName: paperless-ngx-dragonfly
+  args:
+  - --proactor_threads=1
+  - --maxmemory=256mb
+  - --cache_mode=false
+  - --logtostderr=true
+  authentication:
+    passwordFromSecret:
+      name: paperless-ngx-secrets
+      key: redis-password
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: '1'
+      memory: 512Mi
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: paperless-ngx-db
+  namespace: '{{ .Namespace }}'
+spec:
+  inheritedMetadata:
+    labels:
+      templates.zeabur.com/template: paperless-ngx
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie@sha256:0675340b02be838319b9b6f323c206693e519dcd62ec729d539be9f46bb7a2f9
+  enableSuperuserAccess: false
+  enablePDB: true
+  postgresUID: 26
+  postgresGID: 26
+  seccompProfile:
+    type: RuntimeDefault
+  bootstrap:
+    initdb:
+      database: paperless
+      owner: paperless
+      encoding: UTF8
+  storage:
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: '1'
+      memory: 1Gi
+  postgresql:
+    parameters:
+      shared_buffers: 128MB
+      max_connections: '100'
