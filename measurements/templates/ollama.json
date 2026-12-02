@@ -14,19 +14,19 @@
         {
           "workload": "ollama",
           "kind": "Deployment",
-          "memory": "185Mi",
+          "memory": "178Mi",
           "cpu": "0"
         }
       ],
       "versions": [
         {
           "image": "docker.io/ollama/ollama",
-          "version": "0.40.17",
-          "digest": "sha256:ccc42bcd3d5fcf7ab0d532b300382154e1a4da56fc666bdb313b78ebdd912754"
+          "version": "0.40.18",
+          "digest": "sha256:1cabd20e1762a7a8444bf4a7110b346d923cd77ab6c97c984434140638c913ec"
         }
       ],
-      "sourceDigest": "h1:JxtI+oAcfPMvvZAaOgdjivFXF+036QnKhfpNDhryjrc=",
-      "measuredAt": "2026-11-30"
+      "sourceDigest": "h1:ukQjABZrowLxhF8XjbCjlWLhZoie4bbMEPtg/BiLuAk=",
+      "measuredAt": "2026-12-02"
     }
   ]
 }
