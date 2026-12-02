@@ -73,17 +73,19 @@ security:
     - risk: On an empty server, the first account that signs up becomes the system administrator.
       mitigation: >-
         As soon as Mattermost answers, the mattermost-setup Job signs up the
-        administrator admin with the generated password. It checks every two
-        seconds, so the window before it runs is short. After that, an account
-        needs an invitation, and the administrator invites other people. The
-        Job never changes the password of an existing account.
+        administrator admin with the generated password. Until it finishes,
+        whoever signs up first on the domain becomes the administrator, and the
+        Job leaves that account as it is. After that, an account needs an
+        invitation, and the administrator invites other people. The Job never
+        changes the password of an existing account. After you install, check
+        that you can sign in as admin.
       locales:
         zh-TW:
           risk: "全新的伺服器上，第一個註冊的帳號會變成系統管理員。"
-          mitigation: "Mattermost 一能回應，mattermost-setup Job 就會用自動產生的密碼註冊管理員 admin。它每兩秒檢查一次，所以空窗期很短。之後建立帳號需要邀請，其他人由管理員邀請加入。這個 Job 不會改動既有帳號的密碼。"
+          mitigation: "Mattermost 一能回應，mattermost-setup Job 就會用自動產生的密碼註冊管理員 admin。在它完成之前，網域上第一個註冊的人會成為管理員，Job 不會動那個帳號。之後建立帳號需要邀請，其他人由管理員邀請加入。這個 Job 不會改動既有帳號的密碼。安裝後請確認能用 admin 登入。"
         zh-CN:
           risk: "全新的服务器上，第一个注册的账号会变成系统管理员。"
-          mitigation: "Mattermost 一能响应，mattermost-setup Job 就会用自动生成的密码注册管理员 admin。它每两秒检查一次，所以空窗期很短。之后创建账号需要邀请，其他人由管理员邀请加入。这个 Job 不会改动现有账号的密码。"
+          mitigation: "Mattermost 一能响应，mattermost-setup Job 就会用自动生成的密码注册管理员 admin。在它完成之前，域名上第一个注册的人会成为管理员，Job 不会动那个账号。之后创建账号需要邀请，其他人由管理员邀请加入。这个 Job 不会改动现有账号的密码。安装后请确认能用 admin 登录。"
     - risk: >-
         Webhooks, slash commands and link previews make the server request
         addresses that users and administrators choose.
@@ -138,6 +140,10 @@ smoke:
     resource: deployment/mattermost
     timeout: 120s
     http: {service: mattermost, port: 8065, path: /api/v4/users/me, status: 401}
+  - name: setup-complete
+    resource: job/mattermost-setup
+    condition: condition=Complete
+    timeout: 600s
   - name: administrator-created
     resource: cluster/mattermost-db
     condition: condition=Ready
