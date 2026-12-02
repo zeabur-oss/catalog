@@ -66,7 +66,7 @@ jobs:
           persist-credentials: false
       # The catalog command builds zeabur-catalog to work out sourceDigest, with the dev shell's Rust.
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@524114afd5e6616c12966c3b54cc5ffdc5a44805 # main
+        uses: zeabur-oss/.github/actions/ci-setup@a563e950a438622374b4bfe1dc3c0cb8b558ecd5 # main
       - name: Download the measurements
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
