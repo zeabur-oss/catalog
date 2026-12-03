@@ -39,7 +39,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@a563e950a438622374b4bfe1dc3c0cb8b558ecd5 # main
+        uses: zeabur-oss/.github/actions/ci-setup@1bdb22ba01423490b6faec5f029c18c7c4e979d7 # main
       - name: Refresh the image catalog
         run: nix develop -c scripts/ci/image-catalog.sh
       - name: Open or update the pull request
