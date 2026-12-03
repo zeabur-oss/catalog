@@ -77,7 +77,7 @@ security:
 
 smoke:
   - name: cluster-ready
-    resource: cluster/postgresql
+    resource: clusters.postgresql.cnpg.io/postgresql
     condition: condition=Ready
     timeout: 600s
     sql:

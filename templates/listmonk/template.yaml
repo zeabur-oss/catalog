@@ -106,7 +106,7 @@ security:
 
 smoke:
   - name: postgresql-ready
-    resource: cluster/listmonk-db
+    resource: clusters.postgresql.cnpg.io/listmonk-db
     condition: condition=Ready
     timeout: 900s
   - name: listmonk-ready
@@ -118,7 +118,7 @@ smoke:
     timeout: 120s
     http: {service: listmonk, port: 9000, path: /api/lists, status: 403}
   - name: administrator-created
-    resource: cluster/listmonk-db
+    resource: clusters.postgresql.cnpg.io/listmonk-db
     condition: condition=Ready
     timeout: 120s
     sql:

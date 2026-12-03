@@ -125,7 +125,7 @@ security:
 
 smoke:
   - name: postgresql-ready
-    resource: cluster/gitea-db
+    resource: clusters.postgresql.cnpg.io/gitea-db
     condition: condition=Ready
     timeout: 900s
   - name: gitea-ready
@@ -137,7 +137,7 @@ smoke:
     timeout: 120s
     http: {service: gitea, port: 3000, path: /api/v1/user, status: 401}
   - name: administrator-created
-    resource: cluster/gitea-db
+    resource: clusters.postgresql.cnpg.io/gitea-db
     condition: condition=Ready
     timeout: 120s
     sql:

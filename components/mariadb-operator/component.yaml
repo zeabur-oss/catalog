@@ -161,7 +161,7 @@ smoke:
           allowPrivilegeEscalation: false
           capabilities: {drop: [ALL]}
     wait:
-      - {resource: mariadb/smoke, namespace: catalog-smoke, condition: condition=Ready}
+      - {resource: mariadbs.k8s.mariadb.com/smoke, namespace: catalog-smoke, condition: condition=Ready}
     # Pulls the MariaDB image first.
     timeout: 600s
 

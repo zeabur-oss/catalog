@@ -310,10 +310,10 @@ smoke:
     resource: deployment/dify-proxy
     timeout: 15m
   - name: Database ready
-    resource: cluster/dify-db
+    resource: clusters.postgresql.cnpg.io/dify-db
     condition: condition=Ready
     timeout: 15m
   - name: Queue ready
-    resource: dragonfly/dify-dragonfly
+    resource: dragonflies.dragonflydb.io/dify-dragonfly
     condition: jsonpath={.status.phase}=Ready
     timeout: 10m

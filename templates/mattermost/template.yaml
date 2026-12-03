@@ -129,7 +129,7 @@ security:
 
 smoke:
   - name: postgresql-ready
-    resource: cluster/mattermost-db
+    resource: clusters.postgresql.cnpg.io/mattermost-db
     condition: condition=Ready
     timeout: 900s
   - name: mattermost-ready
@@ -145,7 +145,7 @@ smoke:
     condition: condition=Complete
     timeout: 600s
   - name: administrator-created
-    resource: cluster/mattermost-db
+    resource: clusters.postgresql.cnpg.io/mattermost-db
     condition: condition=Ready
     timeout: 120s
     sql:

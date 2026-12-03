@@ -131,7 +131,7 @@ security:
 smoke:
   - name: operational
     wait:
-      - {resource: vlsingle/victoria-logs, namespace: observability, condition: "jsonpath={.status.updateStatus}=operational"}
-      - {resource: vlagent/collector, namespace: observability, condition: "jsonpath={.status.updateStatus}=operational"}
+      - {resource: vlsingles.operator.victoriametrics.com/victoria-logs, namespace: observability, condition: "jsonpath={.status.updateStatus}=operational"}
+      - {resource: vlagents.operator.victoriametrics.com/collector, namespace: observability, condition: "jsonpath={.status.updateStatus}=operational"}
 
 leftovers: [persistentvolumeclaims]

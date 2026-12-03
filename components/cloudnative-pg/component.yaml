@@ -157,7 +157,7 @@ smoke:
           major: 18
         storage: {size: 1Gi}
     wait:
-      - {resource: cluster/smoke, namespace: catalog-smoke, condition: condition=Ready}
+      - {resource: clusters.postgresql.cnpg.io/smoke, namespace: catalog-smoke, condition: condition=Ready}
     # initdb pulls the PostgreSQL image first.
     timeout: 600s
   # A change to the images of a catalog restarts the Clusters that name it. The

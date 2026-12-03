@@ -79,7 +79,7 @@ security:
 
 smoke:
   - name: postgresql-ready
-    resource: cluster/miniflux-db
+    resource: clusters.postgresql.cnpg.io/miniflux-db
     condition: condition=Ready
     timeout: 900s
   - name: miniflux-ready
@@ -91,7 +91,7 @@ smoke:
     timeout: 120s
     http: {service: miniflux, port: 8080, path: /v1/me, status: 401}
   - name: administrator-created
-    resource: cluster/miniflux-db
+    resource: clusters.postgresql.cnpg.io/miniflux-db
     condition: condition=Ready
     timeout: 120s
     sql:

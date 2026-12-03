@@ -157,7 +157,7 @@ security:
 
 smoke:
   - name: mysql-ready
-    resource: mysqlcluster/ghost-mysql
+    resource: mysqlclusters.moco.cybozu.com/ghost-mysql
     condition: condition=Healthy
     timeout: 600s
   - name: mysql-user-created

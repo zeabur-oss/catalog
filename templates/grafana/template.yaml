@@ -112,7 +112,7 @@ security:
 
 smoke:
   - name: postgresql-ready
-    resource: cluster/grafana-db
+    resource: clusters.postgresql.cnpg.io/grafana-db
     condition: condition=Ready
     timeout: 900s
   - name: grafana-ready
@@ -124,7 +124,7 @@ smoke:
     timeout: 120s
     http: {service: grafana, port: 3000, path: /api/org, status: 401}
   - name: administrator-created
-    resource: cluster/grafana-db
+    resource: clusters.postgresql.cnpg.io/grafana-db
     condition: condition=Ready
     timeout: 120s
     sql:

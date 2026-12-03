@@ -122,6 +122,6 @@ smoke:
           allowPrivilegeEscalation: false
           capabilities: {drop: [ALL]}
     wait:
-      - {resource: dragonfly/smoke, namespace: catalog-smoke, condition: "jsonpath={.status.phase}=Ready"}
+      - {resource: dragonflies.dragonflydb.io/smoke, namespace: catalog-smoke, condition: "jsonpath={.status.phase}=Ready"}
     # Pulls the Dragonfly image first.
     timeout: 600s

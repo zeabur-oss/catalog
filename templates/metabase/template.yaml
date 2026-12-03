@@ -118,7 +118,7 @@ security:
 
 smoke:
   - name: postgresql-ready
-    resource: cluster/metabase-db
+    resource: clusters.postgresql.cnpg.io/metabase-db
     condition: condition=Ready
     timeout: 900s
   - name: metabase-ready

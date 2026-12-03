@@ -162,6 +162,6 @@ smoke:
     resource: deployment/task-runner
     timeout: 900s
   - name: postgresql-ready
-    resource: cluster/n8n-db
+    resource: clusters.postgresql.cnpg.io/n8n-db
     condition: condition=Ready
     timeout: 900s

@@ -163,7 +163,7 @@ security:
 
 smoke:
   - name: database-ready
-    resource: cluster/n8n-db
+    resource: clusters.postgresql.cnpg.io/n8n-db
     condition: condition=Ready
     timeout: 600s
     sql: {cluster: n8n-db, database: n8n, query: SELECT 1, expect: "1"}

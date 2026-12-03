@@ -124,6 +124,6 @@ smoke:
               accessModes: [ReadWriteOnce]
               resources: {requests: {storage: 1Gi}}
     wait:
-      - {resource: mysqlcluster/smoke, namespace: catalog-smoke, condition: condition=Healthy}
+      - {resource: mysqlclusters.moco.cybozu.com/smoke, namespace: catalog-smoke, condition: condition=Healthy}
     # Pulls the MySQL image and initialises the data directory first.
     timeout: 600s
