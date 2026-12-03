@@ -42,4 +42,4 @@ kubesolo:
     arm64: ee16438b129c32f53e6198eb9d2b6314cb41aad32d1095e2165b91cc5940ac5d # kubesolo-<version>-linux-arm64.tar.gz
   helmController:
     version: v0.17.11 # renovate: github-releases k3s-io/helm-controller
-    sha256: 53da110ca271b6d6415e84bfc5ffe47d726fa35d1fb3acda47e6649ee05d4791 # deploy-cluster-scoped.yaml
+    sha256: 16b0dde2221635c80241db3ab7ba48fad591d9be36f6184f12e04d152c7e5883 # deploy-cluster-scoped.yaml
