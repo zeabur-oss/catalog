@@ -21,17 +21,17 @@
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "9Mi",
+          "memory": "8Mi",
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:jyYPvb1znfMjVO3aAfqOk+wkq2CM4PyZhGbWybsIa1g=",
+      "sourceDigest": "h1:qD6m2g/CYPaMrFbaJVO2SBDJsxZabJ05VP1ePA0ufsM=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
         "victoria-metrics-operator": "h1:uk/JW3XcUDAu268TCwOOxjbKgO7M2qxtjgjttIxtIig="
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "k3s",
@@ -53,17 +53,17 @@
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "7Mi",
+          "memory": "8Mi",
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:jyYPvb1znfMjVO3aAfqOk+wkq2CM4PyZhGbWybsIa1g=",
+      "sourceDigest": "h1:qD6m2g/CYPaMrFbaJVO2SBDJsxZabJ05VP1ePA0ufsM=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
         "victoria-metrics-operator": "h1:uk/JW3XcUDAu268TCwOOxjbKgO7M2qxtjgjttIxtIig="
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -88,13 +88,13 @@
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:jyYPvb1znfMjVO3aAfqOk+wkq2CM4PyZhGbWybsIa1g=",
+      "sourceDigest": "h1:qD6m2g/CYPaMrFbaJVO2SBDJsxZabJ05VP1ePA0ufsM=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
         "victoria-metrics-operator": "h1:uk/JW3XcUDAu268TCwOOxjbKgO7M2qxtjgjttIxtIig="
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -110,22 +110,22 @@
           "workload": "vlagent-collector",
           "kind": "DaemonSet",
           "memory": "7Mi",
-          "cpu": "1m"
+          "cpu": "0"
         },
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "1m"
+          "memory": "9Mi",
+          "cpu": "0"
         }
       ],
-      "sourceDigest": "h1:jyYPvb1znfMjVO3aAfqOk+wkq2CM4PyZhGbWybsIa1g=",
+      "sourceDigest": "h1:qD6m2g/CYPaMrFbaJVO2SBDJsxZabJ05VP1ePA0ufsM=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
         "victoria-metrics-operator": "h1:uk/JW3XcUDAu268TCwOOxjbKgO7M2qxtjgjttIxtIig="
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -146,17 +146,17 @@
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "8Mi",
+          "memory": "9Mi",
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:jyYPvb1znfMjVO3aAfqOk+wkq2CM4PyZhGbWybsIa1g=",
+      "sourceDigest": "h1:qD6m2g/CYPaMrFbaJVO2SBDJsxZabJ05VP1ePA0ufsM=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
         "victoria-metrics-operator": "h1:uk/JW3XcUDAu268TCwOOxjbKgO7M2qxtjgjttIxtIig="
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -172,22 +172,22 @@
           "workload": "vlagent-collector",
           "kind": "DaemonSet",
           "memory": "7Mi",
-          "cpu": "1m"
+          "cpu": "0"
         },
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
           "memory": "9Mi",
-          "cpu": "1m"
+          "cpu": "0"
         }
       ],
-      "sourceDigest": "h1:jyYPvb1znfMjVO3aAfqOk+wkq2CM4PyZhGbWybsIa1g=",
+      "sourceDigest": "h1:qD6m2g/CYPaMrFbaJVO2SBDJsxZabJ05VP1ePA0ufsM=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
         "victoria-metrics-operator": "h1:uk/JW3XcUDAu268TCwOOxjbKgO7M2qxtjgjttIxtIig="
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -203,7 +203,7 @@
         {
           "workload": "vlagent-collector",
           "kind": "DaemonSet",
-          "memory": "8Mi",
+          "memory": "7Mi",
           "cpu": "1m"
         },
         {
@@ -213,7 +213,7 @@
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:jyYPvb1znfMjVO3aAfqOk+wkq2CM4PyZhGbWybsIa1g=",
+      "sourceDigest": "h1:qD6m2g/CYPaMrFbaJVO2SBDJsxZabJ05VP1ePA0ufsM=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
@@ -222,7 +222,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -248,7 +248,7 @@
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:jyYPvb1znfMjVO3aAfqOk+wkq2CM4PyZhGbWybsIa1g=",
+      "sourceDigest": "h1:qD6m2g/CYPaMrFbaJVO2SBDJsxZabJ05VP1ePA0ufsM=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
@@ -257,7 +257,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     }
   ]
 }

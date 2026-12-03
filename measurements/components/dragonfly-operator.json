@@ -25,8 +25,8 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:agJtm4yj1j5dfIdccXsZNcfRIthgHy+cvHc3fVqfES4=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:IlQL6PAOnbsWNybtB5ZU+Nh1+7DLXrAGmoPKuWwlCek=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "k3s",
@@ -42,7 +42,7 @@
         {
           "workload": "dragonfly-operator",
           "kind": "Deployment",
-          "memory": "19Mi",
+          "memory": "20Mi",
           "cpu": "1m"
         }
       ],
@@ -52,8 +52,8 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:agJtm4yj1j5dfIdccXsZNcfRIthgHy+cvHc3fVqfES4=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:IlQL6PAOnbsWNybtB5ZU+Nh1+7DLXrAGmoPKuWwlCek=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -68,7 +68,7 @@
         {
           "workload": "dragonfly-operator",
           "kind": "Deployment",
-          "memory": "21Mi",
+          "memory": "20Mi",
           "cpu": "1m"
         }
       ],
@@ -78,8 +78,8 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:agJtm4yj1j5dfIdccXsZNcfRIthgHy+cvHc3fVqfES4=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:IlQL6PAOnbsWNybtB5ZU+Nh1+7DLXrAGmoPKuWwlCek=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -104,8 +104,8 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:agJtm4yj1j5dfIdccXsZNcfRIthgHy+cvHc3fVqfES4=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:IlQL6PAOnbsWNybtB5ZU+Nh1+7DLXrAGmoPKuWwlCek=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -120,7 +120,7 @@
         {
           "workload": "dragonfly-operator",
           "kind": "Deployment",
-          "memory": "19Mi",
+          "memory": "21Mi",
           "cpu": "1m"
         }
       ],
@@ -130,8 +130,8 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:agJtm4yj1j5dfIdccXsZNcfRIthgHy+cvHc3fVqfES4=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:IlQL6PAOnbsWNybtB5ZU+Nh1+7DLXrAGmoPKuWwlCek=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -146,7 +146,7 @@
         {
           "workload": "dragonfly-operator",
           "kind": "Deployment",
-          "memory": "19Mi",
+          "memory": "21Mi",
           "cpu": "1m"
         }
       ],
@@ -156,8 +156,8 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:agJtm4yj1j5dfIdccXsZNcfRIthgHy+cvHc3fVqfES4=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:IlQL6PAOnbsWNybtB5ZU+Nh1+7DLXrAGmoPKuWwlCek=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -165,36 +165,6 @@
       "platform": {
         "os": "linux",
         "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "dragonfly-operator",
-          "kind": "Deployment",
-          "memory": "24Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "dragonfly-operator",
-          "version": "v1.7.1"
-        }
-      ],
-      "sourceDigest": "h1:agJtm4yj1j5dfIdccXsZNcfRIthgHy+cvHc3fVqfES4=",
-      "addOns": {
-        "local-path-provisioner": "v0.0.37"
-      },
-      "measuredAt": "2026-11-20"
-    },
-    {
-      "distribution": "rke2",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
       },
       "kubernetesVersion": "v1.37.2",
       "distributionVersion": "v1.37.2+rke2r1",
@@ -213,11 +183,41 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:agJtm4yj1j5dfIdccXsZNcfRIthgHy+cvHc3fVqfES4=",
+      "sourceDigest": "h1:IlQL6PAOnbsWNybtB5ZU+Nh1+7DLXrAGmoPKuWwlCek=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-12-03"
+    },
+    {
+      "distribution": "rke2",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.2",
+      "distributionVersion": "v1.37.2+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly-operator",
+          "kind": "Deployment",
+          "memory": "23Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "dragonfly-operator",
+          "version": "v1.7.1"
+        }
+      ],
+      "sourceDigest": "h1:IlQL6PAOnbsWNybtB5ZU+Nh1+7DLXrAGmoPKuWwlCek=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredAt": "2026-12-03"
     }
   ]
 }

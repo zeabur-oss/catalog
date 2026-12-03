@@ -14,14 +14,14 @@
         {
           "workload": "ghost",
           "kind": "StatefulSet",
-          "memory": "164Mi",
-          "cpu": "1m"
+          "memory": "163Mi",
+          "cpu": "0"
         },
         {
           "workload": "moco-ghost-mysql",
           "kind": "StatefulSet",
-          "memory": "534Mi",
-          "cpu": "5m"
+          "memory": "537Mi",
+          "cpu": "3m"
         }
       ],
       "versions": [
@@ -36,13 +36,13 @@
           "digest": "sha256:4195f6c405e40230cd10c0770425cf500c1f542a96e9f6584c11649c150e5a89"
         }
       ],
-      "sourceDigest": "h1:0aTowM5f1cjyMhP+MQJA71TkSwskd9QrfYCeAagH/ic=",
+      "sourceDigest": "h1:7S+Jt1GGu9+/KCVGClh1Zf/LyB18YZ7zKPWd0FGSK+c=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "moco": "h1:7JDmlp5vaEn6XGAlHvo0j4JJ6TGuR0k+LwKHHpeogmg=",
+        "moco": "h1:uMfQzaFOAK3aOtqfubudU+UkO0ewNrBTT+ZVf6Kb/RI=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-30"
+      "measuredAt": "2026-12-03"
     }
   ]
 }

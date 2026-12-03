@@ -14,18 +14,18 @@
         {
           "workload": "cliproxyapi",
           "kind": "Deployment",
-          "memory": "22Mi",
+          "memory": "21Mi",
           "cpu": "0"
         }
       ],
       "versions": [
         {
           "image": "eceasy/cli-proxy-api",
-          "version": "v8.1.4",
-          "digest": "sha256:32fb7dfc272bf63daee4dcaaa679095aad431ceed31416f98ea55f3d1d7db77a"
+          "version": "v8.1.7",
+          "digest": "sha256:fd49f56bfcfbfc424709e501f4f8c9ff6e28ff8d8d039eb75d28850201511879"
         }
       ],
-      "sourceDigest": "h1:7YiFq16yi4jre1LwAJx53OMVVHO1nxxhTXL6TfV15t0=",
+      "sourceDigest": "h1:a7DaGN/jTy7+R0MCScBZewbtmtApDZSV0lSPUa0clmI=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
