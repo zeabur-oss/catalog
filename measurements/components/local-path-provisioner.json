@@ -69,7 +69,7 @@
           "workload": "local-path-provisioner",
           "kind": "Deployment",
           "memory": "9Mi",
-          "cpu": "0"
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -94,7 +94,7 @@
         {
           "workload": "local-path-provisioner",
           "kind": "Deployment",
-          "memory": "9Mi",
+          "memory": "10Mi",
           "cpu": "1m"
         }
       ],
@@ -120,7 +120,7 @@
         {
           "workload": "local-path-provisioner",
           "kind": "Deployment",
-          "memory": "9Mi",
+          "memory": "10Mi",
           "cpu": "1m"
         }
       ],
@@ -173,7 +173,7 @@
         {
           "workload": "local-path-provisioner",
           "kind": "Deployment",
-          "memory": "9Mi",
+          "memory": "10Mi",
           "cpu": "1m"
         }
       ],

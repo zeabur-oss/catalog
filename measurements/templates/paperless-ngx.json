@@ -14,13 +14,13 @@
         {
           "workload": "paperless-ngx-db",
           "kind": "Cluster",
-          "memory": "91Mi",
-          "cpu": "6m"
+          "memory": "58Mi",
+          "cpu": "5m"
         },
         {
           "workload": "paperless-ngx",
           "kind": "Deployment",
-          "memory": "565Mi",
+          "memory": "564Mi",
           "cpu": "4m"
         },
         {
