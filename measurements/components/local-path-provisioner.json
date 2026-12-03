@@ -160,6 +160,66 @@
       "measuredAt": "2026-12-02"
     },
     {
+      "distribution": "kubesolo",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.37"
+        }
+      ],
+      "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredAt": "2026-12-03"
+    },
+    {
+      "distribution": "kubesolo",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.37"
+        }
+      ],
+      "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredAt": "2026-12-03"
+    },
+    {
       "distribution": "rke2",
       "profile": "single-node",
       "platform": {
