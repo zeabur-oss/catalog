@@ -14,7 +14,7 @@
         {
           "workload": "ntfy",
           "kind": "StatefulSet",
-          "memory": "15Mi",
+          "memory": "14Mi",
           "cpu": "1m"
         }
       ],

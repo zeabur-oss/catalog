@@ -15,7 +15,7 @@
         {
           "workload": "cnpg-cloudnative-pg",
           "kind": "Deployment",
-          "memory": "21Mi",
+          "memory": "22Mi",
           "cpu": "2m"
         },
         {
@@ -35,12 +35,12 @@
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
+      "sourceDigest": "h1:70egdT4yTCceHuvjmW1g0wI5cj51pIXVY9uwzh4qBdU=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "k3s",
@@ -56,7 +56,7 @@
         {
           "workload": "cnpg-cloudnative-pg",
           "kind": "Deployment",
-          "memory": "21Mi",
+          "memory": "22Mi",
           "cpu": "2m"
         },
         {
@@ -76,12 +76,12 @@
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
+      "sourceDigest": "h1:70egdT4yTCceHuvjmW1g0wI5cj51pIXVY9uwzh4qBdU=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -89,126 +89,6 @@
       "platform": {
         "os": "linux",
         "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "cnpg-cloudnative-pg",
-          "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "2m"
-        },
-        {
-          "workload": "plugin-barman-cloud",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "cloudnative-pg",
-          "version": "0.29.2"
-        },
-        {
-          "release": "plugin-barman-cloud",
-          "version": "0.9.0"
-        }
-      ],
-      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
-      "dependencies": {
-        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
-      },
-      "measuredAt": "2026-11-29"
-    },
-    {
-      "distribution": "kind",
-      "profile": "multi-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "cnpg-cloudnative-pg",
-          "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "2m"
-        },
-        {
-          "workload": "plugin-barman-cloud",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "cloudnative-pg",
-          "version": "0.29.2"
-        },
-        {
-          "release": "plugin-barman-cloud",
-          "version": "0.9.0"
-        }
-      ],
-      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
-      "dependencies": {
-        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
-      },
-      "measuredAt": "2026-11-29"
-    },
-    {
-      "distribution": "kind",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "cnpg-cloudnative-pg",
-          "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "2m"
-        },
-        {
-          "workload": "plugin-barman-cloud",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "cloudnative-pg",
-          "version": "0.29.2"
-        },
-        {
-          "release": "plugin-barman-cloud",
-          "version": "0.9.0"
-        }
-      ],
-      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
-      "dependencies": {
-        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
-      },
-      "measuredAt": "2026-11-29"
-    },
-    {
-      "distribution": "kind",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
       },
       "kubernetesVersion": "v1.37.0",
       "result": "passed",
@@ -236,28 +116,67 @@
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
+      "sourceDigest": "h1:70egdT4yTCceHuvjmW1g0wI5cj51pIXVY9uwzh4qBdU=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     },
     {
-      "distribution": "rke2",
-      "profile": "single-node",
+      "distribution": "kind",
+      "profile": "multi-node",
       "platform": {
         "os": "linux",
-        "architecture": "amd64"
+        "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
+      "kubernetesVersion": "v1.37.0",
       "result": "passed",
       "pods": [
         {
           "workload": "cnpg-cloudnative-pg",
           "kind": "Deployment",
-          "memory": "23Mi",
+          "memory": "21Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "plugin-barman-cloud",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cloudnative-pg",
+          "version": "0.29.2"
+        },
+        {
+          "release": "plugin-barman-cloud",
+          "version": "0.9.0"
+        }
+      ],
+      "sourceDigest": "h1:70egdT4yTCceHuvjmW1g0wI5cj51pIXVY9uwzh4qBdU=",
+      "dependencies": {
+        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
+      },
+      "measuredAt": "2026-12-03"
+    },
+    {
+      "distribution": "kind",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cnpg-cloudnative-pg",
+          "kind": "Deployment",
+          "memory": "21Mi",
           "cpu": "3m"
         },
         {
@@ -277,7 +196,88 @@
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
+      "sourceDigest": "h1:70egdT4yTCceHuvjmW1g0wI5cj51pIXVY9uwzh4qBdU=",
+      "dependencies": {
+        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
+      },
+      "measuredAt": "2026-12-03"
+    },
+    {
+      "distribution": "kind",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cnpg-cloudnative-pg",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "plugin-barman-cloud",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cloudnative-pg",
+          "version": "0.29.2"
+        },
+        {
+          "release": "plugin-barman-cloud",
+          "version": "0.9.0"
+        }
+      ],
+      "sourceDigest": "h1:70egdT4yTCceHuvjmW1g0wI5cj51pIXVY9uwzh4qBdU=",
+      "dependencies": {
+        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
+        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
+      },
+      "measuredAt": "2026-12-03"
+    },
+    {
+      "distribution": "rke2",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.2",
+      "distributionVersion": "v1.37.2+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cnpg-cloudnative-pg",
+          "kind": "Deployment",
+          "memory": "25Mi",
+          "cpu": "3m"
+        },
+        {
+          "workload": "plugin-barman-cloud",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cloudnative-pg",
+          "version": "0.29.2"
+        },
+        {
+          "release": "plugin-barman-cloud",
+          "version": "0.9.0"
+        }
+      ],
+      "sourceDigest": "h1:70egdT4yTCceHuvjmW1g0wI5cj51pIXVY9uwzh4qBdU=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
@@ -285,7 +285,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -321,7 +321,7 @@
           "version": "0.9.0"
         }
       ],
-      "sourceDigest": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
+      "sourceDigest": "h1:70egdT4yTCceHuvjmW1g0wI5cj51pIXVY9uwzh4qBdU=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
@@ -329,7 +329,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     }
   ]
 }

@@ -14,14 +14,14 @@
         {
           "workload": "metabase-db",
           "kind": "Cluster",
-          "memory": "120Mi",
-          "cpu": "5m"
+          "memory": "121Mi",
+          "cpu": "4m"
         },
         {
           "workload": "metabase",
           "kind": "Deployment",
-          "memory": "1315Mi",
-          "cpu": "10m"
+          "memory": "1321Mi",
+          "cpu": "15m"
         }
       ],
       "versions": [
@@ -34,10 +34,10 @@
       "sourceDigest": "h1:H00G4iaJE+L7e5Yz2hgkHpfNQZIi4TdObnUqZLbx8Sc=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "cloudnative-pg": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
+        "cloudnative-pg": "h1:70egdT4yTCceHuvjmW1g0wI5cj51pIXVY9uwzh4qBdU=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-12-02"
+      "measuredAt": "2026-12-03"
     }
   ]
 }

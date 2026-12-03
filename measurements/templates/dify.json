@@ -14,8 +14,8 @@
         {
           "workload": "dify-db",
           "kind": "Cluster",
-          "memory": "100Mi",
-          "cpu": "4m"
+          "memory": "104Mi",
+          "cpu": "7m"
         },
         {
           "workload": "dify",
@@ -26,14 +26,14 @@
         {
           "workload": "dify-api",
           "kind": "Deployment",
-          "memory": "531Mi",
+          "memory": "536Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-beat",
           "kind": "Deployment",
-          "memory": "503Mi",
-          "cpu": "2m"
+          "memory": "501Mi",
+          "cpu": "5m"
         },
         {
           "workload": "dify-plugin",
@@ -50,26 +50,26 @@
         {
           "workload": "dify-sandbox",
           "kind": "Deployment",
-          "memory": "38Mi",
+          "memory": "39Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-web",
           "kind": "Deployment",
-          "memory": "76Mi",
+          "memory": "78Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-worker",
           "kind": "Deployment",
-          "memory": "514Mi",
+          "memory": "525Mi",
           "cpu": "2m"
         },
         {
           "workload": "dify-dragonfly",
           "kind": "StatefulSet",
           "memory": "14Mi",
-          "cpu": "8m"
+          "cpu": "13m"
         }
       ],
       "versions": [
@@ -112,12 +112,12 @@
       "sourceDigest": "h1:9DGTEP1neSkY15ma6o7tzxW+s53boSEQGm9iqSDJg8U=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "cloudnative-pg": "h1:f7yWlhWvjDFzsSRI+cUdp4ZT9ktuQSQ0QKFiTe+k4Zc=",
+        "cloudnative-pg": "h1:70egdT4yTCceHuvjmW1g0wI5cj51pIXVY9uwzh4qBdU=",
         "dragonfly-operator": "h1:agJtm4yj1j5dfIdccXsZNcfRIthgHy+cvHc3fVqfES4=",
         "seaweedfs-operator": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
-      "measuredAt": "2026-12-02"
+      "measuredAt": "2026-12-03"
     }
   ]
 }
