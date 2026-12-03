@@ -29,6 +29,36 @@
         }
       ]
     },
+    "Capability": {
+      "description": "A tab of a service, database or volume. The reader owns this list.",
+      "oneOf": [
+        {
+          "const": "backups",
+          "description": "Backups and restores.",
+          "type": "string"
+        },
+        {
+          "const": "domains",
+          "description": "Domains and routes.",
+          "type": "string"
+        },
+        {
+          "const": "scaling",
+          "description": "Replica counts and autoscalers.",
+          "type": "string"
+        },
+        {
+          "const": "variables",
+          "description": "Environment variables and configuration.",
+          "type": "string"
+        },
+        {
+          "const": "runs",
+          "description": "Jobs and other runs.",
+          "type": "string"
+        }
+      ]
+    },
     "ComponentKind": {
       "description": "The `kind` of a component file.",
       "oneOf": [
@@ -598,6 +628,54 @@
         }
       ]
     },
+    "NameField": {
+      "additionalProperties": false,
+      "description": "A field that holds the parent's name, and the parent's kind.",
+      "properties": {
+        "apiVersion": {
+          "description": "The parent's `apiVersion`. A reader matches its group only.",
+          "pattern": "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The parent's kind.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "path": {
+          "description": "The field, such as `spec.mariaDbRef.name`.",
+          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "apiVersion",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "Parent": {
+      "additionalProperties": false,
+      "description": "How an object names its parent: exactly one of the fields.",
+      "maxProperties": 1,
+      "minProperties": 1,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/NameField",
+          "description": "A field that holds the parent's name."
+        },
+        "ref": {
+          "$ref": "#/$defs/RefField",
+          "description": "A field that holds an object reference to the parent."
+        },
+        "selects": {
+          "$ref": "#/$defs/Selects",
+          "description": "The objects of one kind that the object selects; each is a parent."
+        }
+      },
+      "type": "object"
+    },
     "PerProfile": {
       "additionalProperties": false,
       "description": "A value for each profile.",
@@ -614,6 +692,40 @@
       "required": [
         "single-node",
         "multi-node"
+      ],
+      "type": "object"
+    },
+    "Placement": {
+      "additionalProperties": false,
+      "description": "Where the objects of one kind belong.",
+      "properties": {
+        "apiVersion": {
+          "description": "The kind's `apiVersion`. An object of another version does not match.",
+          "pattern": "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$",
+          "type": "string"
+        },
+        "capability": {
+          "$ref": "#/$defs/Capability",
+          "description": "The tab its objects show on."
+        },
+        "kind": {
+          "description": "The kind.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "parent": {
+          "$ref": "#/$defs/Parent",
+          "description": "How an object names its parent. A controller owner reference wins over it; without\neither, the object is not placed."
+        },
+        "run": {
+          "$ref": "#/$defs/Run",
+          "description": "Marks its objects as runs: only the newest run of a parent and kind counts toward the\ntab's state."
+        }
+      },
+      "required": [
+        "apiVersion",
+        "kind",
+        "capability"
       ],
       "type": "object"
     },
@@ -691,6 +803,42 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "RefDefault": {
+      "additionalProperties": false,
+      "description": "The members of an object reference that its CRD defaults.",
+      "properties": {
+        "apiVersion": {
+          "description": "The `apiVersion` when the reference has neither `apiVersion` nor `group`.",
+          "pattern": "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The kind when the reference has none.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "RefField": {
+      "additionalProperties": false,
+      "description": "A field that holds an object reference: `apiVersion` or `group`, `kind` and `name`.",
+      "properties": {
+        "default": {
+          "$ref": "#/$defs/RefDefault",
+          "description": "The members a reference may leave out."
+        },
+        "path": {
+          "description": "The field, such as `spec.scaleTargetRef`.",
+          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
       "type": "object"
     },
     "Reference": {
@@ -964,6 +1112,18 @@
       ],
       "type": "object"
     },
+    "Run": {
+      "additionalProperties": false,
+      "description": "Which objects of the kind are runs.",
+      "properties": {
+        "unlessSet": {
+          "description": "A field that makes the object a schedule rather than a run when it is set, such as a\nmariadb-operator `Backup`'s `spec.schedule`. Without it every object is a run.",
+          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "SecretRef": {
       "additionalProperties": false,
       "description": "A key of a Secret.",
@@ -1004,6 +1164,39 @@
       "required": [
         "summary",
         "podSecurity"
+      ],
+      "type": "object"
+    },
+    "Selects": {
+      "additionalProperties": false,
+      "description": "The objects of one kind in the object's namespace that it selects.",
+      "properties": {
+        "apiVersion": {
+          "description": "The selected kind's `apiVersion`. A reader matches its group only.",
+          "pattern": "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The selected kind.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "matchAnnotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Annotations a selected object carries with exactly these values.",
+          "type": "object"
+        },
+        "selectorsPath": {
+          "description": "A field that holds one `LabelSelector` or a list of them. An object matches when any\nselector matches; an absent field or an empty list selects every object.",
+          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "apiVersion",
+        "kind"
       ],
       "type": "object"
     },
@@ -1313,6 +1506,13 @@
       "default": false,
       "description": "It keeps state in volumes, so uninstalling it loses data.",
       "type": "boolean"
+    },
+    "placement": {
+      "description": "Where the objects of its kinds belong in a project.",
+      "items": {
+        "$ref": "#/$defs/Placement"
+      },
+      "type": "array"
     },
     "provides": {
       "$ref": "#/$defs/Provides",

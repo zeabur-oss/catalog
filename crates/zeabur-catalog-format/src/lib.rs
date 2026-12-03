@@ -6,6 +6,7 @@ pub mod common;
 pub mod component;
 pub mod contributions;
 pub mod order;
+pub mod placement;
 pub mod problem;
 #[cfg(feature = "schema")]
 pub mod schema;
