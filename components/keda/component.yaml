@@ -94,3 +94,12 @@ health:
     resource: {kind: Deployment, name: keda-admission-webhooks, namespace: keda}
     timeout: 60s
     advice: Scaled objects can't be created or changed until the KEDA admission webhook runs. Check its pods with kubectl -n keda get pods.
+
+# A ScaledObject names its workload in spec.scaleTargetRef; the CRD defaults
+# it to an apps/v1 Deployment.
+placement:
+  - apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
+    capability: scaling
+    parent:
+      ref: {path: spec.scaleTargetRef, default: {apiVersion: apps/v1, kind: Deployment}}

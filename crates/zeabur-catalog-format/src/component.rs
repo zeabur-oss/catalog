@@ -83,6 +83,9 @@ pub struct Component {
     /// What the upstream keeps on uninstall.
     #[serde(default)]
     pub leftovers: Vec<String>,
+    /// Where the objects of its kinds belong in a project.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub placement: Vec<crate::placement::Placement>,
 }
 
 impl AsRef<Self> for Component {

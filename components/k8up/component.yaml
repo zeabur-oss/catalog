@@ -68,3 +68,41 @@ security:
 
 # The chart's crds/ directory: Helm never deletes it.
 leftovers: [customresourcedefinitions]
+
+# A Schedule backs up the annotated claims of its namespace that match its
+# label selectors; its Backup, Prune and Check objects are owned by it.
+placement:
+  - apiVersion: k8up.io/v1
+    kind: Schedule
+    capability: backups
+    parent:
+      selects:
+        apiVersion: v1
+        kind: PersistentVolumeClaim
+        selectorsPath: spec.backup.labelSelectors
+        # skipWithoutAnnotation: true above.
+        matchAnnotations: {k8up.io/backup: "true"}
+  - apiVersion: k8up.io/v1
+    kind: Backup
+    capability: backups
+    parent:
+      selects:
+        apiVersion: v1
+        kind: PersistentVolumeClaim
+        selectorsPath: spec.labelSelectors
+        matchAnnotations: {k8up.io/backup: "true"}
+    run: {}
+  - apiVersion: k8up.io/v1
+    kind: Restore
+    capability: backups
+    parent:
+      name: {path: spec.restoreMethod.folder.claimName, apiVersion: v1, kind: PersistentVolumeClaim}
+    run: {}
+  - apiVersion: k8up.io/v1
+    kind: Prune
+    capability: backups
+    run: {}
+  - apiVersion: k8up.io/v1
+    kind: Check
+    capability: backups
+    run: {}

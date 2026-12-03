@@ -99,6 +99,7 @@ security: {...}   # RBAC summary, podSecurity
 health: []        # read-only checks an installer runs on a cluster
 smoke: []         # extra e2e checks
 leftovers: []     # what the upstream keeps on uninstall (e.g. CRDs)
+placement: []     # where objects of its CRDs belong in a project
 ```
 
 ## 安裝工具讀取的欄位
@@ -185,6 +186,33 @@ contributes:
 `security.podSecurity` 是元件自己的 namespace 需要的 Pod Security 等級：`restricted`、`baseline` 或 `privileged`。`zeabur-catalog render` 會用它檢查渲染出的每個 Pod。
 
 `networkPolicies` 給預設擋掉每個命名空間入站流量的安裝工具用。內容是元件自己命名空間裡的標準 NetworkPolicy 物件，這類安裝工具會在安裝 releases 前套用，放行元件需要從其他地方進來的流量。其他安裝工具可以忽略它。`zeabur-catalog check` 會檢查每個物件都是元件命名空間裡的 NetworkPolicy。
+
+`placement` 告訴 Zeabur 這類讀取工具，大家用元件的 CRD 建立的物件屬於哪裡：放在哪個服務、資料庫或磁碟區底下，以及哪個分頁。每一項對應一組 `apiVersion` 和 `kind`，`capability` 是分頁：`backups`、`domains`、`scaling`、`variables` 或 `runs`。這份清單由讀取工具決定，元件不能新增分頁。
+
+`parent` 說明物件怎麼指出它的上層物件，只能寫下面其中一個欄位。上層物件一定在物件自己的 namespace 裡。
+
+- `name`：`path` 是存放上層物件名稱的欄位，用點分隔，和 OLM 的 spec descriptor 一樣；`apiVersion` 和 `kind` 是上層物件的。
+- `ref`：`path` 是存放物件參照的欄位，參照裡有 `apiVersion` 或 `group`、`kind` 和 `name`。CRD 允許參照省略的成員，由 `default` 補上。
+- `selects`：物件會選取所有帶有 `matchAnnotations`、而且符合 `selectorsPath` 裡任一個 label selector 的 `apiVersion` 和 `kind` 物件。沒有 `selectorsPath`，或那裡是空清單時，label selector 符合所有物件。每個被選取的物件都是上層物件。
+
+controller owner reference 優先於 `parent`，所以 K8up Schedule 擁有的 Backup 物件會留在 Schedule 底下。欄位不存在，或上層物件還不存在時，物件要等到它們出現才會放進去。
+
+`run` 表示這類物件是一次次的執行。同一個上層物件、同一個 kind 只有最新一次執行會算進分頁的狀態，舊的失敗執行不會讓資料庫一直顯示紅色。`unlessSet` 指定一個欄位，設定了這個欄位的物件是排程，而不是執行，例如 mariadb-operator Backup 的 `spec.schedule`。
+
+```yaml
+placement:
+  - apiVersion: k8s.mariadb.com/v1alpha1
+    kind: Backup
+    capability: backups
+    parent:
+      name: {path: spec.mariaDbRef.name, apiVersion: k8s.mariadb.com/v1alpha1, kind: MariaDB}
+    run: {unlessSet: spec.schedule}
+  - apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
+    capability: scaling
+    parent:
+      ref: {path: spec.scaleTargetRef, default: {apiVersion: apps/v1, kind: Deployment}}
+```
 
 ## 用 digest 固定內容
 

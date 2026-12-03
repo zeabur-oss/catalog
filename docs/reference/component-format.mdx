@@ -99,6 +99,7 @@ security: {...}   # RBAC summary, podSecurity
 health: []        # read-only checks an installer runs on a cluster
 smoke: []         # extra e2e checks
 leftovers: []     # what the upstream keeps on uninstall (e.g. CRDs)
+placement: []     # where objects of its CRDs belong in a project
 ```
 
 ## What installers read
@@ -185,6 +186,33 @@ The other lists of `detection` find an existing installation of the upstream, so
 `security.podSecurity` is the Pod Security level that the component's own namespaces need: `restricted`, `baseline` or `privileged`. `zeabur-catalog render` checks every Pod of the render against it.
 
 `networkPolicies` is for installers that block incoming traffic to each namespace by default. It holds standard NetworkPolicy objects in the component's own namespaces, which such an installer applies before the releases, for the traffic the component needs from elsewhere. Other installers can ignore it. `zeabur-catalog check` checks that each object is a NetworkPolicy in one of the component's namespaces.
+
+`placement` tells a reader such as Zeabur where the objects people create from the component's CRDs belong: under which service, database or volume, and on which tab. Each entry is for one `apiVersion` and `kind`, and `capability` is the tab: `backups`, `domains`, `scaling`, `variables` or `runs`. The reader owns this list, so a component can't add a tab.
+
+`parent` says how an object names its parent, with exactly one of these fields. The parent is always in the object's own namespace.
+
+- `name`: `path` is a dot-delimited field that holds the parent's name, as in an OLM spec descriptor, and `apiVersion` and `kind` are the parent's.
+- `ref`: `path` is a field that holds an object reference with `apiVersion` or `group`, `kind` and `name`. `default` fills in the members the CRD lets a reference leave out.
+- `selects`: the object selects every object of `apiVersion` and `kind` that carries the `matchAnnotations` and matches one of the label selectors at `selectorsPath`. Without `selectorsPath`, or with an empty list there, the label selectors match every object. Each selected object is a parent.
+
+A controller owner reference wins over `parent`, so the Backup objects a K8up Schedule owns stay under the Schedule. An object whose field is missing, or whose parent doesn't exist yet, isn't placed until it does.
+
+`run` marks the objects of the kind as runs. Only the newest run of a parent and kind counts toward the tab's state, so an old failed run doesn't keep a database red. `unlessSet` names a field that makes an object a schedule instead, such as `spec.schedule` on a mariadb-operator Backup.
+
+```yaml
+placement:
+  - apiVersion: k8s.mariadb.com/v1alpha1
+    kind: Backup
+    capability: backups
+    parent:
+      name: {path: spec.mariaDbRef.name, apiVersion: k8s.mariadb.com/v1alpha1, kind: MariaDB}
+    run: {unlessSet: spec.schedule}
+  - apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
+    capability: scaling
+    parent:
+      ref: {path: spec.scaleTargetRef, default: {apiVersion: apps/v1, kind: Deployment}}
+```
 
 ## Pin content with digests
 

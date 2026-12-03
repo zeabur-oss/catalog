@@ -164,3 +164,19 @@ smoke:
       - {resource: mariadb/smoke, namespace: catalog-smoke, condition: condition=Ready}
     # Pulls the MariaDB image first.
     timeout: 600s
+
+# Backups and restores name their MariaDB in spec.mariaDbRef; a Backup with
+# spec.schedule runs through a CronJob it owns.
+placement:
+  - apiVersion: k8s.mariadb.com/v1alpha1
+    kind: Backup
+    capability: backups
+    parent:
+      name: {path: spec.mariaDbRef.name, apiVersion: k8s.mariadb.com/v1alpha1, kind: MariaDB}
+    run: {unlessSet: spec.schedule}
+  - apiVersion: k8s.mariadb.com/v1alpha1
+    kind: Restore
+    capability: backups
+    parent:
+      name: {path: spec.mariaDbRef.name, apiVersion: k8s.mariadb.com/v1alpha1, kind: MariaDB}
+    run: {}

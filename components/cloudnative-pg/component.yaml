@@ -141,3 +141,17 @@ smoke:
             secretAccessKey: {name: smoke-s3, key: ACCESS_SECRET_KEY}
     wait:
       - {resource: deployment/plugin-barman-cloud, namespace: cnpg-system}
+
+# Backups and scheduled backups name their Cluster in spec.cluster.name.
+placement:
+  - apiVersion: postgresql.cnpg.io/v1
+    kind: ScheduledBackup
+    capability: backups
+    parent:
+      name: {path: spec.cluster.name, apiVersion: postgresql.cnpg.io/v1, kind: Cluster}
+  - apiVersion: postgresql.cnpg.io/v1
+    kind: Backup
+    capability: backups
+    parent:
+      name: {path: spec.cluster.name, apiVersion: postgresql.cnpg.io/v1, kind: Cluster}
+    run: {}
