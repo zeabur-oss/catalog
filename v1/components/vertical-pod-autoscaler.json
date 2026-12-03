@@ -296,40 +296,7 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "vpa-vertical-pod-autoscaler-recommender",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "vpa",
-          "version": "0.17.0"
-        }
-      ],
-      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY=",
-      "dependencies": {
-        "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.9"
-      },
-      "measuredAt": "2026-11-29"
-    },
-    {
-      "distribution": "kubesolo",
-      "profile": "single-node",
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.0",
+      "distributionVersion": "v1.3.1",
       "result": "passed",
       "pods": [
         {
@@ -350,9 +317,42 @@
         "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
       },
       "addOns": {
-        "helm-controller": "v0.17.9"
+        "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
+    },
+    {
+      "distribution": "kubesolo",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vpa-vertical-pod-autoscaler-recommender",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "vpa",
+          "version": "0.17.0"
+        }
+      ],
+      "sourceDigest": "h1:i7XuEKUsRiWdOmNfYe2HjfaGdZQAzXZQSvgkeSXtUDY=",
+      "dependencies": {
+        "metrics-server": "h1:qGMjFQRcP8N+snXs4qsYJfXorwVlRLrnEZcQwssGwTo="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "rke2",

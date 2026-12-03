@@ -310,7 +310,7 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.0",
+      "distributionVersion": "v1.3.1",
       "result": "passed",
       "pods": [
         {
@@ -328,9 +328,9 @@
       ],
       "sourceDigest": "h1:6TOe9sLD3dsOs2884BBqrffqOCuzKEHLBt8lekB6DME=",
       "addOns": {
-        "helm-controller": "v0.17.9"
+        "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kubesolo",
@@ -340,7 +340,7 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.0",
+      "distributionVersion": "v1.3.1",
       "result": "passed",
       "pods": [
         {
@@ -358,9 +358,9 @@
       ],
       "sourceDigest": "h1:6TOe9sLD3dsOs2884BBqrffqOCuzKEHLBt8lekB6DME=",
       "addOns": {
-        "helm-controller": "v0.17.9"
+        "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "rke2",

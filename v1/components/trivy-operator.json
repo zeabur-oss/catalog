@@ -300,14 +300,14 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.0",
+      "distributionVersion": "v1.3.1",
       "result": "passed",
       "pods": [
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "128Mi",
-          "cpu": "2m"
+          "memory": "121Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -318,9 +318,9 @@
       ],
       "sourceDigest": "h1:UJNPI7CnTuf7Ih98h/ZTfnJDNwVP4efBPJFpDRXUu5M=",
       "addOns": {
-        "helm-controller": "v0.17.9"
+        "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kubesolo",
@@ -330,13 +330,13 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.0",
+      "distributionVersion": "v1.3.1",
       "result": "passed",
       "pods": [
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "121Mi",
+          "memory": "107Mi",
           "cpu": "2m"
         }
       ],
@@ -348,9 +348,9 @@
       ],
       "sourceDigest": "h1:UJNPI7CnTuf7Ih98h/ZTfnJDNwVP4efBPJFpDRXUu5M=",
       "addOns": {
-        "helm-controller": "v0.17.9"
+        "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "rke2",

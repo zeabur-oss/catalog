@@ -1,6 +1,6 @@
 {
   "id": "reloader",
-  "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
+  "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v1",
     "defaults": {
@@ -50,7 +50,7 @@
     "releases": [
       {
         "chart": "reloader",
-        "chartDigest": "sha256:4d7f46ec0fe7357ada046ee65be465f13d12849731ce06d7914b922afacc1fe2",
+        "chartDigest": "sha256:b2582810fd6b0e663d6a15097cde8f4e2c9208da759f1a09352ed077284489e4",
         "name": "reloader",
         "namespace": "reloader",
         "profiles": {
@@ -60,7 +60,7 @@
         "repo": "https://stakater.github.io/stakater-charts",
         "type": "helm",
         "values": "# Pinned by digest; a tag alone can move.\nimage:\n  repository: ghcr.io/stakater/reloader\n  tag: v1.4.22@sha256:def2480040adc164b3a57340e77674eadfd88fb7f0593df25e93297f29c7fd7c\nreloader:\n  # Only workloads annotated reloader.stakater.com/auto or */reload restart.\n  autoReloadAll: false\n  # Marks the pod template with an annotation instead of adding an\n  # environment variable, which the upstream README prefers for Flux and Argo CD.\n  reloadStrategy: annotations\n  # Leave Jobs alone and never create Jobs from CronJobs; this also drops\n  # the chart's batch RBAC rules.\n  ignoreJobs: true\n  ignoreCronJobs: true\n  # Tenants opt in per workload; a namespace list would differ per cluster.\n  watchGlobally: true\n  deployment:\n    # The namespace enforces Pod Security restricted.\n    containerSecurityContext:\n      allowPrivilegeEscalation: false\n      capabilities: {drop: [ALL]}\n",
-        "version": "2.2.20"
+        "version": "2.2.21"
       }
     ],
     "security": {
@@ -168,18 +168,18 @@
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "15Mi",
+          "memory": "14Mi",
           "cpu": "0"
         }
       ],
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "k3s",
@@ -202,11 +202,11 @@
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -228,11 +228,11 @@
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -247,18 +247,18 @@
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "9Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -280,11 +280,11 @@
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -306,11 +306,11 @@
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
-      "measuredAt": "2026-11-20"
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kubesolo",
@@ -320,27 +320,27 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.0",
+      "distributionVersion": "v1.3.1",
       "result": "passed",
       "pods": [
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "9Mi",
           "cpu": "0"
         }
       ],
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
       "addOns": {
-        "helm-controller": "v0.17.9"
+        "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kubesolo",
@@ -350,27 +350,27 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.0",
+      "distributionVersion": "v1.3.1",
       "result": "passed",
       "pods": [
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "9Mi",
           "cpu": "0"
         }
       ],
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
       "addOns": {
-        "helm-controller": "v0.17.9"
+        "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -386,21 +386,21 @@
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "17Mi",
+          "memory": "16Mi",
           "cpu": "0"
         }
       ],
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -423,14 +423,14 @@
       "versions": [
         {
           "release": "reloader",
-          "version": "2.2.20"
+          "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:K2uUF8MdR+MNyPIdhaWBTDeF61tvR4myhIfKQ+SWe30=",
+      "sourceDigest": "h1:BXN36mE7s1DnCTeAGSLDUPV5qOrrAAbQszQMD8JKlW8=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredAt": "2026-12-03"
     }
   ],
   "readmes": [

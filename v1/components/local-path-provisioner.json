@@ -1,0 +1,451 @@
+{
+  "id": "local-path-provisioner",
+  "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v1",
+    "defaults": {
+      "multi-node": "optional",
+      "single-node": "optional"
+    },
+    "detection": {
+      "helmCharts": [
+        "local-path-provisioner"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/name": "local-path-provisioner"
+          }
+        },
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app": "local-path-provisioner"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "inputs": [
+      {
+        "default": "/var/lib/rancher/k3s/storage",
+        "description": "The directory on each node where volumes are stored, as an absolute path. k3s keeps its own volumes in /var/lib/rancher/k3s/storage, which is the default. Set /var/lib/rancher/rke2/storage on RKE2, or another path on a disk with enough room. Existing volumes stay where they are when you change it.\n",
+        "name": "dataPath",
+        "path": "nodePathMap.0.paths.0",
+        "release": "local-path-provisioner"
+      },
+      {
+        "default": false,
+        "description": "Make local-path the default StorageClass, so claims without a class use it. Leave it false where another default class exists, such as the one k3s ships.\n",
+        "name": "defaultClass",
+        "path": "storageClass.defaultClass",
+        "release": "local-path-provisioner"
+      },
+      {
+        "default": "Delete",
+        "description": "What happens to a volume's data when its claim is deleted: Delete removes the directory, Retain leaves it on the node for you to remove.\n",
+        "name": "reclaimPolicy",
+        "path": "storageClass.reclaimPolicy",
+        "release": "local-path-provisioner"
+      }
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.34.0-0",
+    "metadata": {
+      "homepage": "https://github.com/rancher/local-path-provisioner",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "把每个卷存在单个节点的磁盘上。很轻量，但没有其他节点的副本。"
+        },
+        "zh-TW": {
+          "summary": "把每個磁碟區存在單一節點的磁碟上。很輕量，但沒有其他節點的副本。"
+        }
+      },
+      "name": "Local Path Provisioner",
+      "summary": "Stores each volume on the disk of one node. Light, but with no copy on another node."
+    },
+    "provides": {
+      "capability": "local-storage"
+    },
+    "releases": [
+      {
+        "chart": "oci://ghcr.io/rancher/local-path-provisioner/charts/local-path-provisioner",
+        "chartDigest": "sha256:81033683ce790e593524b2105945ee0d81bf6608f0c85eb5e0c1082cc74ff03d",
+        "name": "local-path-provisioner",
+        "namespace": "local-path-provisioner",
+        "type": "helm",
+        "values": "# One name for every object, so they never clash with the add-on of k3s\n# or KubeSolo, whose objects are named local-path-provisioner-role and so on.\nfullnameOverride: local-path-provisioner\n# One provisioner process; two would race to create the same volume.\nreplicaCount: 1\nimage:\n  # Pinned by digest; a tag alone can move.\n  repository: docker.io/rancher/local-path-provisioner\n  tag: v0.0.37@sha256:e757967a5ec338f6a9b371c5a9688bedaa8c3578ea3dd4db329ea0084be0a86f\nhelperImage:\n  # The Pods that create and remove a volume's directory; the chart's latest has no digest.\n  repository: docker.io/library/busybox\n  tag: 1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4\n# The upstream creates the class `local-path`. The provisioner name differs\n# from the `rancher.io/local-path` of k3s, so two provisioners never claim\n# the same volume.\nstorageClass:\n  create: true\n  name: local-path\n  # A volume binds to the node of the first pod that uses it, which then\n  # always runs there.\n  volumeBindingMode: WaitForFirstConsumer\nnodePathMap:\n  # Every node, since no node is listed by name.\n  - node: DEFAULT_PATH_FOR_NON_LISTED_NODES\n    # The dataPath input replaces this; it is k3s's own storage directory.\n    paths: [/var/lib/rancher/k3s/storage]\n# The provisioner only calls the API server; the helper Pods that touch\n# the disk keep the chart's defaults (root, hostPath).\npodSecurityContext:\n  runAsNonRoot: true\n  runAsUser: 65534\n  runAsGroup: 65534\n  seccompProfile: {type: RuntimeDefault}\nsecurityContext:\n  # Pod Security restricted, for the provisioner container only.\n  allowPrivilegeEscalation: false\n  capabilities: {drop: [ALL]}\nresources:\n  # It watches claims and volumes and holds little state.\n  requests: {cpu: 10m, memory: 32Mi}\n  limits: {memory: 128Mi}\n",
+        "version": "0.0.37"
+      }
+    ],
+    "security": {
+      "podSecurity": "privileged",
+      "summary": "ClusterRole: reads nodes, ConfigMaps, Pods and StorageClasses; reads and updates PersistentVolumeClaims; creates, updates and deletes PersistentVolumes. Role in its namespace: creates and deletes Pods. Those helper Pods run as root with a hostPath mount of the data directory of a node, so the namespace is privileged.\n"
+    },
+    "smoke": [
+      {
+        "manifest": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata: {name: smoke, namespace: catalog-smoke}\nspec:\n  accessModes: [ReadWriteOnce]\n  storageClassName: local-path-catalog\n  resources:\n    requests: {storage: 1Gi}\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata: {name: smoke, namespace: catalog-smoke}\nspec:\n  selector: {matchLabels: {app: smoke}}\n  template:\n    metadata: {labels: {app: smoke}}\n    spec:\n      containers:\n        - name: pause\n          image: registry.k8s.io/pause:3.10\n          volumeMounts: [{name: data, mountPath: /data}]\n      volumes:\n        - name: data\n          persistentVolumeClaim: {claimName: smoke}\n",
+        "name": "provision",
+        "wait": [
+          {
+            "condition": "jsonpath={.status.phase}=Bound",
+            "namespace": "catalog-smoke",
+            "resource": "pvc/smoke"
+          },
+          {
+            "namespace": "catalog-smoke",
+            "resource": "deployment/smoke"
+          },
+          {
+            "condition": "jsonpath={.volumeBindingMode}=WaitForFirstConsumer",
+            "resource": "storageclass/local-path-catalog"
+          }
+        ]
+      }
+    ]
+  },
+  "render": {
+    "kubernetesVersion": "1.37.0",
+    "profiles": {
+      "single-node": {
+        "workloads": [
+          {
+            "release": "local-path-provisioner",
+            "namespace": "local-path-provisioner",
+            "name": "local-path-provisioner",
+            "kind": "Deployment",
+            "replicas": 1,
+            "containers": [
+              {
+                "name": "local-path-provisioner",
+                "requests": {
+                  "cpu": "10m",
+                  "memory": "32Mi"
+                },
+                "limits": {
+                  "memory": "128Mi"
+                }
+              }
+            ]
+          }
+        ],
+        "persistentVolumeClaims": []
+      },
+      "multi-node": {
+        "workloads": [
+          {
+            "release": "local-path-provisioner",
+            "namespace": "local-path-provisioner",
+            "name": "local-path-provisioner",
+            "kind": "Deployment",
+            "replicas": 1,
+            "containers": [
+              {
+                "name": "local-path-provisioner",
+                "requests": {
+                  "cpu": "10m",
+                  "memory": "32Mi"
+                },
+                "limits": {
+                  "memory": "128Mi"
+                }
+              }
+            ]
+          }
+        ],
+        "persistentVolumeClaims": []
+      }
+    }
+  },
+  "measurements": [
+    {
+      "distribution": "k3s",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.2",
+      "distributionVersion": "v1.37.2+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.37"
+        }
+      ],
+      "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+      "measuredAt": "2026-12-02"
+    },
+    {
+      "distribution": "k3s",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.2",
+      "distributionVersion": "v1.37.2+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.37"
+        }
+      ],
+      "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+      "measuredAt": "2026-12-02"
+    },
+    {
+      "distribution": "kind",
+      "profile": "multi-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.37"
+        }
+      ],
+      "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+      "measuredAt": "2026-12-02"
+    },
+    {
+      "distribution": "kind",
+      "profile": "multi-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.37"
+        }
+      ],
+      "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+      "measuredAt": "2026-12-02"
+    },
+    {
+      "distribution": "kind",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.37"
+        }
+      ],
+      "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+      "measuredAt": "2026-12-02"
+    },
+    {
+      "distribution": "kind",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.37"
+        }
+      ],
+      "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+      "measuredAt": "2026-12-02"
+    },
+    {
+      "distribution": "kubesolo",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.37"
+        }
+      ],
+      "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredAt": "2026-12-03"
+    },
+    {
+      "distribution": "kubesolo",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.37"
+        }
+      ],
+      "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredAt": "2026-12-03"
+    },
+    {
+      "distribution": "rke2",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.2",
+      "distributionVersion": "v1.37.2+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.37"
+        }
+      ],
+      "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredAt": "2026-12-02"
+    },
+    {
+      "distribution": "rke2",
+      "profile": "single-node",
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.2",
+      "distributionVersion": "v1.37.2+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.37"
+        }
+      ],
+      "sourceDigest": "h1:9ei1F+4r5hDV1G7pDq0iMa60Hq54UsjNuyf1hZ/wNp0=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredAt": "2026-12-02"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}
