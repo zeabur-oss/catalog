@@ -510,6 +510,11 @@ fn refusals(
             kind: head.kind,
             name: head.metadata.name.unwrap_or_default(),
         };
+        if let Some(allowed) = images
+            && object.kind.ends_with("ImageCatalog")
+        {
+            out.extend(catalog_images(doc, allowed, &object, on));
+        }
         let template = match pod_security::pod_template(doc) {
             Ok(Some(template)) => template,
             Ok(None) => continue,
@@ -558,6 +563,56 @@ fn refusals(
         }
     }
     out
+}
+
+/// The `spec` of a CloudNativePG `ClusterImageCatalog` or `ImageCatalog`.
+#[derive(Debug, Default, Deserialize)]
+struct CatalogObject {
+    #[serde(default)]
+    spec: CatalogSpec,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct CatalogSpec {
+    #[serde(default)]
+    images: Vec<CatalogImage>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct CatalogImage {
+    #[serde(default)]
+    major: u32,
+    #[serde(default)]
+    image: String,
+}
+
+/// The images of a CloudNativePG `ClusterImageCatalog` or `ImageCatalog` that have no digest and
+/// that `allowed` does not list. Pods of a Cluster that names a catalog run these images.
+#[expect(
+    clippy::disallowed_types,
+    reason = "a rendered object may be of any kind"
+)]
+fn catalog_images(
+    doc: &Value,
+    allowed: &[String],
+    object: &ObjectName,
+    on: &Rendering,
+) -> Vec<RenderProblem> {
+    let catalog = CatalogObject::deserialize(doc).unwrap_or_default();
+    catalog
+        .spec
+        .images
+        .into_iter()
+        .filter(|entry| {
+            !pinned(&entry.image) && !allowed.iter().any(|a| a == without_tag(&entry.image))
+        })
+        .map(|entry| RenderProblem::UnpinnedImage {
+            on: on.clone(),
+            object: object.clone(),
+            container: format!("major {}", entry.major),
+            image: entry.image,
+        })
+        .collect()
 }
 
 /// The images a release may use without a digest, or `None` when its images are not checked: a
@@ -880,6 +935,35 @@ spec:
         assert_eq!(
             objects,
             [object("Deployment", "op"), object("CronJob", "clean")]
+        );
+    }
+
+    #[test]
+    fn an_image_catalog_pins_each_image() {
+        let text = format!(
+            "apiVersion: postgresql.cnpg.io/v1\nkind: ClusterImageCatalog\nmetadata: {{name: pg}}\n\
+             spec:\n  images:\n    - {{major: 17, image: 'ghcr.io/a/pg:17.1@sha256:{}'}}\n    \
+             - {{major: 18, image: 'ghcr.io/a/pg:18.1'}}\n",
+            "0".repeat(64)
+        );
+        let docs = documents(text.as_bytes()).unwrap();
+        let on = Rendering {
+            release: "catalog".to_owned(),
+            profile: Profile::SingleNode,
+            version: "1.33.0".to_owned(),
+        };
+        let want = RenderProblem::UnpinnedImage {
+            on: on.clone(),
+            object: ObjectName {
+                kind: "ClusterImageCatalog".to_owned(),
+                name: "pg".to_owned(),
+            },
+            container: "major 18".to_owned(),
+            image: "ghcr.io/a/pg:18.1".to_owned(),
+        };
+        assert_eq!(
+            refusals(&on, PodSecurity::Privileged, Some(&[]), &docs),
+            [want]
         );
     }
 

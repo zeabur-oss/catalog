@@ -296,11 +296,22 @@ fn service_account(object: &Object<'_>, name: &str, at: &str, found: &mut Found)
     }
 }
 
+/// A CloudNativePG `imageCatalogRef`.
+#[derive(Debug, Default, Deserialize)]
+struct CatalogRef {
+    #[serde(default, rename = "apiGroup")]
+    api_group: Loose<String>,
+    #[serde(default)]
+    kind: Loose<String>,
+}
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CnpgCluster {
     #[serde(default)]
     image_name: Loose<String>,
+    #[serde(default)]
+    image_catalog_ref: Obj<IgnoredAny, Loose<CatalogRef>>,
     #[serde(default)]
     resources: Obj<ResourceRequirements>,
     #[serde(default)]
@@ -318,7 +329,17 @@ struct CnpgCluster {
 fn cnpg_cluster(object: &Object<'_>, found: &mut Found) {
     let at = object.at;
     let spec = view::<Spec<Loose<CnpgCluster>>>(object.doc).spec.0;
-    if !pinned(&spec.image_name.0) {
+    // A ClusterImageCatalog comes from a component, and the catalog's own check requires a digest
+    // on each of its images.
+    let catalog = &spec.image_catalog_ref.view.0;
+    if spec.image_catalog_ref.present {
+        if catalog.api_group.0 != "postgresql.cnpg.io"
+            || catalog.kind.0 != "ClusterImageCatalog"
+            || !spec.image_name.0.is_empty()
+        {
+            found.push(at, LintRule::CnpgImageCatalog);
+        }
+    } else if !pinned(&spec.image_name.0) {
         found.push(at, LintRule::CnpgDigest);
     }
     resources(&spec.resources, at, found);
@@ -1130,6 +1151,34 @@ mod tests {
             "",
         );
         assert_breaks!(safety(&cnpg, &unlabelled), LintRule::TemplateLabel);
+    }
+
+    #[test]
+    fn cnpg_takes_its_image_from_a_cluster_image_catalog_only() {
+        let cluster = |image: &str| {
+            format!(
+                "{SAFE}---\napiVersion: postgresql.cnpg.io/v1\nkind: Cluster\nmetadata: {{name: database}}\n\
+                 spec:\n  inheritedMetadata: {{labels: {{templates.zeabur.com/template: app}}}}\n{image}  \
+                 seccompProfile: {{type: RuntimeDefault}}\n  resources:\n    \
+                 requests: {{cpu: 10m, memory: 16Mi}}\n    limits: {{cpu: 100m, memory: 32Mi}}\n"
+            )
+        };
+        let cnpg = with_risk(template(&[], &["cloudnative-pg"]));
+        let catalog = |kind: &str, extra: &str| {
+            cluster(&format!(
+                "  imageCatalogRef: {{apiGroup: postgresql.cnpg.io, kind: {kind}, name: pg, major: 18}}\n{extra}"
+            ))
+        };
+        assert_eq!(safety(&cnpg, &catalog("ClusterImageCatalog", "")), []);
+        let rules = safety(&cnpg, &catalog("ImageCatalog", ""));
+        assert_breaks!(rules, LintRule::CnpgImageCatalog);
+        let both = catalog(
+            "ClusterImageCatalog",
+            "  imageName: ghcr.io/example/postgres:1\n",
+        );
+        assert_breaks!(safety(&cnpg, &both), LintRule::CnpgImageCatalog);
+        let neither = cluster("");
+        assert_breaks!(safety(&cnpg, &neither), LintRule::CnpgDigest);
     }
 
     #[test]

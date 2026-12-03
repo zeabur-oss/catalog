@@ -179,7 +179,7 @@ pub enum LintRule {
     ClusterScoped,
     /// A kind that neither Kubernetes, cert-manager nor an operator rule covers.
     UnsupportedKind,
-    /// A `storageClassName` or `storageClass` key anywhere in an object.
+    /// A `storageClassName` or `storageClass` key with a value anywhere in an object.
     StorageClass,
     /// A Secret: the installer creates Secrets from inputs.
     RenderedSecret,
@@ -275,6 +275,9 @@ pub enum LintRule {
     CnpgResourceProvider,
     /// A CloudNativePG `imageName` without a digest.
     CnpgDigest,
+    /// A CloudNativePG `imageCatalogRef` that is not a `ClusterImageCatalog`, or a Cluster with
+    /// both an `imageCatalogRef` and an `imageName`.
+    CnpgImageCatalog,
     /// A CloudNativePG Cluster, and `security.risks` is empty.
     CnpgRisks,
     /// A CloudNativePG Cluster without a `RuntimeDefault` or `Localhost` seccomp profile.
@@ -520,6 +523,9 @@ impl fmt::Display for LintRule {
                 f.write_str("CNPG/Barman custom resources require cloudnative-pg")
             }
             Self::CnpgDigest => f.write_str("CNPG imageName must use sha256 digest"),
+            Self::CnpgImageCatalog => f.write_str(
+                "CNPG imageCatalogRef must name a ClusterImageCatalog and replace imageName",
+            ),
             Self::CnpgRisks => f.write_str(
                 "operator-managed workload must document generated pod and service-account trust",
             ),

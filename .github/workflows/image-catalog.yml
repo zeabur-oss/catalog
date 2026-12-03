@@ -1,0 +1,59 @@
+# Every Monday at 06:00 UTC, and on request, moves the images of the PostgreSQL ClusterImageCatalog
+# in components/cloudnative-pg to those of CloudNativePG's own catalog (scripts/ci/image-catalog.sh).
+# Opens or updates a pull request as zeabur-oss-bot: GitHub signs its commit, and CI runs on it,
+# which it would not for GITHUB_TOKEN.
+name: image-catalog
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-catalog
+  cancel-in-progress: false
+
+jobs:
+  pull-request:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    # Holds zeabur-oss-bot's key. The environment keeps the name of the workflow that first used it.
+    environment: vendorhash
+    permissions:
+      contents: read
+    steps:
+      - name: Create a bot token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.ZEABUR_OSS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ZEABUR_OSS_BOT_PRIVATE_KEY }}
+          repositories: catalog
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@a563e950a438622374b4bfe1dc3c0cb8b558ecd5 # main
+      - name: Refresh the image catalog
+        run: nix develop -c scripts/ci/image-catalog.sh
+      - name: Open or update the pull request
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ steps.token.outputs.token }}
+          # Commits through the API as zeabur-oss-bot, which the sign-off must name for DCO.
+          sign-commits: true
+          branch: ci/image-catalog
+          title: "chore(deps): update the PostgreSQL image catalog"
+          commit-message: |
+            chore(deps): update the PostgreSQL image catalog
+
+            Signed-off-by: zeabur-oss-bot[bot] <349476329+zeabur-oss-bot[bot]@users.noreply.github.com>
+          body: |
+            The images of the `postgresql-standard-trixie` ClusterImageCatalog now match CloudNativePG's own [standard-trixie catalog](https://github.com/cloudnative-pg/artifacts/blob/main/image-catalogs/catalog-standard-trixie.yaml). When this lands in a release and a cluster upgrades the CloudNativePG component, every PostgreSQL database that follows the catalog restarts onto the new image, one instance at a time.
+          add-paths: components/cloudnative-pg/component.yaml
