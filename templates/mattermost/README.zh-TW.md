@@ -2,6 +2,8 @@
 
 [Mattermost](https://mattermost.com/) 是團隊聊天伺服器，有頻道、私訊和檔案分享。這個範本用的是 Team Edition 映像檔，由 Mattermost, Inc. 以 MIT 授權釋出。
 
+這個範本只能在 amd64 節點上執行，因為映像檔沒有 arm64 版本。叢集只有 arm64 節點時，`mattermost` 服務會一直等不到節點。
+
 這個範本在你的網域後面跑一個 Mattermost，並附帶專屬的 PostgreSQL 資料庫。檔案放在 10 GiB 的磁碟區。第一次啟動時會建好名為 `admin` 的管理員帳號。加入需要邀請，外掛已關閉。
 
 ## 開始使用

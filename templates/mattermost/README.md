@@ -2,6 +2,8 @@
 
 [Mattermost](https://mattermost.com/) is a team chat server with channels, direct messages and file sharing. This template runs the Team Edition image, which Mattermost, Inc. releases under the MIT license.
 
+This template runs on amd64 nodes only, because the image has no arm64 build. On a cluster with only arm64 nodes, the `mattermost` service stays pending.
+
 This template runs one Mattermost behind your domain, with its own PostgreSQL database. Files are on a 10 GiB volume. An administrator account named `admin` is created at the first start. Joining needs an invitation, and plugins are off.
 
 ## Getting started
