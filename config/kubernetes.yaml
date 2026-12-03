@@ -38,8 +38,8 @@ rke2:
 kubesolo:
   version: v1.3.1 # renovate: github-releases portainer/kubesolo
   sha256:
-    amd64: 4c7b36d5553a9f5706ab8bdb7da3d7d2105591feddaf487c12fa2101985455f1 # kubesolo-<version>-linux-amd64.tar.gz
-    arm64: 3535679e7ad04b0455829ceb578ae12f2f7821d372cfc0bd0f1a825bcb40db2b # kubesolo-<version>-linux-arm64.tar.gz
+    amd64: f1f65fa83370cb632ca280bc1354104c8d89342ac8e3cf16b49e9d04c81628a0 # kubesolo-<version>-linux-amd64.tar.gz
+    arm64: ee16438b129c32f53e6198eb9d2b6314cb41aad32d1095e2165b91cc5940ac5d # kubesolo-<version>-linux-arm64.tar.gz
   helmController:
     version: v0.17.11 # renovate: github-releases k3s-io/helm-controller
     sha256: 53da110ca271b6d6415e84bfc5ffe47d726fa35d1fb3acda47e6649ee05d4791 # deploy-cluster-scoped.yaml
