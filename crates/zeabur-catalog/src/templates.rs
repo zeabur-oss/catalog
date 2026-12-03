@@ -34,7 +34,9 @@ pub(crate) fn problems(
             found.push(at, TemplateProblem::DuplicateService { name });
         }
     }
-    if let Err(problem) = version(text, &dir.manifests, &template.metadata.version) {
+    if let Err(problem) = version(text, &dir.manifests, &template.metadata.version)
+        && !names_default_of_catalog_version(dir)
+    {
         found.push(FieldPath::root().key("metadata").key("version"), problem);
     }
     for profile in Profile::ALL {
@@ -74,6 +76,16 @@ fn version(text: &str, manifests: &str, version: &str) -> Result<(), TemplatePro
     } else {
         Err(TemplateProblem::VersionNotPinned { image })
     }
+}
+
+/// Whether the manifests choose their image from an image catalog, and `metadata.version` is the
+/// default of the input `version`, which picks the entry. Such a template pins no image of its own:
+/// the component that ships the catalog pins them all.
+fn names_default_of_catalog_version(dir: &TemplateDir) -> bool {
+    dir.manifests.contains("imageCatalogRef:")
+        && dir.template.inputs.iter().any(|i| {
+            i.name == "version" && i.default.as_deref() == Some(&dir.template.metadata.version)
+        })
 }
 
 /// Whether `value` is a Kubernetes label value [label]: at most 63 characters, alphanumerics with
@@ -125,6 +137,19 @@ mod tests {
             version("metadata:\n  version: \"1.2\"\n", pinned, "1.2"),
             Err(TemplateProblem::VersionWithoutImage)
         );
+    }
+
+    #[test]
+    fn a_catalog_template_names_the_default_of_its_version_input() {
+        let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let catalog = Catalog::read(root).unwrap();
+        let mut dir = catalog.templates["postgresql"].clone();
+        assert!(names_default_of_catalog_version(&dir));
+        dir.template.metadata.version = "17".to_owned();
+        assert!(!names_default_of_catalog_version(&dir));
+        dir.template.metadata.version = "18".to_owned();
+        dir.manifests = dir.manifests.replace("imageCatalogRef:", "imageName:");
+        assert!(!names_default_of_catalog_version(&dir));
     }
 
     #[test]

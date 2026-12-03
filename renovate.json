@@ -219,6 +219,19 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "The images of the PostgreSQL ClusterImageCatalog in the CloudNativePG component follow CloudNativePG's own catalog (scripts/ci/image-catalog.sh), and the rollout test names fixed older builds",
+      "matchFileNames": [
+        "components/cloudnative-pg/component.yaml"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/cloudnative-pg/postgresql"
+      ],
+      "enabled": false
+    },
+    {
       "description": "The Percona operator supports only the MongoDB and PBM versions in its version service (check.percona.com/versions/v1/psmdb-operator/<operator version>); move them by hand when the operator moves",
       "matchDatasources": [
         "docker"
