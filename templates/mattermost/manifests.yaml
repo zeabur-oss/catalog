@@ -30,6 +30,9 @@ spec:
         app.kubernetes.io/name: mattermost
     spec:
       automountServiceAccountToken: false
+      # The image has no arm64 manifest.
+      nodeSelector:
+        kubernetes.io/arch: amd64
       securityContext:
         runAsNonRoot: true
         runAsUser: 2000

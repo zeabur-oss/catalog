@@ -2,6 +2,8 @@
 
 [Mattermost](https://mattermost.com/) 是团队聊天服务器，有频道、私信和文件分享。这个模板用的是 Team Edition 镜像，由 Mattermost, Inc. 以 MIT 许可发布。
 
+这个模板只能在 amd64 节点上运行，因为镜像没有 arm64 版本。集群只有 arm64 节点时，`mattermost` 服务会一直等不到节点。
+
 这个模板在你的域名后面运行一个 Mattermost，并附带专属的 PostgreSQL 数据库。文件放在 10 GiB 的卷上。第一次启动时会建好名为 `admin` 的管理员账号。加入需要邀请，插件已关闭。
 
 ## 开始使用
