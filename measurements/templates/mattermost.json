@@ -14,14 +14,14 @@
         {
           "workload": "mattermost-db",
           "kind": "Cluster",
-          "memory": "77Mi",
-          "cpu": "8m"
+          "memory": "75Mi",
+          "cpu": "5m"
         },
         {
           "workload": "mattermost",
           "kind": "Deployment",
           "memory": "148Mi",
-          "cpu": "1m"
+          "cpu": "0"
         }
       ],
       "versions": [
@@ -36,10 +36,10 @@
           "digest": "sha256:f27a03a3a2ef808fb9c82b95ee22a4b9fc6466b423812202f6831307e6336434"
         }
       ],
-      "sourceDigest": "h1:anrYaTdZhTJH0c2zUwZV136PdAqNGQDxuqq2ZKBnnxk=",
+      "sourceDigest": "h1:+1DJui6Q3qYJ+aOhMatBc6PPwDOr4OPoHxKfh0jgM8g=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "cloudnative-pg": "h1:70egdT4yTCceHuvjmW1g0wI5cj51pIXVY9uwzh4qBdU=",
+        "cloudnative-pg": "h1:Nr88HxCu0lopJhL3BDYSml/n24rmvjWRllBtx4kMoRE=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
       "measuredAt": "2026-12-03"

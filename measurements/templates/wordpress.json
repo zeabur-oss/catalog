@@ -20,8 +20,8 @@
         {
           "workload": "mariadb",
           "kind": "StatefulSet",
-          "memory": "98Mi",
-          "cpu": "9m"
+          "memory": "99Mi",
+          "cpu": "11m"
         }
       ],
       "versions": [
@@ -46,10 +46,10 @@
           "digest": "sha256:82d93a279778e5307902813c402b9118521e8104459a0e350ed719f6d6c4d1ab"
         }
       ],
-      "sourceDigest": "h1:SsEAujbvybrVTdpnccscdtTWafrkT34Pr0vyrVsQf+g=",
+      "sourceDigest": "h1:+Cmw7sTEXkGDFTZUbt4zWORQ4cbLbUzopT6I4Wox/RU=",
       "dependencies": {
         "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "mariadb-operator": "h1:bOs9tEgqv1RdcUlEidnDww5HO1Zs4IIu3fdicVis000=",
+        "mariadb-operator": "h1:OnbS3MkFEsMRtiak2TCEtGcVHL/UvI0x2uJ5Fg7TNc4=",
         "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
       },
       "measuredAt": "2026-12-03"

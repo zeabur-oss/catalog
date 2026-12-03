@@ -25,8 +25,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
-      "measuredAt": "2026-11-29"
+      "sourceDigest": "h1:ezTs6TD5HlhjYKODolxplklH0nTSERq96xamXsNKXe0=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "k3s",
@@ -52,8 +52,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
-      "measuredAt": "2026-11-29"
+      "sourceDigest": "h1:ezTs6TD5HlhjYKODolxplklH0nTSERq96xamXsNKXe0=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -68,7 +68,7 @@
         {
           "workload": "velero",
           "kind": "Deployment",
-          "memory": "24Mi",
+          "memory": "23Mi",
           "cpu": "1m"
         }
       ],
@@ -78,8 +78,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
-      "measuredAt": "2026-11-29"
+      "sourceDigest": "h1:ezTs6TD5HlhjYKODolxplklH0nTSERq96xamXsNKXe0=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -104,8 +104,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
-      "measuredAt": "2026-11-29"
+      "sourceDigest": "h1:ezTs6TD5HlhjYKODolxplklH0nTSERq96xamXsNKXe0=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -130,8 +130,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
-      "measuredAt": "2026-11-29"
+      "sourceDigest": "h1:ezTs6TD5HlhjYKODolxplklH0nTSERq96xamXsNKXe0=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -156,8 +156,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
-      "measuredAt": "2026-11-29"
+      "sourceDigest": "h1:ezTs6TD5HlhjYKODolxplklH0nTSERq96xamXsNKXe0=",
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -174,7 +174,7 @@
           "workload": "velero",
           "kind": "Deployment",
           "memory": "25Mi",
-          "cpu": "0"
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -183,11 +183,11 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
+      "sourceDigest": "h1:ezTs6TD5HlhjYKODolxplklH0nTSERq96xamXsNKXe0=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -203,7 +203,7 @@
         {
           "workload": "velero",
           "kind": "Deployment",
-          "memory": "24Mi",
+          "memory": "25Mi",
           "cpu": "1m"
         }
       ],
@@ -213,11 +213,11 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:CslvazcvN3sinv+ixJAA9dRvIV4yzWO9M/Z05Bmm6jo=",
+      "sourceDigest": "h1:ezTs6TD5HlhjYKODolxplklH0nTSERq96xamXsNKXe0=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-29"
+      "measuredAt": "2026-12-03"
     }
   ]
 }
