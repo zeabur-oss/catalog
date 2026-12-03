@@ -2,6 +2,58 @@
 
 All notable changes to this catalog are documented in this file; each section comes from the change files in `.changeset/` (CONTRIBUTING.md, "Releases").
 
+## 0.6.6 (2026-12-03)
+
+### Features
+
+#### Components declare where the objects of their CRDs belong
+
+A new `placement` field in `component.yaml` says on which tab of a service, database or volume an object belongs, and how it names its parent: a name field, an object reference or a selector. MariaDB Operator, CloudNativePG, KEDA and K8up declare their backup and scaling kinds.
+
+#### Add Local Path Provisioner
+
+The new `local-path-provisioner` component, which provides the `local-storage` capability, installs Rancher's Local Path Provisioner 0.0.37 and a `local-path` StorageClass that binds when the first pod uses the claim. Inputs set the data path on each node, whether the class is the default, and the reclaim policy. Volumes live on one node with no replication, as its README says.
+
+#### New template: AnythingLLM
+
+The `anythingllm` template runs AnythingLLM with its data on a volume and a generated sign-in password.
+
+#### New template: Excalidraw
+
+The `excalidraw` template runs the Excalidraw whiteboard as static files, with no sign-in and no data on the server.
+
+#### New template: Grafana
+
+The `grafana` template runs Grafana with PostgreSQL and an administrator account that has a generated password.
+
+#### New template: Listmonk
+
+The `listmonk` template runs Listmonk with a CloudNativePG PostgreSQL database, a volume for uploads and an administrator account that has a generated password.
+
+#### New template: Mattermost
+
+The `mattermost` template runs Mattermost Team Edition with a CloudNativePG PostgreSQL database, a volume for files and an administrator account that has a generated password.
+
+#### New template: Metabase
+
+The `metabase` template runs the open-source edition of Metabase with PostgreSQL from CloudNativePG. A setup job creates the first administrator with a generated password.
+
+#### New template: Paperless-ngx
+
+The `paperless-ngx` template runs Paperless-ngx with PostgreSQL, a Dragonfly queue and an administrator account that has a generated password.
+
+#### New template: PostgreSQL, on an image catalog of the CloudNativePG component
+
+The `postgresql` template creates a CloudNativePG `Cluster` that takes its image from the `postgresql-standard-trixie` `ClusterImageCatalog`, which the CloudNativePG component now ships with one image per major version (16 to 19), pinned by digest. When you upgrade the CloudNativePG component to a release with newer images, every `Cluster` that names the catalog restarts onto the new patch release, one instance at a time. A `Cluster` with one instance stops for a short time.
+
+The inputs are the major version, the number of members, the storage size and the CPU and memory of each member.
+
+### Fixes
+
+#### Templates link their workloads to their documentation
+
+Every workload of a template has the annotation `org.opencontainers.image.documentation`, the template's page on oss.zeabur.com. The lint fails on a workload without it, or with a URL that is not https.
+
 ## 0.6.5 (2026-11-30)
 
 ### Features
