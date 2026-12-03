@@ -99,6 +99,6 @@ smoke:
                 resources: {requests: {storage: 1Gi}}
         sharding: {enabled: false}
     wait:
-      - {resource: psmdb/smoke, namespace: catalog-smoke, condition: "jsonpath={.status.state}=ready"}
+      - {resource: perconaservermongodbs.psmdb.percona.com/smoke, namespace: catalog-smoke, condition: "jsonpath={.status.state}=ready"}
     # Pulls the MongoDB image first.
     timeout: 600s

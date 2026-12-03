@@ -198,11 +198,11 @@ smoke:
     timeout: 600s
     http: {service: meilisearch, port: 7700, path: /health, status: 200}
   - name: mongodb-ready
-    resource: perconaservermongodb/mongodb
+    resource: perconaservermongodbs.psmdb.percona.com/mongodb
     condition: jsonpath={.status.state}=ready
     timeout: 1200s
   - name: pgvector-ready
-    resource: cluster/rag-db
+    resource: clusters.postgresql.cnpg.io/rag-db
     condition: condition=Ready
     timeout: 600s
     sql:

@@ -553,11 +553,11 @@ smoke:
           archive: {digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
         builderRef: agent
     wait:
-      - resource: buildrun
+      - resource: buildruns.builder.zeabur.com
         selector: {builder.zeabur.com/build: smoke}
         namespace: catalog-smoke
         condition: "jsonpath={.status.reason}=ModelKeyMissing"
-      - resource: buildrun
+      - resource: buildruns.builder.zeabur.com
         selector: {builder.zeabur.com/build: smoke}
         namespace: catalog-smoke
         condition: "jsonpath={.status.message}=no Secret `model` in `catalog-smoke` for the model API key"

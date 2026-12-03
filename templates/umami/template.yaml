@@ -94,7 +94,7 @@ security:
 
 smoke:
   - name: postgresql-ready
-    resource: cluster/umami-db
+    resource: clusters.postgresql.cnpg.io/umami-db
     condition: condition=Ready
     timeout: 900s
   - name: umami-ready
@@ -106,7 +106,7 @@ smoke:
     timeout: 120s
     http: {service: umami, port: 3000, path: /api/websites, status: 401}
   - name: default-password-replaced
-    resource: cluster/umami-db
+    resource: clusters.postgresql.cnpg.io/umami-db
     condition: condition=Ready
     timeout: 120s
     sql:

@@ -109,6 +109,6 @@ smoke:
     resource: deployment/new-api
     timeout: 900s
   - name: database-ready
-    resource: cluster/newapi-db
+    resource: clusters.postgresql.cnpg.io/newapi-db
     condition: condition=Ready
     timeout: 900s

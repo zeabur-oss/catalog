@@ -168,7 +168,7 @@ leftovers: [customresourcedefinitions]
 smoke:
   - name: store
     wait:
-      - {resource: backupstoragelocation/default, namespace: velero, condition: "jsonpath={.status.phase}=Available"}
+      - {resource: backupstoragelocations.velero.io/default, namespace: velero, condition: "jsonpath={.status.phase}=Available"}
   - name: backup
     manifest: |
       apiVersion: velero.io/v1
@@ -178,7 +178,7 @@ smoke:
         includedNamespaces: [catalog-smoke]
         ttl: 1h0m0s
     wait:
-      - {resource: backup/smoke, namespace: velero, condition: "jsonpath={.status.phase}=Completed"}
+      - {resource: backups.velero.io/smoke, namespace: velero, condition: "jsonpath={.status.phase}=Completed"}
   # The same store and credentials as default, without caCertRef: only the
   # certificate check can fail.
   - name: store-without-ca
@@ -191,7 +191,7 @@ smoke:
         objectStorage: {bucket: e2e}
         config: {region: us-east-1, s3ForcePathStyle: "true", s3Url: "https://s3.catalog-e2e-s3.svc"}
     wait:
-      - {resource: backupstoragelocation/smoke-without-ca, namespace: velero, condition: "jsonpath={.status.phase}=Unavailable"}
+      - {resource: backupstoragelocations.velero.io/smoke-without-ca, namespace: velero, condition: "jsonpath={.status.phase}=Unavailable"}
   # The store refuses to read the backup without the SSE-C key and returns it
   # with the key.
   - name: backup-key

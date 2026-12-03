@@ -92,7 +92,7 @@ security:
 
 smoke:
   - name: postgresql-ready
-    resource: cluster/litellm-db
+    resource: clusters.postgresql.cnpg.io/litellm-db
     condition: condition=Ready
     timeout: 900s
   - name: litellm-ready
@@ -104,7 +104,7 @@ smoke:
     timeout: 120s
     http: {service: litellm, port: 4000, path: /key/list, status: 401}
   - name: migrations-applied
-    resource: cluster/litellm-db
+    resource: clusters.postgresql.cnpg.io/litellm-db
     condition: condition=Ready
     timeout: 120s
     sql:

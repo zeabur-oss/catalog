@@ -81,6 +81,6 @@ smoke:
     resource: statefulset/halo
     timeout: 600s
   - name: postgresql-ready
-    resource: cluster/halo-db
+    resource: clusters.postgresql.cnpg.io/halo-db
     condition: condition=Ready
     timeout: 900s

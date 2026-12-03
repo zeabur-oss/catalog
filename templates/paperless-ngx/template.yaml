@@ -145,11 +145,11 @@ security:
 
 smoke:
   - name: postgresql-ready
-    resource: cluster/paperless-ngx-db
+    resource: clusters.postgresql.cnpg.io/paperless-ngx-db
     condition: condition=Ready
     timeout: 900s
   - name: queue-ready
-    resource: dragonfly/paperless-ngx-dragonfly
+    resource: dragonflies.dragonflydb.io/paperless-ngx-dragonfly
     condition: jsonpath={.status.phase}=Ready
     timeout: 600s
   - name: paperless-ngx-ready
@@ -161,7 +161,7 @@ smoke:
     timeout: 120s
     http: {service: paperless-ngx, port: 8000, path: /api/documents/, status: 401}
   - name: administrator-created
-    resource: cluster/paperless-ngx-db
+    resource: clusters.postgresql.cnpg.io/paperless-ngx-db
     condition: condition=Ready
     timeout: 120s
     sql:
