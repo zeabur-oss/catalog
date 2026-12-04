@@ -4,7 +4,8 @@
 # nix sandbox. Both are reproducible: the Release workflow verifies a draft by building them again.
 # CI builds them at flake.nix's version, so a Cargo.lock change that breaks the nix build fails
 # here first. A change inside v<N> keeps every file passing the schemas of the latest published
-# release's api-v<N>.tar.gz; a breaking change goes to v<N+1>, which has none yet.
+# release's api-v<N>.tar.gz and of each release in config/readers.txt, which released Zeabur
+# reads the API with; a breaking change goes to v<N+1>, which has none yet.
 #
 #   scripts/ci/release.sh [<version> <dir>]
 set -euo pipefail
@@ -38,13 +39,26 @@ major=$(ls "$api")
 tar -C "$api" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u+w,go-w,a+rX \
   -c "$major" | gzip -9n >"$dir/api-$major.tar.gz"
 
-status=$(curl -sSL -o "$published/api.tar.gz" -w '%{http_code}' \
-  "https://github.com/zeabur-oss/catalog/releases/latest/download/api-$major.tar.gz")
-case $status in
-  200)
-    tar -xzf "$published/api.tar.gz" -C "$published"
-    cargo run --locked -q -p zeabur-catalog -- compat "$published/$major" "$api/$major"
-    ;;
-  404) echo "no published release has api-$major.tar.gz yet; nothing to compare" ;;
-  *) echo "downloading the latest release's api-$major.tar.gz: HTTP $status" >&2; exit 1 ;;
-esac
+# The latest release, and every release a released Zeabur still reads the API with.
+readers=()
+while read -r tag _; do
+  [[ -z $tag || $tag == \#* ]] || readers+=("$tag")
+done <config/readers.txt
+for tag in latest "${readers[@]}"; do
+  if [[ $tag == latest ]]; then
+    url="https://github.com/zeabur-oss/catalog/releases/latest/download/api-$major.tar.gz"
+  else
+    url="https://github.com/zeabur-oss/catalog/releases/download/$tag/api-$major.tar.gz"
+  fi
+  rm -rf "${published:?}/$major" "$published/api.tar.gz"
+  status=$(curl -sSL -o "$published/api.tar.gz" -w '%{http_code}' "$url")
+  case $status in
+    200)
+      tar -xzf "$published/api.tar.gz" -C "$published"
+      echo "compat with the $tag release's api-$major"
+      cargo run --locked -q -p zeabur-catalog -- compat "$published/$major" "$api/$major"
+      ;;
+    404) echo "the $tag release has no api-$major.tar.gz; nothing to compare" ;;
+    *) echo "downloading the $tag release's api-$major.tar.gz: HTTP $status" >&2; exit 1 ;;
+  esac
+done
