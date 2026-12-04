@@ -162,6 +162,14 @@
       "automerge": false
     },
     {
+      "description": "Zeabur's own charts and images: zeabur-oss releases them and the merge queue's e2e tests each one, so they automerge before 1.0 and without the seven-day wait",
+      "matchPackageNames": [
+        "/^ghcr\\.io/zeabur-oss//"
+      ],
+      "automerge": true,
+      "minimumReleaseAge": "0 days"
+    },
+    {
       "description": "Manifests and Traefik plugins from GitHub releases carry a version; urlDigests holds the digest of a manifest",
       "matchFileNames": [
         "components/**"
