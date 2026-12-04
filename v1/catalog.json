@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.6.6",
-    "commit": "46864eb080567784367fb13c4b8a850b3110f141"
+    "version": "0.6.7",
+    "commit": "924f0d599d4271aaea26dc4892856d32c3ad8d02"
   },
   "profiles": [
     "single-node",
@@ -142,7 +142,7 @@
     },
     {
       "id": "zeabur-builder",
-      "sourceDigest": "h1:OJ3tX6lgiNGb5FisPHD/HJb9Jt/BiOKeID6TqdUgRdY="
+      "sourceDigest": "h1:fbm+7m3vOIJ8qL4r/EL5rixS8Dp7Dsr4ha7p+3hfG/o="
     }
   ],
   "templates": [
