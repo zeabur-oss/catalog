@@ -30,7 +30,7 @@ releases:
     chart: oci://ghcr.io/dragonflydb/dragonfly-operator/helm/dragonfly-operator
     version: v1.7.1
     chartDigest: sha256:334cdd6cd58e08e77289b87ec8756b9f65fd085929ac8bb31e8b847981023376
-    values: |
+    values:
       manager:
         # Pinned by digest; a tag alone can move.
         image:
@@ -50,7 +50,7 @@ releases:
         runAsNonRoot: true
         seccompProfile: {type: RuntimeDefault}
     profiles:
-      single-node: |
+      single-node:
         manager:
           resources:
             # The chart sets none; grows with Dragonfly objects.
@@ -61,7 +61,7 @@ releases:
             # Guards the metrics port; the chart asks for 64Mi.
             requests: {cpu: 5m, memory: 32Mi}
             limits: {memory: 128Mi}
-      multi-node: |
+      multi-node:
         # Leader election keeps one active; survives a drain.
         replicaCount: 2
         podDisruptionBudget:

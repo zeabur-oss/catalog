@@ -16,7 +16,7 @@ func TestValues(t *testing.T) {
 			Values: `
 a: {b: 1, c: [1, 2]}
 list: [{name: first}]`,
-			Profiles: map[string]string{"single-node": `a: {c: [3]}`},
+			Profiles: map[string]ValuesDoc{"single-node": `a: {c: [3]}`},
 		}},
 		Inputs: []Input{{Name: "bucket", Path: "list.0.bucket"}},
 	}

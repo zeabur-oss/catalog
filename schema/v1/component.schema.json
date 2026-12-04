@@ -78,8 +78,9 @@
           "description": "The release that receives them."
         },
         "values": {
-          "description": "Helm values, as YAML.",
-          "type": "string"
+          "additionalProperties": true,
+          "description": "Helm values.",
+          "type": "object"
         }
       },
       "required": [
@@ -754,14 +755,14 @@
       "description": "Values for some profiles, as YAML.",
       "properties": {
         "multi-node": {
-          "default": null,
+          "additionalProperties": true,
           "description": "On `multi-node`.",
-          "type": "string"
+          "type": "object"
         },
         "single-node": {
-          "default": null,
+          "additionalProperties": true,
           "description": "On `single-node`.",
-          "type": "string"
+          "type": "object"
         }
       },
       "type": "object"
@@ -921,11 +922,8 @@
             },
             "profiles": {
               "$ref": "#/$defs/ProfileValues",
-              "default": {
-                "multi-node": null,
-                "single-node": null
-              },
-              "description": "Values merged over `values` on each profile, as YAML."
+              "default": {},
+              "description": "Values merged over `values` on each profile."
             },
             "releaseName": {
               "default": null,
@@ -959,9 +957,9 @@
               "type": "array"
             },
             "values": {
-              "default": null,
-              "description": "Values for every profile, as YAML.",
-              "type": "string"
+              "additionalProperties": true,
+              "description": "Helm values for every profile.",
+              "type": "object"
             },
             "version": {
               "description": "The chart version.",

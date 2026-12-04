@@ -27,7 +27,7 @@ releases:
     chart: metrics-server
     version: 3.14.0
     chartDigest: sha256:c2ca1185c01e6e7f53dd1b7d131f0c9b3fa50e003ed068b784563a1b5a3422a1
-    values: |
+    values:
       # Pinned by digest; a tag alone can move.
       image:
         repository: registry.k8s.io/metrics-server/metrics-server
@@ -36,12 +36,12 @@ releases:
         # 15s is fresh enough for live views; the default is 60s.
         - --metric-resolution=15s
     profiles:
-      single-node: |
+      single-node:
         resources:
           # Idles near 25Mi; the chart's 200Mi request is sized for 100+ nodes.
           requests: {cpu: 20m, memory: 32Mi}
           limits: {memory: 128Mi}
-      multi-node: |
+      multi-node:
         # HPA stops while metrics.k8s.io is down; two replicas.
         replicas: 2
         podDisruptionBudget:

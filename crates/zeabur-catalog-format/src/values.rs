@@ -13,12 +13,9 @@ use crate::component::{Component, HelmRelease};
 /// A values document: a YAML mapping.
 pub type Values = Map<String, Value>;
 
-/// Values that do not read, or an input path that does not fit them.
+/// An input path that does not fit the values.
 #[derive(Debug, thiserror::Error)]
 pub enum ValuesError {
-    /// The text is no YAML mapping.
-    #[error("values are no YAML mapping: {0}")]
-    Parse(String),
     /// An input path runs into a value that is no mapping or list.
     #[error("input {input}: cannot set {key} inside a {found}")]
     Path {
@@ -37,18 +34,6 @@ pub enum ValuesError {
         /// The key of the list.
         key: String,
     },
-}
-
-/// Reads a values document. Empty text is an empty mapping.
-///
-/// # Errors
-///
-/// The text is no YAML mapping.
-pub fn parse(text: &str) -> Result<Values, ValuesError> {
-    if text.trim().is_empty() {
-        return Ok(Values::new());
-    }
-    serde_saphyr::from_str(text).map_err(|e| ValuesError::Parse(e.to_string()))
 }
 
 /// Merges `src` into `dst`: a mapping in both merges key by key; anything else in `src` replaces.
@@ -151,16 +136,13 @@ const fn kind(value: &Value) -> &'static str {
 }
 
 /// The release's own values with its profile's merged over them.
-///
-/// # Errors
-///
-/// Either document is no YAML mapping.
-pub fn profile_values(release: &HelmRelease, profile: Profile) -> Result<Values, ValuesError> {
-    let mut values = parse(release.values.as_deref().unwrap_or_default())?;
+#[must_use]
+pub fn profile_values(release: &HelmRelease, profile: Profile) -> Values {
+    let mut values = release.values.clone();
     if let Some(over) = release.profiles.get(profile) {
-        merge(&mut values, parse(over)?);
+        merge(&mut values, over.clone());
     }
-    Ok(values)
+    values
 }
 
 /// The values a chart release installs with.
@@ -171,7 +153,7 @@ pub fn profile_values(release: &HelmRelease, profile: Profile) -> Result<Values,
 ///
 /// # Errors
 ///
-/// A document is no YAML mapping, or an input path does not fit.
+/// An input path does not fit.
 pub fn release_values(
     component: &Component,
     release: &HelmRelease,
@@ -179,7 +161,7 @@ pub fn release_values(
     contributed: Values,
     inputs: &Map<String, Value>,
 ) -> Result<Values, ValuesError> {
-    let mut values = profile_values(release, profile)?;
+    let mut values = profile_values(release, profile);
     merge(&mut values, contributed);
     for input in &component.inputs {
         let (Some(path), Some(value)) = (input.path.as_deref(), inputs.get(&input.name)) else {
@@ -249,12 +231,5 @@ mod tests {
             set_path(&mut values, "l.0.x", json!(1), "i"),
             Err(ValuesError::Path { .. })
         ));
-    }
-
-    #[test]
-    fn parse_takes_a_mapping_only() {
-        assert!(parse("").unwrap().is_empty());
-        assert_eq!(parse("a: 1").unwrap().get("a"), Some(&json!(1)));
-        assert!(parse("- 1").is_err());
     }
 }

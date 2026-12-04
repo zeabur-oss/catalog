@@ -30,7 +30,7 @@ releases:
     chart: oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-operator
     version: 0.68.1
     chartDigest: sha256:1817be5446c975a306e404d6b605eafc45dbe6512a64d25b80d72f458fa4664a
-    values: |
+    values:
       # Pinned by digest; a tag alone can move.
       image:
         repository: victoriametrics/operator
@@ -54,7 +54,7 @@ releases:
             repository: registry.k8s.io/kubectl
             tag: v1.36.0@sha256:63e5e76b746bb8b891a94968d380736c035e768dab0d56ddad1f50c750a4be39
     profiles:
-      single-node: |
+      single-node:
         resources:
           # The operator idles near 54Mi.
           requests: {cpu: 10m, memory: 72Mi}

@@ -28,7 +28,7 @@ releases:
     chart: oci://quay.io/jetstack/charts/cert-manager
     version: v1.21.3
     chartDigest: sha256:e482675aec32862d323a9218293ff7de81192337998615e4378c56498473f240
-    values: |
+    values:
       # Pinned by digest; a tag alone can move.
       image:
         repository: quay.io/jetstack/cert-manager-controller
@@ -61,7 +61,7 @@ releases:
         # Issue certificates for Gateway listeners.
         enableGatewayAPI: true
     profiles:
-      single-node: |
+      single-node:
         prometheus:
           # Metrics on the pod port; no Prometheus operator assumed.
           enabled: true
@@ -86,7 +86,7 @@ releases:
           resources:
             requests: {cpu: 10m, memory: 16Mi}
             limits: {memory: 64Mi}
-      multi-node: |
+      multi-node:
         # Two replicas; leader election keeps one active.
         replicaCount: 2
         podDisruptionBudget:

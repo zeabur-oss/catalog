@@ -295,7 +295,7 @@ func (t *Tester) install(r *run, c *Component) error {
 	r.installed[c.ID] = true
 	for _, ct := range c.Contributes {
 		key := ct.Target.Component + "/" + ct.Target.Release
-		r.contributions[key] = append(r.contributions[key], ct.Values)
+		r.contributions[key] = append(r.contributions[key], string(ct.Values))
 		if !r.installed[ct.Target.Component] {
 			continue
 		}

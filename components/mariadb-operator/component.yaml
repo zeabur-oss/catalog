@@ -41,7 +41,7 @@ releases:
     chart: mariadb-operator
     version: 26.10.2
     chartDigest: sha256:db364a229041e55bcd58e79dbdc723a8ff33e2a512c47551d1502cd7b0c75e07
-    values: |
+    values:
       # Pinned by digest; a tag alone can move.
       image:
         repository: ghcr.io/mariadb-operator/mariadb-operator
@@ -83,7 +83,7 @@ releases:
         readOnlyRootFilesystem: true
         capabilities: {drop: [ALL]}
     profiles:
-      single-node: |
+      single-node:
         resources:
           # The chart sets none; grows with MariaDB objects.
           requests: {cpu: 10m, memory: 64Mi}
@@ -93,7 +93,7 @@ releases:
             # Only admits MariaDB objects.
             requests: {cpu: 10m, memory: 32Mi}
             limits: {memory: 128Mi}
-      multi-node: |
+      multi-node:
         ha:
           # Leader election keeps one active; survives a drain.
           enabled: true

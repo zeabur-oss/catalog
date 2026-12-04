@@ -93,8 +93,7 @@ pub(crate) fn write(root: &Path, version: &str, commit: &str, dir: &Path) -> Res
     let contributions = Contributions::of(
         &catalog.components,
         catalog.components.keys().map(String::as_str),
-    )
-    .map_err(|e| e.to_string())?;
+    );
     let cache = Cache::user()?;
     if dir.exists() {
         fs::remove_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;

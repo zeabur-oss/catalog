@@ -37,7 +37,7 @@ releases:
     chart: oci://ghcr.io/traefik/helm/traefik
     version: 42.1.3
     chartDigest: sha256:49458ccd9673cd828ee0b091030f5747f5d95f205bbd0cf0b6c3bf757398cae1
-    values: |
+    values:
       # Pinned by digest; a tag alone can move.
       image:
         repository: traefik
@@ -97,7 +97,7 @@ releases:
             # Query strings carry OAuth codes and signed-URL secrets.
             defaultMode: drop
     profiles:
-      single-node: |
+      single-node:
         deployment:
           # A second copy gains nothing on one node.
           replicas: 1
@@ -105,7 +105,7 @@ releases:
           # Idles near 40Mi; the limit contains leaks.
           requests: {cpu: 50m, memory: 64Mi}
           limits: {memory: 256Mi}
-      multi-node: |
+      multi-node:
         deployment:
           # One pod per node, so every node keeps client addresses under the
           # Local traffic policy; k3s ServiceLB source-NATs on nodes without one.

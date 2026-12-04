@@ -28,7 +28,7 @@ releases:
     chart: keel
     version: v1.2.3
     chartDigest: sha256:ba5b56c43064f653759f81f99f6c42ec97feba98224b5dc26e414c91295c4b8b
-    values: |
+    values:
       image:
         # Pinned by digest; a tag alone can move. Always would hit the
         # registry on every restart.
@@ -78,12 +78,12 @@ releases:
         # keel.db holds approvals and the audit log; neither is used here.
         enabled: false
     profiles:
-      single-node: |
+      single-node:
         resources:
           # Caches annotated workloads only.
           requests: {cpu: 10m, memory: 32Mi}
           limits: {memory: 128Mi}
-      multi-node: |
+      multi-node:
         resources:
           # More workloads to track. Still one replica (the chart fixes it):
           # Keel has no leader election, and two would roll each workload twice.

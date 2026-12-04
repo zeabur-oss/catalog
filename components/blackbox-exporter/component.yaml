@@ -28,7 +28,7 @@ releases:
     chart: oci://ghcr.io/prometheus-community/charts/prometheus-blackbox-exporter
     version: 11.20.2
     chartDigest: sha256:dff2a707004310c712745e884f548c4c63e6af43be14b831673b519b530c0fe8
-    values: |
+    values:
       # Pinned by digest; a tag alone can move. The chart joins registry and
       # repository. registry comes second, so Renovate reads both.
       image:
@@ -54,12 +54,12 @@ releases:
             prober: tcp
             timeout: 5s
     profiles:
-      single-node: |
+      single-node:
         resources:
           # Idles around 15Mi.
           requests: {cpu: 10m, memory: 16Mi}
           limits: {memory: 64Mi}
-      multi-node: |
+      multi-node:
         # Two replicas, so a failure means the target is down.
         replicas: 2
         resources:

@@ -35,13 +35,13 @@ releases:
       - ghcr.io/kedacore/http-add-on-operator
       - ghcr.io/kedacore/http-add-on-scaler
       - ghcr.io/kedacore/http-add-on-interceptor
-    values: |
+    values:
       # The chart's pod context lacks runAsNonRoot and seccomp, which Pod Security restricted requires.
       podSecurityContext:
         runAsNonRoot: true
         seccompProfile: {type: RuntimeDefault}
     profiles:
-      single-node: |
+      single-node:
         interceptor:
           replicas:
             # Three interceptors add nothing on one node.
@@ -53,7 +53,7 @@ releases:
         scaler:
           # One scaler is enough on one node.
           replicas: 1
-      multi-node: |
+      multi-node:
         interceptor:
           replicas:
             # All scaled traffic passes the interceptor; keep the chart's floor.
