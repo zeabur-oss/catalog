@@ -2,7 +2,7 @@
 
 Prometheus Blackbox Exporter 從叢集內部檢查網站或連接埠有沒有回應。附兩個模組。`http_2xx` 會跟著重新導向，要求最後得到 2xx 回應，先試 IPv6，再試 IPv4。`tcp_connect` 建立 TCP 連線。兩者都在 5 秒後放棄。
 
-想對自己的目標做可用性檢查和警示時，就裝它。需要 VictoriaMetrics 來保存結果。多節點時跑兩個副本，所以只有一個副本探測失敗時，不一定是目標掛了。沒有 Kubernetes API 權限，只對外發出探測。
+想對自己的目標做可用性檢查和警示時，就裝它。需要 VictoriaMetrics 來保存結果。它跑一個副本。節點較多的叢集請調高 `replicas`。沒有 Kubernetes API 權限，只對外發出探測。
 
 ## 使用方式
 

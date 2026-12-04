@@ -21,7 +21,7 @@ metadata:
 requires: [{capability: certificates}]   # or {component: <id>}
 ```
 
-A component's `metadata` also has a `summary`: what it gives the cluster, in one plain sentence for people choosing components, with its translations in `locales`. A comment at the top of the file says why the catalog recommends the component. A `LicenseRef-` id in `license` needs the HTTPS URL of its text in `licenseUrls`, such as `licenseUrls: {LicenseRef-example: https://example.com/license}`, so that a reader can link it.
+A component's `metadata` also has a `summary`: what it gives the cluster, in one plain sentence for people choosing components, with its translations in `locales`. A comment at the top of the file says why the catalog offers the component. A `LicenseRef-` id in `license` needs the HTTPS URL of its text in `licenseUrls`, such as `licenseUrls: {LicenseRef-example: https://example.com/license}`, so that a reader can link it.
 
 ```yaml
 metadata:
@@ -47,7 +47,7 @@ Each component has `README.md`, `README.zh-TW.md` and `README.zh-CN.md` in its d
 
 ## Component fields
 
-The following example shows a minimal component. `defaults` specifies whether to enable the component for each profile (the `single-node` or `multi-node` configuration), and `recommended` means enabled by default (recommended). `releases` lists the content to install in order. Settings in `profiles` merge into the shared `values`.
+The following example shows a minimal component. `releases` lists the content to install in order.
 
 ```yaml
 apiVersion: catalog.zeabur.com/v2
@@ -57,7 +57,6 @@ metadata:
   license: MIT                    # SPDX; OSI-approved, or opt-in only (see below)
   homepage: https://traefik.io/traefik/
 provides: {capability: ingress}         # the capability it offers; see below for registry
-defaults: {single-node: recommended, multi-node: recommended}
 requires: [{capability: certificates}]  # installed first
 distributions: [k3s, rke2, kubesolo]    # distributions it supports and e2e tests it on
 kubeVersion: ">=1.30.0-0"               # Kubernetes versions it supports
@@ -69,18 +68,13 @@ releases:                         # installed in order
     chart: oci://ghcr.io/traefik/helm/traefik   # or repo: https://… plus chart: <name>
     version: 42.1.3                             # exact; Renovate bumps it
     chartDigest: sha256:…                       # required with chart; see Digests
-    values:                                     # shared by every profile
+    values:                                     # Helm values, as a YAML mapping
       gatewayClass:
         # Every value has a comment saying why; `zeabur-catalog check` enforces it.
         enabled: true
       image:
         # Every image is <tag>@sha256:<digest>; `zeabur-catalog render` enforces it.
         tag: v3.7.16@sha256:…
-    profiles:                                   # merged over values like helm -f
-      single-node:
-        deployment:
-          # One node: a second replica gains nothing.
-          replicas: 1
   - name: crds
     type: manifest
     namespace: kube-system
@@ -147,7 +141,7 @@ resources:
       use: {memory: 500Mi}
 ```
 
-The API publishes `resources.work` as written. An installer adds the memory of `requests` to the requests of the pods in the component's rendered objects, because the scheduler counts requests. `validate` fails on a resource other than `cpu` and `memory`, or on an amount that is not above zero. Profiles and inputs don't change the result.
+The API publishes `resources.work` as written. An installer adds the memory of `requests` to the requests of the pods in the component's rendered objects, because the scheduler counts requests. `validate` fails on a resource other than `cpu` and `memory`, or on an amount that is not above zero. Inputs don't change the result.
 
 `health` lists read-only checks that an installer runs on an installed cluster. Each check waits until the objects in `resource` reach `condition`, within `timeout`. A check of a `Deployment`, `DaemonSet` or `StatefulSet` has no `condition` and no `all`: those objects are ready when their rollout is complete. `resource` has a `kind`, a `namespace` when the kind has one, and exactly one of these: `name` for one object, `selector` for the objects with those labels, or `all: true` for every object of the kind. `validate` fails on a kind that isn't listed in [the schema](../../schema/v2/component.schema.json), and on a missing field. When a check fails, the installer shows the reason and message of the object, then its `advice`, which tells the reader in English what to do. A health check has no manifest and applies nothing. Put checks that create objects in `smoke`, which only e2e runs. e2e runs `health` after install and before `smoke`. Each `smoke` check lists `wait` entries. An entry names its objects as `resource: <kind>/<name>`, or as a kind with `selector` or `all: true`, with a `namespace` when the kind has one. It has a `condition`, either `condition=<name>` or `jsonpath=<path>=<value>`, unless the objects are a `Deployment`, `DaemonSet` or `StatefulSet`, which are ready when their rollout is complete.
 
@@ -168,7 +162,7 @@ health:
 
 `persistsData: true` marks a component that keeps state in volumes, so removing it loses that data.
 
-`values` and each profile under `profiles` are YAML mappings: the Helm values as the chart reads them. Every value has a comment that says why. The comment is on the value's line, above its key, or above the first entry of a block that holds it.
+`values` is a YAML mapping: the Helm values as the chart reads them. Every value has a comment that says why. The comment is on the value's line, above its key, or above the first entry of a block that holds it.
 
 A release with `skipIfPresent` is skipped when every CRD it lists already exists, such as Gateway API CRDs that another installation put on the cluster. `releaseName` sets the Helm release name when it differs from `name`.
 

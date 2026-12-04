@@ -2,16 +2,15 @@ description: A disable name that is no capability or component id in the catalog
 components:
   - id: traefik
     provides: {capability: ingress}
-    defaults: {single-node: recommended, multi-node: recommended}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
       - {distribution: rke2, platforms: [linux/amd64]}
       - {distribution: kubesolo, platforms: [linux/amd64]}
 config:
-  profile: multi-node
   distribution: k3s
   platform: linux/amd64
+  add: [traefik]
   disable: [nginx]
 want:
   error: {kind: unknown, name: nginx}

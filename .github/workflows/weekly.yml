@@ -31,13 +31,13 @@ jobs:
   e2e-kind:
     uses: ./.github/workflows/e2e.yml
     with:
-      profiles: single-node,multi-node
+      distributions: kind
       components: ${{ inputs.components }}
 
   e2e-hosts:
     uses: ./.github/workflows/e2e.yml
     with:
-      profiles: k3s,rke2,kubesolo
+      distributions: k3s,rke2,kubesolo
       components: ${{ inputs.components }}
 
   pull-request:
@@ -99,7 +99,7 @@ jobs:
 
             | Job | Result |
             | --- | --- |
-            | kind (single-node, multi-node) | ${{ needs.e2e-kind.result }} |
+            | kind (1 and 3 nodes) | ${{ needs.e2e-kind.result }} |
             | k3s, RKE2, KubeSolo | ${{ needs.e2e-hosts.result }} |
 
             Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

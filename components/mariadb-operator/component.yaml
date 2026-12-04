@@ -15,9 +15,6 @@ metadata:
   license: MIT AND GPL-2.0-only
   homepage: https://github.com/mariadb-operator/mariadb-operator
 provides: {capability: databases}
-defaults:
-  single-node: optional
-  multi-node: optional
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.26.0-0"
 # The webhook's serving certificate comes from cert-manager.
@@ -73,6 +70,10 @@ releases:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
           capabilities: {drop: [ALL]}
+        resources:
+          # Only admits MariaDB objects.
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 128Mi}
       # Restricted Pod Security; the chart sets none.
       podSecurityContext:
         runAsNonRoot: true
@@ -82,36 +83,10 @@ releases:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
         capabilities: {drop: [ALL]}
-    profiles:
-      single-node:
-        resources:
-          # The chart sets none; grows with MariaDB objects.
-          requests: {cpu: 10m, memory: 64Mi}
-          limits: {memory: 256Mi}
-        webhook:
-          resources:
-            # Only admits MariaDB objects.
-            requests: {cpu: 10m, memory: 32Mi}
-            limits: {memory: 128Mi}
-      multi-node:
-        ha:
-          # Leader election keeps one active; survives a drain.
-          enabled: true
-          replicas: 2
-        resources:
-          # Single-node's request; the leader uses about 54Mi on a two-node
-          # cluster with apps. The limit leaves room for more MariaDB objects.
-          requests: {cpu: 10m, memory: 64Mi}
-          limits: {memory: 512Mi}
-        webhook:
-          ha:
-            # Admission keeps working during a drain.
-            enabled: true
-            replicas: 2
-          resources:
-            # Only admits MariaDB objects.
-            requests: {cpu: 10m, memory: 32Mi}
-            limits: {memory: 128Mi}
+      resources:
+        # The chart sets none; grows with MariaDB objects.
+        requests: {cpu: 10m, memory: 64Mi}
+        limits: {memory: 256Mi}
 
 detection:
   crds: [mariadbs.k8s.mariadb.com]

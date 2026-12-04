@@ -1,5 +1,5 @@
-# Test-only values merged after the profile values in e2e runs. They make a
-# component installable on kind and are never part of a recommendation.
+# Test-only values merged after the release values in e2e runs. They make a
+# component installable on kind and are never part of what the catalog publishes.
 overrides:
   metrics-server:
     metrics-server: |

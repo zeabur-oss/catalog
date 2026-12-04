@@ -1,4 +1,4 @@
-//! Choosing components [installers]: the defaults of a profile, what a person enables and
+//! Choosing components [installers]: what the installer adds, what a person enables and
 //! disables, what the cluster cannot run, and the install order.
 //!
 //! [installers]: https://github.com/zeabur-oss/catalog/blob/main/docs/reference/installers.mdx#choose-the-components
@@ -10,7 +10,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::api::{ComponentFile, Index, TestedOn};
-use crate::common::{Distribution, Mode, PerProfile, Profile};
+use crate::common::Distribution;
 use crate::component::{Component, Provides};
 use crate::order::{self, OrderError};
 
@@ -25,44 +25,16 @@ pub struct Candidate {
     /// The capability it provides.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provides: Option<Provides>,
-    /// Its mode on each profile.
-    pub defaults: PerProfile<Mode>,
     /// The distributions it runs on.
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
     pub distributions: Vec<Distribution>,
     /// Where it passed its test.
     pub tested_on: Vec<TestedOn>,
-    /// What installing it installs; a profile left out means the component alone.
-    #[serde(default)]
-    pub install_order: InstallOrders,
-}
-
-/// The install order on each profile.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "kebab-case")]
-pub struct InstallOrders {
-    /// On `single-node`.
+    /// What installing it installs, in order; left out means the component alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
     #[cfg_attr(feature = "schema", schemars(extend("items" = {"type": "string", "pattern": crate::schema::pattern::ID})))]
-    pub single_node: Option<Vec<String>>,
-    /// On `multi-node`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
-    #[cfg_attr(feature = "schema", schemars(extend("items" = {"type": "string", "pattern": crate::schema::pattern::ID})))]
-    pub multi_node: Option<Vec<String>>,
-}
-
-impl InstallOrders {
-    /// The order on `profile`.
-    #[must_use]
-    pub fn get(&self, profile: Profile) -> Option<&[String]> {
-        match profile {
-            Profile::SingleNode => self.single_node.as_deref(),
-            Profile::MultiNode => self.multi_node.as_deref(),
-        }
-    }
+    pub install_order: Option<Vec<String>>,
 }
 
 impl Candidate {
@@ -81,17 +53,12 @@ impl Candidate {
         if !file.declaration.known() {
             return Ok(None);
         }
-        let order = |p| order::install_order(components, &file.id, p);
         Ok(Some(Self {
             id: file.id.clone(),
             provides: file.declaration.provides.clone(),
-            defaults: file.declaration.defaults,
             distributions: file.declaration.distributions.clone(),
             tested_on: file.tested_on(index),
-            install_order: InstallOrders {
-                single_node: order(Profile::SingleNode)?,
-                multi_node: order(Profile::MultiNode)?,
-            },
+            install_order: order::install_order(components, &file.id)?,
         }))
     }
 
@@ -106,17 +73,9 @@ impl Candidate {
     }
 
     fn left_out(&self, config: &Config) -> Option<LeftOut> {
-        if !self.distributions.contains(&config.distribution) {
-            Some(LeftOut::Distributions {
-                distributions: self.distributions.clone(),
-            })
-        } else if self.defaults.mode(config.profile) == Mode::Unsupported {
-            Some(LeftOut::Unsupported {
-                profile: config.profile,
-            })
-        } else {
-            None
-        }
+        (!self.distributions.contains(&config.distribution)).then(|| LeftOut::Distributions {
+            distributions: self.distributions.clone(),
+        })
     }
 }
 
@@ -125,14 +84,12 @@ impl Candidate {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
-    /// The profile.
-    pub profile: Profile,
     /// The distribution.
     pub distribution: Distribution,
     /// The platform of the nodes, such as `linux/amd64`.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::PLATFORM)))]
     pub platform: String,
-    /// What the installer adds to the defaults.
+    /// What the installer installs.
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
     #[cfg_attr(feature = "schema", schemars(inner(regex(pattern = crate::schema::pattern::NAME))))]
@@ -182,7 +139,7 @@ pub struct Chosen {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum Why {
-    /// It is recommended on the profile, or the installer adds it.
+    /// The installer adds it.
     Default,
     /// The person enables it.
     Enabled,
@@ -200,11 +157,6 @@ pub enum LeftOut {
         /// What it runs on.
         #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
         distributions: Vec<Distribution>,
-    },
-    /// It is `unsupported` on the profile.
-    Unsupported {
-        /// The profile.
-        profile: Profile,
     },
 }
 
@@ -259,11 +211,7 @@ pub enum SelectError {
 /// A name is unknown, or a chosen component needs one that is disabled or left out.
 pub fn select(candidates: &[Candidate], config: &Config) -> Result<Selection, SelectError> {
     let by_id: BTreeMap<&str, &Candidate> = candidates.iter().map(|c| (c.id.as_str(), c)).collect();
-    let mut chosen: BTreeMap<&str, Why> = by_id
-        .iter()
-        .filter(|(_, c)| c.defaults.mode(config.profile) == Mode::Recommended)
-        .map(|(id, _)| (*id, Why::Default))
-        .collect();
+    let mut chosen: BTreeMap<&str, Why> = BTreeMap::new();
     for name in &config.add {
         chosen
             .entry(resolve(&by_id, name, config)?)
@@ -295,10 +243,7 @@ pub fn select(candidates: &[Candidate], config: &Config) -> Result<Selection, Se
 
     for (id, candidate) in chosen.keys().filter_map(|id| Some((*id, by_id.get(id)?))) {
         let alone = [candidate.id.clone()];
-        let order = candidate
-            .install_order
-            .get(config.profile)
-            .unwrap_or(&alone);
+        let order = candidate.install_order.as_deref().unwrap_or(&alone);
         for dependency in order {
             if selection.components.iter().any(|c| c.id == *dependency) {
                 continue;
@@ -339,8 +284,7 @@ pub fn select(candidates: &[Candidate], config: &Config) -> Result<Selection, Se
 }
 
 /// The one component an `add` or `enable` name names: the id, or the best of a capability's
-/// components that are not `unsupported` on the profile (tested first, then recommended, then
-/// id). When all are `unsupported`, the first by id, which is then left out.
+/// components (tested first, then id).
 fn resolve<'a>(
     by_id: &BTreeMap<&'a str, &'a Candidate>,
     name: &str,
@@ -349,23 +293,10 @@ fn resolve<'a>(
     if let Some((id, _)) = by_id.get_key_value(name) {
         return Ok(id);
     }
-    let providing: Vec<(&'a str, &'a Candidate)> = by_id
+    by_id
         .iter()
         .filter(|(_, c)| c.capability() == Some(name))
-        .map(|(id, c)| (*id, *c))
-        .collect();
-    let supported = providing
-        .iter()
-        .filter(|(_, c)| c.defaults.mode(config.profile) != Mode::Unsupported)
-        .min_by_key(|(id, c)| {
-            (
-                !c.tested(config),
-                c.defaults.mode(config.profile) != Mode::Recommended,
-                *id,
-            )
-        });
-    supported
-        .or_else(|| providing.first())
+        .min_by_key(|(id, c)| (!c.tested(config), **id))
         .map(|(id, _)| *id)
         .ok_or_else(|| SelectError::Unknown {
             name: name.to_owned(),

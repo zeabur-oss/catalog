@@ -26,7 +26,7 @@ The API is static JSON files. It holds facts: what each component declares, what
 
 | Path | Contents | Schema |
 | --- | --- | --- |
-| `v2/catalog.json` | The release's `version` and `commit`, the profiles, the Kubernetes versions, the pinned `distributions` and the `id` and `sourceDigest` of each component and each template. | [`catalog.schema.json`](../../schema/v2/catalog.schema.json) |
+| `v2/catalog.json` | The release's `version` and `commit`, the Kubernetes versions, the pinned `distributions` and the `id` and `sourceDigest` of each component and each template. | [`catalog.schema.json`](../../schema/v2/catalog.schema.json) |
 | `v2/components/<id>.json` | One component: its `id` and `sourceDigest`, its `declaration`, its `render`, its `measurements` and the locales of its `readmes`. | [`component-file.schema.json`](../../schema/v2/component-file.schema.json) |
 | `v2/templates/<id>.json` | One template: its `id` and `sourceDigest`, its `template`, its `manifests`, its `measurements` and the locales of its `readmes`. | [`template-file.schema.json`](../../schema/v2/template-file.schema.json) |
 | `v2/components/<id>/README.md`, `v2/templates/<id>/README.md` | The README of a component or template, with the same name as in the repository: `README.md` for `en`, `README.<locale>.md` for another locale in `readmes`. | |
@@ -36,7 +36,7 @@ The schemas are the contract, and the Rust types of `crates/zeabur-catalog-forma
 
 - `declaration` is the [component file](component-format.mdx) as written, as JSON.
 - `sourceDigest` is the digest of the component's directory without its READMEs, which is `component.yaml`. A measurement with the same `sourceDigest` measured this file.
-- `render` is what `helm template` renders for each profile the component supports, at `kubernetesVersion`, the newest Kubernetes version the catalog tests. For each profile, `workloads` lists each Deployment, StatefulSet and DaemonSet with its `release`, `namespace`, `name`, `kind`, `replicas`, and the `requests` and `limits` of its `containers` and `initContainers`. A StatefulSet also has the `storage` of its `volumeClaimTemplates`. A DaemonSet has no `replicas`; it runs one pod on each node. `persistentVolumeClaims` lists the claims the component renders with their `storage`.
+- `render` is what `helm template` renders at `kubernetesVersion`, the newest Kubernetes version the catalog tests, with the test inputs and every contribution. `workloads` lists each Deployment, StatefulSet and DaemonSet with its `release`, `namespace`, `name`, `kind`, `replicas`, and the `requests` and `limits` of its `containers` and `initContainers`. A StatefulSet also has the `storage` of its `volumeClaimTemplates`. A DaemonSet has no `replicas`; it runs one pod on each node. `persistentVolumeClaims` lists the claims the component renders with their `storage`.
 - `measurements` lists each environment where e2e ran the component.
 - `template` is `template.yaml` as written, as JSON. See [Template format](template-format.mdx).
 - `manifests` is the text of `manifests.yaml` as written, as one string. It has `{{ .Namespace }}` fields, so it isn't YAML until the installer expands it, and a JSON object couldn't keep its comments or those fields.
@@ -46,19 +46,18 @@ The schemas are the contract, and the Rust types of `crates/zeabur-catalog-forma
 
 | Field | A value the reader doesn't know |
 | --- | --- |
-| `defaults.<profile>` | Treat it as `unsupported`. |
 | `releases[].type`, `security.podSecurity` | Don't offer the component. |
 | `inputs[].generate.type` | Don't fill in the input. A component or template that needs the input can't be installed. |
 | `distributions`, `detection.addons[].distribution`, a measurement's `distribution`, a workload's `kind` in `render` | Ignore the entry. |
 | A measurement's `result` | The run didn't pass. |
 
-Each measurement names its environment with `distribution` (`kind`, `k3s`, `rke2` or `kubesolo`), `profile`, `platform`, `kubernetesVersion` and `distributionVersion`, the release of a distribution on the host. `result` is `passed` or `failed`, and `sourceDigest` is the digest of the component file that the run installed, and `dependencies` the `sourceDigest` of each component that the run installed before it, by ID. `addOns` gives the pinned release of each add-on that the run installed on the host, by name. `versions` gives the version of each release that the run installed.
+Each measurement names its environment with `distribution` (`kind`, `k3s`, `rke2` or `kubesolo`), `nodes`, the node count of the cluster (1 or 3), `platform`, `kubernetesVersion` and `distributionVersion`, the release of a distribution on the host. `result` is `passed` or `failed`, and `sourceDigest` is the digest of the component file that the run installed, and `dependencies` the `sourceDigest` of each component that the run installed before it, by ID. `addOns` gives the pinned release of each add-on that the run installed on the host, by name. `versions` gives the version of each release that the run installed.
 
 ```json
 "measurements": [
   {
     "distribution": "kind",
-    "profile": "single-node",
+    "nodes": 1,
     "platform": {"os": "linux", "architecture": "amd64"},
     "kubernetesVersion": "v1.37.0",
     "result": "passed",
@@ -106,7 +105,7 @@ Releases up to v0.5.1 were signed by `release.yml` of `zeabur-oss/.github`; for 
 
 After verification, the tool unpacks `api-v2.tar.gz` and reads it as [the API](#the-api).
 
-When installing components, the tool runs `detection`, offers the components enabled by default (recommended) for the cluster's profile, and collects each component's `inputs` from the user. It then generates installation content according to the [install order](installers.mdx#install-order) and merges `contributes` into the corresponding targets. [How installers choose and install components](installers.mdx) gives the rules for choosing them.
+When installing components, the tool runs `detection`, offers the components, and collects each component's `inputs` from the user. It then generates installation content according to the [install order](installers.mdx#install-order) and merges `contributes` into the corresponding targets. [How installers choose and install components](installers.mdx) gives the rules for choosing them.
 
 When deploying a template, the tool checks that the cluster meets all requirements listed in `requires`, collects template inputs from the user, and writes the remaining automatically generated values to a Secret. It then renders and applies `manifests.yaml` for the project's Namespace.
 

@@ -135,14 +135,11 @@ func dropOutdated(r *repo, cfg config, dst string) error {
 			m := readMeasurement(path)
 			var kept []Environment
 			for _, e := range m.Environments {
-				profile := e.Profile
-				if e.Distribution != kindDistribution {
-					profile = e.Distribution
-				}
-				if !slices.Contains(fullProfiles(), profile) {
+				tg := target{e.Distribution, e.Nodes}
+				if !slices.Contains(fullTargets(), tg) {
 					continue
 				}
-				want, err := inputs(r, cfg, id, profile, e.Platform.Architecture)
+				want, err := inputs(r, cfg, id, tg, e.Platform.Architecture)
 				if err != nil {
 					return err
 				}

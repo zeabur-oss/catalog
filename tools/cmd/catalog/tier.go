@@ -17,12 +17,45 @@ import (
 // Tiers. The check tier of every pull request is scripts/ci/check.sh, which runs
 // zeabur-catalog check, render and dry-run. smoke runs in
 // the merge queue: it installs and smoke tests what changed, what it needs and
-// what installs it, single-node amd64, in groups that share their
+// what installs it, on 1-node kind amd64, in groups that share their
 // dependencies. full runs what is stale after a push to main and weekly: every
-// profile and architecture in a fresh cluster each, with
+// target and architecture in a fresh cluster each, with
 // idle usage, uninstall, and residue checks. With -cluster current, smoke and full use the current cluster
 // instead of kind.
 var tiers = []string{"smoke", "full"}
+
+// target is where a full run installs: kind with 1 or 3 nodes, or a
+// distribution on this host, which is 1 node. Every target installs the same
+// values.
+type target struct {
+	distribution string
+	nodes        int
+}
+
+func (t target) String() string {
+	if t.nodes == 1 {
+		return t.distribution + " with 1 node"
+	}
+	return fmt.Sprintf("%s with %d nodes", t.distribution, t.nodes)
+}
+
+// host reports whether t installs a distribution on this host.
+func (t target) host() bool { return t.distribution != kindDistribution }
+
+// fullTargets returns kind with 1 and 3 nodes, then each distribution on this
+// host.
+func fullTargets() []target {
+	out := []target{{kindDistribution, 1}, {kindDistribution, 3}}
+	for _, d := range hostDistributions {
+		out = append(out, target{d, 1})
+	}
+	return out
+}
+
+// fullDistributions returns kind, then each distribution on this host.
+func fullDistributions() []string {
+	return append([]string{kindDistribution}, hostDistributions...)
+}
 
 // row is one line of the tier report.
 type row struct {
@@ -65,10 +98,10 @@ type group struct {
 // about 40 seconds.
 const groupCost = 20
 
-// smokeGroups returns the single-node subjects that p selects, in groups that
-// share dependencies. The grouping is deterministic.
+// smokeGroups returns the subjects on 1-node kind that p selects, in groups
+// that share dependencies. The grouping is deterministic.
 func smokeGroups(r *repo, p pick) ([]*group, error) {
-	items, err := subjects(r, templateProfile, p)
+	items, err := subjects(r, templateTarget, p)
 	if err != nil {
 		return nil, err
 	}
@@ -135,15 +168,16 @@ type candidate struct {
 	cost  int                  // see groupCost
 }
 
-// subjects returns every component that profile supports and, on
-// single-node, every template, that p selects.
-func subjects(r *repo, profile string, p pick) ([]candidate, error) {
+// subjects returns what p selects on tg: every component, or on a host only
+// the components whose distributions allow it, and on templateTarget every
+// template.
+func subjects(r *repo, tg target, p pick) ([]candidate, error) {
 	var out []candidate
 	for _, c := range r.cat.Components {
-		if c.Defaults[profile] == "unsupported" {
+		if tg.host() && !hostRuns(tg.distribution, c) {
 			continue
 		}
-		order, err := r.cat.InstallOrder(catalog.ByID(c.ID), profile)
+		order, err := r.cat.InstallOrder(catalog.ByID(c.ID))
 		if err != nil {
 			return nil, err
 		}
@@ -151,12 +185,12 @@ func subjects(r *repo, profile string, p pick) ([]candidate, error) {
 			out = append(out, candidate{componentSubject{r, c}, order, ids(order[:len(order)-1]), 1})
 		}
 	}
-	if profile != templateProfile {
+	if tg != templateTarget {
 		return out, nil
 	}
 	for _, t := range r.templates {
 		sub := templateSubject{r, t}
-		order, err := sub.Order(profile)
+		order, err := sub.Order()
 		if err != nil {
 			return nil, err
 		}
@@ -167,39 +201,20 @@ func subjects(r *repo, profile string, p pick) ([]candidate, error) {
 	return out, nil
 }
 
-// kubesoloProfile is the host profile that installs KubeSolo.
-const kubesoloProfile = "kubesolo"
-
-// fullProfiles returns the catalog profiles, then the host profiles.
-func fullProfiles() []string { return append(slices.Clone(catalog.Profiles), hostProfiles...) }
-
-// profileSubjects is subjects for a catalog profile or a host profile. A host
-// profile tests components only.
-func profileSubjects(r *repo, profile string, p pick) ([]candidate, error) {
-	if !slices.Contains(hostProfiles, profile) {
-		return subjects(r, profile, p)
-	}
-	subs, err := subjects(r, templateProfile, p)
-	if err != nil {
-		return nil, err
-	}
-	return slices.DeleteFunc(subs, func(s candidate) bool {
-		c, ok := r.cat.Get(s.ID())
-		return !ok || !hostRuns(profile, c)
-	}), nil
-}
+// kubesoloDistribution is the distribution KubeSolo.
+const kubesoloDistribution = "kubesolo"
 
 // installOrder returns what testing id installs.
-func installOrder(r *repo, id, profile string) ([]*catalog.Component, error) {
+func installOrder(r *repo, id string) ([]*catalog.Component, error) {
 	s, ok := r.subjectOf(id)
 	if !ok {
 		return nil, fmt.Errorf("unknown component or template %q", id)
 	}
-	return s.Order(profile)
+	return s.Order()
 }
 
 type tierOptions struct {
-	profile     string
+	target      target
 	why         reason
 	write, keep bool
 	current     bool // test on the cluster that KUBECONFIG names instead of kind
@@ -219,9 +234,9 @@ func runTier(r *repo, tier string, o tierOptions) error {
 	return fmt.Errorf("unknown -tier %q; use %s", tier, strings.Join(tiers, ", "))
 }
 
-// runSmoke installs and smoke tests each group in its own single-node cluster.
+// runSmoke installs and smoke tests each group in its own 1-node kind cluster.
 func runSmoke(r *repo, cfg config, o tierOptions) error {
-	p, err := choose(r, "smoke", o.why, templateProfile, templateArch)
+	p, err := choose(r, "smoke", o.why, templateTarget, templateArch)
 	if err != nil {
 		return err
 	}
@@ -240,13 +255,13 @@ func runSmoke(r *repo, cfg config, o tierOptions) error {
 func smokeGroup(r *repo, cfg config, o tierOptions, g *group) []row {
 	var needs []*catalog.Component
 	for _, id := range g.IDs {
-		order, _ := installOrder(r, id, templateProfile)
+		order, _ := installOrder(r, id)
 		needs = append(needs, order...)
 	}
 	var rows []row
 	if !o.current {
 		start := time.Now()
-		c, err := createCluster(templateProfile, cfg.E2E.Version, r.e2e.NodeSetup, needs)
+		c, err := createCluster(templateTarget.nodes, cfg.E2E.Version, r.e2e.NodeSetup, needs)
 		setup := row{subject: "cluster for " + g.IDs[0] + " and others", err: err}
 		setup.timings.Since("cluster", start)
 		rows = append(rows, setup)
@@ -257,7 +272,7 @@ func smokeGroup(r *repo, cfg config, o tierOptions, g *group) []row {
 			defer c.delete()
 		}
 	}
-	t, err := newTester(r, templateProfile)
+	t, err := newTester(r)
 	if err != nil {
 		return append(rows, row{subject: g.IDs[0], err: err})
 	}
@@ -267,7 +282,7 @@ func smokeGroup(r *repo, cfg config, o tierOptions, g *group) []row {
 		sub, ok := r.subjectOf(id)
 		var err error
 		if ok {
-			_, err = sub.Run(t, runSpec{smoke: true, keep: g.deps[id]})
+			_, err = sub.Run(t, runSpec{target: templateTarget, smoke: true, keep: g.deps[id]})
 		} else {
 			err = fmt.Errorf("unknown component or template %q", id)
 		}
@@ -302,34 +317,31 @@ func runTemplate(r *repo, t *catalog.Tester, id string, measure bool) ([]catalog
 // runFull tests each component and template in a fresh cluster with the full
 // checks.
 func runFull(r *repo, cfg config, o tierOptions) error {
-	if !slices.Contains(fullProfiles(), o.profile) {
-		return fmt.Errorf("unknown -profile %q; use %s", o.profile, strings.Join(fullProfiles(), ", "))
+	if !slices.Contains(fullTargets(), o.target) {
+		return fmt.Errorf("unknown target %s; use kind with -nodes 1 or 3, or %s with -nodes 1",
+			o.target, strings.Join(hostDistributions, ", "))
 	}
-	p, err := choose(r, "full", o.why, o.profile, runtime.GOARCH)
+	p, err := choose(r, "full", o.why, o.target, runtime.GOARCH)
 	if err != nil {
 		return err
 	}
-	subs, err := profileSubjects(r, o.profile, p)
+	subs, err := subjects(r, o.target, p)
 	if err != nil {
 		return err
 	}
 	for _, id := range o.why.ids {
 		if !slices.ContainsFunc(subs, func(s candidate) bool { return s.ID() == id }) {
-			return fmt.Errorf("%s is not tested on %s", id, o.profile)
+			return fmt.Errorf("%s is not tested on %s", id, o.target)
 		}
 	}
-	values := o.profile
-	if slices.Contains(hostProfiles, values) {
-		values = templateProfile
-	}
-	t, err := newTester(r, values)
+	t, err := newTester(r)
 	if err != nil {
 		return err
 	}
 	var rows []row
 	for _, s := range subs {
 		t.Timings = nil
-		in, err := inputs(r, cfg, s.ID(), o.profile, runtime.GOARCH)
+		in, err := inputs(r, cfg, s.ID(), o.target, runtime.GOARCH)
 		if err != nil {
 			return err
 		}
@@ -337,32 +349,32 @@ func runFull(r *repo, cfg config, o tierOptions) error {
 		var setupErr error
 		if !o.current {
 			start := time.Now()
-			if slices.Contains(hostProfiles, o.profile) {
-				c, err = createHost(cfg, o.profile, r.e2e.NodeSetup, s.order)
+			if o.target.host() {
+				c, err = createHost(cfg, o.target.distribution, r.e2e.NodeSetup, s.order)
 			} else {
-				c, err = createCluster(o.profile, cfg.E2E.Version, r.e2e.NodeSetup, s.order)
+				c, err = createCluster(o.target.nodes, cfg.E2E.Version, r.e2e.NodeSetup, s.order)
 			}
 			t.Timings.Since("cluster", start)
 			setupErr = err
 		}
 		rw := row{subject: s.ID()}
-		rw.status, rw.err = s.Run(t, runSpec{cfg: cfg, profile: o.profile, in: in, write: o.write, setupErr: setupErr})
+		rw.status, rw.err = s.Run(t, runSpec{cfg: cfg, target: o.target, in: in, write: o.write, setupErr: setupErr})
 		rw.timings = t.Timings
 		rows = append(rows, rw)
 		if c != nil && !o.keep {
 			c.delete()
 		}
 	}
-	return report("full "+o.profile, rows)
+	return report("full on "+o.target.String(), rows)
 }
 
 // currentEnvironment returns the environment of the current cluster.
-func currentEnvironment(cfg config, profile string) (Environment, error) {
+func currentEnvironment(cfg config, tg target) (Environment, error) {
 	out, err := catalog.Run(nil, "kubectl", "version", "-o", "json")
 	if err != nil {
 		return Environment{}, err
 	}
-	return environmentOf(cfg, profile, out)
+	return environmentOf(cfg, tg, out)
 }
 
 // podSummary is the status of a measured test: the workloads it measured.

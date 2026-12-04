@@ -3,7 +3,7 @@
   "environments": [
     {
       "distribution": "k3s",
-      "profile": "single-node",
+      "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
@@ -45,7 +45,7 @@
     },
     {
       "distribution": "k3s",
-      "profile": "single-node",
+      "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "arm64"
@@ -87,7 +87,7 @@
     },
     {
       "distribution": "kind",
-      "profile": "multi-node",
+      "nodes": 3,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
@@ -128,7 +128,7 @@
     },
     {
       "distribution": "kind",
-      "profile": "multi-node",
+      "nodes": 3,
       "platform": {
         "os": "linux",
         "architecture": "arm64"
@@ -169,7 +169,7 @@
     },
     {
       "distribution": "kind",
-      "profile": "single-node",
+      "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
@@ -210,7 +210,7 @@
     },
     {
       "distribution": "kind",
-      "profile": "single-node",
+      "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "arm64"
@@ -251,7 +251,7 @@
     },
     {
       "distribution": "kubesolo",
-      "profile": "single-node",
+      "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
@@ -296,7 +296,7 @@
     },
     {
       "distribution": "kubesolo",
-      "profile": "single-node",
+      "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "arm64"
@@ -341,7 +341,7 @@
     },
     {
       "distribution": "rke2",
-      "profile": "single-node",
+      "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
@@ -386,7 +386,7 @@
     },
     {
       "distribution": "rke2",
-      "profile": "single-node",
+      "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "arm64"

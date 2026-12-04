@@ -45,13 +45,13 @@ type Platform struct {
 
 func (p Platform) String() string { return p.OS + "/" + p.Architecture }
 
-// Environment is one run of a component or template test. distribution, profile, platform,
+// Environment is one run of a component or template test. distribution, nodes, platform,
 // kubernetesVersion and distributionVersion identify it.
 type Environment struct {
 	// kind, k3s, rke2 or kubesolo. A reader ignores a value it does not know.
 	Distribution string `json:"distribution"`
-	// The catalog profile whose values the run installed.
-	Profile  string   `json:"profile"`
+	// The nodes of the cluster: 1 or 3 on kind, 1 on a host distribution.
+	Nodes    int      `json:"nodes"`
 	Platform Platform `json:"platform"`
 	// Empty when the cluster never answered.
 	KubernetesVersion string `json:"kubernetesVersion,omitempty"`
@@ -85,7 +85,7 @@ type MeasuredVersion struct {
 // sameInputs reports whether e ran with the inputs of want, the result of inputs. A run on a host
 // distribution reports the Kubernetes release of its distributionVersion, which want leaves empty.
 func (e Environment) sameInputs(want Environment) bool {
-	return e.Distribution == want.Distribution && e.Profile == want.Profile && e.Platform == want.Platform &&
+	return e.Distribution == want.Distribution && e.Nodes == want.Nodes && e.Platform == want.Platform &&
 		(want.KubernetesVersion == "" || e.KubernetesVersion == want.KubernetesVersion) &&
 		e.DistributionVersion == want.DistributionVersion && e.SourceDigest == want.SourceDigest &&
 		maps.Equal(e.Dependencies, want.Dependencies) && maps.Equal(e.AddOns, want.AddOns)
@@ -93,12 +93,12 @@ func (e Environment) sameInputs(want Environment) bool {
 
 // same reports whether e and o are runs in the same environment.
 func (e Environment) same(o Environment) bool {
-	return e.Distribution == o.Distribution && e.Profile == o.Profile && e.Platform == o.Platform &&
+	return e.Distribution == o.Distribution && e.Nodes == o.Nodes && e.Platform == o.Platform &&
 		e.KubernetesVersion == o.KubernetesVersion && e.DistributionVersion == o.DistributionVersion
 }
 
 func compareEnvironments(a, b Environment) int {
-	return cmp.Or(cmp.Compare(a.Distribution, b.Distribution), cmp.Compare(a.Profile, b.Profile),
+	return cmp.Or(cmp.Compare(a.Distribution, b.Distribution), cmp.Compare(a.Nodes, b.Nodes),
 		cmp.Compare(a.Platform.String(), b.Platform.String()), cmp.Compare(a.KubernetesVersion, b.KubernetesVersion),
 		cmp.Compare(a.DistributionVersion, b.DistributionVersion))
 }
@@ -122,15 +122,15 @@ func (m *measurement) put(e Environment) {
 }
 
 // environmentOf returns the environment of a cluster from the output of
-// kubectl version -o json. profile is the -profile of the run.
-func environmentOf(cfg config, profile, kubectlVersion string) (Environment, error) {
+// kubectl version -o json. tg is the target of the run.
+func environmentOf(cfg config, tg target, kubectlVersion string) (Environment, error) {
 	var v struct {
 		ServerVersion version.Info `json:"serverVersion"`
 	}
 	if err := json.Unmarshal([]byte(kubectlVersion), &v); err != nil {
 		return Environment{}, err
 	}
-	e := hostEnvironment(cfg, profile, "")
+	e := hostEnvironment(cfg, tg, "")
 	e.Platform.OS, e.Platform.Architecture, _ = strings.Cut(v.ServerVersion.Platform, "/") // linux/amd64
 	// v1.36.5+k3s1 and v1.35.7+kubesolo-v1.2.3 carry the distribution's release after the plus.
 	git := v.ServerVersion.GitVersion
@@ -145,21 +145,17 @@ func environmentOf(cfg config, profile, kubectlVersion string) (Environment, err
 	return e, nil
 }
 
-// runEnvironment returns the distribution, profile and platform of a run of
-// profile on linux/arch. A host profile runs the single-node values.
-func runEnvironment(profile, arch string) Environment {
-	e := Environment{Distribution: kindDistribution, Profile: profile, Platform: Platform{"linux", arch}}
-	if slices.Contains(hostProfiles, profile) {
-		e.Distribution, e.Profile = profile, templateProfile
-	}
-	return e
+// runEnvironment returns the distribution, nodes and platform of a run on tg
+// and linux/arch.
+func runEnvironment(tg target, arch string) Environment {
+	return Environment{Distribution: tg.distribution, Nodes: tg.nodes, Platform: Platform{"linux", arch}}
 }
 
 // hostEnvironment is runEnvironment with the pinned release of a host
-// profile's distribution.
-func hostEnvironment(cfg config, profile, arch string) Environment {
-	e := runEnvironment(profile, arch)
-	e.DistributionVersion = cfg.pinnedVersion(profile)
+// distribution.
+func hostEnvironment(cfg config, tg target, arch string) Environment {
+	e := runEnvironment(tg, arch)
+	e.DistributionVersion = cfg.pinnedVersion(tg.distribution)
 	return e
 }
 
@@ -251,15 +247,15 @@ func writeMeasurement(c *catalog.Component, env, in Environment, res catalog.Res
 }
 
 // markFailed records that the test of c failed in env, or before the cluster
-// answered when env is nil. On a host profile it also marks every run of the
+// answered when env is nil. On a host distribution it also marks every run of the
 // pinned release on linux/arch, so a failure before the cluster answered
 // counts too. With no such run, it records nothing, because a component with
 // no run already shows as untested. in holds the source digests of the run.
-func markFailed(cfg config, profile, arch string, c *catalog.Component, env *Environment, in Environment) error {
+func markFailed(cfg config, tg target, arch string, c *catalog.Component, env *Environment, in Environment) error {
 	m := readMeasurement(measurementPath(c.ID))
 	m.Component = c.ID
 	failed := func(e Environment) Environment {
-		return Environment{Distribution: e.Distribution, Profile: e.Profile, Platform: e.Platform,
+		return Environment{Distribution: e.Distribution, Nodes: e.Nodes, Platform: e.Platform,
 			KubernetesVersion: e.KubernetesVersion, DistributionVersion: e.DistributionVersion,
 			Result: resultFailed, Versions: releaseVersions(c), SourceDigest: in.SourceDigest,
 			Dependencies: in.Dependencies, AddOns: in.AddOns, MeasuredAt: today()}
@@ -267,8 +263,8 @@ func markFailed(cfg config, profile, arch string, c *catalog.Component, env *Env
 	if env != nil {
 		m.put(failed(*env))
 	}
-	if slices.Contains(hostProfiles, profile) {
-		host := hostEnvironment(cfg, profile, arch)
+	if tg.host() {
+		host := hostEnvironment(cfg, tg, arch)
 		for i, e := range m.Environments {
 			if e.Distribution == host.Distribution && e.Platform == host.Platform && e.DistributionVersion == host.DistributionVersion {
 				m.Environments[i] = failed(e)

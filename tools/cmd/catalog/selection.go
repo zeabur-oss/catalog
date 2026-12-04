@@ -34,10 +34,10 @@ func (p pick) has(id string, order []*catalog.Component) bool {
 	return false
 }
 
-// choose returns what a run of tier on profile and arch tests for why. Named
-// IDs are tested alone. Otherwise smoke tests what changed since why.since, or
+// choose returns what a run of tier on tg and arch tests for why. Named IDs
+// are tested alone. Otherwise smoke tests what changed since why.since, or
 // everything without it, and full tests what is stale.
-func choose(r *repo, tier string, why reason, profile, arch string) (pick, error) {
+func choose(r *repo, tier string, why reason, tg target, arch string) (pick, error) {
 	switch {
 	case len(why.ids) > 0 && why.since != "":
 		return pick{}, errors.New("name IDs or use -since, not both")
@@ -46,14 +46,14 @@ func choose(r *repo, tier string, why reason, profile, arch string) (pick, error
 	case len(why.ids) > 0:
 		p := pick{exact: map[string]bool{}}
 		for _, id := range why.ids {
-			if _, err := installOrder(r, id, templateProfile); err != nil {
+			if _, err := installOrder(r, id); err != nil {
 				return pick{}, err
 			}
 			p.exact[id] = true
 		}
 		return p, nil
 	case tier == "full":
-		return stalePick(r, profile, arch)
+		return stalePick(r, tg, arch)
 	}
 	if why.since == "" || strings.Trim(why.since, "0") == "" {
 		return pick{all: true}, nil
@@ -65,16 +65,16 @@ func choose(r *repo, tier string, why reason, profile, arch string) (pick, error
 	return filesPick(r, strings.Fields(out))
 }
 
-// stalePick is what a full run on profile and arch tests without IDs: each
+// stalePick is what a full run on tg and arch tests without IDs: each
 // component and template whose inputs there have no passing run, and what
 // installs it. A component in the unready list of config/e2e.yaml is never
 // measured, so it is not stale on its own.
-func stalePick(r *repo, profile, arch string) (pick, error) {
+func stalePick(r *repo, tg target, arch string) (pick, error) {
 	cfg, err := loadConfig()
 	if err != nil {
 		return pick{}, err
 	}
-	subs, err := profileSubjects(r, profile, pick{all: true})
+	subs, err := subjects(r, tg, pick{all: true})
 	if err != nil {
 		return pick{}, err
 	}
@@ -84,7 +84,7 @@ func stalePick(r *repo, profile, arch string) (pick, error) {
 		if path == "" || slices.Contains(r.e2e.Unready, s.ID()) {
 			continue
 		}
-		want, err := inputs(r, cfg, s.ID(), profile, arch)
+		want, err := inputs(r, cfg, s.ID(), tg, arch)
 		if err != nil {
 			return pick{}, err
 		}
@@ -97,27 +97,23 @@ func stalePick(r *repo, profile, arch string) (pick, error) {
 	return p, nil
 }
 
-// inputs returns what the repository decides about a run of id on profile
-// and linux/arch: the source digest of id and of each component installed
+// inputs returns what the repository decides about a run of id on tg and
+// linux/arch: the source digest of id and of each component installed
 // before it, and the releases that config/kubernetes.yaml pins, the
 // Kubernetes release of kind, or the release of a host distribution and of
 // its add-ons.
-func inputs(r *repo, cfg config, id, profile, arch string) (Environment, error) {
-	values := profile
-	if slices.Contains(hostProfiles, profile) {
-		values = templateProfile
-	}
+func inputs(r *repo, cfg config, id string, tg target, arch string) (Environment, error) {
 	sub, ok := r.subjectOf(id)
 	if !ok {
 		return Environment{}, fmt.Errorf("unknown component or template %q", id)
 	}
 	src := sub.Source()
-	order, err := sub.Order(values)
+	order, err := sub.Order()
 	if err != nil {
 		return Environment{}, err
 	}
-	e := hostEnvironment(cfg, profile, arch)
-	e.AddOns = cfg.pinnedAddOns(profile)
+	e := hostEnvironment(cfg, tg, arch)
+	e.AddOns = cfg.pinnedAddOns(tg.distribution)
 	if e.Distribution == kindDistribution {
 		e.KubernetesVersion = cfg.E2E.Version
 	}
@@ -180,7 +176,7 @@ func filesPick(r *repo, files []string) (pick, error) {
 // fails on an ID that is no component or template.
 func representative(r *repo) ([]string, error) {
 	for _, id := range r.e2e.SmokeRepresentative {
-		if _, err := installOrder(r, id, templateProfile); err != nil {
+		if _, err := installOrder(r, id); err != nil {
 			return nil, fmt.Errorf("config/e2e.yaml: smokeRepresentative: %w", err)
 		}
 	}

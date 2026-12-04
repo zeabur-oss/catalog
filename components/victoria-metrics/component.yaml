@@ -21,9 +21,6 @@ resources:
       use: {memory: 100Mi}
 
 provides: {capability: metrics}
-defaults:
-  single-node: recommended
-  multi-node: recommended
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.25.0-0"
 persistsData: true
@@ -308,58 +305,36 @@ releases:
             limits: {memory: 128Mi}
       vmsingle:
         spec:
-          # One size for both profiles: the operator won't grow a local-path
+          # One size for every cluster: the operator won't grow a local-path
           # claim or shrink any, and then stops updating vmsingle. local-path
           # ignores the size; on Longhorn, grow the claim when the history no
           # longer fits.
           storage:
             resources:
               requests: {storage: 5Gi}
+          # A week of history on one node.
+          retentionPeriod: 7d
+          # Idles near 150Mi with 35 pods.
+          resources:
+            requests: {cpu: 50m, memory: 224Mi}
+            limits: {memory: 512Mi}
       vmagent:
         spec:
           # 30s cuts scrape cost by a third versus the chart's 20s.
           scrapeInterval: 30s
-    profiles:
-      single-node:
-        kubeControllerManager:
-          # Embedded in k3s; nothing to scrape.
-          enabled: false
-        kubeScheduler:
-          # Embedded in k3s; nothing to scrape.
-          enabled: false
-        kubeEtcd:
-          # k3s single-node uses SQLite (kine), not etcd.
-          enabled: false
-        vmsingle:
-          spec:
-            # A week of history on one node.
-            retentionPeriod: 7d
-            # Idles near 150Mi with 35 pods.
-            resources:
-              requests: {cpu: 50m, memory: 224Mi}
-              limits: {memory: 512Mi}
-        vmagent:
-          spec:
-            # Small scrape set on one node. Idles near 85Mi.
-            resources:
-              requests: {cpu: 20m, memory: 128Mi}
-              limits: {memory: 256Mi}
-      multi-node:
-        vmsingle:
-          spec:
-            # Two weeks of history.
-            retentionPeriod: 14d
-            # Scrapes the same series per pod as single-node; the higher limit
-            # leaves room for more nodes and pods.
-            resources:
-              requests: {cpu: 50m, memory: 224Mi}
-              limits: {memory: 1Gi}
-        vmagent:
-          spec:
-            # More targets across nodes.
-            resources:
-              requests: {cpu: 20m, memory: 128Mi}
-              limits: {memory: 512Mi}
+          # Small scrape set on one node. Idles near 85Mi.
+          resources:
+            requests: {cpu: 20m, memory: 128Mi}
+            limits: {memory: 256Mi}
+      kubeControllerManager:
+        # Embedded in k3s; nothing to scrape.
+        enabled: false
+      kubeScheduler:
+        # Embedded in k3s; nothing to scrape.
+        enabled: false
+      kubeEtcd:
+        # k3s single-node uses SQLite (kine), not etcd.
+        enabled: false
 
   - name: alertmanager-access
     type: inline

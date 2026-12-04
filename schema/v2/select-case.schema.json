@@ -4,10 +4,6 @@
       "additionalProperties": false,
       "description": "What selection reads of a component, with the `testedOn` and `installOrder` worked out.",
       "properties": {
-        "defaults": {
-          "$ref": "#/$defs/PerProfile",
-          "description": "Its mode on each profile."
-        },
         "distributions": {
           "description": "The distributions it runs on.",
           "items": {
@@ -22,9 +18,13 @@
           "type": "string"
         },
         "installOrder": {
-          "$ref": "#/$defs/InstallOrders",
-          "default": {},
-          "description": "What installing it installs; a profile left out means the component alone."
+          "description": "What installing it installs, in order; left out means the component alone.",
+          "items": {
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
         },
         "provides": {
           "$ref": "#/$defs/Provides",
@@ -40,7 +40,6 @@
       },
       "required": [
         "id",
-        "defaults",
         "distributions",
         "testedOn"
       ],
@@ -72,7 +71,7 @@
       "properties": {
         "add": {
           "default": [],
-          "description": "What the installer adds to the defaults.",
+          "description": "What the installer installs.",
           "items": {
             "pattern": "^[a-z0-9-]+$",
             "type": "string"
@@ -108,14 +107,9 @@
           "description": "The platform of the nodes, such as `linux/amd64`.",
           "pattern": "^[a-z0-9]+/[a-z0-9]+$",
           "type": "string"
-        },
-        "profile": {
-          "$ref": "#/$defs/Profile",
-          "description": "The profile."
         }
       },
       "required": [
-        "profile",
         "distribution",
         "platform"
       ],
@@ -186,31 +180,6 @@
       },
       "type": "object"
     },
-    "InstallOrders": {
-      "additionalProperties": false,
-      "description": "The install order on each profile.",
-      "properties": {
-        "multi-node": {
-          "description": "On `multi-node`.",
-          "items": {
-            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-            "type": "string"
-          },
-          "type": "array",
-          "uniqueItems": true
-        },
-        "single-node": {
-          "description": "On `single-node`.",
-          "items": {
-            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-            "type": "string"
-          },
-          "type": "array",
-          "uniqueItems": true
-        }
-      },
-      "type": "object"
-    },
     "LeftOut": {
       "description": "Why a chosen component is taken out.",
       "oneOf": [
@@ -236,79 +205,6 @@
             "distributions"
           ],
           "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "It is `unsupported` on the profile.",
-          "properties": {
-            "profile": {
-              "$ref": "#/$defs/Profile",
-              "description": "The profile."
-            },
-            "reason": {
-              "const": "unsupported",
-              "type": "string"
-            }
-          },
-          "required": [
-            "reason",
-            "profile"
-          ],
-          "type": "object"
-        }
-      ]
-    },
-    "Mode": {
-      "description": "Whether a profile installs a component by default.",
-      "oneOf": [
-        {
-          "const": "recommended",
-          "description": "On by default.",
-          "type": "string"
-        },
-        {
-          "const": "optional",
-          "description": "Off by default.",
-          "type": "string"
-        },
-        {
-          "const": "unsupported",
-          "description": "Not installed on the profile.",
-          "type": "string"
-        }
-      ]
-    },
-    "PerProfile": {
-      "additionalProperties": false,
-      "description": "A value for each profile.",
-      "properties": {
-        "multi-node": {
-          "$ref": "#/$defs/Mode",
-          "description": "On `multi-node`."
-        },
-        "single-node": {
-          "$ref": "#/$defs/Mode",
-          "description": "On `single-node`."
-        }
-      },
-      "required": [
-        "single-node",
-        "multi-node"
-      ],
-      "type": "object"
-    },
-    "Profile": {
-      "description": "A deployment layout. Every component describes both.",
-      "oneOf": [
-        {
-          "const": "single-node",
-          "description": "One node.",
-          "type": "string"
-        },
-        {
-          "const": "multi-node",
-          "description": "Three nodes or more.",
-          "type": "string"
         }
       ]
     },
@@ -505,7 +401,7 @@
       "oneOf": [
         {
           "const": "default",
-          "description": "It is recommended on the profile, or the installer adds it.",
+          "description": "The installer adds it.",
           "type": "string"
         },
         {

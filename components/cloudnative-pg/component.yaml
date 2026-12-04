@@ -13,9 +13,6 @@ metadata:
   license: Apache-2.0
   homepage: https://cloudnative-pg.io
 provides: {capability: databases}
-defaults:
-  single-node: optional
-  multi-node: optional
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.29.0-0"
 # The Barman Cloud plugin talks to the operator over mTLS from cert-manager.
@@ -44,20 +41,10 @@ releases:
         podMonitorEnabled: false
         grafanaDashboard:
           create: false
-    profiles:
-      single-node:
-        resources:
-          # Idles near 40Mi; grows with Clusters. Chart sets none.
-          requests: {cpu: 10m, memory: 56Mi}
-          limits: {memory: 256Mi}
-      multi-node:
-        # Leader election keeps one active; the webhook stays up during drains.
-        replicaCount: 2
-        resources:
-          # Single-node's request; the leader uses about 45Mi on a two-node
-          # cluster with apps. The limit leaves room for more Clusters.
-          requests: {cpu: 10m, memory: 56Mi}
-          limits: {memory: 512Mi}
+      resources:
+        # Idles near 40Mi; grows with Clusters. Chart sets none.
+        requests: {cpu: 10m, memory: 56Mi}
+        limits: {memory: 256Mi}
 
   # Must share the operator's namespace; it registers itself with the operator.
   - name: plugin-barman-cloud
@@ -77,19 +64,11 @@ releases:
       certificate:
         # Self-signed issuer for the operator-plugin mTLS, made by the chart.
         createIssuer: true
-    profiles:
-      single-node:
-        resources:
-          # Idles near 18Mi, about 30Mi on a cluster with apps; backups run in
-          # the instance sidecar, not here.
-          requests: {cpu: 10m, memory: 32Mi}
-          limits: {memory: 128Mi}
-      multi-node:
-        resources:
-          # Uses about 30Mi on a two-node cluster with apps; the limit leaves
-          # room for more Clusters.
-          requests: {cpu: 10m, memory: 32Mi}
-          limits: {memory: 256Mi}
+      resources:
+        # Idles near 18Mi, about 30Mi on a cluster with apps; backups run in
+        # the instance sidecar, not here.
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 128Mi}
 
   # The PostgreSQL images that templates choose by major version. A Cluster that
   # names a major version here follows this list: when it changes, CloudNativePG

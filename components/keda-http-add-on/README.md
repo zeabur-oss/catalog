@@ -2,7 +2,7 @@
 
 The KEDA HTTP Add-on scales a web service on its traffic, and it can scale it down to zero when idle. Requests go through an interceptor proxy. When the service has no replica, the interceptor holds the first request until a replica is ready. It needs the KEDA component.
 
-The component sets the pod security context to `runAsNonRoot` with the default seccomp profile, which the restricted Pod Security level requires. On a single node it runs at least one interceptor and one scaler. On several nodes it runs at least three interceptors and two scalers.
+The component sets the pod security context to `runAsNonRoot` with the default seccomp profile, which the restricted Pod Security level requires. It runs one to three interceptors and one scaler, with no PodDisruptionBudget. On a cluster with more nodes, raise `interceptor.replicas.min` and `scaler.replicas`.
 
 The add-on reads Services, EndpointSlices and its own resources in every namespace, and it can create and change ScaledObjects. The chart still installs the `HTTPScaledObject` CRD, but upstream has deprecated it. Use `InterceptorRoute`.
 

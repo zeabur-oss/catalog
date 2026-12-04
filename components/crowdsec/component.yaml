@@ -14,9 +14,6 @@ metadata:
   license: MIT
   homepage: https://www.crowdsec.net
 provides: {capability: intrusion-prevention}
-defaults:
-  single-node: optional
-  multi-node: optional
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 persistsData: true
@@ -125,6 +122,10 @@ releases:
           # Parsers and scenarios for Traefik plus generic HTTP attacks.
           - name: COLLECTIONS
             value: crowdsecurity/traefik
+        resources:
+          # Chart asks 250Mi; an idle agent uses under 100Mi.
+          requests: {cpu: 20m, memory: 48Mi}
+          limits: {memory: 192Mi}
       lapi:
         env:
           # No data leaves the cluster unless the user opts in.
@@ -141,29 +142,10 @@ releases:
           config:
             # Agents sign in with certificates, and a kept credentials file with a login would clash.
             enabled: false
-    profiles:
-      single-node:
-        agent:
-          resources:
-            # Chart asks 250Mi; an idle agent uses under 100Mi.
-            requests: {cpu: 20m, memory: 48Mi}
-            limits: {memory: 192Mi}
-        lapi:
-          resources:
-            # Chart asks 500Mi; LAPI on SQLite idles far below.
-            requests: {cpu: 20m, memory: 64Mi}
-            limits: {memory: 256Mi}
-      multi-node:
-        agent:
-          resources:
-            # One agent per node; busier logs than single-node.
-            requests: {cpu: 50m, memory: 64Mi}
-            limits: {memory: 256Mi}
-        lapi:
-          resources:
-            # Headroom for more agents and decisions.
-            requests: {cpu: 50m, memory: 96Mi}
-            limits: {memory: 384Mi}
+        resources:
+          # Chart asks 500Mi; LAPI on SQLite idles far below.
+          requests: {cpu: 20m, memory: 64Mi}
+          limits: {memory: 256Mi}
 
   - name: bouncer-middleware
     type: inline

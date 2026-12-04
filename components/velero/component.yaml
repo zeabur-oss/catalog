@@ -13,10 +13,6 @@ metadata:
   license: Apache-2.0
   homepage: https://velero.io
 provides: {capability: volume-backup}
-defaults:
-  single-node: optional
-  multi-node: optional
-
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.16.0-0"
 inputs:
@@ -134,17 +130,10 @@ releases:
         defaultVolumesToFsBackup: false
       # CSI snapshots need per-driver setup; use file-system backups instead.
       snapshotsEnabled: false
-    profiles:
-      single-node:
-        resources:
-          # Idle between backups; chart sets none.
-          requests: {cpu: 20m, memory: 64Mi}
-          limits: {memory: 512Mi}
-      multi-node:
-        resources:
-          # Bigger clusters, bigger backup item lists.
-          requests: {cpu: 50m, memory: 128Mi}
-          limits: {memory: 1Gi}
+      resources:
+        # Idle between backups; chart sets none.
+        requests: {cpu: 20m, memory: 64Mi}
+        limits: {memory: 512Mi}
 
 detection:
   crds: [backups.velero.io, schedules.velero.io]

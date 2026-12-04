@@ -1,46 +1,40 @@
 ---
 title: Component list
-description: View each component's upstream project, default status for single-node and multi-node clusters, and usage restrictions.
+description: View each component's capability, upstream project and usage restrictions.
 ---
 
-Components are software that cluster administrators install once per cluster. Zeabur Catalog specifies the upstream chart, version, settings, and reasons for each choice by capability (purpose category). The table below lists each component's default status for single-node and multi-node clusters.
-
-Each profile (a set of settings for `single-node` or `multi-node`) uses the following statuses:
-
-- Enabled by default (`recommended`): On by default.
-- Optional (`optional`): Available as an option, but off by default.
-- Unsupported (`unsupported`): Not available as an option.
+Components are software that cluster administrators install once per cluster. Zeabur Catalog specifies the upstream chart, version, settings, and reasons for each choice by capability (purpose category). The table below lists each component. No component is installed unless a person or the installer picks it, and each one can run on any number of nodes.
 
 The `detection` rules in each component file identify existing installations for the system to reuse.
 
-| Capability | Upstream | Single-node | Multi-node | Notes |
-| --- | --- | --- | --- | --- |
-| builds | Zeabur Builder and zot | Optional | Optional | Installs the zot registry with it |
-| certificates | cert-manager | Enabled by default | Enabled by default | |
-| config-reload | Stakater Reloader | Optional | Optional | |
-| databases | CloudNativePG | Optional | Optional | |
-| databases | Dragonfly Operator | Optional | Optional | The server uses the `BUSL-1.1` license; you must explicitly enable this component |
-| databases | MariaDB Operator | Optional | Optional | |
-| databases | MOCO | Optional | Optional | |
-| databases | Percona Operator for MongoDB | Optional | Optional | The server uses the `SSPL-1.0` license; you must explicitly enable this component |
-| event-autoscaling | KEDA HTTP Add-on | Optional | Optional | `beta` |
-| event-autoscaling | KEDA | Optional | Enabled by default | |
-| external-secrets | External Secrets Operator | Optional | Optional | |
-| image-updates | Keel | Optional | Optional | |
-| ingress | Traefik Proxy | Enabled by default | Enabled by default | |
-| intrusion-prevention | CrowdSec | Optional | Optional | |
-| local-storage | Local Path Provisioner | Optional | Optional | Data stays on one node, with no replication |
-| logs | VictoriaLogs | Enabled by default | Enabled by default | |
-| metrics | Kubernetes Metrics Server | Enabled by default | Enabled by default | |
-| metrics | VictoriaMetrics (k8s stack) | Enabled by default | Enabled by default | |
-| node-updates | System Upgrade Controller | Optional | Optional | `k3s` and `rke2` only. Not for the Kubernetes version of a cluster that Zeatend installed, which `zeatend apply` sets |
-| object-storage | SeaweedFS Operator | Optional | Optional | `beta` |
-| observability-operator | VictoriaMetrics operator | Optional | Enabled by default | |
-| remote-access | Tailscale Kubernetes operator | Optional | Optional | |
-| replicated-storage | Longhorn | Optional | Enabled by default | |
-| resource-recommendations | Vertical Pod Autoscaler (recommender only) | Optional | Optional | |
-| runtime-security | Falco | Optional | Optional | |
-| uptime-probes | Prometheus Blackbox Exporter | Optional | Enabled by default | |
-| volume-backup | K8up | Optional | Optional | |
-| volume-backup | Velero | Optional | Optional | Admins only |
-| vulnerability-scanning | Trivy Operator | Optional | Optional | |
+| Capability | Upstream | Notes |
+| --- | --- | --- |
+| builds | Zeabur Builder and zot | Installs the zot registry with it |
+| certificates | cert-manager | |
+| config-reload | Stakater Reloader | |
+| databases | CloudNativePG | |
+| databases | Dragonfly Operator | The server uses the `BUSL-1.1` license |
+| databases | MariaDB Operator | |
+| databases | MOCO | |
+| databases | Percona Operator for MongoDB | The server uses the `SSPL-1.0` license |
+| event-autoscaling | KEDA HTTP Add-on | `beta` |
+| event-autoscaling | KEDA | |
+| external-secrets | External Secrets Operator | |
+| image-updates | Keel | |
+| ingress | Traefik Proxy | |
+| intrusion-prevention | CrowdSec | |
+| local-storage | Local Path Provisioner | Data stays on one node, with no replication |
+| logs | VictoriaLogs | |
+| metrics | Kubernetes Metrics Server | |
+| metrics | VictoriaMetrics (k8s stack) | |
+| node-updates | System Upgrade Controller | `k3s` and `rke2` only. Not for the Kubernetes version of a cluster that Zeatend installed, which `zeatend apply` sets |
+| object-storage | SeaweedFS Operator | `beta` |
+| observability-operator | VictoriaMetrics operator | |
+| remote-access | Tailscale Kubernetes operator | |
+| replicated-storage | Longhorn | |
+| resource-recommendations | Vertical Pod Autoscaler (recommender only) | |
+| runtime-security | Falco | |
+| uptime-probes | Prometheus Blackbox Exporter | |
+| volume-backup | K8up | |
+| volume-backup | Velero | Admins only |
+| vulnerability-scanning | Trivy Operator | |

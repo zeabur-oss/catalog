@@ -4,7 +4,6 @@
 use std::collections::BTreeSet;
 
 use regex::Regex;
-use zeabur_catalog_format::common::Profile;
 use zeabur_catalog_format::problem::{FieldPath, Problems, TemplateProblem};
 use zeabur_catalog_format::{Catalog, TemplateDir, order};
 
@@ -39,15 +38,13 @@ pub(crate) fn problems(
     {
         found.push(FieldPath::root().key("metadata").key("version"), problem);
     }
-    for profile in Profile::ALL {
-        let order = template.requires.iter().try_for_each(|reference| {
-            let provider = order::provider(&catalog.components, reference, profile, id)?;
-            order::install_order(&catalog.components, provider, profile).map(drop)
-        });
-        if let Err(error) = order {
-            let at = FieldPath::root().key("requires");
-            found.push(at, TemplateProblem::Requires { profile, error });
-        }
+    let order = template.requires.iter().try_for_each(|reference| {
+        let provider = order::provider(&catalog.components, reference, id)?;
+        order::install_order(&catalog.components, provider).map(drop)
+    });
+    if let Err(error) = order {
+        let at = FieldPath::root().key("requires");
+        found.push(at, TemplateProblem::Requires { error });
     }
 }
 

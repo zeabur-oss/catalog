@@ -1,8 +1,7 @@
-description: A default not tested on the distribution is installed with a warning.
+description: A component the installer adds and that is not tested on the distribution is installed with a warning.
 components:
   - id: traefik
     provides: {capability: ingress}
-    defaults: {single-node: recommended, multi-node: recommended}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
@@ -10,15 +9,14 @@ components:
       - {distribution: kubesolo, platforms: [linux/amd64]}
   - id: victoria-logs
     provides: {capability: logs}
-    defaults: {single-node: recommended, multi-node: recommended}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
       - {distribution: kubesolo, platforms: [linux/amd64]}
 config:
-  profile: multi-node
   distribution: rke2
   platform: linux/amd64
+  add: [traefik, victoria-logs]
 want:
   components:
     - {id: traefik, why: default}

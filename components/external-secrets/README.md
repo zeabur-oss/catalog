@@ -2,7 +2,7 @@
 
 External Secrets Operator copies secrets from an external store, such as OpenBao, Vault, 1Password or AWS Secrets Manager, into Kubernetes Secrets. It keeps them in sync at the interval you set. Services read the result like any other Secret.
 
-The component is optional. It does nothing until you add a SecretStore. The webhook certificate comes from cert-manager, so the chart's own certificate controller is off.
+It does nothing until you add a SecretStore. The webhook certificate comes from cert-manager, so the chart's own certificate controller is off.
 
 The operator reads, creates, updates and deletes Secrets in every namespace. It also creates ServiceAccount tokens in every namespace, so a SecretStore can sign in as a ServiceAccount.
 

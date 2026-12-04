@@ -143,9 +143,9 @@ func releaseManifest(rel Release) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// Template renders a release for a profile with CI test inputs and extra
-// values documents layered on top.
-func Template(c *Component, rel Release, profile, kubeVersion string, extra ...map[string]any) ([]byte, error) {
+// Template renders a release with CI test inputs and extra values documents
+// layered on top.
+func Template(c *Component, rel Release, kubeVersion string, extra ...map[string]any) ([]byte, error) {
 	if rel.Type != "helm" {
 		return releaseManifest(rel)
 	}
@@ -153,7 +153,7 @@ func Template(c *Component, rel Release, profile, kubeVersion string, extra ...m
 	if err != nil {
 		return nil, err
 	}
-	vals, err := c.values(rel, profile, c.testInputs())
+	vals, err := c.values(rel, c.testInputs())
 	if err != nil {
 		return nil, err
 	}

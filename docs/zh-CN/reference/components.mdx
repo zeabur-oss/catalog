@@ -1,46 +1,40 @@
 ---
 title: 组件列表
-description: 查看各组件的上游、单节点与多节点默认状态，以及使用限制。
+description: 查看各组件的 capability、上游，以及使用限制。
 ---
 
-组件是集群管理员在每个集群安装一次的软件。Zeabur Catalog 按 capability（用途类别）列出采用的上游 chart、版本、配置和选择原因。你可以通过下表查看各组件在单节点与多节点的默认状态。
-
-各 profile（`single-node` 或 `multi-node` 的配置组合）使用以下状态：
-
-- 默认启用（`recommended`）：默认开启。
-- 可选（`optional`）：提供选项，但默认关闭。
-- 不支持（`unsupported`）：不提供选项。
+组件是集群管理员在每个集群安装一次的软件。Zeabur Catalog 按 capability（用途类别）列出采用的上游 chart、版本、配置和选择原因。下表列出所有组件。组件要有用户或安装工具选了才会安装，而且不论集群有几个节点都能使用。
 
 各组件文件的 `detection` 规则会找出现有安装，供系统复用。
 
-| Capability | 上游 | 单节点 | 多节点 | 备注 |
-| --- | --- | --- | --- | --- |
-| builds | Zeabur Builder 和 zot | 可选 | 可选 | 会一起安装 zot registry |
-| certificates | cert-manager | 默认启用 | 默认启用 | |
-| config-reload | Stakater Reloader | 可选 | 可选 | |
-| databases | CloudNativePG | 可选 | 可选 | |
-| databases | Dragonfly Operator | 可选 | 可选 | 服务器许可证为 `BUSL-1.1`，需自行选择启用 |
-| databases | MariaDB Operator | 可选 | 可选 | |
-| databases | MOCO | 可选 | 可选 | |
-| databases | Percona Operator for MongoDB | 可选 | 可选 | 服务器许可证为 `SSPL-1.0`，需自行选择启用 |
-| event-autoscaling | KEDA HTTP Add-on | 可选 | 可选 | `beta` |
-| event-autoscaling | KEDA | 可选 | 默认启用 | |
-| external-secrets | External Secrets Operator | 可选 | 可选 | |
-| image-updates | Keel | 可选 | 可选 | |
-| ingress | Traefik Proxy | 默认启用 | 默认启用 | |
-| intrusion-prevention | CrowdSec | 可选 | 可选 | |
-| local-storage | Local Path Provisioner | 可选 | 可选 | 数据只在单个节点上，没有复制 |
-| logs | VictoriaLogs | 默认启用 | 默认启用 | |
-| metrics | Kubernetes Metrics Server | 默认启用 | 默认启用 | |
-| metrics | VictoriaMetrics (k8s stack) | 默认启用 | 默认启用 | |
-| node-updates | System Upgrade Controller | 可选 | 可选 | 仅限 `k3s`、`rke2`。Zeatend 安装的集群由 `zeatend apply` 决定 Kubernetes 版本，不要用它升级 |
-| object-storage | SeaweedFS Operator | 可选 | 可选 | `beta` |
-| observability-operator | VictoriaMetrics operator | 可选 | 默认启用 | |
-| remote-access | Tailscale Kubernetes operator | 可选 | 可选 | |
-| replicated-storage | Longhorn | 可选 | 默认启用 | |
-| resource-recommendations | Vertical Pod Autoscaler (recommender only) | 可选 | 可选 | |
-| runtime-security | Falco | 可选 | 可选 | |
-| uptime-probes | Prometheus Blackbox Exporter | 可选 | 默认启用 | |
-| volume-backup | K8up | 可选 | 可选 | |
-| volume-backup | Velero | 可选 | 可选 | 仅限管理员 |
-| vulnerability-scanning | Trivy Operator | 可选 | 可选 | |
+| Capability | 上游 | 备注 |
+| --- | --- | --- |
+| builds | Zeabur Builder 和 zot | 会一起安装 zot registry |
+| certificates | cert-manager | |
+| config-reload | Stakater Reloader | |
+| databases | CloudNativePG | |
+| databases | Dragonfly Operator | 服务器许可证为 `BUSL-1.1` |
+| databases | MariaDB Operator | |
+| databases | MOCO | |
+| databases | Percona Operator for MongoDB | 服务器许可证为 `SSPL-1.0` |
+| event-autoscaling | KEDA HTTP Add-on | `beta` |
+| event-autoscaling | KEDA | |
+| external-secrets | External Secrets Operator | |
+| image-updates | Keel | |
+| ingress | Traefik Proxy | |
+| intrusion-prevention | CrowdSec | |
+| local-storage | Local Path Provisioner | 数据只在单个节点上，没有复制 |
+| logs | VictoriaLogs | |
+| metrics | Kubernetes Metrics Server | |
+| metrics | VictoriaMetrics (k8s stack) | |
+| node-updates | System Upgrade Controller | 仅限 `k3s`、`rke2`。Zeatend 安装的集群由 `zeatend apply` 决定 Kubernetes 版本，不要用它升级 |
+| object-storage | SeaweedFS Operator | `beta` |
+| observability-operator | VictoriaMetrics operator | |
+| remote-access | Tailscale Kubernetes operator | |
+| replicated-storage | Longhorn | |
+| resource-recommendations | Vertical Pod Autoscaler (recommender only) | |
+| runtime-security | Falco | |
+| uptime-probes | Prometheus Blackbox Exporter | |
+| volume-backup | K8up | |
+| volume-backup | Velero | 仅限管理员 |
+| vulnerability-scanning | Trivy Operator | |

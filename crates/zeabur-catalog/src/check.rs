@@ -19,7 +19,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::check::StrictProblem;
-use zeabur_catalog_format::common::{Generate, Mode, Profile};
+use zeabur_catalog_format::common::Generate;
 use zeabur_catalog_format::component::{InputValue, Release, Resources};
 use zeabur_catalog_format::problem::{
     ComponentProblem, FieldPath, Problem, Problems, QuantityProblem, SchemaProblem, TemplateProblem,
@@ -161,18 +161,12 @@ pub(crate) fn component_problems(catalog: &Catalog) -> Vec<Problem> {
         problems.extend(found.into_vec());
     }
     let mut together = Problems::new(Path::new("components"));
-    for profile in Profile::ALL {
-        let order_problem = catalog
-            .components
-            .iter()
-            .filter(|(_, c)| c.mode(profile) != Mode::Unsupported)
-            .find_map(|(id, _)| order::install_order(&catalog.components, id, profile).err());
-        if let Some(error) = order_problem {
-            together.push(
-                FieldPath::root(),
-                ComponentProblem::InstallOrder { profile, error },
-            );
-        }
+    let order_problem = catalog
+        .components
+        .keys()
+        .find_map(|id| order::install_order(&catalog.components, id).err());
+    if let Some(error) = order_problem {
+        together.push(FieldPath::root(), ComponentProblem::InstallOrder { error });
     }
     problems.extend(together.into_vec());
     problems
@@ -551,7 +545,7 @@ mod tests {
     }
 
     #[test]
-    fn a_requirement_must_name_a_component_on_every_profile() {
+    fn a_requirement_must_name_a_component() {
         let got = problems("traefik", |c| {
             c.requires = vec![zeabur_catalog_format::common::Reference::Component(
                 "no-such-component".to_owned(),
@@ -561,7 +555,6 @@ mod tests {
             PathBuf::from("components"),
             FieldPath::root(),
             ComponentProblem::InstallOrder {
-                profile: Profile::SingleNode,
                 error: order::OrderError::UnknownComponent {
                     by: "traefik".to_owned(),
                     id: "no-such-component".to_owned(),

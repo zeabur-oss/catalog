@@ -2,7 +2,7 @@
 
 Prometheus Blackbox Exporter 从集群内部检查网站或端口有没有响应。带两个模块。`http_2xx` 会跟随重定向，要求最后得到 2xx 响应，先试 IPv6，再试 IPv4。`tcp_connect` 建立 TCP 连接。两者都在 5 秒后放弃。
 
-想对自己的目标做可用性检查和告警时，就安装它。需要 VictoriaMetrics 来保存结果。多节点时运行两个副本，所以只有一个副本探测失败时，不一定是目标宕机。没有 Kubernetes API 权限，只对外发出探测。
+想对自己的目标做可用性检查和告警时，就安装它。需要 VictoriaMetrics 来保存结果。它运行一个副本。节点较多的集群请调高 `replicas`。没有 Kubernetes API 权限，只对外发出探测。
 
 ## 使用方法
 

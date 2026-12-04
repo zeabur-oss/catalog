@@ -11,7 +11,7 @@ import (
 // E2EConfig is config/e2e.yaml: what e2e runs need that the catalog does not
 // declare.
 type E2EConfig struct {
-	// Overrides are values merged after the profile values, per component and release.
+	// Overrides are values merged after the release values, per component and release.
 	Overrides map[string]map[string]string `yaml:"overrides"`
 	// Replacements are test-only text replacements in manifests, per component and release.
 	Replacements map[string]map[string]map[string]string `yaml:"replacements"`

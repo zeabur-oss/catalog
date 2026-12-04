@@ -1,5 +1,5 @@
-//! `zeabur-catalog render`: the objects of every release of every component, on each profile it
-//! supports and each Kubernetes version of `config/kubernetes.yaml`, checked with kubeconform,
+//! `zeabur-catalog render`: the objects of every release of every component, on each Kubernetes
+//! version of `config/kubernetes.yaml`, checked with kubeconform,
 //! and of every template, checked with the template lint.
 //!
 //! Helm renders the charts. This module only composes the values that the catalog owns, and
@@ -22,7 +22,7 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use zeabur_catalog_engine::pod_security;
 use zeabur_catalog_format::Catalog;
-use zeabur_catalog_format::common::{Mode, PodSecurity, Profile};
+use zeabur_catalog_format::common::PodSecurity;
 use zeabur_catalog_format::component::{
     Component, HelmRelease, ManifestRelease, Release, default_accounts,
 };
@@ -32,7 +32,7 @@ use zeabur_catalog_format::problem::{
 };
 use zeabur_catalog_format::values::release_values;
 
-/// `config/kubernetes.yaml`: the versions every profile is rendered against.
+/// `config/kubernetes.yaml`: the versions every component is rendered against.
 #[derive(Deserialize)]
 struct Kubernetes {
     versions: Vec<String>,
@@ -167,13 +167,12 @@ impl Cache {
         Ok(out)
     }
 
-    /// The objects of `release` of `component` on `profile` at `kube_version`, with the test
+    /// The objects of `release` of `component` at `kube_version`, with the test
     /// value of each input and what other components contribute.
     pub(crate) fn render(
         &self,
         component: &Component,
         release: &Release,
-        profile: Profile,
         kube_version: &str,
         contributions: &Contributions,
         id: &str,
@@ -184,7 +183,6 @@ impl Cache {
                 let values = release_values(
                     component,
                     helm,
-                    profile,
                     contributions.to(id, &helm.name),
                     &test_inputs(component),
                 )
@@ -289,7 +287,7 @@ fn run_with_input(cmd: &mut Command, input: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 /// Renders the components and templates `ids` (all of them when empty), and checks them. A
-/// component renders into `out/<version>/<profile>/<id>/<release>.yaml` and is checked with
+/// component renders into `out/<version>/components/<id>/<release>.yaml` and is checked with
 /// kubeconform. A template renders with its e2e values into `out/<version>/templates/<id>.yaml`,
 /// with the components its e2e run installs, and is checked with the template lint and then
 /// kubeconform. It returns the problems.
@@ -320,65 +318,52 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         for release in accounts.iter().chain(&component.releases) {
             let name = release.name().unwrap_or_default();
             for version in &versions {
-                for profile in Profile::ALL {
-                    if *component.defaults.get(profile) == Mode::Unsupported {
+                let on = Rendering {
+                    release: name.to_owned(),
+                    version: version.clone(),
+                };
+                let objects = match cache.render(component, release, version, &contributions, id) {
+                    Ok(objects) => objects,
+                    Err(message) => {
+                        found.push(FieldPath::root(), RenderProblem::Failed { on, message });
                         continue;
                     }
-                    let on = Rendering {
-                        release: name.to_owned(),
-                        profile,
-                        version: version.clone(),
-                    };
-                    let objects = match cache.render(
-                        component,
-                        release,
-                        profile,
-                        version,
-                        &contributions,
-                        id,
-                    ) {
-                        Ok(objects) => objects,
-                        Err(message) => {
-                            found.push(FieldPath::root(), RenderProblem::Failed { on, message });
-                            continue;
-                        }
-                    };
-                    let file = out
-                        .join(version)
-                        .join(profile.as_str())
-                        .join(id)
-                        .join(format!("{name}.yaml"));
-                    if let Some(dir) = file.parent() {
-                        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                };
+                let file = out
+                    .join(version)
+                    .join("components")
+                    .join(id)
+                    .join(format!("{name}.yaml"));
+                if let Some(dir) = file.parent() {
+                    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                }
+                fs::write(&file, &objects).map_err(|e| format!("{}: {e}", file.display()))?;
+                if let Err(message) = crd_schemas(&objects, &schemas) {
+                    let on = on.clone();
+                    found.push(FieldPath::root(), RenderProblem::CrdSchemas { on, message });
+                }
+                let docs = match documents(&objects) {
+                    Ok(docs) => docs,
+                    Err(message) => {
+                        found.push(FieldPath::root(), RenderProblem::NotYaml { on, message });
+                        continue;
                     }
-                    fs::write(&file, &objects).map_err(|e| format!("{}: {e}", file.display()))?;
-                    if let Err(message) = crd_schemas(&objects, &schemas) {
-                        let on = on.clone();
-                        found.push(FieldPath::root(), RenderProblem::CrdSchemas { on, message });
-                    }
-                    let docs = match documents(&objects) {
-                        Ok(docs) => docs,
-                        Err(message) => {
-                            found.push(FieldPath::root(), RenderProblem::NotYaml { on, message });
-                            continue;
-                        }
-                    };
-                    webhook |= docs.iter().any(is_webhook);
-                    let first = versions.first() == Some(version);
-                    let images = unpinned_allowed(release).filter(|_| first);
-                    for refused in refusals(&on, component.security.pod_security, images, &docs) {
-                        found.push(FieldPath::root(), refused);
-                    }
-                    // The same values must give the same objects on every install, so a chart
-                    // must not generate secrets or certificates.
-                    if first
-                        && matches!(release, Release::Helm(_))
-                        && cache
-                            .render(component, release, profile, version, &contributions, id)
-                            .is_ok_and(|again| again != objects)
-                    {
-                        found.push(FieldPath::root(), RenderProblem::NotReproducible { on });
-                    }
+                };
+                webhook |= docs.iter().any(is_webhook);
+                let first = versions.first() == Some(version);
+                let images = unpinned_allowed(release).filter(|_| first);
+                for refused in refusals(&on, component.security.pod_security, images, &docs) {
+                    found.push(FieldPath::root(), refused);
+                }
+                // The same values must give the same objects on every install, so a chart
+                // must not generate secrets or certificates.
+                if first
+                    && matches!(release, Release::Helm(_))
+                    && cache
+                        .render(component, release, version, &contributions, id)
+                        .is_ok_and(|again| again != objects)
+                {
+                    found.push(FieldPath::root(), RenderProblem::NotReproducible { on });
                 }
             }
         }
@@ -431,12 +416,8 @@ fn selection(
 fn kubeconform(versions: &[String], out: &Path, schemas: &Path) -> Vec<Problem> {
     let mut problems = Vec::new();
     for version in versions {
-        let profiles: Vec<PathBuf> = Profile::ALL
-            .iter()
-            .map(|p| out.join(version).join(p.as_str()))
-            .filter(|dir| dir.exists())
-            .collect();
-        if profiles.is_empty() {
+        let dir = out.join(version).join("components");
+        if !dir.exists() {
             continue;
         }
         let mut cmd = Command::new("kubeconform");
@@ -447,7 +428,7 @@ fn kubeconform(versions: &[String], out: &Path, schemas: &Path) -> Vec<Problem> 
                 "{}/{{{{.Group}}}}/{{{{.ResourceKind}}}}_{{{{.ResourceAPIVersion}}}}.json",
                 schemas.display()
             ))
-            .args(&profiles);
+            .arg(&dir);
         let message = match cmd.status() {
             Ok(status) if status.success() => continue,
             Ok(status) => status.to_string(),
@@ -893,7 +874,6 @@ spec:
         let allowed = ["ghcr.io/a/sidecar".to_owned()];
         let on = Rendering {
             release: "op".to_owned(),
-            profile: Profile::SingleNode,
             version: "1.33.0".to_owned(),
         };
         let object = |kind: &str, name: &str| ObjectName {
@@ -948,7 +928,6 @@ spec:
         let docs = documents(text.as_bytes()).unwrap();
         let on = Rendering {
             release: "catalog".to_owned(),
-            profile: Profile::SingleNode,
             version: "1.33.0".to_owned(),
         };
         let want = RenderProblem::UnpinnedImage {
@@ -981,7 +960,6 @@ spec:
         assert_eq!(docs[0]["kind"], "Deployment");
         let on = Rendering {
             release: "op".to_owned(),
-            profile: Profile::SingleNode,
             version: "1.33.0".to_owned(),
         };
         let want = RenderProblem::UnpinnedImage {

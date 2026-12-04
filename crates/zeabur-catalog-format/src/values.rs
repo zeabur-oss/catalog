@@ -1,5 +1,5 @@
-//! Helm values of a release: the release's own, its profile's, what other components contribute,
-//! and the inputs at their paths.
+//! Helm values of a release: the release's own, what other components contribute, and the
+//! inputs at their paths.
 #![expect(
     clippy::disallowed_types,
     reason = "Helm values are YAML of any shape, which the chart reads"
@@ -7,7 +7,6 @@
 
 use serde_json::{Map, Value};
 
-use crate::common::Profile;
 use crate::component::{Component, HelmRelease};
 
 /// A values document: a YAML mapping.
@@ -135,19 +134,9 @@ const fn kind(value: &Value) -> &'static str {
     }
 }
 
-/// The release's own values with its profile's merged over them.
-#[must_use]
-pub fn profile_values(release: &HelmRelease, profile: Profile) -> Values {
-    let mut values = release.values.clone();
-    if let Some(over) = release.profiles.get(profile) {
-        merge(&mut values, over.clone());
-    }
-    values
-}
-
 /// The values a chart release installs with.
 ///
-/// They are its profile values, then `contributed` (what the components installed before it add,
+/// They are its own values, then `contributed` (what the components installed before it add,
 /// [`Contributions::to`](crate::contributions::Contributions::to)), then each input of
 /// `component` with a value in `inputs` and a `path` into this release.
 ///
@@ -157,11 +146,10 @@ pub fn profile_values(release: &HelmRelease, profile: Profile) -> Values {
 pub fn release_values(
     component: &Component,
     release: &HelmRelease,
-    profile: Profile,
     contributed: Values,
     inputs: &Map<String, Value>,
 ) -> Result<Values, ValuesError> {
-    let mut values = profile_values(release, profile);
+    let mut values = release.values.clone();
     merge(&mut values, contributed);
     for input in &component.inputs {
         let (Some(path), Some(value)) = (input.path.as_deref(), inputs.get(&input.name)) else {

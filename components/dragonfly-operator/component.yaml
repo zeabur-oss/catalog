@@ -16,9 +16,6 @@ metadata:
   license: Apache-2.0 AND BUSL-1.1
   homepage: https://www.dragonflydb.io/docs/managing-dragonfly/operator/installation
 provides: {capability: databases}
-defaults:
-  single-node: optional
-  multi-node: optional
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 persistsData: true
@@ -36,11 +33,19 @@ releases:
         image:
           repository: docker.dragonflydb.io/dragonflydb/operator
           tag: v1.7.1@sha256:bc0067369a456810d00715d7292da32b82f6df491fd51d6c57f2b2b3193ab490
+        resources:
+          # The chart sets none; grows with Dragonfly objects.
+          requests: {cpu: 10m, memory: 64Mi}
+          limits: {memory: 256Mi}
       rbacProxy:
         # Pinned by digest; a tag alone can move.
         image:
           repository: quay.io/brancz/kube-rbac-proxy
           tag: v0.20.2@sha256:ad0fa9f0adc928b557663297bd22c610533960d77acdec289ce8a636f0ea2114
+        resources:
+          # Guards the metrics port; the chart asks for 64Mi.
+          requests: {cpu: 5m, memory: 32Mi}
+          limits: {memory: 128Mi}
       crds:
         # The chart's default, stated: CRDs outlive the release, and with them
         # every Dragonfly object.
@@ -49,35 +54,6 @@ releases:
       podSecurityContext:
         runAsNonRoot: true
         seccompProfile: {type: RuntimeDefault}
-    profiles:
-      single-node:
-        manager:
-          resources:
-            # The chart sets none; grows with Dragonfly objects.
-            requests: {cpu: 10m, memory: 64Mi}
-            limits: {memory: 256Mi}
-        rbacProxy:
-          resources:
-            # Guards the metrics port; the chart asks for 64Mi.
-            requests: {cpu: 5m, memory: 32Mi}
-            limits: {memory: 128Mi}
-      multi-node:
-        # Leader election keeps one active; survives a drain.
-        replicaCount: 2
-        podDisruptionBudget:
-          # Keeps one replica through voluntary evictions.
-          enabled: true
-        manager:
-          resources:
-            # Single-node's request; the leader uses about 34Mi on a two-node
-            # cluster with apps. The limit leaves room for more Dragonfly objects.
-            requests: {cpu: 10m, memory: 64Mi}
-            limits: {memory: 512Mi}
-        rbacProxy:
-          resources:
-            # Guards the metrics port; the chart asks for 64Mi.
-            requests: {cpu: 5m, memory: 32Mi}
-            limits: {memory: 128Mi}
 
 detection:
   crds: [dragonflies.dragonflydb.io]

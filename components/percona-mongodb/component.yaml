@@ -16,9 +16,6 @@ metadata:
   license: Apache-2.0 AND SSPL-1.0
   homepage: https://docs.percona.com/percona-operator-for-mongodb/
 provides: {capability: databases}
-defaults:
-  single-node: optional
-  multi-node: optional
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 persistsData: true
@@ -51,20 +48,10 @@ releases:
       securityContext:
         allowPrivilegeEscalation: false
         capabilities: {drop: [ALL]}
-    profiles:
-      single-node:
-        resources:
-          # Idles near 25Mi; grows with clusters. Chart sets none.
-          requests: {cpu: 10m, memory: 64Mi}
-          limits: {memory: 256Mi}
-      multi-node:
-        # Leader election keeps one active; survives a drain.
-        replicaCount: 2
-        resources:
-          # Single-node's request; the leader uses about 52Mi on a two-node
-          # cluster with apps. The limit leaves room for more clusters.
-          requests: {cpu: 10m, memory: 64Mi}
-          limits: {memory: 512Mi}
+      resources:
+        # Idles near 25Mi; grows with clusters. Chart sets none.
+        requests: {cpu: 10m, memory: 64Mi}
+        limits: {memory: 256Mi}
 
 detection:
   crds: [perconaservermongodbs.psmdb.percona.com]

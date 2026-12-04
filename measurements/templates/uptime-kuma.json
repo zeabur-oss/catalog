@@ -3,7 +3,7 @@
   "environments": [
     {
       "distribution": "kind",
-      "profile": "single-node",
+      "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "amd64"

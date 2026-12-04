@@ -71,7 +71,7 @@ templates/<id>/e2e.yaml                       test-only inputs of that template 
 schema/v2/                                JSON Schemas for both, generated from crates/
 config/licenses.yaml                      OSI-approved SPDX identifiers; opt-in-only exceptions
 config/kubernetes.yaml                    Kubernetes versions; kind node version for e2e
-config/budget.yaml                        single-node memory budget (MiB)
+config/budget.yaml                        memory budget of one node for the listed components (MiB)
 config/e2e.yaml                           test-only values
 conformance/                              test cases for installers and template clients
 measurements/                             idle memory and CPU, written by CI

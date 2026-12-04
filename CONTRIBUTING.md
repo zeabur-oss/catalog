@@ -21,8 +21,8 @@ existing branch: `git rebase --signoff main`, then force-push.
 
 - One component or template per pull request when you can; CI tests each in
   isolation.
-- Explain why a component is recommended in a comment at the top of its file, and
-  why each value is set in a comment next to it. Its `metadata.summary` says
+- Explain why the catalog offers a component in a comment at the top of its file,
+  and why each value is set in a comment next to it. Its `metadata.summary` says
   what it gives the cluster in one plain sentence, in English, zh-TW and zh-CN.
 - A template meets the [template standards](docs/reference/template-standards.mdx).
 - Never copy secrets, account IDs, domains, IP addresses or cloud-specific
@@ -44,7 +44,7 @@ existing branch: `git rebase --signoff main`, then force-push.
 - **After a push to `main` that changes a component or template, and every Saturday (`full`):**
   what is stale, on one and three nodes, amd64 and arm64, with idle memory and CPU,
   uninstall and leftover checks. A component or template is stale when it has no
-  passing run of its current inputs on a profile and architecture: its file, the
+  passing run of its current inputs on a node count and architecture: its file, the
   files of what it installs first, and the Kubernetes or distribution release in
   `config/kubernetes.yaml`. What installs it runs too.
   `go run ./tools/cmd/catalog list -tier full` prints that list. The release pull

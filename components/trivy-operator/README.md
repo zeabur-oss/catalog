@@ -2,7 +2,7 @@
 
 Trivy Operator scans the images of running workloads for known vulnerabilities. It also audits workload settings and looks for exposed secrets. It writes the results as reports in the workload's own namespace: `VulnerabilityReport`, `ConfigAuditReport` and `ExposedSecretReport`.
 
-Install it when you want a list of vulnerable images in the cluster. The scan Jobs use noticeable CPU and memory, so the component is optional. It lists only vulnerabilities that have a fix. On a single node it scans one image at a time, reports MEDIUM, HIGH and CRITICAL findings, and skips the RBAC review.
+Install it when you want a list of vulnerable images in the cluster. The scan Jobs use noticeable CPU and memory. It lists only vulnerabilities that have a fix. It scans one image at a time, reports MEDIUM, HIGH and CRITICAL findings, and skips the RBAC review. On a cluster with more nodes, raise `operator.scanJobsConcurrentLimit`.
 
 It reads workloads, Pods, Services, Ingresses and RBAC objects in every namespace, runs scan Jobs and writes the reports. It does not read every Secret. It leaves infrastructure and compliance scans and SBOM reports off.
 

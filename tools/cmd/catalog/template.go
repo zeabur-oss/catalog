@@ -6,8 +6,8 @@ import (
 	"github.com/zeabur-oss/catalog/tools/internal/templates"
 )
 
-// Template e2e runs on the smaller profile; templates fit on one node.
-const templateProfile = "single-node"
+// Template e2e runs on kind with one node; templates fit on one node.
+var templateTarget = target{kindDistribution, 1}
 
 // templateArch is the only architecture a template's full test runs on.
 const templateArch = "amd64"

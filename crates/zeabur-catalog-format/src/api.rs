@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::common::{Distribution, Profile, WorkloadKind};
+use crate::common::{Distribution, WorkloadKind};
 use crate::component::Component;
 use crate::template::Template;
 
@@ -20,9 +20,7 @@ use crate::template::Template;
 pub struct Index {
     /// The release.
     pub catalog: CatalogRelease,
-    /// The profiles every component describes.
-    pub profiles: Vec<Profile>,
-    /// The Kubernetes versions every profile is rendered against.
+    /// The Kubernetes versions every component is rendered against.
     pub kubernetes: Vec<String>,
     /// The release of each host distribution that e2e installs.
     pub distributions: Vec<PinnedDistribution>,
@@ -95,7 +93,7 @@ pub struct ComponentFile {
         schemars(schema_with = "crate::schema::component_ref")
     )]
     pub declaration: Component,
-    /// What it renders on each profile.
+    /// What it renders.
     pub render: Render,
     /// Every recorded run of its e2e test.
     pub measurements: Vec<Environment>,
@@ -186,22 +184,13 @@ pub struct TestedOn {
     pub platforms: Vec<String>,
 }
 
-/// What `helm template` renders for each profile with the test inputs and every contribution.
+/// What `helm template` renders with the test inputs and every contribution.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Render {
     /// The Kubernetes version of the render.
     pub kubernetes_version: String,
-    /// The objects of each profile. A profile where the component is unsupported is missing.
-    pub profiles: BTreeMap<Profile, RenderedProfile>,
-}
-
-/// The objects of a component on one profile.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct RenderedProfile {
     /// Its workloads.
     pub workloads: Vec<RenderedWorkload>,
     /// Its `PersistentVolumeClaims`.
@@ -319,8 +308,9 @@ pub struct MeasurementFile {
 pub struct Environment {
     /// Where it ran.
     pub distribution: MeasuredDistribution,
-    /// The profile whose values it installed.
-    pub profile: Profile,
+    /// The number of nodes of the cluster.
+    #[cfg_attr(feature = "schema", schemars(range(min = 1)))]
+    pub nodes: u32,
     /// The platform of the nodes.
     pub platform: Platform,
     /// Absent when the cluster never answered.

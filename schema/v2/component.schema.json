@@ -609,26 +609,6 @@
       ],
       "type": "object"
     },
-    "Mode": {
-      "description": "Whether a profile installs a component by default.",
-      "oneOf": [
-        {
-          "const": "recommended",
-          "description": "On by default.",
-          "type": "string"
-        },
-        {
-          "const": "optional",
-          "description": "Off by default.",
-          "type": "string"
-        },
-        {
-          "const": "unsupported",
-          "description": "Not installed on the profile.",
-          "type": "string"
-        }
-      ]
-    },
     "NameField": {
       "additionalProperties": false,
       "description": "A field that holds the parent's name, and the parent's kind.",
@@ -675,25 +655,6 @@
           "description": "The objects of one kind that the object selects; each is a parent."
         }
       },
-      "type": "object"
-    },
-    "PerProfile": {
-      "additionalProperties": false,
-      "description": "A value for each profile.",
-      "properties": {
-        "multi-node": {
-          "$ref": "#/$defs/Mode",
-          "description": "On `multi-node`."
-        },
-        "single-node": {
-          "$ref": "#/$defs/Mode",
-          "description": "On `single-node`."
-        }
-      },
-      "required": [
-        "single-node",
-        "multi-node"
-      ],
       "type": "object"
     },
     "Placement": {
@@ -749,23 +710,6 @@
           "type": "string"
         }
       ]
-    },
-    "ProfileValues": {
-      "additionalProperties": false,
-      "description": "Values for some profiles, as YAML.",
-      "properties": {
-        "multi-node": {
-          "additionalProperties": true,
-          "description": "On `multi-node`.",
-          "type": "object"
-        },
-        "single-node": {
-          "additionalProperties": true,
-          "description": "On `single-node`.",
-          "type": "object"
-        }
-      },
-      "type": "object"
     },
     "Provides": {
       "additionalProperties": false,
@@ -920,11 +864,6 @@
               "description": "The namespace it installs into.",
               "type": "string"
             },
-            "profiles": {
-              "$ref": "#/$defs/ProfileValues",
-              "default": {},
-              "description": "Values merged over `values` on each profile."
-            },
             "releaseName": {
               "default": null,
               "description": "The Helm release name, when it is not `name`.",
@@ -958,7 +897,7 @@
             },
             "values": {
               "additionalProperties": true,
-              "description": "Helm values for every profile.",
+              "description": "Helm values.",
               "type": "object"
             },
             "version": {
@@ -1433,10 +1372,6 @@
       },
       "type": "array"
     },
-    "defaults": {
-      "$ref": "#/$defs/PerProfile",
-      "description": "Whether each profile installs it by default."
-    },
     "detection": {
       "$ref": "#/$defs/Detection",
       "description": "How to recognise an existing installation."
@@ -1556,7 +1491,6 @@
     "apiVersion",
     "kind",
     "metadata",
-    "defaults",
     "distributions",
     "kubeVersion",
     "releases",

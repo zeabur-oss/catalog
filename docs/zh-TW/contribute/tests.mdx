@@ -11,7 +11,7 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 - `smoke` 與 `full` 會建立 kind 叢集，需要 Linux 與 Docker。加上 `-cluster current`，就會改用 `KUBECONFIG` 指定的叢集。
 - 在 k3s、RKE2 與 KubeSolo 上測試時，發行版會直接安裝在主機上，所以要用一台沒有 Docker、用完就能丟的 Linux 主機，並有 root 權限。每項測試前後都會移除發行版，並清掉 Pod 在主機上留下的掛載、網路介面、路由與防火牆規則。
 
-一般測試使用 `single-node` 或 `multi-node` profile，兩者各有一組設定。
+每個元件只有一組設定值。每項測試都安裝相同的設定值，叢集有 1 個或 3 個節點。
 
 ## `check`：檢查每個 pull request
 
@@ -31,7 +31,7 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 ### 驗證檔案與範本需求
 
-依照各檔案的 schema 驗證所有檔案，並確認兩種 profile 都能解析每個範本的 `requires`。
+依照各檔案的 schema 驗證所有檔案，並確認每個範本的 `requires` 都能解析。
 
 </Step>
 
@@ -39,24 +39,21 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 ### 檢查元件授權
 
-拒絕未經 OSI 核准的元件授權。例外必須同時符合下列條件：
-
-- 授權列在 [`config/licenses.yaml`](../../../config/licenses.yaml) 的 `optInOnly`。
-- 沒有任何 profile 將該元件列為預設啟用（recommended）。
+拒絕未經 OSI 核准的元件授權，除非授權列在 [`config/licenses.yaml`](../../../config/licenses.yaml) 的 `optInOnly`。
 
 </Step>
 
 <Step>
 
-### 檢查 profile 渲染結果
+### 檢查元件渲染結果
 
-每種 profile 各渲染兩次，兩次輸出必須完全一致。
+每個元件各渲染兩次，兩次輸出必須完全一致。
 
 接著，針對 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 列出的每個 Kubernetes 版本，用 kubeconform 驗證輸出。自訂資源則依照同次渲染的 CRD 驗證。
 
-接著 dry-run 升級和 profile 切換。對每個元件，先把一份渲染結果套用到 API server，再用 `--dry-run=server` 送出另一份：兩個 profile 的渲染結果互相取代，以及各 profile 下，PR 基底的渲染結果被這個版本取代。基底是和 `main` 的 merge-base，並用它自己的工具渲染。CRD、Namespace、webhook 設定和 Helm hook 不列入。只要 API server 拒絕更新，例如 `volumeClaimTemplates` 有變的 StatefulSet，檢查就會失敗，並指出是哪個元件的哪個物件。Kubernetes 無法原地修改這類欄位。
+接著 dry-run 升級。對每個元件，先把 PR 基底的渲染結果套用到 API server，再用 `--dry-run=server` 送出這個版本的渲染結果來取代它。基底是和 `main` 的 merge-base，並用它自己的工具渲染。CRD、Namespace、webhook 設定和 Helm hook 不列入。只要 API server 拒絕更新，例如 `volumeClaimTemplates` 有變的 StatefulSet，檢查就會失敗，並指出是哪個元件的哪個物件。Kubernetes 無法原地修改這類欄位。
 
-檢查失敗時，先找有沒有能原地更新的改法，例如維持欄位原本的值。如果沒有，就把 `.changeset/` 裡的變更檔標成 `major`，並把遷移步驟寫在裡面。API server 拒絕升級時，檢查會接受，並記為預期的破壞；profile 切換則不接受，所以兩個 profile 要用同一個值。
+檢查失敗時，先找有沒有能原地更新的改法，例如維持欄位原本的值。如果沒有，就把 `.changeset/` 裡的變更檔標成 `major`，並把遷移步驟寫在裡面。API server 拒絕升級時，檢查會接受，並記為預期的破壞。
 
 </Step>
 
@@ -74,7 +71,7 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 從 [`flake.nix`](../../../flake.nix) 啟動 etcd 與 kube-apiserver，使用與 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 裡 RKE2 版本相符的 Kubernetes 版本，並只載入渲染出的 CRD。
 
-接著，用 `kubectl apply --dry-run=server` 將兩種 profile 的所有元件與所有範本渲染結果送到 API server。API server 會檢查欄位、預設值、CEL 規則與 Pod Security，不會執行工作負載。
+接著，用 `kubectl apply --dry-run=server` 將所有元件與所有範本的渲染結果送到 API server。API server 會檢查欄位、預設值、CEL 規則與 Pod Security，不會執行工作負載。
 
 每個範本的 Namespace 都會依照自己的 enforce 等級產生警告。只要出現警告，該範本的測試就會失敗。
 
@@ -92,7 +89,7 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 ## `smoke`：安裝變更影響的項目
 
-`ci.yml` 在 merge queue 中會在單節點 amd64 kind 叢集安裝下列項目，再執行煙霧測試（smoke check）：
+`ci.yml` 在 merge queue 中會在 1 個節點的 amd64 kind 叢集安裝下列項目，再執行煙霧測試（smoke check）：
 
 - 有變更的元件與範本。
 - 變更的項目所需要的元件。
@@ -108,7 +105,7 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 `weekly.yml` 會呼叫 `e2e.yml`，對過期的項目和會安裝它的項目執行 `full`。`main` 收到變更 `components/` 或 `templates/` 的 push 後、每週六，以及手動執行時都會跑。手動執行時也能改成只測指定的 ID（`components`）。
 
-每次執行都會記下它的輸入：元件或範本的 `sourceDigest`、先裝的每個元件的 `sourceDigest`（`dependencies`）、主機 profile 裝的每個附加元件的版本（`addOns`），以及 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 固定的版本，也就是 kind 節點的 `kubernetesVersion` 或主機發行版的 `distributionVersion`。元件或範本在某個 profile 和架構上，如果還沒測過、上次測試失敗，或那次執行的輸入和現在不同，就算過期。`catalog list -tier full` 會列出執行時要測的項目，不帶 ID 的 `catalog e2e -tier full` 則會測這些項目。
+每次執行都會記下它的輸入：元件或範本的 `sourceDigest`、先裝的每個元件的 `sourceDigest`（`dependencies`）、主機發行版裝的每個附加元件的版本（`addOns`），以及 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 固定的版本，也就是 kind 節點的 `kubernetesVersion` 或主機發行版的 `distributionVersion`。元件或範本在某個發行版、節點數和架構上，如果還沒測過、上次測試失敗，或那次執行的輸入和現在不同，就算過期。`catalog list -tier full` 會列出執行時要測的項目，不帶 ID 的 `catalog e2e -tier full` 則會測這些項目。
 
 輸入沒辦法涵蓋所有會影響結果的變更。遇到下面這些情況，要手動執行 `weekly.yml`，並在 `components` 填入受影響的 ID：
 
@@ -118,7 +115,7 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 打發行 tag 前，先合併開著的量測 pull request，再確認對要打 tag 的 commit 執行 `catalog list -tier full` 時，`include` 是空的。不是空的話，就在 `main` 上執行 `weekly.yml`，合併它開的 pull request，再確認一次。
 
-`full` 會在 amd64 與 arm64 上，為每個元件、每種 profile 建立新的 kind 叢集。`single-node` 使用單節點，`multi-node` 使用三節點。
+`full` 會在 amd64 與 arm64 上，為每個元件各建立兩次新的 kind 叢集，一次 1 個節點、一次 3 個節點（`-nodes 1` 或 `-nodes 3`）。兩者安裝相同的設定值。
 
 <Steps>
 
@@ -156,9 +153,9 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 ### 範本與資源預算
 
-`full` 會在單節點 amd64 叢集安裝每個範本及其所需元件，再執行煙霧測試。接著，`full` 會量測範本 Namespace 內各 Pod 閒置時的記憶體與 CPU 用量，取樣方式與前述相同。
+`full` 會在 1 個節點的 amd64 kind 叢集安裝每個範本及其所需元件，再執行煙霧測試。接著，`full` 會量測範本 Namespace 內各 Pod 閒置時的記憶體與 CPU 用量，取樣方式與前述相同。
 
-元件的量測結果存放在 `measurements/components/<id>.json`，範本的存放在 `measurements/templates/<id>.json`。`environments` 裡每個環境各有一筆，由 `distribution`、`profile`、`platform`、`kubernetesVersion` 和 `distributionVersion` 指出是哪個環境。`distribution` 是 `kind`、`k3s`、`rke2` 或 `kubesolo`。`distributionVersion` 是裝在主機上的發行版的版本，kind 沒有這個欄位。`result` 是 `passed` 或 `failed`，讀取端遇到其他值一律當作沒有通過。`versions` 列出元件每個 release 的版本，或範本每個映像檔的 tag 與 digest。
+元件的量測結果存放在 `measurements/components/<id>.json`，範本的存放在 `measurements/templates/<id>.json`。`environments` 裡每個環境各有一筆，由 `distribution`、`nodes`、`platform`、`kubernetesVersion` 和 `distributionVersion` 指出是哪個環境。`distribution` 是 `kind`、`k3s`、`rke2` 或 `kubesolo`。`nodes` 是節點數：kind 為 1 或 3，主機上的發行版為 1。`distributionVersion` 是裝在主機上的發行版的版本，kind 沒有這個欄位。`result` 是 `passed` 或 `failed`，讀取端遇到其他值一律當作沒有通過。`versions` 列出元件每個 release 的版本，或範本每個映像檔的 tag 與 digest。
 
 ```json
 {
@@ -166,7 +163,7 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
   "environments": [
     {
       "distribution": "k3s",
-      "profile": "single-node",
+      "nodes": 1,
       "platform": {"os": "linux", "architecture": "arm64"},
       "kubernetesVersion": "v1.37.2",
       "distributionVersion": "v1.37.2+k3s1",
@@ -179,21 +176,21 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 }
 ```
 
-`full` 也會檢查 amd64 上 `single-node` profile 所有預設啟用元件的總用量，確認未超過 [`config/budget.yaml`](../../../config/budget.yaml) 設定的預算。
+`full` 也會加總 [`config/budget.yaml`](../../../config/budget.yaml) 的 `components` 列出的元件在 1 個節點的 amd64 kind 叢集上量到的用量，確認總和未超過該檔案的 `budgetMiB`。
 
 `weekly.yml` 會建立或更新同一個 pull request，更新 `measurements/`。每次執行都會保留這個 pull request 裡已有的結果，再拿掉輸入和這次測試的 commit 不同的紀錄，所以舊檔案的結果不會留下來。沒測任何項目時則不會動它。同一時間只會有一個執行。新的執行會取代還在排隊的執行，但不會漏掉什麼，因為它會重新找出過期的項目。Renovate 則會針對每個新的上游版本與映像檔 digest 建立 pull request。
 
 ### 在 k3s、RKE2 與 KubeSolo 上測試
 
-使用 `-profile k3s`、`-profile rke2` 或 `-profile kubesolo` 時，測試會在 Linux 主機上安裝該發行版，版本固定為 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 指定的版本，並核對每個下載檔的校驗碼。各發行版和預設安裝有這些不同：
+使用 `-distribution k3s`、`-distribution rke2` 或 `-distribution kubesolo` 時，測試會在 Linux 主機上安裝該發行版，只有 1 個節點，版本固定為 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 指定的版本，並核對每個下載檔的校驗碼。各發行版和預設安裝有這些不同：
 
 - k3s 不啟用內建的 Traefik 與 metrics-server。
 - RKE2 不啟用內建的 ingress controller 與 metrics-server，並加裝 local-path-provisioner 當作預設 StorageClass。
 - KubeSolo 會另外安裝獨立的 helm-controller。KubeSolo 還沒有支援最新 Kubernetes 小版本的版本，所以會比其他發行版低一個小版本。
 
-接著，測試會用 `single-node` 的設定值，對 `single-node` 支援的每個元件執行 `full`。元件的 `distributions` 沒有列出這個發行版時，就不會在上面測試。範本不在這些發行版上測試。
+接著，測試會用和 kind 相同的設定值，對每個元件執行 `full`。元件的 `distributions` 沒有列出這個發行版時，就不會在上面測試。範本不在這些發行版上測試。
 
-量測結果與 kind 的結果放在一起，`profile` 為 `single-node`，`distribution` 是發行版，`distributionVersion` 是它的版本，例如 `v1.37.2+k3s1`。測試失敗時，該環境會改成 `result: failed`。如果叢集一直沒有回應，這筆就沒有 `kubernetesVersion`。
+量測結果與 kind 的結果放在一起，`nodes` 為 `1`，`distribution` 是發行版，`distributionVersion` 是它的版本，例如 `v1.37.2+k3s1`。測試失敗時，該環境會改成 `result: failed`。如果叢集一直沒有回應，這筆就沒有 `kubernetesVersion`。
 
 每個測量環境都有 `sourceDigest`，記錄那次執行裝的元件檔案（範本則是 `template.yaml` 和 `manifests.yaml`）的雜湊值，`dependencies` 則記錄先裝的每個元件的 `sourceDigest`。API 在各元件的量測資料旁發布該元件的 `sourceDigest`。只有在某個發行版和平台上通過測試的紀錄，其雜湊值與元件目前的值相同時，安裝工具才算這個元件[通過該環境的測試](../reference/installers.mdx#通過測試的環境)。元件檔案一改（包括裡面的 release 版本），在新檔案通過測試之前，都算未通過測試。在某個平台上測試失敗後，該平台也算未通過測試，等下一次在該平台上通過才恢復。
 

@@ -7,7 +7,7 @@ mod tests {
 
     use zeabur_catalog_format::api::MeasurementFile;
     use zeabur_catalog_format::check::StrictProblem;
-    use zeabur_catalog_format::common::{Distribution, Profile};
+    use zeabur_catalog_format::common::Distribution;
     use zeabur_catalog_format::component::{Release, default_accounts};
     use zeabur_catalog_format::order::install_order;
     use zeabur_catalog_format::problem::{FieldPath, ProblemKind};
@@ -29,22 +29,17 @@ mod tests {
         let catalog = catalog();
         let components: &BTreeMap<_, _> = &catalog.components;
         for (id, component) in components {
-            for profile in Profile::ALL {
-                let Some(order) = install_order(components, id, profile).unwrap() else {
-                    continue;
-                };
-                assert_eq!(order.last(), Some(id), "{id} on {profile}");
-                let contributed = Contributions::before(components, &order, id);
-                for release in component.releases.iter().filter_map(|r| r.helm()) {
-                    values::release_values(
-                        component,
-                        release,
-                        profile,
-                        contributed.to(id, &release.name),
-                        &serde_json::Map::new(),
-                    )
-                    .unwrap_or_else(|e| panic!("{id}/{}: {e}", release.name));
-                }
+            let order = install_order(components, id).unwrap().unwrap();
+            assert_eq!(order.last(), Some(id), "{id}");
+            let contributed = Contributions::before(components, &order, id);
+            for release in component.releases.iter().filter_map(|r| r.helm()) {
+                values::release_values(
+                    component,
+                    release,
+                    contributed.to(id, &release.name),
+                    &serde_json::Map::new(),
+                )
+                .unwrap_or_else(|e| panic!("{id}/{}: {e}", release.name));
             }
         }
     }

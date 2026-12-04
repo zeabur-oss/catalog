@@ -13,10 +13,6 @@ metadata:
   license: Apache-2.0
   homepage: https://github.com/kubernetes-sigs/metrics-server
 provides: {capability: metrics}
-defaults:
-  single-node: recommended
-  multi-node: recommended
-
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 releases:
@@ -35,23 +31,10 @@ releases:
       args:
         # 15s is fresh enough for live views; the default is 60s.
         - --metric-resolution=15s
-    profiles:
-      single-node:
-        resources:
-          # Idles near 25Mi; the chart's 200Mi request is sized for 100+ nodes.
-          requests: {cpu: 20m, memory: 32Mi}
-          limits: {memory: 128Mi}
-      multi-node:
-        # HPA stops while metrics.k8s.io is down; two replicas.
-        replicas: 2
-        podDisruptionBudget:
-          # Keep one replica during node drains.
-          enabled: true
-          minAvailable: 1
-        resources:
-          # Covers clusters of a few dozen nodes.
-          requests: {cpu: 50m, memory: 96Mi}
-          limits: {memory: 256Mi}
+      resources:
+        # Idles near 25Mi; the chart's 200Mi request is sized for 100+ nodes.
+        requests: {cpu: 20m, memory: 32Mi}
+        limits: {memory: 128Mi}
 
 # kube-apiserver calls metrics-server from the node's address, so with kube-system
 # closed to other namespaces a replica on another node gets no requests (#200).

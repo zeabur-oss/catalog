@@ -14,13 +14,12 @@ func TestValues(t *testing.T) {
 			Type:  "helm",
 			Chart: "oci://example/r",
 			Values: `
-a: {b: 1, c: [1, 2]}
+a: {b: 1, c: [3]}
 list: [{name: first}]`,
-			Profiles: map[string]ValuesDoc{"single-node": `a: {c: [3]}`},
 		}},
 		Inputs: []Input{{Name: "bucket", Path: "list.0.bucket"}},
 	}
-	got, err := c.values(c.Releases[0], "single-node", map[string]any{"bucket": "b1"})
+	got, err := c.values(c.Releases[0], map[string]any{"bucket": "b1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,18 +34,19 @@ list: [{name: first}]`,
 
 func TestInstallOrder(t *testing.T) {
 	cat := &Catalog{Components: []*Component{
-		{ID: "x", Provides: &Provides{Capability: "a"}, Defaults: map[string]string{"single-node": "recommended"}, Requires: []Ref{{Capability: "b"}}},
-		{ID: "y", Provides: &Provides{Capability: "b"}, Defaults: map[string]string{"single-node": "optional"}},
+		{ID: "x", Provides: &Provides{Capability: "a"}, Requires: []Ref{{Capability: "b"}}},
+		{ID: "y", Provides: &Provides{Capability: "b"}},
+		{ID: "z", Provides: &Provides{Capability: "b"}},
 	}}
-	order, err := cat.InstallOrder(ByID("x"), "single-node")
+	order, err := cat.InstallOrder(ByID("x"))
 	if err != nil || len(order) != 2 || order[0].ID != "y" {
 		t.Fatalf("got %v, %v", order, err)
 	}
-	if _, err := cat.InstallOrder([]Ref{{Component: "b"}}, "single-node"); err == nil {
+	if _, err := cat.InstallOrder([]Ref{{Component: "b"}}); err == nil {
 		t.Error("a component ref resolved a capability")
 	}
 	cat.Components[1].Requires = []Ref{{Component: "x"}}
-	if _, err := cat.InstallOrder(ByID("x"), "single-node"); err == nil {
+	if _, err := cat.InstallOrder(ByID("x")); err == nil {
 		t.Error("cycle not detected")
 	}
 }

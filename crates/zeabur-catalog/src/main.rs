@@ -43,8 +43,8 @@ enum Command {
     /// Fails unless every file of the API in `<api>` passes the schemas of `<published>`, opened
     /// for new fields and values, and its own.
     Compat { published: PathBuf, api: PathBuf },
-    /// Renders each release of each component on each profile and Kubernetes version, and each
-    /// template, and checks the objects.
+    /// Renders each release of each component on each Kubernetes version, and each template, and
+    /// checks the objects.
     Render {
         #[arg(long, default_value = "out/render")]
         out: PathBuf,
@@ -53,7 +53,7 @@ enum Command {
     },
     /// Starts a local API server and sends it every object that `render` wrote with
     /// `--dry-run=server`. It fails on what the API server refuses, and on an update it refuses
-    /// from the pull request's base or between the profiles.
+    /// from the pull request's base.
     DryRun {
         #[arg(long, default_value = "out/render")]
         render: PathBuf,

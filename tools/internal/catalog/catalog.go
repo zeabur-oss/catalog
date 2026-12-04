@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -20,17 +19,12 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// Profiles every component describes.
-var Profiles = []string{"single-node", "multi-node"}
-
 // Component is one upstream, at components/<id>/component.yaml. A cluster administrator installs it.
 type Component struct {
 	ID         string   `yaml:"-" json:"-"`
 	APIVersion string   `yaml:"apiVersion"`
 	Kind       string   `yaml:"kind"`
 	Metadata   Metadata `yaml:"metadata"`
-	// Per profile: recommended (on by default), optional (off by default) or unsupported.
-	Defaults Modes `yaml:"defaults"`
 	// Distributions it runs on and e2e tests it on, of k3s, rke2 and kubesolo. kind tests it
 	// regardless. A reader ignores a value it does not know.
 	Distributions []string `yaml:"distributions"`
@@ -76,9 +70,6 @@ type Component struct {
 // Dir is the directory of c: its component.yaml and READMEs.
 func (c *Component) Dir() string { return path.Dir(c.Path) }
 
-// Modes is the mode of a component on each profile.
-type Modes map[string]string
-
 // Metadata is a component's name and summary.
 type Metadata struct {
 	// Name for people.
@@ -87,7 +78,7 @@ type Metadata struct {
 	Summary string         `yaml:"summary"`
 	Locales SummaryLocales `yaml:"locales"`
 	// SPDX expression; every identifier must be OSI-approved, or listed under optInOnly in
-	// config/licenses.yaml with no profile recommending the component.
+	// config/licenses.yaml.
 	License string `yaml:"license"`
 	// The URL of the text of each LicenseRef- licence in License, by its id.
 	LicenseURLs map[string]string `yaml:"licenseUrls,omitempty"`
@@ -102,8 +93,7 @@ type Security struct {
 	PodSecurity string `yaml:"podSecurity"`
 }
 
-// Ref is a component by id, or a capability: its recommended upstream on the profile, else an
-// optional one.
+// Ref is a component by id, or a capability: the first component in id order that provides it.
 type Ref struct {
 	Component  string `yaml:"component" json:"component,omitempty"`
 	Capability string `yaml:"capability" json:"capability,omitempty"`
@@ -192,10 +182,8 @@ type Release struct {
 	Unpinned []string `yaml:"unpinnedImages"`
 	// Objects applied as written.
 	Manifests string `yaml:"manifests"`
-	// Values for every profile: a mapping of Helm values. Every value needs a comment saying why.
+	// A mapping of Helm values. Every value needs a comment saying why.
 	Values ValuesDoc `yaml:"values"`
-	// Per-profile values merged over values (maps merge, lists replace).
-	Profiles map[string]ValuesDoc `yaml:"profiles"`
 }
 
 // Input is a value the installer asks for or generates.
@@ -435,35 +423,25 @@ func (cat *Catalog) Get(id string) (*Component, bool) {
 	return cat.Components[i], true
 }
 
-// provider resolves a reference for a profile: a component as is, a
-// capability to its recommended provider, else an optional one.
-func (cat *Catalog) provider(ref Ref, profile string) (*Component, error) {
+// provider resolves a reference: a component as is, a capability to the
+// first component in id order that provides it. Components are sorted by id.
+func (cat *Catalog) provider(ref Ref) (*Component, error) {
 	if ref.Component != "" {
 		if c, ok := cat.Get(ref.Component); ok {
 			return c, nil
 		}
 		return nil, fmt.Errorf("unknown component %q", ref.Component)
 	}
-	var optional *Component
 	for _, c := range cat.Components {
-		if c.Capability() != ref.Capability {
-			continue
-		}
-		switch c.Defaults[profile] {
-		case "recommended":
+		if c.Capability() == ref.Capability {
 			return c, nil
-		case "optional":
-			optional = cmp.Or(optional, c)
 		}
 	}
-	if optional == nil {
-		return nil, fmt.Errorf("nothing provides %q on %s", ref.Capability, profile)
-	}
-	return optional, nil
+	return nil, fmt.Errorf("nothing provides %q", ref.Capability)
 }
 
 // InstallOrder returns what refs name and their dependencies, dependencies first.
-func (cat *Catalog) InstallOrder(refs []Ref, profile string) ([]*Component, error) {
+func (cat *Catalog) InstallOrder(refs []Ref) ([]*Component, error) {
 	var order []*Component
 	state := map[*Component]int{} // 1 visiting, 2 done
 	var visit func(c *Component) error
@@ -476,7 +454,7 @@ func (cat *Catalog) InstallOrder(refs []Ref, profile string) ([]*Component, erro
 		}
 		state[c] = 1
 		for _, ref := range c.Requires {
-			dep, err := cat.provider(ref, profile)
+			dep, err := cat.provider(ref)
 			if err != nil {
 				return fmt.Errorf("%s: %w", c.ID, err)
 			}
@@ -489,7 +467,7 @@ func (cat *Catalog) InstallOrder(refs []Ref, profile string) ([]*Component, erro
 		return nil
 	}
 	for _, ref := range refs {
-		c, err := cat.provider(ref, profile)
+		c, err := cat.provider(ref)
 		if err != nil {
 			return nil, err
 		}
@@ -500,16 +478,15 @@ func (cat *Catalog) InstallOrder(refs []Ref, profile string) ([]*Component, erro
 	return order, nil
 }
 
-// values returns a chart release's values for a profile: shared values, the
-// profile's overrides, then inputs set at their paths. Comments are dropped.
-func (c *Component) values(rel Release, profile string, inputs map[string]any) (map[string]any, error) {
+// values returns a chart release's values, then inputs set at their paths.
+// Comments are dropped.
+func (c *Component) values(rel Release, inputs map[string]any) (map[string]any, error) {
 	vals := map[string]any{}
-	for _, doc := range []ValuesDoc{rel.Values, rel.Profiles[profile]} {
-		var m map[string]any
-		if err := yaml.Unmarshal([]byte(doc), &m); err != nil {
-			return nil, fmt.Errorf("%s/%s: %w", c.ID, rel.Name, err)
-		}
-		merge(vals, m)
+	if err := yaml.Unmarshal([]byte(rel.Values), &vals); err != nil {
+		return nil, fmt.Errorf("%s/%s: %w", c.ID, rel.Name, err)
+	}
+	if vals == nil {
+		vals = map[string]any{}
 	}
 	for _, in := range c.Inputs {
 		v, ok := inputs[in.Name]
@@ -579,21 +556,6 @@ func (c *Component) testInputs() map[string]any {
 		}
 	}
 	return out
-}
-
-// merge merges src into dst like Helm layers values files: maps merge,
-// everything else replaces.
-func merge(dst, src map[string]any) {
-	for k, v := range src {
-		if sm, ok := v.(map[string]any); ok {
-			if dm, ok := dst[k].(map[string]any); ok {
-				merge(dm, sm)
-				continue
-			}
-			v = maps.Clone(sm)
-		}
-		dst[k] = v
-	}
 }
 
 // setPath sets v at a dotted path; numeric segments index lists.

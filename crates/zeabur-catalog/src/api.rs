@@ -21,9 +21,9 @@ use zeabur_catalog_engine::quantity;
 use zeabur_catalog_format::Catalog;
 use zeabur_catalog_format::api::{
     CatalogRelease, Entry, Environment, Index, MeasurementFile, PinnedDistribution, Render,
-    RenderedClaim, RenderedContainer, RenderedProfile, RenderedWorkload,
+    RenderedClaim, RenderedContainer, RenderedWorkload,
 };
-use zeabur_catalog_format::common::{Distribution, Mode, Profile, WorkloadKind};
+use zeabur_catalog_format::common::{Distribution, WorkloadKind};
 use zeabur_catalog_format::component::{Component, Release};
 use zeabur_catalog_format::contributions::Contributions;
 use zeabur_catalog_format::problem::{Problem, ProblemKind, Problems, SchemaProblem};
@@ -103,7 +103,6 @@ pub(crate) fn write(root: &Path, version: &str, commit: &str, dir: &Path) -> Res
             version: version.to_owned(),
             commit: commit.to_owned(),
         },
-        profiles: Profile::ALL.to_vec(),
         kubernetes: kubernetes.clone(),
         distributions: [
             (Distribution::K3s, pins.k3s),
@@ -121,11 +120,8 @@ pub(crate) fn write(root: &Path, version: &str, commit: &str, dir: &Path) -> Res
     };
     for (id, component) in &catalog.components {
         let entry = entry(root, "components", id)?;
-        let render = Render {
-            kubernetes_version: kube_version.clone(),
-            profiles: rendered(&cache, component, id, kube_version, &contributions)
-                .map_err(|e| format!("{id}: {e}"))?,
-        };
+        let render = rendered(&cache, component, id, kube_version, &contributions)
+            .map_err(|e| format!("{id}: {e}"))?;
         let file = WrittenComponent {
             id: &entry.id,
             source_digest: &entry.source_digest,
@@ -266,33 +262,25 @@ pub(crate) fn check_as(
     Ok(problems)
 }
 
-/// The objects of each release of `component` on each profile it supports.
+/// The objects of each release of `component`.
 fn rendered(
     cache: &Cache,
     component: &Component,
     id: &str,
     kube_version: &str,
     contributions: &Contributions,
-) -> Result<BTreeMap<Profile, RenderedProfile>, String> {
-    let mut profiles = BTreeMap::new();
-    for profile in Profile::ALL {
-        if *component.defaults.get(profile) == Mode::Unsupported {
-            continue;
-        }
-        let mut rendered = RenderedProfile {
-            workloads: Vec::new(),
-            persistent_volume_claims: Vec::new(),
-        };
-        for release in &component.releases {
-            let objects =
-                cache.render(component, release, profile, kube_version, contributions, id)?;
-            let name = release.name().unwrap_or_default();
-            read_objects(&objects, release, &mut rendered)
-                .map_err(|e| format!("{name} {profile}: {e}"))?;
-        }
-        profiles.insert(profile, rendered);
+) -> Result<Render, String> {
+    let mut rendered = Render {
+        kubernetes_version: kube_version.to_owned(),
+        workloads: Vec::new(),
+        persistent_volume_claims: Vec::new(),
+    };
+    for release in &component.releases {
+        let objects = cache.render(component, release, kube_version, contributions, id)?;
+        let name = release.name().unwrap_or_default();
+        read_objects(&objects, release, &mut rendered).map_err(|e| format!("{name}: {e}"))?;
     }
-    Ok(profiles)
+    Ok(rendered)
 }
 
 #[derive(Deserialize)]
@@ -318,11 +306,7 @@ struct WorkloadSpec {
 }
 
 /// Adds the workloads and `PersistentVolumeClaims` of `objects`, the objects of `release`.
-fn read_objects(
-    objects: &[u8],
-    release: &Release,
-    profile: &mut RenderedProfile,
-) -> Result<(), String> {
+fn read_objects(objects: &[u8], release: &Release, rendered: &mut Render) -> Result<(), String> {
     let release_name = release.name().unwrap_or_default().to_owned();
     for doc in documents(objects)? {
         let head: Head = serde_json::from_value(doc.clone()).map_err(|e| e.to_string())?;
@@ -334,7 +318,7 @@ fn read_objects(
         if head.kind == "PersistentVolumeClaim" {
             let pvc: PersistentVolumeClaim =
                 serde_json::from_value(doc).map_err(|e| format!("{name}: {e}"))?;
-            profile.persistent_volume_claims.push(RenderedClaim {
+            rendered.persistent_volume_claims.push(RenderedClaim {
                 release: Some(release_name.clone()),
                 namespace: Some(namespace),
                 name,
@@ -351,7 +335,7 @@ fn read_objects(
         let workload: Workload = serde_json::from_value(doc).map_err(|e| format!("{name}: {e}"))?;
         let spec = workload.spec;
         let pod = spec.template.spec.unwrap_or_default();
-        profile.workloads.push(RenderedWorkload {
+        rendered.workloads.push(RenderedWorkload {
             release: release_name.clone(),
             namespace,
             name,
@@ -517,7 +501,6 @@ metadata:
   locales: {}
   license: Apache-2.0
   homepage: https://example.com
-defaults: {single-node: recommended, multi-node: unsupported}
 distributions: [k3s]
 kubeVersion: ">=1.30.0-0"
 releases:
@@ -593,13 +576,13 @@ kubesolo: {version: v1.3.0}
 "#;
 
     const RUN: &str = r#"{"component": "web", "environments": [{"distribution": "k3s",
-        "profile": "single-node", "platform": {"os": "linux", "architecture": "amd64"},
+        "nodes": 1, "platform": {"os": "linux", "architecture": "amd64"},
         "kubernetesVersion": "v1.37.2", "distributionVersion": "v1.37.2+k3s1", "result": "passed",
         "pods": [{"workload": "web", "kind": "Deployment", "memory": "30Mi", "cpu": "0"}],
         "versions": [{"release": "web", "version": "v1.0.0"}], "measuredAt": "2026-11-20"}]}"#;
 
     const BLOG_RUN: &str = r#"{"template": "blog", "environments": [{"distribution": "kind",
-        "profile": "single-node", "platform": {"os": "linux", "architecture": "amd64"},
+        "nodes": 1, "platform": {"os": "linux", "architecture": "amd64"},
         "result": "passed", "pods": [{"workload": "blog", "kind": "Deployment", "memory": "80Mi",
         "cpu": "1m"}], "measuredAt": "2026-11-21"}]}"#;
 
@@ -669,12 +652,8 @@ kubesolo: {version: v1.3.0}
 
         let file: ComponentFile = serde_json::from_value(doc).unwrap();
         assert_eq!(file.render.kubernetes_version, "1.37.0");
-        assert!(
-            !file.render.profiles.contains_key(&Profile::MultiNode),
-            "unsupported"
-        );
-        let profile = &file.render.profiles[&Profile::SingleNode];
-        let workload = |name: &str| profile.workloads.iter().find(|w| w.name == name).unwrap();
+        let render = &file.render;
+        let workload = |name: &str| render.workloads.iter().find(|w| w.name == name).unwrap();
         let web = workload("web");
         assert_eq!((web.replicas, web.namespace.as_str()), (Some(2), "web"));
         assert_eq!(
@@ -696,7 +675,7 @@ kubesolo: {version: v1.3.0}
             (agent.replicas, agent.namespace.as_str()),
             (None, "kube-system")
         );
-        let cache = &profile.persistent_volume_claims[0];
+        let cache = &render.persistent_volume_claims[0];
         assert_eq!(
             (
                 cache.name.as_str(),
