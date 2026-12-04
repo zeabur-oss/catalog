@@ -40,7 +40,10 @@ tar -C "$api" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=
   -c "$major" | gzip -9n >"$dir/api-$major.tar.gz"
 
 # The latest release, and every release a released Zeabur still reads the API with.
-mapfile -t readers < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' config/readers.txt)
+readers=()
+while read -r tag _; do
+  [[ -z $tag || $tag == \#* ]] || readers+=("$tag")
+done <config/readers.txt
 for tag in latest "${readers[@]}"; do
   if [[ $tag == latest ]]; then
     url="https://github.com/zeabur-oss/catalog/releases/latest/download/api-$major.tar.gz"
