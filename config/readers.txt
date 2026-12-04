@@ -1,0 +1,6 @@
+# Catalog releases whose format a released Zeabur reads the API with: the tag of
+# zeabur-catalog-format in Zeabur's Cargo.toml. scripts/ci/release.sh fails when the
+# new API does not pass the published schemas of each, opened for new fields.
+# Remove a line when no supported Zeabur release reads it any longer.
+v0.6.1 # Zeabur v0.3.0
+v0.6.3 # Zeabur v0.3.2 to v0.3.5

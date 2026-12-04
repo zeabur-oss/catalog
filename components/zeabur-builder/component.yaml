@@ -47,8 +47,12 @@ inputs:
     release: zot
     path: service.clusterIP
     generate: {type: clusterIP}
-  # The `agent` ClusterBuilder, off by default: each Dockerfile it writes costs
-  # tokens (Builder's docs/builds/ai-builder.mdx).
+  # The `agent` ClusterBuilder: a model writes the Dockerfile for a repository
+  # that has none (Builder's docs/builds/ai-builder.mdx). Off by default: each
+  # Dockerfile it writes costs tokens, and the model reads the repository. The
+  # inputs map onto the chart's agent values one to one. agentEnabled and
+  # agentAuth have no testValue: config/e2e.yaml turns the agent on with a
+  # token exchange, because the published v1 API has no map input values.
   - name: agentEnabled
     description: >
       Off by default. Set true to install the `agent` builder, which asks a
@@ -58,7 +62,6 @@ inputs:
     release: builder
     path: agent.enabled
     default: false
-    testValue: true
   - name: agentProvider
     description: >
       The model provider by its name in Rig, such as anthropic, openai,
@@ -90,7 +93,6 @@ inputs:
       ServiceAccount.
     release: builder
     path: agent.auth
-    testValue: {type: apiKey, apiKey: {name: model, key: catalog-e2e}}
 
 provides:
   capability: builds
@@ -541,7 +543,11 @@ smoke:
     wait:
       - {resource: deployment/zeabur-builder, namespace: builder-system}
       - {resource: crd/builds.builder.zeabur.com, condition: condition=Established}
-  # A run on the agent builder waits for its API key Secret, which no one creates.
+  # With the agent on in config/e2e.yaml, the agent inputs reach the
+  # ClusterBuilder, and a run reads its auth: with no ServiceAccount
+  # builder-agent in the namespace, the run waits with ModelKeyMissing before
+  # it creates a Job or calls the model. An archive source with a made-up
+  # digest needs no Git server; nothing pulls it.
   - name: agent
     manifest: |
       apiVersion: builder.zeabur.com/v1alpha1
@@ -553,14 +559,11 @@ smoke:
           archive: {digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
         builderRef: agent
     wait:
+      - {resource: clusterbuilders.builder.zeabur.com/agent, condition: "jsonpath={.spec.agent.model.auth.tokenExchange.serviceAccountName}=builder-agent"}
       - resource: buildruns.builder.zeabur.com
         selector: {builder.zeabur.com/build: smoke}
         namespace: catalog-smoke
         condition: "jsonpath={.status.reason}=ModelKeyMissing"
-      - resource: buildruns.builder.zeabur.com
-        selector: {builder.zeabur.com/build: smoke}
-        namespace: catalog-smoke
-        condition: "jsonpath={.status.message}=no Secret `model` in `catalog-smoke` for the model API key"
 
 # zot's volumeClaimTemplate claims outlive the StatefulSet, with every image;
 # Builder's CRDs stay, with every Build.
