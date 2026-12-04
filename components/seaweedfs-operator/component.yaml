@@ -30,15 +30,15 @@ releases:
     namespace: seaweedfs-operator
     repo: https://seaweedfs.github.io/seaweedfs-operator/
     chart: seaweedfs-operator
-    version: 0.1.48
-    chartDigest: sha256:b9aba3be5edb2af5efde668cb00e7540ae86f3ac817d5d8d92b78f6b0c3c0ca9
+    version: 0.1.49
+    chartDigest: sha256:acd354e674c5ec094e06d44365d12af37a855b163ac9ec30e28bd256e6daf8ea
     values: |
       # Pinned by digest; a tag alone can move. An empty registry lets
       # repository hold the full name, which Renovate looks up.
       image:
         registry: ""
         repository: chrislusf/seaweedfs-operator
-        tag: 1.0.45@sha256:12b07850f05e5d657cd16c41d496ba53c25a2d0e2f51e01564e1291064e062f2
+        tag: 1.0.46@sha256:7ca371c12632ec213e0bf4fed2d31cb569355849f93331bed9c3fb8c5aa43a0b
       webhook:
         certManager:
           # cert-manager issues the webhook certificate instead of the chart's
