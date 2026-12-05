@@ -75,6 +75,19 @@ security:
   baseline: [dify-sandbox]
 ```
 
+## Setup Job
+
+If the first visitor can create the administrator, a Job of the manifests creates it, and `setup` gates the objects that make the application public on that Job:
+
+```yaml
+setup:
+  job: ghost-setup                # the metadata.name of the Job
+  gates:                          # the objects that wait until the Job is complete
+    - {apiVersion: networking.k8s.io/v1, kind: Ingress, name: ghost}
+```
+
+An installer applies the other objects first. It applies the gated objects only after the Job has the condition `Complete`. Until then the service has no route. On a reinstall or an update, when the Job is already complete, the installer applies the gated objects at once.
+
 ## manifests.yaml
 
 `manifests.yaml` supports only field substitution, with the following rules:

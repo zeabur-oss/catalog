@@ -125,8 +125,18 @@ func E2E(t *catalog.Tester, r *Template, values E2EValues, measure bool) (usage 
 			return nil, err
 		}
 	}
-	if _, err := catalog.Kubectl(manifest, "apply", "-n", ns, "-f", "-"); err != nil {
+	// The gates of the setup Job wait until it is complete, as an installer applies them.
+	first, gated, err := SplitSetup(r, manifest)
+	if err != nil {
 		return nil, err
+	}
+	if _, err := catalog.Kubectl(first, "apply", "-n", ns, "-f", "-"); err != nil {
+		return nil, err
+	}
+	if r.Setup != nil {
+		if err := applySetupGates(r, ns, gated); err != nil {
+			return nil, err
+		}
 	}
 	for _, s := range values.Smoke {
 		if reason, ok := values.SkipSmoke[s.Name]; ok {

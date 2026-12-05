@@ -403,6 +403,23 @@ pub enum LintRule {
         /// The host.
         host: String,
     },
+    /// No Job of the render has the name of `setup.job`.
+    SetupJobMissing {
+        /// The name.
+        job: String,
+    },
+    /// An object of `setup.gates` that is not in the render.
+    GateMissing {
+        /// The object as `<kind>/<name>`.
+        gate: String,
+    },
+    /// `setup.gates` names the setup Job, which then waits for itself.
+    SetupJobGated,
+    /// An object of `setup.gates` that the setup Job needs, so the Job cannot complete.
+    GateNeededBySetup {
+        /// The object as `<kind>/<name>`.
+        gate: String,
+    },
     /// The resources of a database object do not read.
     ServiceOperandResources {
         /// Why.
@@ -634,6 +651,15 @@ impl fmt::Display for LintRule {
                 f,
                 "host {host} routes to no port of a Service that selects a Deployment or StatefulSet"
             ),
+            Self::SetupJobMissing { job } => write!(f, "the render has no Job {job}"),
+            Self::GateMissing { gate } => write!(f, "the render has no {gate}"),
+            Self::SetupJobGated => f.write_str("the setup Job waits for itself"),
+            Self::GateNeededBySetup { gate } => {
+                write!(
+                    f,
+                    "the setup Job needs {gate}, so it cannot wait for the Job"
+                )
+            }
             Self::ServiceOperandResources { message } => write!(f, "resources: {message}"),
             Self::ServiceQuantity {
                 level,

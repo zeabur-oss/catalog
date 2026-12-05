@@ -51,6 +51,11 @@ inputs:
     secretRef: {name: mattermost-secrets, key: admin-password}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
+# The site is public only after mattermost-setup has signed up the administrator.
+setup:
+  job: mattermost-setup
+  gates: [{apiVersion: networking.k8s.io/v1, kind: Ingress, name: mattermost}]
+
 security:
   summary: >-
     The containers run as UID 2000 with a read-only filesystem, no Kubernetes
@@ -62,22 +67,15 @@ security:
     zh-CN:
       summary: "容器以 UID 2000 运行，文件系统只读，没有 Kubernetes 令牌，也去掉了所有额外的系统权限。对外连接没有限制。注册需要邀请，插件已关闭。"
   risks:
-    - risk: On an empty server, the first account that signs up becomes the system administrator.
-      mitigation: >-
-        As soon as Mattermost answers, the mattermost-setup Job signs up the
-        administrator admin with the generated password. Until it finishes,
-        whoever signs up first on the domain becomes the administrator, and the
-        Job leaves that account as it is. After that, an account needs an
-        invitation, and the administrator invites other people. The Job never
-        changes the password of an existing account. After you install, check
-        that you can sign in as admin.
+    - risk: The mattermost-setup Job never changes the password of an account that already exists, such as an admin account in data from an earlier install.
+      mitigation: After you install, check that you can sign in as admin with the generated password.
       locales:
         zh-TW:
-          risk: "全新的伺服器上，第一個註冊的帳號會變成系統管理員。"
-          mitigation: "Mattermost 一能回應，mattermost-setup Job 就會用自動產生的密碼註冊管理員 admin。在它完成之前，網域上第一個註冊的人會成為管理員，Job 不會動那個帳號。之後建立帳號需要邀請，其他人由管理員邀請加入。這個 Job 不會改動既有帳號的密碼。安裝後請確認能用 admin 登入。"
+          risk: "mattermost-setup Job 不會改動既有帳號的密碼，例如先前安裝留下的資料裡已有的 admin 帳號。"
+          mitigation: "安裝後請確認能用 admin 和自動產生的密碼登入。"
         zh-CN:
-          risk: "全新的服务器上，第一个注册的账号会变成系统管理员。"
-          mitigation: "Mattermost 一能响应，mattermost-setup Job 就会用自动生成的密码注册管理员 admin。在它完成之前，域名上第一个注册的人会成为管理员，Job 不会动那个账号。之后创建账号需要邀请，其他人由管理员邀请加入。这个 Job 不会改动现有账号的密码。安装后请确认能用 admin 登录。"
+          risk: "mattermost-setup Job 不会改动现有账号的密码，例如之前安装留下的数据里已有的 admin 账号。"
+          mitigation: "安装后请确认能用 admin 和自动生成的密码登录。"
     - risk: >-
         Webhooks, slash commands and link previews make the server request
         addresses that users and administrators choose.

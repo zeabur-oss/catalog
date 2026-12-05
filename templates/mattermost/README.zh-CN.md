@@ -8,7 +8,7 @@
 
 ## 开始使用
 
-1. 在 Zeabur 开源版打开 `mattermost` 服务。**概览**显示副本已就绪，服务就启动好了。第一次启动要先设置数据库，会多等几分钟。域名在**网络**标签页的**公开域名**中，就是你在安装表单填的域名，例如 `chat.example.com`。
+1. 在 Zeabur 开源版打开 `mattermost` 服务。**概览**显示副本已就绪，服务就启动好了。第一次启动要先设置数据库，会多等几分钟。域名在**网络**标签页的**公开域名**中，就是你在安装表单填的域名，例如 `chat.example.com`。设置任务建好 `admin` 之后，域名才会有路由。
 2. 以 `admin` 登录。密码从 `mattermost` 服务获取：打开**变量**，在**来自配置文件和机密变量**中点击 `mattermost-secrets`，再点击 `admin-password` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `mattermost-secrets` 的 `admin-password`：
 
    ```sh

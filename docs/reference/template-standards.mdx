@@ -38,6 +38,7 @@ Every template in Zeabur Catalog must follow these rules. When you add or update
 - Every input that users must fill in must have a short `label`, with `zh-TW` and `zh-CN` labels and descriptions in `locales`. Write for the person deploying the application, and use everyday language.
 - The `security` summary and each risk must use language that first-time self-hosters can understand. Explain what can go wrong and who it affects. Provide `zh-TW` and `zh-CN` content for the summary and each risk in `locales`.
 - You must disable management and debug endpoints that permit unauthenticated access, along with insecure first-start defaults. Getting started in the README must explain how the first administrator signs in.
+- If the first visitor can create the administrator, a setup Job creates it, and `setup` in `template.yaml` gates the Ingress or HTTPRoute on that Job. The service then has no route until the Job is complete, so no one outside the cluster can reach the application first. The Job reaches the application through its Service in the cluster. The template lint requires that the Job and each gated object are in the manifests, that the Job is not gated, and that the Job needs no gated object. See [Setup Job](./template-format.mdx#setup-job).
 
 ## Networking
 
