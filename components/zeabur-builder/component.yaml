@@ -384,8 +384,8 @@ releases:
     type: helm
     namespace: builder-system
     chart: oci://ghcr.io/zeabur-oss/charts/zeabur-builder
-    version: 0.3.1
-    chartDigest: sha256:ed134518bcf35209f78b66f191be8adcfaa3f4f07b6d8a54b2fa397b9f3447eb
+    version: 0.3.2
+    chartDigest: sha256:0d87f391f323c9e8d6a1499312ab808306b7a2a89cafa3a16980bd6adcce0822
     values:
       registry:
         # zot above: images go to zot.zot.svc:5000/<namespace>/<build>.
