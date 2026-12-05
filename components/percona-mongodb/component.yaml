@@ -1,7 +1,7 @@
 # Runs MongoDB replica sets from a PerconaServerMongoDB object in the tenant's
 # namespace, with scheduled backups to S3 through Percona Backup for MongoDB.
 # The database server is SSPL, so it is never on by default.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Percona Operator for MongoDB

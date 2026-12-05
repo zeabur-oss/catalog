@@ -20,6 +20,6 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [features]
-# Derives `schemars::JsonSchema`, for `schema/v1/`. A reader that only parses the files leaves it
+# Derives `schemars::JsonSchema`, for `schema/v2/`. A reader that only parses the files leaves it
 # off.
 schema = ["dep:schemars"]

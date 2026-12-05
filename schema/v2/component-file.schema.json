@@ -403,7 +403,7 @@
       ]
     }
   },
-  "$id": "https://oss-catalog.zeabur.com/v1/schema/component-file.schema.json",
+  "$id": "https://oss-catalog.zeabur.com/v2/schema/component-file.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "`components/<id>.json`.",

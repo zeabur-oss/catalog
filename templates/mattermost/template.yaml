@@ -3,7 +3,7 @@
 # This template runs the Team Edition image, which Mattermost, Inc. releases
 # under the MIT licence (https://github.com/mattermost/mattermost/blob/v12.1.1/server/build/MIT-COMPILED-LICENSE.md).
 # The template sets no licence key.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Template
 metadata:
   name: Mattermost

@@ -23,8 +23,8 @@
       "description": "The `apiVersion` of every component and template file.",
       "oneOf": [
         {
-          "const": "catalog.zeabur.com/v1",
-          "description": "`catalog.zeabur.com/v1`.",
+          "const": "catalog.zeabur.com/v2",
+          "description": "`catalog.zeabur.com/v2`.",
           "type": "string"
         }
       ]
@@ -1416,14 +1416,14 @@
       ]
     }
   },
-  "$id": "https://oss-catalog.zeabur.com/v1/schema/component.schema.json",
+  "$id": "https://oss-catalog.zeabur.com/v2/schema/component.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "One upstream project that a cluster administrator installs.",
   "properties": {
     "apiVersion": {
       "$ref": "#/$defs/ApiVersion",
-      "description": "`catalog.zeabur.com/v1`."
+      "description": "`catalog.zeabur.com/v2`."
     },
     "contributes": {
       "default": [],

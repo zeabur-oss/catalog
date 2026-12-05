@@ -68,7 +68,7 @@ components/<id>/README*.md                Its READMEs: README.md, README.zh-TW.m
 templates/<id>/template.yaml              one application: inputs, services, security, smoke checks
 templates/<id>/manifests.yaml             its Kubernetes objects
 templates/<id>/e2e.yaml                       test-only inputs of that template (optional)
-schema/v1/                                JSON Schemas for both, generated from crates/
+schema/v2/                                JSON Schemas for both, generated from crates/
 config/licenses.yaml                      OSI-approved SPDX identifiers; opt-in-only exceptions
 config/kubernetes.yaml                    Kubernetes versions; kind node version for e2e
 config/budget.yaml                        single-node memory budget (MiB)
@@ -83,7 +83,7 @@ docs/                                     the documentation
 Both kinds of file share one envelope:
 
 ```yaml
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component                   # or Template
 metadata:
   name: Traefik Proxy

@@ -17,4 +17,4 @@ says. `check` reads the files authors write strictly and names each unknown fiel
 path. `Catalog::read` reads a catalog checkout through it.
 
 The `schema` feature, off by default, derives `schemars::JsonSchema` and adds the `schema` module,
-which writes `schema/v1/`. Only this repository needs it.
+which writes `schema/v2/`. Only this repository needs it.

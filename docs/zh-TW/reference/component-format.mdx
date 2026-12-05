@@ -12,7 +12,7 @@ description: 按照共用外框與元件欄位撰寫 YAML，並用 digest 固定
 元件與範本共用 `apiVersion`、`kind`、`metadata` 與 `requires` 這組外框。`kind` 用來區分元件與範本，`requires` 的每一項是 `{capability: <capability>}` 或 `{component: <id>}`。
 
 ```yaml
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component                   # or Template
 metadata:
   name: Traefik Proxy
@@ -50,7 +50,7 @@ metadata:
 以下是精簡範例。每個 profile 是一組設定，例如 `single-node` 或 `multi-node`。在 `defaults` 中設定各 profile 是否啟用，填入 `recommended` 表示預設啟用（recommended）。`releases` 按安裝順序列出內容。每個 profile 會先套用共用的 `values`，再合併 `profiles` 中對應的設定。
 
 ```yaml
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Traefik Proxy
@@ -149,7 +149,7 @@ resources:
 
 API 原樣發布 `resources.work`。排程器看的是請求量，所以安裝工具要把 `requests` 的記憶體用量加進元件渲染出的物件裡 Pod 的請求量。寫了 `cpu` 和 `memory` 以外的資源，或數量不大於零時，`validate` 會失敗。設定檔（profile）和輸入不會改變結果。
 
-`health` 列出唯讀檢查，讓安裝工具檢查已安裝的叢集。每項檢查會在 `timeout` 指定的時間內，等待 `resource` 指定的物件符合 `condition` 條件。`Deployment`、`DaemonSet` 和 `StatefulSet` 的檢查沒有 `condition`，也不能用 `all`，這些物件在 rollout 完成時就算就緒。`resource` 要填 `kind`，該種類有命名空間時也要填 `namespace`，並且只能從下列三種方式選一種：用 `name` 指定單一物件、用 `selector` 指定符合標籤的物件，或用 `all: true` 指定該種類的所有物件。`kind` 不在 [schema](../../../schema/v1/component.schema.json) 列出的種類中，或缺少必填欄位時，`validate` 會失敗。檢查失敗時，安裝工具會先顯示物件的原因和訊息，再顯示 `advice`，用英文告訴使用者該怎麼處理。健康檢查沒有 manifest，也不會套用任何物件。要建立物件的檢查放在 `smoke`，只有 e2e 會執行。e2e 在安裝完成後、執行 `smoke` 之前，先執行 `health`。 每個 `smoke` 檢查有 `wait` 清單。每一項用 `resource: <kind>/<name>` 指定物件，或用種類加上 `selector` 或 `all: true` 指定，該種類有命名空間時也要填 `namespace`。每一項要填 `condition`，格式是 `condition=<name>` 或 `jsonpath=<path>=<value>`；`Deployment`、`DaemonSet` 和 `StatefulSet` 不用填，rollout 完成就算就緒。
+`health` 列出唯讀檢查，讓安裝工具檢查已安裝的叢集。每項檢查會在 `timeout` 指定的時間內，等待 `resource` 指定的物件符合 `condition` 條件。`Deployment`、`DaemonSet` 和 `StatefulSet` 的檢查沒有 `condition`，也不能用 `all`，這些物件在 rollout 完成時就算就緒。`resource` 要填 `kind`，該種類有命名空間時也要填 `namespace`，並且只能從下列三種方式選一種：用 `name` 指定單一物件、用 `selector` 指定符合標籤的物件，或用 `all: true` 指定該種類的所有物件。`kind` 不在 [schema](../../../schema/v2/component.schema.json) 列出的種類中，或缺少必填欄位時，`validate` 會失敗。檢查失敗時，安裝工具會先顯示物件的原因和訊息，再顯示 `advice`，用英文告訴使用者該怎麼處理。健康檢查沒有 manifest，也不會套用任何物件。要建立物件的檢查放在 `smoke`，只有 e2e 會執行。e2e 在安裝完成後、執行 `smoke` 之前，先執行 `health`。 每個 `smoke` 檢查有 `wait` 清單。每一項用 `resource: <kind>/<name>` 指定物件，或用種類加上 `selector` 或 `all: true` 指定，該種類有命名空間時也要填 `namespace`。每一項要填 `condition`，格式是 `condition=<name>` 或 `jsonpath=<path>=<value>`；`Deployment`、`DaemonSet` 和 `StatefulSet` 不用填，rollout 完成就算就緒。
 
 提供 admission webhook（`ValidatingWebhookConfiguration` 或 `MutatingWebhookConfiguration`）的元件至少要有一項 `health` 檢查，這樣需要它的元件才會等 webhook 能回應後再安裝。沒有的話，`zeabur-catalog render` 會失敗。
 
@@ -229,4 +229,4 @@ Renovate 會一起更新映像檔和 chart 的版本與 digest，但無法讀取
 
 每次安裝的結果必須一致。chart 不得產生密鑰或憑證。需要產生的值要放在 `inputs`，並儲存在 Secret 中。憑證由 cert-manager 提供。如果兩次渲染的結果不同，`zeabur-catalog render` 會失敗。
 
-完整欄位定義請見[元件 JSON Schema](../../../schema/v1/component.schema.json)。
+完整欄位定義請見[元件 JSON Schema](../../../schema/v2/component.schema.json)。

@@ -67,7 +67,7 @@ description: 查询热门 Zeabur 模板在 catalog 中对应的模板，包括�
 也可以在终端中读取[静态 API](../reference/releases.mdx#api)，查询 catalog 模板的版本和需要的组件。API 提供的是最新的 catalog 版本，可能比你的 Zeabur 开源版内置的版本新。把 `n8n` 换成模板 ID：
 
 ```sh
-curl -s https://oss-catalog.zeabur.com/v1/templates/n8n.json | jq -c '[.template.metadata.version, [.template.requires[].component]]'
+curl -s https://oss-catalog.zeabur.com/v2/templates/n8n.json | jq -c '[.template.metadata.version, [.template.requires[].component]]'
 ```
 
 输出依次是应用版本和需要的组件：

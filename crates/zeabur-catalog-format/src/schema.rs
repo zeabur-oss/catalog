@@ -1,4 +1,4 @@
-//! The JSON Schemas of `schema/v1/`, generated from the types of this crate.
+//! The JSON Schemas of `schema/v2/`, generated from the types of this crate.
 #![expect(
     clippy::disallowed_types,
     reason = "a JSON Schema is a document of any shape, which the generated schemas are edited as"
@@ -15,9 +15,9 @@ use crate::select::SelectCase;
 use crate::template::Template;
 
 /// The address of the published schemas. They name each other by relative `$ref`.
-pub const BASE: &str = "https://oss-catalog.zeabur.com/v1/schema/";
+pub const BASE: &str = "https://oss-catalog.zeabur.com/v2/schema/";
 
-/// Each schema of `schema/v1/`: its file name and its text.
+/// Each schema of `schema/v2/`: its file name and its text.
 #[must_use]
 pub fn schemas() -> Vec<(&'static str, String)> {
     vec![

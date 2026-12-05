@@ -1,7 +1,7 @@
 # Keeps metrics history and evaluates alerts with a fraction of Prometheus'
 # memory. Its Alertmanager sends the alerts of every VMRule in the cluster:
 # each namespace's VMAlertmanagerConfig routes that namespace's alerts.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: VictoriaMetrics (k8s stack)

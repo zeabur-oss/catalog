@@ -3,7 +3,7 @@
 # multi-node, where it becomes the default storage class. Optional on
 # single-node, where a replica has nowhere else to go; it still gives expandable
 # volumes and snapshots there.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Longhorn

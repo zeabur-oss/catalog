@@ -1,6 +1,6 @@
 # Serves Gateway API and Ingress, and hosts the CrowdSec bouncer. Ingress NGINX
 # was retired in March 2026.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Traefik Proxy

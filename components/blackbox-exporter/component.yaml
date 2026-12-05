@@ -1,7 +1,7 @@
 # Probes HTTP, TCP and DNS targets; it comes from the Prometheus project, and
 # uptime alerts are plain rules. It needs VictoriaMetrics, so it follows
 # VictoriaMetrics' defaults.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Prometheus Blackbox Exporter

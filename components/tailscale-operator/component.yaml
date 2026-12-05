@@ -3,7 +3,7 @@
 # without a domain still serves trusted HTTPS; a Service is proxied as it is,
 # without TLS. Optional: it needs a Tailscale account, and an Ingress needs
 # HTTPS and MagicDNS enabled on the tailnet.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Tailscale Kubernetes operator

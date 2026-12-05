@@ -27,7 +27,7 @@ pub enum ComponentKind {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Component {
-    /// `catalog.zeabur.com/v1`.
+    /// `catalog.zeabur.com/v2`.
     pub api_version: ApiVersion,
     /// `Component`.
     pub kind: ComponentKind,

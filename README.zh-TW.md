@@ -46,7 +46,7 @@ components/<id>/README*.md                它的 README：README.md、README.zh-
 templates/<id>/template.yaml              一個應用程式：輸入、服務、安全性、煙霧測試
 templates/<id>/manifests.yaml             它的 Kubernetes 物件
 templates/<id>/e2e.yaml                       該範本只在測試使用的輸入（選用）
-schema/v1/                                兩種檔案的 JSON Schema
+schema/v2/                                兩種檔案的 JSON Schema
 config/licenses.yaml                      OSI 核准的 SPDX 識別碼，以及只能手動啟用的例外
 config/kubernetes.yaml                    Kubernetes 版本；e2e 使用的 kind 節點版本
 config/budget.yaml                        單節點記憶體預算（MiB）
@@ -60,7 +60,7 @@ docs/                                     文件
 兩種檔案都使用同一個外層格式：
 
 ```yaml
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component                   # 或 Template
 metadata:
   name: Traefik Proxy

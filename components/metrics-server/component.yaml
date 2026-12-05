@@ -1,6 +1,6 @@
 # Serves metrics.k8s.io for HPA and `kubectl top`. It keeps no history, so it is
 # the cheapest source of live CPU and memory.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Kubernetes Metrics Server

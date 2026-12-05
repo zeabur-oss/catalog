@@ -2,7 +2,7 @@
 # from kernel events, and keeps each namespace's recent alerts in a PolicyReport
 # there, readable with namespace admin rights. Optional: it needs a privileged
 # eBPF probe and a kernel with BTF (5.8 or later).
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Falco

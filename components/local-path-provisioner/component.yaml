@@ -4,7 +4,7 @@
 # elsewhere. k3s and KubeSolo already ship it as `local-path`; this component
 # is for clusters that do not (RKE2, or k3s started with `--disable=local-storage`)
 # or that want the storage class chosen and tuned from the catalog.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Local Path Provisioner

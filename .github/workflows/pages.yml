@@ -1,5 +1,5 @@
 # A published release that is not a pre-release publishes its static API, api-v<N>.tar.gz, to
-# GitHub Pages under /v<N>/ (https://oss-catalog.zeabur.com/v1/). The gh-pages branch keeps every
+# GitHub Pages under /v<N>/ (https://oss-catalog.zeabur.com/v2/). The gh-pages branch keeps every
 # major: a release replaces only its own v<N>/, so the last release of an older major stays there.
 # Manual run, on the tag of a published release (gh workflow run pages --ref vX.Y.Z): publish it
 # again, such as to roll back. Pages takes the run's commit as the build version and keeps the live

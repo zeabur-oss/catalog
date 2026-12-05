@@ -28,7 +28,7 @@ func quantityPatterns(v any, found map[string]bool) {
 }
 
 func TestQuantityPatternAgreesWithKubernetes(t *testing.T) {
-	data, err := os.ReadFile("../../../schema/v1/component-file.schema.json")
+	data, err := os.ReadFile("../../../schema/v2/component-file.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}

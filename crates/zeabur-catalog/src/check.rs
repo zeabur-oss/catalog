@@ -1,6 +1,6 @@
 //! `zeabur-catalog check`: the problems of a catalog checkout that CI finds without a cluster.
 //!
-//! Each component and template file must pass its schema in `schema/v1/`. The components must
+//! Each component and template file must pass its schema in `schema/v2/`. The components must
 //! then fit together: references, install order, contributions, inputs and what they provision.
 //! Each template must render, and fit the repository: its ID, services, version and requires. Then
 //! the repository's policy: licences, languages, READMEs and Kubernetes versions.
@@ -140,9 +140,9 @@ fn schema_problems(root: &Path) -> Result<(Vec<Problem>, BTreeMap<PathBuf, Value
     Ok((problems, files))
 }
 
-/// The validator of `schema/v1/<schema>`.
+/// The validator of `schema/v2/<schema>`.
 fn schema_validator(root: &Path, schema: &str) -> Result<jsonschema::Validator, String> {
-    let path = root.join("schema/v1").join(schema);
+    let path = root.join("schema/v2").join(schema);
     let schema: Value =
         serde_json::from_str(&read(&path)?).map_err(|e| format!("{}: {e}", path.display()))?;
     validator(&schema).map_err(|e| format!("{}: {e}", path.display()))
@@ -468,7 +468,7 @@ mod tests {
     #[test]
     fn the_schemas_assert_formats() {
         let schema: Value =
-            serde_json::from_str(&read(&root().join("schema/v1/component.schema.json")).unwrap())
+            serde_json::from_str(&read(&root().join("schema/v2/component.schema.json")).unwrap())
                 .unwrap();
         let validator = validator(&schema).unwrap();
         let mut component: Value = serde_saphyr::from_str(
@@ -483,7 +483,7 @@ mod tests {
     #[test]
     fn a_template_memory_writes_kilo_as_lowercase_k() {
         let schema: Value =
-            serde_json::from_str(&read(&root().join("schema/v1/template.schema.json")).unwrap())
+            serde_json::from_str(&read(&root().join("schema/v2/template.schema.json")).unwrap())
                 .unwrap();
         let validator = validator(&schema).unwrap();
         let mut template: Value = serde_saphyr::from_str(
