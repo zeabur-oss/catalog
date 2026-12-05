@@ -277,12 +277,22 @@ func httpSmoke(ns string, s Smoke) error {
 		return err
 	}
 	defer func() { cancel(); cmd.Wait() }()
+	method := http.MethodGet
+	if s.HTTP.Method != "" {
+		method = s.HTTP.Method
+	}
+	if method != http.MethodGet && method != http.MethodPost {
+		return fmt.Errorf("HTTP method %q is not GET or POST", method)
+	}
 	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	url := fmt.Sprintf("http://127.0.0.1:%d%s", port, s.HTTP.Path)
 	for {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		req, err := http.NewRequestWithContext(ctx, method, url, strings.NewReader(s.HTTP.Body))
 		if err != nil {
 			return err
+		}
+		if s.HTTP.Body != "" {
+			req.Header.Set("Content-Type", "application/json")
 		}
 		resp, err := client.Do(req)
 		if err == nil {

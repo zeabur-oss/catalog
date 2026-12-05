@@ -64,20 +64,21 @@ security:
   risks:
     - risk: On an empty server, the first account that signs up becomes the system administrator.
       mitigation: >-
-        As soon as Mattermost answers, the mattermost-setup Job signs up the
-        administrator admin with the generated password. Until it finishes,
-        whoever signs up first on the domain becomes the administrator, and the
-        Job leaves that account as it is. After that, an account needs an
-        invitation, and the administrator invites other people. The Job never
-        changes the password of an existing account. After you install, check
-        that you can sign in as admin.
+        A setup container in the Mattermost Pod signs up the administrator
+        admin with the generated password. The Pod is not ready, and the domain
+        gets no traffic, until Mattermost has an account, so nobody can sign up
+        first. After that, an account needs an invitation, and the
+        administrator invites other people. The setup container never changes
+        the password of an existing account, such as admin in data from an
+        earlier install. After you install, check that you can sign in as
+        admin.
       locales:
         zh-TW:
           risk: "全新的伺服器上，第一個註冊的帳號會變成系統管理員。"
-          mitigation: "Mattermost 一能回應，mattermost-setup Job 就會用自動產生的密碼註冊管理員 admin。在它完成之前，網域上第一個註冊的人會成為管理員，Job 不會動那個帳號。之後建立帳號需要邀請，其他人由管理員邀請加入。這個 Job 不會改動既有帳號的密碼。安裝後請確認能用 admin 登入。"
+          mitigation: "Mattermost Pod 裡的設定容器會用自動產生的密碼註冊管理員 admin。Mattermost 有帳號之前，Pod 不會就緒，網域也不會收到流量，所以沒有人能搶先註冊。之後建立帳號需要邀請，其他人由管理員邀請加入。設定容器不會改動既有帳號的密碼，例如先前安裝留下的資料裡的 admin。安裝後請確認能用 admin 登入。"
         zh-CN:
           risk: "全新的服务器上，第一个注册的账号会变成系统管理员。"
-          mitigation: "Mattermost 一能响应，mattermost-setup Job 就会用自动生成的密码注册管理员 admin。在它完成之前，域名上第一个注册的人会成为管理员，Job 不会动那个账号。之后创建账号需要邀请，其他人由管理员邀请加入。这个 Job 不会改动现有账号的密码。安装后请确认能用 admin 登录。"
+          mitigation: "Mattermost Pod 里的设置容器会用自动生成的密码注册管理员 admin。Mattermost 有账号之前，Pod 不会就绪，域名也不会收到流量，所以没有人能抢先注册。之后创建账号需要邀请，其他人由管理员邀请加入。设置容器不会改动现有账号的密码，例如之前安装留下的数据里的 admin。安装后请确认能用 admin 登录。"
     - risk: >-
         Webhooks, slash commands and link previews make the server request
         addresses that users and administrators choose.

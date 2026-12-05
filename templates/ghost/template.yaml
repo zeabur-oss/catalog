@@ -116,15 +116,15 @@ security:
     zh-CN:
       summary: "Ghost 的工作负载在自己的命名空间里运行，镜像以 digest 固定版本，以非 root 身份运行，根文件系统只读，没有 API 令牌，多余的权限也都去掉了。对外连接没有限制。"
   risks:
-    - risk: "If Ghost has not been set up yet, the first visitor can create the site owner."
-      mitigation: "As soon as Ghost answers, the ghost-setup Job creates the owner from ownerEmail and the generated password in ghost-secrets/admin-password. It checks every two seconds, so the window before it runs is short. /ghost and its APIs are open to anyone who can reach the domain, and Ghost has its own sign-in. To limit who can reach /ghost, add an IP limit in the service's network settings."
+    - risk: "/ghost and its APIs are open to anyone who can reach the domain."
+      mitigation: "Ghost has its own sign-in. A setup container in the Ghost Pod creates the owner from ownerEmail and the generated password in ghost-secrets/admin-password. The Pod is not ready, and the domain gets no traffic, until Ghost reports that the owner exists, so no visitor can create the owner first. To limit who can reach /ghost, add an IP limit in the service's network settings."
       locales:
         zh-TW:
-          risk: "如果 Ghost 還沒完成初始化，第一個來的訪客就能建立網站擁有者。"
-          mitigation: "Ghost 一能回應，ghost-setup Job 就會用 ownerEmail 和 ghost-secrets/admin-password 裡產生的密碼建立擁有者。它每兩秒檢查一次，所以空窗期很短。任何連得到網域的人都能打開 /ghost 和它的 API，Ghost 本身有登入機制。想限制誰能連到 /ghost，請在服務的網路設定裡加上 IP 限制。"
+          risk: "任何連得到網域的人都能打開 /ghost 和它的 API。"
+          mitigation: "Ghost 本身有登入機制。Ghost Pod 裡的設定容器會用 ownerEmail 和 ghost-secrets/admin-password 裡產生的密碼建立擁有者。Ghost 回報擁有者已建立之前，Pod 不會就緒，網域也不會收到流量，所以訪客沒辦法搶先建立擁有者。想限制誰能連到 /ghost，請在服務的網路設定裡加上 IP 限制。"
         zh-CN:
-          risk: "如果 Ghost 还没完成初始化，第一个来的访客就能创建网站所有者。"
-          mitigation: "Ghost 一能响应，ghost-setup Job 就会用 ownerEmail 和 ghost-secrets/admin-password 里生成的密码创建所有者。它每两秒检查一次，所以空窗期很短。任何能访问该域名的人都能打开 /ghost 和它的 API，Ghost 本身有登录机制。想限制谁能访问 /ghost，请在服务的网络设置里添加 IP 限制。"
+          risk: "任何能访问该域名的人都能打开 /ghost 和它的 API。"
+          mitigation: "Ghost 本身有登录机制。Ghost Pod 里的设置容器会用 ownerEmail 和 ghost-secrets/admin-password 里生成的密码创建所有者。Ghost 报告所有者已创建之前，Pod 不会就绪，域名也不会收到流量，所以访客没办法抢先创建所有者。想限制谁能访问 /ghost，请在服务的网络设置里添加 IP 限制。"
     - risk: "The MOCO database Pods run MOCO's agent, which the moco component configures, and MOCO keeps the MySQL administrator passwords in the Secret moco-ghost-mysql."
       mitigation: "The moco component creates the permissions for each cluster. Ghost connects as the ghost user, which has rights on the ghost database only. The Ghost Pod has no token."
       locales:

@@ -130,11 +130,15 @@ type Smoke struct {
 	// has none: it is ready when its rollout is complete.
 	Condition string `yaml:"condition" json:"condition,omitempty"`
 	Timeout   string `yaml:"timeout" json:"timeout"`
-	// GET through a port-forward to the Service.
+	// A request through a port-forward to the Service.
 	HTTP *struct {
-		Service  string `yaml:"service" json:"service"`
-		Port     int    `yaml:"port" json:"port"`
-		Path     string `yaml:"path" json:"path"`
+		Service string `yaml:"service" json:"service"`
+		Port    int    `yaml:"port" json:"port"`
+		Path    string `yaml:"path" json:"path"`
+		// GET or POST; GET when empty.
+		Method string `yaml:"method" json:"method,omitempty"`
+		// A JSON request body.
+		Body     string `yaml:"body" json:"body,omitempty"`
 		Status   int    `yaml:"status" json:"status"`
 		Contains string `yaml:"contains" json:"contains,omitempty"`
 	} `yaml:"http" json:"http,omitempty"`

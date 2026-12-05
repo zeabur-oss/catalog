@@ -134,6 +134,37 @@ mod tests {
     }
 
     #[test]
+    fn a_native_sidecar_counts_and_a_run_once_init_container_does_not() {
+        let init = |name: &str, restart: &str| {
+            format!(
+                "        - name: {name}
+          image: example.test/setup@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+{restart}          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {{drop: [ALL]}}
+          resources:
+            requests: {{cpu: 5m, memory: 8Mi}}
+            limits: {{cpu: 1, memory: 32Mi}}
+"
+            )
+        };
+        let manifest = replace(
+            &app(),
+            "      containers:\n",
+            &format!(
+                "      initContainers:\n{}{}      containers:\n",
+                init("migrate", ""),
+                init("setup", "          restartPolicy: Always\n")
+            ),
+        );
+        let [app] = services(&manifest).try_into().unwrap();
+        assert_eq!(app.resources.requests.cpu, "15m");
+        assert_eq!(app.resources.requests.memory, "24Mi");
+        assert_eq!(app.resources.limits.cpu, "1100m");
+        assert_eq!(app.resources.limits.memory, "64Mi");
+    }
+
+    #[test]
     fn a_route_host_is_a_domain_of_the_workload_behind_its_service() {
         let ingress = |backend: &str| {
             format!(
