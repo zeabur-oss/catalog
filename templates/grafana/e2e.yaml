@@ -1,0 +1,23 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: postgresql-ready
+    resource: clusters.postgresql.cnpg.io/grafana-db
+    condition: condition=Ready
+    timeout: 900s
+  - name: grafana-ready
+    resource: deployment/grafana
+    timeout: 600s
+    http: {service: grafana, port: 3000, path: /api/health, status: 200, contains: '"database": "ok"'}
+  - name: authentication-required
+    resource: deployment/grafana
+    timeout: 120s
+    http: {service: grafana, port: 3000, path: /api/org, status: 401}
+  - name: administrator-created
+    resource: clusters.postgresql.cnpg.io/grafana-db
+    condition: condition=Ready
+    timeout: 120s
+    sql:
+      cluster: grafana-db
+      database: grafana
+      query: SELECT count(*) FROM "user" WHERE login = 'admin' AND is_admin
+      expect: "1"

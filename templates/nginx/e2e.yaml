@@ -1,0 +1,11 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: nginx-ready
+    resource: deployment/nginx
+    timeout: 180s
+    http:
+      service: nginx
+      port: 8080
+      path: /
+      status: 200
+      contains: Hello from Nginx deployed on Zeabur OSS!

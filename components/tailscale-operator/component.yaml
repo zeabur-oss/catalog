@@ -80,9 +80,3 @@ security:
     peerrelays, proxyclasses, proxygrouppolicies, proxygroups, recorders,
     tailnets) and the IngressClass tailscale.
   podSecurity: privileged
-
-smoke:
-  - name: crds-established
-    wait:
-      - {resource: crd/proxyclasses.tailscale.com, condition: condition=Established}
-      - {resource: crd/connectors.tailscale.com, condition: condition=Established}

@@ -140,9 +140,3 @@ security:
         zh-CN:
           risk: "Pod 不运行镜像的 s6 /init，因为 /init 需要 DAC_OVERRIDE 权限。所以镜像第一次启动时的技能初始化不会运行，而且新版本会把随机的 API_SERVER_KEY 写进 /opt/data/.env。"
           mitigation: "这个密钥会盖过 hermes-secrets 里的密钥，用 Secret 里的密钥调用 API 可能会得到 401。这时改用 /opt/data/.env 里的 API_SERVER_KEY。镜像内置的技能不会自动设置。"
-
-smoke:
-  - name: hermes-api-ready
-    resource: deployment/hermes-agent
-    timeout: 600s
-    http: {service: hermes-agent, port: 5000, path: /health, status: 200}

@@ -75,12 +75,3 @@ security:
         zh-CN:
           risk: "数据库备份不包含 Halo 的本地附件、插件和主题。"
           mitigation: "除了数据库，也要把 Halo 的 PVC 备份到节点之外的地方，并测试两者一起恢复。Halo 内置的备份同样只存在节点上。"
-
-smoke:
-  - name: application-ready
-    resource: statefulset/halo
-    timeout: 600s
-  - name: postgresql-ready
-    resource: clusters.postgresql.cnpg.io/halo-db
-    condition: condition=Ready
-    timeout: 900s

@@ -1,0 +1,29 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: standalone
+    manifest: |
+      # Proves MariaDB runs under restricted Pod Security.
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: catalog-smoke
+        labels: {pod-security.kubernetes.io/enforce: restricted}
+      ---
+      apiVersion: k8s.mariadb.com/v1alpha1
+      kind: MariaDB
+      metadata: {name: smoke, namespace: catalog-smoke}
+      spec:
+        storage: {size: 1Gi}
+        podSecurityContext:
+          runAsNonRoot: true
+          runAsUser: 999
+          runAsGroup: 999
+          fsGroup: 999
+          seccompProfile: {type: RuntimeDefault}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+    wait:
+      - {resource: mariadbs.k8s.mariadb.com/smoke, namespace: catalog-smoke, condition: condition=Ready}
+    # Pulls the MariaDB image first.
+    timeout: 600s

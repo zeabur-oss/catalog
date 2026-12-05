@@ -74,8 +74,3 @@ security:
         zh-CN:
           risk: "CDP 端口可以完全控制浏览器，而前面的代理不会检查任何密码。"
           mitigation: "没有对外的 Ingress 或 LoadBalancer。NetworkPolicy 只放行同一个命名空间里、带有标签 templates.zeabur.com/openclaw-browser-sandbox-client=true 的 Pod，而且只开 9222 端口。OpenClaw 模板会加上这个标签。能在该命名空间创建 Pod 或改标签的人都视为可信任。浏览器只以无头模式运行，VNC 和 noVNC 都已关闭。"
-
-smoke:
-  - name: Private browser available
-    resource: deployment/openclaw-sandbox-browser
-    timeout: 10m

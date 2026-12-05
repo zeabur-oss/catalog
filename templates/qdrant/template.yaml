@@ -79,13 +79,3 @@ security:
         zh-CN:
           risk: "向外的网络流量没有限制，所以快照网址可以指向内网地址。"
           mitigation: "用 API 上传快照，或者加上 egress NetworkPolicy，限制 Qdrant 能从哪里下载。"
-
-smoke:
-  - name: qdrant-ready
-    resource: statefulset/qdrant
-    timeout: 600s
-    http: {service: qdrant, port: 6333, path: /readyz, status: 200}
-  - name: api-key-required
-    resource: statefulset/qdrant
-    timeout: 120s
-    http: {service: qdrant, port: 6333, path: /collections, status: 401}

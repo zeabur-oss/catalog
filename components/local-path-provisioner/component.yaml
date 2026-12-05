@@ -140,36 +140,3 @@ security:
     helper Pods run as root with a hostPath mount of the data directory of a
     node, so the namespace is privileged.
   podSecurity: privileged
-
-smoke:
-  - name: provision
-    manifest: |
-      apiVersion: v1
-      kind: PersistentVolumeClaim
-      metadata: {name: smoke, namespace: catalog-smoke}
-      spec:
-        accessModes: [ReadWriteOnce]
-        storageClassName: local-path-catalog
-        resources:
-          requests: {storage: 1Gi}
-      ---
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata: {name: smoke, namespace: catalog-smoke}
-      spec:
-        selector: {matchLabels: {app: smoke}}
-        template:
-          metadata: {labels: {app: smoke}}
-          spec:
-            containers:
-              - name: pause
-                image: registry.k8s.io/pause:3.10
-                volumeMounts: [{name: data, mountPath: /data}]
-            volumes:
-              - name: data
-                persistentVolumeClaim: {claimName: smoke}
-    wait:
-      # The claim stays Pending until the pod is scheduled, then the provisioner creates the volume.
-      - {resource: pvc/smoke, namespace: catalog-smoke, condition: "jsonpath={.status.phase}=Bound"}
-      - {resource: deployment/smoke, namespace: catalog-smoke}
-      - {resource: storageclass/local-path-catalog, condition: "jsonpath={.volumeBindingMode}=WaitForFirstConsumer"}

@@ -1,6 +1,7 @@
 //! `components/<id>/e2e.yaml`: the test data of a component. Only CI reads it, and the API does
 //! not publish it. Its values stand for what a person sets in the person's layer, and its
-//! Secrets for the Secret keys a person gives.
+//! Secrets for the Secret keys a person gives. Its smoke checks, and those of
+//! `templates/<id>/e2e.yaml`, are what the Go e2e runs after install.
 #![expect(
     clippy::disallowed_types,
     reason = "test values are Helm values, which are YAML of any shape"
@@ -35,6 +36,107 @@ pub(crate) struct ComponentE2e {
     /// The value of each Secret key, by Secret name, then key.
     #[serde(default)]
     pub(crate) secrets: BTreeMap<String, BTreeMap<String, String>>,
+    /// Checks after install, which may apply objects.
+    #[serde(default)]
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the Go e2e runs it; check reads it strictly only")
+    )]
+    pub(crate) smoke: Vec<Smoke>,
+}
+
+/// A smoke check of a component.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[expect(dead_code, reason = "the Go e2e runs it; check reads it strictly only")]
+pub(crate) struct Smoke {
+    /// Its name.
+    pub(crate) name: String,
+    /// Objects to apply first, in the namespace `catalog-smoke`.
+    #[serde(default)]
+    pub(crate) manifest: Option<String>,
+    /// What to wait for after the objects are applied.
+    pub(crate) wait: Vec<Wait>,
+    /// How long to wait; 180 seconds when absent, such as `600s`.
+    #[serde(default)]
+    pub(crate) timeout: Option<String>,
+}
+
+/// One `kubectl wait` of a smoke check.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[expect(dead_code, reason = "the Go e2e runs it; check reads it strictly only")]
+pub(crate) struct Wait {
+    /// One object as `kind/name`, or a kind alone with a selector or `all`.
+    pub(crate) resource: String,
+    /// The namespace of the objects.
+    #[serde(default)]
+    pub(crate) namespace: Option<String>,
+    /// The labels of the objects.
+    #[serde(default)]
+    pub(crate) selector: Option<BTreeMap<String, String>>,
+    /// Every object of the kind.
+    #[serde(default)]
+    pub(crate) all: bool,
+    /// What the objects reach, as a `kubectl wait --for` value; a workload without one is
+    /// ready when kstatus finds it Current.
+    #[serde(default)]
+    pub(crate) condition: Option<String>,
+}
+
+/// A smoke check of a template, in its namespace.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[expect(dead_code, reason = "the Go e2e runs it; check reads it strictly only")]
+pub(crate) struct TemplateSmoke {
+    /// Its name.
+    pub(crate) name: String,
+    /// The object to wait for, as `kind/name`.
+    pub(crate) resource: String,
+    /// What it reaches, as a `kubectl wait --for` value.
+    #[serde(default)]
+    pub(crate) condition: Option<String>,
+    /// How long to wait, such as `600s`.
+    pub(crate) timeout: String,
+    /// A GET through a port-forward to a Service.
+    #[serde(default)]
+    pub(crate) http: Option<HttpCheck>,
+    /// One read-only `SELECT` on a `CloudNativePG` primary.
+    #[serde(default)]
+    pub(crate) sql: Option<SqlCheck>,
+}
+
+/// A GET through a port-forward to a Service.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[expect(dead_code, reason = "the Go e2e runs it; check reads it strictly only")]
+pub(crate) struct HttpCheck {
+    /// The Service.
+    pub(crate) service: String,
+    /// Its port.
+    pub(crate) port: u16,
+    /// The path, from `/`.
+    pub(crate) path: String,
+    /// The status it answers with.
+    pub(crate) status: u16,
+    /// Text the body contains.
+    #[serde(default)]
+    pub(crate) contains: Option<String>,
+}
+
+/// One read-only `SELECT` on a `CloudNativePG` primary.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[expect(dead_code, reason = "the Go e2e runs it; check reads it strictly only")]
+pub(crate) struct SqlCheck {
+    /// The `CloudNativePG` cluster.
+    pub(crate) cluster: String,
+    /// The database.
+    pub(crate) database: String,
+    /// The query, which starts with `SELECT`.
+    pub(crate) query: String,
+    /// What it prints.
+    pub(crate) expect: String,
 }
 
 impl ComponentE2e {

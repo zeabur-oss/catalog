@@ -1,0 +1,6 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: operational
+    wait:
+      - {resource: vlsingles.operator.victoriametrics.com/victoria-logs, namespace: observability, condition: "jsonpath={.status.updateStatus}=operational"}
+      - {resource: vlagents.operator.victoriametrics.com/collector, namespace: observability, condition: "jsonpath={.status.updateStatus}=operational"}

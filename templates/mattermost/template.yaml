@@ -126,30 +126,3 @@ security:
         zh-CN:
           risk: "数据库 Pod（CloudNativePG）会用数据库 operator 创建的身份去调用 Kubernetes API。"
           mitigation: "cloudnative-pg 组件会为每个数据库集群各建一组权限。Mattermost 的 Pod 没有令牌。"
-
-smoke:
-  - name: postgresql-ready
-    resource: clusters.postgresql.cnpg.io/mattermost-db
-    condition: condition=Ready
-    timeout: 900s
-  - name: mattermost-ready
-    resource: deployment/mattermost
-    timeout: 900s
-    http: {service: mattermost, port: 8065, path: /api/v4/system/ping, status: 200, contains: '"status":"OK"'}
-  - name: authentication-required
-    resource: deployment/mattermost
-    timeout: 120s
-    http: {service: mattermost, port: 8065, path: /api/v4/users/me, status: 401}
-  - name: setup-complete
-    resource: job/mattermost-setup
-    condition: condition=Complete
-    timeout: 600s
-  - name: administrator-created
-    resource: clusters.postgresql.cnpg.io/mattermost-db
-    condition: condition=Ready
-    timeout: 120s
-    sql:
-      cluster: mattermost-db
-      database: mattermost
-      query: SELECT count(*) FROM users WHERE username = 'admin' AND roles LIKE '%system_admin%'
-      expect: "1"

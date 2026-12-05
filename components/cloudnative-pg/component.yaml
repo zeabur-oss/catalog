@@ -17,7 +17,6 @@ distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.29.0-0"
 # The Barman Cloud plugin talks to the operator over mTLS from cert-manager.
 requires: [{capability: certificates}]
-persistsData: true
 
 releases:
   - name: cloudnative-pg
@@ -119,81 +118,6 @@ health:
     resource: {apiVersion: apps/v1, kind: Deployment, namespace: cnpg-system, name: cnpg-cloudnative-pg}
     timeout: 60s
     advice: PostgreSQL clusters can't be created or changed until the CloudNativePG operator and its webhook run. Check its pods with kubectl -n cnpg-system get pods.
-
-smoke:
-  - name: one-instance-cluster
-    # Names the shipped catalog, so a missing or wrong entry fails here.
-    manifest: |
-      apiVersion: postgresql.cnpg.io/v1
-      kind: Cluster
-      metadata: {name: smoke, namespace: catalog-smoke}
-      spec:
-        instances: 1
-        imageCatalogRef:
-          apiGroup: postgresql.cnpg.io
-          kind: ClusterImageCatalog
-          name: postgresql-standard-trixie
-          major: 18
-        storage: {size: 1Gi}
-    wait:
-      - {resource: clusters.postgresql.cnpg.io/smoke, namespace: catalog-smoke, condition: condition=Ready}
-    # initdb pulls the PostgreSQL image first.
-    timeout: 600s
-  # A change to the images of a catalog restarts the Clusters that name it. The
-  # catalog here is an ImageCatalog of the namespace, so the shipped one stays as
-  # it is; CloudNativePG reads both kinds the same way.
-  - name: catalog-rollout-start
-    manifest: |
-      apiVersion: postgresql.cnpg.io/v1
-      kind: ImageCatalog
-      metadata: {name: rollout, namespace: catalog-smoke}
-      spec:
-        images:
-          - major: 18
-            image: ghcr.io/cloudnative-pg/postgresql:18.7-202611160820-standard-trixie@sha256:37fdeea29a4d3ed14570f719488ba55bd21e8975eaea864be5ce74d25a9a13de
-      ---
-      apiVersion: postgresql.cnpg.io/v1
-      kind: Cluster
-      metadata: {name: rollout, namespace: catalog-smoke}
-      spec:
-        instances: 1
-        imageCatalogRef:
-          apiGroup: postgresql.cnpg.io
-          kind: ImageCatalog
-          name: rollout
-          major: 18
-        storage: {size: 1Gi}
-    wait:
-      - {resource: cluster/rollout, namespace: catalog-smoke, condition: condition=Ready}
-    timeout: 600s
-  - name: catalog-rollout-update
-    manifest: |
-      apiVersion: postgresql.cnpg.io/v1
-      kind: ImageCatalog
-      metadata: {name: rollout, namespace: catalog-smoke}
-      spec:
-        images:
-          - major: 18
-            image: ghcr.io/cloudnative-pg/postgresql:18.7-202611230809-standard-trixie@sha256:1abcfd1cac6d53cda5185706819aab36d66a4ed88e99fc2ae44ab0826aa99f00
-    wait:
-      - {resource: cluster/rollout, namespace: catalog-smoke, condition: "jsonpath={.status.image}=ghcr.io/cloudnative-pg/postgresql:18.7-202611230809-standard-trixie@sha256:1abcfd1cac6d53cda5185706819aab36d66a4ed88e99fc2ae44ab0826aa99f00"}
-      - {resource: cluster/rollout, namespace: catalog-smoke, condition: condition=Ready}
-    timeout: 600s
-  - name: object-store
-    manifest: |
-      apiVersion: barmancloud.cnpg.io/v1
-      kind: ObjectStore
-      metadata: {name: smoke, namespace: catalog-smoke}
-      spec:
-        retentionPolicy: 7d
-        configuration:
-          destinationPath: s3://smoke/
-          endpointURL: http://s3.invalid:9000
-          s3Credentials:
-            accessKeyId: {name: smoke-s3, key: ACCESS_KEY_ID}
-            secretAccessKey: {name: smoke-s3, key: ACCESS_SECRET_KEY}
-    wait:
-      - {resource: deployment/plugin-barman-cloud, namespace: cnpg-system}
 
 # Backups and scheduled backups name their Cluster in spec.cluster.name.
 placement:

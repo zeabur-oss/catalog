@@ -42,7 +42,6 @@ mod tests {
                 },
                 "services": [],
                 "security": {"summary": "s", "risks": []},
-                "smoke": [],
             }),
         );
         let quantities = json!({"cpu": "10m", "memory": "16Mi"});

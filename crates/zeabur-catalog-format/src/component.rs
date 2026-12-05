@@ -40,9 +40,6 @@ pub struct Component {
     /// The Kubernetes versions it supports, as a `SemVer` range like Helm's `kubeVersion`.
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub kube_version: String,
-    /// It keeps state in volumes, so uninstalling it loses data.
-    #[serde(default)]
-    pub persists_data: bool,
     /// The components installed before it.
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
@@ -63,9 +60,6 @@ pub struct Component {
     /// What it needs beyond its measured idle use.
     #[serde(default)]
     pub resources: Option<Resources>,
-    /// `NetworkPolicy` objects for its namespaces, applied before the releases.
-    #[serde(default)]
-    pub network_policies: Option<String>,
     /// Values it adds to releases of other components.
     #[serde(default)]
     pub contributes: Vec<Contribution>,
@@ -76,9 +70,6 @@ pub struct Component {
     /// Read-only checks of an installed component.
     #[serde(default)]
     pub health: Vec<Health>,
-    /// Extra e2e checks after install.
-    #[serde(default)]
-    pub smoke: Vec<Smoke>,
     /// What the upstream keeps on uninstall.
     #[serde(default)]
     pub leftovers: Vec<String>,
@@ -661,51 +652,6 @@ pub enum SelectorOperator {
     Exists,
     /// The label is absent.
     DoesNotExist,
-}
-
-/// An e2e check after install.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct Smoke {
-    /// Its name.
-    pub name: String,
-    /// Objects to apply first, in the namespace `catalog-smoke`.
-    #[serde(default)]
-    pub manifest: Option<String>,
-    /// What to wait for after the objects are applied.
-    pub wait: Vec<Wait>,
-    /// How long to wait; 180 seconds when absent.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::TIMEOUT)))]
-    pub timeout: Option<String>,
-}
-
-/// One `kubectl wait` of a smoke check.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("allOf" = [{"if": {"properties": {"resource": {"pattern": crate::schema::pattern::ROLLOUT}}}, "then": {"properties": {"condition": {"pattern": "^jsonpath="}}}, "else": {"required": ["condition"]}}], "if" = {"properties": {"resource": {"pattern": "/"}}}, "then" = {"not": {"anyOf": [{"required": ["selector"]}, {"required": ["all"]}]}}, "else" = {"oneOf": [{"required": ["selector"]}, {"required": ["all"]}]})))]
-pub struct Wait {
-    /// One object as `kind/name`, or a kind alone with a selector or `all`.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::WAIT_RESOURCE)))]
-    pub resource: String,
-    /// The namespace of the objects.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub namespace: Option<String>,
-    /// The labels of the objects.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(extend("minProperties" = 1)))]
-    pub selector: Option<BTreeMap<String, String>>,
-    /// Every object of the kind.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(extend("const" = true)))]
-    pub all: bool,
-    /// What the objects reach, as a `kubectl wait --for` value.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::CONDITION)))]
-    pub condition: Option<String>,
 }
 
 /// The prefix of the releases that [`default_accounts`] adds.

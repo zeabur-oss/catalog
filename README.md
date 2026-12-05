@@ -66,9 +66,9 @@ a cluster is missing; it never installs components itself.
 components/<id>/component.yaml            One upstream; provides names its capability
 components/<id>/README*.md                Its READMEs: README.md, README.zh-TW.md, README.zh-CN.md
 components/<id>/e2e.yaml                  test data of that component, never published (optional)
-templates/<id>/template.yaml              one application: inputs, services, security, smoke checks
+templates/<id>/template.yaml              one application: inputs, services, security
 templates/<id>/manifests.yaml             its Kubernetes objects
-templates/<id>/e2e.yaml                       test-only inputs of that template (optional)
+templates/<id>/e2e.yaml                       test-only inputs and smoke checks of that template (optional)
 schema/v2/                                JSON Schemas for both, generated from crates/
 config/licenses.yaml                      OSI-approved SPDX identifiers; opt-in-only exceptions
 config/kubernetes.yaml                    Kubernetes versions; kind node version for e2e

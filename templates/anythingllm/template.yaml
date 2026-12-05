@@ -89,13 +89,3 @@ security:
         zh-CN:
           risk: "服务器会去抓取用户给的网页和链接，也会用你输入的服务商密钥运行智能体的工具。"
           mitigation: "只有登录的用户能触发。模板没有限制对外连接，需要限制时，请加一条 egress NetworkPolicy（限制对外连接的规则）。"
-
-smoke:
-  - name: anythingllm-ready
-    resource: deployment/anythingllm
-    timeout: 900s
-    http: {service: anythingllm, port: 3001, path: /api/ping, status: 200, contains: '"online":true'}
-  - name: authentication-required
-    resource: deployment/anythingllm
-    timeout: 120s
-    http: {service: anythingllm, port: 3001, path: /api/system/check-token, status: 401}

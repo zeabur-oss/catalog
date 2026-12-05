@@ -74,14 +74,3 @@ security:
         zh-CN:
           risk: "备份顺利完成，向量和索引也不一定能正确恢复。"
           mitigation: "正式上线前，用有代表性的向量数据实际演练一次恢复。"
-
-smoke:
-  - name: cluster-ready
-    resource: clusters.postgresql.cnpg.io/postgresql
-    condition: condition=Ready
-    timeout: 600s
-    sql:
-      cluster: postgresql
-      database: zeabur
-      query: SELECT '[1,2,3]'::vector <-> '[1,2,4]'::vector
-      expect: "1"

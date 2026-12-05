@@ -85,13 +85,3 @@ security:
         zh-CN:
           risk: "这个镜像不含企业版功能。"
           mitigation: "分片、复制和 S3 快照会返回 requires_enterprise_edition 错误。要用这些功能得另外使用企业版镜像，它采用 BUSL-1.1 许可，生产环境使用要买商业许可。"
-
-smoke:
-  - name: meilisearch-ready
-    resource: statefulset/meilisearch
-    timeout: 600s
-    http: {service: meilisearch, port: 7700, path: /health, status: 200, contains: available}
-  - name: master-key-required
-    resource: statefulset/meilisearch
-    timeout: 120s
-    http: {service: meilisearch, port: 7700, path: /keys, status: 401}

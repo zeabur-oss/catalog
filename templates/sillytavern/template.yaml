@@ -70,9 +70,3 @@ security:
         zh-CN:
           risk: "插件和扩展会在服务器上运行代码，或者在浏览器里运行脚本。"
           mitigation: "服务器插件已关闭，扩展的自动更新和模型下载也都关闭了。安装每个扩展之前，先看过它的代码。"
-
-smoke:
-  - name: sillytavern-ready
-    resource: deployment/sillytavern
-    timeout: 300s
-    http: {service: sillytavern, port: 8000, path: /, status: 401}

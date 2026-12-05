@@ -564,8 +564,6 @@ services:
     ports: [{name: http, port: 8080}]
     resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {cpu: 100m, memory: 128Mi}}
 security: {summary: Reads nothing., risks: []}
-smoke:
-  - {name: ready, resource: deployment/blog, timeout: 60s}
 "#;
 
     /// Not YAML until the installer expands its template field.

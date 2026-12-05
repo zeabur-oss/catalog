@@ -1,0 +1,11 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: cluster-ready
+    resource: cluster/postgresql
+    condition: condition=Ready
+    timeout: 600s
+    sql:
+      cluster: postgresql
+      database: app
+      query: SELECT 1
+      expect: "1"

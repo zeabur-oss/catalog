@@ -16,3 +16,78 @@ values:
           url: https://token.invalid/token
           subjectField: subject_token
           form: {grant_type: "urn:ietf:params:oauth:grant-type:token-exchange"}
+
+smoke:
+  - name: ready
+    wait:
+      - {resource: certificate/zot-tls, namespace: zot, condition: condition=Ready}
+      - {resource: statefulset/zot, namespace: zot}
+  # In zot's namespace: the CA it checks against is the zot-tls Secret there.
+  # The zot-builder NetworkPolicy admits only builds, the builder and nodes,
+  # so a second policy, for this test only, admits the probe.
+  - name: tls-v2
+    manifest: |
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: {name: smoke-probe, namespace: zot}
+      spec:
+        podSelector:
+          matchLabels: {app.kubernetes.io/name: zot}
+        policyTypes: [Ingress]
+        ingress:
+          - from:
+              - podSelector:
+                  matchLabels: {catalog.zeabur.com/smoke: tls-v2}
+            ports:
+              - {port: 5000, protocol: TCP}
+      ---
+      apiVersion: batch/v1
+      kind: Job
+      metadata: {name: smoke, namespace: zot}
+      spec:
+        backoffLimit: 6
+        template:
+          metadata:
+            labels: {catalog.zeabur.com/smoke: tls-v2}
+          spec:
+            restartPolicy: Never
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 65532
+              seccompProfile: {type: RuntimeDefault}
+            containers:
+              - name: curl
+                image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities: {drop: [ALL]}
+                args: [-sSf, --cacert, /tls/ca.crt, "https://zot.zot.svc:5000/v2/"]
+                volumeMounts: [{name: tls, mountPath: /tls}]
+            volumes: [{name: tls, secret: {secretName: zot-tls}}]
+    wait:
+      - {resource: job/smoke, namespace: zot, condition: condition=Complete}
+  - name: builder-ready
+    wait:
+      - {resource: deployment/zeabur-builder, namespace: builder-system}
+      - {resource: crd/builds.builder.zeabur.com, condition: condition=Established}
+  # With the agent on in e2e.yaml, the agent settings reach the
+  # ClusterBuilder, and a run reads its auth: with no ServiceAccount
+  # builder-agent in the namespace, the run waits with ModelKeyMissing before
+  # it creates a Job or calls the model. An archive source with a made-up
+  # digest needs no Git server; nothing pulls it.
+  - name: agent
+    manifest: |
+      apiVersion: builder.zeabur.com/v1alpha1
+      kind: Build
+      metadata: {name: smoke, namespace: catalog-smoke}
+      spec:
+        source:
+          type: archive
+          archive: {digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
+        builderRef: agent
+    wait:
+      - {resource: clusterbuilders.builder.zeabur.com/agent, condition: "jsonpath={.spec.agent.model.auth.tokenExchange.serviceAccountName}=builder-agent"}
+      - resource: buildruns.builder.zeabur.com
+        selector: {builder.zeabur.com/build: smoke}
+        namespace: catalog-smoke
+        condition: "jsonpath={.status.reason}=ModelKeyMissing"
