@@ -189,6 +189,22 @@ impl Quantity {
         self.amount.mantissa > 0
     }
 
+    /// The value in units of `10^exponent`, rounded up away from zero, as Go's `ScaledValue`
+    /// gives it: `1.5Gi` at `6` is `1611`. `None` when it is too large for this port.
+    #[must_use]
+    pub fn scaled_value(&self, exponent: i32) -> Option<i128> {
+        let Amount {
+            mantissa,
+            exponent: own,
+        } = self.amount;
+        let power = own.checked_sub(exponent)?;
+        if power >= 0 {
+            return mantissa.checked_mul(10_i128.checked_pow(u32::try_from(power).ok()?)?);
+        }
+        let divisor = 10_i128.checked_pow(power.unsigned_abs())?;
+        Some(mantissa / divisor + (mantissa % divisor).signum())
+    }
+
     /// The sum, as Go's `Add` gives it: a zero takes the format of what is added to it. `None`
     /// when it is too large for this port.
     #[must_use]
@@ -419,6 +435,10 @@ mod tests {
         assert_eq!(sum(&["512Mi", "512Mi"]), "1Gi");
         assert_eq!(sum(&["100m", "1Gi"]), "1073741824100m");
         assert_eq!(q("2").checked_add(q("2")), Some(q("4")));
+        assert_eq!(q("1.5Gi").scaled_value(0), Some(1_610_612_736));
+        assert_eq!(q("250m").scaled_value(-3), Some(250));
+        assert_eq!(q("1500u").scaled_value(-3), Some(2));
+        assert_eq!(q("2k").scaled_value(-3), Some(2_000_000));
     }
 
     /// The output of `resource.MustParse(in).String()` with apimachinery v0.37.2.

@@ -518,7 +518,9 @@ impl BackendPort {
     }
 }
 
-/// The requests and limits of `containers`, summed. One container gives its own text.
+/// The requests and limits of `containers`, summed. One container gives its own text. A text
+/// that the `ServiceResources` schema does not take, such as `1.5Gi` or `100u`, becomes whole
+/// bytes or millicores, rounded up.
 fn sum(
     containers: &[Option<ResourceRequirements>],
     at: &str,
@@ -540,13 +542,10 @@ fn sum(
             derived.push(at, LintRule::PositiveResource { resource });
             return None;
         }
-        if let [one] = texts.as_slice() {
-            return Some(one.clone());
-        }
         let mut total: Option<Quantity> = None;
-        for text in texts {
-            let Some(q) = Quantity::parse(&text) else {
-                let value = text;
+        for text in &texts {
+            let Some(q) = Quantity::parse(text) else {
+                let value = text.clone();
                 derived.push(
                     at,
                     LintRule::ServiceQuantity {
@@ -562,7 +561,11 @@ fn sum(
                 None => q,
             });
         }
-        total.map(|t| t.to_string())
+        let text = match texts.as_slice() {
+            [one] => one.clone(),
+            _ => total?.to_string(),
+        };
+        published(resource, &text, total?)
     };
     let requests = (quantity("requests", "cpu"), quantity("requests", "memory"));
     let limits = (quantity("limits", "cpu"), quantity("limits", "memory"));
@@ -578,5 +581,83 @@ fn sum(
             },
         }),
         _ => None,
+    }
+}
+
+/// `text`, the value `quantity` of `resource`, in a form that the `ServiceResources` schema takes:
+/// as written when the schema takes it, else memory in whole bytes with the largest binary
+/// suffix that divides it, and CPU in whole millicores, or cores when they divide it.
+fn published(resource: &str, text: &str, quantity: Quantity) -> Option<String> {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if resource == "memory" {
+        // ^[1-9][0-9]*(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)?$
+        const SUFFIXES: [&str; 12] = [
+            "Ki", "Mi", "Gi", "Ti", "Pi", "Ei", "k", "M", "G", "T", "P", "E",
+        ];
+        let number = SUFFIXES
+            .iter()
+            .find_map(|s| text.strip_suffix(s))
+            .unwrap_or(text);
+        if digits(number) && !number.starts_with('0') {
+            return Some(text.to_owned());
+        }
+        let mut bytes = quantity.scaled_value(0)?;
+        let mut suffix = "";
+        for binary in ["Ki", "Mi", "Gi", "Ti", "Pi", "Ei"] {
+            if bytes == 0 || bytes % 1024 != 0 {
+                break;
+            }
+            bytes /= 1024;
+            suffix = binary;
+        }
+        return Some(format!("{bytes}{suffix}"));
+    }
+    // ^[0-9]+(\.[0-9]+)?m?$
+    let number = text.strip_suffix('m').unwrap_or(text);
+    let shaped = match number.split_once('.') {
+        Some((whole, fraction)) => digits(whole) && digits(fraction),
+        None => digits(number),
+    };
+    if shaped {
+        return Some(text.to_owned());
+    }
+    let millis = quantity.scaled_value(-3)?;
+    Some(if millis % 1000 == 0 {
+        (millis / 1000).to_string()
+    } else {
+        format!("{millis}m")
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Quantity, published};
+
+    /// The schema takes `^[1-9][0-9]*(Ki|…|E)?$` for memory and `^[0-9]+(\.[0-9]+)?m?$` for
+    /// CPU.
+    #[test]
+    fn a_quantity_takes_a_form_the_schema_takes() {
+        for (resource, text, want) in [
+            ("memory", "1.5Gi", "1536Mi"),
+            ("memory", "0.5Gi", "512Mi"),
+            ("memory", "1e9", "1000000000"),
+            ("memory", "0.1Ki", "103"),
+            ("memory", "1536Mi", "1536Mi"),
+            ("memory", "1G", "1G"),
+            ("memory", "64Mi", "64Mi"),
+            ("cpu", "100u", "1m"),
+            ("cpu", "1e3", "1000"),
+            ("cpu", "2k", "2000"),
+            ("cpu", "1.5", "1.5"),
+            ("cpu", "250m", "250m"),
+            ("cpu", "1005m", "1005m"),
+        ] {
+            let quantity = Quantity::parse(text).unwrap();
+            assert_eq!(
+                published(resource, text, quantity).as_deref(),
+                Some(want),
+                "{resource} {text}"
+            );
+        }
     }
 }
