@@ -14,14 +14,14 @@
         {
           "workload": "mattermost-db",
           "kind": "Cluster",
-          "memory": "76Mi",
-          "cpu": "7m"
+          "memory": "77Mi",
+          "cpu": "6m"
         },
         {
           "workload": "mattermost",
           "kind": "Deployment",
-          "memory": "151Mi",
-          "cpu": "5m"
+          "memory": "149Mi",
+          "cpu": "8m"
         }
       ],
       "versions": [

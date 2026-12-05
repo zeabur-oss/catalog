@@ -15,7 +15,7 @@
           "workload": "listmonk-db",
           "kind": "Cluster",
           "memory": "54Mi",
-          "cpu": "8m"
+          "cpu": "7m"
         },
         {
           "workload": "listmonk",

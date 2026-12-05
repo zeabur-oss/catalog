@@ -14,8 +14,8 @@
         {
           "workload": "litellm-db",
           "kind": "Cluster",
-          "memory": "69Mi",
-          "cpu": "8m"
+          "memory": "67Mi",
+          "cpu": "5m"
         },
         {
           "workload": "litellm",

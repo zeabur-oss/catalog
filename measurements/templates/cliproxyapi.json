@@ -14,7 +14,7 @@
         {
           "workload": "cliproxyapi",
           "kind": "Deployment",
-          "memory": "22Mi",
+          "memory": "20Mi",
           "cpu": "0"
         }
       ],

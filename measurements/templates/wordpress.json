@@ -14,14 +14,14 @@
         {
           "workload": "wordpress",
           "kind": "Deployment",
-          "memory": "60Mi",
-          "cpu": "1m"
+          "memory": "61Mi",
+          "cpu": "2m"
         },
         {
           "workload": "mariadb",
           "kind": "StatefulSet",
           "memory": "98Mi",
-          "cpu": "12m"
+          "cpu": "9m"
         }
       ],
       "versions": [

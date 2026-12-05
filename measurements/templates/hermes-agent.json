@@ -14,8 +14,8 @@
         {
           "workload": "hermes-agent",
           "kind": "Deployment",
-          "memory": "256Mi",
-          "cpu": "2m"
+          "memory": "255Mi",
+          "cpu": "3m"
         }
       ],
       "versions": [

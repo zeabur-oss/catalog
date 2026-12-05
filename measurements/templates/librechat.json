@@ -14,32 +14,32 @@
         {
           "workload": "rag-db",
           "kind": "Cluster",
-          "memory": "111Mi",
+          "memory": "71Mi",
           "cpu": "5m"
         },
         {
           "workload": "librechat",
           "kind": "Deployment",
-          "memory": "252Mi",
+          "memory": "250Mi",
           "cpu": "2m"
         },
         {
           "workload": "rag-api",
           "kind": "Deployment",
-          "memory": "225Mi",
-          "cpu": "2m"
+          "memory": "219Mi",
+          "cpu": "1m"
         },
         {
           "workload": "meilisearch",
           "kind": "StatefulSet",
-          "memory": "9Mi",
+          "memory": "8Mi",
           "cpu": "0"
         },
         {
           "workload": "mongodb-rs0",
           "kind": "StatefulSet",
-          "memory": "188Mi",
-          "cpu": "34m"
+          "memory": "206Mi",
+          "cpu": "40m"
         }
       ],
       "versions": [

@@ -14,14 +14,14 @@
         {
           "workload": "ghost",
           "kind": "StatefulSet",
-          "memory": "174Mi",
-          "cpu": "6m"
+          "memory": "175Mi",
+          "cpu": "7m"
         },
         {
           "workload": "moco-ghost-mysql",
           "kind": "StatefulSet",
-          "memory": "535Mi",
-          "cpu": "3m"
+          "memory": "533Mi",
+          "cpu": "5m"
         }
       ],
       "versions": [

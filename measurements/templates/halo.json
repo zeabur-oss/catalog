@@ -14,14 +14,14 @@
         {
           "workload": "halo-db",
           "kind": "Cluster",
-          "memory": "64Mi",
-          "cpu": "4m"
+          "memory": "63Mi",
+          "cpu": "7m"
         },
         {
           "workload": "halo",
           "kind": "StatefulSet",
-          "memory": "349Mi",
-          "cpu": "7m"
+          "memory": "364Mi",
+          "cpu": "10m"
         }
       ],
       "versions": [

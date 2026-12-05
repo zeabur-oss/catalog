@@ -14,8 +14,8 @@
         {
           "workload": "postgresql",
           "kind": "Cluster",
-          "memory": "49Mi",
-          "cpu": "6m"
+          "memory": "50Mi",
+          "cpu": "5m"
         }
       ],
       "sourceDigest": "h1:LEHD/ALS7pq5HqVKpUrDWh0/mAaaoUUI6eBCtKVc2Uw=",

@@ -14,8 +14,8 @@
         {
           "workload": "miniflux-db",
           "kind": "Cluster",
-          "memory": "60Mi",
-          "cpu": "5m"
+          "memory": "59Mi",
+          "cpu": "4m"
         },
         {
           "workload": "miniflux",

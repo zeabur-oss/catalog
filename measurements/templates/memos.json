@@ -14,18 +14,18 @@
         {
           "workload": "memos",
           "kind": "StatefulSet",
-          "memory": "16Mi",
+          "memory": "18Mi",
           "cpu": "0"
         }
       ],
       "versions": [
         {
           "image": "neosmemo/memos",
-          "version": "26.11.2",
-          "digest": "sha256:3c7bd779510403350465ecabb7e6fbc0887206f9d55b8decf51a205613fa5616"
+          "version": "26.11.3",
+          "digest": "sha256:544d36b5f2a0747addb16e320bd601fddf626e29d71ddcbd371c3443c2636274"
         }
       ],
-      "sourceDigest": "h1:NnuRRUNxipW94mJPVznGdZ4vFvDuPtoqeyatBf1NRdk=",
+      "sourceDigest": "h1:sR5qpbqKiG6J7aKSs87td1QdTZyRwsg7XMboI8nObp4=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="

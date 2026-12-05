@@ -14,14 +14,14 @@
         {
           "workload": "grafana-db",
           "kind": "Cluster",
-          "memory": "73Mi",
+          "memory": "70Mi",
           "cpu": "34m"
         },
         {
           "workload": "grafana",
           "kind": "Deployment",
-          "memory": "252Mi",
-          "cpu": "45m"
+          "memory": "258Mi",
+          "cpu": "48m"
         }
       ],
       "versions": [

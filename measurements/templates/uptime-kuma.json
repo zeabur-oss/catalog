@@ -14,8 +14,8 @@
         {
           "workload": "uptime-kuma",
           "kind": "StatefulSet",
-          "memory": "117Mi",
-          "cpu": "2m"
+          "memory": "118Mi",
+          "cpu": "3m"
         }
       ],
       "versions": [

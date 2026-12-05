@@ -14,7 +14,7 @@
         {
           "workload": "postgresql",
           "kind": "Cluster",
-          "memory": "51Mi",
+          "memory": "50Mi",
           "cpu": "5m"
         }
       ],

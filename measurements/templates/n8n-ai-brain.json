@@ -14,13 +14,13 @@
         {
           "workload": "n8n-db",
           "kind": "Cluster",
-          "memory": "115Mi",
-          "cpu": "8m"
+          "memory": "127Mi",
+          "cpu": "7m"
         },
         {
           "workload": "n8n",
           "kind": "Deployment",
-          "memory": "327Mi",
+          "memory": "322Mi",
           "cpu": "3m"
         },
         {
