@@ -36,7 +36,7 @@
         }
       ],
       "sourceDigest": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
-      "measuredAt": "2026-11-29"
+      "measuredOn": "2026-11-29"
     },
     {
       "distribution": "k3s",
@@ -73,7 +73,7 @@
         }
       ],
       "sourceDigest": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
-      "measuredAt": "2026-11-29"
+      "measuredOn": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -103,7 +103,7 @@
         }
       ],
       "sourceDigest": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
-      "measuredAt": "2026-11-29"
+      "measuredOn": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -133,7 +133,7 @@
         }
       ],
       "sourceDigest": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
-      "measuredAt": "2026-11-29"
+      "measuredOn": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -163,7 +163,7 @@
         }
       ],
       "sourceDigest": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
-      "measuredAt": "2026-11-29"
+      "measuredOn": "2026-11-29"
     },
     {
       "distribution": "kind",
@@ -193,7 +193,7 @@
         }
       ],
       "sourceDigest": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU=",
-      "measuredAt": "2026-11-29"
+      "measuredOn": "2026-11-29"
     },
     {
       "distribution": "kubesolo",
@@ -227,7 +227,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kubesolo",
@@ -261,7 +261,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -295,7 +295,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-29"
+      "measuredOn": "2026-11-29"
     },
     {
       "distribution": "rke2",
@@ -329,7 +329,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-29"
+      "measuredOn": "2026-11-29"
     }
   ]
 }

@@ -26,7 +26,7 @@ const testDigest = "sha256:source"
 func env(distribution string, nodes int, arch, kubernetes, version string, idle int64, day string) Environment {
 	return Environment{Distribution: distribution, Nodes: nodes, Platform: Platform{"linux", arch},
 		KubernetesVersion: kubernetes, DistributionVersion: version, Result: resultPassed, SourceDigest: testDigest,
-		Pods: pods(idle), MeasuredAt: day}
+		Pods: pods(idle), MeasuredOn: day}
 }
 
 // pods is one workload whose pod uses idle MiB.
@@ -74,7 +74,7 @@ func TestMergeKeepsEnvironmentsNoJobMeasured(t *testing.T) {
 	}
 
 	traefik := readMeasurement("measurements/components/traefik.json")
-	if got := get(t, traefik, kindEnv(1, "amd64", 0, "")); got.Pods[0].Memory.Value() != 25<<20 || got.MeasuredAt != "2026-10-25" {
+	if got := get(t, traefik, kindEnv(1, "amd64", 0, "")); got.Pods[0].Memory.Value() != 25<<20 || got.MeasuredOn != "2026-10-25" {
 		t.Errorf("1-node kind amd64 = %+v, want the new measurement", got)
 	}
 	if got := get(t, traefik, kindEnv(3, "arm64", 0, "")); got.Pods[0].Memory.Value() != 56<<20 {
@@ -381,7 +381,7 @@ func TestKeptResultsFillWhatNoJobMeasured(t *testing.T) {
 	if got := get(t, merged, kindEnv(1, "amd64", 0, "")); got.Result != resultPassed {
 		t.Errorf("1-node kind = %+v, want the later passing run over the kept failure", got)
 	}
-	if got := get(t, merged, k3sEnv("amd64", 0, "")); got.MeasuredAt != day {
+	if got := get(t, merged, k3sEnv("amd64", 0, "")); got.MeasuredOn != day {
 		t.Errorf("k3s = %+v, want the kept result, which no job replaced", got)
 	}
 }

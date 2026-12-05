@@ -191,8 +191,9 @@ pub struct Registry {
     /// The `host:port` that images name.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::HOST_PORT)))]
     pub host: String,
-    /// The CA that signs its serving certificate.
-    pub ca: SecretRef,
+    /// The Secret key of the CA that signs its serving certificate.
+    #[cfg_attr(feature = "schema", schemars(extend("required" = ["namespace"])))]
+    pub ca_secret_ref: SecretRef,
 }
 
 /// What a component needs beyond its measured idle use.
@@ -400,7 +401,7 @@ pub struct InlineRelease {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"required": ["path"]}, {"required": ["secret"]}])))]
+#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"required": ["path"]}, {"required": ["secretRef"]}])))]
 pub struct Input {
     /// Its name, camelCase.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::INPUT)))]
@@ -415,7 +416,8 @@ pub struct Input {
     pub path: Option<String>,
     /// The Secret key it is stored in, created before install.
     #[serde(default)]
-    pub secret: Option<SecretRef>,
+    #[cfg_attr(feature = "schema", schemars(extend("required" = ["namespace"])))]
+    pub secret_ref: Option<SecretRef>,
     /// How an installer makes it when it is not given.
     #[serde(default)]
     pub generate: Option<Generate>,

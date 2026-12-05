@@ -77,7 +77,7 @@ curl -sI https://app.example.com | head -n 1
 
 ## 自動產生的輸入
 
-自動產生的輸入包含 `secret`（`name` 和 `key`）和 `validation.pattern`。產生的值必須完整符合 `validation.pattern`。
+自動產生的輸入包含 `secretRef`（`name` 和 `key`，位於範本的命名空間）和 `validation.pattern`。產生的值必須完整符合 `validation.pattern`。
 
 | 欄位 | 說明 |
 | --- | --- |

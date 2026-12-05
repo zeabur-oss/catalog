@@ -316,7 +316,7 @@ mod tests {
                     json!({
                         "name": name,
                         "generate": {"type": "random", "bytes": 32, "encoding": "base64url"},
-                        "secret": {"name": secret, "key": key},
+                        "secretRef": {"name": secret, "key": key},
                         "validation": {"pattern": "x"},
                     })
                 })
@@ -347,7 +347,7 @@ mod tests {
                         {
                             "name": "made",
                             "generate": {"type": "random", "bytes": 32, "encoding": "base64url"},
-                            "secret": {"name": "s", "key": "k"},
+                            "secretRef": {"name": "s", "key": "k"},
                             "validation": {"pattern": "x"},
                         },
                     ],

@@ -32,7 +32,7 @@ inputs:
       Token for the admin page at /admin, where you invite users. Generated
       at installation.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: vaultwarden-secrets, key: admin-token}
+    secretRef: {name: vaultwarden-secrets, key: admin-token}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security:

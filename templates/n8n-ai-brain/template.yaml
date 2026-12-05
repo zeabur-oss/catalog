@@ -55,24 +55,24 @@ inputs:
   - name: ownerPassword
     description: Generated owner password; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: app-secrets, key: owner-password}
+    secretRef: {name: app-secrets, key: owner-password}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: encryptionKey
     description: >-
       Encryption key for stored workflow credentials. Preserve permanently with
       encrypted backups.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: app-secrets, key: encryption-key}
+    secretRef: {name: app-secrets, key: encryption-key}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: runnerToken
     description: Shared authentication token for isolated external JavaScript/Python runners.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: app-secrets, key: runner-token}
+    secretRef: {name: app-secrets, key: runner-token}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: jwtKey
     description: Persistent user-management JWT secret.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: app-secrets, key: jwt-key}
+    secretRef: {name: app-secrets, key: jwt-key}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security:

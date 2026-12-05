@@ -41,7 +41,7 @@
       "dependencies": {
         "keda": "h1:SZ0PQkukTSKYXsZMFb2Y+3EXAKEn34ERZDRJCoHrvcw="
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "k3s",
@@ -83,7 +83,7 @@
       "dependencies": {
         "keda": "h1:SZ0PQkukTSKYXsZMFb2Y+3EXAKEn34ERZDRJCoHrvcw="
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -124,7 +124,7 @@
       "dependencies": {
         "keda": "h1:SZ0PQkukTSKYXsZMFb2Y+3EXAKEn34ERZDRJCoHrvcw="
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -165,7 +165,7 @@
       "dependencies": {
         "keda": "h1:SZ0PQkukTSKYXsZMFb2Y+3EXAKEn34ERZDRJCoHrvcw="
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -206,7 +206,7 @@
       "dependencies": {
         "keda": "h1:SZ0PQkukTSKYXsZMFb2Y+3EXAKEn34ERZDRJCoHrvcw="
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -247,7 +247,7 @@
       "dependencies": {
         "keda": "h1:SZ0PQkukTSKYXsZMFb2Y+3EXAKEn34ERZDRJCoHrvcw="
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kubesolo",
@@ -292,7 +292,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kubesolo",
@@ -337,7 +337,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -382,7 +382,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -427,7 +427,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     }
   ]
 }

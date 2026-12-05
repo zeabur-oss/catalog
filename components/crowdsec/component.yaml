@@ -22,15 +22,15 @@ requires: [{component: traefik}, {capability: certificates}]
 inputs:
   - name: bouncerKey
     description: The Traefik bouncer uses this key to call the CrowdSec local API.
-    secret: {name: crowdsec-bouncer-key, key: key, namespace: crowdsec}
+    secretRef: {name: crowdsec-bouncer-key, key: key, namespace: crowdsec}
     generate: {type: random, bytes: 64, encoding: hex}
   - name: lapiSecret
     description: The local API (LAPI) signs agent sessions with this shared secret.
-    secret: {name: crowdsec-lapi, key: csLapiSecret, namespace: crowdsec}
+    secretRef: {name: crowdsec-lapi, key: csLapiSecret, namespace: crowdsec}
     generate: {type: random, bytes: 64, encoding: hex}
   - name: registrationToken
     description: The chart's LAPI reads this token. Auto-registration is off, so nothing uses it.
-    secret: {name: crowdsec-lapi, key: registrationToken, namespace: crowdsec}
+    secretRef: {name: crowdsec-lapi, key: registrationToken, namespace: crowdsec}
     generate: {type: random, bytes: 64, encoding: hex}
 
 releases:

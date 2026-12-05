@@ -49,17 +49,17 @@ inputs:
   - name: ownerPassword
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: n8n-secrets, key: owner-password}
+    secretRef: {name: n8n-secrets, key: owner-password}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: encryptionKey
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: n8n-secrets, key: encryption-key}
+    secretRef: {name: n8n-secrets, key: encryption-key}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: runnerToken
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: n8n-secrets, key: runner-token}
+    secretRef: {name: n8n-secrets, key: runner-token}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security:

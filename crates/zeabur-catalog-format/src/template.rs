@@ -7,7 +7,9 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::common::{ApiVersion, Generate, LicenseUrls, Locales, PodSecurity, Reference, Summary};
+use crate::common::{
+    ApiVersion, Generate, LicenseUrls, Locales, PodSecurity, Reference, SecretRef, Summary,
+};
 
 /// The `kind` of a template file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,7 +166,7 @@ pub struct CpuMemory {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "schema", schemars(rename = "TemplateInput"))]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"not": {"anyOf": [{"required": ["required"]}, {"required": ["default"]}]}, "required": ["generate", "secret"]}, {"not": {"anyOf": [{"required": ["generate"]}, {"required": ["secret"]}]}, "required": ["required", "label", "locales"]}])))]
+#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"not": {"anyOf": [{"required": ["required"]}, {"required": ["default"]}]}, "required": ["generate", "secretRef"]}, {"not": {"anyOf": [{"required": ["generate"]}, {"required": ["secretRef"]}]}, "required": ["required", "label", "locales"]}])))]
 pub struct Input {
     /// Its name, camelCase.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::INPUT)))]
@@ -189,9 +191,10 @@ pub struct Input {
     /// The value when a deploy does not give it.
     #[serde(default)]
     pub default: Option<String>,
-    /// The Secret key a generated value is stored in.
+    /// The Secret key in the template's namespace that a generated value is stored in.
     #[serde(default)]
-    pub secret: Option<InputSecret>,
+    #[cfg_attr(feature = "schema", schemars(extend("not" = {"required": ["namespace"]})))]
+    pub secret_ref: Option<SecretRef>,
     /// What the value must match.
     pub validation: Validation,
 }
@@ -207,19 +210,6 @@ pub struct InputLocale {
     /// What it is.
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub description: String,
-}
-
-/// A key of a Secret in the template's namespace.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct InputSecret {
-    /// The Secret's name.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::SECRET_NAME)))]
-    pub name: String,
-    /// The key.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::SECRET_KEY)))]
-    pub key: String,
 }
 
 /// What an input's value must match.

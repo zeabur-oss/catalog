@@ -164,7 +164,7 @@ pub fn check(id: &str, dir: &TemplateDir) -> Result<(), RenderError> {
         if let Some(problem) = pattern_problem(&input.validation.pattern) {
             return Err(broken(format!("the pattern of {}: {problem}", input.name)));
         }
-        if let Some(secret) = &input.secret
+        if let Some(secret) = &input.secret_ref
             && !secrets.insert((secret.name.as_str(), secret.key.as_str()))
         {
             return Err(broken(format!(

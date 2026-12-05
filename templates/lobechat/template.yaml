@@ -36,7 +36,7 @@ inputs:
       Generated access-code; retrieve from Secret lobechat-secrets, never from a
       public URL.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: lobechat-secrets, key: access-code}
+    secretRef: {name: lobechat-secrets, key: access-code}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: providerSecret
     label: OpenAI API key secret
