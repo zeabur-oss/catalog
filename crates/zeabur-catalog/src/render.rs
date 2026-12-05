@@ -387,7 +387,8 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                 for refused in refusals(&on, component.security.pod_security, images, &docs) {
                     found.push(FieldPath::root(), refused);
                 }
-                rendered.extend(docs.into_iter().filter(|_| first));
+                // Only `helm test` creates a test hook, so its images and nodes do not count.
+                rendered.extend(docs.into_iter().filter(|doc| first && !is_test_hook(doc)));
                 // The same values must give the same objects on every install, so a chart
                 // must not generate secrets or certificates.
                 if first
@@ -543,6 +544,20 @@ impl Head {
     }
 }
 
+/// Whether `doc` is a Helm test hook, an object that only `helm test` creates.
+#[expect(
+    clippy::disallowed_types,
+    reason = "rendered objects are YAML documents of any kind"
+)]
+fn is_test_hook(doc: &Value) -> bool {
+    Head::of(doc)
+        .metadata
+        .annotations
+        .as_ref()
+        .and_then(|a| a.get("helm.sh/hook"))
+        .is_some_and(|h| h.contains("test"))
+}
+
 /// What the catalog refuses in the objects of a release, rendered `on`: pods below `level`, and,
 /// when `images` lists the images allowed without a digest, every other image without one. Helm
 /// test hooks are skipped, because only `helm test` creates them.
@@ -558,15 +573,10 @@ fn refusals(
 ) -> Vec<RenderProblem> {
     let mut out = Vec::new();
     for doc in docs {
-        let head = Head::of(doc);
-        let hook = head
-            .metadata
-            .annotations
-            .as_ref()
-            .and_then(|a| a.get("helm.sh/hook"));
-        if hook.is_some_and(|h| h.contains("test")) {
+        if is_test_hook(doc) {
             continue;
         }
+        let head = Head::of(doc);
         let object = ObjectName {
             kind: head.kind,
             name: head.metadata.name.unwrap_or_default(),
@@ -887,6 +897,17 @@ mod tests {
             assert!(error.contains("not in the cache"), "{error}");
         }
         assert!(!dir.exists());
+    }
+
+    #[test]
+    fn only_a_test_hook_is_left_out_of_the_architecture_check() {
+        let pod = |hook: &str| json!({"kind": "Pod", "metadata": {"name": "p", "annotations": {"helm.sh/hook": hook}}});
+        assert!(is_test_hook(&pod("test")));
+        assert!(is_test_hook(&pod("test-success")));
+        assert!(!is_test_hook(&pod("pre-upgrade")));
+        assert!(!is_test_hook(
+            &json!({"kind": "Pod", "metadata": {"name": "p"}})
+        ));
     }
 
     #[test]
