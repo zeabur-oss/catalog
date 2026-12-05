@@ -30,6 +30,9 @@ type Component struct {
 	// Distributions it runs on and e2e tests it on, of k3s, rke2 and kubesolo. kind tests it
 	// regardless. A reader ignores a value it does not know.
 	Distributions []string `yaml:"distributions"`
+	// The CPU architectures it runs on, as the node label kubernetes.io/arch names them.
+	// Empty means every architecture that e2e tests.
+	Architectures []string `yaml:"architectures"`
 	// The Kubernetes versions it supports, as a SemVer range like Helm's Chart.yaml kubeVersion:
 	// the strictest kubeVersion of its charts, else the oldest version that config/kubernetes.yaml
 	// renders. Every version that config/kubernetes.yaml renders or tests on must be in it.

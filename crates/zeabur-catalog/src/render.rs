@@ -5,6 +5,8 @@
 //! Helm renders the charts. This module only composes the values that the catalog owns, and
 //! fetches charts and manifests into a cache.
 
+mod architectures;
+mod registry;
 pub(crate) mod template;
 pub(crate) mod values_schema;
 
@@ -27,7 +29,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use zeabur_catalog_engine::pod_security;
 use zeabur_catalog_format::Catalog;
-use zeabur_catalog_format::common::PodSecurity;
+use zeabur_catalog_format::common::{Architecture, PodSecurity};
 use zeabur_catalog_format::component::{
     Component, HelmRelease, ManifestRelease, Release, default_accounts,
 };
@@ -414,6 +416,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         let accounts = default_accounts(component);
         let mut webhook = false;
         let mut crds = Vec::new();
+        let mut rendered = Vec::new(); // on the oldest version, for `architectures`
         for release in accounts.iter().chain(&component.releases) {
             let name = release.name().unwrap_or_default();
             for version in &versions {
@@ -459,6 +462,8 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                 for refused in refusals(&on, component.security.pod_security, images, &docs) {
                     found.push(FieldPath::root(), refused);
                 }
+                // Only `helm test` creates a test hook, so its images and nodes do not count.
+                rendered.extend(docs.into_iter().filter(|doc| first && !is_test_hook(doc)));
                 // The same values must give the same objects on every install, so a chart
                 // must not generate secrets or certificates.
                 if first
@@ -471,25 +476,20 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                 }
             }
         }
-        if webhook && component.health.is_empty() {
-            found.push(FieldPath::root(), RenderProblem::WebhookWithoutHealth);
-        }
-        // `check` judges the kinds it knows; the CRDs of the render give the scope of the rest.
-        let scope = |group: &str, kind: &str| {
-            crds.iter()
-                .find(|(g, k, _)| g == group && k == kind)
-                .filter(|_| crate::check::builtin_scope(group, kind).is_none())
-                .map(|(_, _, namespaced)| *namespaced)
-        };
-        crate::check::health_scope_problems(component, scope, &mut found);
+        architecture_problems(&cache, &component.architectures, &rendered, &mut found);
+        whole_render_problems(component, webhook, &crds, &mut found);
         problems.extend(found.into_vec());
         crate::output::info(&format!("rendered {id}"));
     }
     problems.extend(kubeconform(&versions, out, &schemas));
-    for id in &templates {
-        if let Some(dir) = catalog.templates.get(id) {
-            problems.extend(template::check(root, &catalog, id, dir, &versions, out)?);
-        }
+    for (id, dir) in catalog
+        .templates
+        .iter()
+        .filter(|(id, _)| templates.contains(*id))
+    {
+        problems.extend(template::check(
+            root, &catalog, id, dir, &versions, out, &cache,
+        )?);
     }
     Ok(problems)
 }
@@ -512,6 +512,46 @@ fn chart_values(
         .index(index.unwrap_or_default());
     for problem in values_schema::check(cache, helm, values) {
         found.push(at.clone(), problem);
+    }
+}
+
+/// Adds what the render of `component` as a whole finds: whether it serves a `webhook` without a
+/// health check, and the scope of its health checks against `crds`, the group, kind and scope of
+/// each CRD it renders.
+fn whole_render_problems(
+    component: &Component,
+    webhook: bool,
+    crds: &[(String, String, bool)],
+    found: &mut Problems,
+) {
+    if webhook && component.health.is_empty() {
+        found.push(FieldPath::root(), RenderProblem::WebhookWithoutHealth);
+    }
+    // `check` judges the kinds it knows; the CRDs of the render give the scope of the rest.
+    let scope = |group: &str, kind: &str| {
+        crds.iter()
+            .find(|(g, k, _)| g == group && k == kind)
+            .filter(|_| crate::check::builtin_scope(group, kind).is_none())
+            .map(|(_, _, namespaced)| *namespaced)
+    };
+    crate::check::health_scope_problems(component, scope, found);
+}
+
+/// Adds what `architectures` finds in `docs`, the objects of a component or template, at the
+/// field `architectures`.
+#[expect(
+    clippy::disallowed_types,
+    reason = "a rendered object may be of any kind"
+)]
+pub(crate) fn architecture_problems(
+    cache: &Cache,
+    architectures: &[Architecture],
+    docs: &[Value],
+    found: &mut Problems,
+) {
+    let lookup = |image: &str| registry::architectures(cache, image);
+    for problem in architectures::problems(architectures, docs, lookup) {
+        found.push(FieldPath::root().key("architectures"), problem);
     }
 }
 
@@ -600,6 +640,20 @@ impl Head {
     }
 }
 
+/// Whether `doc` is a Helm test hook, an object that only `helm test` creates.
+#[expect(
+    clippy::disallowed_types,
+    reason = "rendered objects are YAML documents of any kind"
+)]
+fn is_test_hook(doc: &Value) -> bool {
+    Head::of(doc)
+        .metadata
+        .annotations
+        .as_ref()
+        .and_then(|a| a.get("helm.sh/hook"))
+        .is_some_and(|h| h.contains("test"))
+}
+
 /// What the catalog refuses in the objects of a release, rendered `on`: pods below `level`, and,
 /// when `images` lists the images allowed without a digest, every other image without one. Helm
 /// test hooks are skipped, because only `helm test` creates them.
@@ -615,15 +669,10 @@ fn refusals(
 ) -> Vec<RenderProblem> {
     let mut out = Vec::new();
     for doc in docs {
-        let head = Head::of(doc);
-        let hook = head
-            .metadata
-            .annotations
-            .as_ref()
-            .and_then(|a| a.get("helm.sh/hook"));
-        if hook.is_some_and(|h| h.contains("test")) {
+        if is_test_hook(doc) {
             continue;
         }
+        let head = Head::of(doc);
         let object = ObjectName {
             kind: head.kind,
             name: head.metadata.name.unwrap_or_default(),
@@ -919,6 +968,17 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn only_a_test_hook_is_left_out_of_the_architecture_check() {
+        let pod = |hook: &str| json!({"kind": "Pod", "metadata": {"name": "p", "annotations": {"helm.sh/hook": hook}}});
+        assert!(is_test_hook(&pod("test")));
+        assert!(is_test_hook(&pod("test-success")));
+        assert!(!is_test_hook(&pod("pre-upgrade")));
+        assert!(!is_test_hook(
+            &json!({"kind": "Pod", "metadata": {"name": "p"}})
+        ));
+    }
 
     #[test]
     fn a_crd_whose_group_is_not_a_dns_name_writes_no_schema() {

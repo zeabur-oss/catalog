@@ -153,6 +153,9 @@ spec:
     spec:
       automountServiceAccountToken: false
       restartPolicy: OnFailure
+      # The template lists only amd64, so every workload selects it.
+      nodeSelector:
+        kubernetes.io/arch: amd64
       securityContext:
         runAsNonRoot: true
         runAsUser: 2000

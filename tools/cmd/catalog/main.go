@@ -103,9 +103,12 @@ func list(fs *flag.FlagSet, r *repo) error {
 		if err != nil {
 			return err
 		}
-		groups, err := smokeGroups(r, selected)
+		groups, skip, err := smokeGroups(r, selected, templateArch)
 		if err != nil {
 			return err
+		}
+		for _, id := range skip {
+			slog.Info("skipped", "id", id, "arch", templateArch, "status", skipped(templateArch))
 		}
 		for _, g := range groups {
 			jobs = append(jobs, job{IDs: strings.Join(g.IDs, " ")})
@@ -117,9 +120,16 @@ func list(fs *flag.FlagSet, r *repo) error {
 				if err != nil {
 					return err
 				}
-				subs, err := subjects(r, tg, selected)
+				all, err := subjects(r, tg, selected)
 				if err != nil {
 					return err
+				}
+				subs, skip, err := onArch(all, arch)
+				if err != nil {
+					return err
+				}
+				for _, id := range skip {
+					slog.Info("skipped", "id", id, "target", tg.String(), "arch", arch, "status", skipped(arch))
 				}
 				for _, s := range subs {
 					dir, path := s.Measurement(arch)

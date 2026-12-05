@@ -508,3 +508,89 @@ func TestTemplateRefsAddsSeaweedFSWhenS3IsSet(t *testing.T) {
 		t.Errorf("refs %v have %s without s3", refs, templates.S3Component)
 	}
 }
+
+// archRepo is scopeRepo where traefik runs on amd64 only, and beta, which
+// installs it, lists no architecture.
+func archRepo(t *testing.T, r *repo) *repo {
+	t.Helper()
+	for _, c := range r.cat.Components {
+		if c.ID == "traefik" {
+			c.Architectures = []string{"amd64"}
+		}
+	}
+	return r
+}
+
+func TestRunsOnFollowsTheInstallOrder(t *testing.T) {
+	r := archRepo(t, scopeRepo(t))
+	for _, tc := range []struct {
+		id   string
+		arch string
+		want bool
+	}{
+		{"traefik", "amd64", true},
+		{"traefik", "arm64", false},
+		{"metrics-server", "arm64", false},
+		{"beta", "arm64", false},
+		{"alpha", "arm64", true},
+	} {
+		s, ok := r.subjectOf(tc.id)
+		if !ok {
+			t.Fatalf("no subject %s", tc.id)
+		}
+		got, err := runsOn(s, tc.arch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != tc.want {
+			t.Errorf("runsOn(%s, %s) = %v, want %v", tc.id, tc.arch, got, tc.want)
+		}
+	}
+}
+
+func TestSmokeSkipsWhatDoesNotRunOnTheArchitecture(t *testing.T) {
+	r := archRepo(t, scopeRepo(t))
+	_, skip, err := smokeGroups(r, pick{all: true}, "arm64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(skip)
+	want := []string{"beta", "gamma", "metrics-server", "traefik"}
+	if !slices.Equal(skip, want) {
+		t.Errorf("skipped %v, want %v", skip, want)
+	}
+	_, skip, err = smokeGroups(r, pick{all: true}, "amd64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skip) > 0 {
+		t.Errorf("skipped %v on amd64, want nothing", skip)
+	}
+}
+
+func TestAnotherArchitectureIsNeverStale(t *testing.T) {
+	r := archRepo(t, staleRepo(t))
+	if got := staleOn(t, r, templateTarget, "amd64"); !slices.Contains(got, "traefik") {
+		t.Errorf("stale on amd64 %v, want traefik, which has no run", got)
+	}
+	got := staleOn(t, r, templateTarget, "arm64")
+	if slices.Contains(got, "traefik") {
+		t.Errorf("stale on arm64 %v, want no traefik", got)
+	}
+	// The full tier then leaves out what installs traefik.
+	p, err := choose(r, "full", reason{}, templateTarget, "arm64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	subs, err := subjects(r, templateTarget, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	on, skip, err := onArch(subs, "arm64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(skip, "beta") || slices.ContainsFunc(on, func(s candidate) bool { return s.ID() == "beta" }) {
+		t.Errorf("on arm64 %d subjects, skipped %v, want beta skipped", len(on), skip)
+	}
+}

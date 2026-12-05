@@ -84,6 +84,12 @@ func stalePick(r *repo, tg target, arch string) (pick, error) {
 		if path == "" || slices.Contains(r.e2e.Unready, s.ID()) {
 			continue
 		}
+		// A subject that does not run on arch has no run there, and is not stale.
+		if ok, err := runsOn(s, arch); err != nil {
+			return pick{}, err
+		} else if !ok {
+			continue
+		}
 		want, err := inputs(r, cfg, s.ID(), tg, arch)
 		if err != nil {
 			return pick{}, err

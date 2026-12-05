@@ -9,8 +9,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::common::{
-    ApiVersion, Distribution, Generate, LicenseUrls, Locales, PodSecurity, Reference, SecretRef,
-    Summary, WorkloadKind,
+    ApiVersion, Architecture, Distribution, Generate, LicenseUrls, Locales, PodSecurity, Reference,
+    SecretRef, Summary, WorkloadKind,
 };
 use crate::values::Values;
 
@@ -37,6 +37,12 @@ pub struct Component {
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
     pub distributions: Vec<Distribution>,
+    /// The CPU architectures of the nodes it runs on, as the node label `kubernetes.io/arch`
+    /// names them. Absent means every architecture the catalog tests.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
+    #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
+    pub architectures: Vec<Architecture>,
     /// The Kubernetes versions it supports, as a `SemVer` range like Helm's `kubeVersion`.
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub kube_version: String,
