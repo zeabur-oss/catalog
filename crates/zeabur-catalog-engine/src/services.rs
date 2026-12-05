@@ -124,6 +124,8 @@ struct Head {
 struct Meta {
     #[serde(default)]
     name: String,
+    #[serde(default)]
+    namespace: Option<String>,
 }
 
 /// The fields of a Gateway API `HTTPRoute` that name its hosts and backends.
@@ -152,6 +154,8 @@ struct BackendRef {
     kind: Option<String>,
     #[serde(default)]
     name: String,
+    #[serde(default)]
+    namespace: Option<String>,
     #[serde(default)]
     port: Option<i32>,
 }
@@ -456,7 +460,11 @@ fn routes(
                     .map(|b| {
                         let core = b.group.as_deref().unwrap_or_default().is_empty()
                             && b.kind.as_deref().unwrap_or("Service") == "Service";
-                        let name = if core { b.name } else { String::new() };
+                        // A backend in another namespace is not a Service of the template, even
+                        // when one of its Services has the same name.
+                        let local = b.namespace.is_none()
+                            || b.namespace.as_deref() == head.metadata.namespace.as_deref();
+                        let name = if core && local { b.name } else { String::new() };
                         (name, BackendPort::Number(b.port))
                     })
                     .collect();
@@ -631,7 +639,57 @@ fn published(resource: &str, text: &str, quantity: Quantity) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Quantity, published};
+    use serde_json::json;
+    use zeabur_catalog_format::problem::LintRule;
+
+    use super::{Quantity, derive, published};
+
+    #[test]
+    fn a_route_to_another_namespace_routes_to_no_service_of_the_template() {
+        let route = |name: &str, host: &str, namespace: Option<&str>| {
+            json!({"apiVersion": "gateway.networking.k8s.io/v1", "kind": "HTTPRoute",
+                   "metadata": {"name": name, "namespace": "app"},
+                   "spec": {"hostnames": [host], "rules": [{"backendRefs":
+                       [{"name": "web", "namespace": namespace, "port": 80}]}]}})
+        };
+        let objects = [
+            json!({"apiVersion": "apps/v1", "kind": "Deployment",
+                   "metadata": {"name": "web", "namespace": "app"},
+                   "spec": {"selector": {"matchLabels": {"app": "web"}},
+                            "template": {"metadata": {"labels": {"app": "web"}},
+                                         "spec": {"containers": [{"name": "web", "image": "web:1",
+                                             "resources": {"requests": {"cpu": "100m", "memory": "64Mi"},
+                                                           "limits": {"cpu": "100m", "memory": "64Mi"}}}]}}}}),
+            json!({"apiVersion": "v1", "kind": "Service",
+                   "metadata": {"name": "web", "namespace": "app"},
+                   "spec": {"selector": {"app": "web"}, "ports": [{"name": "http", "port": 80}]}}),
+            route("local", "local.example.com", None),
+            route("same", "same.example.com", Some("app")),
+            route("other", "other.example.com", Some("other")),
+        ];
+        let derived = derive(&objects);
+        let domains: Vec<&str> = derived
+            .services
+            .iter()
+            .flat_map(|s| s.domains.iter().map(String::as_str))
+            .collect();
+        assert_eq!(domains, ["local.example.com", "same.example.com"]);
+        let unrouted: Vec<(&str, &LintRule)> = derived
+            .problems
+            .iter()
+            .filter(|p| matches!(p.rule, LintRule::UnroutedHost { .. }))
+            .map(|p| (p.at.as_str(), &p.rule))
+            .collect();
+        assert_eq!(
+            unrouted,
+            [(
+                "HTTPRoute/other",
+                &LintRule::UnroutedHost {
+                    host: "other.example.com".to_owned()
+                }
+            )]
+        );
+    }
 
     /// The schema takes `^[1-9][0-9]*(Ki|…|E)?$` for memory and `^[0-9]+(\.[0-9]+)?m?$` for
     /// CPU.
