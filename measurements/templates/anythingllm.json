@@ -14,7 +14,7 @@
         {
           "workload": "anythingllm",
           "kind": "Deployment",
-          "memory": "405Mi",
+          "memory": "408Mi",
           "cpu": "0"
         }
       ],
@@ -25,12 +25,12 @@
           "digest": "sha256:3e2b7bc8eb0f73a130fc575f1372bd4e7189e399a63c037497fc183c141fc0ae"
         }
       ],
-      "sourceDigest": "h1:nafCZEycFBRGSElucFxzEGkhPMlX/b4KvYZB9JN4m/8=",
+      "sourceDigest": "h1:7tT4W4KoTVJDrCIEWAyI4lBHTT6XZMwSNhci+nnihuU=",
       "dependencies": {
-        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
+        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
+        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
       },
-      "measuredOn": "2026-12-02"
+      "measuredOn": "2026-12-05"
     }
   ]
 }

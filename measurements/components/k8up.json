@@ -15,8 +15,8 @@
         {
           "workload": "k8up",
           "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "1m"
+          "memory": "11Mi",
+          "cpu": "0"
         }
       ],
       "versions": [
@@ -25,8 +25,8 @@
           "version": "4.10.1"
         }
       ],
-      "sourceDigest": "h1:6R6lVZiImzPMCbMmPEEDjgp+kuo2jeb1M7CQ6gQkY/0=",
-      "measuredOn": "2026-12-03"
+      "sourceDigest": "h1:nqp6dbib0lzGyZQk8IpOA9+hdte/kgB8L+aEkvAb6ig=",
+      "measuredOn": "2026-12-05"
     },
     {
       "distribution": "k3s",
@@ -52,8 +52,60 @@
           "version": "4.10.1"
         }
       ],
-      "sourceDigest": "h1:6R6lVZiImzPMCbMmPEEDjgp+kuo2jeb1M7CQ6gQkY/0=",
-      "measuredOn": "2026-12-03"
+      "sourceDigest": "h1:nqp6dbib0lzGyZQk8IpOA9+hdte/kgB8L+aEkvAb6ig=",
+      "measuredOn": "2026-12-05"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "k8up",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "k8up",
+          "version": "4.10.1"
+        }
+      ],
+      "sourceDigest": "h1:nqp6dbib0lzGyZQk8IpOA9+hdte/kgB8L+aEkvAb6ig=",
+      "measuredOn": "2026-12-05"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "k8up",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "k8up",
+          "version": "4.10.1"
+        }
+      ],
+      "sourceDigest": "h1:nqp6dbib0lzGyZQk8IpOA9+hdte/kgB8L+aEkvAb6ig=",
+      "measuredOn": "2026-12-05"
     },
     {
       "distribution": "kind",
@@ -63,6 +115,89 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "k8up",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "k8up",
+          "version": "4.10.1"
+        }
+      ],
+      "sourceDigest": "h1:nqp6dbib0lzGyZQk8IpOA9+hdte/kgB8L+aEkvAb6ig=",
+      "measuredOn": "2026-12-05"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "k8up",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "k8up",
+          "version": "4.10.1"
+        }
+      ],
+      "sourceDigest": "h1:nqp6dbib0lzGyZQk8IpOA9+hdte/kgB8L+aEkvAb6ig=",
+      "measuredOn": "2026-12-05"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "k8up",
+          "kind": "Deployment",
+          "memory": "12Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "k8up",
+          "version": "4.10.1"
+        }
+      ],
+      "sourceDigest": "h1:nqp6dbib0lzGyZQk8IpOA9+hdte/kgB8L+aEkvAb6ig=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-05"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.1",
       "result": "passed",
       "pods": [
         {
@@ -78,146 +213,11 @@
           "version": "4.10.1"
         }
       ],
-      "sourceDigest": "h1:6R6lVZiImzPMCbMmPEEDjgp+kuo2jeb1M7CQ6gQkY/0=",
-      "measuredOn": "2026-12-03"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "k8up",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "k8up",
-          "version": "4.10.1"
-        }
-      ],
-      "sourceDigest": "h1:6R6lVZiImzPMCbMmPEEDjgp+kuo2jeb1M7CQ6gQkY/0=",
-      "measuredOn": "2026-12-03"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "k8up",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "k8up",
-          "version": "4.10.1"
-        }
-      ],
-      "sourceDigest": "h1:6R6lVZiImzPMCbMmPEEDjgp+kuo2jeb1M7CQ6gQkY/0=",
-      "measuredOn": "2026-12-03"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "k8up",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "k8up",
-          "version": "4.10.1"
-        }
-      ],
-      "sourceDigest": "h1:6R6lVZiImzPMCbMmPEEDjgp+kuo2jeb1M7CQ6gQkY/0=",
-      "measuredOn": "2026-12-03"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "k8up",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "k8up",
-          "version": "4.10.1"
-        }
-      ],
-      "sourceDigest": "h1:6R6lVZiImzPMCbMmPEEDjgp+kuo2jeb1M7CQ6gQkY/0=",
+      "sourceDigest": "h1:nqp6dbib0lzGyZQk8IpOA9+hdte/kgB8L+aEkvAb6ig=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-03"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "k8up",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "k8up",
-          "version": "4.10.1"
-        }
-      ],
-      "sourceDigest": "h1:6R6lVZiImzPMCbMmPEEDjgp+kuo2jeb1M7CQ6gQkY/0=",
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-03"
+      "measuredOn": "2026-12-05"
     },
     {
       "distribution": "rke2",
@@ -233,8 +233,8 @@
         {
           "workload": "k8up",
           "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "0"
+          "memory": "12Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -243,11 +243,11 @@
           "version": "4.10.1"
         }
       ],
-      "sourceDigest": "h1:6R6lVZiImzPMCbMmPEEDjgp+kuo2jeb1M7CQ6gQkY/0=",
+      "sourceDigest": "h1:nqp6dbib0lzGyZQk8IpOA9+hdte/kgB8L+aEkvAb6ig=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-03"
+      "measuredOn": "2026-12-05"
     },
     {
       "distribution": "rke2",
@@ -264,7 +264,7 @@
           "workload": "k8up",
           "kind": "Deployment",
           "memory": "11Mi",
-          "cpu": "0"
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -273,11 +273,11 @@
           "version": "4.10.1"
         }
       ],
-      "sourceDigest": "h1:6R6lVZiImzPMCbMmPEEDjgp+kuo2jeb1M7CQ6gQkY/0=",
+      "sourceDigest": "h1:nqp6dbib0lzGyZQk8IpOA9+hdte/kgB8L+aEkvAb6ig=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-03"
+      "measuredOn": "2026-12-05"
     }
   ]
 }

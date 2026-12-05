@@ -14,7 +14,7 @@
         {
           "workload": "ollama",
           "kind": "Deployment",
-          "memory": "190Mi",
+          "memory": "162Mi",
           "cpu": "0"
         }
       ],
@@ -25,8 +25,8 @@
           "digest": "sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4"
         }
       ],
-      "sourceDigest": "h1:Tju/vSO/1CdreMoRzOH9M7d28YywhiX2RaIlKWl2jto=",
-      "measuredOn": "2026-12-04"
+      "sourceDigest": "h1:jZ4jCrOuPd9gsFcJ5lhL/eWhvql8ltdmItlr369pK+4=",
+      "measuredOn": "2026-12-05"
     }
   ]
 }
