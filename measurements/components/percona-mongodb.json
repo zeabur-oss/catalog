@@ -25,8 +25,8 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:QsCjNZx2bd3vaDKruX8gDgFnceShxlYSGhQuIoBLW88=",
-      "measuredAt": "2026-12-03"
+      "sourceDigest": "h1:d17RGmyDvHIiBoOxfS4Nwv5oDRhsfmLVilLqd76ZrUI=",
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "k3s",
@@ -42,7 +42,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "22Mi",
+          "memory": "21Mi",
           "cpu": "1m"
         }
       ],
@@ -52,8 +52,60 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:QsCjNZx2bd3vaDKruX8gDgFnceShxlYSGhQuIoBLW88=",
-      "measuredAt": "2026-12-03"
+      "sourceDigest": "h1:d17RGmyDvHIiBoOxfS4Nwv5oDRhsfmLVilLqd76ZrUI=",
+      "measuredAt": "2026-12-05"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "psmdb-operator",
+          "kind": "Deployment",
+          "memory": "18Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "psmdb-operator",
+          "version": "1.23.2"
+        }
+      ],
+      "sourceDigest": "h1:d17RGmyDvHIiBoOxfS4Nwv5oDRhsfmLVilLqd76ZrUI=",
+      "measuredAt": "2026-12-05"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "psmdb-operator",
+          "kind": "Deployment",
+          "memory": "18Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "psmdb-operator",
+          "version": "1.23.2"
+        }
+      ],
+      "sourceDigest": "h1:d17RGmyDvHIiBoOxfS4Nwv5oDRhsfmLVilLqd76ZrUI=",
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "kind",
@@ -78,8 +130,8 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:QsCjNZx2bd3vaDKruX8gDgFnceShxlYSGhQuIoBLW88=",
-      "measuredAt": "2026-12-03"
+      "sourceDigest": "h1:d17RGmyDvHIiBoOxfS4Nwv5oDRhsfmLVilLqd76ZrUI=",
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "kind",
@@ -104,43 +156,18 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:QsCjNZx2bd3vaDKruX8gDgFnceShxlYSGhQuIoBLW88=",
-      "measuredAt": "2026-12-03"
+      "sourceDigest": "h1:d17RGmyDvHIiBoOxfS4Nwv5oDRhsfmLVilLqd76ZrUI=",
+      "measuredAt": "2026-12-05"
     },
     {
-      "distribution": "kind",
+      "distribution": "kubesolo",
       "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "psmdb-operator",
-          "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "psmdb-operator",
-          "version": "1.23.2"
-        }
-      ],
-      "sourceDigest": "h1:QsCjNZx2bd3vaDKruX8gDgFnceShxlYSGhQuIoBLW88=",
-      "measuredAt": "2026-12-03"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.1",
       "result": "passed",
       "pods": [
         {
@@ -156,38 +183,11 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:QsCjNZx2bd3vaDKruX8gDgFnceShxlYSGhQuIoBLW88=",
-      "measuredAt": "2026-12-03"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "psmdb-operator",
-          "kind": "Deployment",
-          "memory": "17Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "psmdb-operator",
-          "version": "1.23.2"
-        }
-      ],
-      "sourceDigest": "h1:QsCjNZx2bd3vaDKruX8gDgFnceShxlYSGhQuIoBLW88=",
+      "sourceDigest": "h1:d17RGmyDvHIiBoOxfS4Nwv5oDRhsfmLVilLqd76ZrUI=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-12-03"
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "kubesolo",
@@ -203,7 +203,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "17Mi",
+          "memory": "18Mi",
           "cpu": "1m"
         }
       ],
@@ -213,11 +213,11 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:QsCjNZx2bd3vaDKruX8gDgFnceShxlYSGhQuIoBLW88=",
+      "sourceDigest": "h1:d17RGmyDvHIiBoOxfS4Nwv5oDRhsfmLVilLqd76ZrUI=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-12-03"
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "rke2",
@@ -243,11 +243,11 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:QsCjNZx2bd3vaDKruX8gDgFnceShxlYSGhQuIoBLW88=",
+      "sourceDigest": "h1:d17RGmyDvHIiBoOxfS4Nwv5oDRhsfmLVilLqd76ZrUI=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-12-03"
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "rke2",
@@ -273,11 +273,11 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:QsCjNZx2bd3vaDKruX8gDgFnceShxlYSGhQuIoBLW88=",
+      "sourceDigest": "h1:d17RGmyDvHIiBoOxfS4Nwv5oDRhsfmLVilLqd76ZrUI=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-12-03"
+      "measuredAt": "2026-12-05"
     }
   ]
 }
