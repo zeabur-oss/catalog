@@ -105,7 +105,8 @@ releases:
       # No node agent: it runs as root on every node. A person turns it on.
       deployNodeAgent: false
     # The values a person may change. The store location is a list item, and
-    # Helm replaces a list as a whole, so a person sets the whole item.
+    # Helm replaces a list as a whole, so a person sets the whole item: the
+    # fixed fields are consts, and a partial item fails the settings.
     settings:
       type: object
       required: [configuration]
@@ -121,16 +122,37 @@ releases:
               maxItems: 1
               prefixItems:
                 - type: object
-                  required: [bucket, config]
+                  required: [name, annotations, provider, default, caCertRef, bucket, config]
                   properties:
+                    name:
+                      const: default
+                      description: Fixed. The location's name; backups refer to it.
+                    annotations:
+                      const: {helm.sh/resource-policy: keep}
+                      description: Fixed. Helm keeps the location when a later chart stops rendering it.
+                    provider:
+                      const: aws
+                      description: Fixed. Velero's S3 plugin talks to any S3-compatible store.
+                    default:
+                      const: true
+                      description: Fixed. Backups without a location use this one.
+                    caCertRef:
+                      const: {name: velero-ca, key: ca.crt}
+                      description: Fixed. Velero checks the store's certificate with the Secret velero-ca.
                     bucket:
                       type: string
                       minLength: 1
                       description: Velero stores backups in this S3 bucket.
                     config:
                       type: object
-                      required: [s3Url]
+                      required: [s3Url, region, s3ForcePathStyle, customerKeyEncryptionSecret]
                       properties:
+                        s3ForcePathStyle:
+                          const: "true"
+                          description: Fixed. Velero puts the bucket in the URL path, which every S3-compatible store accepts.
+                        customerKeyEncryptionSecret:
+                          const: velero-backup-key/key
+                          description: Fixed. The store encrypts each backup with the Secret velero-backup-key (SSE-C).
                         s3Url:
                           type: string
                           format: uri

@@ -14,6 +14,8 @@ Velero 绑定 `cluster-admin`，能读取并还原集群里所有的对象，所
 - Secret `velero-credentials` 的 key `cloud`：存储桶的密钥，格式是 AWS 风格的凭证文件，在 `[default]` 配置段里写 `aws_access_key_id` 和 `aws_secret_access_key`。
 - `deployNodeAgent`：不需要备份卷文件就保持 `false`。设为 `true` 时，每个节点会以 root 运行一个节点代理，挂载主机路径并持有 Velero 的令牌，`velero` Namespace 也必须允许特权（privileged）Pod 安全级别。
 
+Helm 会整个替换列表，所以要设置整个位置条目。`provider`、`caCertRef` 这些固定字段从组件的 values 照抄；少了它们，设置检查不会通过。
+
 ## 使用方法
 
 在 Zeabur 开源版打开**集群** → **备份**，配置备份存放位置和定时、运行备份与还原。详见[备份集群并从备份还原](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/backups/)。
