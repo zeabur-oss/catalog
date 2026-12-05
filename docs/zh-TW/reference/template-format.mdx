@@ -63,7 +63,7 @@ security: {...}      # summary, risks with mitigations, unauthenticated and base
 - operator 的每個資料庫也是一個服務：CloudNativePG `Cluster`（連接埠 `postgresql`，5432）、`Dragonfly`（`redis`，6379）、`MariaDB`（`database`，3306）、MOCO `MySQLCluster`（`mysql`，3306）和 `PerconaServerMongoDB`（`mongodb`，27017）。資源取自它的 spec。
 - 服務的連接埠，是選取它的 Pod 的 Service 上的具名連接埠。
 - 服務的資源，是它所有容器的請求與上限的總和。schema 不接受的數量（例如 `1.5Gi` 或 `100u`）會無條件進位，寫成整數位元組（`1536Mi`）或整數毫核（`1m`）。
-- 服務的網域，是 Ingress 和 HTTPRoute 的主機名稱，條件是它們的後端 Service 選取了這個服務的 Pod。
+- 服務的網域，是 Ingress 和 HTTPRoute 的主機名稱，條件是它們的後端 Service 選取了這個服務的 Pod。有 HTTPRoute 的模板要依賴 `traefik`，由它安裝 Gateway API。
 - 服務的 `podSecurity`，是它的 Pod 能通過的最嚴格 Pod Security 等級。
 
 如果 manifests 無法這樣讀出服務，範本 lint 會拒絕：Service 沒有選取任何 Deployment 或 StatefulSet、Service 連接埠沒有名稱或對不到容器連接埠、主機名稱對不到任何服務，或兩個服務同名。

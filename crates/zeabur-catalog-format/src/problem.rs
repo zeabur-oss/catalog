@@ -372,6 +372,9 @@ pub enum LintRule {
     MocoRisks,
     /// A Traefik Middleware, and the template does not require `traefik`.
     MiddlewareProvider,
+    /// A Gateway API `HTTPRoute`, and the template does not require `traefik`, which installs
+    /// the Gateway API and its Gateway.
+    HttpRouteProvider,
     /// A Traefik Middleware other than one `ipAllowList`.
     IpAllowListOnly,
     /// An `ipAllowList` with keys other than `sourceRange`.
@@ -613,6 +616,7 @@ impl fmt::Display for LintRule {
                 "security.risks must describe the operator-generated pods and service account",
             ),
             Self::MiddlewareProvider => f.write_str("Middleware requires traefik"),
+            Self::HttpRouteProvider => f.write_str("HTTPRoute requires traefik"),
             Self::IpAllowListOnly => f.write_str("only explicit ipAllowList Middleware supported"),
             Self::IpAllowListKeys => f.write_str("ipAllowList may only contain sourceRange"),
             Self::IpAllowListEmpty => f.write_str("ipAllowList sourceRange required"),
