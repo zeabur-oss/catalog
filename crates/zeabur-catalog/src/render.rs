@@ -5,6 +5,8 @@
 //! Helm renders the charts. This module only composes the values that the catalog owns, and
 //! fetches charts and manifests into a cache.
 
+mod architectures;
+mod registry;
 pub(crate) mod template;
 
 use std::collections::BTreeSet;
@@ -26,8 +28,10 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use zeabur_catalog_engine::pod_security;
 use zeabur_catalog_format::Catalog;
-use zeabur_catalog_format::common::PodSecurity;
-use zeabur_catalog_format::component::{HelmRelease, ManifestRelease, Release, default_accounts};
+use zeabur_catalog_format::common::{Architecture, PodSecurity};
+use zeabur_catalog_format::component::{
+    Component, HelmRelease, ManifestRelease, Release, default_accounts,
+};
 use zeabur_catalog_format::contributions::Contributions;
 use zeabur_catalog_format::problem::{
     FieldPath, ObjectName, Problem, Problems, RenderProblem, Rendering,
@@ -341,6 +345,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         let accounts = default_accounts(component);
         let mut webhook = false;
         let mut crds = Vec::new();
+        let mut rendered = Vec::new(); // on the oldest version, for `architectures`
         for release in accounts.iter().chain(&component.releases) {
             let name = release.name().unwrap_or_default();
             for version in &versions {
@@ -382,6 +387,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                 for refused in refusals(&on, component.security.pod_security, images, &docs) {
                     found.push(FieldPath::root(), refused);
                 }
+                rendered.extend(docs.into_iter().filter(|_| first));
                 // The same values must give the same objects on every install, so a chart
                 // must not generate secrets or certificates.
                 if first
@@ -394,27 +400,62 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                 }
             }
         }
-        if webhook && component.health.is_empty() {
-            found.push(FieldPath::root(), RenderProblem::WebhookWithoutHealth);
-        }
-        // `check` judges the kinds it knows; the CRDs of the render give the scope of the rest.
-        let scope = |group: &str, kind: &str| {
-            crds.iter()
-                .find(|(g, k, _)| g == group && k == kind)
-                .filter(|_| crate::check::builtin_scope(group, kind).is_none())
-                .map(|(_, _, namespaced)| *namespaced)
-        };
-        crate::check::health_scope_problems(component, scope, &mut found);
+        architecture_problems(&cache, &component.architectures, &rendered, &mut found);
+        whole_render_problems(component, webhook, &crds, &mut found);
         problems.extend(found.into_vec());
         crate::output::info(&format!("rendered {id}"));
     }
     problems.extend(kubeconform(&versions, out, &schemas));
-    for id in &templates {
-        if let Some(dir) = catalog.templates.get(id) {
-            problems.extend(template::check(root, &catalog, id, dir, &versions, out)?);
-        }
+    for (id, dir) in catalog
+        .templates
+        .iter()
+        .filter(|(id, _)| templates.contains(*id))
+    {
+        problems.extend(template::check(
+            root, &catalog, id, dir, &versions, out, &cache,
+        )?);
     }
     Ok(problems)
+}
+
+/// Adds what the render of `component` as a whole finds: whether it serves a `webhook` without a
+/// health check, and the scope of its health checks against `crds`, the group, kind and scope of
+/// each CRD it renders.
+fn whole_render_problems(
+    component: &Component,
+    webhook: bool,
+    crds: &[(String, String, bool)],
+    found: &mut Problems,
+) {
+    if webhook && component.health.is_empty() {
+        found.push(FieldPath::root(), RenderProblem::WebhookWithoutHealth);
+    }
+    // `check` judges the kinds it knows; the CRDs of the render give the scope of the rest.
+    let scope = |group: &str, kind: &str| {
+        crds.iter()
+            .find(|(g, k, _)| g == group && k == kind)
+            .filter(|_| crate::check::builtin_scope(group, kind).is_none())
+            .map(|(_, _, namespaced)| *namespaced)
+    };
+    crate::check::health_scope_problems(component, scope, found);
+}
+
+/// Adds what `architectures` finds in `docs`, the objects of a component or template, at the
+/// field `architectures`.
+#[expect(
+    clippy::disallowed_types,
+    reason = "a rendered object may be of any kind"
+)]
+pub(crate) fn architecture_problems(
+    cache: &Cache,
+    architectures: &[Architecture],
+    docs: &[Value],
+    found: &mut Problems,
+) {
+    let lookup = |image: &str| registry::architectures(cache, image);
+    for problem in architectures::problems(architectures, docs, lookup) {
+        found.push(FieldPath::root().key("architectures"), problem);
+    }
 }
 
 /// The test data of the component `id`, from its `e2e.yaml`.

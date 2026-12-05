@@ -60,6 +60,7 @@ provides: {capability: ingress}         # the capability it offers; see below fo
 requires: [{capability: certificates}]  # installed first
 distributions: [k3s, rke2, kubesolo]    # distributions it supports and e2e tests it on
 kubeVersion: ">=1.30.0-0"               # Kubernetes versions it supports
+# architectures: [amd64]                # only when it doesn't run on each architecture
 
 releases:                         # installed in order
   - name: traefik
@@ -218,6 +219,8 @@ health:
 ```
 
 `distributions` 列出组件支持的发行版，e2e 会在每个发行版上测试它。通过测试的环境是另一个列表，由安装工具根据 API 的测量数据算出，做法见[安装工具如何选择和安装组件](installers.mdx#通过测试的环境)。组件在某个发行版和平台上没有通过测试时，安装工具会提示用户。
+
+`architectures` 列出组件能运行的 CPU 架构：`amd64` 或 `arm64`。没有这个字段时，组件能在 catalog 测试的每个架构上运行。`zeabur-catalog render` 会向组件每个镜像的 registry 获取 manifest，镜像没有列出架构的 Linux 镜像时就失败。列表没有覆盖 catalog 测试的某个架构时，工作负载如果没有用 `kubernetes.io/arch` 的 `nodeSelector` 或这个标签的必需节点亲和性（required node affinity），把 Pod 限制在列出的架构上，`zeabur-catalog render` 也会失败。运行器的架构不在列表里，或不在它所需组件的列表里时，e2e 会跳过这个组件。集群没有列出架构的节点时，安装工具不会提供这个组件。
 
 `kubeVersion` 是组件支持的 Kubernetes 版本范围，写法与 Helm chart 的 `kubeVersion` 相同。填写各 chart 中最严格的范围，chart 都没写时填 `">=1.34.0-0"`。范围没有覆盖 catalog 测试的某个 Kubernetes 版本时，`zeabur-catalog check` 会失败。集群版本不在范围内时，安装工具不会提供这个组件。
 

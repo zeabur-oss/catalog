@@ -20,6 +20,9 @@ metadata:
   homepage: https://mattermost.com/
   docs: https://docs.mattermost.com/deployment-guide/server/containers/install-docker
 
+# The Mattermost image has no arm64 manifest.
+architectures: [amd64]
+
 requires:
   - {component: traefik}
   - {component: cert-manager}

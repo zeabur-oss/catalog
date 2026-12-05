@@ -49,6 +49,7 @@ Schema 定義資料格式，由 `crates/zeabur-catalog-format` 的 Rust 型別�
 | `releases[].type`、`security.podSecurity` | 不提供這個元件。 |
 | 範本的 `inputs[].generate.type`，元件的 `secrets[].generate.type` 和 `releases[].generated[].generate.type` | 不產生這個值。需要它的元件或範本無法安裝。 |
 | `distributions`、`detection.addons[].distribution`、量測紀錄的 `distribution`、`render` 裡工作負載的 `kind` | 略過這一項。 |
+| 元件或範本的 `architectures` | 略過這一項。清單裡沒有讀取端認得的項目時，讀取端認得的架構都不允許。 |
 | 量測紀錄的 `result` | 視為沒通過。 |
 
 每筆量測紀錄用 `distribution`（`kind`、`k3s`、`rke2` 或 `kubesolo`）、`nodes`（叢集的節點數，1 或 3）、`platform`、`kubernetesVersion` 和 `distributionVersion` 指出是哪個環境，其中 `distributionVersion` 是裝在主機上的發行版版本。`result` 是 `passed` 或 `failed`，`sourceDigest` 是該次執行安裝的元件檔案雜湊值，`dependencies` 則以 ID 列出該次執行先裝的每個元件的 `sourceDigest`。`addOns` 以名稱列出該次執行在主機上裝的每個附加元件的固定版本。`versions` 列出該次執行安裝的每個 release 的版本。

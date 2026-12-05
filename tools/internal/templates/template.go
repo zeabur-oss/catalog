@@ -19,6 +19,9 @@ type Template struct {
 	APIVersion string   `yaml:"apiVersion" json:"apiVersion"`
 	Kind       string   `yaml:"kind" json:"kind"`
 	Metadata   Metadata `yaml:"metadata" json:"metadata"`
+	// The CPU architectures it runs on, as the node label kubernetes.io/arch names them.
+	// Empty means every architecture that e2e tests.
+	Architectures []string `yaml:"architectures" json:"architectures,omitempty"`
 	// Components the cluster must have.
 	Requires []catalog.Ref `yaml:"requires" json:"requires,omitempty"`
 	// The workloads in manifests.yaml, for people and for the Pod Security profile of each.
