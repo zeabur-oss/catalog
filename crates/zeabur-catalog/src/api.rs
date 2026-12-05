@@ -16,12 +16,13 @@ use k8s_openapi::apimachinery::pkg::api::resource::Quantity;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use zeabur_catalog_engine::digest::source_digest;
 use zeabur_catalog_engine::quantity;
 use zeabur_catalog_format::Catalog;
 use zeabur_catalog_format::api::{
     CatalogRelease, Entry, Environment, Index, MeasurementFile, PinnedDistribution, Render,
-    RenderedClaim, RenderedContainer, RenderedWorkload,
+    RenderedClaim, RenderedContainer, RenderedWorkload, ValuesSchema,
 };
 use zeabur_catalog_format::common::{Distribution, WorkloadKind};
 use zeabur_catalog_format::component::{Component, Release};
@@ -29,7 +30,7 @@ use zeabur_catalog_format::contributions::Contributions;
 use zeabur_catalog_format::problem::{Problem, ProblemKind, Problems, SchemaProblem};
 
 use crate::check::field_path;
-use crate::render::{Cache, documents, kube_versions};
+use crate::render::{Cache, documents, hex, kube_versions, values_schema};
 
 /// The N of the `/vN/` path. It changes only on an incompatible change.
 pub(crate) const MAJOR: u32 = 2;
@@ -67,6 +68,8 @@ struct WrittenComponent<'a> {
     render: Render,
     measurements: Vec<Environment>,
     readmes: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    values_schemas: Vec<ValuesSchema>,
 }
 
 /// A [`TemplateFile`](zeabur_catalog_format::api::TemplateFile) whose template is `template.yaml`
@@ -139,6 +142,8 @@ pub(crate) fn write(
                 &root.join("components").join(id),
                 &dir.join("components").join(id),
             )?,
+            values_schemas: values_schemas(cache, component, &dir.join("components").join(id))
+                .map_err(|e| format!("{id}: {e}"))?,
         };
         write_json(&dir.join(format!("components/{id}.json")), &file)?;
         index.components.push(entry);
@@ -404,6 +409,29 @@ fn storage(claim: &PersistentVolumeClaim) -> Result<String, String> {
 
 fn canonical(q: &Quantity) -> Result<String, String> {
     quantity::canonical(&q.0).ok_or_else(|| format!("{}: not a quantity", q.0))
+}
+
+/// Copies the `values.schema.json` of the chart of each release of `component` that has one to
+/// `<dir>/<release>.values.schema.json`, as the chart has it, and returns their digests.
+fn values_schemas(
+    cache: &Cache,
+    component: &Component,
+    dir: &Path,
+) -> Result<Vec<ValuesSchema>, String> {
+    let mut schemas = Vec::new();
+    for helm in component.releases.iter().filter_map(Release::helm) {
+        let Some(schema) = cache.chart_file(helm, values_schema::FILE)? else {
+            continue;
+        };
+        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let path = dir.join(format!("{}.{}", helm.name, values_schema::FILE));
+        fs::write(&path, &schema).map_err(|e| format!("{}: {e}", path.display()))?;
+        schemas.push(ValuesSchema {
+            release: helm.name.clone(),
+            digest: format!("sha256:{}", hex(&Sha256::digest(&schema))),
+        });
+    }
+    Ok(schemas)
 }
 
 /// Every recorded run in the measurement file at `path`, none if there is no file.
@@ -742,6 +770,104 @@ kubesolo: {version: v1.3.0}
         );
         assert_eq!(index.catalog.commit, "a".repeat(40));
         assert!(api.dir().join("schema/template.schema.json").exists());
+    }
+
+    /// A catalog whose component `app` installs the chart `app` with a values schema and the
+    /// chart `plain` without one, both already in the cache, and its API in `out/v2`.
+    #[test]
+    fn publishes_the_values_schema_of_each_chart() {
+        let root = std::env::temp_dir().join(format!(
+            "zeabur-catalog-api-{}-values-schema",
+            std::process::id()
+        ));
+        fs::remove_dir_all(&root).unwrap_or_default();
+        let schema = r#"{"$schema": "http://json-schema.org/draft-07/schema#", "type": "object"}"#;
+        let mut digests = Vec::new();
+        for (chart, schema) in [("app", Some(schema)), ("plain", None)] {
+            let dir = root.join("charts").join(chart);
+            fs::create_dir_all(dir.join("templates")).unwrap();
+            let meta = format!("apiVersion: v2\nname: {chart}\nversion: 1.0.0\n");
+            fs::write(dir.join("Chart.yaml"), meta).unwrap();
+            fs::write(dir.join("values.yaml"), "replicas: 1\n").unwrap();
+            if let Some(schema) = schema {
+                fs::write(dir.join("values.schema.json"), schema).unwrap();
+            }
+            let tgz = root.join("charts").join(format!("{chart}-1.0.0.tgz"));
+            let status = Command::new("tar")
+                .arg("-czf")
+                .arg(&tgz)
+                .arg("-C")
+                .arg(root.join("charts"))
+                .arg(chart)
+                .status()
+                .unwrap();
+            assert!(status.success());
+            digests.push(format!(
+                "sha256:{}",
+                hex(&Sha256::digest(fs::read(&tgz).unwrap()))
+            ));
+        }
+        let release = |chart: &str, digest: &str| {
+            format!(
+                "  - name: {chart}\n    type: helm\n    namespace: app\n    \
+                 repo: https://charts.example.com\n    chart: {chart}\n    version: 1.0.0\n    \
+                 chartDigest: {digest}\n"
+            )
+        };
+        let component = format!(
+            "apiVersion: catalog.zeabur.com/v2\nkind: Component\nmetadata:\n  name: App\n  \
+             summary: Runs nothing.\n  locales: {{}}\n  license: Apache-2.0\n  \
+             homepage: https://example.com\ndistributions: [k3s]\nkubeVersion: \">=1.30.0-0\"\n\
+             releases:\n{}{}detection: {{crds: [apps.example.com]}}\nsecurity: {{summary: Reads nothing., podSecurity: restricted}}\n",
+            release("app", &digests[0]),
+            release("plain", &digests[1]),
+        );
+        for (path, text) in [
+            ("components/app/component.yaml", component.as_str()),
+            ("components/app/README.md", "# App\n"),
+            ("config/kubernetes.yaml", KUBERNETES),
+        ] {
+            let path = root.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+        let schemas = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../schema/v2"));
+        fs::create_dir_all(root.join("schema/v2")).unwrap();
+        for name in SCHEMAS {
+            fs::copy(schemas.join(name), root.join("schema/v2").join(name)).unwrap();
+        }
+        let cache = Cache::at(root.join("cache"), false);
+        let catalog = Catalog::read(&root).unwrap();
+        for (helm, chart) in catalog.components["app"]
+            .releases
+            .iter()
+            .filter_map(Release::helm)
+            .zip(["app", "plain"])
+        {
+            let dir = cache.chart_dir(helm);
+            fs::create_dir_all(&dir).unwrap();
+            let tgz = format!("{chart}-1.0.0.tgz");
+            fs::copy(root.join("charts").join(&tgz), dir.join(&tgz)).unwrap();
+        }
+        let out = root.join("out/v2");
+        write(&root, "0.5.0", &"a".repeat(40), &out, &cache).unwrap();
+        // The catalog has no template, and check reads the directory.
+        fs::create_dir_all(out.join("templates")).unwrap();
+        let problems = check(&out, &Schemas::read(&out.join("schema")).unwrap()).unwrap();
+        let file: ComponentFile = read_json(&out.join("components/app.json")).unwrap();
+        let published = fs::read(out.join("components/app/app.values.schema.json")).unwrap();
+        let plain = out.join("components/app/plain.values.schema.json").exists();
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(problems, []);
+        assert_eq!(published, schema.as_bytes(), "the file as the chart has it");
+        assert_eq!(
+            file.values_schemas,
+            [ValuesSchema {
+                release: "app".to_owned(),
+                digest: format!("sha256:{}", hex(&Sha256::digest(schema))),
+            }]
+        );
+        assert!(!plain, "a chart without a values schema publishes none");
     }
 
     #[test]
