@@ -101,26 +101,16 @@ pub(crate) fn e2e(root: &Path, id: &str, dir: &TemplateDir) -> Result<E2e, Strin
         .filter_map(|i| Some((i.name.clone(), shared.template_inputs.get(&i.name)?.clone())))
         .collect();
     inputs.extend(own.inputs);
-    for (name, value) in &mut inputs {
-        let mut expanded = String::new();
-        let mut rest = value.as_str();
-        while let Some(start) = rest.find("{{") {
-            let (before, after) = rest.split_at(start);
-            let end = after
-                .find("}}")
-                .ok_or_else(|| format!("input {name}: {{{{ is not closed"))?;
-            let field = after.get(2..end).unwrap_or_default().trim();
-            expanded.push_str(before);
-            expanded.push_str(match field {
-                ".ID" => id,
-                ".S3.Endpoint" => "https://s3.example.test",
-                ".S3.Bucket" => "e2e",
-                _ => return Err(format!("input {name}: unknown field {{{{ {field} }}}}")),
-            });
-            rest = after.get(end + 2..).unwrap_or_default();
+    let field = |name: &str| -> Option<&str> {
+        match name {
+            ".ID" => Some(id),
+            ".S3.Endpoint" => Some("https://s3.example.test"),
+            ".S3.Bucket" => Some("e2e"),
+            _ => None,
         }
-        expanded.push_str(rest);
-        *value = expanded;
+    };
+    for (name, value) in &mut inputs {
+        *value = crate::e2e::expand(value, &field).map_err(|e| format!("input {name}: {e}"))?;
     }
     Ok(E2e {
         namespace: format!("templates-e2e-{id}"),

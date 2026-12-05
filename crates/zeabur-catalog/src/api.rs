@@ -120,7 +120,8 @@ pub(crate) fn write(root: &Path, version: &str, commit: &str, dir: &Path) -> Res
     };
     for (id, component) in &catalog.components {
         let entry = entry(root, "components", id)?;
-        let render = rendered(&cache, component, id, kube_version, &contributions)
+        let e2e = crate::render::component_e2e(root, id)?;
+        let render = rendered(&cache, component, &e2e, id, kube_version, &contributions)
             .map_err(|e| format!("{id}: {e}"))?;
         let file = WrittenComponent {
             id: &entry.id,
@@ -262,10 +263,11 @@ pub(crate) fn check_as(
     Ok(problems)
 }
 
-/// The objects of each release of `component`.
+/// The objects of each release of `component`, with the test values of `e2e`.
 fn rendered(
     cache: &Cache,
     component: &Component,
+    e2e: &crate::e2e::ComponentE2e,
     id: &str,
     kube_version: &str,
     contributions: &Contributions,
@@ -276,7 +278,7 @@ fn rendered(
         persistent_volume_claims: Vec::new(),
     };
     for release in &component.releases {
-        let objects = cache.render(component, release, kube_version, contributions, id)?;
+        let objects = cache.render(e2e, release, kube_version, contributions, id)?;
         let name = release.name().unwrap_or_default();
         read_objects(&objects, release, &mut rendered).map_err(|e| format!("{name}: {e}"))?;
     }

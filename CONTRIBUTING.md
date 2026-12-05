@@ -26,7 +26,8 @@ existing branch: `git rebase --signoff main`, then force-push.
   what it gives the cluster in one plain sentence, in English, zh-TW and zh-CN.
 - A template meets the [template standards](docs/reference/template-standards.mdx).
 - Never copy secrets, account IDs, domains, IP addresses or cloud-specific
-  settings into values.
+  settings into values. Test data goes in `components/<id>/e2e.yaml`, which is
+  never published.
 - Do not edit `measurements/`; CI writes it.
 - Run `cargo run -p zeabur-catalog -- check` and `cargo run -p zeabur-catalog -- render`
   before pushing (inside `nix develop`). The render also runs the template lint;

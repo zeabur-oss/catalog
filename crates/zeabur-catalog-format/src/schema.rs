@@ -38,6 +38,8 @@ pub(crate) mod pattern {
     pub(crate) const NAME: &str = "^[a-z0-9-]+$";
     /// An input name.
     pub(crate) const INPUT: &str = "^[a-z][A-Za-z0-9]*$";
+    /// A dotted path into Helm values, such as `service.clusterIP` or `args.0`.
+    pub(crate) const VALUES_PATH: &str = "^[^.]+(\\.[^.]+)*$";
     /// One line of text.
     pub(crate) const LINE: &str = "^[^\\n]+$";
     /// A BCP 47 tag in its recommended case, such as `zh-TW`.

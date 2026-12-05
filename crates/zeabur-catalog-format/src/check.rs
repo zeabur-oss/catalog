@@ -186,13 +186,29 @@ impl Strict for Component {
             let at = root.clone().key("releases").index(i);
             let skip = &["type"];
             match release {
-                Release::Helm(_) => drop(decode::<HelmRelease>(raw, &at, skip, problems)),
+                Release::Helm(helm) => {
+                    drop(decode::<HelmRelease>(raw, &at, skip, problems));
+                    for (j, (g, raw)) in helm
+                        .generated
+                        .iter()
+                        .zip(items(raw, "generated"))
+                        .enumerate()
+                    {
+                        let raw = raw.get("generate").unwrap_or(&Value::Null);
+                        let at = at.clone().key("generated").index(j).key("generate");
+                        generate(Some(g.generate), raw, &at, problems);
+                    }
+                }
                 Release::Manifest(_) => drop(decode::<ManifestRelease>(raw, &at, skip, problems)),
                 Release::Inline(_) => drop(decode::<InlineRelease>(raw, &at, skip, problems)),
                 Release::Unknown => unknown(problems, at.key("type")),
             }
         }
-        inputs(self.inputs.iter().map(|i| i.generate), raw, problems);
+        for (i, (secret, raw)) in self.secrets.iter().zip(items(raw, "secrets")).enumerate() {
+            let raw = raw.get("generate").unwrap_or(&Value::Null);
+            let at = root.clone().key("secrets").index(i).key("generate");
+            generate(secret.generate, raw, &at, problems);
+        }
         for (i, addon) in self.detection.addons.iter().enumerate() {
             if addon.distribution == Distribution::Unknown {
                 let at = root.clone().key("detection").key("addons").index(i);

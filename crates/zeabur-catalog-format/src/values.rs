@@ -1,5 +1,4 @@
-//! Helm values of a release: the release's own, what other components contribute, and the
-//! inputs at their paths.
+//! Helm values of a release: the release's own and what other components contribute.
 #![expect(
     clippy::disallowed_types,
     reason = "Helm values are YAML of any shape, which the chart reads"
@@ -7,29 +6,25 @@
 
 use serde_json::{Map, Value};
 
-use crate::component::{Component, HelmRelease};
+use crate::component::HelmRelease;
 
 /// A values document: a YAML mapping.
 pub type Values = Map<String, Value>;
 
-/// An input path that does not fit the values.
-#[derive(Debug, thiserror::Error)]
+/// A path that does not fit the values.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ValuesError {
-    /// An input path runs into a value that is no mapping or list.
-    #[error("input {input}: cannot set {key} inside a {found}")]
+    /// The path runs into a value that is no mapping or list.
+    #[error("cannot set {key} inside a {found}")]
     Path {
-        /// The input.
-        input: String,
         /// The key of the path.
         key: String,
         /// What is there.
         found: &'static str,
     },
-    /// An input path gives a key, not an index, for a list.
-    #[error("input {input}: {key} is a list")]
+    /// The path gives a key, not an index, for a list.
+    #[error("{key} is a list")]
     NotIndex {
-        /// The input.
-        input: String,
         /// The key of the list.
         key: String,
     },
@@ -52,16 +47,12 @@ pub fn merge(dst: &mut Values, src: Values) {
 /// A missing key becomes a list when the next key is a number and a mapping otherwise; a list
 /// grows with empty mappings up to the index.
 ///
+/// An installer writes each generated value into the person's layer with it.
+///
 /// # Errors
 ///
-/// The path runs into a scalar, or gives a list a key that is no index. `input` names the input
-/// in the error.
-pub fn set_path(
-    values: &mut Values,
-    path: &str,
-    value: Value,
-    input: &str,
-) -> Result<(), ValuesError> {
+/// The path runs into a scalar, or gives a list a key that is no index.
+pub fn set_path(values: &mut Values, path: &str, value: Value) -> Result<(), ValuesError> {
     let keys: Vec<&str> = path.split('.').collect();
     let mut node = values;
     let mut rest = keys.as_slice();
@@ -88,7 +79,6 @@ pub fn set_path(
             Value::Array(list) => {
                 let Ok(index) = after.parse::<usize>() else {
                     return Err(ValuesError::NotIndex {
-                        input: input.to_owned(),
                         key: (*key).to_owned(),
                     });
                 };
@@ -104,7 +94,6 @@ pub fn set_path(
                 };
                 let Value::Object(map) = slot else {
                     return Err(ValuesError::Path {
-                        input: input.to_owned(),
                         key: (*after).to_owned(),
                         found: kind(slot),
                     });
@@ -114,7 +103,6 @@ pub fn set_path(
             }
             other @ (Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_)) => {
                 return Err(ValuesError::Path {
-                    input: input.to_owned(),
                     key: (*after).to_owned(),
                     found: kind(other),
                 });
@@ -134,36 +122,17 @@ const fn kind(value: &Value) -> &'static str {
     }
 }
 
-/// The values a chart release installs with.
+/// The values a chart release installs with: its own values, then `contributed`, what the
+/// components installed before it add
+/// ([`Contributions::to`](crate::contributions::Contributions::to)).
 ///
-/// They are its own values, then `contributed` (what the components installed before it add,
-/// [`Contributions::to`](crate::contributions::Contributions::to)), then each input of
-/// `component` with a value in `inputs` and a `path` into this release.
-///
-/// # Errors
-///
-/// An input path does not fit.
-pub fn release_values(
-    component: &Component,
-    release: &HelmRelease,
-    contributed: Values,
-    inputs: &Map<String, Value>,
-) -> Result<Values, ValuesError> {
+/// This is the catalog's layer, the `HelmChart`. What a person sets is in the person's own
+/// layer, which helm-controller merges over it.
+#[must_use]
+pub fn release_values(release: &HelmRelease, contributed: Values) -> Values {
     let mut values = release.values.clone();
     merge(&mut values, contributed);
-    for input in &component.inputs {
-        let (Some(path), Some(value)) = (input.path.as_deref(), inputs.get(&input.name)) else {
-            continue;
-        };
-        if component
-            .input_release(input)
-            .and_then(crate::component::Release::name)
-            == Some(release.name.as_str())
-        {
-            set_path(&mut values, path, value.clone(), &input.name)?;
-        }
-    }
-    Ok(values)
+    values
 }
 
 #[cfg(test)]
@@ -195,9 +164,9 @@ mod tests {
     #[test]
     fn set_path_makes_mappings_and_lists() {
         let mut values = Values::new();
-        set_path(&mut values, "a.b", json!(1), "i").unwrap();
-        set_path(&mut values, "l.1.name", json!("x"), "i").unwrap();
-        set_path(&mut values, "s.0", json!(true), "i").unwrap();
+        set_path(&mut values, "a.b", json!(1)).unwrap();
+        set_path(&mut values, "l.1.name", json!("x")).unwrap();
+        set_path(&mut values, "s.0", json!(true)).unwrap();
         assert_eq!(
             Value::Object(values),
             json!({"a": {"b": 1}, "l": [{}, {"name": "x"}], "s": [true]})
@@ -208,15 +177,15 @@ mod tests {
     fn set_path_refuses_to_go_through_a_scalar() {
         let mut values = map(json!({"a": 1, "l": [1]}));
         assert!(matches!(
-            set_path(&mut values, "a.b", json!(1), "i"),
+            set_path(&mut values, "a.b", json!(1)),
             Err(ValuesError::Path { .. })
         ));
         assert!(matches!(
-            set_path(&mut values, "l.key", json!(1), "i"),
+            set_path(&mut values, "l.key", json!(1)),
             Err(ValuesError::NotIndex { .. })
         ));
         assert!(matches!(
-            set_path(&mut values, "l.0.x", json!(1), "i"),
+            set_path(&mut values, "l.0.x", json!(1)),
             Err(ValuesError::Path { .. })
         ));
     }

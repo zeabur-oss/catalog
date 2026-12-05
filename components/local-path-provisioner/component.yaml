@@ -20,32 +20,6 @@ provides: {capability: local-storage}
 kubeVersion: ">=1.34.0-0"
 distributions: [k3s, rke2, kubesolo]
 
-inputs:
-  - name: dataPath
-    description: >
-      The directory on each node where volumes are stored, as an absolute path.
-      k3s keeps its own volumes in /var/lib/rancher/k3s/storage, which is the
-      default. Set /var/lib/rancher/rke2/storage on RKE2, or another path on a
-      disk with enough room. Existing volumes stay where they are when you
-      change it.
-    release: local-path-provisioner
-    path: nodePathMap.0.paths.0
-    default: /var/lib/rancher/k3s/storage
-  - name: defaultClass
-    description: >
-      Make local-path the default StorageClass, so claims without a class use it.
-      Leave it false where another default class exists, such as the one k3s ships.
-    release: local-path-provisioner
-    path: storageClass.defaultClass
-    default: false
-  - name: reclaimPolicy
-    description: >
-      What happens to a volume's data when its claim is deleted: Delete removes
-      the directory, Retain leaves it on the node for you to remove.
-    release: local-path-provisioner
-    path: storageClass.reclaimPolicy
-    default: Delete
-
 releases:
   - name: local-path-provisioner
     type: helm
@@ -76,10 +50,15 @@ releases:
         # A volume binds to the node of the first pod that uses it, which then
         # always runs there.
         volumeBindingMode: WaitForFirstConsumer
+        # Not the default class: k3s ships its own default, and two default
+        # classes make the class of a claim without one unclear.
+        defaultClass: false
+        # The chart's default: a deleted claim frees its disk space.
+        reclaimPolicy: Delete
       nodePathMap:
         # Every node, since no node is listed by name.
         - node: DEFAULT_PATH_FOR_NON_LISTED_NODES
-          # The dataPath input replaces this; it is k3s's own storage directory.
+          # k3s's own storage directory, which k3s nodes always have.
           paths: [/var/lib/rancher/k3s/storage]
       # The provisioner only calls the API server; the helper Pods that touch
       # the disk keep the chart's defaults (root, hostPath).
@@ -96,6 +75,53 @@ releases:
         # It watches claims and volumes and holds little state.
         requests: {cpu: 10m, memory: 32Mi}
         limits: {memory: 128Mi}
+    # The values a person may change. A person sets a list as a whole, since
+    # Helm replaces a list and does not merge it.
+    settings:
+      type: object
+      properties:
+        nodePathMap:
+          type: array
+          description: >
+            The directories where volumes are stored, by node. Each node not
+            listed by name uses the entry DEFAULT_PATH_FOR_NON_LISTED_NODES.
+          items:
+            type: object
+            required: [node, paths]
+            properties:
+              node:
+                type: string
+                description: >
+                  The name of a node, or DEFAULT_PATH_FOR_NON_LISTED_NODES for
+                  every node not listed by name.
+              paths:
+                type: array
+                minItems: 1
+                items:
+                  type: string
+                  pattern: "^/"
+                  description: >
+                    A directory on the node where volumes are stored, as an
+                    absolute path. k3s keeps its own volumes in
+                    /var/lib/rancher/k3s/storage. Use /var/lib/rancher/rke2/storage
+                    on RKE2, or another path on a disk with enough room.
+                    Existing volumes stay where they are when you change it.
+        storageClass:
+          type: object
+          properties:
+            defaultClass:
+              type: boolean
+              description: >
+                Make local-path the default StorageClass, so claims without a
+                class use it. Leave it false where another default class
+                exists, such as the one k3s ships.
+            reclaimPolicy:
+              type: string
+              enum: [Delete, Retain]
+              description: >
+                What happens to a volume's data when its claim is deleted:
+                Delete removes the directory, Retain leaves it on the node for
+                you to remove.
 
 detection:
   helmCharts: [local-path-provisioner]

@@ -12,11 +12,11 @@ It adds almost no CPU, memory or disk load, which suits small clusters and singl
 
 ## Use it
 
-Three inputs control the class:
+Three settings control the class:
 
-- `dataPath`: the directory on each node that holds the volumes. The default, `/var/lib/rancher/k3s/storage`, is the path k3s uses. Set `/var/lib/rancher/rke2/storage` on RKE2, or a path on a larger disk.
-- `defaultClass`: set `true` to make `local-path` the default StorageClass, so claims without a class use it. Leave it `false` where a default class already exists.
-- `reclaimPolicy`: `Delete` (the default) removes a volume's directory when its claim is deleted. Set `Retain` to keep the data on the node until you remove it yourself.
+- `nodePathMap`: the directory on each node that holds the volumes. The default, `/var/lib/rancher/k3s/storage`, is the path k3s uses. Set `/var/lib/rancher/rke2/storage` on RKE2, or a path on a larger disk.
+- `storageClass.defaultClass`: set `true` to make `local-path` the default StorageClass, so claims without a class use it. Leave it `false` where a default class already exists.
+- `storageClass.reclaimPolicy`: `Delete` (the default) removes a volume's directory when its claim is deleted. Set `Retain` to keep the data on the node until you remove it yourself.
 
 Check that the class exists:
 
