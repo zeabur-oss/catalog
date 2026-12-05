@@ -31,12 +31,6 @@ metadata:
 
 requires: [{component: cloudnative-pg}]
 
-services:                         # the workloads in manifests.yaml
-  - name: postgresql
-    podSecurity: restricted       # or baseline
-    ports: [{name: postgresql, port: 5432}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
-
 inputs:
   - name: databaseName            # the person installing gives it
     label: Database name
@@ -54,12 +48,32 @@ inputs:
   #   secretRef: {name: n8n-secrets, key: encryption-key}
   #   validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
-security: {...}      # summary, risks with mitigations, unauthenticated services
+security: {...}      # summary, risks with mitigations, unauthenticated and baseline services
 ```
 
 The smoke checks are test data, so they go in `templates/<id>/e2e.yaml` under `smoke`, which the API does not publish. See [Template standards](./template-standards.mdx).
 
 `architectures` names the CPU architectures, `amd64` or `arm64`, that the template runs on, with the same rules as the [`architectures` of a component](./component-format.mdx). Without it, the template runs on each architecture that the catalog tests. For example, the Mattermost image has no `arm64` image, so `templates/mattermost/template.yaml` has `architectures: [amd64]`, and its Deployment and its Job have `nodeSelector: {kubernetes.io/arch: amd64}`.
+
+## Services
+
+`template.yaml` has no list of services. `templates/<id>.json` publishes `services`, which the catalog reads from `manifests.yaml`:
+
+- Each Deployment and StatefulSet is a service with its `metadata.name`.
+- Each database of an operator is a service: a CloudNativePG `Cluster` (port `postgresql`, 5432), a `Dragonfly` (`redis`, 6379), a `MariaDB` (`database`, 3306), a MOCO `MySQLCluster` (`mysql`, 3306) and a `PerconaServerMongoDB` (`mongodb`, 27017). Its resources come from its spec.
+- The ports of a service are the named ports of the Services that select its pods.
+- The resources of a service are the sum of the requests and limits of its containers. A quantity that the schema does not take, such as `1.5Gi` or `100u`, is written as whole bytes (`1536Mi`) or whole millicores (`1m`), rounded up.
+- The domains of a service are the hosts of the Ingresses and HTTPRoutes whose backend is a Service that selects its pods. A template with an HTTPRoute requires `traefik`, which installs the Gateway API.
+- The `podSecurity` of a service is the most restrictive Pod Security level that its pods pass.
+
+The template lint refuses manifests that it cannot read this way: a Service that selects no Deployment or StatefulSet, a Service port without a name or that reaches no container port, a host that reaches no service, and two services with the same name.
+
+Pods run at the `restricted` level. If a service needs `baseline`, add the `metadata.name` of its Deployment or StatefulSet to `security.baseline`, and add a risk that tells why:
+
+```yaml
+security:
+  baseline: [dify-sandbox]
+```
 
 ## manifests.yaml
 

@@ -19,6 +19,7 @@ use zeabur_catalog_engine::quantity::Quantity;
 use zeabur_catalog_engine::template::TEMPLATE_LABEL;
 use zeabur_catalog_format::common::PodSecurity;
 use zeabur_catalog_format::problem::LintRule;
+use zeabur_catalog_format::template::Service as TemplateService;
 
 use super::view::{Head, has_key, view};
 use super::{Found, Subject, operators};
@@ -71,12 +72,19 @@ const SAFE_SYSCTLS: [&str; 2] = [
     "net.ipv4.ping_group_range",
 ];
 
-/// Adds what `docs` break of the rules for every object, the operator rules included.
+/// Adds what `docs`, which give `services`, break of the rules for every object, the operator
+/// rules included. A pod runs at `restricted`, or at `baseline` when `security.baseline` names
+/// its workload or its `app.kubernetes.io/name`.
 #[expect(
     clippy::disallowed_types,
     reason = "a template renders objects of any kind, custom resources included"
 )]
-pub(super) fn check(subject: &Subject<'_>, docs: &[Value], found: &mut Found) {
+pub(super) fn check(
+    subject: &Subject<'_>,
+    services: &[TemplateService],
+    docs: &[Value],
+    found: &mut Found,
+) {
     let mut seen = BTreeSet::new();
     let mut ingress_policies = Vec::new();
     for doc in docs {
@@ -121,12 +129,9 @@ pub(super) fn check(subject: &Subject<'_>, docs: &[Value], found: &mut Found) {
                         .and_then(|l| l.get(key))
                         .map_or("", String::as_str)
                 };
-                let services = &subject.template.services;
                 let app = label("app.kubernetes.io/name");
-                let level = if services.iter().any(|s| {
-                    s.pod_security == PodSecurity::Baseline
-                        && (services.len() == 1 || s.name == name || s.name == app)
-                }) {
+                let baseline = &subject.template.security.baseline;
+                let level = if baseline.iter().any(|s| s == name || s == app) {
                     PodSecurity::Baseline
                 } else {
                     PodSecurity::Restricted
@@ -153,7 +158,13 @@ pub(super) fn check(subject: &Subject<'_>, docs: &[Value], found: &mut Found) {
             network_policy(subject, doc, at, &mut ingress_policies, found);
         }
     }
-    unauthenticated(subject, &ingress_policies, found);
+    unauthenticated(subject, services, &ingress_policies, found);
+    for name in &subject.template.security.baseline {
+        if !services.iter().any(|s| s.name == *name) {
+            let service = name.clone();
+            found.push("security.baseline", LintRule::UnknownService { service });
+        }
+    }
 }
 
 /// The rule that `doc`, a `kind`, breaks when it does not read as one.
@@ -278,13 +289,14 @@ pub(super) fn pod_security(
 /// it by a label other than the template label.
 fn unauthenticated(
     subject: &Subject<'_>,
+    services: &[TemplateService],
     ingress_policies: &[BTreeMap<String, String>],
     found: &mut Found,
 ) {
     let template = subject.template;
     for name in &template.security.unauthenticated {
         let service = name.clone();
-        if !template.services.iter().any(|s| s.name == *name) {
+        if !services.iter().any(|s| s.name == *name) {
             found.push(
                 "security.unauthenticated",
                 LintRule::UnknownService { service },
@@ -460,7 +472,7 @@ mod tests {
 
     #[test]
     fn privilege_and_network_escapes_break_rules() {
-        let app = template(&[("app", "restricted")], &[]);
+        let app = template(&[], &[]);
         let traefik = "{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: traefik}}, \
                        podSelector: {matchLabels: {app: traefik}}}";
         assert_eq!(safety(&app, &(SAFE.to_owned() + &allow(traefik))), []);
@@ -566,14 +578,20 @@ mod tests {
 
     #[test]
     fn a_baseline_service_does_not_lower_an_unrelated_workload() {
-        let app = template(&[("app", "restricted"), ("legacy", "baseline")], &[]);
+        let app = template(&["legacy"], &[]);
         let root = replace(SAFE, "runAsNonRoot: true", "runAsNonRoot: false");
         assert_breaks!(safety(&app, &root), LintRule::PodSecurity { .. });
+        assert_breaks!(
+            safety(&app, &root),
+            LintRule::UnknownService { service } if service == "legacy"
+        );
+        let app = template(&["app"], &[]);
+        assert_eq!(safety(&app, &root), []);
     }
 
     #[test]
     fn restricted_allows_isolated_ping_but_no_host_sysctl() {
-        let app = template(&[("app", "restricted")], &[]);
+        let app = template(&[], &[]);
         let sysctl = |name: &str, value: &str| {
             replace(
                 SAFE,
@@ -594,16 +612,20 @@ mod tests {
 
     #[test]
     fn an_unauthenticated_service_needs_an_ingress_policy() {
-        let mut app = template(&[("app", "restricted"), ("cache", "restricted")], &[]);
-        assert_eq!(safety(&app, SAFE), []);
+        let mut app = template(&[], &[]);
+        let two = format!(
+            "{SAFE}---\n{}",
+            replace(SAFE, "  name: app\n", "  name: cache\n")
+        );
+        assert_eq!(safety(&app, &two), []);
         app.security.unauthenticated = vec!["app".to_owned()];
-        assert_breaks!(safety(&app, SAFE), LintRule::IngressPolicy { .. });
+        assert_breaks!(safety(&app, &two), LintRule::IngressPolicy { .. });
         let named = replace(
             &allow("{podSelector: {matchLabels: {templates.zeabur.com/template: app}}}"),
             "template: app}}\n  policyTypes",
             "template: app, app: app}}\n  policyTypes",
         );
-        let manifest = SAFE.to_owned() + &named;
+        let manifest = two + &named;
         assert_eq!(safety(&app, &manifest), []);
         app.security.unauthenticated = vec!["cache".to_owned()];
         assert_breaks!(safety(&app, &manifest), LintRule::IngressPolicy { .. });
@@ -613,7 +635,7 @@ mod tests {
 
     #[test]
     fn a_core_object_that_does_not_parse_is_invalid() {
-        let app = template(&[("app", "restricted")], &[]);
+        let app = template(&[], &[]);
         let broken = "---\napiVersion: v1\nkind: Service\nmetadata: {name: web}\n\
                       spec: {ports: not-a-list}\n";
         let rules = safety(&app, &(SAFE.to_owned() + broken));
@@ -662,7 +684,7 @@ mod tests {
 
     #[test]
     fn a_workload_without_an_https_documentation_link_breaks_a_rule() {
-        let app = template(&[("app", "restricted")], &[]);
+        let app = template(&[], &[]);
         let docs = "org.opencontainers.image.documentation: https://example.test/app/";
         for broken in [
             "",
@@ -679,7 +701,7 @@ mod tests {
     /// rules hold for it.
     #[test]
     fn finite_jobs_need_no_probes() {
-        let app = template(&[("app", "restricted")], &[]);
+        let app = template(&[], &[]);
         let probeless = replace(
             &replace(
                 SAFE,

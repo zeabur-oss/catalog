@@ -19,13 +19,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: meilisearch
-    podSecurity: restricted
-    ports: [{name: http, port: 7700}]
-    resources: {requests: {cpu: 200m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
-    domains: ['{{ .Domain }}']
-
 inputs:
   - name: masterKey
     description: >-

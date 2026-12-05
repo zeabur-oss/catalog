@@ -15,9 +15,11 @@ use regex_syntax::ast::{
 };
 use serde_json::{Map, Value};
 use zeabur_catalog_format::common::Generate;
+use zeabur_catalog_format::template::Published;
 use zeabur_catalog_format::{Template, TemplateDir};
 
 use crate::dns::{is_dns_label, is_hostname};
+use crate::services::{self, Derived};
 
 /// The label that names the instance of a template; `kubectl delete -l` finds every object.
 pub const INSTANCE_LABEL: &str = "app.kubernetes.io/instance";
@@ -134,13 +136,8 @@ pub fn labels(id: &str, template: &Template) -> BTreeMap<String, String> {
     .collect()
 }
 
-/// Whether the template routes a domain, and so needs a domain and a `ClusterIssuer`.
-#[must_use]
-pub fn routes_domain(template: &Template) -> bool {
-    template.services.iter().any(|s| !s.domains.is_empty())
-}
-
-/// Checks what rendering needs of the template `id` itself.
+/// Checks what rendering needs of the template `id` itself: `template` as `templates/<id>.json`
+/// publishes it, and the text of its `manifests`.
 ///
 /// `manifests.yaml` has only field substitution of the inputs it gives, and a domain only when a
 /// service routes one. Each input has a unique name and Secret key, a random generator if any, and
@@ -149,12 +146,13 @@ pub fn routes_domain(template: &Template) -> bool {
 /// # Errors
 ///
 /// [`RenderError::Broken`] with what is wrong.
-pub fn check(id: &str, dir: &TemplateDir) -> Result<(), RenderError> {
+pub fn check(id: &str, template: &Published, manifests: &str) -> Result<(), RenderError> {
     let broken = |detail: String| RenderError::Broken {
         template: id.to_owned(),
         detail,
     };
-    let template = &dir.template;
+    let routes_domain = template.routes_domain();
+    let template = &template.template;
     let mut names = BTreeSet::new();
     let mut secrets = BTreeSet::new();
     for input in &template.inputs {
@@ -195,7 +193,7 @@ pub fn check(id: &str, dir: &TemplateDir) -> Result<(), RenderError> {
             )));
         }
     }
-    for node in parse(&dir.manifests).map_err(broken)? {
+    for node in parse(manifests).map_err(broken)? {
         match node {
             Node::Field(Field::Input(name))
                 if !template
@@ -207,7 +205,7 @@ pub fn check(id: &str, dir: &TemplateDir) -> Result<(), RenderError> {
                     "{{{{ .Inputs.{name} }}}} names no input the template is given"
                 )));
             }
-            Node::Field(Field::Domain) if !routes_domain(template) => {
+            Node::Field(Field::Domain) if !routes_domain => {
                 return Err(broken(
                     "{{ .Domain }} is used but no service declares domains".to_owned(),
                 ));
@@ -221,6 +219,9 @@ pub fn check(id: &str, dir: &TemplateDir) -> Result<(), RenderError> {
 /// The objects of the template `id` for `options`, in the order of `manifests.yaml`, each with
 /// the template's [`labels`].
 ///
+/// `template` is the template as `templates/<id>.json` publishes it, and `manifests` the text of
+/// its `manifests.yaml`.
+///
 /// # Errors
 ///
 /// The options do not fit the template, or the template is [broken](RenderError::Broken).
@@ -231,22 +232,28 @@ pub fn check(id: &str, dir: &TemplateDir) -> Result<(), RenderError> {
 )]
 pub fn render(
     id: &str,
-    dir: &TemplateDir,
+    template: &Published,
+    manifests: &str,
     options: &Options<'_>,
 ) -> Result<Vec<Value>, RenderError> {
     let broken = |detail: String| RenderError::Broken {
         template: id.to_owned(),
         detail,
     };
-    check(id, dir)?;
-    check_options(id, &dir.template, options)?;
+    check(id, template, manifests)?;
+    check_options(id, template, options)?;
     let mut inputs: BTreeMap<&str, &str> = options
         .inputs
         .iter()
         .map(|(k, v)| (k.as_str(), v.as_str()))
         .collect();
     // An input that is not generated and not given takes its default, or is empty.
-    for input in dir.template.inputs.iter().filter(|i| i.generate.is_none()) {
+    for input in template
+        .template
+        .inputs
+        .iter()
+        .filter(|i| i.generate.is_none())
+    {
         inputs
             .entry(input.name.as_str())
             .or_insert_with(|| input.default.as_deref().unwrap_or_default());
@@ -257,12 +264,12 @@ pub fn render(
         cluster_issuer: options.cluster_issuer.unwrap_or_default(),
         inputs,
     };
-    let nodes = parse(&dir.manifests).map_err(broken)?;
-    let mut text = String::with_capacity(dir.manifests.len());
+    let nodes = parse(manifests).map_err(broken)?;
+    let mut text = String::with_capacity(manifests.len());
     execute(&nodes, &values, &mut text).map_err(broken)?;
     let documents: Vec<Value> =
         serde_saphyr::from_multiple(&text).map_err(|e| broken(e.to_string()))?;
-    let labels = labels(id, &dir.template);
+    let labels = labels(id, &template.template);
     let mut objects: Vec<Value> = documents.into_iter().filter(|o| !o.is_null()).collect();
     for object in &mut objects {
         let Some(object_labels) = object
@@ -281,6 +288,91 @@ pub fn render(
     Ok(objects)
 }
 
+/// The services that the manifests of the template `id` give, as `templates/<id>.json` publishes
+/// them.
+///
+/// Each field of `manifests.yaml` reads as itself, so a domain is `{{ .Domain }}`, and an input
+/// with a default takes its default.
+///
+/// # Errors
+///
+/// The template is [broken](RenderError::Broken).
+#[expect(
+    clippy::disallowed_types,
+    reason = "a template renders Kubernetes objects of any kind, custom resources included"
+)]
+pub fn services(id: &str, dir: &TemplateDir) -> Result<Derived, RenderError> {
+    let broken = |detail: String| RenderError::Broken {
+        template: id.to_owned(),
+        detail,
+    };
+    let mut fields: Vec<String> = Vec::new();
+    let mut text = String::with_capacity(dir.manifests.len());
+    for node in parse(&dir.manifests).map_err(broken)? {
+        let field = match node {
+            Node::Text(t) => {
+                text.push_str(&t);
+                continue;
+            }
+            Node::Field(field) => field,
+        };
+        let default = match &field {
+            Field::Input(name) => dir
+                .template
+                .inputs
+                .iter()
+                .find(|i| i.name == *name && i.generate.is_none())
+                .and_then(|i| i.default.as_deref()),
+            Field::Namespace | Field::Domain | Field::ClusterIssuer => None,
+        };
+        if let Some(default) = default {
+            text.push_str(default);
+            continue;
+        }
+        let source = field.source();
+        let index = fields.iter().position(|f| *f == source).unwrap_or_else(|| {
+            fields.push(source);
+            fields.len() - 1
+        });
+        text.push_str(&placeholder(index));
+    }
+    let documents: Vec<Value> =
+        serde_saphyr::from_multiple(&text).map_err(|e| broken(e.to_string()))?;
+    let objects: Vec<Value> = documents.into_iter().filter(|o| !o.is_null()).collect();
+    let mut derived = services::derive(&objects);
+    let back = |text: &mut String| {
+        for (i, source) in fields.iter().enumerate() {
+            *text = text.replace(&placeholder(i), source);
+        }
+    };
+    for service in &mut derived.services {
+        back(&mut service.name);
+        service.domains.iter_mut().for_each(back);
+    }
+    for problem in &mut derived.problems {
+        back(&mut problem.at);
+    }
+    Ok(derived)
+}
+
+/// The template `id` as `templates/<id>.json` publishes it: `template.yaml` with the
+/// [`services()`] of its manifests. The template lint reports what the services leave out.
+///
+/// # Errors
+///
+/// The template is [broken](RenderError::Broken).
+pub fn publish(id: &str, dir: &TemplateDir) -> Result<Published, RenderError> {
+    Ok(Published {
+        template: dir.template.clone(),
+        services: services(id, dir)?.services,
+    })
+}
+
+/// The text that stands for the field `index` while the services are read.
+fn placeholder(index: usize) -> String {
+    format!("__field{index}__")
+}
+
 /// The value of `key`, an empty object when `object` lacks it.
 #[expect(
     clippy::disallowed_types,
@@ -292,11 +384,12 @@ fn child<'a>(object: &'a mut Map<String, Value>, key: &str) -> &'a mut Value {
         .or_insert_with(|| Value::Object(Map::new()))
 }
 
-fn check_options(id: &str, template: &Template, options: &Options<'_>) -> Result<(), RenderError> {
+fn check_options(id: &str, template: &Published, options: &Options<'_>) -> Result<(), RenderError> {
     if !is_dns_label(options.namespace) {
         return Err(RenderError::Namespace(options.namespace.to_owned()));
     }
-    let routes_domain = routes_domain(template);
+    let routes_domain = template.routes_domain();
+    let template = &template.template;
     match options.domain.filter(|d| !d.is_empty()) {
         Some(domain) if !is_hostname(domain) || domain.parse::<IpAddr>().is_ok() => {
             return Err(RenderError::Domain(domain.to_owned()));
@@ -494,6 +587,18 @@ fn parse(text: &str) -> Result<Vec<Node>, String> {
 /// The white space that Go's `text/template` skips around an action.
 const fn is_go_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\r' | '\n')
+}
+
+impl Field {
+    /// The action that reads it, as `manifests.yaml` writes it: `{{ .Domain }}`.
+    fn source(&self) -> String {
+        match self {
+            Self::Namespace => "{{ .Namespace }}".to_owned(),
+            Self::Domain => "{{ .Domain }}".to_owned(),
+            Self::ClusterIssuer => "{{ .ClusterIssuer }}".to_owned(),
+            Self::Input(name) => format!("{{{{ .Inputs.{name} }}}}"),
+        }
+    }
 }
 
 fn field(name: &str) -> Result<Field, String> {

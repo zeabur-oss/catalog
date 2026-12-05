@@ -20,17 +20,6 @@ requires:
   - {component: cert-manager}
   - {component: cloudnative-pg}
 
-services:
-  - name: listmonk
-    podSecurity: restricted
-    ports: [{name: http, port: 9000}]
-    resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: "1", memory: 512Mi}}
-    domains: ['{{ .Domain }}']
-  - name: listmonk-db
-    podSecurity: restricted
-    ports: [{name: postgresql, port: 5432}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
-
 inputs:
   - name: adminPassword
     description: >-

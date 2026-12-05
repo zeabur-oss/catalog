@@ -16,13 +16,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: sillytavern
-    podSecurity: restricted
-    ports: [{name: http, port: 8000}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 1000m, memory: 1Gi}}
-    domains: ['{{ .Domain }}']
-
 inputs:
   - name: basicPassword
     description: >-

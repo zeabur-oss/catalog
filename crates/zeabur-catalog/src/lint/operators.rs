@@ -49,7 +49,7 @@ struct KindRule {
 }
 
 /// One entry for each operator kind. A CloudNativePG Cluster has two.
-const RULES: [KindRule; 9] = [
+const RULES: [KindRule; 10] = [
     KindRule {
         api_version: "postgresql.cnpg.io/v1",
         kinds: &["Cluster"],
@@ -112,6 +112,13 @@ const RULES: [KindRule; 9] = [
         provider: "traefik",
         missing: LintRule::MiddlewareProvider,
         check: Some(middleware),
+    },
+    KindRule {
+        api_version: "gateway.networking.k8s.io/v1",
+        kinds: &["HTTPRoute"],
+        provider: "traefik",
+        missing: LintRule::HttpRouteProvider,
+        check: None,
     },
 ];
 
@@ -1204,6 +1211,19 @@ mod tests {
             &(prefix + allowed + "  stripPrefix: {prefixes: [/]}\n"),
         );
         assert_breaks!(rules, LintRule::IpAllowListOnly);
+    }
+
+    #[test]
+    fn an_http_route_requires_traefik() {
+        let route = format!(
+            "{SAFE}---\napiVersion: gateway.networking.k8s.io/v1\nkind: HTTPRoute\nmetadata: {{name: app}}\n\
+             spec:\n  hostnames: [app.example.com]\n  rules:\n    - backendRefs: [{{name: app, port: 80}}]\n"
+        );
+        assert_eq!(safety(&template(&[], &["traefik"]), &route), []);
+        assert_breaks!(
+            safety(&template(&[], &[]), &route),
+            LintRule::HttpRouteProvider
+        );
     }
 
     #[test]

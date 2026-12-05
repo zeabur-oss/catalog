@@ -210,9 +210,10 @@ fn templates(root: &Path, catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Res
     for (id, template) in &catalog.templates {
         let run = crate::render::template::e2e(root, id, template)
             .map_err(|e| format!("templates/{id}: {e}"))?;
-        let level = template
-            .template
-            .services
+        let services = zeabur_catalog_engine::template::services(id, template)
+            .map_err(|e| format!("templates/{id}: {e}"))?
+            .services;
+        let level = services
             .iter()
             .map(|s| s.pod_security)
             .max()

@@ -22,17 +22,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: open-webui
-    podSecurity: restricted
-    ports: [{name: http, port: 8080}]
-    resources: {requests: {cpu: 500m, memory: 1Gi}, limits: {cpu: "2", memory: 4Gi}}
-    domains: ['{{ .Domain }}']
-  - name: pipeline
-    podSecurity: restricted
-    ports: [{name: http, port: 9099}]
-    resources: {requests: {cpu: 200m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
-
 inputs:
   - name: adminEmail
     label: Administrator email

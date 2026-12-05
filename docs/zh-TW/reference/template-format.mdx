@@ -31,12 +31,6 @@ metadata:
 
 requires: [{component: cloudnative-pg}]
 
-services:                         # the workloads in manifests.yaml
-  - name: postgresql
-    podSecurity: restricted       # or baseline
-    ports: [{name: postgresql, port: 5432}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
-
 inputs:
   - name: databaseName            # the person installing gives it
     label: Database name
@@ -54,12 +48,32 @@ inputs:
   #   secretRef: {name: n8n-secrets, key: encryption-key}
   #   validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
-security: {...}      # summary, risks with mitigations, unauthenticated services
+security: {...}      # summary, risks with mitigations, unauthenticated and baseline services
 ```
 
 煙霧測試屬於測試資料，所以寫在 `templates/<id>/e2e.yaml` 的 `smoke` 底下，API 不會發布。請見[範本標準](./template-standards.mdx)。
 
 `architectures` 列出範本能執行的 CPU 架構：`amd64` 或 `arm64`，規則和[元件的 `architectures`](./component-format.mdx) 相同。沒有這個欄位時，範本能在 catalog 測試的每個架構上執行。例如 Mattermost 的映像檔沒有 `arm64` 映像，所以 `templates/mattermost/template.yaml` 寫了 `architectures: [amd64]`，它的 Deployment 和 Job 也都有 `nodeSelector: {kubernetes.io/arch: amd64}`。
+
+## 服務
+
+`template.yaml` 不列出服務。`templates/<id>.json` 發布的 `services` 由目錄從 `manifests.yaml` 讀出：
+
+- 每個 Deployment 和 StatefulSet 都是一個服務，名稱是它的 `metadata.name`。
+- operator 的每個資料庫也是一個服務：CloudNativePG `Cluster`（連接埠 `postgresql`，5432）、`Dragonfly`（`redis`，6379）、`MariaDB`（`database`，3306）、MOCO `MySQLCluster`（`mysql`，3306）和 `PerconaServerMongoDB`（`mongodb`，27017）。資源取自它的 spec。
+- 服務的連接埠，是選取它的 Pod 的 Service 上的具名連接埠。
+- 服務的資源，是它所有容器的請求與上限的總和。schema 不接受的數量（例如 `1.5Gi` 或 `100u`）會無條件進位，寫成整數位元組（`1536Mi`）或整數毫核（`1m`）。
+- 服務的網域，是 Ingress 和 HTTPRoute 的主機名稱，條件是它們的後端 Service 選取了這個服務的 Pod。有 HTTPRoute 的模板要依賴 `traefik`，由它安裝 Gateway API。
+- 服務的 `podSecurity`，是它的 Pod 能通過的最嚴格 Pod Security 等級。
+
+如果 manifests 無法這樣讀出服務，範本 lint 會拒絕：Service 沒有選取任何 Deployment 或 StatefulSet、Service 連接埠沒有名稱或對不到容器連接埠、主機名稱對不到任何服務，或兩個服務同名。
+
+Pod 以 `restricted` 等級執行。如果服務需要 `baseline`，請把它的 Deployment 或 StatefulSet 的 `metadata.name` 加進 `security.baseline`，並加上一項風險說明原因：
+
+```yaml
+security:
+  baseline: [dify-sandbox]
+```
 
 ## manifests.yaml
 

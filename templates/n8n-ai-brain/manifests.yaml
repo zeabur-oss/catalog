@@ -123,20 +123,20 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: n8n-broker
-  namespace: {{ .Namespace }}
-spec:
-  selector: {app.kubernetes.io/name: n8n}
-  ports: [{name: broker, port: 5679, targetPort: broker}]
----
-apiVersion: v1
-kind: Service
-metadata:
   name: n8n
   namespace: {{ .Namespace }}
 spec:
   selector: {app.kubernetes.io/name: n8n}
   ports: [{name: http, port: 5678, targetPort: http}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: n8n-broker
+  namespace: {{ .Namespace }}
+spec:
+  selector: {app.kubernetes.io/name: n8n}
+  ports: [{name: broker, port: 5679, targetPort: broker}]
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -261,5 +261,5 @@ spec:
     size: 10Gi
   resources:
     requests: {cpu: 100m, memory: 256Mi}
-    limits: {cpu: '1', memory: 1Gi}
+    limits: {cpu: 1000m, memory: 1Gi}
 ---

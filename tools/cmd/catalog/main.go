@@ -57,6 +57,9 @@ func main() {
 		r.templates, err = templates.Load(".")
 	}
 	if err == nil {
+		err = deriveServices(r.templates)
+	}
+	if err == nil {
 		r.e2e, err = catalog.LoadE2EConfig("config/e2e.yaml")
 	}
 	if err == nil {

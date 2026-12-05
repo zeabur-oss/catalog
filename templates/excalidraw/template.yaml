@@ -16,13 +16,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: excalidraw
-    podSecurity: restricted
-    ports: [{name: http, port: 8080}]
-    resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 200m, memory: 64Mi}}
-    domains: ['{{ .Domain }}']
-
 security:
   summary: >-
     The container runs nginx as UID 101 with a read-only filesystem, no

@@ -37,7 +37,8 @@ pub(crate) fn crosscheck(root: &Path, out: &Path) -> Result<(), String> {
     let mut all = BTreeMap::new();
     for (id, dir) in &catalog.templates {
         let run = e2e(root, id, dir).map_err(|e| format!("templates/{id}: {e}"))?;
-        let objects = template::render(id, dir, &run.options())
+        let objects = template::publish(id, dir)
+            .and_then(|published| template::render(id, &published, &dir.manifests, &run.options()))
             .map_err(|e| format!("templates/{id}: {e}"))?;
         let entry = Entry {
             namespace: run.namespace,

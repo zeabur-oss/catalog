@@ -25,21 +25,6 @@ requires:
   - {component: cert-manager}
   - {component: cloudnative-pg}
 
-services:
-  - name: n8n
-    podSecurity: restricted
-    ports: [{name: http, port: 5678}, {name: broker, port: 5679}]
-    resources: {requests: {cpu: 200m, memory: 512Mi}, limits: {cpu: 2000m, memory: 2Gi}}
-    domains: ['{{ .Domain }}']
-  - name: task-runner
-    podSecurity: restricted
-    ports: [{name: database, port: 5680}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 1000m, memory: 1Gi}}
-  - name: n8n-db
-    podSecurity: restricted
-    ports: [{name: postgresql, port: 5432}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 1000m, memory: 1Gi}}
-
 inputs:
   - name: ownerEmail
     label: Owner email

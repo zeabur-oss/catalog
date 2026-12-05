@@ -16,13 +16,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: memos
-    podSecurity: restricted
-    ports: [{name: http, port: 5230}]
-    resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
-    domains: ['{{ .Domain }}']
-
 inputs:
   - name: adminPassword
     description: >-
