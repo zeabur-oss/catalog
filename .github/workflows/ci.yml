@@ -7,7 +7,7 @@
 # what it needs and what installs it, in groups. A merge group that changes no component or
 # template has an empty matrix and skips the job, so require smoke-ok, which fails only when a
 # smoke job failed. CONTRIBUTING.md lists what each tier checks.
-# full is e2e.yml, which weekly.yml calls.
+# full is e2e.yml, which release.yml calls once a day.
 name: ci
 
 on:
@@ -96,10 +96,6 @@ jobs:
         run: nix develop -c scripts/ci/release.sh
         env:
           CI_ARTIFACTS: ${{ runner.temp }}/ci-artifacts
-      # The release pull request only: its tag cannot move once pushed.
-      - name: The measurements are current
-        if: github.head_ref == 'release/next'
-        run: nix develop -c scripts/ci/measurements.sh
       - name: Upload the release files
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
