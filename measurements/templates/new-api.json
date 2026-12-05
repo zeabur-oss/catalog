@@ -14,14 +14,14 @@
         {
           "workload": "newapi-db",
           "kind": "Cluster",
-          "memory": "54Mi",
-          "cpu": "5m"
+          "memory": "60Mi",
+          "cpu": "6m"
         },
         {
           "workload": "new-api",
           "kind": "Deployment",
-          "memory": "47Mi",
-          "cpu": "6m"
+          "memory": "46Mi",
+          "cpu": "7m"
         }
       ],
       "versions": [

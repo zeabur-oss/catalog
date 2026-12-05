@@ -15,12 +15,12 @@
           "workload": "umami-db",
           "kind": "Cluster",
           "memory": "54Mi",
-          "cpu": "6m"
+          "cpu": "5m"
         },
         {
           "workload": "umami",
           "kind": "Deployment",
-          "memory": "145Mi",
+          "memory": "146Mi",
           "cpu": "2m"
         }
       ],

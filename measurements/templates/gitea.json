@@ -14,13 +14,13 @@
         {
           "workload": "gitea-db",
           "kind": "Cluster",
-          "memory": "64Mi",
+          "memory": "63Mi",
           "cpu": "4m"
         },
         {
           "workload": "gitea",
           "kind": "Deployment",
-          "memory": "91Mi",
+          "memory": "94Mi",
           "cpu": "1m"
         }
       ],

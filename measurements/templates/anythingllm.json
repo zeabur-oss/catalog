@@ -14,7 +14,7 @@
         {
           "workload": "anythingllm",
           "kind": "Deployment",
-          "memory": "425Mi",
+          "memory": "408Mi",
           "cpu": "0"
         }
       ],

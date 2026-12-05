@@ -14,8 +14,8 @@
         {
           "workload": "openclaw",
           "kind": "Deployment",
-          "memory": "909Mi",
-          "cpu": "10m"
+          "memory": "827Mi",
+          "cpu": "9m"
         }
       ],
       "versions": [

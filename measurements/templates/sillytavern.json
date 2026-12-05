@@ -14,7 +14,7 @@
         {
           "workload": "sillytavern",
           "kind": "Deployment",
-          "memory": "141Mi",
+          "memory": "140Mi",
           "cpu": "0"
         }
       ],

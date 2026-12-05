@@ -14,7 +14,7 @@
         {
           "workload": "open-webui",
           "kind": "Deployment",
-          "memory": "771Mi",
+          "memory": "907Mi",
           "cpu": "3m"
         },
         {

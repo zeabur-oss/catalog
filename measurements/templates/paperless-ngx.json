@@ -14,7 +14,7 @@
         {
           "workload": "paperless-ngx-db",
           "kind": "Cluster",
-          "memory": "103Mi",
+          "memory": "102Mi",
           "cpu": "7m"
         },
         {
@@ -27,7 +27,7 @@
           "workload": "paperless-ngx-dragonfly",
           "kind": "StatefulSet",
           "memory": "10Mi",
-          "cpu": "8m"
+          "cpu": "10m"
         }
       ],
       "versions": [

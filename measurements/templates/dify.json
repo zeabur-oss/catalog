@@ -14,8 +14,8 @@
         {
           "workload": "dify-db",
           "kind": "Cluster",
-          "memory": "122Mi",
-          "cpu": "7m"
+          "memory": "119Mi",
+          "cpu": "4m"
         },
         {
           "workload": "dify",
@@ -26,20 +26,20 @@
         {
           "workload": "dify-api",
           "kind": "Deployment",
-          "memory": "542Mi",
+          "memory": "536Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-beat",
           "kind": "Deployment",
-          "memory": "502Mi",
-          "cpu": "3m"
+          "memory": "501Mi",
+          "cpu": "6m"
         },
         {
           "workload": "dify-plugin",
           "kind": "Deployment",
           "memory": "14Mi",
-          "cpu": "2m"
+          "cpu": "1m"
         },
         {
           "workload": "dify-proxy",
@@ -50,26 +50,26 @@
         {
           "workload": "dify-sandbox",
           "kind": "Deployment",
-          "memory": "32Mi",
+          "memory": "35Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-web",
           "kind": "Deployment",
-          "memory": "71Mi",
+          "memory": "67Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-worker",
           "kind": "Deployment",
-          "memory": "515Mi",
-          "cpu": "2m"
+          "memory": "516Mi",
+          "cpu": "3m"
         },
         {
           "workload": "dify-dragonfly",
           "kind": "StatefulSet",
-          "memory": "13Mi",
-          "cpu": "17m"
+          "memory": "14Mi",
+          "cpu": "9m"
         }
       ],
       "versions": [

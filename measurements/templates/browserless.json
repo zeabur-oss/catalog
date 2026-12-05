@@ -14,8 +14,8 @@
         {
           "workload": "browserless",
           "kind": "Deployment",
-          "memory": "302Mi",
-          "cpu": "12m"
+          "memory": "304Mi",
+          "cpu": "13m"
         }
       ],
       "versions": [
