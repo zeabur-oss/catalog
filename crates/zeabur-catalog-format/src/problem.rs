@@ -803,6 +803,23 @@ pub enum RenderProblem {
         /// What kubeconform reports.
         message: String,
     },
+    /// The `values.schema.json` of a release's chart is no JSON Schema that the check can use.
+    ValuesSchema {
+        /// The release.
+        release: String,
+        /// Why.
+        message: String,
+    },
+    /// The values of a chart release do not pass the `values.schema.json` of its chart: the
+    /// chart's own values, then the release's values, then the test values of `e2e.yaml`.
+    ChartValues {
+        /// The release.
+        release: String,
+        /// The path of the value inside the values, such as `controller.replicas`.
+        value: FieldPath,
+        /// What the schema finds.
+        message: String,
+    },
 }
 
 impl fmt::Display for RenderProblem {
@@ -846,6 +863,25 @@ impl fmt::Display for RenderProblem {
                  install before it answers",
             ),
             Self::Kubeconform { message } => write!(f, "kubeconform: {message}"),
+            Self::ValuesSchema { release, message } => {
+                write!(f, "{release}: values.schema.json of the chart: {message}")
+            }
+            Self::ChartValues {
+                release,
+                value,
+                message,
+            } => {
+                let value = if value.is_empty() {
+                    "the values".to_owned()
+                } else {
+                    value.to_string()
+                };
+                write!(
+                    f,
+                    "{release}: {value} with the e2e.yaml test values does not pass the chart's \
+                     values.schema.json: {message}"
+                )
+            }
         }
     }
 }

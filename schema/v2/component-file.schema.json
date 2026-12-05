@@ -352,6 +352,27 @@
         }
       ]
     },
+    "ValuesSchema": {
+      "additionalProperties": false,
+      "description": "The `values.schema.json` of the chart of a release.",
+      "properties": {
+        "digest": {
+          "description": "The `sha256:<hex>` digest of the file.",
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "release": {
+          "description": "The name of the release.",
+          "pattern": "^[a-z0-9-]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "release",
+        "digest"
+      ],
+      "type": "object"
+    },
     "WorkloadKind": {
       "description": "A workload kind that the catalog recognises by its labels or its rollout.",
       "oneOf": [
@@ -409,6 +430,13 @@
     "sourceDigest": {
       "description": "The digest of its directory.",
       "type": "string"
+    },
+    "valuesSchemas": {
+      "description": "The `values.schema.json` of each chart release whose chart has one, in the order of\n`releases`. Each is a JSON file next to this one,\n`components/<id>/<release>.values.schema.json`, as the chart has it.",
+      "items": {
+        "$ref": "#/$defs/ValuesSchema"
+      },
+      "type": "array"
     }
   },
   "required": [

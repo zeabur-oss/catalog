@@ -102,6 +102,24 @@ pub struct ComponentFile {
     /// another.
     #[serde(default)]
     pub readmes: Vec<String>,
+    /// The `values.schema.json` of each chart release whose chart has one, in the order of
+    /// `releases`. Each is a JSON file next to this one,
+    /// `components/<id>/<release>.values.schema.json`, as the chart has it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub values_schemas: Vec<ValuesSchema>,
+}
+
+/// The `values.schema.json` of the chart of a release.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct ValuesSchema {
+    /// The name of the release.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::NAME)))]
+    pub release: String,
+    /// The `sha256:<hex>` digest of the file.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::DIGEST)))]
+    pub digest: String,
 }
 
 impl AsRef<Component> for ComponentFile {

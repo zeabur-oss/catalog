@@ -27,9 +27,10 @@ API 是一組靜態 JSON 檔案，存放各元件的宣告、渲染結果、e2e 
 | 路徑 | 內容 | Schema |
 | --- | --- | --- |
 | `v2/catalog.json` | 版本的 `version` 和 `commit`、Kubernetes 版本、固定版本的 `distributions`，以及各元件和各範本的 `id` 和 `sourceDigest`。 | [`catalog.schema.json`](../../../schema/v2/catalog.schema.json) |
-| `v2/components/<id>.json` | 一個元件的 `id`、`sourceDigest`、`declaration`、`render`、`measurements`，以及有 README 的語言 `readmes`。 | [`component-file.schema.json`](../../../schema/v2/component-file.schema.json) |
+| `v2/components/<id>.json` | 一個元件的 `id`、`sourceDigest`、`declaration`、`render`、`measurements`、有 README 的語言 `readmes`，以及 `valuesSchemas`。 | [`component-file.schema.json`](../../../schema/v2/component-file.schema.json) |
 | `v2/templates/<id>.json` | 一個範本的 `id`、`sourceDigest`、`template`、`manifests`、`measurements`，以及有 README 的語言 `readmes`。 | [`template-file.schema.json`](../../../schema/v2/template-file.schema.json) |
 | `v2/components/<id>/README.md`、`v2/templates/<id>/README.md` | 元件或範本的 README，檔名和儲存庫裡相同：`en` 是 `README.md`，`readmes` 裡的其他語言是 `README.<語言>.md`。 | |
+| `v2/components/<id>/<release>.values.schema.json` | `valuesSchemas` 裡每個 release 的 chart 的 `values.schema.json`，內容和 chart 裡的相同。 | |
 | `v2/schema/` | 上面的 schema，宣告的 schema `component.schema.json`，以及 `template` 的 schema `template.schema.json`。 | |
 
 Schema 定義資料格式，由 `crates/zeabur-catalog-format` 的 Rust 型別產生。每個版本的所有檔案都通過對應 schema 的檢查。
@@ -38,6 +39,7 @@ Schema 定義資料格式，由 `crates/zeabur-catalog-format` 的 Rust 型別�
 - `sourceDigest` 是元件目錄除了 README 以外的雜湊值，也就是 `component.yaml` 的雜湊值。量測紀錄的 `sourceDigest` 相同，就表示量測的是這個檔案。
 - `render` 是 `helm template` 用各元件 `e2e.yaml` 的測試資料和所有 `contributes` 的設定值渲染出的內容，使用的 `kubernetesVersion` 是 catalog 測試的最新 Kubernetes 版本。`workloads` 列出各 Deployment、StatefulSet 和 DaemonSet 的 `release`、`namespace`、`name`、`kind`、`replicas`，以及 `containers` 和 `initContainers` 的 `requests` 與 `limits`。StatefulSet 另有 `volumeClaimTemplates` 的 `storage`。DaemonSet 沒有 `replicas`，在每個節點上各執行一個 Pod。`persistentVolumeClaims` 列出元件渲染出的 PVC 及其 `storage`。
 - `measurements` 列出 e2e 執行這個元件的每個環境。
+- `valuesSchemas` 列出 chart 有 `values.schema.json` 的每個 chart release，含 `release` 和檔案 `components/<id>/<release>.values.schema.json` 的 `digest`（`sha256:<hex>`）。chart 沒有這個檔案就沒有項目，人可設定的值由 `settings` 描述。這個檔案是 Helm 用來檢查設定值的 JSON Schema，draft 依 `$schema` 而定，沒有 `$schema` 時是 draft 2020-12。Helm 檢查的是 chart 自己的 `values.yaml` 加上蓋在上面的設定值，以及每個啟用的 subchart 在自己鍵下的 `values.yaml` 和上層的 `global`。安裝工具寫入設定值前可以用同樣方式檢查，指出不通過的值，避免套用後才安裝失敗。使用前先確認檔案符合 `digest`。
 - `template` 是 `template.yaml` 原有的內容，改用 JSON 表示。見[範本檔案格式](template-format.mdx)。
 - `manifests` 是 `manifests.yaml` 原有的文字，整份放在一個字串裡。裡面有 `{{ .Namespace }}` 這類欄位，要等安裝工具展開後才是 YAML；JSON 物件留不住這些欄位和註解。
 - 範本的 `sourceDigest` 是整個範本目錄的雜湊值，包含 `template.yaml` 和 `manifests.yaml`，不含 README 和 `e2e.yaml`，所以只改 README 不會改變雜湊值。
