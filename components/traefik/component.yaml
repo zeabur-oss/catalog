@@ -124,12 +124,11 @@ leftovers: [customresourcedefinitions]
 health:
   - name: controller
     # Pods, not deployment/traefik: a person can run it as a DaemonSet.
-    resource: {kind: Pod, selector: {app.kubernetes.io/name: traefik}, namespace: traefik}
-    condition: Ready
+    resource: {apiVersion: v1, kind: Pod, namespace: traefik, selector: {matchLabels: {app.kubernetes.io/name: traefik}}}
     timeout: 60s
     advice: No route is served until Traefik runs. Check its pods with kubectl -n traefik get pods.
   - name: gateway-class-accepted
-    resource: {kind: GatewayClass, name: traefik}
+    resource: {apiVersion: gateway.networking.k8s.io/v1, kind: GatewayClass, name: traefik}
     condition: Accepted
     timeout: 60s
     advice: Traefik hasn't accepted its GatewayClass. Read the reason with kubectl describe gatewayclass traefik.

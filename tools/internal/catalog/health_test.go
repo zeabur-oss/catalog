@@ -8,26 +8,30 @@ import (
 )
 
 func TestHealthCheckRunsAsOneKubectlWait(t *testing.T) {
-	check := func(r HealthResource) Health {
-		return Health{Resource: r, Condition: "Ready", Timeout: "60s"}
-	}
+	labels := &LabelSelector{MatchLabels: map[string]string{"b": "2", "a": "1"}}
 	for _, c := range []struct {
 		name  string
 		check Health
 		want  string
 	}{
-		{"by name", check(HealthResource{Kind: "Deployment", Name: "web", Namespace: "web"}),
-			"wait --for=condition=Ready deployments.apps/web -n web --timeout=60s"},
-		{"by selector", check(HealthResource{Kind: "Pod", Selector: map[string]string{"b": "2", "a": "1"}, Namespace: "web"}),
-			"wait --for=condition=Ready pods -l a=1,b=2 -n web --timeout=60s"},
-		{"all", check(HealthResource{Kind: "Node.longhorn.io", All: true, Namespace: "longhorn-system"}),
-			"wait --for=condition=Ready nodes.longhorn.io --all -n longhorn-system --timeout=60s"},
-		{"cluster-scoped", check(HealthResource{Kind: "APIService", Name: "v1beta1.metrics.k8s.io"}),
-			"wait --for=condition=Ready apiservices.apiregistration.k8s.io/v1beta1.metrics.k8s.io --timeout=60s"},
+		{"condition by name", Health{Resource: HealthResource{APIVersion: "apiregistration.k8s.io/v1", Kind: "APIService", Name: "v1beta1.metrics.k8s.io"}, Condition: "Available"},
+			"wait --for=condition=Available apiservice.v1.apiregistration.k8s.io/v1beta1.metrics.k8s.io --timeout=60s"},
+		{"pod by selector", Health{Resource: HealthResource{APIVersion: "v1", Kind: "Pod", Selector: labels, Namespace: "web"}},
+			"wait --for=condition=Ready pod -l a=1,b=2 -n web --timeout=60s"},
+		{"every object", Health{Resource: HealthResource{APIVersion: "longhorn.io/v1beta2", Kind: "Node", Selector: &LabelSelector{}, Namespace: "longhorn-system"}, Condition: "Ready"},
+			"wait --for=condition=Ready node.v1beta2.longhorn.io --all -n longhorn-system --timeout=60s"},
 	} {
-		if got := strings.Join(c.check.Wait().Args("", c.check.Timeout), " "); got != c.want {
+		w, err := c.check.Wait()
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := strings.Join(w.Args("", "60s"), " "); got != c.want {
 			t.Errorf("%s: kubectl %s, want kubectl %s", c.name, got, c.want)
 		}
+	}
+	w, err := Health{Resource: HealthResource{APIVersion: "apps/v1", Kind: "Deployment", Name: "web", Namespace: "web"}}.Wait()
+	if err != nil || w.Condition != "" {
+		t.Errorf("a Deployment waits by kstatus, not a condition: %+v, %v", w, err)
 	}
 }
 

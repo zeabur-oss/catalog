@@ -525,19 +525,25 @@ pub struct DetectedWorkload {
     pub labels: BTreeMap<String, String>,
 }
 
-/// A read-only check of an installed component: one `kubectl wait` or `kubectl rollout status`.
+/// A read-only check of an installed component.
+///
+/// The objects of `resource` are ready when kstatus [kstatus] finds them `Current`. kstatus
+/// counts an object as `Current` when it has none of the conditions kstatus knows, so a check of
+/// such a kind, such as `APIService` or `GatewayClass`, names its `condition`.
+///
+/// [kstatus]: https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("if" = {"properties": {"resource": {"properties": {"kind": {"enum": ["DaemonSet", "Deployment", "StatefulSet"]}}}}}, "then" = {"not": {"required": ["condition"]}, "properties": {"resource": {"not": {"required": ["all"]}}}}, "else" = {"required": ["condition"]})))]
+#[cfg_attr(feature = "schema", schemars(extend("if" = {"properties": {"resource": {"properties": {"kind": {"enum": ["APIService", "GatewayClass"]}}}}}, "then" = {"required": ["condition"]})))]
 pub struct Health {
     /// Its name.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::NAME)))]
     pub name: String,
     /// The objects to wait for.
     pub resource: HealthResource,
-    /// The condition the objects reach. A workload kind has none: it is ready when its rollout
-    /// is complete.
+    /// The condition that must be `True` on each object, in place of kstatus, for a kind whose
+    /// readiness kstatus cannot judge.
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::CONDITION_NAME)))]
     pub condition: Option<String>,
@@ -549,90 +555,112 @@ pub struct Health {
     pub advice: String,
 }
 
-/// The objects of one kind a health check waits for: by `name`, by `selector`, or `all`.
+/// The objects of one kind that a health check waits for: one by `name`, or those that
+/// `selector` selects.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"required": ["name"]}, {"required": ["selector"]}, {"required": ["all"]}], "if" = {"properties": {"kind": {"enum": ["DaemonSet", "Deployment", "Node.longhorn.io", "Pod", "StatefulSet"]}}}, "then" = {"required": ["namespace"]}, "else" = {"not": {"required": ["namespace"]}})))]
+#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"required": ["name"]}, {"required": ["selector"]}])))]
 pub struct HealthResource {
-    /// Their kind.
-    pub kind: HealthKind,
-    /// The name of one object.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub name: Option<String>,
-    /// The labels of the objects.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(extend("minProperties" = 1)))]
-    pub selector: Option<BTreeMap<String, String>>,
-    /// Every object of the kind.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(extend("const" = true)))]
-    pub all: bool,
+    /// Their API version, such as `apps/v1`.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::API_VERSION)))]
+    pub api_version: String,
+    /// Their kind, such as `Deployment`.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::KIND)))]
+    pub kind: String,
     /// Their namespace, for a namespaced kind.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub namespace: Option<String>,
+    /// The name of one object.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
+    pub name: Option<String>,
+    /// The labels of the objects. An empty selector selects every object, as in Kubernetes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selector: Option<LabelSelector>,
 }
 
-/// A kind that a health check can wait for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+impl HealthResource {
+    /// The API group: the part of `apiVersion` before `/`, empty for the core group.
+    #[must_use]
+    pub fn group(&self) -> &str {
+        self.api_version
+            .rsplit_once('/')
+            .map_or("", |(group, _)| group)
+    }
+
+    /// The version: the part of `apiVersion` after `/`.
+    #[must_use]
+    pub fn version(&self) -> &str {
+        self.api_version
+            .rsplit_once('/')
+            .map_or(self.api_version.as_str(), |(_, version)| version)
+    }
+}
+
+/// A Kubernetes label selector [label-selector]. The requirements of both fields must all hold.
+///
+/// [label-selector]: https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/label-selector/
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
-pub enum HealthKind {
-    /// `APIService`.
-    #[serde(rename = "APIService")]
-    ApiService,
-    /// `DaemonSet`.
-    DaemonSet,
-    /// `Deployment`.
-    Deployment,
-    /// `GatewayClass`.
-    GatewayClass,
-    /// Longhorn's `Node`.
-    #[serde(rename = "Node.longhorn.io")]
-    LonghornNode,
-    /// `Pod`.
-    Pod,
-    /// `StatefulSet`.
-    StatefulSet,
+#[serde(rename_all = "camelCase")]
+pub struct LabelSelector {
+    /// Labels that must have these values.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub match_labels: BTreeMap<String, String>,
+    /// Requirements on labels.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub match_expressions: Vec<LabelSelectorRequirement>,
 }
 
-impl HealthKind {
-    /// The resource that kubectl names, as `plural.group`.
+impl LabelSelector {
+    /// The selector as `kubectl -l` and the `labelSelector` query parameter write it, such as
+    /// `app=web,tier in (api,db),!legacy`. Empty when it selects every object.
     #[must_use]
-    pub const fn resource(self) -> &'static str {
-        match self {
-            Self::ApiService => "apiservices.apiregistration.k8s.io",
-            Self::DaemonSet => "daemonsets.apps",
-            Self::Deployment => "deployments.apps",
-            Self::GatewayClass => "gatewayclasses.gateway.networking.k8s.io",
-            Self::LonghornNode => "nodes.longhorn.io",
-            Self::Pod => "pods",
-            Self::StatefulSet => "statefulsets.apps",
-        }
+    pub fn query(&self) -> String {
+        let labels = self.match_labels.iter().map(|(k, v)| format!("{k}={v}"));
+        let expressions = self.match_expressions.iter().map(|r| {
+            let values = r.values.join(",");
+            match r.operator {
+                SelectorOperator::In => format!("{} in ({values})", r.key),
+                SelectorOperator::NotIn => format!("{} notin ({values})", r.key),
+                SelectorOperator::Exists => r.key.clone(),
+                SelectorOperator::DoesNotExist => format!("!{}", r.key),
+            }
+        });
+        labels.chain(expressions).collect::<Vec<_>>().join(",")
     }
+}
 
-    /// Whether its objects live in a namespace.
-    #[must_use]
-    pub const fn namespaced(self) -> bool {
-        match self {
-            Self::ApiService | Self::GatewayClass => false,
-            Self::DaemonSet
-            | Self::Deployment
-            | Self::LonghornNode
-            | Self::Pod
-            | Self::StatefulSet => true,
-        }
-    }
+/// One requirement of a label selector.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "schema", schemars(extend("if" = {"properties": {"operator": {"enum": ["In", "NotIn"]}}}, "then" = {"required": ["values"], "properties": {"values": {"minItems": 1}}}, "else" = {"properties": {"values": {"maxItems": 0}}})))]
+pub struct LabelSelectorRequirement {
+    /// The label key.
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
+    pub key: String,
+    /// How the label relates to `values`.
+    pub operator: SelectorOperator,
+    /// The values, for `In` and `NotIn`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub values: Vec<String>,
+}
 
-    /// Whether it is a workload, ready when its rollout is complete.
-    #[must_use]
-    pub const fn rollout(self) -> bool {
-        match self {
-            Self::DaemonSet | Self::Deployment | Self::StatefulSet => true,
-            Self::ApiService | Self::GatewayClass | Self::LonghornNode | Self::Pod => false,
-        }
-    }
+/// The operator of a label selector requirement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub enum SelectorOperator {
+    /// The label has one of the values.
+    In,
+    /// The label is absent or has none of the values.
+    NotIn,
+    /// The label is present.
+    Exists,
+    /// The label is absent.
+    DoesNotExist,
 }
 
 /// An e2e check after install.
@@ -721,4 +749,48 @@ fn default_account(namespace: &str) -> String {
         "automountServiceAccountToken": false,
     });
     format!("{account}\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_label_selector_reads_as_kubectl_writes_it() {
+        let requirement = |key: &str, operator, values: &[&str]| LabelSelectorRequirement {
+            key: key.to_owned(),
+            operator,
+            values: values.iter().map(|v| (*v).to_owned()).collect(),
+        };
+        let selector = LabelSelector {
+            match_labels: BTreeMap::from([("app".to_owned(), "web".to_owned())]),
+            match_expressions: vec![
+                requirement("tier", SelectorOperator::In, &["api", "db"]),
+                requirement("zone", SelectorOperator::NotIn, &["a"]),
+                requirement("canary", SelectorOperator::Exists, &[]),
+                requirement("legacy", SelectorOperator::DoesNotExist, &[]),
+            ],
+        };
+        assert_eq!(
+            selector.query(),
+            "app=web,tier in (api,db),zone notin (a),canary,!legacy"
+        );
+        // An empty selector selects every object, as in Kubernetes.
+        assert_eq!(LabelSelector::default().query(), "");
+    }
+
+    #[test]
+    fn a_resource_splits_its_api_version() {
+        let resource = |api_version: &str| HealthResource {
+            api_version: api_version.to_owned(),
+            kind: "Node".to_owned(),
+            namespace: None,
+            name: Some("n1".to_owned()),
+            selector: None,
+        };
+        assert_eq!(resource("v1").group(), "");
+        assert_eq!(resource("v1").version(), "v1");
+        assert_eq!(resource("longhorn.io/v1beta2").group(), "longhorn.io");
+        assert_eq!(resource("longhorn.io/v1beta2").version(), "v1beta2");
+    }
 }

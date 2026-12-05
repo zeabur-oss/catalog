@@ -116,7 +116,7 @@ leftovers: [customresourcedefinitions, persistentvolumeclaims]
 
 health:
   - name: operator
-    resource: {kind: Deployment, name: cnpg-cloudnative-pg, namespace: cnpg-system}
+    resource: {apiVersion: apps/v1, kind: Deployment, namespace: cnpg-system, name: cnpg-cloudnative-pg}
     timeout: 60s
     advice: PostgreSQL clusters can't be created or changed until the CloudNativePG operator and its webhook run. Check its pods with kubectl -n cnpg-system get pods.
 

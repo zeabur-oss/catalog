@@ -8,14 +8,12 @@
 //! [kstatus]: https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md
 //! [helm-controller]: https://github.com/k3s-io/helm-controller/blob/v0.16.27/pkg/controllers/chart/chart.go
 
-use std::collections::BTreeMap;
-
 use k8s_openapi::api::batch::v1::Job;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::jiff::Timestamp;
 use kube_core::DynamicObject;
 use serde::Deserialize;
-use zeabur_catalog_format::component::{Health, HealthKind};
+use zeabur_catalog_format::component::{Health, HealthResource};
 
 use crate::objects::{FIELD_MANAGER, HelmChart, ServedResource};
 use crate::readiness::{self, Explained, GenericStatus, Reason, Status};
@@ -122,16 +120,6 @@ pub fn object_progress(
     kstatus(group, kind, object, now).unwrap_or(Progress::Waiting)
 }
 
-/// The kinds with a rule of their own in [`crate::readiness`], as `(group, kind)`.
-const OWN_RULE: &[(&str, &str)] = &[
-    ("apps", "Deployment"),
-    ("apps", "StatefulSet"),
-    ("apps", "DaemonSet"),
-    ("", "Pod"),
-    ("batch", "Job"),
-    ("apiextensions.k8s.io", "CustomResourceDefinition"),
-];
-
 /// The kstatus answer for `object`; `None` when it does not parse as its kind.
 fn kstatus(group: &str, kind: &str, object: &DynamicObject, now: Timestamp) -> Option<Progress> {
     let name = object.metadata.name.as_deref().unwrap_or_default();
@@ -178,23 +166,24 @@ fn status_of(object: &DynamicObject) -> Option<GenericStatus> {
         .map(|body| body.status)
 }
 
-/// The served resource of a health check's kind: the one named by its `plural.group`.
+/// The served resource of a health check's objects: the one of their `apiVersion` and `kind`.
 #[must_use]
-pub fn health_resource(kind: HealthKind, served: &[ServedResource]) -> Option<&ServedResource> {
-    let resource = kind.resource();
-    let (plural, group) = resource.split_once('.').unwrap_or((resource, ""));
-    served
-        .iter()
-        .find(|r| r.resource == plural && r.group == group)
+pub fn health_resource<'a>(
+    resource: &HealthResource,
+    served: &'a [ServedResource],
+) -> Option<&'a ServedResource> {
+    served.iter().find(|r| {
+        r.group == resource.group() && r.version == resource.version() && r.kind == resource.kind
+    })
 }
 
 /// Whether a health check passes on `objects` of `resource`, the objects it names.
 ///
-/// Each object of a kind with a rule of its own is Current by kstatus, or, when the check names
-/// a condition, has that condition `True` and is not failed by kstatus: kstatus counts a Pod
-/// that has ended as Current, but `kubectl wait --for=condition=Ready` does not. Each other
-/// object passes the generic rule's checks of deletion, generation, `Reconciling` and
-/// `Stalled`, and has the check's condition `True`. No object yet is waiting. A failure names the
+/// Without a `condition`, each object is Current by kstatus: the rule of its kind in
+/// [`crate::readiness`], or the generic rule. With one, each object passes the generic rule's
+/// checks of deletion, generation, `Reconciling` and `Stalled`, and has the condition `True`:
+/// kstatus counts an object with none of the conditions it knows as Current, so a check of a kind
+/// such as `APIService` names its condition. No object yet is waiting. A failure names the
 /// object and its reason or condition.
 #[must_use]
 pub fn check_progress(
@@ -207,18 +196,12 @@ pub fn check_progress(
         return Progress::Waiting;
     }
     let (group, kind) = (resource.group.as_str(), resource.kind.as_str());
-    let own_rule = OWN_RULE.contains(&(group, kind));
     let mut waiting = false;
     for object in objects {
-        let condition = check.condition.as_deref();
-        let progress = match (own_rule, condition) {
-            (true, None) => kstatus(group, kind, object, now).unwrap_or(Progress::Waiting),
-            (true, Some(condition)) => match kstatus(group, kind, object, now) {
-                Some(Progress::Failed(why)) => Progress::Failed(why),
-                Some(_) | None => condition_progress(kind, object, condition),
-            },
-            (false, condition) => condition_progress(kind, object, condition.unwrap_or_default()),
-        };
+        let progress = check.condition.as_deref().map_or_else(
+            || kstatus(group, kind, object, now).unwrap_or(Progress::Waiting),
+            |condition| condition_progress(kind, object, condition),
+        );
         match progress {
             Progress::Ready => {}
             Progress::Failed(why) => return Progress::Failed(why),
@@ -276,16 +259,6 @@ pub fn timeout_seconds(text: &str) -> i64 {
     }
 }
 
-/// The selector of a check as `key=value,…`, for a label-selected list.
-#[must_use]
-pub fn selector(labels: &BTreeMap<String, String>) -> String {
-    labels
-        .iter()
-        .map(|(k, v)| format!("{k}={v}"))
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
 #[cfg(test)]
 mod tests {
     #![expect(
@@ -293,26 +266,40 @@ mod tests {
         reason = "the cases are objects as JSON, the shape the API server gives"
     )]
 
+    use std::collections::BTreeMap;
+
     use serde_json::{Value, json};
-    use zeabur_catalog_format::component::HealthResource;
+    use zeabur_catalog_format::component::LabelSelector;
 
     use super::*;
 
-    /// The health check `controller` of cert-manager.
-    fn controller() -> Health {
+    /// A health check of the objects of `api_version` and `kind` that `selector` selects, or of
+    /// the one named `name`.
+    fn health(
+        api_version: &str,
+        kind: &str,
+        name: Option<&str>,
+        selector: Option<LabelSelector>,
+        condition: Option<&str>,
+    ) -> Health {
         Health {
-            name: "controller".to_owned(),
+            name: "check".to_owned(),
             resource: HealthResource {
-                kind: HealthKind::Deployment,
-                namespace: Some("cert-manager".to_owned()),
-                name: Some("cert-manager".to_owned()),
-                selector: None,
-                all: false,
+                api_version: api_version.to_owned(),
+                kind: kind.to_owned(),
+                namespace: None,
+                name: name.map(str::to_owned),
+                selector,
             },
-            condition: None,
+            condition: condition.map(str::to_owned),
             timeout: "60s".to_owned(),
             advice: String::new(),
         }
+    }
+
+    /// The health check `controller` of cert-manager.
+    fn controller() -> Health {
+        health("apps/v1", "Deployment", Some("cert-manager"), None, None)
     }
 
     fn chart(written: &str, conditions: &Value) -> HelmChart {
@@ -516,7 +503,7 @@ mod tests {
     }
 
     #[test]
-    fn a_health_check_kind_is_found_in_discovery() {
+    fn a_health_check_finds_its_resource_by_api_version_and_kind() {
         let all = [
             served("", "Node"),
             served("", "Pod"),
@@ -524,15 +511,20 @@ mod tests {
             served("longhorn.io", "Node"),
             served("gateway.networking.k8s.io", "GatewayClass"),
         ];
-        let found = |kind| health_resource(kind, &all).map(|r| r.group.as_str());
-        assert_eq!(found(HealthKind::Deployment), Some("apps"));
-        assert_eq!(found(HealthKind::Pod), Some(""));
-        assert_eq!(found(HealthKind::LonghornNode), Some("longhorn.io"));
+        let found = |api_version, kind| {
+            let check = health(api_version, kind, Some("x"), None, None);
+            health_resource(&check.resource, &all).map(|r| r.group.as_str())
+        };
+        assert_eq!(found("apps/v1", "Deployment"), Some("apps"));
+        assert_eq!(found("v1", "Pod"), Some(""));
+        assert_eq!(found("v1", "Node"), Some(""));
+        assert_eq!(found("longhorn.io/v1", "Node"), Some("longhorn.io"));
         assert_eq!(
-            found(HealthKind::GatewayClass),
+            found("gateway.networking.k8s.io/v1", "GatewayClass"),
             Some("gateway.networking.k8s.io")
         );
-        assert_eq!(found(HealthKind::ApiService), None);
+        assert_eq!(found("apps/v1beta2", "Deployment"), None);
+        assert_eq!(found("apiregistration.k8s.io/v1", "APIService"), None);
     }
 
     #[test]
@@ -573,19 +565,9 @@ mod tests {
 
     #[test]
     fn a_health_check_condition_counts_once_the_generation_is_observed() {
-        let check = Health {
-            name: "nodes-ready".to_owned(),
-            resource: HealthResource {
-                kind: HealthKind::LonghornNode,
-                namespace: Some("longhorn-system".to_owned()),
-                name: None,
-                selector: None,
-                all: true,
-            },
-            condition: Some("Ready".to_owned()),
-            timeout: "60s".to_owned(),
-            advice: String::new(),
-        };
+        // Longhorn's `nodes-ready` check.
+        let every = Some(LabelSelector::default());
+        let check = health("longhorn.io/v1beta2", "Node", None, every, Some("Ready"));
         let resource = served("longhorn.io", "Node");
         let now = Timestamp::from_second(2_000_000_000).unwrap();
         let node = |observed: i64| {
@@ -604,24 +586,53 @@ mod tests {
     }
 
     #[test]
-    fn a_pod_check_with_a_condition_needs_the_condition() {
-        // Traefik's `controller` check.
-        let check = Health {
-            name: "controller".to_owned(),
-            resource: HealthResource {
-                kind: HealthKind::Pod,
-                namespace: Some("traefik".to_owned()),
-                name: None,
-                selector: Some(BTreeMap::from([(
-                    "app.kubernetes.io/name".to_owned(),
-                    "traefik".to_owned(),
-                )])),
-                all: false,
-            },
-            condition: Some("Ready".to_owned()),
-            timeout: "60s".to_owned(),
-            advice: String::new(),
+    fn a_condition_overrides_kstatus_for_a_kind_it_cannot_judge() {
+        // kstatus finds an APIService with no condition it knows Current.
+        let check = health(
+            "apiregistration.k8s.io/v1",
+            "APIService",
+            Some("v1beta1.metrics.k8s.io"),
+            None,
+            Some("Available"),
+        );
+        let resource = served("apiregistration.k8s.io", "APIService");
+        let now = Timestamp::from_second(2_000_000_000).unwrap();
+        let service = |available: &str| {
+            object(json!({"metadata": {"name": "v1beta1.metrics.k8s.io"},
+                "status": {"conditions": [{"type": "Available", "status": available}]}}))
         };
+        assert_eq!(
+            check_progress(&check, &resource, &[service("False")], now),
+            Progress::Waiting
+        );
+        assert_eq!(
+            check_progress(&check, &resource, &[service("True")], now),
+            Progress::Ready
+        );
+        let without = health(
+            "apiregistration.k8s.io/v1",
+            "APIService",
+            Some("v1beta1.metrics.k8s.io"),
+            None,
+            None,
+        );
+        assert_eq!(
+            check_progress(&without, &resource, &[service("False")], now),
+            Progress::Ready
+        );
+    }
+
+    #[test]
+    fn a_pod_check_reads_its_pods_by_kstatus() {
+        // Traefik's `controller` check.
+        let selector = LabelSelector {
+            match_labels: BTreeMap::from([(
+                "app.kubernetes.io/name".to_owned(),
+                "traefik".to_owned(),
+            )]),
+            match_expressions: Vec::new(),
+        };
+        let check = health("v1", "Pod", None, Some(selector), None);
         let resource = served("", "Pod");
         let now = Timestamp::from_second(2_000_000_000).unwrap();
         let pod = |phase: &str, ready: &str| {
@@ -630,8 +641,6 @@ mod tests {
                     "conditions": [{"type": "Ready", "status": ready}]}}))
         };
         let progress = |phase, ready| check_progress(&check, &resource, &[pod(phase, ready)], now);
-        assert_eq!(progress("Failed", "False"), Progress::Waiting);
-        assert_eq!(progress("Succeeded", "False"), Progress::Waiting);
         assert_eq!(progress("Running", "False"), Progress::Waiting);
         assert_eq!(progress("Running", "True"), Progress::Ready);
 
@@ -652,14 +661,5 @@ mod tests {
         assert_eq!(timeout_seconds("60s"), 60);
         assert_eq!(timeout_seconds("5m"), 300);
         assert_eq!(timeout_seconds("soon"), 300);
-    }
-
-    #[test]
-    fn a_selector_joins_its_labels() {
-        let labels = BTreeMap::from([
-            ("app".to_owned(), "traefik".to_owned()),
-            ("tier".to_owned(), "edge".to_owned()),
-        ]);
-        assert_eq!(selector(&labels), "app=traefik,tier=edge");
     }
 }

@@ -197,14 +197,14 @@ resources:
 
 API 原樣發布 `resources.work`。排程器看的是請求量，所以安裝工具要把 `requests` 的記憶體用量加進元件渲染出的物件裡 Pod 的請求量。寫了 `cpu` 和 `memory` 以外的資源，或數量不大於零時，`validate` 會失敗。設定不會改變結果。
 
-`health` 列出唯讀檢查，讓安裝工具檢查已安裝的叢集。每項檢查會在 `timeout` 指定的時間內，等待 `resource` 指定的物件符合 `condition` 條件。`Deployment`、`DaemonSet` 和 `StatefulSet` 的檢查沒有 `condition`，也不能用 `all`，這些物件在 rollout 完成時就算就緒。`resource` 要填 `kind`，該種類有命名空間時也要填 `namespace`，並且只能從下列三種方式選一種：用 `name` 指定單一物件、用 `selector` 指定符合標籤的物件，或用 `all: true` 指定該種類的所有物件。`kind` 不在 [schema](../../../schema/v2/component.schema.json) 列出的種類中，或缺少必填欄位時，`validate` 會失敗。檢查失敗時，安裝工具會先顯示物件的原因和訊息，再顯示 `advice`，用英文告訴使用者該怎麼處理。健康檢查沒有 manifest，也不會套用任何物件。要建立物件的檢查放在 `smoke`，只有 e2e 會執行。e2e 在安裝完成後、執行 `smoke` 之前，先執行 `health`。 每個 `smoke` 檢查有 `wait` 清單。每一項用 `resource: <kind>/<name>` 指定物件，或用種類加上 `selector` 或 `all: true` 指定，該種類有命名空間時也要填 `namespace`。每一項要填 `condition`，格式是 `condition=<name>` 或 `jsonpath=<path>=<value>`；`Deployment`、`DaemonSet` 和 `StatefulSet` 不用填，rollout 完成就算就緒。
+`health` 列出唯讀檢查，讓安裝工具檢查已安裝的叢集。`resource` 用 Kubernetes 的方式指定物件：`apiVersion`、`kind`，該種類有命名空間時再加上 `namespace`，並且在下列兩種方式中只能選一種：用 `name` 指定單一物件，或用 `selector` 指定 Kubernetes 標籤選擇器選到的物件，選擇器可以有 `matchLabels` 和 `matchExpressions`。空的 `selector: {}` 會選到該種類的所有物件，和 Kubernetes 相同。[kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) 判定物件為 `Current` 時，物件就算就緒：工作負載已完成 rollout、Pod 已就緒、Job 已完成，其他物件則沒有回報 `Reconciling` 或 `Stalled` 狀況，而且有 `Ready` 狀況時它是 `True`。物件沒有任何 kstatus 認得的狀況時，kstatus 也會判定它為 `Current`，所以這類種類的檢查要填 `condition`，改為要求這個狀況是 `True`，不看 kstatus 的結果。`APIService` 和 `GatewayClass` 的檢查一定要填。`Deployment`、`DaemonSet`、`StatefulSet`、`Pod` 和 `Job` 的檢查不能填，因為 kstatus 會判定這些種類。每項檢查最多等待 `timeout`。檢查替 kstatus 會判定的種類填了 `condition`、有命名空間的內建種類缺少 `namespace`，或不分命名空間的種類填了 `namespace` 時，`zeabur-catalog check` 會失敗。自訂資源的 `namespace` 則由 `zeabur-catalog render` 和算繪結果中它的 CRD 範圍比對。檢查失敗時，安裝工具會先顯示物件的原因和訊息，再顯示 `advice`，用英文告訴使用者該怎麼處理。健康檢查沒有 manifest，也不會套用任何物件。要建立物件的檢查放在 `smoke`，只有 e2e 會執行。e2e 在安裝完成後、執行 `smoke` 之前，先執行 `health`。 每個 `smoke` 檢查有 `wait` 清單。每一項用 `resource: <kind>/<name>` 指定物件，或用種類加上 `selector` 或 `all: true` 指定，該種類有命名空間時也要填 `namespace`。每一項要填 `condition`，格式是 `condition=<name>` 或 `jsonpath=<path>=<value>`；`Deployment`、`DaemonSet` 和 `StatefulSet` 不用填，rollout 完成就算就緒。
 
 提供 admission webhook（`ValidatingWebhookConfiguration` 或 `MutatingWebhookConfiguration`）的元件至少要有一項 `health` 檢查，這樣需要它的元件才會等 webhook 能回應後再安裝。沒有的話，`zeabur-catalog render` 會失敗。
 
 ```yaml
 health:
   - name: nodes-ready
-    resource: {kind: Node.longhorn.io, all: true, namespace: longhorn-system}
+    resource: {apiVersion: longhorn.io/v1beta2, kind: Node, namespace: longhorn-system, selector: {}}
     condition: Ready
     timeout: 60s
     advice: "The message above names what the node lacks for Longhorn, such as open-iscsi, an NFS client or a kernel module. Install it on that node; the check passes once Longhorn finds it."

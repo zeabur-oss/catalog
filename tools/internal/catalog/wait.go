@@ -16,6 +16,8 @@ type Wait struct {
 	Namespace string `yaml:"namespace" json:"namespace,omitempty"`
 	// The labels of the objects, each a key with its value.
 	Selector map[string]string `yaml:"selector" json:"selector,omitempty"`
+	// A label selector as kubectl -l reads it, from a health check. It goes after Selector.
+	LabelSelector string `yaml:"-" json:"-"`
 	// Every object of the kind.
 	All bool `yaml:"all" json:"all,omitempty"`
 	// What the objects reach, as a kubectl wait --for value. A deployment, statefulset or daemonset
@@ -32,6 +34,9 @@ func (w Wait) Target(defaultNS string) Target {
 	}
 	for _, k := range slices.Sorted(maps.Keys(w.Selector)) {
 		t.Selector += "," + k + "=" + w.Selector[k]
+	}
+	if w.LabelSelector != "" {
+		t.Selector += "," + w.LabelSelector
 	}
 	t.Selector = strings.TrimPrefix(t.Selector, ",")
 	return t
