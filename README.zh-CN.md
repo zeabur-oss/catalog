@@ -43,7 +43,7 @@ catalog 本身是数据。CI 会安装并测试每个组件和模板。每次发
 ```text
 components/<id>/component.yaml            一个上游；用途写在 provides
 components/<id>/README*.md                它的 README：README.md、README.zh-TW.md、README.zh-CN.md
-templates/<id>/template.yaml              一个应用：输入、服务、安全
+templates/<id>/template.yaml              一个应用：输入、安全
 templates/<id>/manifests.yaml             它的 Kubernetes 对象
 templates/<id>/e2e.yaml                       该模板仅测试使用的输入和冒烟测试（可选）
 schema/v2/                                两种文件的 JSON Schema

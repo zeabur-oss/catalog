@@ -178,6 +178,30 @@ func sourceDigest(dir string) (string, error) {
 	return strings.TrimSpace(out), err
 }
 
+// deriveServices sets the services of each template from `zeabur-catalog services`, which reads
+// them from the manifests as the API publishes them.
+func deriveServices(all []*templates.Template) error {
+	if len(all) == 0 {
+		return nil
+	}
+	bin, err := rustCLI()
+	if err != nil {
+		return err
+	}
+	out, err := catalog.Run(nil, bin, "services")
+	if err != nil {
+		return err
+	}
+	var services map[string][]templates.Service
+	if err := json.Unmarshal([]byte(out), &services); err != nil {
+		return fmt.Errorf("zeabur-catalog services: %w", err)
+	}
+	for _, t := range all {
+		t.Services = services[t.ID]
+	}
+	return nil
+}
+
 // startDir is the directory the command starts in, read before the tests change it.
 var startDir, startDirErr = os.Getwd()
 

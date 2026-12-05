@@ -1,7 +1,5 @@
-//! The rules for a template in this repository, on top of what rendering needs: its ID, its
-//! services, the image its version names and what it requires.
-
-use std::collections::BTreeSet;
+//! The rules for a template in this repository, on top of what rendering needs: its ID, the image
+//! its version names and what it requires.
 
 use regex::Regex;
 use zeabur_catalog_format::problem::{FieldPath, Problems, TemplateProblem};
@@ -24,14 +22,6 @@ pub(crate) fn problems(
     }
     if catalog.components.contains_key(id) {
         found.push(FieldPath::root(), TemplateProblem::SameIdAsComponent);
-    }
-    let mut names = BTreeSet::new();
-    for (i, service) in template.services.iter().enumerate() {
-        if !names.insert(service.name.as_str()) {
-            let name = service.name.clone();
-            let at = FieldPath::root().key("services").index(i).key("name");
-            found.push(at, TemplateProblem::DuplicateService { name });
-        }
     }
     if let Err(problem) = version(text, &dir.manifests, &template.metadata.version)
         && !names_default_of_catalog_version(dir)
@@ -150,10 +140,10 @@ mod tests {
     }
 
     #[test]
-    fn a_template_needs_its_own_dns_label_and_unique_services() {
+    fn a_template_needs_its_own_dns_label() {
         let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         let catalog = Catalog::read(root).unwrap();
-        let mut dir = catalog.templates["miniflux"].clone();
+        let dir = catalog.templates["miniflux"].clone();
         let text = std::fs::read_to_string(root.join("templates/miniflux/template.yaml")).unwrap();
         let found = |id: &str, dir: &TemplateDir| {
             let mut found = Problems::new(Path::new("template.yaml"));
@@ -173,17 +163,6 @@ mod tests {
         assert_eq!(
             found(&"a".repeat(50), &dir),
             [(FieldPath::root(), kind(TemplateProblem::Id))]
-        );
-        let service = dir.template.services[0].clone();
-        dir.template.services.push(service.clone());
-        let at = FieldPath::root()
-            .key("services")
-            .index(dir.template.services.len() - 1)
-            .key("name");
-        let name = service.name;
-        assert_eq!(
-            found("miniflux", &dir),
-            [(at, kind(TemplateProblem::DuplicateService { name }))]
         );
     }
 }

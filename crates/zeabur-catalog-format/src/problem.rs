@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 use crate::check::StrictProblem;
 use crate::common::{Architecture, LicenseUrlProblem, PodSecurity};
 use crate::order::OrderError;
-use crate::template::Port;
 use crate::values::ValuesError;
 
 /// One problem of one file.
@@ -381,8 +380,29 @@ pub enum LintRule {
     IpAllowListEmpty,
     /// A `sourceRange` entry that is no CIDR, or one of every address.
     IpAllowListCidr,
-    /// A service of `template.yaml` with no workload or database object of its name.
-    ServiceWithoutObject,
+    /// Two Deployments, `StatefulSet` objects or databases give a service of the same name.
+    DuplicateService {
+        /// The name.
+        name: String,
+    },
+    /// A Service that selects the pods of no Deployment or StatefulSet of the template.
+    UnselectedService,
+    /// A Service port without a name, which a service's ports need.
+    UnnamedPort {
+        /// Its number.
+        port: i32,
+    },
+    /// A Service port whose target is no container port of the pods it selects.
+    UnroutedPort {
+        /// The port's name.
+        port: String,
+    },
+    /// An Ingress or `HTTPRoute` host whose backend is no port of a Service that selects a
+    /// Deployment or StatefulSet of the template.
+    UnroutedHost {
+        /// The host.
+        host: String,
+    },
     /// The resources of a database object do not read.
     ServiceOperandResources {
         /// Why.
@@ -396,24 +416,6 @@ pub enum LintRule {
         resource: &'static str,
         /// The text.
         value: String,
-    },
-    /// A request or limit of a service is not the sum of its containers.
-    ServiceResources {
-        /// `requests` or `limits`.
-        level: &'static str,
-        /// `cpu` or `memory`.
-        resource: &'static str,
-        /// What `template.yaml` gives.
-        declared: String,
-        /// The sum of the objects, or `None` when none gives it.
-        rendered: Option<String>,
-    },
-    /// The ports of a service are not the named ports of its containers.
-    ServicePorts {
-        /// What `template.yaml` gives, by port number.
-        declared: Vec<Port>,
-        /// The named ports of the containers, by port number.
-        named: Vec<Port>,
     },
     /// The template does not render with its e2e inputs.
     NotRendered {
@@ -440,13 +442,6 @@ impl fmt::Display for LintRule {
         reason = "one arm for each rule, with the text of the Go lint"
     )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let ports = |ports: &[Port]| {
-            let items: Vec<String> = ports
-                .iter()
-                .map(|p| format!("{{{} {}}}", p.name, p.port))
-                .collect();
-            format!("[{}]", items.join(" "))
-        };
         match self {
             Self::DuplicateResource => f.write_str("duplicate resource"),
             Self::NamespaceEscape => f.write_str("resource escapes target namespace"),
@@ -624,8 +619,20 @@ impl fmt::Display for LintRule {
             Self::IpAllowListCidr => {
                 f.write_str("ipAllowList requires non-public, valid explicit CIDR")
             }
-            Self::ServiceWithoutObject => f.write_str(
-                "no DaemonSet, Deployment, StatefulSet or database object of the same name",
+            Self::DuplicateService { name } => {
+                write!(f, "another workload gives the service {name}")
+            }
+            Self::UnselectedService => {
+                f.write_str("selects the pods of no Deployment or StatefulSet of the template")
+            }
+            Self::UnnamedPort { port } => write!(f, "port {port} needs a name"),
+            Self::UnroutedPort { port } => write!(
+                f,
+                "port {port} targets no container port of the pods it selects"
+            ),
+            Self::UnroutedHost { host } => write!(
+                f,
+                "host {host} routes to no port of a Service that selects a Deployment or StatefulSet"
             ),
             Self::ServiceOperandResources { message } => write!(f, "resources: {message}"),
             Self::ServiceQuantity {
@@ -635,22 +642,6 @@ impl fmt::Display for LintRule {
             } => write!(
                 f,
                 "resources.{level}.{resource}: {value:?} is not a quantity"
-            ),
-            Self::ServiceResources {
-                level,
-                resource,
-                declared,
-                rendered,
-            } => write!(
-                f,
-                "resources.{level}.{resource} is {declared}; the manifests give {}",
-                rendered.as_deref().unwrap_or("<nil>")
-            ),
-            Self::ServicePorts { declared, named } => write!(
-                f,
-                "ports are {}; the containers' named ports are {}",
-                ports(declared),
-                ports(named)
             ),
             Self::NotRendered { message } => write!(f, "does not render: {message}"),
             Self::E2eInputs { message } => write!(f, "e2e inputs: {message}"),
@@ -1042,11 +1033,6 @@ pub enum TemplateProblem {
     Id,
     /// A component has the same ID.
     SameIdAsComponent,
-    /// Two services have this name.
-    DuplicateService {
-        /// The name.
-        name: String,
-    },
     /// `metadata.version` has no `# renovate: depName=<image>` comment on the line above it.
     VersionWithoutImage,
     /// `metadata.version` is not the tag, pinned with a digest, of the image it names in the
@@ -1072,7 +1058,6 @@ impl fmt::Display for TemplateProblem {
                 f.write_str("the directory name must be a DNS label of at most 49 characters")
             }
             Self::SameIdAsComponent => f.write_str("a component has the same ID"),
-            Self::DuplicateService { name } => write!(f, "duplicate service {name}"),
             Self::VersionWithoutImage => {
                 f.write_str(r##"needs "# renovate: depName=<image>" on the line above it"##)
             }

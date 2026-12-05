@@ -88,11 +88,6 @@ pub(crate) fn component_ref(_: &mut SchemaGenerator) -> Schema {
     json_schema!({ "$ref": "component.schema.json" })
 }
 
-/// `templates/<id>.json` names the schema of its template.
-pub(crate) fn template_ref(_: &mut SchemaGenerator) -> Schema {
-    json_schema!({ "$ref": "template.schema.json" })
-}
-
 /// A component id.
 pub(crate) fn id(_: &mut SchemaGenerator) -> Schema {
     json_schema!({ "type": "string", "pattern": pattern::ID })

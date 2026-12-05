@@ -18,12 +18,6 @@ metadata:
 
 requires: [{component: cloudnative-pg}]
 
-services:
-  - name: postgresql
-    podSecurity: restricted
-    ports: [{name: postgresql, port: 5432}]
-    resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {cpu: "1", memory: 512Mi}}
-
 inputs:
   - name: name
     label: Database name

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::common::{Distribution, WorkloadKind};
 use crate::component::Component;
-use crate::template::Template;
+use crate::template::Published;
 
 /// `catalog.json`: the release, its test environments, its components and its templates.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -258,7 +258,8 @@ pub struct RenderedClaim {
     pub storage: String,
 }
 
-/// `templates/<id>.json`: the two files of a template as written.
+/// `templates/<id>.json`: the two files of a template as written, and the services its manifests
+/// give.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
@@ -268,12 +269,8 @@ pub struct TemplateFile {
     pub id: String,
     /// The digest of its directory.
     pub source_digest: String,
-    /// `template.yaml` as written.
-    #[cfg_attr(
-        feature = "schema",
-        schemars(schema_with = "crate::schema::template_ref")
-    )]
-    pub template: Template,
+    /// `template.yaml` as written, with the services that `manifests.yaml` gives.
+    pub template: Published,
     /// The text of `manifests.yaml`, with template fields such as `{{ .Namespace }}`.
     pub manifests: String,
     /// Every recorded run of its e2e test. A run tested this template when its `sourceDigest` is

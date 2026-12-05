@@ -18,12 +18,6 @@ metadata:
   homepage: https://github.com/canyugs/openclaw-sandbox-browser
   docs: https://docs.openclaw.ai/tools/browser/remote
 
-services:
-  - name: openclaw-sandbox-browser
-    podSecurity: restricted
-    ports: [{name: cdp, port: 9222}]
-    resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
-
 security:
   summary: >-
     This is a private browser for one owner. It runs without root rights, with

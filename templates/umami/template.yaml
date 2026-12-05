@@ -20,17 +20,6 @@ requires:
   - {component: cert-manager}
   - {component: cloudnative-pg}
 
-services:
-  - name: umami
-    podSecurity: restricted
-    ports: [{name: http, port: 3000}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
-    domains: ['{{ .Domain }}']
-  - name: umami-db
-    podSecurity: restricted
-    ports: [{name: postgresql, port: 5432}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
-
 inputs:
   - name: adminPassword
     description: >-

@@ -27,17 +27,6 @@ requires:
   - {component: cert-manager}
   - {component: cloudnative-pg}
 
-services:
-  - name: litellm
-    podSecurity: restricted
-    ports: [{name: http, port: 4000}]
-    resources: {requests: {cpu: 200m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
-    domains: ['{{ .Domain }}']
-  - name: litellm-db
-    podSecurity: restricted
-    ports: [{name: postgresql, port: 5432}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
-
 inputs:
   - name: masterKey
     description: >-

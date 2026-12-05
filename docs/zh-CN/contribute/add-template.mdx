@@ -13,6 +13,8 @@ description: 创建符合模板标准的模板，完成本地检查并提交 Pul
 
 参考类似的模板，创建 `templates/<id>/template.yaml` 和 `manifests.yaml`。文件结构见[模板文件格式](../reference/template-format.mdx)。
 
+不要在 `template.yaml` 中列出服务。目录会从 `manifests.yaml` 中的 Deployment、StatefulSet、Service、Ingress 和 HTTPRoute 读出服务，所以每个 Service 端口都要有名称。请参阅[服务](../reference/template-format.mdx#服务)。
+
 模板 ID 使用小写单词，以连字符连接，长度最多 49 个字符。
 
 </Step>
@@ -24,7 +26,7 @@ description: 创建符合模板标准的模板，完成本地检查并提交 Pul
 按照[模板标准](../reference/template-standards.mdx)检查模板：
 
 - 固定镜像版本。
-- 符合 Restricted Pod Security。
+- 符合 Restricted Pod Security，或把服务列在 `security.baseline`，并用一项风险说明原因。
 - 为没有登录功能的服务添加入站 NetworkPolicy。
 - 设置资源上限。
 - 为有状态的数据提供备份。

@@ -1,7 +1,7 @@
 //! The template lint: the rules for the objects a template renders into. They stay in the
 //! template's namespace, run pinned images with bounded resources at the Pod Security level of
-//! their service, reach only the pods and networks they declare, and match the services of
-//! `template.yaml`.
+//! their service, reach only the pods and networks they declare, and read as the services that
+//! `templates/<id>.json` publishes.
 //!
 //! The objects of an operator are custom resources, which the lint reads as the operator's
 //! fields it knows. A field of another shape reads as empty, so a rule that needs it fails.
@@ -53,8 +53,9 @@ impl Subject<'_> {
 )]
 pub(crate) fn lint(subject: &Subject<'_>, docs: &[Value]) -> Vec<LintProblem> {
     let mut found = Found::default();
-    safety::check(subject, docs, &mut found);
-    services::check(subject.template, docs, &mut found);
+    let derived = zeabur_catalog_engine::services::derive(docs);
+    safety::check(subject, &derived.services, docs, &mut found);
+    services::check(&derived, &mut found);
     found.0
 }
 
@@ -81,7 +82,7 @@ mod tests {
     use serde_json::Value;
     use zeabur_catalog_format::common::Reference;
     use zeabur_catalog_format::problem::LintRule;
-    use zeabur_catalog_format::template::{Service, Template};
+    use zeabur_catalog_format::template::Template;
 
     use super::{Found, Subject};
 
@@ -134,9 +135,9 @@ spec:
         )
     }
 
-    /// A template with the services `(name, podSecurity)`, which requires the components
-    /// `requires`.
-    pub(super) fn template(services: &[(&str, &str)], requires: &[&str]) -> Template {
+    /// A template whose services `baseline` run at the `baseline` level, which requires the
+    /// components `requires`.
+    pub(super) fn template(baseline: &[&str], requires: &[&str]) -> Template {
         let mut template: Template = serde_saphyr::from_str(
             "apiVersion: catalog.zeabur.com/v2
 kind: Template
@@ -148,29 +149,16 @@ metadata:
   homepage: https://example.test
   docs: https://example.test
   version: '1'
-services: []
 security: {summary: An app., risks: []}
 ",
         )
         .unwrap();
-        template.services = services
-            .iter()
-            .map(|(name, level)| service(name, level))
-            .collect();
+        template.security.baseline = baseline.iter().map(|s| (*s).to_owned()).collect();
         template.requires = requires
             .iter()
             .map(|id| Reference::Component((*id).to_owned()))
             .collect();
         template
-    }
-
-    /// A service with `podSecurity` `level` that requests and limits `1m` and `1Mi`.
-    pub(super) fn service(name: &str, level: &str) -> Service {
-        serde_saphyr::from_str(&format!(
-            "{{name: {name}, podSecurity: {level}, resources: {{requests: {{cpu: 1m, memory: \
-             1Mi}}, limits: {{cpu: 1m, memory: 1Mi}}}}}}"
-        ))
-        .unwrap()
     }
 
     /// Adds a risk to `security.risks`.
@@ -203,7 +191,9 @@ security: {summary: An app., risks: []}
     /// rules included.
     pub(super) fn safety(template: &Template, manifest: &str) -> Vec<LintRule> {
         let mut found = Found::default();
-        super::safety::check(&subject(template), &docs(manifest), &mut found);
+        let docs = docs(manifest);
+        let services = zeabur_catalog_engine::services::derive(&docs).services;
+        super::safety::check(&subject(template), &services, &docs, &mut found);
         found.0.into_iter().map(|p| p.rule).collect()
     }
 

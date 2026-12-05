@@ -226,12 +226,6 @@ impl Strict for Component {
 
 impl Strict for Template {
     fn problems(&self, raw: &Value, problems: &mut Problems) {
-        for (i, service) in self.services.iter().enumerate() {
-            if service.pod_security == PodSecurity::Unknown {
-                let at = FieldPath::root().key("services").index(i);
-                unknown(problems, at.key("podSecurity"));
-            }
-        }
         inputs(self.inputs.iter().map(|i| i.generate), raw, problems);
     }
 }

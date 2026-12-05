@@ -17,12 +17,6 @@ metadata:
 
 requires: [{component: cloudnative-pg}]
 
-services:
-  - name: postgresql
-    podSecurity: restricted
-    ports: [{name: postgresql, port: 5432}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
-
 security:
   summary: >-
     The CloudNativePG operator (CNPG) runs the database pods without root
