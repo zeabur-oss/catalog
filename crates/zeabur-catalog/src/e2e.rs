@@ -98,7 +98,7 @@ pub(crate) struct TemplateSmoke {
     pub(crate) condition: Option<String>,
     /// How long to wait, such as `600s`.
     pub(crate) timeout: String,
-    /// A GET through a port-forward to a Service.
+    /// A request through a port-forward to a Service.
     #[serde(default)]
     pub(crate) http: Option<HttpCheck>,
     /// One read-only `SELECT` on a `CloudNativePG` primary.
@@ -106,7 +106,7 @@ pub(crate) struct TemplateSmoke {
     pub(crate) sql: Option<SqlCheck>,
 }
 
-/// A GET through a port-forward to a Service.
+/// A request through a port-forward to a Service.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[expect(dead_code, reason = "the Go e2e runs it; check reads it strictly only")]
@@ -117,11 +117,27 @@ pub(crate) struct HttpCheck {
     pub(crate) port: u16,
     /// The path, from `/`.
     pub(crate) path: String,
+    /// The method; `GET` when absent.
+    #[serde(default)]
+    pub(crate) method: Option<HttpMethod>,
+    /// A JSON request body.
+    #[serde(default)]
+    pub(crate) body: Option<String>,
     /// The status it answers with.
     pub(crate) status: u16,
     /// Text the body contains.
     #[serde(default)]
     pub(crate) contains: Option<String>,
+}
+
+/// The method of an [`HttpCheck`].
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub(crate) enum HttpMethod {
+    /// `GET`.
+    Get,
+    /// `POST`.
+    Post,
 }
 
 /// One read-only `SELECT` on a `CloudNativePG` primary.

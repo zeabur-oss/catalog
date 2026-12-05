@@ -41,6 +41,64 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+      # A native sidecar signs up the administrator on loopback. It is Ready
+      # only after Mattermost reports an account, so the Pod, and with it the
+      # Service and the Ingress, gets no traffic before the administrator exists.
+      initContainers:
+      - name: setup
+        image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+        restartPolicy: Always
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 100m
+            memory: 32Mi
+        env:
+        - name: ADMIN_EMAIL
+          value: '{{ .Inputs.adminEmail }}'
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mattermost-secrets
+              key: admin-password
+        command:
+        - /bin/sh
+        - -ec
+        - |
+          trap 'exit 0' TERM
+          url=http://127.0.0.1:8065/api/v4
+          until wget -q -O /dev/null "$url/system/ping"; do sleep 2; done
+          # Sign up only on a server without accounts: a later Pod must not
+          # fail when an administrator has turned sign-up off since (501).
+          if ! wget -q -O - "$url/config/client" | grep -q '"NoAccounts":"false"'; then
+            body=$(printf '{"username":"admin","email":"%s","password":"%s"}' "$ADMIN_EMAIL" "$ADMIN_PASSWORD")
+            code=$(wget -S -q -O /dev/null --header 'Content-Type: application/json' --post-data "$body" "$url/users" 2>&1 | sed -n 's|^ *HTTP/[0-9.]* \([0-9]*\).*|\1|p' | tail -n 1)
+            # 403: Mattermost accepts the first account only, so an account exists already.
+            case "$code" in 201|403) ;; *) echo "sign-up answered $code" >&2; exit 1 ;; esac
+          fi
+          while :; do sleep 3600 & wait $!; done
+        # NoAccounts is "false" once any account exists, deleted ones included,
+        # whatever its name. Sign-up without an invitation then answers 403,
+        # because both read IsFirstUserAccount and the template turns the open
+        # server off (server/channels/app/platform/config.go and
+        # server/channels/app/user.go, CreateUserFromSignup, in
+        # mattermost/mattermost v12.1.1).
+        readinessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - wget -q -T 2 -O - http://127.0.0.1:8065/api/v4/config/client | grep -q '"NoAccounts":"false"'
+          periodSeconds: 5
+          timeoutSeconds: 3
       containers:
       - name: mattermost
         image: docker.io/mattermost/mattermost-team-edition:12.1.1@sha256:f27a03a3a2ef808fb9c82b95ee22a4b9fc6466b423812202f6831307e6336434
@@ -135,67 +193,6 @@ spec:
         emptyDir:
           sizeLimit: 512Mi
       terminationGracePeriodSeconds: 30
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: mattermost-setup
-  namespace: '{{ .Namespace }}'
-  annotations:
-    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mattermost/
-spec:
-  backoffLimit: 6
-  template:
-    metadata:
-      labels:
-        templates.zeabur.com/template: mattermost
-        app.kubernetes.io/name: mattermost-setup
-    spec:
-      automountServiceAccountToken: false
-      restartPolicy: OnFailure
-      # The template lists only amd64, so every workload selects it.
-      nodeSelector:
-        kubernetes.io/arch: amd64
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 2000
-        runAsGroup: 2000
-        seccompProfile:
-          type: RuntimeDefault
-      containers:
-      - name: setup
-        image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
-        securityContext:
-          runAsNonRoot: true
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities:
-            drop: [ALL]
-        resources:
-          requests:
-            cpu: 10m
-            memory: 16Mi
-          limits:
-            cpu: 100m
-            memory: 32Mi
-        env:
-        - name: ADMIN_EMAIL
-          value: '{{ .Inputs.adminEmail }}'
-        - name: ADMIN_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: mattermost-secrets
-              key: admin-password
-        command:
-        - /bin/sh
-        - -ec
-        - |
-          url=http://mattermost:8065/api/v4
-          until wget -q -O /dev/null "$url/system/ping"; do sleep 2; done
-          body=$(printf '{"username":"admin","email":"%s","password":"%s"}' "$ADMIN_EMAIL" "$ADMIN_PASSWORD")
-          code=$(wget -S -q -O /dev/null --header 'Content-Type: application/json' --post-data "$body" "$url/users" 2>&1 | sed -n 's|^ *HTTP/[0-9.]* \([0-9]*\).*|\1|p' | tail -n 1)
-          # 403: Mattermost accepts the first account only, so an account exists already.
-          case "$code" in 201|403) ;; *) echo "sign-up answered $code" >&2; exit 1 ;; esac
 ---
 apiVersion: v1
 kind: Service

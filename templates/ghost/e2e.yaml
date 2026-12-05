@@ -20,10 +20,21 @@ smoke:
     resource: job/ghost-mysql-app-setup
     condition: condition=Complete
     timeout: 600s
-  - name: owner-created
-    resource: job/ghost-setup
-    condition: condition=Complete
-    timeout: 600s
+  # The Pod is Ready only after its setup container sees the owner.
   - name: application-ready
     resource: statefulset/ghost
     timeout: 600s
+  - name: owner-created
+    resource: statefulset/ghost
+    timeout: 60s
+    http: {service: ghost, port: 2368, path: /ghost/api/admin/authentication/setup/, status: 200, contains: '"status":true'}
+  - name: setup-refused
+    resource: statefulset/ghost
+    timeout: 60s
+    http:
+      service: ghost
+      port: 2368
+      path: /ghost/api/admin/authentication/setup/
+      method: POST
+      body: '{"setup":[{"name":"Stranger","email":"stranger@example.test","password":"Stranger-e2e-password-1234","blogTitle":"Stranger"}]}'
+      status: 403
