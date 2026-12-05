@@ -19,12 +19,8 @@ use serde::{Deserialize, Serialize};
 /// The pattern of a field path: dot-delimited field names.
 #[cfg(feature = "schema")]
 const FIELD_PATH: &str = "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$";
-/// The pattern of an `apiVersion`: `v1`, or `<group>/<version>`.
 #[cfg(feature = "schema")]
-const API_VERSION: &str = "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$";
-/// The pattern of a kind.
-#[cfg(feature = "schema")]
-const KIND: &str = "^[A-Z][A-Za-z0-9]*$";
+use crate::schema::pattern::{API_VERSION, KIND};
 
 /// Where the objects of one kind belong.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

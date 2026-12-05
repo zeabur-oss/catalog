@@ -110,8 +110,8 @@ mod tests {
 
     #[test]
     fn the_check_names_an_unknown_field_by_its_path() {
-        let text = traefik().replace("    condition: Ready", "    conditon: Ready");
-        let at = FieldPath::root().key("health").index(0).key("conditon");
+        let text = traefik().replace("    condition: Accepted", "    conditon: Accepted");
+        let at = FieldPath::root().key("health").index(1).key("conditon");
         assert!(strict_problems(&text).contains(&found(at, StrictProblem::UnknownField)));
     }
 

@@ -137,7 +137,7 @@ leftovers: [storageclasses/longhorn-static]
 health:
   # Longhorn's own checks of each node: packages, modules, disk space.
   - name: nodes-ready
-    resource: {kind: Node.longhorn.io, all: true, namespace: longhorn-system}
+    resource: {apiVersion: longhorn.io/v1beta2, kind: Node, namespace: longhorn-system, selector: {}}
     condition: Ready
     timeout: 60s
     advice: "The message above names what the node lacks for Longhorn, such as open-iscsi, an NFS client or a kernel module. Install it on that node; the check passes once Longhorn finds it."
