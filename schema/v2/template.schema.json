@@ -219,6 +219,31 @@
       ],
       "type": "object"
     },
+    "Setup": {
+      "additionalProperties": false,
+      "description": "A Job of `manifests.yaml` that sets the application up, such as one that creates the\nadministrator, and the objects that an installer applies only after the Job is complete.\n\nAn installer applies the other objects first. When the Job has the condition `Complete` with\nstatus `True` [job], it applies the `gates`. If the Job is already complete, as on a reinstall\nor an update, it applies them at once.\n\n[job]: https://kubernetes.io/docs/concepts/workloads/controllers/job/#job-termination-and-cleanup",
+      "properties": {
+        "gates": {
+          "description": "The objects to apply after the Job is complete, such as the Ingress or `HTTPRoute` that\nmakes the application public.",
+          "items": {
+            "$ref": "#/$defs/TemplateObjectRef"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "job": {
+          "description": "The `metadata.name` of the Job.",
+          "pattern": "^[a-z0-9][a-z0-9.-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job",
+        "gates"
+      ],
+      "type": "object"
+    },
     "Summary": {
       "additionalProperties": false,
       "description": "A name and a summary in English, with the summary in other languages.",
@@ -427,6 +452,33 @@
       ],
       "type": "object"
     },
+    "TemplateObjectRef": {
+      "additionalProperties": false,
+      "description": "An object of `manifests.yaml`, by its `apiVersion`, `kind` and `metadata.name`.",
+      "properties": {
+        "apiVersion": {
+          "description": "Its API version, such as `networking.k8s.io/v1`.",
+          "pattern": "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Its kind, such as `Ingress`.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its `metadata.name`.",
+          "pattern": "^[a-z0-9][a-z0-9.-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "apiVersion",
+        "kind",
+        "name"
+      ],
+      "type": "object"
+    },
     "TemplateSecurity": {
       "additionalProperties": false,
       "description": "What a template exposes and how its risks are mitigated.",
@@ -541,6 +593,10 @@
     "security": {
       "$ref": "#/$defs/TemplateSecurity",
       "description": "What it exposes and how its risks are mitigated."
+    },
+    "setup": {
+      "$ref": "#/$defs/Setup",
+      "description": "A Job that sets the application up, and the objects that wait until it is complete."
     }
   },
   "required": [

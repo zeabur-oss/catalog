@@ -9,6 +9,7 @@
 mod operators;
 mod safety;
 mod services;
+mod setup;
 mod view;
 
 #[expect(
@@ -56,6 +57,7 @@ pub(crate) fn lint(subject: &Subject<'_>, docs: &[Value]) -> Vec<LintProblem> {
     let derived = zeabur_catalog_engine::services::derive(docs);
     safety::check(subject, &derived.services, docs, &mut found);
     services::check(&derived, &mut found);
+    setup::check(subject, docs, &mut found);
     found.0
 }
 

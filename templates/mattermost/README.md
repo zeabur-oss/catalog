@@ -8,7 +8,7 @@ This template runs one Mattermost behind your domain, with its own PostgreSQL da
 
 ## Getting started
 
-1. In Zeabur OSS, open the `mattermost` service. When **Overview** shows its replica as ready, the service is up. The first start takes a few minutes, because the database is set up first. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `chat.example.com`.
+1. In Zeabur OSS, open the `mattermost` service. When **Overview** shows its replica as ready, the service is up. The first start takes a few minutes, because the database is set up first. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `chat.example.com`. The domain gets its route only after the setup job has created `admin`.
 2. Sign in as `admin`. Get the password from the `mattermost` service: open **Variables**, click `mattermost-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `mattermost-secrets`, key `admin-password`, with kubectl:
 
    ```sh

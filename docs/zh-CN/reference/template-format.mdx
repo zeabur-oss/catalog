@@ -75,6 +75,19 @@ security:
   baseline: [dify-sandbox]
 ```
 
+## 设置 Job
+
+如果第一个访客就能创建管理员，请用 manifests 中的 Job 创建管理员，并用 `setup` 让公开应用的对象等待这个 Job：
+
+```yaml
+setup:
+  job: ghost-setup                # the metadata.name of the Job
+  gates:                          # the objects that wait until the Job is complete
+    - {apiVersion: networking.k8s.io/v1, kind: Ingress, name: ghost}
+```
+
+安装工具会先应用其他对象，等 Job 有了 `Complete` 条件，才应用等待中的对象。在那之前，服务没有路由。重新安装或更新时，如果 Job 已经完成，安装工具会立即应用等待中的对象。
+
 ## manifests.yaml
 
 `manifests.yaml` 只允许字段替换，规则如下：

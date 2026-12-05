@@ -11,7 +11,9 @@ mod tests {
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
 
+    use k8s_openapi::api::batch::v1::Job;
     use serde_json::{Value, json};
+    use zeabur_catalog_engine::setup;
     use zeabur_catalog_engine::template::{self, Options, RenderError};
     use zeabur_catalog_format::template::Published;
     use zeabur_catalog_format::{Catalog, TemplateDir};
@@ -310,6 +312,49 @@ mod tests {
         };
         let objects = template::render("error-pages", &pages, &dir.manifests, &options).unwrap();
         assert!(objects.iter().any(|o| o["kind"] == "Deployment"));
+    }
+
+    #[test]
+    fn a_gated_object_waits_until_the_setup_job_is_complete() {
+        let catalog = catalog();
+        for (id, job) in [("ghost", "ghost-setup"), ("mattermost", "mattermost-setup")] {
+            let dir = &catalog.templates[id];
+            let setup = dir.template.setup.as_ref().unwrap();
+            assert_eq!(setup.job, job);
+            let inputs = inputs(dir);
+            let options = Options {
+                namespace: "shop",
+                domain: Some("app.example.com"),
+                cluster_issuer: Some("letsencrypt"),
+                inputs: &inputs,
+            };
+            let objects = template::render(id, &published(id, dir), &dir.manifests, &options)
+                .unwrap_or_else(|e| panic!("{id}: {e}"));
+            let routes = |applied: &[&Value]| {
+                applied
+                    .iter()
+                    .filter(|o| o["kind"] == "Ingress" || o["kind"] == "HTTPRoute")
+                    .count()
+            };
+            let job = |status: Value| -> Job {
+                serde_json::from_value(json!({"status": status})).unwrap()
+            };
+            let started = json!({"startTime": "2026-01-01T00:00:00Z"});
+            let complete = json!({
+                "startTime": "2026-01-01T00:00:00Z",
+                "conditions": [{"type": "Complete", "status": "True"}],
+            });
+            let failed = json!({"conditions": [{"type": "Failed", "status": "True"}]});
+            for before in [None, Some(job(started)), Some(job(failed))] {
+                let applied = setup::apply_now(&dir.template, &objects, before.as_ref());
+                assert_eq!(routes(&applied), 0, "{id}: {before:?}");
+                assert_eq!(applied.len(), objects.len() - setup.gates.len(), "{id}");
+                assert!(applied.iter().any(|o| o["kind"] == "Job"), "{id}");
+            }
+            let applied = setup::apply_now(&dir.template, &objects, Some(&job(complete)));
+            assert_eq!(applied.len(), objects.len(), "{id}");
+            assert!(routes(&applied) > 0, "{id}");
+        }
     }
 
     #[test]

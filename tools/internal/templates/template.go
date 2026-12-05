@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"text/template"
 
 	"github.com/zeabur-oss/catalog/tools/internal/catalog"
@@ -29,11 +30,36 @@ type Template struct {
 	// them from the manifests.
 	Services []Service `yaml:"services" json:"services"`
 	Inputs   []Input   `yaml:"inputs" json:"inputs,omitempty"`
-	Security Security  `yaml:"security" json:"security"`
+	// A Job that sets the application up, and the objects that wait until it is complete.
+	Setup    *Setup   `yaml:"setup" json:"setup,omitempty"`
+	Security Security `yaml:"security" json:"security"`
 
 	Dir string `yaml:"-" json:"-"` // holds template.yaml and manifests.yaml
 	// E2E is the template's e2e.yaml, which holds only test data.
 	E2E E2EValues `yaml:"-" json:"-"`
+}
+
+// Setup is a Job of manifests.yaml that sets the application up, and the objects to apply only
+// after the Job is complete.
+type Setup struct {
+	Job   string      `yaml:"job" json:"job"`
+	Gates []ObjectRef `yaml:"gates" json:"gates"`
+}
+
+// ObjectRef is an object of manifests.yaml by its apiVersion, kind and metadata.name.
+type ObjectRef struct {
+	APIVersion string `yaml:"apiVersion" json:"apiVersion"`
+	Kind       string `yaml:"kind" json:"kind"`
+	Name       string `yaml:"name" json:"name"`
+}
+
+// Resource is the kubectl resource of o, such as ingress.networking.k8s.io.
+func (o ObjectRef) Resource() string {
+	resource := strings.ToLower(o.Kind)
+	if group, _, ok := strings.Cut(o.APIVersion, "/"); ok {
+		resource += "." + group
+	}
+	return resource
 }
 
 // Metadata is a template's name, summary, version and docs.

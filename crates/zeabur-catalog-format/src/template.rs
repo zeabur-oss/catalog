@@ -44,8 +44,49 @@ pub struct Template {
     /// Values a person gives or the installer generates.
     #[serde(default)]
     pub inputs: Vec<Input>,
+    /// A Job that sets the application up, and the objects that wait until it is complete.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup: Option<Setup>,
     /// What it exposes and how its risks are mitigated.
     pub security: Security,
+}
+
+/// A Job of `manifests.yaml` that sets the application up, such as one that creates the
+/// administrator, and the objects that an installer applies only after the Job is complete.
+///
+/// An installer applies the other objects first. When the Job has the condition `Complete` with
+/// status `True` [job], it applies the `gates`. If the Job is already complete, as on a reinstall
+/// or an update, it applies them at once.
+///
+/// [job]: https://kubernetes.io/docs/concepts/workloads/controllers/job/#job-termination-and-cleanup
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct Setup {
+    /// The `metadata.name` of the Job.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::SECRET_NAME)))]
+    pub job: String,
+    /// The objects to apply after the Job is complete, such as the Ingress or `HTTPRoute` that
+    /// makes the application public.
+    #[cfg_attr(feature = "schema", schemars(length(min = 1), extend("uniqueItems" = true)))]
+    pub gates: Vec<ObjectRef>,
+}
+
+/// An object of `manifests.yaml`, by its `apiVersion`, `kind` and `metadata.name`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "schema", schemars(rename = "TemplateObjectRef"))]
+#[serde(rename_all = "camelCase")]
+pub struct ObjectRef {
+    /// Its API version, such as `networking.k8s.io/v1`.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::API_VERSION)))]
+    pub api_version: String,
+    /// Its kind, such as `Ingress`.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::KIND)))]
+    pub kind: String,
+    /// Its `metadata.name`.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::SECRET_NAME)))]
+    pub name: String,
 }
 
 /// A template as `templates/<id>.json` publishes it: `template.yaml` with the services that
