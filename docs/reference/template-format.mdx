@@ -62,7 +62,7 @@ The smoke checks are test data, so they go in `templates/<id>/e2e.yaml` under `s
 - Each Deployment and StatefulSet is a service with its `metadata.name`.
 - Each database of an operator is a service: a CloudNativePG `Cluster` (port `postgresql`, 5432), a `Dragonfly` (`redis`, 6379), a `MariaDB` (`database`, 3306), a MOCO `MySQLCluster` (`mysql`, 3306) and a `PerconaServerMongoDB` (`mongodb`, 27017). Its resources come from its spec.
 - The ports of a service are the named ports of the Services that select its pods.
-- The resources of a service are the sum of the requests and limits of its containers.
+- The resources of a service are the sum of the requests and limits of its containers. A quantity that the schema does not take, such as `1.5Gi` or `100u`, is written as whole bytes (`1536Mi`) or whole millicores (`1m`), rounded up.
 - The domains of a service are the hosts of the Ingresses and HTTPRoutes whose backend is a Service that selects its pods.
 - The `podSecurity` of a service is the most restrictive Pod Security level that its pods pass.
 
