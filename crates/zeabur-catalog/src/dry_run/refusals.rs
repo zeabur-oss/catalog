@@ -87,14 +87,14 @@ pub(crate) fn check(
         }
     }
     let major = match &base {
-        Some((sha, _)) => adds_major_change_file(root, sha)?,
+        Some((sha, _)) => marks_breaking_change(root, sha)?,
         None => false,
     };
     Ok(judge(found, major))
 }
 
-/// A problem for each refusal. A refusal passes when the pull request adds a `major` change file,
-/// which says how to migrate.
+/// A problem for each refusal. A refusal passes when the pull request marks a breaking change,
+/// whose message says how to migrate.
 pub(crate) fn judge(found: Vec<Refusal>, major: bool) -> Vec<Problem> {
     let mut out = Vec::new();
     for refusal in found {
@@ -228,36 +228,21 @@ fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 
-/// Whether `HEAD` adds a change file under `.changeset/` since `base` whose frontmatter says
-/// `default: major`.
-pub(crate) fn adds_major_change_file(dir: &Path, base: &str) -> Result<bool, String> {
-    let names = git(
-        dir,
-        &[
-            "diff",
-            "--name-only",
-            "--diff-filter=A",
-            base,
-            "HEAD",
-            "--",
-            ".changeset/",
-        ],
-    )?;
-    for name in names.lines().filter(|n| !n.is_empty()) {
-        let path = dir.join(name);
-        let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut lines = text.lines();
-        if lines.next() != Some("---") {
-            continue;
-        }
-        if lines
-            .take_while(|l| *l != "---")
-            .any(|l| l.trim() == "default: major")
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+/// Whether a commit of `HEAD` since `base` marks a breaking change, as [Conventional Commits]
+/// does: a `!` before the `:` of the subject, or a `BREAKING CHANGE:` footer.
+///
+/// [Conventional Commits]: https://www.conventionalcommits.org/en/v1.0.0/#specification
+pub(crate) fn marks_breaking_change(dir: &Path, base: &str) -> Result<bool, String> {
+    let range = format!("{base}..HEAD");
+    let log = git(dir, &["log", "--format=%B%x00", &range])?;
+    Ok(log.split('\0').any(|message| {
+        let mut lines = message.trim_start().lines();
+        let subject = lines.next().unwrap_or_default();
+        subject
+            .split_once(':')
+            .is_some_and(|(kind, _)| kind.ends_with('!'))
+            || lines.any(|l| l.starts_with("BREAKING CHANGE:") || l.starts_with("BREAKING-CHANGE:"))
+    }))
 }
 
 /// Applies each release of the component `id` under `from`, then sends the same release under
@@ -494,7 +479,7 @@ mod tests {
     use zeabur_catalog_format::problem::{DryRunProblem, ProblemKind};
 
     use super::super::server::ApiServer;
-    use super::{Refusal, adds_major_change_file, judge, refused};
+    use super::{Refusal, judge, marks_breaking_change, refused};
 
     const TEST: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../out/test/refusals");
 
@@ -659,9 +644,9 @@ spec: {SET: VALUE}
         assert!(refused("x-z", &releases, &broken, &to, k).is_err());
     }
 
-    /// An upgrade refusal passes only when the pull request adds a `major` change file.
+    /// An upgrade refusal passes only when the pull request marks a breaking change.
     #[test]
-    fn an_upgrade_passes_only_with_a_major_change_file() {
+    fn an_upgrade_passes_only_with_a_breaking_change() {
         let output = r#"The StatefulSet "zot" is invalid: spec: Forbidden"#.to_owned();
         let upgrade = Refusal {
             component: "zeabur-builder".to_owned(),
@@ -680,20 +665,15 @@ spec: {SET: VALUE}
         assert_eq!(judge(vec![upgrade], true).len(), 0);
     }
 
-    /// A repository with one commit that has a `major` change file, and the commit.
+    /// A repository whose one commit marks a breaking change, and the commit.
     fn repo(name: &str) -> (PathBuf, String) {
         let dir = Path::new(TEST).join(name);
         if dir.exists() {
             fs::remove_dir_all(&dir).unwrap();
         }
-        fs::create_dir_all(dir.join(".changeset")).unwrap();
-        fs::write(
-            dir.join(".changeset/old.md"),
-            "---\ndefault: major\n---\n\n# Old\n",
-        )
-        .unwrap();
+        fs::create_dir_all(&dir).unwrap();
         git(&dir, &["init", "-q"]);
-        commit(&dir, "base");
+        commit(&dir, "feat!: base");
         let base = git(&dir, &["rev-parse", "HEAD"]);
         (dir, base)
     }
@@ -730,28 +710,28 @@ spec: {SET: VALUE}
     }
 
     fn commit(dir: &Path, message: &str) {
-        git(dir, &["add", "."]);
-        git(dir, &["commit", "-q", "-m", message]);
-    }
-
-    fn add_change(dir: &Path, name: &str, level: &str) {
-        let text = format!(
-            "---\ndefault: {level}\n---\n\n# Change\n\nSteps with default: major in the text.\n"
-        );
-        fs::write(dir.join(".changeset").join(name), text).unwrap();
-        commit(dir, name);
+        git(dir, &["commit", "-q", "--allow-empty", "-m", message]);
     }
 
     #[test]
-    fn a_major_change_file_counts_only_when_the_pull_request_adds_it() {
-        let (dir, base) = repo("major-added");
-        add_change(&dir, "new.md", "major");
-        assert!(adds_major_change_file(&dir, &base).unwrap());
-        let (dir, base) = repo("minor-added");
-        add_change(&dir, "a.md", "minor");
-        add_change(&dir, "b.md", "patch");
-        assert!(!adds_major_change_file(&dir, &base).unwrap());
-        let (dir, base) = repo("none-added");
-        assert!(!adds_major_change_file(&dir, &base).unwrap());
+    fn a_breaking_change_counts_only_in_the_pull_request() {
+        let (dir, base) = repo("bang");
+        commit(&dir, "feat(format)!: remove a field");
+        assert!(marks_breaking_change(&dir, &base).unwrap());
+        let (dir, base) = repo("footer");
+        commit(
+            &dir,
+            "fix: move the volume\n\nBREAKING CHANGE: delete the StatefulSet first.",
+        );
+        assert!(marks_breaking_change(&dir, &base).unwrap());
+        let (dir, base) = repo("none");
+        commit(
+            &dir,
+            "fix: keep the volume\n\nNo BREAKING CHANGE: here, and no feat!: either.",
+        );
+        commit(&dir, "docs: say why");
+        assert!(!marks_breaking_change(&dir, &base).unwrap());
+        let (dir, base) = repo("empty");
+        assert!(!marks_breaking_change(&dir, &base).unwrap());
     }
 }

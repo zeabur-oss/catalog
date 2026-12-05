@@ -33,8 +33,12 @@
         };
         # The nightly, components and targets of rust-toolchain.toml, the same file rustup reads.
         rustToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
-        # The release version: the Release workflow compares the tag with it.
-        version = "0.7.0";
+        # The release version. Only the commit of a release tag has VERSION (release.yml).
+        version =
+          if builtins.pathExists ./VERSION then
+            pkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION)
+          else
+            "0.0.0";
         rustPlatform = pkgs.makeRustPlatform {
           cargo = rustToolchain;
           rustc = rustToolchain;
