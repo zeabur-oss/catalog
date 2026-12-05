@@ -1,0 +1,29 @@
+# Test data for catalog e2e; never published.
+#
+# Each text is a Go text/template with .S3, the S3 store the e2e run starts:
+# SeaweedFS in one Pod, with its S3 API over HTTPS at .S3.Endpoint and a
+# certificate from a test CA. .S3.CA is that CA as PEM, .S3.Bucket is e2e, and
+# .S3.AccessKey and .S3.SecretKey are its credentials. render, dry-run and
+# check put placeholders in their place.
+values:
+  velero:
+    configuration:
+      # Helm replaces a list as a whole, so the store location is the whole
+      # item of the release values with the bucket and URL set.
+      backupStorageLocation:
+        - name: default
+          annotations: {helm.sh/resource-policy: keep}
+          provider: aws
+          default: true
+          caCertRef: {name: velero-ca, key: ca.crt}
+          bucket: "{{.S3.Bucket}}"
+          config:
+            region: us-east-1
+            s3ForcePathStyle: "true"
+            customerKeyEncryptionSecret: velero-backup-key/key
+            s3Url: "{{.S3.Endpoint}}"
+secrets:
+  velero-credentials:
+    cloud: "[default]\naws_access_key_id={{.S3.AccessKey}}\naws_secret_access_key={{.S3.SecretKey}}\n"
+  velero-ca:
+    ca.crt: "{{.S3.CA}}"

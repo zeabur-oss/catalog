@@ -12,11 +12,11 @@ Local Path Provisioner 把每個磁碟區建成單一節點磁碟上的一個目
 
 ## 使用方式
 
-三個輸入控制這個 class：
+三個設定控制這個 class：
 
-- `dataPath`：每個節點上存放磁碟區的目錄。預設 `/var/lib/rancher/k3s/storage` 是 k3s 使用的路徑。RKE2 請設成 `/var/lib/rancher/rke2/storage`，或設成空間較大的磁碟上的路徑。
-- `defaultClass`：設成 `true` 會讓 `local-path` 成為預設 StorageClass，沒指定 class 的 claim 就會用它。叢集已有預設 class 時，保持 `false`。
-- `reclaimPolicy`：`Delete`（預設）會在 claim 刪除時移除磁碟區的目錄。設成 `Retain` 則把資料留在節點上，直到你自己移除。
+- `nodePathMap`：每個節點上存放磁碟區的目錄。預設 `/var/lib/rancher/k3s/storage` 是 k3s 使用的路徑。RKE2 請設成 `/var/lib/rancher/rke2/storage`，或設成空間較大的磁碟上的路徑。
+- `storageClass.defaultClass`：設成 `true` 會讓 `local-path` 成為預設 StorageClass，沒指定 class 的 claim 就會用它。叢集已有預設 class 時，保持 `false`。
+- `storageClass.reclaimPolicy`：`Delete`（預設）會在 claim 刪除時移除磁碟區的目錄。設成 `Retain` 則把資料留在節點上，直到你自己移除。
 
 檢查這個 class：
 

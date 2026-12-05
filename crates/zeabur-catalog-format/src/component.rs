@@ -47,9 +47,9 @@ pub struct Component {
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
     pub requires: Vec<Reference>,
-    /// Values an installer asks for or generates.
-    #[serde(default)]
-    pub inputs: Vec<Input>,
+    /// The Secrets an installer creates before the releases: given by a person, or generated.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secrets: Vec<Secret>,
     /// What it installs, in order.
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub releases: Vec<Release>,
@@ -106,27 +106,20 @@ impl Component {
         self.releases.iter().find(|r| r.name() == Some(name))
     }
 
-    /// The release whose values take a `path` input: the input's `release`, else the first chart
-    /// release.
-    #[must_use]
-    pub fn input_release(&self, input: &Input) -> Option<&Release> {
-        input.release.as_deref().map_or_else(
-            || self.releases.iter().find(|r| matches!(r, Release::Helm(_))),
-            |name| self.release(name),
-        )
-    }
-
-    /// Whether this reader can install it: every release type, its pod security level and the
-    /// `generate` type of every required input without a default are known. One it cannot
-    /// install is not offered.
+    /// Whether this reader can install it: every release type, its pod security level and every
+    /// `generate` type of its Secrets and generated values are known. One it cannot install is
+    /// not offered.
     #[must_use]
     pub fn known(&self) -> bool {
+        let generates = self.secrets.iter().filter_map(|s| s.generate).chain(
+            self.releases
+                .iter()
+                .filter_map(Release::helm)
+                .flat_map(|r| r.generated.iter().map(|g| g.generate)),
+        );
         !self.releases.iter().any(|r| matches!(r, Release::Unknown))
             && self.security.pod_security != PodSecurity::Unknown
-            && !self
-                .inputs
-                .iter()
-                .any(|i| i.required && i.default.is_none() && i.generate == Some(Generate::Unknown))
+            && !generates.into_iter().any(|g| g == Generate::Unknown)
     }
 }
 
@@ -336,6 +329,15 @@ pub struct HelmRelease {
     /// Helm values.
     #[serde(default, skip_serializing_if = "Values::is_empty")]
     pub values: Values,
+    /// A JSON Schema (draft 2020-12) over the values a person may set. Zeabur draws its form
+    /// from it and writes what a person sets into the person's own layer, a `HelmChartConfig`
+    /// with the release's name. `required` names a value a person sets before install.
+    #[serde(default, skip_serializing_if = "Values::is_empty")]
+    pub settings: Values,
+    /// Values an installer makes once, at the first install, and writes into the person's layer,
+    /// so they never change.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub generated: Vec<Generated>,
 }
 
 impl HelmRelease {
@@ -397,86 +399,43 @@ pub struct InlineRelease {
     pub manifests: String,
 }
 
-/// A value an installer asks for or generates.
+/// A value of a chart release that an installer makes once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"required": ["path"]}, {"required": ["secretRef"]}])))]
-pub struct Input {
-    /// Its name, camelCase.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::INPUT)))]
-    pub name: String,
-    /// What it is, in English.
-    pub description: String,
-    /// The release whose values take a `path` input; the first chart release when absent.
-    #[serde(default)]
-    pub release: Option<String>,
+pub struct Generated {
     /// Where it goes in the release's values: a dotted path, where a number indexes a list.
-    #[serde(default)]
-    pub path: Option<String>,
-    /// The Secret key it is stored in, created before install.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(extend("required" = ["namespace"])))]
-    pub secret_ref: Option<SecretRef>,
-    /// How an installer makes it when it is not given.
-    #[serde(default)]
-    pub generate: Option<Generate>,
-    /// An install needs a value.
-    #[serde(default)]
-    pub required: bool,
-    /// The value when none is given.
-    #[serde(default)]
-    pub default: Option<InputValue>,
-    /// The value CI installs with.
-    #[serde(default)]
-    pub test_value: Option<InputValue>,
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::VALUES_PATH)))]
+    pub path: String,
+    /// How an installer makes it.
+    pub generate: Generate,
 }
 
-/// The value of an input.
+/// A Secret key an installer creates before the releases.
+///
+/// With `required`, a person gives the value. With `generate`, the installer makes it. With
+/// neither, a person may give it, and the installer otherwise creates the key empty.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(untagged)]
-pub enum InputValue {
-    /// `true` or `false`.
-    Flag(bool),
-    /// A whole number.
-    Integer(i64),
-    /// Text.
-    Text(String),
-    /// Values by key, set at a `path` as one object, such as a chart value that is a map.
-    Map(BTreeMap<String, Self>),
-}
-
-impl InputValue {
-    /// The value in a chart's values.
-    #[must_use]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "schema", schemars(extend("not" = {"properties": {"required": {"const": true}}, "required": ["required", "generate"]})))]
+pub struct Secret {
+    /// The Secret key.
     #[expect(
-        clippy::disallowed_types,
-        reason = "a value in Helm values, which are YAML of any shape"
+        clippy::struct_field_names,
+        reason = "the key is secretRef, as everywhere else in the format"
     )]
-    pub fn to_json(&self) -> serde_json::Value {
-        match self {
-            Self::Flag(b) => (*b).into(),
-            Self::Integer(i) => (*i).into(),
-            Self::Text(s) => s.clone().into(),
-            Self::Map(m) => m
-                .iter()
-                .map(|(k, v)| (k.clone(), v.to_json()))
-                .collect::<serde_json::Map<_, _>>()
-                .into(),
-        }
-    }
-
-    /// The value as a Secret stores it: a map as JSON. `check` refuses a map in a Secret input.
-    #[must_use]
-    pub fn text(&self) -> String {
-        match self {
-            Self::Flag(b) => b.to_string(),
-            Self::Integer(i) => i.to_string(),
-            Self::Text(s) => s.clone(),
-            Self::Map(_) => self.to_json().to_string(),
-        }
-    }
+    #[cfg_attr(feature = "schema", schemars(extend("required" = ["namespace"])))]
+    pub secret_ref: SecretRef,
+    /// What it is, in English.
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
+    pub description: String,
+    /// A person gives the value before install.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub required: bool,
+    /// How an installer makes the value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generate: Option<Generate>,
 }
 
 /// Values a component adds to a release of another component.

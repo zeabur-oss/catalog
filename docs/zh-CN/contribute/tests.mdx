@@ -145,6 +145,10 @@ description: 了解各层 CI 的运行时机和检查内容，并配置模板测
 
 </Steps>
 
+### 组件测试数据
+
+组件的测试数据放在 `components/<id>/e2e.yaml`：按 release 列出用户会设置的值，以及用户会提供的 Secret 值。e2e 会把这些值合并到 release 的配置值和 `contributes` 之上，与 helm-controller 合并用户的 `HelmChartConfig` 一样，并在安装前创建 Secret。[`config/e2e.yaml`](../../../config/e2e.yaml) 的 `overrides` 最后合并，只用来让组件能装在 kind 上。用到 `.S3` 的文本会启动下面说明的 S3 存储服务。详见[组件文件格式](../reference/component-format.mdx#测试数据)。
+
 ### 需要额外凭据的组件
 
 [`config/e2e.yaml`](../../../config/e2e.yaml) 的 `unready` 列出需要 CI 未持有凭据的组件。

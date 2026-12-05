@@ -2,18 +2,19 @@
 package catalog
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v4"
@@ -36,8 +37,10 @@ type Component struct {
 	PersistsData bool `yaml:"persistsData"`
 	// Components installed first.
 	Requires []Ref `yaml:"requires"`
-	// Values the installer asks for or generates.
-	Inputs []Input `yaml:"inputs"`
+	// Secret keys that a person gives or the installer generates, created before install.
+	Secrets []Secret `yaml:"secrets"`
+	// Test data from components/<id>/e2e.yaml; never published.
+	E2E ComponentE2E `yaml:"-"`
 	// Installed in order.
 	Releases []Release `yaml:"releases"`
 	// What it offers other software in the cluster.
@@ -186,22 +189,21 @@ type Release struct {
 	Values ValuesDoc `yaml:"values"`
 }
 
-// Input is a value the installer asks for or generates.
-type Input struct {
-	// camelCase.
-	Name        string `yaml:"name"`
-	Description string `yaml:"description"`
-	// Release whose values receive the input; defaults to the first chart release.
-	Release string `yaml:"release"`
-	// Dotted values path; numbers index lists.
-	Path string `yaml:"path"`
-	// Store the input in this Secret, created before install.
-	Secret   *SecretRef `yaml:"secretRef"`
-	Generate *Generate  `yaml:"generate"`
-	Required bool       `yaml:"required"`
-	Default  any        `yaml:"default"`
-	// Value CI installs with.
-	TestValue any `yaml:"testValue"`
+// Secret is a Secret key that a person gives (required) or the installer generates.
+type Secret struct {
+	Secret      SecretRef `yaml:"secretRef"`
+	Description string    `yaml:"description"`
+	Required    bool      `yaml:"required"`
+	Generate    *Generate `yaml:"generate"`
+}
+
+// ComponentE2E is the test data of a component, from components/<id>/e2e.yaml. Each text in it
+// is a text/template with .S3.
+type ComponentE2E struct {
+	// Values merged over each chart release's values, by release name, as a person's layer is.
+	Values map[string]map[string]any `yaml:"values"`
+	// The value of each Secret key, by Secret name, then key.
+	Secrets map[string]map[string]string `yaml:"secrets"`
 }
 
 // SecretRef is a key of a Secret.
@@ -366,8 +368,8 @@ func Load(root string) (*Catalog, error) {
 			return nil, err
 		}
 		for _, f := range files {
-			if f.Name() != "component.yaml" && !IsReadme(f.Name()) {
-				return nil, fmt.Errorf("%s/%s: a component directory holds component.yaml and its READMEs only", dir, f.Name())
+			if f.Name() != "component.yaml" && f.Name() != "e2e.yaml" && !IsReadme(f.Name()) {
+				return nil, fmt.Errorf("%s/%s: a component directory holds component.yaml, e2e.yaml and its READMEs only", dir, f.Name())
 			}
 		}
 		rel := path.Join(dir, "component.yaml")
@@ -380,6 +382,9 @@ func Load(root string) (*Catalog, error) {
 			return nil, fmt.Errorf("%s: %w", rel, err)
 		}
 		c.ID = d.Name()
+		if err := c.readE2E(root); err != nil {
+			return nil, err
+		}
 		c.addDefaultAccounts()
 		cat.Components = append(cat.Components, c)
 	}
@@ -478,9 +483,26 @@ func (cat *Catalog) InstallOrder(refs []Ref) ([]*Component, error) {
 	return order, nil
 }
 
-// values returns a chart release's values, then inputs set at their paths.
-// Comments are dropped.
-func (c *Component) values(rel Release, inputs map[string]any) (map[string]any, error) {
+// readE2E reads the component's test data, if it has any.
+func (c *Component) readE2E(root string) error {
+	rel := path.Join("components", c.ID, "e2e.yaml")
+	data, err := os.ReadFile(filepath.Join(root, rel))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&c.E2E); err != nil && !errors.Is(err, io.EOF) {
+		return fmt.Errorf("%s: %w", rel, err)
+	}
+	return nil
+}
+
+// values returns a chart release's values. Comments are dropped.
+func (c *Component) values(rel Release) (map[string]any, error) {
 	vals := map[string]any{}
 	if err := yaml.Unmarshal([]byte(rel.Values), &vals); err != nil {
 		return nil, fmt.Errorf("%s/%s: %w", c.ID, rel.Name, err)
@@ -488,28 +510,7 @@ func (c *Component) values(rel Release, inputs map[string]any) (map[string]any, 
 	if vals == nil {
 		vals = map[string]any{}
 	}
-	for _, in := range c.Inputs {
-		v, ok := inputs[in.Name]
-		if !ok || in.Path == "" || c.inputRelease(in) != rel.Name {
-			continue
-		}
-		if err := setPath(vals, strings.Split(in.Path, "."), v); err != nil {
-			return nil, fmt.Errorf("%s input %s: %w", c.ID, in.Name, err)
-		}
-	}
 	return vals, nil
-}
-
-func (c *Component) inputRelease(in Input) string {
-	if in.Release != "" {
-		return in.Release
-	}
-	for _, r := range c.Releases {
-		if r.Type == "helm" {
-			return r.Name
-		}
-	}
-	return ""
 }
 
 // Generate is how the installer makes the value instead of asking. A reader does not fill in an
@@ -539,57 +540,4 @@ func (g Generate) Random() string {
 		return hex.EncodeToString(b)
 	}
 	return base64.RawURLEncoding.EncodeToString(b)
-}
-
-// Generates reports whether an installer generates the value of in as t.
-func (in Input) Generates(t string) bool { return in.Generate != nil && in.Generate.Type == t }
-
-// testInputs returns the values CI installs with: testValue, else default.
-func (c *Component) testInputs() map[string]any {
-	out := map[string]any{}
-	for _, in := range c.Inputs {
-		switch {
-		case in.TestValue != nil:
-			out[in.Name] = in.TestValue
-		case in.Default != nil:
-			out[in.Name] = in.Default
-		}
-	}
-	return out
-}
-
-// setPath sets v at a dotted path; numeric segments index lists.
-func setPath(node any, path []string, v any) error {
-	key, rest := path[0], path[1:]
-	switch n := node.(type) {
-	case map[string]any:
-		if len(rest) == 0 {
-			n[key] = v
-			return nil
-		}
-		if n[key] == nil {
-			if _, err := strconv.Atoi(rest[0]); err == nil {
-				n[key] = []any{}
-			} else {
-				n[key] = map[string]any{}
-			}
-		}
-		if l, ok := n[key].([]any); ok {
-			i, err := strconv.Atoi(rest[0])
-			if err != nil {
-				return fmt.Errorf("%s is a list", key)
-			}
-			for len(l) <= i {
-				l = append(l, map[string]any{})
-			}
-			n[key] = l
-			if len(rest) == 1 {
-				l[i] = v
-				return nil
-			}
-			return setPath(l[i], rest[1:], v)
-		}
-		return setPath(n[key], rest, v)
-	}
-	return fmt.Errorf("cannot set %s inside a %T", key, node)
 }

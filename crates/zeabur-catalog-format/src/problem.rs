@@ -10,6 +10,7 @@ use crate::check::StrictProblem;
 use crate::common::{LicenseUrlProblem, PodSecurity};
 use crate::order::OrderError;
 use crate::template::Port;
+use crate::values::ValuesError;
 
 /// One problem of one file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -838,7 +839,7 @@ impl fmt::Display for RenderProblem {
             ),
             Self::NotReproducible { on } => write!(
                 f,
-                "{on}: output differs between renders; supply generated values as inputs"
+                "{on}: output differs between renders; give generated values in `secrets` or `generated`"
             ),
             Self::WebhookWithoutHealth => f.write_str(
                 "serves an admission webhook but declares no health, so what needs it can \
@@ -1057,12 +1058,40 @@ pub enum ComponentProblem {
         /// How many URLs the release has.
         urls: usize,
     },
-    /// An input has a path and the component no chart release for it.
-    InputWithoutRelease,
-    /// A required input has no value CI can install it with.
-    InputWithoutValue,
-    /// A Secret input has a map as its value; a Secret key holds text.
-    MapInSecret,
+    /// `settings` is no JSON Schema of draft 2020-12.
+    Settings {
+        /// The validator's message.
+        message: String,
+    },
+    /// The release's values, with its test values, do not pass its `settings`.
+    OutsideSettings {
+        /// The validator's message.
+        message: String,
+    },
+    /// A setting that holds no other settings has no `description`, which Zeabur shows as the
+    /// field's help.
+    SettingWithoutDescription,
+    /// A generated value's path does not fit the release's values.
+    GeneratedPath {
+        /// Why.
+        error: ValuesError,
+    },
+    /// A Secret is generated as something other than random bytes.
+    SecretNotRandom,
+    /// A required Secret has no test value in `e2e.yaml`, so CI cannot install the component.
+    SecretWithoutTestValue,
+    /// `e2e.yaml` gives values to a release that is no chart release of the component.
+    UnknownTestRelease {
+        /// The release it names.
+        release: String,
+    },
+    /// `e2e.yaml` gives a value to a Secret key that the component does not declare.
+    UnknownTestSecret {
+        /// The Secret.
+        name: String,
+        /// The key.
+        key: String,
+    },
     /// `provides.registry.caSecretRef` is in a namespace the component does not own.
     CaNamespace {
         /// The namespace.
@@ -1073,8 +1102,6 @@ pub enum ComponentProblem {
         /// The CRD.
         crd: String,
     },
-    /// An input generated as a cluster IP has no path.
-    ClusterIpWithoutPath,
     /// `networkPolicies` is no list of objects.
     NetworkPolicies {
         /// The parser's message.
@@ -1127,14 +1154,29 @@ impl fmt::Display for ComponentProblem {
             Self::UrlDigests { urls } => {
                 write!(f, "needs one digest for each of the {urls} urls")
             }
-            Self::InputWithoutRelease => f.write_str("no chart release for its path"),
-            Self::InputWithoutValue => {
-                f.write_str("required, so set default, testValue or generate for CI to install it")
+            Self::Settings { message } => write!(f, "no JSON Schema 2020-12: {message}"),
+            Self::OutsideSettings { message } => {
+                write!(
+                    f,
+                    "the values with the e2e.yaml values do not pass: {message}"
+                )
             }
-            Self::MapInSecret => f.write_str("a map goes to a path, not to a Secret key"),
+            Self::SettingWithoutDescription => {
+                f.write_str("a setting needs a description, which Zeabur shows as its help")
+            }
+            Self::GeneratedPath { error } => error.fmt(f),
+            Self::SecretNotRandom => f.write_str("a Secret is generated as random bytes only"),
+            Self::SecretWithoutTestValue => {
+                f.write_str("required, so e2e.yaml gives a value for CI to install it")
+            }
+            Self::UnknownTestRelease { release } => {
+                write!(f, "{release} is no chart release of the component")
+            }
+            Self::UnknownTestSecret { name, key } => {
+                write!(f, "the component declares no Secret key {name}/{key}")
+            }
             Self::CaNamespace { namespace } => write!(f, "{namespace} is none of its namespaces"),
             Self::InternalCrd { crd } => write!(f, "{crd} is not in detection.crds"),
-            Self::ClusterIpWithoutPath => f.write_str("generate clusterIP needs a path"),
             Self::NetworkPolicies { message } => f.write_str(message),
             Self::NetworkPolicy { kind, name } => write!(
                 f,

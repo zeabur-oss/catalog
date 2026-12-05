@@ -28,7 +28,7 @@ A license that isn't OSI-approved, such as `SSPL-1.0`, must appear in `optInOnly
 
 Use a similar component as a reference to create `components/<id>/component.yaml`, and its READMEs next to it. The ID is the upstream's name, such as `traefik`. Name the capability in `provides`, such as `provides: {capability: ingress}`.
 
-Specify one set of values for each release in `values`. The same values install on a cluster of 1 node and of 3 nodes. Add a comment to each value that explains the choice.
+Specify one set of values for each release in `values`. The same values install on a cluster of 1 node and of 3 nodes. Add a comment to each value that explains the choice. Describe the values a person may change in the release's `settings`, the Secret keys in `secrets`, and put the test values for them in `e2e.yaml`; see [Settings, generated values and Secrets](../reference/component-format.mdx#settings-generated-values-and-secrets).
 
 </Step>
 

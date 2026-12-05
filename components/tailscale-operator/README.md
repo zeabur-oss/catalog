@@ -8,9 +8,9 @@ The operator creates, updates and deletes Services and Ingresses in every namesp
 
 ## Before you install
 
-Create a Tailscale OAuth client and give its values to the inputs:
+Create a Tailscale OAuth client and give its values in the Secret `operator-oauth` of the `tailscale` namespace:
 
-- `oauthClientId` is the client ID, and `oauthClientSecret` is its secret.
+- The key `client_id` is the client ID, and `client_secret` is its secret.
 - The client needs write scope for Services, Devices Core and Auth Keys, and the tag `tag:k8s-operator`.
 - In the tailnet policy, `tag:k8s-operator` must own `tag:k8s`, the default tag of the proxies.
 
