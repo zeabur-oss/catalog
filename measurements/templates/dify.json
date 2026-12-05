@@ -14,7 +14,7 @@
         {
           "workload": "dify-db",
           "kind": "Cluster",
-          "memory": "110Mi",
+          "memory": "74Mi",
           "cpu": "6m"
         },
         {
@@ -32,13 +32,13 @@
         {
           "workload": "dify-beat",
           "kind": "Deployment",
-          "memory": "503Mi",
-          "cpu": "6m"
+          "memory": "500Mi",
+          "cpu": "5m"
         },
         {
           "workload": "dify-plugin",
           "kind": "Deployment",
-          "memory": "13Mi",
+          "memory": "14Mi",
           "cpu": "2m"
         },
         {
@@ -56,20 +56,20 @@
         {
           "workload": "dify-web",
           "kind": "Deployment",
-          "memory": "77Mi",
+          "memory": "66Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-worker",
           "kind": "Deployment",
-          "memory": "516Mi",
-          "cpu": "3m"
+          "memory": "517Mi",
+          "cpu": "1m"
         },
         {
           "workload": "dify-dragonfly",
           "kind": "StatefulSet",
-          "memory": "13Mi",
-          "cpu": "15m"
+          "memory": "14Mi",
+          "cpu": "11m"
         }
       ],
       "versions": [
@@ -109,15 +109,15 @@
           "digest": "sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029"
         }
       ],
-      "sourceDigest": "h1:ynIWWsEUw59/XzJl9hXKuVbyyf4ILuQ7JW4+lE0IDzA=",
+      "sourceDigest": "h1:T6OBPz3qnXYwCBu5+iXL5qyXIpLREE0pJmHLYZKMuWs=",
       "dependencies": {
-        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "cloudnative-pg": "h1:Nr88HxCu0lopJhL3BDYSml/n24rmvjWRllBtx4kMoRE=",
-        "dragonfly-operator": "h1:IlQL6PAOnbsWNybtB5ZU+Nh1+7DLXrAGmoPKuWwlCek=",
-        "seaweedfs-operator": "h1:oJ6E4ByUqYGv3qt7lXYCbfBZXR5Fmh209UkP0m+kDMw=",
-        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
+        "cert-manager": "h1:lOkUBKd+jgd2xjb0WFef4BIPKYqZoiDXVBxmW5fufHo=",
+        "cloudnative-pg": "h1:Aeuengbdbn8A4WvmOqz98IfSAiDgp45CHtAD/e01nkk=",
+        "dragonfly-operator": "h1:FVGmO440JjJwmPe8Uo6NHdekoO4xe9yz1UaLIfeXHuA=",
+        "seaweedfs-operator": "h1:+W78j1vihZvYHnWZe174D+dc0V+Zzpxg4AceOQcGj14=",
+        "traefik": "h1:rtmq0tpqztd7qEklPvcvvStbQozPfPv3+e+f7ct42WI="
       },
-      "measuredAt": "2026-12-03"
+      "measuredAt": "2026-12-05"
     }
   ]
 }

@@ -15,8 +15,8 @@
         {
           "workload": "system-upgrade-controller",
           "kind": "Deployment",
-          "memory": "16Mi",
-          "cpu": "0"
+          "memory": "13Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -29,8 +29,8 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredAt": "2026-11-22"
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "k3s",
@@ -46,7 +46,7 @@
         {
           "workload": "system-upgrade-controller",
           "kind": "Deployment",
-          "memory": "16Mi",
+          "memory": "14Mi",
           "cpu": "0"
         }
       ],
@@ -60,12 +60,12 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredAt": "2026-11-22"
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "kind",
-      "nodes": 3,
+      "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
@@ -90,12 +90,12 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredAt": "2026-11-22"
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "kind",
-      "nodes": 3,
+      "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "arm64"
@@ -120,12 +120,12 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredAt": "2026-11-22"
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "kind",
-      "nodes": 1,
+      "nodes": 3,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
@@ -136,7 +136,7 @@
         {
           "workload": "system-upgrade-controller",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "12Mi",
           "cpu": "0"
         }
       ],
@@ -150,12 +150,12 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredAt": "2026-11-22"
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "kind",
-      "nodes": 1,
+      "nodes": 3,
       "platform": {
         "os": "linux",
         "architecture": "arm64"
@@ -180,8 +180,8 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredAt": "2026-11-22"
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "rke2",
@@ -197,7 +197,7 @@
         {
           "workload": "system-upgrade-controller",
           "kind": "Deployment",
-          "memory": "16Mi",
+          "memory": "14Mi",
           "cpu": "0"
         }
       ],
@@ -211,11 +211,11 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-22"
+      "measuredAt": "2026-12-05"
     },
     {
       "distribution": "rke2",
@@ -245,11 +245,11 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-22"
+      "measuredAt": "2026-12-05"
     }
   ]
 }
