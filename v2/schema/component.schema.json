@@ -1,0 +1,1365 @@
+{
+  "$defs": {
+    "Addon": {
+      "additionalProperties": false,
+      "description": "An add-on of a distribution.",
+      "properties": {
+        "distribution": {
+          "$ref": "#/$defs/Distribution",
+          "description": "The distribution."
+        },
+        "name": {
+          "description": "The name of its `HelmChart` in `kube-system`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "distribution",
+        "name"
+      ],
+      "type": "object"
+    },
+    "ApiVersion": {
+      "description": "The `apiVersion` of every component and template file.",
+      "oneOf": [
+        {
+          "const": "catalog.zeabur.com/v2",
+          "description": "`catalog.zeabur.com/v2`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Architecture": {
+      "description": "A CPU architecture, as the node label `kubernetes.io/arch` names it.",
+      "oneOf": [
+        {
+          "const": "amd64",
+          "description": "`amd64`.",
+          "type": "string"
+        },
+        {
+          "const": "arm64",
+          "description": "`arm64`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Capability": {
+      "description": "A tab of a service, database or volume. The reader owns this list.",
+      "oneOf": [
+        {
+          "const": "backups",
+          "description": "Backups and restores.",
+          "type": "string"
+        },
+        {
+          "const": "domains",
+          "description": "Domains and routes.",
+          "type": "string"
+        },
+        {
+          "const": "scaling",
+          "description": "Replica counts and autoscalers.",
+          "type": "string"
+        },
+        {
+          "const": "variables",
+          "description": "Environment variables and configuration.",
+          "type": "string"
+        },
+        {
+          "const": "runs",
+          "description": "Jobs and other runs.",
+          "type": "string"
+        }
+      ]
+    },
+    "ComponentKind": {
+      "description": "The `kind` of a component file.",
+      "oneOf": [
+        {
+          "const": "Component",
+          "description": "`Component`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Contribution": {
+      "additionalProperties": false,
+      "description": "Values a component adds to a release of another component.",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/ReleaseRef",
+          "description": "The release that receives them."
+        },
+        "values": {
+          "additionalProperties": true,
+          "description": "Helm values.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "target",
+        "values"
+      ],
+      "type": "object"
+    },
+    "DetectedWorkload": {
+      "additionalProperties": false,
+      "description": "A workload whose labels show the upstream.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/WorkloadKind",
+          "description": "Its kind."
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Labels that must all be there with these values.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "labels"
+      ],
+      "type": "object"
+    },
+    "Detection": {
+      "additionalProperties": false,
+      "description": "How to recognise an existing installation. Any one match means it is there.",
+      "minProperties": 1,
+      "properties": {
+        "addons": {
+          "default": [],
+          "description": "Add-ons of a distribution that install the same upstream.",
+          "items": {
+            "$ref": "#/$defs/Addon"
+          },
+          "type": "array"
+        },
+        "apiServices": {
+          "default": [],
+          "description": "`APIService` names.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "crds": {
+          "default": [],
+          "description": "`CustomResourceDefinition` names.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "csiDrivers": {
+          "default": [],
+          "description": "CSI drivers of the `PersistentVolumes` it provides.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "gatewayControllers": {
+          "default": [],
+          "description": "`GatewayClass` controller names.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "helmCharts": {
+          "default": [],
+          "description": "Helm chart names.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ingressControllers": {
+          "default": [],
+          "description": "`IngressClass` controller names.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "workloads": {
+          "default": [],
+          "description": "Workloads whose labels show the upstream.",
+          "items": {
+            "$ref": "#/$defs/DetectedWorkload"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Distribution": {
+      "description": "A host distribution of Kubernetes that a component runs on.",
+      "oneOf": [
+        {
+          "const": "k3s",
+          "description": "K3s.",
+          "type": "string"
+        },
+        {
+          "const": "rke2",
+          "description": "RKE2.",
+          "type": "string"
+        },
+        {
+          "const": "kubesolo",
+          "description": "KubeSolo.",
+          "type": "string"
+        }
+      ]
+    },
+    "Encoding": {
+      "description": "How random bytes are written.",
+      "oneOf": [
+        {
+          "const": "hex",
+          "description": "Lowercase hexadecimal.",
+          "type": "string"
+        },
+        {
+          "const": "base64url",
+          "description": "base64url without padding.",
+          "type": "string"
+        }
+      ]
+    },
+    "Generate": {
+      "description": "How an installer makes a value instead of asking for it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`bytes` random bytes in `encoding`.",
+          "properties": {
+            "bytes": {
+              "description": "How many, 12 to 64.",
+              "format": "uint8",
+              "maximum": 64,
+              "minimum": 12,
+              "type": "integer"
+            },
+            "encoding": {
+              "$ref": "#/$defs/Encoding",
+              "description": "How they are written."
+            },
+            "type": {
+              "const": "random",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "bytes",
+            "encoding"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A free address in the cluster's Service CIDR, for a Service's fixed `ClusterIP`.",
+          "properties": {
+            "type": {
+              "const": "clusterIP",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Generated": {
+      "additionalProperties": false,
+      "description": "A value of a chart release that an installer makes once.",
+      "properties": {
+        "generate": {
+          "$ref": "#/$defs/Generate",
+          "description": "How an installer makes it."
+        },
+        "path": {
+          "description": "Where it goes in the release's values: a dotted path, where a number indexes a list.",
+          "pattern": "^[^.]+(\\.[^.]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "generate"
+      ],
+      "type": "object"
+    },
+    "Health": {
+      "additionalProperties": false,
+      "description": "A read-only check of an installed component.\n\nThe objects of `resource` are ready when kstatus [kstatus] finds them `Current`. kstatus\ncounts an object as `Current` when it has none of the conditions kstatus knows, so a check of\nsuch a kind, such as `APIService` or `GatewayClass`, names its `condition`.\n\n[kstatus]: https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md",
+      "if": {
+        "properties": {
+          "resource": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "APIService",
+                  "GatewayClass"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "properties": {
+        "advice": {
+          "description": "What to do when the check fails, in English.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "condition": {
+          "default": null,
+          "description": "The condition that must be `True` on each object, in place of kstatus, for a kind whose\nreadiness kstatus cannot judge.",
+          "pattern": "^[A-Za-z]+$",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name.",
+          "pattern": "^[a-z0-9-]+$",
+          "type": "string"
+        },
+        "resource": {
+          "$ref": "#/$defs/HealthResource",
+          "description": "The objects to wait for."
+        },
+        "timeout": {
+          "description": "How long to wait, such as `60s`.",
+          "pattern": "^[1-9][0-9]*(s|m)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "resource",
+        "timeout",
+        "advice"
+      ],
+      "then": {
+        "required": [
+          "condition"
+        ]
+      },
+      "type": "object"
+    },
+    "HealthResource": {
+      "additionalProperties": false,
+      "description": "The objects of one kind that a health check waits for: one by `name`, or those that\n`selector` selects.",
+      "oneOf": [
+        {
+          "required": [
+            "name"
+          ]
+        },
+        {
+          "required": [
+            "selector"
+          ]
+        }
+      ],
+      "properties": {
+        "apiVersion": {
+          "description": "Their API version, such as `apps/v1`.",
+          "pattern": "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Their kind, such as `Deployment`.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "name": {
+          "description": "The name of one object.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "namespace": {
+          "description": "Their namespace, for a namespaced kind.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "selector": {
+          "$ref": "#/$defs/LabelSelector",
+          "description": "The labels of the objects. An empty selector selects every object, as in Kubernetes."
+        }
+      },
+      "required": [
+        "apiVersion",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "LabelSelector": {
+      "additionalProperties": false,
+      "description": "A Kubernetes label selector [label-selector]. The requirements of both fields must all hold.\n\n[label-selector]: https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/label-selector/",
+      "properties": {
+        "matchExpressions": {
+          "description": "Requirements on labels.",
+          "items": {
+            "$ref": "#/$defs/LabelSelectorRequirement"
+          },
+          "type": "array"
+        },
+        "matchLabels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Labels that must have these values.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "LabelSelectorRequirement": {
+      "additionalProperties": false,
+      "description": "One requirement of a label selector.",
+      "else": {
+        "properties": {
+          "values": {
+            "maxItems": 0
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "operator": {
+            "enum": [
+              "In",
+              "NotIn"
+            ]
+          }
+        }
+      },
+      "properties": {
+        "key": {
+          "description": "The label key.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "operator": {
+          "$ref": "#/$defs/SelectorOperator",
+          "description": "How the label relates to `values`."
+        },
+        "values": {
+          "description": "The values, for `In` and `NotIn`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "operator"
+      ],
+      "then": {
+        "properties": {
+          "values": {
+            "minItems": 1
+          }
+        },
+        "required": [
+          "values"
+        ]
+      },
+      "type": "object"
+    },
+    "Metadata": {
+      "additionalProperties": false,
+      "description": "A component's name and summary.",
+      "properties": {
+        "homepage": {
+          "description": "The project's home page.",
+          "format": "uri",
+          "type": "string"
+        },
+        "license": {
+          "description": "An SPDX expression.",
+          "type": "string"
+        },
+        "licenseUrls": {
+          "additionalProperties": {
+            "format": "uri",
+            "pattern": "^https://",
+            "type": "string"
+          },
+          "description": "The URL of the text of each `LicenseRef-` licence in `license`, by its id.",
+          "propertyNames": {
+            "pattern": "^LicenseRef-[A-Za-z0-9.-]+$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Summary"
+          },
+          "description": "The summary in other languages.",
+          "propertyNames": {
+            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "name": {
+          "description": "The name for people.",
+          "type": "string"
+        },
+        "summary": {
+          "description": "What it gives the cluster, in one plain sentence.",
+          "pattern": "^[^\\n]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "summary",
+        "locales",
+        "license",
+        "homepage"
+      ],
+      "type": "object"
+    },
+    "NameField": {
+      "additionalProperties": false,
+      "description": "A field that holds the parent's name, and the parent's kind.",
+      "properties": {
+        "apiVersion": {
+          "description": "The parent's `apiVersion`. A reader matches its group only.",
+          "pattern": "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The parent's kind.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "path": {
+          "description": "The field, such as `spec.mariaDbRef.name`.",
+          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "apiVersion",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "Parent": {
+      "additionalProperties": false,
+      "description": "How an object names its parent: exactly one of the fields.",
+      "maxProperties": 1,
+      "minProperties": 1,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/NameField",
+          "description": "A field that holds the parent's name."
+        },
+        "ref": {
+          "$ref": "#/$defs/RefField",
+          "description": "A field that holds an object reference to the parent."
+        },
+        "selects": {
+          "$ref": "#/$defs/Selects",
+          "description": "The objects of one kind that the object selects; each is a parent."
+        }
+      },
+      "type": "object"
+    },
+    "Placement": {
+      "additionalProperties": false,
+      "description": "Where the objects of one kind belong.",
+      "properties": {
+        "apiVersion": {
+          "description": "The kind's `apiVersion`. An object of another version does not match.",
+          "pattern": "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$",
+          "type": "string"
+        },
+        "capability": {
+          "$ref": "#/$defs/Capability",
+          "description": "The tab its objects show on."
+        },
+        "kind": {
+          "description": "The kind.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "parent": {
+          "$ref": "#/$defs/Parent",
+          "description": "How an object names its parent. A controller owner reference wins over it; without\neither, the object is not placed."
+        },
+        "run": {
+          "$ref": "#/$defs/Run",
+          "description": "Marks its objects as runs: only the newest run of a parent and kind counts toward the\ntab's state."
+        }
+      },
+      "required": [
+        "apiVersion",
+        "kind",
+        "capability"
+      ],
+      "type": "object"
+    },
+    "PodSecurity": {
+      "description": "A Pod Security Standard level.",
+      "oneOf": [
+        {
+          "const": "restricted",
+          "description": "`restricted`.",
+          "type": "string"
+        },
+        {
+          "const": "baseline",
+          "description": "`baseline`.",
+          "type": "string"
+        },
+        {
+          "const": "privileged",
+          "description": "`privileged`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Provides": {
+      "additionalProperties": false,
+      "description": "What a component offers other software in the cluster.",
+      "minProperties": 1,
+      "properties": {
+        "capability": {
+          "default": null,
+          "description": "The capability it offers, such as `logs`.",
+          "pattern": "^[a-z0-9-]+$",
+          "type": "string"
+        },
+        "registry": {
+          "$ref": "#/$defs/Registry",
+          "default": null,
+          "description": "An OCI registry in the cluster that nodes pull from."
+        }
+      },
+      "type": "object"
+    },
+    "Quantities": {
+      "additionalProperties": false,
+      "description": "Kubernetes quantities by resource name.",
+      "minProperties": 1,
+      "properties": {
+        "cpu": {
+          "default": null,
+          "description": "CPU, such as `100m`.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "memory": {
+          "default": null,
+          "description": "Memory, such as `256Mi`.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "RefDefault": {
+      "additionalProperties": false,
+      "description": "The members of an object reference that its CRD defaults.",
+      "properties": {
+        "apiVersion": {
+          "description": "The `apiVersion` when the reference has neither `apiVersion` nor `group`.",
+          "pattern": "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The kind when the reference has none.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "RefField": {
+      "additionalProperties": false,
+      "description": "A field that holds an object reference: `apiVersion` or `group`, `kind` and `name`.",
+      "properties": {
+        "default": {
+          "$ref": "#/$defs/RefDefault",
+          "description": "The members a reference may leave out."
+        },
+        "path": {
+          "description": "The field, such as `spec.scaleTargetRef`.",
+          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "Reference": {
+      "description": "A component by id, or a capability: one component that provides it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`{component: <id>}`.",
+          "properties": {
+            "component": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "component"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`{capability: <name>}`.",
+          "properties": {
+            "capability": {
+              "pattern": "^[a-z0-9-]+$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "capability"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Registry": {
+      "additionalProperties": false,
+      "description": "An OCI registry in the cluster that nodes pull from.",
+      "properties": {
+        "caSecretRef": {
+          "$ref": "#/$defs/SecretRef",
+          "description": "The Secret key of the CA that signs its serving certificate.",
+          "required": [
+            "namespace"
+          ]
+        },
+        "host": {
+          "description": "The `host:port` that images name.",
+          "pattern": "^[a-z0-9.-]+:[0-9]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "caSecretRef"
+      ],
+      "type": "object"
+    },
+    "Release": {
+      "description": "One install step of a component, by its `type`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A Helm chart.",
+          "properties": {
+            "chart": {
+              "description": "`oci://registry/path/chart`, or a chart name in `repo`.",
+              "type": "string"
+            },
+            "chartDigest": {
+              "description": "The OCI manifest digest, or the SHA-256 of the chart archive.",
+              "pattern": "^sha256:[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "generated": {
+              "description": "Values an installer makes once, at the first install, and writes into the person's layer,\nso they never change.",
+              "items": {
+                "$ref": "#/$defs/Generated"
+              },
+              "type": "array"
+            },
+            "name": {
+              "description": "Its name in the file.",
+              "pattern": "^[a-z0-9-]+$",
+              "type": "string"
+            },
+            "namespace": {
+              "description": "The namespace it installs into.",
+              "type": "string"
+            },
+            "releaseName": {
+              "default": null,
+              "description": "The Helm release name, when it is not `name`.",
+              "type": "string"
+            },
+            "repo": {
+              "default": null,
+              "description": "The HTTP chart repository.",
+              "pattern": "^https://",
+              "type": "string"
+            },
+            "settings": {
+              "additionalProperties": true,
+              "description": "A JSON Schema (draft 2020-12) over the values a person may set. Zeabur draws its form\nfrom it and writes what a person sets into the person's own layer, a `HelmChartConfig`\nwith the release's name. `required` names a value a person sets before install.",
+              "type": "object"
+            },
+            "skipIfPresent": {
+              "default": [],
+              "description": "Skip it when these CRDs exist.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "helm",
+              "type": "string"
+            },
+            "unpinnedImages": {
+              "default": [],
+              "description": "Images, without tag, that the chart cannot pin by digest.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "values": {
+              "additionalProperties": true,
+              "description": "Helm values.",
+              "type": "object"
+            },
+            "version": {
+              "description": "The chart version.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "name",
+            "namespace",
+            "chart",
+            "version",
+            "chartDigest"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Files downloaded from URLs.",
+          "properties": {
+            "name": {
+              "description": "Its name in the file.",
+              "pattern": "^[a-z0-9-]+$",
+              "type": "string"
+            },
+            "namespace": {
+              "description": "The namespace it installs into.",
+              "type": "string"
+            },
+            "skipIfPresent": {
+              "default": [],
+              "description": "Skip it when these CRDs exist.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "manifest",
+              "type": "string"
+            },
+            "urlDigests": {
+              "description": "The `sha256:<hex>` digest of each file, in the order of `urls`.",
+              "items": {
+                "pattern": "^sha256:[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "urls": {
+              "description": "The URLs, with `{version}` for `version`.",
+              "items": {
+                "pattern": "\\{version\\}",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "version": {
+              "description": "The version.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "name",
+            "namespace",
+            "urls",
+            "version",
+            "urlDigests"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects written in the file.",
+          "properties": {
+            "manifests": {
+              "description": "The objects, as YAML.",
+              "type": "string"
+            },
+            "name": {
+              "description": "Its name in the file.",
+              "pattern": "^[a-z0-9-]+$",
+              "type": "string"
+            },
+            "namespace": {
+              "description": "The namespace it installs into.",
+              "type": "string"
+            },
+            "skipIfPresent": {
+              "default": [],
+              "description": "Skip it when these CRDs exist.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "inline",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "name",
+            "namespace",
+            "manifests"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ReleaseRef": {
+      "additionalProperties": false,
+      "description": "A release of a component.",
+      "properties": {
+        "component": {
+          "description": "The component's id.",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "release": {
+          "description": "The release's name in its file.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "component",
+        "release"
+      ],
+      "type": "object"
+    },
+    "Resources": {
+      "additionalProperties": false,
+      "description": "What a component needs beyond its measured idle use.",
+      "properties": {
+        "work": {
+          "description": "Each kind of work it does, such as a build.",
+          "items": {
+            "$ref": "#/$defs/Work"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "work"
+      ],
+      "type": "object"
+    },
+    "Run": {
+      "additionalProperties": false,
+      "description": "Which objects of the kind are runs.",
+      "properties": {
+        "unlessSet": {
+          "description": "A field that makes the object a schedule rather than a run when it is set, such as a\nmariadb-operator `Backup`'s `spec.schedule`. Without it every object is a run.",
+          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Secret": {
+      "additionalProperties": false,
+      "description": "A Secret key an installer creates before the releases.\n\nWith `required`, a person gives the value. With `generate`, the installer makes it. With\nneither, a person may give it, and the installer otherwise creates the key empty.",
+      "not": {
+        "properties": {
+          "required": {
+            "const": true
+          }
+        },
+        "required": [
+          "required",
+          "generate"
+        ]
+      },
+      "properties": {
+        "description": {
+          "description": "What it is, in English.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "generate": {
+          "$ref": "#/$defs/Generate",
+          "description": "How an installer makes the value."
+        },
+        "required": {
+          "description": "A person gives the value before install.",
+          "type": "boolean"
+        },
+        "secretRef": {
+          "$ref": "#/$defs/SecretRef",
+          "description": "The Secret key.",
+          "required": [
+            "namespace"
+          ]
+        }
+      },
+      "required": [
+        "secretRef",
+        "description"
+      ],
+      "type": "object"
+    },
+    "SecretRef": {
+      "additionalProperties": false,
+      "description": "A key of a Secret.\n\nA component's reference names the namespace. A template's reference does not: the Secret is\nin the template's namespace. The schema of each format holds this.",
+      "properties": {
+        "key": {
+          "description": "The key.",
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "type": "string"
+        },
+        "name": {
+          "description": "The Secret's name.",
+          "pattern": "^[a-z0-9][a-z0-9.-]*$",
+          "type": "string"
+        },
+        "namespace": {
+          "description": "The Secret's namespace. A component gives it; a template leaves it out.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "key"
+      ],
+      "type": "object"
+    },
+    "Security": {
+      "additionalProperties": false,
+      "description": "What a component's RBAC lets it do and what its namespaces must allow.",
+      "properties": {
+        "podSecurity": {
+          "$ref": "#/$defs/PodSecurity",
+          "description": "The level its namespaces need."
+        },
+        "summary": {
+          "description": "What its RBAC lets it do.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary",
+        "podSecurity"
+      ],
+      "type": "object"
+    },
+    "SelectorOperator": {
+      "description": "The operator of a label selector requirement.",
+      "oneOf": [
+        {
+          "const": "In",
+          "description": "The label has one of the values.",
+          "type": "string"
+        },
+        {
+          "const": "NotIn",
+          "description": "The label is absent or has none of the values.",
+          "type": "string"
+        },
+        {
+          "const": "Exists",
+          "description": "The label is present.",
+          "type": "string"
+        },
+        {
+          "const": "DoesNotExist",
+          "description": "The label is absent.",
+          "type": "string"
+        }
+      ]
+    },
+    "Selects": {
+      "additionalProperties": false,
+      "description": "The objects of one kind in the object's namespace that it selects.",
+      "properties": {
+        "apiVersion": {
+          "description": "The selected kind's `apiVersion`. A reader matches its group only.",
+          "pattern": "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The selected kind.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "matchAnnotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Annotations a selected object carries with exactly these values.",
+          "type": "object"
+        },
+        "selectorsPath": {
+          "description": "A field that holds one `LabelSelector` or a list of them. An object matches when any\nselector matches; an absent field or an empty list selects every object.",
+          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "apiVersion",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "Summary": {
+      "additionalProperties": false,
+      "description": "A name and a summary in English, with the summary in other languages.",
+      "properties": {
+        "summary": {
+          "description": "One line.",
+          "pattern": "^[^\\n]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary"
+      ],
+      "type": "object"
+    },
+    "Work": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "requests"
+          ]
+        },
+        {
+          "required": [
+            "limits"
+          ]
+        },
+        {
+          "required": [
+            "use"
+          ]
+        }
+      ],
+      "description": "One kind of work a component does.",
+      "properties": {
+        "limits": {
+          "$ref": "#/$defs/Quantities",
+          "default": null,
+          "description": "The limits of each pod doing one unit of work."
+        },
+        "name": {
+          "description": "Its name.",
+          "pattern": "^[a-z0-9-]+$",
+          "type": "string"
+        },
+        "requests": {
+          "$ref": "#/$defs/Quantities",
+          "default": null,
+          "description": "The requests of each pod doing one unit of work."
+        },
+        "use": {
+          "$ref": "#/$defs/Quantities",
+          "default": null,
+          "description": "What one unit of work uses on top of the idle use."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "WorkloadKind": {
+      "description": "A workload kind that the catalog recognises by its labels or its rollout.",
+      "oneOf": [
+        {
+          "const": "DaemonSet",
+          "description": "`DaemonSet`.",
+          "type": "string"
+        },
+        {
+          "const": "Deployment",
+          "description": "`Deployment`.",
+          "type": "string"
+        },
+        {
+          "const": "StatefulSet",
+          "description": "`StatefulSet`.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "https://oss-catalog.zeabur.com/v2/schema/component.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One upstream project that a cluster administrator installs.",
+  "properties": {
+    "apiVersion": {
+      "$ref": "#/$defs/ApiVersion",
+      "description": "`catalog.zeabur.com/v2`."
+    },
+    "architectures": {
+      "description": "The CPU architectures of the nodes it runs on, as the node label `kubernetes.io/arch`\nnames them. Absent means every architecture the catalog tests.",
+      "items": {
+        "$ref": "#/$defs/Architecture"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "contributes": {
+      "default": [],
+      "description": "Values it adds to releases of other components.",
+      "items": {
+        "$ref": "#/$defs/Contribution"
+      },
+      "type": "array"
+    },
+    "detection": {
+      "$ref": "#/$defs/Detection",
+      "description": "How to recognise an existing installation."
+    },
+    "distributions": {
+      "description": "The distributions it runs on and e2e tests it on.",
+      "items": {
+        "$ref": "#/$defs/Distribution"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "health": {
+      "default": [],
+      "description": "Read-only checks of an installed component.",
+      "items": {
+        "$ref": "#/$defs/Health"
+      },
+      "type": "array"
+    },
+    "internalCRDs": {
+      "default": [],
+      "description": "The CRDs of `detection.crds` whose objects it writes itself, so they do not mean anyone\nuses it.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "kind": {
+      "$ref": "#/$defs/ComponentKind",
+      "description": "`Component`."
+    },
+    "kubeVersion": {
+      "description": "The Kubernetes versions it supports, as a `SemVer` range like Helm's `kubeVersion`.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "leftovers": {
+      "default": [],
+      "description": "What the upstream keeps on uninstall.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata",
+      "description": "Its name and summary."
+    },
+    "placement": {
+      "description": "Where the objects of its kinds belong in a project.",
+      "items": {
+        "$ref": "#/$defs/Placement"
+      },
+      "type": "array"
+    },
+    "provides": {
+      "$ref": "#/$defs/Provides",
+      "default": null,
+      "description": "What it offers other software in the cluster."
+    },
+    "releases": {
+      "description": "What it installs, in order.",
+      "items": {
+        "$ref": "#/$defs/Release"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "requires": {
+      "default": [],
+      "description": "The components installed before it.",
+      "items": {
+        "$ref": "#/$defs/Reference"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "resources": {
+      "$ref": "#/$defs/Resources",
+      "default": null,
+      "description": "What it needs beyond its measured idle use."
+    },
+    "secrets": {
+      "description": "The Secrets an installer creates before the releases: given by a person, or generated.",
+      "items": {
+        "$ref": "#/$defs/Secret"
+      },
+      "type": "array"
+    },
+    "security": {
+      "$ref": "#/$defs/Security",
+      "description": "What its RBAC lets it do and what its namespaces must allow."
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "distributions",
+    "kubeVersion",
+    "releases",
+    "detection",
+    "security"
+  ],
+  "title": "Component",
+  "type": "object"
+}
