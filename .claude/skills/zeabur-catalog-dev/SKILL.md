@@ -28,7 +28,7 @@ needs no Docker. `smoke` and `full` create their own kind clusters; run them on 
 ```sh
 nix develop -c scripts/ci/check.sh                                  # every pull request
 nix develop -c go run ./tools/cmd/catalog e2e -tier smoke <ids>      # merge queue: install, smoke
-nix develop -c go run ./tools/cmd/catalog e2e -tier full <id>        # after a push to main; without IDs, what is stale
+nix develop -c go run ./tools/cmd/catalog e2e -tier full <id>        # once a day before the release; without IDs, what is stale
 ```
 Without IDs, smoke tests everything. With `-since <commit>` it picks from the files changed between
 that commit and `HEAD`, as the merge queue does (`tools/cmd/catalog/selection.go`; uncommitted
