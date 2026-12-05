@@ -24,7 +24,9 @@ smoke:
       - {resource: statefulset/zot, namespace: zot}
   # In zot's namespace: the CA it checks against is the zot-tls Secret there.
   # The zot-builder NetworkPolicy admits only builds, the builder and nodes,
-  # so a second policy, for this test only, admits the probe.
+  # so a second policy, for this test only, admits the probe. K3s's
+  # kube-router admits a new pod only after it has seen the pod's address and
+  # refuses the first connections, so curl retries a refused connection.
   - name: tls-v2
     manifest: |
       apiVersion: networking.k8s.io/v1
@@ -61,7 +63,7 @@ smoke:
                 securityContext:
                   allowPrivilegeEscalation: false
                   capabilities: {drop: [ALL]}
-                args: [-sSf, --cacert, /tls/ca.crt, "https://zot.zot.svc:5000/v2/"]
+                args: [-sSf, --retry, "10", --retry-connrefused, --cacert, /tls/ca.crt, "https://zot.zot.svc:5000/v2/"]
                 volumeMounts: [{name: tls, mountPath: /tls}]
             volumes: [{name: tls, secret: {secretName: zot-tls}}]
     wait:
