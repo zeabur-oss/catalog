@@ -36,8 +36,8 @@ install -m 644 result/bundle.tar.gz "$dir/bundle.tar.gz"
 # The charts first, so that a stale nix/charts.hash says how to fix it.
 if ! log=$(nix build .#charts --no-link 2>&1); then
   echo "$log" >&2
-  got=$(sed -n 's/^ *got: *//p' <<<"$log")
-  if [[ -n $got ]]; then
+  if [[ $log =~ got:[[:space:]]*(sha256-[A-Za-z0-9+/=]+) ]]; then
+    got=${BASH_REMATCH[1]}
     echo "nix/charts.hash is not the hash of the charts and manifests the components pin ($got)." >&2
     echo "Run nix develop -c scripts/update-charts-hash.sh and commit nix/charts.hash." >&2
   fi

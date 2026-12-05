@@ -11,12 +11,12 @@ old=$(cat nix/charts.hash)
 trap 'echo "$old" >nix/charts.hash' ERR
 : >nix/charts.hash
 log=$(nix build .#charts --no-link 2>&1) || true
-got=$(sed -n 's/^ *got: *//p' <<<"$log")
-if [[ -z $got ]]; then
+if ! [[ $log =~ got:[[:space:]]*(sha256-[A-Za-z0-9+/=]+) ]]; then
   echo "$log" >&2
   echo "$old" >nix/charts.hash
   exit 1
 fi
+got=${BASH_REMATCH[1]}
 echo "$got" >nix/charts.hash
 nix build .#charts --no-link
 echo "nix/charts.hash: $got"
