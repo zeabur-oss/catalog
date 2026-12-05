@@ -7,3 +7,41 @@ inputs:
   storageSecret: e2e-s3
   storageCASecret: e2e-s3
   storageCAFile: /storage-ca/ca.crt
+
+smoke:
+  - name: dify available
+    resource: deployment/dify
+    timeout: 15m
+  - name: dify-api available
+    resource: deployment/dify-api
+    timeout: 15m
+  - name: dify-worker available
+    resource: deployment/dify-worker
+    timeout: 15m
+  - name: dify-beat available
+    resource: deployment/dify-beat
+    timeout: 15m
+  - name: dify-web available
+    resource: deployment/dify-web
+    timeout: 15m
+  - name: dify-plugin available
+    resource: deployment/dify-plugin
+    timeout: 15m
+  - name: dify-sandbox available
+    resource: deployment/dify-sandbox
+    timeout: 15m
+  - name: dify-web reads system features from dify-api
+    resource: deployment/dify-web
+    timeout: 15m
+    http: {service: dify-web, port: 3000, path: /install, status: 200, contains: sso_enforced_for_signin}
+  - name: dify-proxy available
+    resource: deployment/dify-proxy
+    timeout: 15m
+  - name: Database ready
+    resource: clusters.postgresql.cnpg.io/dify-db
+    condition: condition=Ready
+    timeout: 15m
+  - name: Queue ready
+    resource: dragonflies.dragonflydb.io/dify-dragonfly
+    condition: jsonpath={.status.phase}=Ready
+    timeout: 10m

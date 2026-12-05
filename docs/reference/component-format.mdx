@@ -88,12 +88,10 @@ releases:                         # installed in order
 secrets: []       # Secret keys a person gives or Zeabur generates, created before install
 resources: {...}  # memory it needs while working, on top of idle
 internalCRDs: []  # CRDs of detection.crds whose objects it writes itself
-networkPolicies: |  # traffic it needs where an installer isolates namespaces
 contributes: []   # values added to another component's release (CrowdSec -> Traefik)
 detection: {...}  # CRDs, API services, Helm charts, workloads, distribution add-ons
 security: {...}   # RBAC summary, podSecurity
 health: []        # read-only checks an installer runs on a cluster
-smoke: []         # extra e2e checks
 leftovers: []     # what the upstream keeps on uninstall (e.g. CRDs)
 placement: []     # where objects of its CRDs belong in a project
 ```
@@ -161,7 +159,7 @@ releases:
 
 ## Test data
 
-`components/<id>/e2e.yaml` holds the test data of a component: the values a person would set, by release, and the Secret keys a person would give, by Secret name and key. It starts with `# Test data for catalog e2e; never published.` The API does not publish it. Each text in it is a Go `text/template` with `.S3`, the S3 store that e2e starts. `zeabur-catalog render`, `dry-run` and `check` put placeholders in its place. Every `required` secret has a value here, and the values pass `settings`. Because Helm replaces a list, test values for a setting in a list repeat the whole list item.
+`components/<id>/e2e.yaml` holds the test data of a component: the values a person would set, by release, and the Secret keys a person would give, by Secret name and key. It starts with `# Test data for catalog e2e; never published.` The API does not publish it. Each text in its `values` and `secrets` is a Go `text/template` with `.S3`, the S3 store that e2e starts. `zeabur-catalog render`, `dry-run` and `check` put placeholders in its place. Every `required` secret has a value here, and the values pass `settings`. Because Helm replaces a list, test values for a setting in a list repeat the whole list item.
 
 ```yaml
 # Test data for catalog e2e; never published.
@@ -175,6 +173,15 @@ values:
 secrets:
   velero-credentials:          # Secret name
     cloud: "[default]\naws_access_key_id={{.S3.AccessKey}}\n…"
+```
+
+`smoke` lists extra checks that e2e runs after `health`. They may apply objects, so only e2e runs them, and the API does not publish them. Each check has a `name`, an optional `manifest` of objects that e2e applies in the namespace `catalog-smoke`, a `wait` list, and a `timeout` for each wait, 180 seconds when absent. A `wait` entry names its objects as `resource: <kind>/<name>`, or as a kind with `selector` or `all: true`, with a `namespace` when the kind has one. It has a `condition`, either `condition=<name>` or `jsonpath=<path>=<value>`, unless the objects are a `Deployment`, `DaemonSet` or `StatefulSet`, which are ready when their rollout is complete. `zeabur-catalog check` fails on a field that it does not know.
+
+```yaml
+smoke:
+  - name: crds-established
+    wait:
+      - {resource: crd/proxyclasses.tailscale.com, condition: condition=Established}
 ```
 
 `detection.csiDrivers` lists the CSI drivers of the volumes the component provides. Removing the component waits until no PersistentVolume uses one of them. Find the StorageClass by its `provisioner`.
@@ -197,7 +204,7 @@ resources:
 
 The API publishes `resources.work` as written. An installer adds the memory of `requests` to the requests of the pods in the component's rendered objects, because the scheduler counts requests. `validate` fails on a resource other than `cpu` and `memory`, or on an amount that is not above zero. Settings don't change the result.
 
-`health` lists read-only checks that an installer runs on an installed cluster. `resource` names the objects as Kubernetes does: `apiVersion`, `kind`, a `namespace` when the kind is namespaced, and exactly one of `name` for one object or `selector` for the objects that a Kubernetes label selector selects, with `matchLabels` and `matchExpressions`. An empty `selector: {}` selects every object of the kind, as in Kubernetes. The objects are ready when [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) finds them `Current`: a workload has rolled out, a Pod is ready, a Job is complete, and any other object reports no `Reconciling` or `Stalled` condition and is `Ready` when it has that condition. kstatus finds an object with none of the conditions it knows `Current`, so a check of such a kind gives a `condition`, which must be `True` in place of the kstatus result. A check of an `APIService` or a `GatewayClass` needs one. A check of a `Deployment`, `DaemonSet`, `StatefulSet`, `Pod` or `Job` has none, because kstatus judges these kinds. Each check waits up to `timeout`. `zeabur-catalog check` fails on a `condition` of a kind that kstatus judges, on a missing `namespace` of a namespaced built-in kind, and on a `namespace` of a cluster-scoped kind. `zeabur-catalog render` compares the `namespace` of a custom resource with the scope of its CRD in the render. When a check fails, the installer shows the reason and message of the object, then its `advice`, which tells the reader in English what to do. A health check has no manifest and applies nothing. Put checks that create objects in `smoke`, which only e2e runs. e2e runs `health` after install and before `smoke`. Each `smoke` check lists `wait` entries. An entry names its objects as `resource: <kind>/<name>`, or as a kind with `selector` or `all: true`, with a `namespace` when the kind has one. It has a `condition`, either `condition=<name>` or `jsonpath=<path>=<value>`, unless the objects are a `Deployment`, `DaemonSet` or `StatefulSet`, which are ready when their rollout is complete.
+`health` lists read-only checks that an installer runs on an installed cluster. `resource` names the objects as Kubernetes does: `apiVersion`, `kind`, a `namespace` when the kind is namespaced, and exactly one of `name` for one object or `selector` for the objects that a Kubernetes label selector selects, with `matchLabels` and `matchExpressions`. An empty `selector: {}` selects every object of the kind, as in Kubernetes. The objects are ready when [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) finds them `Current`: a workload has rolled out, a Pod is ready, a Job is complete, and any other object reports no `Reconciling` or `Stalled` condition and is `Ready` when it has that condition. kstatus finds an object with none of the conditions it knows `Current`, so a check of such a kind gives a `condition`, which must be `True` in place of the kstatus result. A check of an `APIService` or a `GatewayClass` needs one. A check of a `Deployment`, `DaemonSet`, `StatefulSet`, `Pod` or `Job` has none, because kstatus judges these kinds. Each check waits up to `timeout`. `zeabur-catalog check` fails on a `condition` of a kind that kstatus judges, on a missing `namespace` of a namespaced built-in kind, and on a `namespace` of a cluster-scoped kind. `zeabur-catalog render` compares the `namespace` of a custom resource with the scope of its CRD in the render. When a check fails, the installer shows the reason and message of the object, then its `advice`, which tells the reader in English what to do. A health check has no manifest and applies nothing. Put checks that create objects in the `smoke` list of `e2e.yaml`, which only e2e runs; see [Test data](#test-data). e2e runs `health` after install and before `smoke`.
 
 A component that serves an admission webhook (a `ValidatingWebhookConfiguration` or `MutatingWebhookConfiguration`) needs at least one `health` check, so that the components that need it install only after the webhook answers. `zeabur-catalog render` fails otherwise.
 
@@ -213,8 +220,6 @@ health:
 `distributions` names the distributions the component supports, and e2e tests it on each of them. Where that test passed is a different list: an installer works it out from the measurements in the API, as [How installers choose and install components](installers.mdx#tested-on) describes, and warns that a component is untested on a distribution and platform where it didn't pass.
 
 `kubeVersion` is the range of Kubernetes versions the component supports, in the syntax of a Helm chart's `kubeVersion`. Give the strictest range of its charts, or `">=1.34.0-0"` when they give none. `zeabur-catalog check` fails when the range leaves out a Kubernetes version that the catalog tests. An installer doesn't offer the component on a cluster outside the range.
-
-`persistsData: true` marks a component that keeps state in volumes, so removing it loses that data.
 
 `values` is a YAML mapping: the Helm values as the chart reads them. Every value has a comment that says why. The comment is on the value's line, above its key, or above the first entry of a block that holds it.
 
@@ -235,7 +240,7 @@ The other lists of `detection` find an existing installation of the upstream, so
 
 `security.podSecurity` is the Pod Security level that the component's own namespaces need: `restricted`, `baseline` or `privileged`. `zeabur-catalog render` checks every Pod of the render against it.
 
-`networkPolicies` is for installers that block incoming traffic to each namespace by default. It holds standard NetworkPolicy objects in the component's own namespaces, which such an installer applies before the releases, for the traffic the component needs from elsewhere. Other installers can ignore it. `zeabur-catalog check` checks that each object is a NetworkPolicy in one of the component's namespaces.
+An installer can block incoming traffic to each namespace by default. A component that needs traffic from elsewhere, such as from the API server, puts NetworkPolicy objects that admit it in an `inline` release, listed first in `releases`, so they exist before the other releases start. Metrics Server's `network-policies` release is an example. Every installer applies them as it applies any release.
 
 `placement` tells a reader such as Zeabur where the objects people create from the component's CRDs belong: under which service, database or volume, and on which tab. Each entry is for one `apiVersion` and `kind`, and `capability` is the tab: `backups`, `domains`, `scaling`, `variables` or `runs`. The reader owns this list, so a component can't add a tab.
 

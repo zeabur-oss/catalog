@@ -1,0 +1,20 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: driver
+    wait:
+      - {resource: deployment/longhorn-driver-deployer, namespace: longhorn-system}
+  - name: provision
+    manifest: |
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata: {name: smoke, namespace: catalog-smoke}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn
+        resources:
+          requests: {storage: 1Gi}
+    wait:
+      # The manager creates the class and the CSI driver after install.
+      - {resource: pvc/smoke, namespace: catalog-smoke, condition: "jsonpath={.status.phase}=Bound"}
+      - {resource: storageclass/longhorn, condition: "jsonpath={.allowVolumeExpansion}=true"}
+    timeout: 600s

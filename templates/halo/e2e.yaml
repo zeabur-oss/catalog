@@ -1,0 +1,9 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: application-ready
+    resource: statefulset/halo
+    timeout: 600s
+  - name: postgresql-ready
+    resource: clusters.postgresql.cnpg.io/halo-db
+    condition: condition=Ready
+    timeout: 900s

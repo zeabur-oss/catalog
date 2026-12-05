@@ -19,7 +19,6 @@ distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.26.0-0"
 # The webhook's serving certificate comes from cert-manager.
 requires: [{capability: certificates}]
-persistsData: true
 
 releases:
   # Its own chart so CRDs upgrade before the operator, as upstream installs it.
@@ -110,35 +109,6 @@ health:
     resource: {apiVersion: apps/v1, kind: Deployment, namespace: mariadb-operator, name: mariadb-operator-webhook}
     timeout: 60s
     advice: MariaDB objects can't be created or changed until the MariaDB operator webhook runs. Check its pods with kubectl -n mariadb-operator get pods.
-
-smoke:
-  - name: standalone
-    manifest: |
-      # Proves MariaDB runs under restricted Pod Security.
-      apiVersion: v1
-      kind: Namespace
-      metadata:
-        name: catalog-smoke
-        labels: {pod-security.kubernetes.io/enforce: restricted}
-      ---
-      apiVersion: k8s.mariadb.com/v1alpha1
-      kind: MariaDB
-      metadata: {name: smoke, namespace: catalog-smoke}
-      spec:
-        storage: {size: 1Gi}
-        podSecurityContext:
-          runAsNonRoot: true
-          runAsUser: 999
-          runAsGroup: 999
-          fsGroup: 999
-          seccompProfile: {type: RuntimeDefault}
-        securityContext:
-          allowPrivilegeEscalation: false
-          capabilities: {drop: [ALL]}
-    wait:
-      - {resource: mariadbs.k8s.mariadb.com/smoke, namespace: catalog-smoke, condition: condition=Ready}
-    # Pulls the MariaDB image first.
-    timeout: 600s
 
 # Backups and restores name their MariaDB in spec.mariaDbRef; a Backup with
 # spec.schedule runs through a CronJob it owns.

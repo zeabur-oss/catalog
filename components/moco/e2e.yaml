@@ -1,0 +1,51 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: one-instance
+    manifest: |
+      # Proves MySQL runs under restricted Pod Security.
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: catalog-smoke
+        labels: {pod-security.kubernetes.io/enforce: restricted}
+      ---
+      apiVersion: moco.cybozu.com/v1beta2
+      kind: MySQLCluster
+      metadata: {name: smoke, namespace: catalog-smoke}
+      spec:
+        replicas: 1
+        podTemplate:
+          spec:
+            securityContext:
+              runAsNonRoot: true
+              seccompProfile: {type: RuntimeDefault}
+            containers:
+              - name: mysqld
+                image: ghcr.io/cybozu-go/moco/mysql:8.4.10.1
+                securityContext:
+                  runAsUser: 10000
+                  runAsGroup: 10000
+                  allowPrivilegeEscalation: false
+                  capabilities: {drop: [ALL]}
+          overwriteContainers:
+            - name: agent
+              securityContext: &system
+                runAsUser: 10000
+                runAsGroup: 10000
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+            - name: moco-init
+              securityContext: *system
+            - name: copy-moco-init
+              securityContext: *system
+            - name: slow-log
+              securityContext: *system
+        volumeClaimTemplates:
+          - metadata: {name: mysql-data}
+            spec:
+              accessModes: [ReadWriteOnce]
+              resources: {requests: {storage: 1Gi}}
+    wait:
+      - {resource: mysqlclusters.moco.cybozu.com/smoke, namespace: catalog-smoke, condition: condition=Healthy}
+    # Pulls the MySQL image and initialises the data directory first.
+    timeout: 600s

@@ -88,12 +88,10 @@ releases:                         # installed in order
 secrets: []       # Secret keys a person gives or Zeabur generates, created before install
 resources: {...}  # memory it needs while working, on top of idle
 internalCRDs: []  # CRDs of detection.crds whose objects it writes itself
-networkPolicies: |  # traffic it needs where an installer isolates namespaces
 contributes: []   # values added to another component's release (CrowdSec -> Traefik)
 detection: {...}  # CRDs, API services, Helm charts, workloads, distribution add-ons
 security: {...}   # RBAC summary, podSecurity
 health: []        # read-only checks an installer runs on a cluster
-smoke: []         # extra e2e checks
 leftovers: []     # what the upstream keeps on uninstall (e.g. CRDs)
 placement: []     # where objects of its CRDs belong in a project
 ```
@@ -161,7 +159,7 @@ releases:
 
 ## 测试数据
 
-`components/<id>/e2e.yaml` 存放组件的测试数据：按 release 列出用户会设置的值，以及按 Secret 名称和 key 列出用户会提供的 Secret 值。文件开头是 `# Test data for catalog e2e; never published.`，API 不会发布它。其中的每段文本都是 Go `text/template`，可以用 `.S3`，也就是 e2e 启动的 S3 存储服务。`zeabur-catalog render`、`dry-run` 和 `check` 会改用占位值。每个 `required` secret 在这里都要有值，而且这些值要能通过 `settings`。Helm 会整个替换 list，所以 list 里的设置，测试值要写出整个 list 条目。
+`components/<id>/e2e.yaml` 存放组件的测试数据：按 release 列出用户会设置的值，以及按 Secret 名称和 key 列出用户会提供的 Secret 值。文件开头是 `# Test data for catalog e2e; never published.`，API 不会发布它。`values` 和 `secrets` 中的每段文本都是 Go `text/template`，可以用 `.S3`，也就是 e2e 启动的 S3 存储服务。`zeabur-catalog render`、`dry-run` 和 `check` 会改用占位值。每个 `required` secret 在这里都要有值，而且这些值要能通过 `settings`。Helm 会整个替换 list，所以 list 里的设置，测试值要写出整个 list 条目。
 
 ```yaml
 # Test data for catalog e2e; never published.
@@ -175,6 +173,15 @@ values:
 secrets:
   velero-credentials:          # Secret name
     cloud: "[default]\naws_access_key_id={{.S3.AccessKey}}\n…"
+```
+
+`smoke` 列出 e2e 在 `health` 之后运行的额外检查。这些检查可能会应用对象，所以只有 e2e 会运行，API 也不会发布。每项检查有 `name`、可选的 `manifest`（e2e 会把其中的对象应用到命名空间 `catalog-smoke`）、`wait` 列表，以及每次等待的 `timeout`，不填时为 180 秒。每个 `wait` 条目用 `resource: <kind>/<name>` 指定对象，或用类型加上 `selector` 或 `all: true` 指定，该类型有命名空间时还要填写 `namespace`。每一项要填写 `condition`，格式是 `condition=<name>` 或 `jsonpath=<path>=<value>`；`Deployment`、`DaemonSet` 和 `StatefulSet` 不用填，rollout 完成就算就绪。遇到不认识的字段时，`zeabur-catalog check` 会失败。
+
+```yaml
+smoke:
+  - name: crds-established
+    wait:
+      - {resource: crd/proxyclasses.tailscale.com, condition: condition=Established}
 ```
 
 `detection.csiDrivers` 列出组件提供的卷所用的 CSI driver。移除组件前，会等到没有 PersistentVolume 使用其中任何一个。要找对应的 StorageClass，看它的 `provisioner`。
@@ -197,7 +204,7 @@ resources:
 
 API 原样发布 `resources.work`。调度器看的是请求量，所以安装工具要把 `requests` 的内存用量加进组件渲染出的对象里 Pod 的请求量。写了 `cpu` 和 `memory` 以外的资源，或数量不大于零时，`validate` 会失败。设置不会改变结果。
 
-`health` 列出只读检查，供安装工具检查已安装的集群。`resource` 用 Kubernetes 的方式指定对象：`apiVersion`、`kind`，该类型有命名空间时再加上 `namespace`，并且在以下两种方式中只能选一种：用 `name` 指定单个对象，或用 `selector` 指定 Kubernetes 标签选择器选中的对象，选择器可以有 `matchLabels` 和 `matchExpressions`。空的 `selector: {}` 会选中该类型的所有对象，与 Kubernetes 相同。[kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) 判定对象为 `Current` 时，对象就算就绪：工作负载已完成 rollout、Pod 已就绪、Job 已完成，其他对象则没有报告 `Reconciling` 或 `Stalled` 状况，而且有 `Ready` 状况时它是 `True`。对象没有任何 kstatus 认识的状况时，kstatus 也会判定它为 `Current`，所以这类类型的检查要填写 `condition`，改为要求这个状况是 `True`，不看 kstatus 的结果。`APIService` 和 `GatewayClass` 的检查必须填写。`Deployment`、`DaemonSet`、`StatefulSet`、`Pod` 和 `Job` 的检查不能填写，因为 kstatus 会判定这些类型。每项检查最多等待 `timeout`。检查为 kstatus 会判定的类型填写了 `condition`、有命名空间的内置类型缺少 `namespace`，或不分命名空间的类型填写了 `namespace` 时，`zeabur-catalog check` 会失败。自定义资源的 `namespace` 则由 `zeabur-catalog render` 与渲染结果中其 CRD 的范围比对。检查失败时，安装工具会先显示对象的原因和消息，再显示 `advice`，用英文告诉用户该怎么处理。健康检查没有 manifest，也不会应用任何对象。需要创建对象的检查放在 `smoke`，只有 e2e 会运行。e2e 在安装完成后、运行 `smoke` 之前，先运行 `health`。 每个 `smoke` 检查有 `wait` 列表。每一项用 `resource: <kind>/<name>` 指定对象，或用类型加上 `selector` 或 `all: true` 指定，该类型有命名空间时还要填写 `namespace`。每一项要填写 `condition`，格式是 `condition=<name>` 或 `jsonpath=<path>=<value>`；`Deployment`、`DaemonSet` 和 `StatefulSet` 不用填，rollout 完成就算就绪。
+`health` 列出只读检查，供安装工具检查已安装的集群。`resource` 用 Kubernetes 的方式指定对象：`apiVersion`、`kind`，该类型有命名空间时再加上 `namespace`，并且在以下两种方式中只能选一种：用 `name` 指定单个对象，或用 `selector` 指定 Kubernetes 标签选择器选中的对象，选择器可以有 `matchLabels` 和 `matchExpressions`。空的 `selector: {}` 会选中该类型的所有对象，与 Kubernetes 相同。[kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) 判定对象为 `Current` 时，对象就算就绪：工作负载已完成 rollout、Pod 已就绪、Job 已完成，其他对象则没有报告 `Reconciling` 或 `Stalled` 状况，而且有 `Ready` 状况时它是 `True`。对象没有任何 kstatus 认识的状况时，kstatus 也会判定它为 `Current`，所以这类类型的检查要填写 `condition`，改为要求这个状况是 `True`，不看 kstatus 的结果。`APIService` 和 `GatewayClass` 的检查必须填写。`Deployment`、`DaemonSet`、`StatefulSet`、`Pod` 和 `Job` 的检查不能填写，因为 kstatus 会判定这些类型。每项检查最多等待 `timeout`。检查为 kstatus 会判定的类型填写了 `condition`、有命名空间的内置类型缺少 `namespace`，或不分命名空间的类型填写了 `namespace` 时，`zeabur-catalog check` 会失败。自定义资源的 `namespace` 则由 `zeabur-catalog render` 与渲染结果中其 CRD 的范围比对。检查失败时，安装工具会先显示对象的原因和消息，再显示 `advice`，用英文告诉用户该怎么处理。健康检查没有 manifest，也不会应用任何对象。需要创建对象的检查放在 `e2e.yaml` 的 `smoke` 列表，只有 e2e 会运行，请参阅[测试数据](#测试数据)。e2e 在安装完成后、运行 `smoke` 之前，先运行 `health`。
 
 提供 admission webhook（`ValidatingWebhookConfiguration` 或 `MutatingWebhookConfiguration`）的组件至少要有一项 `health` 检查，这样需要它的组件才会等 webhook 能响应后再安装。没有的话，`zeabur-catalog render` 会失败。
 
@@ -213,8 +220,6 @@ health:
 `distributions` 列出组件支持的发行版，e2e 会在每个发行版上测试它。通过测试的环境是另一个列表，由安装工具根据 API 的测量数据算出，做法见[安装工具如何选择和安装组件](installers.mdx#通过测试的环境)。组件在某个发行版和平台上没有通过测试时，安装工具会提示用户。
 
 `kubeVersion` 是组件支持的 Kubernetes 版本范围，写法与 Helm chart 的 `kubeVersion` 相同。填写各 chart 中最严格的范围，chart 都没写时填 `">=1.34.0-0"`。范围没有覆盖 catalog 测试的某个 Kubernetes 版本时，`zeabur-catalog check` 会失败。集群版本不在范围内时，安装工具不会提供这个组件。
-
-`persistsData: true` 表示组件把状态存在卷里，移除它会丢失这些数据。
 
 `values` 是 YAML mapping，也就是 chart 读到的 Helm values。每个值都要有注释说明原因。注释可以写在值的那一行、key 的上方，或包住它的区块的第一个条目上方。
 
@@ -235,7 +240,7 @@ contributes:
 
 `security.podSecurity` 是组件自己的 namespace 需要的 Pod Security 级别：`restricted`、`baseline` 或 `privileged`。`zeabur-catalog render` 会用它检查渲染出的每个 Pod。
 
-`networkPolicies` 给默认拦截每个命名空间入站流量的安装工具用。内容是组件自己命名空间里的标准 NetworkPolicy 对象，这类安装工具会在安装 releases 前应用，放行组件需要从其他地方进来的流量。其他安装工具可以忽略它。`zeabur-catalog check` 会检查每个对象都是组件命名空间里的 NetworkPolicy。
+安装工具可能默认拦截每个命名空间的入站流量。组件需要从其他地方（例如 API server）进来的流量时，把放行这些流量的 NetworkPolicy 对象放在 `inline` release，并列在 `releases` 的第一个，让它们在其他 releases 启动前就存在。Metrics Server 的 `network-policies` release 就是一例。每个安装工具都会像应用其他 release 一样应用它们。
 
 `placement` 告诉 Zeabur 这类读取工具，大家用组件的 CRD 创建的对象属于哪里：放在哪个服务、数据库或卷下面，以及哪个标签页。每一项对应一组 `apiVersion` 和 `kind`，`capability` 是标签页：`backups`、`domains`、`scaling`、`variables` 或 `runs`。这份列表由读取工具决定，组件不能新增标签页。
 

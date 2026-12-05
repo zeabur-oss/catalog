@@ -154,20 +154,3 @@ security:
         zh-CN:
           risk: "Ghost 发送事务邮件和电子报，要依赖外部服务。"
           mitigation: "提供现成的 SMTP 机密。大量发送电子报时，在 Ghost 里设置 Mailgun。备份里的服务商凭证要妥善保护。模板不含自托管的 ActivityPub 和 Tinybird 分析。"
-
-smoke:
-  - name: mysql-ready
-    resource: mysqlclusters.moco.cybozu.com/ghost-mysql
-    condition: condition=Healthy
-    timeout: 600s
-  - name: mysql-user-created
-    resource: job/ghost-mysql-app-setup
-    condition: condition=Complete
-    timeout: 600s
-  - name: owner-created
-    resource: job/ghost-setup
-    condition: condition=Complete
-    timeout: 600s
-  - name: application-ready
-    resource: statefulset/ghost
-    timeout: 600s

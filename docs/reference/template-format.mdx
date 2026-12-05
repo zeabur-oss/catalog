@@ -55,8 +55,9 @@ inputs:
   #   validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security: {...}      # summary, risks with mitigations, unauthenticated services
-smoke: []            # resource condition, then an HTTP or SQL check
 ```
+
+The smoke checks are test data, so they go in `templates/<id>/e2e.yaml` under `smoke`, which the API does not publish. See [Template standards](./template-standards.mdx).
 
 ## manifests.yaml
 

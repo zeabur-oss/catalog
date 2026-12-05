@@ -25,8 +25,6 @@ type Template struct {
 	Services []Service `yaml:"services" json:"services"`
 	Inputs   []Input   `yaml:"inputs" json:"inputs,omitempty"`
 	Security Security  `yaml:"security" json:"security"`
-	// e2e checks after install, in the template's namespace.
-	Smoke []Smoke `yaml:"smoke" json:"smoke"`
 
 	Dir string `yaml:"-" json:"-"` // holds template.yaml and manifests.yaml
 	// E2E is the template's e2e.yaml, which holds only test data.

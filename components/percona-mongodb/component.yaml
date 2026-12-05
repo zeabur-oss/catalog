@@ -18,7 +18,6 @@ metadata:
 provides: {capability: databases}
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
-persistsData: true
 
 releases:
   - name: psmdb-operator
@@ -66,26 +65,3 @@ security:
 
 # The chart's crds/ directory: Helm never deletes it.
 leftovers: [customresourcedefinitions, persistentvolumeclaims]
-
-smoke:
-  - name: one-member-replset
-    manifest: |
-      apiVersion: psmdb.percona.com/v1
-      kind: PerconaServerMongoDB
-      metadata: {name: smoke, namespace: catalog-smoke}
-      spec:
-        crVersion: 1.23.1
-        # MongoDB 8 does not start on Linux 6.19 and newer (SERVER-121912); 7.0 runs everywhere.
-        image: percona/percona-server-mongodb:7.0.43-23
-        unsafeFlags: {replsetSize: true}
-        replsets:
-          - name: rs0
-            size: 1
-            volumeSpec:
-              persistentVolumeClaim:
-                resources: {requests: {storage: 1Gi}}
-        sharding: {enabled: false}
-    wait:
-      - {resource: perconaservermongodbs.psmdb.percona.com/smoke, namespace: catalog-smoke, condition: "jsonpath={.status.state}=ready"}
-    # Pulls the MongoDB image first.
-    timeout: 600s

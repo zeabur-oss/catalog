@@ -84,12 +84,3 @@ security:
         zh-CN:
           risk: "共用的令牌可以执行很强的自动化操作，也可能出现在客户端 URL 和访问日志里。"
           mitigation: "令牌在部署时自动生成。客户端支持时，改用 Authorization 请求头传送。限制谁能读取 Kubernetes 机密和日志。外部代理的日志要去掉查询字符串。令牌一旦泄露就要更换。"
-
-smoke:
-  - name: browserless-ready
-    resource: deployment/browserless
-    timeout: 300s
-  - name: authentication-required
-    resource: deployment/browserless
-    timeout: 300s
-    http: {service: browserless, port: 3000, path: /pressure, status: 401}

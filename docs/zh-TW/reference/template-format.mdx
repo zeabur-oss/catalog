@@ -55,8 +55,9 @@ inputs:
   #   validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security: {...}      # summary, risks with mitigations, unauthenticated services
-smoke: []            # resource condition, then an HTTP or SQL check
 ```
+
+煙霧測試屬於測試資料，所以寫在 `templates/<id>/e2e.yaml` 的 `smoke` 底下，API 不會發布。請見[範本標準](./template-standards.mdx)。
 
 ## manifests.yaml
 

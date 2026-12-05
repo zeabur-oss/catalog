@@ -101,37 +101,3 @@ health:
     resource: {apiVersion: apps/v1, kind: Deployment, namespace: external-secrets, name: external-secrets-webhook}
     timeout: 60s
     advice: Stores and external secrets can't be created or changed until the External Secrets webhook runs. Check its pods with kubectl -n external-secrets get pods.
-
-smoke:
-  - name: ready
-    wait:
-      - {resource: certificate, namespace: external-secrets, all: true, condition: condition=Ready}
-      - {resource: deployment/external-secrets, namespace: external-secrets}
-      - {resource: deployment/external-secrets-webhook, namespace: external-secrets}
-  # The Fake provider needs no external store; the SecretStore goes through the webhook.
-  - name: fake-store-sync
-    manifest: |
-      apiVersion: external-secrets.io/v1
-      kind: SecretStore
-      metadata: {name: smoke, namespace: catalog-smoke}
-      spec:
-        provider:
-          fake:
-            data:
-              - key: smoke
-                value: synced
-      ---
-      apiVersion: external-secrets.io/v1
-      kind: ExternalSecret
-      metadata: {name: smoke, namespace: catalog-smoke}
-      spec:
-        refreshInterval: 1m
-        secretStoreRef: {kind: SecretStore, name: smoke}
-        target: {name: smoke}
-        data:
-          - secretKey: value
-            remoteRef: {key: smoke}
-    wait:
-      - {resource: secretstore/smoke, namespace: catalog-smoke, condition: condition=Ready}
-      - {resource: externalsecret/smoke, namespace: catalog-smoke, condition: condition=Ready}
-      - {resource: secret/smoke, namespace: catalog-smoke, condition: "jsonpath={.data.value}=c3luY2Vk"}

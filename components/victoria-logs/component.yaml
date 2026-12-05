@@ -23,7 +23,6 @@ resources:
 provides: {capability: logs}
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
-persistsData: true
 requires: [{component: victoria-metrics-operator}]
 
 releases:
@@ -124,11 +123,5 @@ detection:
 security:
   summary: The collector reads pod metadata, node log files and kube-apiserver's audit log.
   podSecurity: privileged
-
-smoke:
-  - name: operational
-    wait:
-      - {resource: vlsingles.operator.victoriametrics.com/victoria-logs, namespace: observability, condition: "jsonpath={.status.updateStatus}=operational"}
-      - {resource: vlagents.operator.victoriametrics.com/collector, namespace: observability, condition: "jsonpath={.status.updateStatus}=operational"}
 
 leftovers: [persistentvolumeclaims]

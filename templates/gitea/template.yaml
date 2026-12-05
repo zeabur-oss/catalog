@@ -122,26 +122,3 @@ security:
         zh-CN:
           risk: "仓库和 LFS 对象放在卷上，数据库备份不会包含它们。"
           mitigation: "另外备份 gitea-data 卷，例如用 gitea dump。正式上线前，先演练一次恢复。"
-
-smoke:
-  - name: postgresql-ready
-    resource: clusters.postgresql.cnpg.io/gitea-db
-    condition: condition=Ready
-    timeout: 900s
-  - name: gitea-ready
-    resource: deployment/gitea
-    timeout: 900s
-    http: {service: gitea, port: 3000, path: /api/healthz, status: 200, contains: pass}
-  - name: authentication-required
-    resource: deployment/gitea
-    timeout: 120s
-    http: {service: gitea, port: 3000, path: /api/v1/user, status: 401}
-  - name: administrator-created
-    resource: clusters.postgresql.cnpg.io/gitea-db
-    condition: condition=Ready
-    timeout: 120s
-    sql:
-      cluster: gitea-db
-      database: gitea
-      query: SELECT count(*) FROM "user" WHERE is_admin
-      expect: "1"

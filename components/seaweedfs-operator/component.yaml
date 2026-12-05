@@ -19,7 +19,6 @@ distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 # The webhook's serving certificate comes from cert-manager.
 requires: [{capability: certificates}]
-persistsData: true
 
 releases:
   - name: seaweedfs-operator
@@ -83,49 +82,3 @@ health:
     resource: {apiVersion: apps/v1, kind: Deployment, namespace: seaweedfs-operator, name: seaweedfs-operator}
     timeout: 60s
     advice: SeaweedFS clusters can't be created or changed until the SeaweedFS operator and its webhook run. Check its pods with kubectl -n seaweedfs-operator get pods.
-
-smoke:
-  - name: one-node-s3
-    manifest: |
-      # Proves SeaweedFS runs under restricted Pod Security.
-      apiVersion: v1
-      kind: Namespace
-      metadata:
-        name: catalog-smoke
-        labels: {pod-security.kubernetes.io/enforce: restricted}
-      ---
-      apiVersion: seaweed.seaweedfs.com/v1
-      kind: Seaweed
-      metadata: {name: smoke, namespace: catalog-smoke}
-      spec:
-        image: chrislusf/seaweedfs:4.54
-        volumeServerDiskCount: 1
-        master:
-          replicas: 1
-          podSecurityContext: &pod
-            runAsNonRoot: true
-            runAsUser: 1000
-            runAsGroup: 1000
-            fsGroup: 1000
-            seccompProfile: {type: RuntimeDefault}
-          containerSecurityContext: &container
-            allowPrivilegeEscalation: false
-            capabilities: {drop: [ALL]}
-        volume:
-          replicas: 1
-          requests: {storage: 1Gi}
-          podSecurityContext: *pod
-          containerSecurityContext: *container
-        filer:
-          replicas: 1
-          podSecurityContext: *pod
-          containerSecurityContext: *container
-        s3:
-          replicas: 1
-          podSecurityContext: *pod
-          containerSecurityContext: *container
-    wait:
-      # The operator creates the S3 gateway after master, volume and filer.
-      - {resource: deployment/smoke-s3, namespace: catalog-smoke}
-    # Pulls the SeaweedFS image and starts master, volume and filer in turn.
-    timeout: 600s

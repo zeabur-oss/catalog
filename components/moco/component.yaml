@@ -19,7 +19,6 @@ distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.22.0-0"
 # The webhook and the controller-agent mTLS certificates come from cert-manager.
 requires: [{capability: certificates}]
-persistsData: true
 
 releases:
   - name: moco
@@ -63,54 +62,3 @@ health:
     resource: {apiVersion: apps/v1, kind: Deployment, namespace: moco-system, name: moco-controller}
     timeout: 60s
     advice: MySQL clusters can't be created or changed until the MOCO controller and its webhook run. Check its pods with kubectl -n moco-system get pods.
-
-smoke:
-  - name: one-instance
-    manifest: |
-      # Proves MySQL runs under restricted Pod Security.
-      apiVersion: v1
-      kind: Namespace
-      metadata:
-        name: catalog-smoke
-        labels: {pod-security.kubernetes.io/enforce: restricted}
-      ---
-      apiVersion: moco.cybozu.com/v1beta2
-      kind: MySQLCluster
-      metadata: {name: smoke, namespace: catalog-smoke}
-      spec:
-        replicas: 1
-        podTemplate:
-          spec:
-            securityContext:
-              runAsNonRoot: true
-              seccompProfile: {type: RuntimeDefault}
-            containers:
-              - name: mysqld
-                image: ghcr.io/cybozu-go/moco/mysql:8.4.10.1
-                securityContext:
-                  runAsUser: 10000
-                  runAsGroup: 10000
-                  allowPrivilegeEscalation: false
-                  capabilities: {drop: [ALL]}
-          overwriteContainers:
-            - name: agent
-              securityContext: &system
-                runAsUser: 10000
-                runAsGroup: 10000
-                allowPrivilegeEscalation: false
-                capabilities: {drop: [ALL]}
-            - name: moco-init
-              securityContext: *system
-            - name: copy-moco-init
-              securityContext: *system
-            - name: slow-log
-              securityContext: *system
-        volumeClaimTemplates:
-          - metadata: {name: mysql-data}
-            spec:
-              accessModes: [ReadWriteOnce]
-              resources: {requests: {storage: 1Gi}}
-    wait:
-      - {resource: mysqlclusters.moco.cybozu.com/smoke, namespace: catalog-smoke, condition: condition=Healthy}
-    # Pulls the MySQL image and initialises the data directory first.
-    timeout: 600s

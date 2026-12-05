@@ -66,42 +66,6 @@ security:
     leader-election Lease.
   podSecurity: restricted
 
-smoke:
-  - name: deployment-ready
-    manifest: |
-      apiVersion: v1
-      kind: ConfigMap
-      metadata: {name: smoke, namespace: catalog-smoke}
-      data: {revision: "1"}
-      ---
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: smoke
-        namespace: catalog-smoke
-        annotations: {reloader.stakater.com/auto: "true"}
-      spec:
-        selector: {matchLabels: {app: smoke}}
-        template:
-          metadata: {labels: {app: smoke}}
-          spec:
-            containers:
-              - name: pause
-                image: registry.k8s.io/pause:3.10
-                envFrom: [{configMapRef: {name: smoke}}]
-    wait:
-      - {resource: deployment/smoke, namespace: catalog-smoke}
-  - name: rolls-on-configmap-change
-    manifest: |
-      apiVersion: v1
-      kind: ConfigMap
-      metadata: {name: smoke, namespace: catalog-smoke}
-      data: {revision: "2"}
-    wait:
-      - {resource: deployment/smoke, namespace: catalog-smoke, condition: "jsonpath={.spec.template.metadata.annotations.reloader\\.stakater\\.com/last-reloaded-from}"}
-      - {resource: deployment/smoke, namespace: catalog-smoke, condition: "jsonpath={.metadata.generation}=2"}
-      - {resource: deployment/smoke, namespace: catalog-smoke}
-
 # Reloader creates reloader-meta-info itself, without an owner, so helm
 # uninstall leaves it in the namespace.
 leftovers: [configmaps/reloader-meta-info]

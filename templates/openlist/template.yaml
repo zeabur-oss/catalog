@@ -93,8 +93,3 @@ security:
         zh-CN:
           risk: "OpenList 采用 AGPL-3.0 许可。如果你改过代码，又通过网络提供给别人用，就必须把源代码提供给用户。"
           mitigation: "使用没改过的镜像，或者把你的修改用 AGPL-3.0 公开。保留许可声明。"
-
-smoke:
-  - name: application-ready
-    resource: statefulset/openlist
-    timeout: 600s

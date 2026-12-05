@@ -1,0 +1,5 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: application-ready
+    resource: statefulset/openlist
+    timeout: 600s

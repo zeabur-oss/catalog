@@ -10,3 +10,20 @@ setup: |
   kind: Secret
   metadata: {name: e2e-smtp}
   stringData: {username: e2e, password: e2e}
+
+smoke:
+  - name: mysql-ready
+    resource: mysqlclusters.moco.cybozu.com/ghost-mysql
+    condition: condition=Healthy
+    timeout: 600s
+  - name: mysql-user-created
+    resource: job/ghost-mysql-app-setup
+    condition: condition=Complete
+    timeout: 600s
+  - name: owner-created
+    resource: job/ghost-setup
+    condition: condition=Complete
+    timeout: 600s
+  - name: application-ready
+    resource: statefulset/ghost
+    timeout: 600s

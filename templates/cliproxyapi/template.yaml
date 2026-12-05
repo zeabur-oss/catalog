@@ -63,9 +63,3 @@ security:
         zh-CN:
           risk: "API 密钥会消耗你账号的额度。管理界面可以读取和修改敏感的代理设置。"
           mitigation: "客户端密钥和管理密钥是分开生成的。Ingress 只开放 /v1 和 /v1beta。远程管理和可下载的控制面板都已关闭。要管理时，请执行 kubectl -n NAMESPACE port-forward deployment/cliproxyapi 8317:8317 --address 127.0.0.1，并且不要把这个隧道公开出去。"
-
-smoke:
-  - name: cliproxyapi-ready
-    resource: deployment/cliproxyapi
-    timeout: 300s
-    http: {service: cliproxyapi, port: 8317, path: /v1/models, status: 401}

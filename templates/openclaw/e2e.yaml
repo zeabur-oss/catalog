@@ -7,3 +7,8 @@ setup: |
   kind: Secret
   metadata: {name: e2e-provider}
   stringData: {api-key: e2e, OPENAI_API_KEY: e2e}
+
+smoke:
+  - name: Application available
+    resource: deployment/openclaw
+    timeout: 10m

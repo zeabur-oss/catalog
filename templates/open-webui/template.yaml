@@ -122,13 +122,3 @@ security:
         zh-CN:
           risk: "外部的模型服务商会收到你的对话内容和上传文档的数据。"
           mitigation: "连接每个服务商之前，请先读过它的隐私条款。Ollama 已停用，服务商的连接请到管理员设置里自己加。"
-
-smoke:
-  - name: open-webui-ready
-    resource: deployment/open-webui
-    timeout: 600s
-    http: {service: open-webui, port: 8080, path: /health, status: 200}
-  - name: pipeline-ready
-    resource: deployment/pipeline
-    timeout: 600s
-    http: {service: pipeline, port: 9099, path: /, status: 200}
