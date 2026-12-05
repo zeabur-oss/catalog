@@ -1,8 +1,8 @@
 // Command catalog checks, renders, tests and packages the catalog.
 //
-//	catalog list -tier smoke|full [-ids <ids>|-since <ref>]  e2e CI matrix as JSON; full without IDs lists what is stale
-//	catalog e2e -tier smoke|full [-cluster current] [-since <ref>|ids]  run a test tier (see tier.go)
-//	catalog budget                      single-node memory budget
+//	catalog list -tier smoke|full [-distributions <names>] [-ids <ids>|-since <ref>]  e2e CI matrix as JSON; full without IDs lists what is stale
+//	catalog e2e -tier smoke|full [-distribution kind|k3s|rke2|kubesolo] [-nodes 1|3] [-cluster current] [-since <ref>|ids]  run a test tier (see tier.go)
+//	catalog budget                      memory budget of config/budget.yaml
 //	catalog merge [-keep <dir>] <dir>   merge measurements uploaded by CI jobs into measurements/
 package main
 
@@ -69,35 +69,37 @@ func main() {
 }
 
 // list prints the e2e CI matrix of a tier. For smoke: one job per group, with
-// the IDs it tests. For full: each profile × architecture × component it
-// supports, and each template on single-node amd64, that is stale or named.
+// the IDs it tests. For full: each target × architecture × component it
+// tests, and each template on 1-node kind amd64, that is stale or named.
 func list(fs *flag.FlagSet, r *repo) error {
 	since := fs.String("since", "", "smoke: only what changed since this git commit")
 	tier := fs.String("tier", "full", "smoke or full")
-	only := fs.String("profiles", "", "full: only these profiles, separated by commas")
+	only := fs.String("distributions", "", "full: only these distributions, separated by commas; kind runs with 1 and 3 nodes")
 	idList := fs.String("ids", "", "only these component or template IDs, separated by commas")
 	fs.Parse(os.Args[2:])
-	profiles := fullProfiles()
+	targets := fullTargets()
 	if *only != "" {
-		profiles = strings.Split(*only, ",")
-		for _, p := range profiles {
-			if !slices.Contains(fullProfiles(), p) {
-				return fmt.Errorf("unknown profile %q; use %s", p, strings.Join(fullProfiles(), ", "))
+		names := strings.Split(*only, ",")
+		for _, d := range names {
+			if !slices.Contains(fullDistributions(), d) {
+				return fmt.Errorf("unknown distribution %q; use %s", d, strings.Join(fullDistributions(), ", "))
 			}
 		}
+		targets = slices.DeleteFunc(targets, func(t target) bool { return !slices.Contains(names, t.distribution) })
 	}
 	why := reason{ids: splitIDs(*idList), since: *since}
 	type job struct {
-		Profile   string `json:"profile,omitempty"`
-		Arch      string `json:"arch,omitempty"`
-		Component string `json:"component,omitempty"`
-		Template  string `json:"template,omitempty"`
-		IDs       string `json:"ids,omitempty"`
+		Distribution string `json:"distribution,omitempty"`
+		Nodes        int    `json:"nodes,omitempty"`
+		Arch         string `json:"arch,omitempty"`
+		Component    string `json:"component,omitempty"`
+		Template     string `json:"template,omitempty"`
+		IDs          string `json:"ids,omitempty"`
 	}
 	jobs := []job{}
 	switch *tier {
 	case "smoke":
-		selected, err := choose(r, *tier, why, templateProfile, templateArch)
+		selected, err := choose(r, *tier, why, templateTarget, templateArch)
 		if err != nil {
 			return err
 		}
@@ -109,13 +111,13 @@ func list(fs *flag.FlagSet, r *repo) error {
 			jobs = append(jobs, job{IDs: strings.Join(g.IDs, " ")})
 		}
 	case "full":
-		for _, p := range profiles {
+		for _, tg := range targets {
 			for _, arch := range []string{"amd64", "arm64"} {
-				selected, err := choose(r, *tier, why, p, arch)
+				selected, err := choose(r, *tier, why, tg, arch)
 				if err != nil {
 					return err
 				}
-				subs, err := profileSubjects(r, p, selected)
+				subs, err := subjects(r, tg, selected)
 				if err != nil {
 					return err
 				}
@@ -124,9 +126,9 @@ func list(fs *flag.FlagSet, r *repo) error {
 					switch {
 					case path == "":
 					case dir == componentsDir:
-						jobs = append(jobs, job{Profile: p, Arch: arch, Component: s.ID()})
+						jobs = append(jobs, job{Distribution: tg.distribution, Nodes: tg.nodes, Arch: arch, Component: s.ID()})
 					default:
-						jobs = append(jobs, job{Profile: p, Arch: arch, Template: s.ID()})
+						jobs = append(jobs, job{Distribution: tg.distribution, Nodes: tg.nodes, Arch: arch, Template: s.ID()})
 					}
 				}
 			}
@@ -135,16 +137,6 @@ func list(fs *flag.FlagSet, r *repo) error {
 		return fmt.Errorf("unknown -tier %q; use smoke or full", *tier)
 	}
 	return json.NewEncoder(os.Stdout).Encode(map[string]any{"include": jobs})
-}
-
-func recommended(cat *catalog.Catalog, profile string) []string {
-	var ids []string
-	for _, c := range cat.Components {
-		if c.Defaults[profile] == "recommended" {
-			ids = append(ids, c.ID)
-		}
-	}
-	return ids
 }
 
 // config is config/kubernetes.yaml.

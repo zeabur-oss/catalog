@@ -1,7 +1,6 @@
-//! What the API server refuses to update: each release applied for real from one render, then
-//! sent from another with `--dry-run=server`. The two profiles are compared in both directions,
-//! and the base's render of each profile with this one. The dry run already sent every render to
-//! an empty API server, so a refusal here comes from updating one render to the other.
+//! What the API server refuses to update: each release applied for real from the base's render,
+//! then sent from this one with `--dry-run=server`. The dry run already sent every render to an
+//! empty API server, so a refusal here comes from updating one render to the other.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,7 +8,6 @@ use std::process::Command;
 use std::time::Duration;
 
 use zeabur_catalog_format::Catalog;
-use zeabur_catalog_format::common::{Mode, Profile};
 use zeabur_catalog_format::component::default_accounts;
 use zeabur_catalog_format::problem::{DryRunProblem, FieldPath, Problem};
 
@@ -23,26 +21,15 @@ pub(crate) struct Refusal {
     pub(crate) component: String,
     /// The release.
     pub(crate) release: String,
-    /// The update that was refused.
-    pub(crate) update: Update,
     /// What kubectl printed.
     pub(crate) output: String,
-}
-
-/// An update of a release.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Update {
-    /// From one profile to the other.
-    Switch(Profile, Profile),
-    /// From the base's render on a profile.
-    Upgrade(Profile),
 }
 
 /// A release of a component: its name and namespace.
 type ReleaseName<'a> = (&'a str, &'a str);
 
-/// Compares the renders in `dir` with each other and with the base's, and returns a problem for
-/// each refusal that [`judge`] keeps.
+/// Compares the renders in `dir` with the base's, and returns a problem for each refusal that
+/// [`judge`] keeps.
 pub(crate) fn check(
     root: &Path,
     catalog: &Catalog,
@@ -83,32 +70,20 @@ pub(crate) fn check(
             .chain(&component.releases)
             .filter_map(|r| Some((r.name()?, r.namespace()?)))
             .collect();
-        let supported = |p: Profile| *component.defaults.get(p) != Mode::Unsupported;
-        let [a, b] = Profile::ALL;
-        let mut compare = |update: Update, from: &Path, to: &Path| -> Result<(), String> {
-            for (release, output) in refused(id, &releases, from, to, kubectl)? {
-                found.push(Refusal {
-                    component: id.clone(),
-                    release,
-                    update,
-                    output,
-                });
-            }
-            Ok(())
+        let Some(base_dir) = &base_dir else {
+            continue;
         };
-        if supported(a) && supported(b) {
-            let (pa, pb) = (dir.join(a.as_str()), dir.join(b.as_str()));
-            compare(Update::Switch(a, b), &pa, &pb)?;
-            compare(Update::Switch(b, a), &pb, &pa)?;
-        }
-        if let Some(base_dir) = &base_dir {
-            for p in Profile::ALL.into_iter().filter(|p| supported(*p)) {
-                compare(
-                    Update::Upgrade(p),
-                    &base_dir.join(p.as_str()),
-                    &dir.join(p.as_str()),
-                )?;
-            }
+        // A base from before profiles were removed renders the same values into `single-node`.
+        let from = [base_dir.join("components"), base_dir.join("single-node")]
+            .into_iter()
+            .find(|d| d.exists())
+            .unwrap_or_else(|| base_dir.join("components"));
+        for (release, output) in refused(id, &releases, &from, &dir.join("components"), kubectl)? {
+            found.push(Refusal {
+                component: id.clone(),
+                release,
+                output,
+            });
         }
     }
     let major = match &base {
@@ -118,30 +93,21 @@ pub(crate) fn check(
     Ok(judge(found, major))
 }
 
-/// A problem for each refusal. An upgrade refusal passes when the pull request adds a `major`
-/// change file, which says how to migrate; a profile switch never does.
+/// A problem for each refusal. A refusal passes when the pull request adds a `major` change file,
+/// which says how to migrate.
 pub(crate) fn judge(found: Vec<Refusal>, major: bool) -> Vec<Problem> {
     let mut out = Vec::new();
     for refusal in found {
-        let kind = match refusal.update {
-            Update::Upgrade(_) if major => {
-                crate::output::info(&format!(
-                    "intended break: {} release {}",
-                    refusal.component, refusal.release
-                ));
-                continue;
-            }
-            Update::Upgrade(profile) => DryRunProblem::Upgrade {
-                release: refusal.release,
-                profile,
-                output: refusal.output,
-            },
-            Update::Switch(from, to) => DryRunProblem::ProfileSwitch {
-                release: refusal.release,
-                from,
-                to,
-                output: refusal.output,
-            },
+        if major {
+            crate::output::info(&format!(
+                "intended break: {} release {}",
+                refusal.component, refusal.release
+            ));
+            continue;
+        }
+        let kind = DryRunProblem::Upgrade {
+            release: refusal.release,
+            output: refusal.output,
         };
         out.push(Problem {
             file: Path::new("components")
@@ -525,11 +491,10 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    use zeabur_catalog_format::common::Profile;
     use zeabur_catalog_format::problem::{DryRunProblem, ProblemKind};
 
     use super::super::server::ApiServer;
-    use super::{Refusal, Update, adds_major_change_file, judge, refused};
+    use super::{Refusal, adds_major_change_file, judge, refused};
 
     const TEST: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../out/test/refusals");
 
@@ -694,40 +659,25 @@ spec: {SET: VALUE}
         assert!(refused("x-z", &releases, &broken, &to, k).is_err());
     }
 
-    /// An upgrade refusal passes only when the pull request adds a `major` change file. A
-    /// profile switch never passes.
+    /// An upgrade refusal passes only when the pull request adds a `major` change file.
     #[test]
-    fn only_an_upgrade_with_a_major_change_file_passes() {
+    fn an_upgrade_passes_only_with_a_major_change_file() {
         let output = r#"The StatefulSet "zot" is invalid: spec: Forbidden"#.to_owned();
-        let refusal = |update| Refusal {
+        let upgrade = Refusal {
             component: "zeabur-builder".to_owned(),
             release: "zot".to_owned(),
-            update,
             output: output.clone(),
         };
-        let upgrade = refusal(Update::Upgrade(Profile::MultiNode));
-        let switch = refusal(Update::Switch(Profile::SingleNode, Profile::MultiNode));
         let file = Path::new("components/zeabur-builder/component.yaml");
         let [found] = judge(vec![upgrade.clone()], false).try_into().unwrap();
         assert_eq!(found.file, file);
         assert!(found.at.is_empty());
         assert!(matches!(
             found.kind,
-            ProblemKind::DryRun(DryRunProblem::Upgrade { release, profile: Profile::MultiNode, output: o })
+            ProblemKind::DryRun(DryRunProblem::Upgrade { release, output: o })
                 if release == "zot" && o == output
         ));
         assert_eq!(judge(vec![upgrade], true).len(), 0);
-        let [found] = judge(vec![switch], true).try_into().unwrap();
-        assert_eq!(found.file, file);
-        assert!(matches!(
-            found.kind,
-            ProblemKind::DryRun(DryRunProblem::ProfileSwitch {
-                release,
-                from: Profile::SingleNode,
-                to: Profile::MultiNode,
-                ..
-            }) if release == "zot"
-        ));
     }
 
     /// A repository with one commit that has a `major` change file, and the commit.

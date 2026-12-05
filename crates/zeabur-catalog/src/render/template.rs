@@ -14,7 +14,7 @@ use serde::Deserialize;
 )]
 use serde_json::Value;
 use zeabur_catalog_engine::template;
-use zeabur_catalog_format::common::{Profile, Reference};
+use zeabur_catalog_format::common::Reference;
 use zeabur_catalog_format::problem::{FieldPath, LintProblem, LintRule, Problem, Problems};
 use zeabur_catalog_format::{Catalog, TemplateDir, order};
 
@@ -131,7 +131,7 @@ pub(crate) fn e2e(root: &Path, id: &str, dir: &TemplateDir) -> Result<E2e, Strin
     })
 }
 
-/// The components the e2e run of the template installs on single-node, in no order.
+/// The components the e2e run of the template installs, in no order.
 pub(super) fn installs(
     catalog: &Catalog,
     id: &str,
@@ -141,10 +141,10 @@ pub(super) fn installs(
     let store = Reference::Component(S3_COMPONENT.to_owned());
     let mut found = BTreeSet::new();
     for reference in dir.template.requires.iter().chain(s3.then_some(&store)) {
-        let provider = order::provider(&catalog.components, reference, Profile::SingleNode, id)
-            .map_err(|e| e.to_string())?;
-        let order = order::install_order(&catalog.components, provider, Profile::SingleNode)
-            .map_err(|e| e.to_string())?;
+        let provider =
+            order::provider(&catalog.components, reference, id).map_err(|e| e.to_string())?;
+        let order =
+            order::install_order(&catalog.components, provider).map_err(|e| e.to_string())?;
         found.extend(order.into_iter().flatten());
     }
     Ok(found)
@@ -152,7 +152,7 @@ pub(super) fn installs(
 
 /// Renders the template `id`, writes it for each of `versions`, lints it, and when the lint
 /// finds nothing, checks it with kubeconform against the CRDs that `components`, rendered under
-/// `out/<last version>/single-node`, install. It returns the problems.
+/// `out/<last version>/components`, install. It returns the problems.
 pub(super) fn check(
     root: &Path,
     catalog: &Catalog,
@@ -212,7 +212,7 @@ pub(super) fn check(
     };
     let schemas = PathBuf::from(format!("{}-template-schemas", out.display())).join(id);
     if let Some(last) = versions.last() {
-        let rendered = out.join(last).join(Profile::SingleNode.as_str());
+        let rendered = out.join(last).join("components");
         order_schemas(&rendered, &components, &schemas)?;
     }
     for (version, file) in files {

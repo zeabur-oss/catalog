@@ -1,8 +1,8 @@
 # Block storage replicated across nodes: a volume survives losing its node,
-# follows its pod to another node, and can be expanded in place. Recommended on
-# multi-node, where it becomes the default storage class. Optional on
-# single-node, where a replica has nowhere else to go; it still gives expandable
-# volumes and snapshots there.
+# follows its pod to another node, and can be expanded in place. The values keep
+# one replica and leave local-path the default class; on more nodes, raise
+# defaultClassReplicaCount. On one node it still gives expandable volumes and
+# snapshots.
 apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
@@ -16,9 +16,6 @@ metadata:
   license: Apache-2.0
   homepage: https://longhorn.io
 provides: {capability: replicated-storage}
-defaults:
-  single-node: optional
-  multi-node: recommended
 kubeVersion: ">=1.34.0-0"
 # On KubeSolo v1.2.3 its driver deployer never becomes available, and a
 # KubeSolo install has one node, so there is no other node to copy to.
@@ -60,12 +57,13 @@ releases:
             repository: longhornio/longhorn-ui
             tag: v1.13.0@sha256:f22fb0254ae50195c1635ce428dfae26375956b3d7bd39640fae8fe33a236023
       persistence:
-        # One copy per node, up to three: losing a node leaves two while the
-        # third rebuilds. Two nodes give two copies; with one down, volumes
-        # run on a single copy until it is back.
-        defaultClassReplicaCount: 3
+        # One node: a second replica would sit on the same disk.
+        defaultClassReplicaCount: 1
         # Volumes outlive their claims only when a person asks for it, as with local-path.
         reclaimPolicy: Delete
+        # local-path stays the default: on one node it is faster, and
+        # Longhorn is for volumes that need to grow.
+        defaultClass: false
       defaultSettings:
         # With fewer nodes than replicas, volumes still attach (degraded) and gain
         # their missing replicas as nodes join, so a class asking for 3 gives
@@ -88,32 +86,15 @@ releases:
           # The chart sets none. No limit: killing the manager stalls attach
           # and detach on its node.
           requests: {cpu: 25m, memory: 128Mi}
-    profiles:
-      single-node:
-        persistence:
-          # local-path stays the default: on one node it is faster, and
-          # Longhorn is for volumes that need to grow.
-          defaultClass: false
-          # One node: a second replica would sit on the same disk.
-          defaultClassReplicaCount: 1
-        csi:
-          # One node: the chart's three replicas of each sidecar gain nothing.
-          attacherReplicaCount: 1
-          provisionerReplicaCount: 1
-          resizerReplicaCount: 1
-          snapshotterReplicaCount: 1
-        longhornGlobalManager:
-          # One node: the chart's three warm standbys gain nothing.
-          replicas: 1
-      multi-node:
-        persistence:
-          # New volumes without a class survive losing a node. local-path stays
-          # available for databases that replicate themselves.
-          defaultClass: true
-        defaultSettings:
-          # A pod on a dead node otherwise holds its volume until someone
-          # force-deletes it; this lets it start elsewhere.
-          nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
+      csi:
+        # One node: the chart's three replicas of each sidecar gain nothing.
+        attacherReplicaCount: 1
+        provisionerReplicaCount: 1
+        resizerReplicaCount: 1
+        snapshotterReplicaCount: 1
+      longhornGlobalManager:
+        # One node: the chart's three warm standbys gain nothing.
+        replicas: 1
 
   # The UI has no login and the chart's own policies leave it open to every
   # pod. kubectl port-forward does not pass through NetworkPolicies, so it

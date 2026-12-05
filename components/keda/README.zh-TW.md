@@ -2,7 +2,7 @@
 
 KEDA 依事件調整 Deployment、StatefulSet 等工作負載的副本數，事件可以是佇列長度、排程或某個指標，也可以縮到零。縮放規則寫在工作負載所在 Namespace 的 ScaledObject 裡。
 
-單節點上，KEDA 是選用的：它佔用的記憶體比縮放省下的還多。多節點時，Operator 跑兩個副本，節點清空時縮放不會中斷。
+單節點上，KEDA 佔用的記憶體可能比縮放省下的還多。Operator 跑一個副本。節點較多的叢集請調高 `operator.replicaCount`，節點清空時縮放才不會中斷。
 
 KEDA 會讀取每個 Namespace 的縮放目標，以及觸發器用到的 Secret，並提供外部指標 API（`v1beta1.external.metrics.k8s.io`）。
 

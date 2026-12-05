@@ -13,9 +13,6 @@ metadata:
   license: Apache-2.0
   homepage: https://github.com/kedacore/http-add-on
 provides: {capability: event-autoscaling}
-defaults:
-  single-node: optional
-  multi-node: optional
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.23.0-0"
 requires: [{component: keda}]
@@ -40,28 +37,17 @@ releases:
       podSecurityContext:
         runAsNonRoot: true
         seccompProfile: {type: RuntimeDefault}
-    profiles:
-      single-node:
-        interceptor:
-          replicas:
-            # Three interceptors add nothing on one node.
-            min: 1
-            max: 3
-          # On one node a PDB only blocks maintenance.
-          pdb:
-            enabled: false
-        scaler:
-          # One scaler is enough on one node.
-          replicas: 1
-      multi-node:
-        interceptor:
-          replicas:
-            # All scaled traffic passes the interceptor; keep the chart's floor.
-            min: 3
-            max: 50
-        scaler:
-          # Keeps scaling during node drains.
-          replicas: 2
+      interceptor:
+        replicas:
+          # Three interceptors add nothing on one node.
+          min: 1
+          max: 3
+        # On one node a PDB only blocks maintenance.
+        pdb:
+          enabled: false
+      scaler:
+        # One scaler is enough on one node.
+        replicas: 1
 
 detection:
   crds: [httpscaledobjects.http.keda.sh]

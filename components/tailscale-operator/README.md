@@ -2,7 +2,7 @@
 
 The Tailscale Kubernetes operator puts a Service or an Ingress on your tailnet. Nothing opens a port to the internet. An Ingress gets a MagicDNS name with a Let's Encrypt certificate, so a host without a domain still serves trusted HTTPS. A Service is proxied as it is, without TLS.
 
-The component is optional. It needs a Tailscale account, and an Ingress needs HTTPS and MagicDNS enabled on the tailnet. The operator does not proxy the Kubernetes API and creates no impersonation role.
+It needs a Tailscale account, and an Ingress needs HTTPS and MagicDNS enabled on the tailnet. The operator does not proxy the Kubernetes API and creates no impersonation role.
 
 The operator creates, updates and deletes Services and Ingresses in every namespace, reads nodes and EndpointSlices, and manages ValidatingAdmissionPolicies. In its own `tailscale` namespace it manages Secrets, ConfigMaps, ServiceAccounts, StatefulSets, Deployments, Roles and RoleBindings. It runs privileged and installs eight CRDs and the IngressClass `tailscale`.
 

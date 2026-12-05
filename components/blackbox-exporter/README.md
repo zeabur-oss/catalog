@@ -2,7 +2,7 @@
 
 Prometheus Blackbox Exporter checks from inside the cluster whether a site or a port answers. It ships two modules. `http_2xx` expects a 2xx answer after redirects and tries IPv6 first, then IPv4. `tcp_connect` opens a TCP connection. Both give up after 5 seconds.
 
-Install it when you want uptime checks and alerts for your own targets. It needs VictoriaMetrics, which stores the results. On several nodes it runs two replicas, so one failing replica does not mean the target is down. It has no Kubernetes API access and makes only outbound probes.
+Install it when you want uptime checks and alerts for your own targets. It needs VictoriaMetrics, which stores the results. It runs one replica. On a cluster with more nodes, raise `replicas`. It has no Kubernetes API access and makes only outbound probes.
 
 ## Use it
 

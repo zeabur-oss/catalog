@@ -13,10 +13,6 @@ metadata:
   license: MIT
   homepage: https://traefik.io/traefik/
 provides: {capability: ingress}
-defaults:
-  single-node: recommended
-  multi-node: recommended
-
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.30.0-0"
 releases:
@@ -96,38 +92,13 @@ releases:
           queryParameters:
             # Query strings carry OAuth codes and signed-URL secrets.
             defaultMode: drop
-    profiles:
-      single-node:
-        deployment:
-          # A second copy gains nothing on one node.
-          replicas: 1
-        resources:
-          # Idles near 40Mi; the limit contains leaks.
-          requests: {cpu: 50m, memory: 64Mi}
-          limits: {memory: 256Mi}
-      multi-node:
-        deployment:
-          # One pod per node, so every node keeps client addresses under the
-          # Local traffic policy; k3s ServiceLB source-NATs on nodes without one.
-          # From a Deployment, annotate it helm.sh/resource-policy=keep before the
-          # upgrade and delete it after, or ingress drops for a few seconds.
-          kind: DaemonSet
-        tolerations:
-          # The taints k3s ServiceLB tolerates, so Traefik runs wherever it listens.
-          - key: node-role.kubernetes.io/control-plane
-            operator: Exists
-            effect: NoSchedule
-          - key: CriticalAddonsOnly
-            operator: Exists
-        metrics:
-          prometheus:
-            # Request rate and latency metrics.
-            service:
-              enabled: true
-        resources:
-          # Headroom for higher request rates.
-          requests: {cpu: 100m, memory: 128Mi}
-          limits: {memory: 512Mi}
+      deployment:
+        # A second copy gains nothing on one node.
+        replicas: 1
+      resources:
+        # Idles near 40Mi; the limit contains leaks.
+        requests: {cpu: 50m, memory: 64Mi}
+        limits: {memory: 256Mi}
 
 detection:
   gatewayControllers: [traefik.io/gateway-controller]
@@ -152,7 +123,7 @@ leftovers: [customresourcedefinitions]
 
 health:
   - name: controller
-    # Pods, not deployment/traefik: multi-node runs a DaemonSet.
+    # Pods, not deployment/traefik: a person can run it as a DaemonSet.
     resource: {kind: Pod, selector: {app.kubernetes.io/name: traefik}, namespace: traefik}
     condition: Ready
     timeout: 60s

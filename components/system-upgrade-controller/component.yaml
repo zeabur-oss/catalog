@@ -17,9 +17,6 @@ metadata:
 # upgraded. Install it for Plans that do not change the Kubernetes version, such as OS package
 # upgrades, or where nothing else upgrades the nodes.
 provides: {capability: node-updates}
-defaults:
-  single-node: optional
-  multi-node: optional
 kubeVersion: ">=1.34.0-0"
 # Its Plans replace the k3s or RKE2 binary (rancher/k3s-upgrade, rancher/rke2-upgrade), and its
 # manifest needs a control-plane node label that other distributions (KubeSolo) do not set.

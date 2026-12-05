@@ -1,27 +1,23 @@
 description: >
-  A default not tested on the distribution stays a default, with a warning,
-  when a component that enable names needs it.
+  A component the installer adds and that is not tested on the distribution
+  stays a default, with a warning, when a component that enable names needs it.
 components:
   - id: victoria-logs
     provides: {capability: logs}
-    defaults: {single-node: optional, multi-node: optional}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
       - {distribution: rke2, platforms: [linux/amd64]}
-    installOrder:
-      single-node: [victoria-metrics-operator, victoria-logs]
-      multi-node: [victoria-metrics-operator, victoria-logs]
+    installOrder: [victoria-metrics-operator, victoria-logs]
   - id: victoria-metrics-operator
     provides: {capability: observability-operator}
-    defaults: {single-node: recommended, multi-node: recommended}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
 config:
-  profile: multi-node
   distribution: rke2
   platform: linux/amd64
+  add: [victoria-metrics-operator]
   enable: [victoria-logs]
 want:
   components:

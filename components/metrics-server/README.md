@@ -2,7 +2,7 @@
 
 Kubernetes Metrics Server serves the `metrics.k8s.io` API with the CPU and memory each Pod and node uses right now. It collects the numbers from the kubelets every 15 seconds. It keeps no history, so it is the cheapest source of live usage.
 
-Install it for the live usage in Zeabur OSS, for `kubectl top` and for autoscaling. The Horizontal Pod Autoscaler stops while the API is down. On several nodes it runs two replicas with a PodDisruptionBudget, so one stays up while a node drains.
+Install it for the live usage in Zeabur OSS, for `kubectl top` and for autoscaling. The Horizontal Pod Autoscaler stops while the API is down. It runs one replica. On a cluster with more nodes, raise `replicas` and set `podDisruptionBudget.enabled`, so one replica stays up while a node drains.
 
 It reads Pods, nodes and namespaces and the kubelet's node metrics, and it registers an aggregated API. It adds a NetworkPolicy that lets the API server reach it on port 10250. It runs under the restricted Pod Security level.
 

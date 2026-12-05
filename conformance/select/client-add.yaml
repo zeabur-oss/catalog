@@ -1,11 +1,10 @@
 description: >
-  A client may add components it needs on top of the defaults. They count as
-  defaults. A capability name with no recommended component resolves to the
-  first optional one in id order.
+  An installer adds the components it needs, by id or capability. They are
+  chosen as defaults. A capability name resolves to the first of its components
+  in id order when all are tested.
 components:
   - id: cloudnative-pg
     provides: {capability: databases}
-    defaults: {single-node: optional, multi-node: optional}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
@@ -13,14 +12,12 @@ components:
       - {distribution: kubesolo, platforms: [linux/amd64]}
   - id: percona
     provides: {capability: databases}
-    defaults: {single-node: optional, multi-node: optional}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
       - {distribution: rke2, platforms: [linux/amd64]}
       - {distribution: kubesolo, platforms: [linux/amd64]}
 config:
-  profile: multi-node
   distribution: rke2
   platform: linux/amd64
   add: [databases]

@@ -14,19 +14,18 @@ import (
 
 func TestHostRuns(t *testing.T) {
 	for _, c := range []struct {
-		name    string
-		profile string
-		comp    catalog.Component
-		want    bool
+		name         string
+		distribution string
+		comp         catalog.Component
+		want         bool
 	}{
 		{"listed alone", "rke2", catalog.Component{Distributions: []string{"rke2"}}, true},
 		{"listed distribution", "k3s", catalog.Component{Distributions: []string{"k3s", "rke2"}}, true},
 		{"distribution left out", "kubesolo", catalog.Component{Distributions: []string{"k3s", "rke2"}}, false},
-		{"single-node unsupported", "k3s", catalog.Component{Defaults: map[string]string{"single-node": "unsupported"}}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := hostRuns(c.profile, &c.comp); got != c.want {
-				t.Errorf("hostRuns(%s) = %v, want %v", c.profile, got, c.want)
+			if got := hostRuns(c.distribution, &c.comp); got != c.want {
+				t.Errorf("hostRuns(%s) = %v, want %v", c.distribution, got, c.want)
 			}
 		})
 	}

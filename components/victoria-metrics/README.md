@@ -1,6 +1,6 @@
 ## Introduction
 
-VictoriaMetrics keeps the cluster's metrics history and evaluates alert rules. It scrapes every 30 seconds and keeps 7 days of data on a single node, or 14 days on several nodes, in a 5 Gi volume. Its Alertmanager sends Zeabur OSS's notifications: each project sets its own channels, and the cluster administrator sets the cluster's.
+VictoriaMetrics keeps the cluster's metrics history and evaluates alert rules. It scrapes every 30 seconds and keeps 7 days of data in a 5 Gi volume. Its Alertmanager sends Zeabur OSS's notifications: each project sets its own channels, and the cluster administrator sets the cluster's.
 
 Install it when you want usage history and notifications in Zeabur OSS. It scrapes Pods in every namespace and reads builds, databases, backups and certificates in every namespace to raise alerts. Its node exporter runs on the host network and reads the host's `/proc` and `/sys`.
 

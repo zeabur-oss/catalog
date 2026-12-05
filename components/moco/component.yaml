@@ -15,9 +15,6 @@ metadata:
   license: Apache-2.0 AND GPL-2.0-only
   homepage: https://cybozu-go.github.io/moco/
 provides: {capability: databases}
-defaults:
-  single-node: optional
-  multi-node: optional
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.22.0-0"
 # The webhook and the controller-agent mTLS certificates come from cert-manager.
@@ -37,22 +34,12 @@ releases:
       image:
         repository: ghcr.io/cybozu-go/moco
         tag: 0.37.0@sha256:32e7cab1bdd8ea302e570685696287a9524017f26eaf4ed63d5929e8053d6fce
-    profiles:
-      single-node:
-        # One node: a second replica gains nothing.
-        replicaCount: 1
-        resources:
-          # The chart asks for 100m and 20Mi; grows with MySQLClusters.
-          requests: {cpu: 10m, memory: 64Mi}
-          limits: {memory: 256Mi}
-      multi-node:
-        # The chart's default, stated: leader election keeps one active.
-        replicaCount: 2
-        resources:
-          # Single-node's request; the leader uses about 46Mi on a two-node
-          # cluster with apps. The limit leaves room for more MySQLClusters.
-          requests: {cpu: 10m, memory: 64Mi}
-          limits: {memory: 512Mi}
+      # One node: a second replica gains nothing.
+      replicaCount: 1
+      resources:
+        # The chart asks for 100m and 20Mi; grows with MySQLClusters.
+        requests: {cpu: 10m, memory: 64Mi}
+        limits: {memory: 256Mi}
 
 detection:
   crds: [mysqlclusters.moco.cybozu.com]

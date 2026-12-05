@@ -14,9 +14,6 @@ metadata:
   license: Apache-2.0
   homepage: https://github.com/prometheus/blackbox_exporter
 provides: {capability: uptime-probes}
-defaults:
-  single-node: optional
-  multi-node: recommended
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.21.0-0"
 requires: [{component: victoria-metrics}]
@@ -53,19 +50,10 @@ releases:
           tcp_connect:
             prober: tcp
             timeout: 5s
-    profiles:
-      single-node:
-        resources:
-          # Idles around 15Mi.
-          requests: {cpu: 10m, memory: 16Mi}
-          limits: {memory: 64Mi}
-      multi-node:
-        # Two replicas, so a failure means the target is down.
-        replicas: 2
-        resources:
-          # More probes per interval.
-          requests: {cpu: 20m, memory: 32Mi}
-          limits: {memory: 128Mi}
+      resources:
+        # Idles around 15Mi.
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {memory: 64Mi}
 
 detection:
   helmCharts: [prometheus-blackbox-exporter]

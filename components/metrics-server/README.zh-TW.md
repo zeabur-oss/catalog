@@ -2,7 +2,7 @@
 
 Kubernetes Metrics Server 提供 `metrics.k8s.io` API，內容是每個 Pod 和節點目前用了多少 CPU 與記憶體。每 15 秒向 kubelet 收集數字，不保存歷史，所以是取得即時用量最省資源的來源。
 
-想看 Zeabur 開源版的即時用量、使用 `kubectl top` 或自動擴縮時，就裝它。這個 API 停擺時，Horizontal Pod Autoscaler 也跟著停止。多節點時跑兩個副本，並設定 PodDisruptionBudget，節點排空時仍有一個副本可用。
+想看 Zeabur 開源版的即時用量、使用 `kubectl top` 或自動擴縮時，就裝它。這個 API 停擺時，Horizontal Pod Autoscaler 也跟著停止。它跑一個副本。節點較多的叢集請調高 `replicas` 並開啟 `podDisruptionBudget.enabled`，節點排空時才會有一個副本可用。
 
 Metrics Server 讀取 Pod、節點和 Namespace，以及 kubelet 的節點指標，並註冊一個聚合 API。元件會加一條 NetworkPolicy，讓 API server 連到 10250 連接埠，並在 restricted 的 Pod Security 層級下執行。
 

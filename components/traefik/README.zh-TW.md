@@ -2,7 +2,7 @@
 
 Traefik Proxy 接收來自網際網路的請求，再依網域轉給你的服務。Zeabur 開源版的公開網域、轉址和密碼都靠它，cert-manager 也需要叢集裡有入口元件。
 
-Traefik 處理 Kubernetes Ingress 和 Gateway API 路由（GatewayClass `traefik`），也讀取 Middleware 這類 Traefik 物件。IngressClass 是叢集預設值。Service 會保留用戶端位址（`externalTrafficPolicy: Local`），所以只有執行 Traefik 的節點會收到流量。多節點叢集裡，Traefik 每個節點跑一個 Pod，包含控制平面節點。
+Traefik 處理 Kubernetes Ingress 和 Gateway API 路由（GatewayClass `traefik`），也讀取 Middleware 這類 Traefik 物件。IngressClass 是叢集預設值。Service 會保留用戶端位址（`externalTrafficPolicy: Local`），所以只有執行 Traefik 的節點會收到流量。
 
 元件刻意關掉了幾項功能：儀表板、由 Chart 建立 Gateway，以及 Traefik 物件參照其他 Namespace 的物件。JSON 存取日誌也只保留幾個欄位，不記錄標頭和查詢字串。
 

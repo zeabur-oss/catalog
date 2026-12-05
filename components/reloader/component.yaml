@@ -14,10 +14,6 @@ metadata:
   license: Apache-2.0
   homepage: https://github.com/stakater/Reloader
 provides: {capability: config-reload}
-defaults:
-  single-node: optional
-  multi-node: optional
-
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 releases:
@@ -50,29 +46,10 @@ releases:
           containerSecurityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
-    profiles:
-      single-node:
-        reloader:
-          deployment:
-            resources:
-              # Caches every ConfigMap and Secret; grows with their count.
-              requests: {cpu: 10m, memory: 64Mi}
-              limits: {memory: 256Mi}
-      multi-node:
-        reloader:
-          # Leader election, so a standby takes over when the leader's node
-          # drains. A change made before it holds the Lease (up to 15s) is
-          # missed: syncAfterRestart would cover it by rolling every tracked
-          # workload on each handoff, so it stays off.
-          enableHA: true
-          deployment:
-            # One leader and one standby.
-            replicas: 2
-            resources:
-              # Single-node's request; the leader uses about 44Mi on a two-node
-              # cluster with apps. The limit leaves room for more ConfigMaps and Secrets.
-              requests: {cpu: 10m, memory: 64Mi}
-              limits: {memory: 512Mi}
+          resources:
+            # Caches every ConfigMap and Secret; grows with their count.
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {memory: 256Mi}
 
 detection:
   helmCharts: [reloader]
@@ -85,7 +62,7 @@ security:
     ClusterRole: reads, lists and watches every Secret and ConfigMap; reads,
     updates and patches Deployments, StatefulSets and DaemonSets; creates
     Events. Role in its namespace: lists, reads, watches, creates and updates
-    every ConfigMap there, not only its own, and on multi-node the
+    every ConfigMap there, not only its own, and with enableHA the
     leader-election Lease.
   podSecurity: restricted
 

@@ -15,7 +15,8 @@ import (
 func e2e(fs *flag.FlagSet, r *repo) error {
 	tier := fs.String("tier", "full", strings.Join(tiers, ", ")+" (see tier.go)")
 	cluster := fs.String("cluster", "kind", "smoke, full: kind creates a cluster for each group or test; current uses the cluster that KUBECONFIG names")
-	profile := fs.String("profile", templateProfile, "full: single-node, multi-node (kind), or k3s, rke2 or kubesolo (installed on this host)")
+	distribution := fs.String("distribution", kindDistribution, "full: kind, or k3s, rke2 or kubesolo (installed on this host)")
+	nodes := fs.Int("nodes", 1, "full: nodes of the cluster: 1 or 3 on kind, 1 on a host distribution")
 	write := fs.Bool("write", false, "full: update measurements/ for passing tests")
 	since := fs.String("since", "", "smoke: only what changed since this git commit")
 	keep := fs.Bool("keep", false, "keep the clusters")
@@ -23,14 +24,14 @@ func e2e(fs *flag.FlagSet, r *repo) error {
 	if *cluster != "kind" && *cluster != "current" {
 		return fmt.Errorf("unknown -cluster %q; use kind or current", *cluster)
 	}
-	return runTier(r, *tier, tierOptions{profile: *profile, why: reason{ids: fs.Args(), since: *since},
+	return runTier(r, *tier, tierOptions{target: target{*distribution, *nodes}, why: reason{ids: fs.Args(), since: *since},
 		write: *write, keep: *keep, current: *cluster == "current"})
 }
 
 // newTester returns a Tester with the test-only settings of config/e2e.yaml.
-func newTester(r *repo, profile string) (*catalog.Tester, error) {
+func newTester(r *repo) (*catalog.Tester, error) {
 	cfg := r.e2e
-	t := &catalog.Tester{Catalog: r.cat, Profile: profile, Overrides: cfg.Overrides,
+	t := &catalog.Tester{Catalog: r.cat, Overrides: cfg.Overrides,
 		Replacements: cfg.Replacements, SkipSmoke: cfg.SkipSmoke, Inputs: cfg.Inputs, Unready: map[string]bool{}}
 	for id, inputs := range cfg.Inputs {
 		c, ok := r.cat.Get(id)

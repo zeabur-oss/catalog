@@ -2,7 +2,7 @@
 
 KEDA HTTP Add-on 按流量调整 Web 服务的副本数，空闲时可以缩到零。请求会经过拦截器代理（interceptor proxy）。服务没有副本时，拦截器会先扣住第一个请求，等副本就绪再转过去。它需要 KEDA 组件。
 
-组件把 Pod 的安全上下文设为 `runAsNonRoot` 并套用默认的 seccomp 配置，符合 restricted 的 Pod Security 级别。单节点上，它至少运行一个拦截器和一个 scaler；多节点上，至少运行三个拦截器和两个 scaler。
+组件把 Pod 的安全上下文设为 `runAsNonRoot` 并套用默认的 seccomp 配置，符合 restricted 的 Pod Security 级别。它运行一到三个拦截器和一个 scaler，不设置 PodDisruptionBudget。节点较多的集群请调高 `interceptor.replicas.min` 和 `scaler.replicas`。
 
 Add-on 会读取每个 Namespace 的 Service、EndpointSlice 和它自己的资源，也能创建和修改 ScaledObject。Chart 仍会安装 `HTTPScaledObject` CRD，但上游已经弃用它，请改用 `InterceptorRoute`。
 

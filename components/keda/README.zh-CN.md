@@ -2,7 +2,7 @@
 
 KEDA 按事件调整 Deployment、StatefulSet 等工作负载的副本数，事件可以是队列长度、定时或某个指标，也可以缩到零。伸缩规则写在工作负载所在 Namespace 的 ScaledObject 里。
 
-单节点上，KEDA 是可选的：它占用的内存比伸缩省下的还多。多节点时，Operator 运行两个副本，节点排空时伸缩不会中断。
+单节点上，KEDA 占用的内存可能比伸缩省下的还多。Operator 运行一个副本。节点较多的集群请调高 `operator.replicaCount`，节点排空时伸缩才不会中断。
 
 KEDA 会读取每个 Namespace 的伸缩目标，以及触发器用到的 Secret，并提供外部指标 API（`v1beta1.external.metrics.k8s.io`）。
 

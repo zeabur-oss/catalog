@@ -55,6 +55,12 @@
           "format": "date",
           "type": "string"
         },
+        "nodes": {
+          "description": "The number of nodes of the cluster.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
         "platform": {
           "$ref": "#/$defs/Platform",
           "description": "The platform of the nodes."
@@ -65,10 +71,6 @@
             "$ref": "#/$defs/PodUsage"
           },
           "type": "array"
-        },
-        "profile": {
-          "$ref": "#/$defs/Profile",
-          "description": "The profile whose values it installed."
         },
         "result": {
           "$ref": "#/$defs/RunResult",
@@ -88,7 +90,7 @@
       },
       "required": [
         "distribution",
-        "profile",
+        "nodes",
         "platform",
         "result",
         "measuredAt"
@@ -191,40 +193,33 @@
       ],
       "type": "object"
     },
-    "Profile": {
-      "description": "A deployment layout. Every component describes both.",
-      "oneOf": [
-        {
-          "const": "single-node",
-          "description": "One node.",
-          "type": "string"
-        },
-        {
-          "const": "multi-node",
-          "description": "Three nodes or more.",
-          "type": "string"
-        }
-      ]
-    },
     "Render": {
       "additionalProperties": false,
-      "description": "What `helm template` renders for each profile with the test inputs and every contribution.",
+      "description": "What `helm template` renders with the test inputs and every contribution.",
       "properties": {
         "kubernetesVersion": {
           "description": "The Kubernetes version of the render.",
           "type": "string"
         },
-        "profiles": {
-          "additionalProperties": {
-            "$ref": "#/$defs/RenderedProfile"
+        "persistentVolumeClaims": {
+          "description": "Its `PersistentVolumeClaims`.",
+          "items": {
+            "$ref": "#/$defs/RenderedClaim"
           },
-          "description": "The objects of each profile. A profile where the component is unsupported is missing.",
-          "type": "object"
+          "type": "array"
+        },
+        "workloads": {
+          "description": "Its workloads.",
+          "items": {
+            "$ref": "#/$defs/RenderedWorkload"
+          },
+          "type": "array"
         }
       },
       "required": [
         "kubernetesVersion",
-        "profiles"
+        "workloads",
+        "persistentVolumeClaims"
       ],
       "type": "object"
     },
@@ -283,31 +278,6 @@
       },
       "required": [
         "name"
-      ],
-      "type": "object"
-    },
-    "RenderedProfile": {
-      "additionalProperties": false,
-      "description": "The objects of a component on one profile.",
-      "properties": {
-        "persistentVolumeClaims": {
-          "description": "Its `PersistentVolumeClaims`.",
-          "items": {
-            "$ref": "#/$defs/RenderedClaim"
-          },
-          "type": "array"
-        },
-        "workloads": {
-          "description": "Its workloads.",
-          "items": {
-            "$ref": "#/$defs/RenderedWorkload"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "workloads",
-        "persistentVolumeClaims"
       ],
       "type": "object"
     },
@@ -434,7 +404,7 @@
     },
     "render": {
       "$ref": "#/$defs/Render",
-      "description": "What it renders on each profile."
+      "description": "What it renders."
     },
     "sourceDigest": {
       "description": "The digest of its directory.",

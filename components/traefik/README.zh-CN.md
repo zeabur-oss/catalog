@@ -2,7 +2,7 @@
 
 Traefik Proxy 接收来自互联网的请求，再按域名转给你的服务。Zeabur 开源版的公开域名、重定向和密码都靠它，cert-manager 也需要集群里有入口组件。
 
-Traefik 处理 Kubernetes Ingress 和 Gateway API 路由（GatewayClass `traefik`），也读取 Middleware 这类 Traefik 对象。IngressClass 是集群默认值。Service 会保留客户端地址（`externalTrafficPolicy: Local`），所以只有运行 Traefik 的节点会收到流量。多节点集群里，Traefik 每个节点运行一个 Pod，包含控制平面节点。
+Traefik 处理 Kubernetes Ingress 和 Gateway API 路由（GatewayClass `traefik`），也读取 Middleware 这类 Traefik 对象。IngressClass 是集群默认值。Service 会保留客户端地址（`externalTrafficPolicy: Local`），所以只有运行 Traefik 的节点会收到流量。
 
 组件刻意关掉了几项功能：仪表盘、由 Chart 创建 Gateway，以及 Traefik 对象引用其他 Namespace 的对象。JSON 访问日志也只保留几个字段，不记录请求头和查询字符串。
 

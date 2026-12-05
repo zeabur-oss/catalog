@@ -4,22 +4,17 @@ description: >
 components:
   - id: victoria-logs
     provides: {capability: logs}
-    defaults: {single-node: optional, multi-node: optional}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
       - {distribution: rke2, platforms: [linux/amd64]}
-    installOrder:
-      single-node: [victoria-metrics-operator, victoria-logs]
-      multi-node: [victoria-metrics-operator, victoria-logs]
+    installOrder: [victoria-metrics-operator, victoria-logs]
   - id: victoria-metrics-operator
     provides: {capability: observability-operator}
-    defaults: {single-node: optional, multi-node: optional}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
 config:
-  profile: multi-node
   distribution: rke2
   platform: linux/amd64
   enable: [victoria-logs]

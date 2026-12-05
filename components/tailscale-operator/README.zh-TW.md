@@ -2,7 +2,7 @@
 
 Tailscale Kubernetes operator 會把 Service 或 Ingress 放上你的 tailnet，不必對網際網路開放任何連接埠。Ingress 會得到一個 MagicDNS 名稱和 Let's Encrypt 憑證，所以沒有網域的主機也能提供受信任的 HTTPS。Service 則原樣轉送，沒有 TLS。
 
-這個元件是選用的。它需要 Tailscale 帳號，Ingress 還需要 tailnet 開啟 HTTPS 和 MagicDNS。Operator 不代理 Kubernetes API，也不建立 impersonation 角色。
+它需要 Tailscale 帳號，Ingress 還需要 tailnet 開啟 HTTPS 和 MagicDNS。Operator 不代理 Kubernetes API，也不建立 impersonation 角色。
 
 Operator 會建立、更新和刪除每個 Namespace 的 Service 和 Ingress，讀取節點和 EndpointSlice，並管理 ValidatingAdmissionPolicy。在自己的 `tailscale` Namespace，管理 Secret、ConfigMap、ServiceAccount、StatefulSet、Deployment、Role 和 RoleBinding。Operator 以特權執行，並安裝八個 CRD 和 IngressClass `tailscale`。
 

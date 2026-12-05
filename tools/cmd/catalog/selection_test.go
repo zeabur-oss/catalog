@@ -20,9 +20,8 @@ func scopeRepo(t *testing.T) *repo {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
-	comp := func(id, capability, def string, requires ...string) *catalog.Component {
-		c := &catalog.Component{ID: id, Provides: &catalog.Provides{Capability: capability}, Path: "components/" + id + "/component.yaml",
-			Defaults: map[string]string{"single-node": def}}
+	comp := func(id, capability string, requires ...string) *catalog.Component {
+		c := &catalog.Component{ID: id, Provides: &catalog.Provides{Capability: capability}, Path: "components/" + id + "/component.yaml"}
 		for _, r := range requires {
 			c.Requires = append(c.Requires, catalog.Ref{Component: r})
 		}
@@ -37,10 +36,10 @@ func scopeRepo(t *testing.T) *repo {
 	}
 	return &repo{
 		cat: &catalog.Catalog{Components: []*catalog.Component{
-			comp("traefik", "ingress", "recommended"),
-			comp("local-storage", "storage", "recommended"),
-			comp("metrics-server", "metrics", "optional", "traefik"),
-			comp("postgres", "db", "optional"),
+			comp("traefik", "ingress"),
+			comp("local-storage", "storage"),
+			comp("metrics-server", "metrics", "traefik"),
+			comp("postgres", "db"),
 		}},
 		templates: []*templates.Template{
 			tmpl("alpha", "postgres"),
@@ -51,10 +50,10 @@ func scopeRepo(t *testing.T) *repo {
 	}
 }
 
-// selected returns the single-node IDs that p selects, sorted.
+// selected returns the IDs on 1-node kind that p selects, sorted.
 func selected(t *testing.T, r *repo, p pick) []string {
 	t.Helper()
-	subs, err := subjects(r, templateProfile, p)
+	subs, err := subjects(r, templateTarget, p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,14 +136,14 @@ func TestSharedChangeKeepsOwnChange(t *testing.T) {
 
 func TestFullTierHasNoSince(t *testing.T) {
 	r := scopeRepo(t)
-	if _, err := choose(r, "full", reason{since: "HEAD"}, templateProfile, "amd64"); err == nil {
+	if _, err := choose(r, "full", reason{since: "HEAD"}, templateTarget, "amd64"); err == nil {
 		t.Error("the full tier accepts -since")
 	}
 }
 
 func TestIDsSelectOnlyThem(t *testing.T) {
 	r := scopeRepo(t)
-	p, err := choose(r, "full", reason{ids: []string{"traefik", "alpha"}}, templateProfile, "amd64")
+	p, err := choose(r, "full", reason{ids: []string{"traefik", "alpha"}}, templateTarget, "amd64")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +154,7 @@ func TestIDsSelectOnlyThem(t *testing.T) {
 
 func TestSmokeWithoutReasonSelectsEverything(t *testing.T) {
 	r := scopeRepo(t)
-	p, err := choose(r, "smoke", reason{}, templateProfile, "amd64")
+	p, err := choose(r, "smoke", reason{}, templateTarget, "amd64")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,14 +165,14 @@ func TestSmokeWithoutReasonSelectsEverything(t *testing.T) {
 
 func TestUnknownIDFails(t *testing.T) {
 	r := scopeRepo(t)
-	if _, err := choose(r, "full", reason{ids: []string{"ingress/nginx"}}, templateProfile, "amd64"); err == nil {
+	if _, err := choose(r, "full", reason{ids: []string{"ingress/nginx"}}, templateTarget, "amd64"); err == nil {
 		t.Error("an unknown ID is accepted")
 	}
 }
 
 func TestOneReasonAtATime(t *testing.T) {
 	r := scopeRepo(t)
-	if _, err := choose(r, "smoke", reason{ids: []string{"traefik"}, since: "HEAD"}, templateProfile, "amd64"); err == nil {
+	if _, err := choose(r, "smoke", reason{ids: []string{"traefik"}, since: "HEAD"}, templateTarget, "amd64"); err == nil {
 		t.Error("IDs and -since together are accepted")
 	}
 }
@@ -211,15 +210,15 @@ func staleRepo(t *testing.T) *repo {
 	return r
 }
 
-// record adds a passing run of id on profile and arch with the current
-// inputs, after change if it is set.
-func record(t *testing.T, r *repo, id, profile, arch string, change func(*Environment)) {
+// record adds a passing run of id on tg and arch with the current inputs,
+// after change if it is set.
+func record(t *testing.T, r *repo, id string, tg target, arch string, change func(*Environment)) {
 	t.Helper()
 	cfg, err := loadConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
-	env, err := inputs(r, cfg, id, profile, arch)
+	env, err := inputs(r, cfg, id, tg, arch)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,12 +239,12 @@ func record(t *testing.T, r *repo, id, profile, arch string, change func(*Enviro
 }
 
 // recordAll records a passing run of the current inputs of every component
-// and template on single-node, amd64 and arm64.
+// and template on 1-node kind, amd64 and arm64.
 func recordAll(t *testing.T, r *repo) {
 	t.Helper()
 	for _, id := range everything {
 		for _, arch := range []string{"amd64", "arm64"} {
-			record(t, r, id, templateProfile, arch, nil)
+			record(t, r, id, templateTarget, arch, nil)
 		}
 	}
 }
@@ -259,13 +258,13 @@ func pin(t *testing.T, kind, k3s string) {
 	}
 }
 
-func staleOn(t *testing.T, r *repo, profile, arch string) []string {
+func staleOn(t *testing.T, r *repo, tg target, arch string) []string {
 	t.Helper()
-	p, err := choose(r, "full", reason{}, profile, arch)
+	p, err := choose(r, "full", reason{}, tg, arch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	subs, err := profileSubjects(r, profile, p)
+	subs, err := subjects(r, tg, p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +279,7 @@ func staleOn(t *testing.T, r *repo, profile, arch string) []string {
 func TestFreshSelectsNothing(t *testing.T) {
 	r := staleRepo(t)
 	recordAll(t, r)
-	if got := staleOn(t, r, templateProfile, "amd64"); len(got) > 0 {
+	if got := staleOn(t, r, templateTarget, "amd64"); len(got) > 0 {
 		t.Errorf("stale %v, want nothing after a passing run of every current input", got)
 	}
 }
@@ -292,7 +291,7 @@ func TestMissingRunIsStale(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"beta", "gamma", "metrics-server", "traefik"}
-	if got := staleOn(t, r, templateProfile, "amd64"); !slices.Equal(got, want) {
+	if got := staleOn(t, r, templateTarget, "amd64"); !slices.Equal(got, want) {
 		t.Errorf("stale %v, want traefik and what installs it: %v", got, want)
 	}
 }
@@ -303,7 +302,7 @@ func TestChangedFileIsStale(t *testing.T) {
 	if err := os.WriteFile(filepath.Join("templates", "alpha", "manifests.yaml"), []byte("kind: Service\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := staleOn(t, r, templateProfile, "amd64"); !slices.Equal(got, []string{"alpha"}) {
+	if got := staleOn(t, r, templateTarget, "amd64"); !slices.Equal(got, []string{"alpha"}) {
 		t.Errorf("stale %v, want only alpha, whose directory changed", got)
 	}
 }
@@ -314,9 +313,9 @@ func TestChangedDependencyIsStale(t *testing.T) {
 	if err := os.WriteFile(filepath.Join("components", "traefik", "component.yaml"), []byte("id: traefik\nport: 80\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	record(t, r, "traefik", templateProfile, "amd64", nil)
+	record(t, r, "traefik", templateTarget, "amd64", nil)
 	want := []string{"beta", "gamma", "metrics-server"}
-	if got := staleOn(t, r, templateProfile, "amd64"); !slices.Equal(got, want) {
+	if got := staleOn(t, r, templateTarget, "amd64"); !slices.Equal(got, want) {
 		t.Errorf("stale %v, want what ran with the old traefik: %v", got, want)
 	}
 }
@@ -324,8 +323,8 @@ func TestChangedDependencyIsStale(t *testing.T) {
 func TestRunWithoutDependencyDigestsIsStale(t *testing.T) {
 	r := staleRepo(t)
 	recordAll(t, r)
-	record(t, r, "metrics-server", templateProfile, "amd64", func(e *Environment) { e.Dependencies = nil })
-	if got := staleOn(t, r, templateProfile, "amd64"); !slices.Equal(got, []string{"metrics-server"}) {
+	record(t, r, "metrics-server", templateTarget, "amd64", func(e *Environment) { e.Dependencies = nil })
+	if got := staleOn(t, r, templateTarget, "amd64"); !slices.Equal(got, []string{"metrics-server"}) {
 		t.Errorf("stale %v, want metrics-server, whose run has no digest of traefik", got)
 	}
 }
@@ -349,13 +348,13 @@ func TestPinnedReleaseChangeIsStale(t *testing.T) {
 			}
 			recordAll(t, r)
 			for _, id := range hostTested {
-				record(t, r, id, "k3s", "amd64", nil)
+				record(t, r, id, target{"k3s", 1}, "amd64", nil)
 			}
 			pin(t, c.kind, c.k3s)
-			if got := staleOn(t, r, templateProfile, "amd64"); !slices.Equal(got, c.kindStale) {
+			if got := staleOn(t, r, templateTarget, "amd64"); !slices.Equal(got, c.kindStale) {
 				t.Errorf("stale on kind %v, want %v", got, c.kindStale)
 			}
-			if got := staleOn(t, r, "k3s", "amd64"); !slices.Equal(got, c.k3sStale) {
+			if got := staleOn(t, r, target{"k3s", 1}, "amd64"); !slices.Equal(got, c.k3sStale) {
 				t.Errorf("stale on k3s %v, want %v", got, c.k3sStale)
 			}
 		})
@@ -383,19 +382,19 @@ func TestPinnedAddOnChangeIsStale(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			r := staleRepo(t)
 			for _, comp := range r.cat.Components {
-				comp.Distributions = []string{"rke2", kubesoloProfile}
+				comp.Distributions = []string{"rke2", kubesoloDistribution}
 			}
 			pinAddOns(t, "v0.0.31", "v0.3.0")
 			recordAll(t, r)
 			for _, id := range hostTested {
-				record(t, r, id, "rke2", "amd64", nil)
-				record(t, r, id, kubesoloProfile, "amd64", nil)
+				record(t, r, id, target{"rke2", 1}, "amd64", nil)
+				record(t, r, id, target{kubesoloDistribution, 1}, "amd64", nil)
 			}
 			pinAddOns(t, c.localPath, c.helmController)
-			if got := staleOn(t, r, "rke2", "amd64"); !slices.Equal(got, c.rke2Stale) {
+			if got := staleOn(t, r, target{"rke2", 1}, "amd64"); !slices.Equal(got, c.rke2Stale) {
 				t.Errorf("stale on rke2 %v, want %v", got, c.rke2Stale)
 			}
-			if got := staleOn(t, r, kubesoloProfile, "amd64"); !slices.Equal(got, c.kubesoloStale) {
+			if got := staleOn(t, r, target{kubesoloDistribution, 1}, "amd64"); !slices.Equal(got, c.kubesoloStale) {
 				t.Errorf("stale on kubesolo %v, want %v", got, c.kubesoloStale)
 			}
 		})
@@ -410,7 +409,7 @@ func TestMergeDropsRunsOfOtherInputs(t *testing.T) {
 	}
 	// A result of the new traefik, from a run older than the one that
 	// recorded the rest.
-	record(t, r, "traefik", templateProfile, "amd64", func(e *Environment) { e.MeasuredAt = "2026-11-01" })
+	record(t, r, "traefik", templateTarget, "amd64", func(e *Environment) { e.MeasuredAt = "2026-11-01" })
 	cfg, err := loadConfig()
 	if err != nil {
 		t.Fatal(err)
@@ -442,13 +441,13 @@ func TestMergeDropsRunsOfOtherInputs(t *testing.T) {
 func TestFailedLastRunIsStale(t *testing.T) {
 	r := staleRepo(t)
 	recordAll(t, r)
-	record(t, r, "local-storage", templateProfile, "amd64", func(e *Environment) { e.Result = resultFailed })
+	record(t, r, "local-storage", templateTarget, "amd64", func(e *Environment) { e.Result = resultFailed })
 	want := []string{"beta", "gamma", "local-storage"}
-	if got := staleOn(t, r, templateProfile, "amd64"); !slices.Equal(got, want) {
+	if got := staleOn(t, r, templateTarget, "amd64"); !slices.Equal(got, want) {
 		t.Errorf("stale %v, want %v", got, want)
 	}
-	record(t, r, "local-storage", templateProfile, "amd64", nil)
-	if got := staleOn(t, r, templateProfile, "amd64"); len(got) > 0 {
+	record(t, r, "local-storage", templateTarget, "amd64", nil)
+	if got := staleOn(t, r, templateTarget, "amd64"); len(got) > 0 {
 		t.Errorf("stale %v, want nothing once a later run passed", got)
 	}
 }
@@ -456,11 +455,11 @@ func TestFailedLastRunIsStale(t *testing.T) {
 func TestStaleIsPerArchitecture(t *testing.T) {
 	r := staleRepo(t)
 	recordAll(t, r)
-	record(t, r, "traefik", templateProfile, "arm64", func(e *Environment) { e.SourceDigest = "h1:older" })
-	if got := staleOn(t, r, templateProfile, "amd64"); len(got) > 0 {
+	record(t, r, "traefik", templateTarget, "arm64", func(e *Environment) { e.SourceDigest = "h1:older" })
+	if got := staleOn(t, r, templateTarget, "amd64"); len(got) > 0 {
 		t.Errorf("stale on amd64 %v, want nothing", got)
 	}
-	if got := staleOn(t, r, templateProfile, "arm64"); !slices.Contains(got, "traefik") {
+	if got := staleOn(t, r, templateTarget, "arm64"); !slices.Contains(got, "traefik") {
 		t.Errorf("stale on arm64 %v, want traefik", got)
 	}
 }
@@ -471,13 +470,13 @@ func TestStaleIsPerDistribution(t *testing.T) {
 		c.Distributions = []string{"k3s"}
 	}
 	recordAll(t, r)
-	if got := staleOn(t, r, "k3s", "amd64"); !slices.Contains(got, "traefik") {
+	if got := staleOn(t, r, target{"k3s", 1}, "amd64"); !slices.Contains(got, "traefik") {
 		t.Errorf("stale on k3s %v, want traefik, which has run on kind only", got)
 	}
 	for _, id := range []string{"traefik", "local-storage", "metrics-server"} {
-		record(t, r, id, "k3s", "amd64", nil)
+		record(t, r, id, target{"k3s", 1}, "amd64", nil)
 	}
-	if got := staleOn(t, r, "k3s", "amd64"); len(got) > 0 {
+	if got := staleOn(t, r, target{"k3s", 1}, "amd64"); len(got) > 0 {
 		t.Errorf("stale on k3s %v, want nothing", got)
 	}
 }
@@ -488,7 +487,7 @@ func TestUnreadyIsNeverStale(t *testing.T) {
 	if err := os.Remove(measurementPath("postgres")); err != nil {
 		t.Fatal(err)
 	}
-	if got := staleOn(t, r, templateProfile, "amd64"); len(got) > 0 {
+	if got := staleOn(t, r, templateTarget, "amd64"); len(got) > 0 {
 		t.Errorf("stale %v, want nothing: an unready component has no measurement to compare", got)
 	}
 }

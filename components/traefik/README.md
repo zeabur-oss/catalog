@@ -2,7 +2,7 @@
 
 Traefik Proxy receives requests from the internet and sends them to your services by domain. Zeabur OSS public domains, redirects and passwords use it, and cert-manager needs an ingress component in the cluster.
 
-It serves Kubernetes Ingress objects and Gateway API routes (GatewayClass `traefik`), and it reads Traefik objects such as Middleware. Its IngressClass is the cluster default. Its Service keeps client addresses (`externalTrafficPolicy: Local`), so only nodes that run Traefik receive traffic. On a multi-node cluster, Traefik runs one pod per node, control-plane nodes included.
+It serves Kubernetes Ingress objects and Gateway API routes (GatewayClass `traefik`), and it reads Traefik objects such as Middleware. Its IngressClass is the cluster default. Its Service keeps client addresses (`externalTrafficPolicy: Local`), so only nodes that run Traefik receive traffic.
 
 The component turns some things off. The dashboard is off. The chart creates no Gateway. Traefik objects cannot reference objects in other namespaces. The JSON access log keeps a short list of fields and never logs headers or query strings.
 

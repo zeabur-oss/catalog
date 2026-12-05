@@ -9,8 +9,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::common::{
-    ApiVersion, Distribution, Generate, LicenseUrls, Locales, Mode, PerProfile, PodSecurity,
-    Profile, Reference, SecretRef, Summary, WorkloadKind,
+    ApiVersion, Distribution, Generate, LicenseUrls, Locales, PodSecurity, Reference, SecretRef,
+    Summary, WorkloadKind,
 };
 use crate::values::Values;
 
@@ -33,8 +33,6 @@ pub struct Component {
     pub kind: ComponentKind,
     /// Its name and summary.
     pub metadata: Metadata,
-    /// Whether each profile installs it by default.
-    pub defaults: PerProfile<Mode>,
     /// The distributions it runs on and e2e tests it on.
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
@@ -116,12 +114,6 @@ impl Component {
             || self.releases.iter().find(|r| matches!(r, Release::Helm(_))),
             |name| self.release(name),
         )
-    }
-
-    /// Its mode on `profile`.
-    #[must_use]
-    pub const fn mode(&self, profile: Profile) -> Mode {
-        self.defaults.mode(profile)
     }
 
     /// Whether this reader can install it: every release type, its pod security level and the
@@ -340,12 +332,9 @@ pub struct HelmRelease {
     /// Images, without tag, that the chart cannot pin by digest.
     #[serde(default, rename = "unpinnedImages")]
     pub unpinned_images: Vec<String>,
-    /// Helm values for every profile.
+    /// Helm values.
     #[serde(default, skip_serializing_if = "Values::is_empty")]
     pub values: Values,
-    /// Values merged over `values` on each profile.
-    #[serde(default)]
-    pub profiles: ProfileValues,
 }
 
 impl HelmRelease {
@@ -353,30 +342,6 @@ impl HelmRelease {
     #[must_use]
     pub fn helm_name(&self) -> &str {
         self.release_name.as_deref().unwrap_or(&self.name)
-    }
-}
-
-/// Values for some profiles, as YAML.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "kebab-case")]
-pub struct ProfileValues {
-    /// On `single-node`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub single_node: Option<Values>,
-    /// On `multi-node`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub multi_node: Option<Values>,
-}
-
-impl ProfileValues {
-    /// The values on `profile`.
-    #[must_use]
-    pub const fn get(&self, profile: Profile) -> Option<&Values> {
-        match profile {
-            Profile::SingleNode => self.single_node.as_ref(),
-            Profile::MultiNode => self.multi_node.as_ref(),
-        }
     }
 }
 

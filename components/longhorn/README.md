@@ -1,8 +1,8 @@
 ## Introduction
 
-Longhorn is block storage that keeps copies of each volume on other nodes. A volume survives the loss of its node, follows its Pod to another node, and can grow in place. Install it on a multi-node cluster, where it becomes the default storage class. On a single node it is optional: a copy has no other node to go to, but you still get expandable volumes and snapshots. It does not run on KubeSolo.
+Longhorn is block storage that keeps copies of each volume on other nodes. A volume survives the loss of its node, follows its Pod to another node, and can grow in place. On a single node a copy has no other node to go to, but you still get expandable volumes and snapshots. It does not run on KubeSolo.
 
-The component asks for up to three copies per volume, one per node, and uses as many as you have nodes. With fewer nodes than copies, volumes still attach and gain the missing copies as nodes join. On a single node, `local-path` stays the default storage class and the `longhorn` class asks for one copy.
+The component installs with one copy per volume, and `local-path` stays the default storage class. On a cluster with more nodes, raise `persistence.defaultClassReplicaCount`. With fewer nodes than copies, volumes still attach and gain the missing copies as nodes join.
 
 Longhorn runs privileged Pods on every node. They mount `/dev`, `/proc`, `/boot`, `/etc` and `/var/lib/longhorn` from the host, and they manage Pods, PersistentVolumes and storage classes in the whole cluster. The Longhorn UI has no login. It has no Ingress, and a NetworkPolicy blocks other Pods from reaching it.
 

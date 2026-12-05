@@ -15,7 +15,7 @@ use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use serde::Deserialize;
 use serde_json::json;
 use zeabur_catalog_format::Catalog;
-use zeabur_catalog_format::common::{Mode, PodSecurity, Profile};
+use zeabur_catalog_format::common::PodSecurity;
 use zeabur_catalog_format::component::default_accounts;
 use zeabur_catalog_format::problem::{DryRunProblem, FieldPath, Problem};
 
@@ -93,7 +93,7 @@ pub(crate) fn by_namespace<'a>(
 struct Send {
     /// The file a refusal is reported in.
     file: PathBuf,
-    /// What they are, such as `single-node postgresql/cnpg`.
+    /// What they are, such as `postgresql/cnpg`.
     subject: String,
     namespace: String,
     text: String,
@@ -164,48 +164,39 @@ pub(crate) fn stream<'a>(docs: impl IntoIterator<Item = &'a str>) -> String {
     })
 }
 
-/// Adds every release that each profile renders under `dir`, and each component's network
-/// policies.
+/// Adds every release rendered under `dir`, and each component's network policies.
 fn components(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), String> {
-    for profile in Profile::ALL {
-        for (id, component) in &catalog.components {
-            if *component.defaults.get(profile) == Mode::Unsupported {
+    for (id, component) in &catalog.components {
+        let file = Path::new("components").join(id).join("component.yaml");
+        let accounts = default_accounts(component);
+        for release in accounts.iter().chain(&component.releases) {
+            let (Some(name), Some(namespace)) = (release.name(), release.namespace()) else {
                 continue;
-            }
-            let file = Path::new("components").join(id).join("component.yaml");
-            let accounts = default_accounts(component);
-            for release in accounts.iter().chain(&component.releases) {
-                let (Some(name), Some(namespace)) = (release.name(), release.namespace()) else {
-                    continue;
-                };
-                let path = dir
-                    .join(profile.as_str())
-                    .join(id)
-                    .join(format!("{name}.yaml"));
-                let data = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-                plan.namespaces.insert(namespace.to_owned());
-                let docs = docs(&data, namespace).map_err(|e| format!("{id}/{name}: {e}"))?;
-                for doc in &docs {
-                    plan.namespaces.insert(doc.namespace.clone());
-                    match doc.kind.as_str() {
-                        "CustomResourceDefinition" => {
-                            plan.crds.insert(doc.name.clone(), doc.text.clone());
-                        }
-                        "Namespace" => {
-                            plan.namespaces.insert(doc.name.clone());
-                        }
-                        _ => {}
+            };
+            let path = dir.join("components").join(id).join(format!("{name}.yaml"));
+            let data = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            plan.namespaces.insert(namespace.to_owned());
+            let docs = docs(&data, namespace).map_err(|e| format!("{id}/{name}: {e}"))?;
+            for doc in &docs {
+                plan.namespaces.insert(doc.namespace.clone());
+                match doc.kind.as_str() {
+                    "CustomResourceDefinition" => {
+                        plan.crds.insert(doc.name.clone(), doc.text.clone());
                     }
+                    "Namespace" => {
+                        plan.namespaces.insert(doc.name.clone());
+                    }
+                    _ => {}
                 }
-                for (namespace, text) in by_namespace(&docs) {
-                    plan.sends.push(Send {
-                        file: file.clone(),
-                        subject: format!("{} {id}/{name}", profile.as_str()),
-                        namespace,
-                        text,
-                        strict: false,
-                    });
-                }
+            }
+            for (namespace, text) in by_namespace(&docs) {
+                plan.sends.push(Send {
+                    file: file.clone(),
+                    subject: format!("{id}/{name}"),
+                    namespace,
+                    text,
+                    strict: false,
+                });
             }
         }
     }

@@ -1,15 +1,13 @@
-description: enable installs an optional component by its id.
+description: enable installs a component by its id.
 components:
   - id: gatus
     provides: {capability: uptime-probes}
-    defaults: {single-node: optional, multi-node: optional}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
       - {distribution: rke2, platforms: [linux/amd64]}
       - {distribution: kubesolo, platforms: [linux/amd64]}
 config:
-  profile: single-node
   distribution: kubesolo
   platform: linux/amd64
   enable: [gatus]

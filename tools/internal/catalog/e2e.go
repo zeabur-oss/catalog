@@ -22,7 +22,6 @@ const smokeNamespace = "catalog-smoke"
 // Tester installs components on the current kubectl context one at a time.
 type Tester struct {
 	Catalog   *Catalog
-	Profile   string
 	Overrides map[string]map[string]string // test-only values per component and release
 	Unready   map[string]bool              // components that cannot become ready without credentials
 	// Test-only text replacements in manifests, per component and release.
@@ -92,7 +91,7 @@ func kubectl(args ...string) (string, error) { return Kubectl(nil, args...) }
 // uninstalls everything and fails on anything left behind.
 func (t *Tester) Test(id string) (res Result) {
 	res.ID = id
-	order, err := t.Catalog.InstallOrder(ByID(id), t.Profile)
+	order, err := t.Catalog.InstallOrder(ByID(id))
 	if err != nil {
 		res.Err = err
 		return
@@ -190,7 +189,7 @@ func (t *Tester) Share() { t.shared = newRun() }
 // residue.
 func (t *Tester) Quick(id string, keep bool) error {
 	r := t.shared
-	order, err := t.Catalog.InstallOrder(ByID(id), t.Profile)
+	order, err := t.Catalog.InstallOrder(ByID(id))
 	if err != nil {
 		return err
 	}
@@ -257,7 +256,7 @@ func (t *Tester) Install(refs []Ref) (uninstall func() error, err error) {
 		}
 		return errors.Join(errs...)
 	}
-	order, err := t.Catalog.InstallOrder(refs, t.Profile)
+	order, err := t.Catalog.InstallOrder(refs)
 	if err != nil {
 		return uninstall, err
 	}
@@ -349,7 +348,7 @@ func (t *Tester) installRelease(r *run, c *Component, rel Release) error {
 	if inputs == nil {
 		inputs = c.testInputs()
 	}
-	vals, err := c.values(rel, t.Profile, inputs)
+	vals, err := c.values(rel, inputs)
 	if err != nil {
 		return err
 	}

@@ -5,18 +5,14 @@ description: >
 components:
   - id: zeabur-builder
     provides: {capability: builds}
-    defaults: {single-node: optional, multi-node: optional}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
       - {distribution: rke2, platforms: [linux/amd64]}
       - {distribution: kubesolo, platforms: [linux/amd64]}
-    installOrder:
-      single-node: [cert-manager, zeabur-builder]
-      multi-node: [cert-manager, zeabur-builder]
+    installOrder: [cert-manager, zeabur-builder]
   - id: cert-manager
     provides: {capability: certificates}
-    defaults: {single-node: recommended, multi-node: recommended}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
@@ -24,38 +20,31 @@ components:
       - {distribution: kubesolo, platforms: [linux/amd64]}
   - id: traefik
     provides: {capability: ingress}
-    defaults: {single-node: recommended, multi-node: recommended}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
       - {distribution: rke2, platforms: [linux/amd64]}
       - {distribution: kubesolo, platforms: [linux/amd64]}
-    installOrder:
-      single-node: [cert-manager, traefik]
-      multi-node: [cert-manager, traefik]
+    installOrder: [cert-manager, traefik]
   - id: victoria-logs
     provides: {capability: logs}
-    defaults: {single-node: recommended, multi-node: recommended}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
       - {distribution: rke2, platforms: [linux/amd64]}
       - {distribution: kubesolo, platforms: [linux/amd64]}
-    installOrder:
-      single-node: [victoria-metrics-operator, victoria-logs]
-      multi-node: [victoria-metrics-operator, victoria-logs]
+    installOrder: [victoria-metrics-operator, victoria-logs]
   - id: victoria-metrics-operator
     provides: {capability: observability-operator}
-    defaults: {single-node: optional, multi-node: optional}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
       - {distribution: rke2, platforms: [linux/amd64]}
       - {distribution: kubesolo, platforms: [linux/amd64]}
 config:
-  profile: multi-node
   distribution: rke2
   platform: linux/amd64
+  add: [cert-manager, traefik, victoria-logs]
   enable: [zeabur-builder]
 want:
   components:

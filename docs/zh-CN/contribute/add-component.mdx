@@ -18,7 +18,7 @@ description: 创建组件文件、通过本地检查，并提交包含 signed-of
 
 选择 capability（用途类别），并挑选采用 OSI 批准许可证的上游项目。优先选择 CNCF 或 Kubernetes SIG 项目。
 
-如果许可证属于 `optInOnly`（例如 `SSPL-1.0`），每个 profile 都只能设为可选（`optional`）或 `unsupported`。
+未经 OSI 批准的许可证（例如 `SSPL-1.0`）必须列在 [`config/licenses.yaml`](../../../config/licenses.yaml) 的 `optInOnly` 中。
 
 </Step>
 
@@ -28,7 +28,7 @@ description: 创建组件文件、通过本地检查，并提交包含 signed-of
 
 参考类似的组件，创建 `components/<id>/component.yaml`，并在同一个目录写好 README。ID 是上游的名称，例如 `traefik`。在 `provides` 写明 capability，例如 `provides: {capability: ingress}`。
 
-为 `single-node` 和 `multi-node` 这两个 profile（配置组合）分别指定配置值，并各加一条注释说明原因。
+在 `values` 中为每个 release 指定一组配置值。1 个节点和 3 个节点的集群都安装相同的配置值。每个配置值都要加一条注释说明原因。
 
 </Step>
 

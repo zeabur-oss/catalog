@@ -11,7 +11,7 @@ description: Learn when each CI tier runs, what it checks, and how to configure 
 - `smoke` and `full` create kind clusters and require Linux and Docker. Add `-cluster current` to use the cluster specified by `KUBECONFIG` instead.
 - Tests on k3s, RKE2 and KubeSolo install the distribution on the host itself. They need root on a disposable Linux host without Docker. Before and after each test, they remove the distribution and clean up the mounts, network links, routes and firewall rules that its pods left on the host.
 
-Standard tests use the `single-node` or `multi-node` profile, each with its own set of settings.
+Each component has one set of values. Every test installs the same values, on a cluster of 1 node or 3 nodes.
 
 ## `check`: Check every pull request
 
@@ -31,7 +31,7 @@ Run the Go tests, `gofmt`, ShellCheck and actionlint.
 
 ### Validate files and template requirements
 
-Validate all files against their schemas, and confirm that each template's `requires` resolves in both profiles.
+Validate all files against their schemas, and confirm that each template's `requires` resolves.
 
 </Step>
 
@@ -39,24 +39,21 @@ Validate all files against their schemas, and confirm that each template's `requ
 
 ### Check component licenses
 
-Reject component licenses that aren't OSI-approved. Exceptions must meet both conditions:
-
-- The license appears in `optInOnly` in [`config/licenses.yaml`](../../config/licenses.yaml).
-- No profile enables the component by default (recommended).
+Reject component licenses that aren't OSI-approved, unless the license appears in `optInOnly` in [`config/licenses.yaml`](../../config/licenses.yaml).
 
 </Step>
 
 <Step>
 
-### Check profile rendering
+### Check component rendering
 
-Render each profile twice. Both outputs must match exactly.
+Render each component twice. Both outputs must match exactly.
 
 Then validate the output with kubeconform for every Kubernetes version listed in [`config/kubernetes.yaml`](../../config/kubernetes.yaml). Validate custom resources against the CRDs from the same rendering.
 
-Then dry-run upgrades and profile switches. For each component, apply one render to the API server and send another over it with `--dry-run=server`: each profile's render over the other's, and, for each profile, the render of the pull request's base over this one's. The base is the merge-base with `main`, rendered with its own tools. When a release's CRDs differ, the check installs the base's CRDs first, applies the base's objects, then installs the new CRDs before the dry run, as an upgrade does. An object of the base that does not apply against the base's own CRDs fails the check. Namespaces, webhook configurations and Helm hooks are left out of the comparison, and so are the CRDs themselves. The check fails when the API server refuses an update, and names the component and the object. A StatefulSet whose `volumeClaimTemplates` change is one such case, because Kubernetes can't change that field in place.
+Then dry-run upgrades. For each component, apply the render of the pull request's base to the API server and send this one's render over it with `--dry-run=server`. The base is the merge-base with `main`, rendered with its own tools. When a release's CRDs differ, the check installs the base's CRDs first, applies the base's objects, then installs the new CRDs before the dry run, as an upgrade does. An object of the base that does not apply against the base's own CRDs fails the check. Namespaces, webhook configurations and Helm hooks are left out of the comparison, and so are the CRDs themselves. The check fails when the API server refuses an update, and names the component and the object. A StatefulSet whose `volumeClaimTemplates` change is one such case, because Kubernetes can't change that field in place.
 
-When the check fails, look first for a change that updates in place, such as keeping the field's value. If there is none, mark the change file in `.changeset/` as `major` and write the migration steps in it. The check then accepts that upgrade refusal and logs it as an intended break. It never accepts a profile switch, so set the field to the same value in both profiles.
+When the check fails, look first for a change that updates in place, such as keeping the field's value. If there is none, mark the change file in `.changeset/` as `major` and write the migration steps in it. The check then accepts that upgrade refusal and logs it as an intended break.
 
 </Step>
 
@@ -74,7 +71,7 @@ Render each template with test inputs, then check security rules, upstream Pod S
 
 Start etcd and kube-apiserver from [`flake.nix`](../../flake.nix), use the Kubernetes version that matches the RKE2 release in [`config/kubernetes.yaml`](../../config/kubernetes.yaml), and load only the rendered CRDs.
 
-Then use `kubectl apply --dry-run=server` to send the rendered output for all components in both profiles and all templates to the API server. The API server checks fields, defaults, CEL rules, and Pod Security without running workloads.
+Then use `kubectl apply --dry-run=server` to send the rendered output for all components and all templates to the API server. The API server checks fields, defaults, CEL rules, and Pod Security without running workloads.
 
 Each template's Namespace generates warnings at its own enforce level. Any warning fails that template's test.
 
@@ -92,7 +89,7 @@ Build `bundle.tar.gz` with `nix build .#release` and the static API with `zeabur
 
 ## `smoke`: Install what a change affects
 
-In the merge queue, `ci.yml` installs the following items in a single-node amd64 kind cluster, then runs smoke checks:
+In the merge queue, `ci.yml` installs the following items in a 1-node amd64 kind cluster, then runs smoke checks:
 
 - Changed components and templates.
 - Components and templates that a changed item needs.
@@ -108,7 +105,7 @@ If a change affects `config/kubernetes.yaml`, `smoke` tests everything. If it af
 
 `weekly.yml` calls `e2e.yml` to run `full` on what is stale, and on what installs it. It runs after a push to `main` that changes `components/` or `templates/`, every Saturday, and when you run it by hand. A manual run can test only some IDs instead (`components`).
 
-Each run records its inputs: the `sourceDigest` of the component or template, the `sourceDigest` of each component installed before it (`dependencies`), the release of each add-on that a host profile installs (`addOns`), and the release that [`config/kubernetes.yaml`](../../config/kubernetes.yaml) pins, the kind node's `kubernetesVersion` or the host distribution's `distributionVersion`. A component or template is stale on a profile and architecture when it has no run there, its run there failed, or the inputs of that run differ from the current ones. `catalog list -tier full` prints what a run would test, and `catalog e2e -tier full` without IDs tests it.
+Each run records its inputs: the `sourceDigest` of the component or template, the `sourceDigest` of each component installed before it (`dependencies`), the release of each add-on that a host distribution installs (`addOns`), and the release that [`config/kubernetes.yaml`](../../config/kubernetes.yaml) pins, the kind node's `kubernetesVersion` or the host distribution's `distributionVersion`. A component or template is stale on a distribution, node count and architecture when it has no run there, its run there failed, or the inputs of that run differ from the current ones. `catalog list -tier full` prints what a run would test, and `catalog e2e -tier full` without IDs tests it.
 
 The inputs don't cover everything that can change a result. After one of these changes, run `weekly.yml` by hand with the IDs it affects in `components`:
 
@@ -118,7 +115,7 @@ The inputs don't cover everything that can change a result. After one of these c
 
 Before tagging a release, merge the open measurements pull request, then check that `catalog list -tier full` on the commit to tag prints an empty `include`. Otherwise run `weekly.yml` on `main`, merge its pull request and check again.
 
-`full` creates a fresh kind cluster for each component and profile on amd64 and arm64. `single-node` uses one node, and `multi-node` uses three nodes.
+`full` creates a fresh kind cluster for each component on amd64 and arm64, once with 1 node and once with 3 nodes (`-nodes 1` or `-nodes 3`). Both install the same values.
 
 <Steps>
 
@@ -156,9 +153,9 @@ The `unready` list in [`config/e2e.yaml`](../../config/e2e.yaml) identifies comp
 
 ### Templates and resource budgets
 
-`full` installs each template and its required components in a single-node amd64 cluster, runs smoke checks, then uses the same sampling method to measure idle memory and CPU usage for Pods in the template's Namespace.
+`full` installs each template and its required components in a 1-node amd64 kind cluster, runs smoke checks, then uses the same sampling method to measure idle memory and CPU usage for Pods in the template's Namespace.
 
-Component measurements are stored in `measurements/components/<id>.json`, and template measurements in `measurements/templates/<id>.json`. `environments` has one entry for each environment. `distribution`, `profile`, `platform`, `kubernetesVersion` and `distributionVersion` name the environment. `distribution` is `kind`, `k3s`, `rke2` or `kubesolo`, and `distributionVersion` is the release of a distribution on the host. kind has none. `result` is `passed` or `failed`, and a reader treats any other value as not passed. `versions` lists the version of each release for a component, and the tag and digest of each image for a template.
+Component measurements are stored in `measurements/components/<id>.json`, and template measurements in `measurements/templates/<id>.json`. `environments` has one entry for each environment. `distribution`, `nodes`, `platform`, `kubernetesVersion` and `distributionVersion` name the environment. `distribution` is `kind`, `k3s`, `rke2` or `kubesolo`. `nodes` is the number of nodes: 1 or 3 on kind, 1 on a host distribution. `distributionVersion` is the release of a distribution on the host. kind has none. `result` is `passed` or `failed`, and a reader treats any other value as not passed. `versions` lists the version of each release for a component, and the tag and digest of each image for a template.
 
 ```json
 {
@@ -166,7 +163,7 @@ Component measurements are stored in `measurements/components/<id>.json`, and te
   "environments": [
     {
       "distribution": "k3s",
-      "profile": "single-node",
+      "nodes": 1,
       "platform": {"os": "linux", "architecture": "arm64"},
       "kubernetesVersion": "v1.37.2",
       "distributionVersion": "v1.37.2+k3s1",
@@ -179,21 +176,21 @@ Component measurements are stored in `measurements/components/<id>.json`, and te
 }
 ```
 
-`full` also checks the total usage of components enabled by default in the `single-node` profile on amd64 against the budget in [`config/budget.yaml`](../../config/budget.yaml).
+`full` also adds up the usage of the components that `components` in [`config/budget.yaml`](../../config/budget.yaml) lists, measured on 1-node kind on amd64, and checks the total against `budgetMiB` there.
 
 `weekly.yml` opens or updates one pull request to update `measurements/`. A run keeps the results already in that pull request, then drops each run whose inputs differ from those of the commit it tested, so a result of older files never stays. A run that tests nothing leaves the pull request as it is. One run goes at a time. A newer run replaces a waiting one and loses nothing, because it finds what is stale again. Renovate opens a pull request for each new upstream version and image digest.
 
 ### Tests on k3s, RKE2 and KubeSolo
 
-With `-profile k3s`, `-profile rke2` or `-profile kubesolo`, the tests install that distribution on the Linux host, at the version pinned in [`config/kubernetes.yaml`](../../config/kubernetes.yaml), and verify the checksum of every download. They change these defaults:
+With `-distribution k3s`, `-distribution rke2` or `-distribution kubesolo`, the tests install that distribution on the Linux host, as 1 node, at the version pinned in [`config/kubernetes.yaml`](../../config/kubernetes.yaml), and verify the checksum of every download. They change these defaults:
 
 - k3s runs without its own Traefik and metrics-server.
 - RKE2 runs without its ingress controller and metrics-server, and gets local-path-provisioner as its default StorageClass.
 - KubeSolo gets the standalone helm-controller. KubeSolo has no release for the newest Kubernetes minor yet, so it runs one minor below the others.
 
-The tests then run `full` with the `single-node` settings for every component that `single-node` supports. A component whose `distributions` leaves out the distribution isn't tested on it. Templates aren't tested on these distributions.
+The tests then run `full` for every component, with the same values as on kind. A component whose `distributions` leaves out the distribution isn't tested on it. Templates aren't tested on these distributions.
 
-Measurements are stored alongside the kind results, with `profile: single-node`, the distribution in `distribution` and its release in `distributionVersion`, for example `v1.37.2+k3s1`. A failed run sets `result: failed` on its environment instead. When the cluster never answered, the entry has no `kubernetesVersion`.
+Measurements are stored alongside the kind results, with `nodes: 1`, the distribution in `distribution` and its release in `distributionVersion`, for example `v1.37.2+k3s1`. A failed run sets `result: failed` on its environment instead. When the cluster never answered, the entry has no `kubernetesVersion`.
 
 Each measured environment carries `sourceDigest`, a digest of the component file, or of `template.yaml` and `manifests.yaml` for a template, that the run installed, and `dependencies`, the `sourceDigest` of each component that the run installed before it. The API publishes each component's `sourceDigest` next to its measurements. An installer counts a component as [tested on](../reference/installers.mdx#tested-on) a distribution and platform only while a passing run there has the component's current digest. Changing the file, including a release version in it, makes the component untested until a run of the new file passes. A failed run makes the platform untested too, and the next passing run on it makes it tested again.
 

@@ -1,22 +1,22 @@
 # full: installs each component in a fresh cluster, on amd64 and arm64:
 # dependencies first, idle memory and CPU once they are stable, health and
 # smoke checks, uninstall and residue check. It tests components, or what is
-# stale when that is empty (catalog list -tier full). profiles picks the
-# profiles of one call; a matrix holds at most 256 jobs, so weekly.yml calls it
-# once for kind and once for the host distributions.
-# - single-node and multi-node run on kind, one node and three. single-node
-#   amd64 also installs every template with the components it requires, runs
-#   its smoke checks, then measures its idle memory and CPU.
-# - k3s, rke2 and kubesolo install that distribution on the runner and test
-#   the components of single-node that their distributions allow, and record
-#   a measurement for each.
+# stale when that is empty (catalog list -tier full). distributions picks the
+# distributions of one call; a matrix holds at most 256 jobs, so weekly.yml calls it
+# once for kind and once for the host distributions. Every run installs the same values.
+# - kind runs with 1 node and with 3 nodes. 1-node amd64 also installs every
+#   template with the components it requires, runs its smoke checks, then
+#   measures its idle memory and CPU.
+# - k3s, rke2 and kubesolo install that distribution on the runner, with 1
+#   node, test the components that their distributions allow, and record a
+#   measurement for each.
 name: e2e
 
 on:
   workflow_call:
     inputs:
-      profiles:
-        description: Full tier profiles, separated by commas
+      distributions:
+        description: Full tier distributions, separated by commas; kind runs with 1 and 3 nodes
         type: string
         required: true
       components:
@@ -49,9 +49,9 @@ jobs:
       - name: List the components to test
         id: list
         env:
-          PROFILES: ${{ inputs.profiles }}
+          DISTRIBUTIONS: ${{ inputs.distributions }}
           IDS: ${{ inputs.components }}
-        run: echo "matrix=$(nix develop -c go run ./tools/cmd/catalog list -tier full -profiles "$PROFILES" -ids "$IDS")" >> "$GITHUB_OUTPUT"
+        run: echo "matrix=$(nix develop -c go run ./tools/cmd/catalog list -tier full -distributions "$DISTRIBUTIONS" -ids "$IDS")" >> "$GITHUB_OUTPUT"
 
   e2e:
     needs: matrix
@@ -65,7 +65,7 @@ jobs:
       max-parallel: 6
       matrix:
         include: ${{ fromJSON(needs.matrix.outputs.matrix).include }}
-    name: ${{ matrix.profile }} ${{ matrix.arch }} ${{ matrix.component || matrix.template }}
+    name: ${{ matrix.distribution }} ${{ matrix.nodes }}-node ${{ matrix.arch }} ${{ matrix.component || matrix.template }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,7 +86,7 @@ jobs:
       # external name. Remove the rules as uninstalling Docker would; the
       # security table holds the runner's own rules and stays.
       - name: Remove Docker for a host distribution
-        if: contains(fromJSON('["k3s", "rke2", "kubesolo"]'), matrix.profile)
+        if: matrix.distribution != 'kind'
         run: |
           sudo systemctl stop docker.socket docker.service
           for ipt in iptables ip6tables; do
@@ -98,9 +98,10 @@ jobs:
           done
       - name: e2e
         env:
-          PROFILE: ${{ matrix.profile }}
+          DISTRIBUTION: ${{ matrix.distribution }}
+          NODES: ${{ matrix.nodes }}
           ID: ${{ matrix.component || matrix.template }}
-        run: nix develop -c go run ./tools/cmd/catalog e2e -tier full -profile "$PROFILE" -write "$ID"
+        run: nix develop -c go run ./tools/cmd/catalog e2e -tier full -distribution "$DISTRIBUTION" -nodes "$NODES" -write "$ID"
       - name: Keep only this job's measurement
         if: always()
         env:
@@ -110,7 +111,7 @@ jobs:
         id: name
         if: always()
         env:
-          NAME: ${{ matrix.profile }}-${{ matrix.arch }}-${{ matrix.component || format('template-{0}', matrix.template) }}
+          NAME: ${{ matrix.distribution }}-${{ matrix.nodes }}-${{ matrix.arch }}-${{ matrix.component || format('template-{0}', matrix.template) }}
         run: echo "name=${NAME//\//-}" >> "$GITHUB_OUTPUT"
       - name: Upload the measurement
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -122,7 +123,7 @@ jobs:
 
   budget:
     needs: e2e
-    if: contains(inputs.profiles, 'single-node')
+    if: contains(inputs.distributions, 'kind')
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     steps:
@@ -134,10 +135,10 @@ jobs:
         uses: zeabur-oss/.github/actions/ci-setup@1bdb22ba01423490b6faec5f029c18c7c4e979d7 # main
       - name: Restore the downloads
         uses: ./.github/actions/downloads
-      - name: Download the single-node amd64 measurements
+      - name: Download the 1-node kind amd64 measurements
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: measurements-single-node-amd64-*
+          pattern: measurements-kind-1-amd64-*
           path: measurements/
           merge-multiple: true
       # Budget renders each component to read its replicas, which needs helm.

@@ -19,7 +19,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::api::{MeasuredDistribution, MeasurementFile, RunResult};
-use crate::common::{Distribution, Generate, Mode, PerProfile, PodSecurity, WorkloadKind};
+use crate::common::{Distribution, Generate, PodSecurity, WorkloadKind};
 use crate::component::{Component, HelmRelease, InlineRelease, ManifestRelease, Release};
 use crate::problem::{FieldPath, Problem, Problems};
 use crate::select::{LeftOut, SelectCase, SelectError, Warning};
@@ -142,18 +142,6 @@ fn keys(raw: &Value, at: &FieldPath, allowed: &[&str], problems: &mut Problems) 
     }
 }
 
-fn modes(defaults: PerProfile<Mode>, at: &FieldPath, problems: &mut Problems) {
-    for (profile, mode) in [
-        ("single-node", defaults.single_node),
-        ("multi-node", defaults.multi_node),
-    ] {
-        if mode == Mode::Unknown {
-            let at = at.clone().key("defaults").key(profile);
-            problems.push(at, StrictProblem::UnknownValue);
-        }
-    }
-}
-
 fn distributions(list: &[Distribution], at: &FieldPath, problems: &mut Problems) {
     for (i, d) in list.iter().enumerate() {
         if *d == Distribution::Unknown {
@@ -186,7 +174,6 @@ fn unknown(problems: &mut Problems, at: FieldPath) {
 impl Strict for Component {
     fn problems(&self, raw: &Value, problems: &mut Problems) {
         let root = FieldPath::root();
-        modes(self.defaults, &root, problems);
         distributions(
             &self.distributions,
             &root.clone().key("distributions"),
@@ -237,7 +224,6 @@ impl Strict for SelectCase {
     fn problems(&self, raw: &Value, problems: &mut Problems) {
         for (i, c) in self.components.iter().enumerate() {
             let at = FieldPath::root().key("components").index(i);
-            modes(c.defaults, &at, problems);
             distributions(&c.distributions, &at.clone().key("distributions"), problems);
             for (j, t) in c.tested_on.iter().enumerate() {
                 if t.distribution == Distribution::Unknown {
@@ -260,13 +246,9 @@ impl Strict for SelectCase {
                 .get("leftOut")
                 .and_then(|l| l.get(id))
                 .unwrap_or(&Value::Null);
-            match left_out {
-                LeftOut::Distributions { distributions: d } => {
-                    distributions(d, &at.clone().key("distributions"), problems);
-                    keys(raw, &at, &["reason", "distributions"], problems);
-                }
-                LeftOut::Unsupported { .. } => keys(raw, &at, &["reason", "profile"], problems),
-            }
+            let LeftOut::Distributions { distributions: d } = left_out;
+            distributions(d, &at.clone().key("distributions"), problems);
+            keys(raw, &at, &["reason", "distributions"], problems);
         }
         for (i, (warning, raw)) in self
             .want

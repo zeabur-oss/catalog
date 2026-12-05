@@ -13,9 +13,6 @@ metadata:
   license: Apache-2.0
   homepage: https://cert-manager.io
 provides: {capability: certificates}
-defaults:
-  single-node: recommended
-  multi-node: recommended
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.22.0-0"
 # Gateway API CRDs come with ingress; the controller exits without them.
@@ -38,16 +35,28 @@ releases:
         image:
           repository: quay.io/jetstack/cert-manager-webhook
           tag: v1.21.3@sha256:055ac8e9de6a0ba6763794838fe38944acc650f68ebe1b01dd8be079e580f458
+        # Same sizing as the controller.
+        resources:
+          requests: {cpu: 10m, memory: 24Mi}
+          limits: {memory: 64Mi}
       cainjector:
         # Pinned by digest; a tag alone can move.
         image:
           repository: quay.io/jetstack/cert-manager-cainjector
           tag: v1.21.3@sha256:083d0e906f8eb44e255fe4ff817ae54e49f9ed82e22f1011bb4e9e4f4b8a641f
+        # Caches watched Secrets; idles near 33Mi, and the limit bounds it.
+        resources:
+          requests: {cpu: 10m, memory: 48Mi}
+          limits: {memory: 128Mi}
       startupapicheck:
         # Pinned by digest; a tag alone can move.
         image:
           repository: quay.io/jetstack/cert-manager-startupapicheck
           tag: v1.21.3@sha256:1c519d4afca1413d1e4ccd78bdc756184418ab55a34569a3b3de39d32f9974e1
+        # Short-lived post-install Job.
+        resources:
+          requests: {cpu: 10m, memory: 16Mi}
+          limits: {memory: 64Mi}
       crds:
         # Upgrade CRDs with the chart, whatever the installer.
         enabled: true
@@ -60,48 +69,15 @@ releases:
         kind: ControllerConfiguration
         # Issue certificates for Gateway listeners.
         enableGatewayAPI: true
-    profiles:
-      single-node:
-        prometheus:
-          # Metrics on the pod port; no Prometheus operator assumed.
-          enabled: true
-          servicemonitor:
-            enabled: false
-        # Idles near 39Mi; small requests fit a 2 GB node.
-        resources:
-          requests: {cpu: 10m, memory: 56Mi}
-          limits: {memory: 128Mi}
-        webhook:
-          # Same sizing as the controller.
-          resources:
-            requests: {cpu: 10m, memory: 24Mi}
-            limits: {memory: 64Mi}
-        cainjector:
-          # Caches watched Secrets; idles near 33Mi, and the limit bounds it.
-          resources:
-            requests: {cpu: 10m, memory: 48Mi}
-            limits: {memory: 128Mi}
-        startupapicheck:
-          # Short-lived post-install Job.
-          resources:
-            requests: {cpu: 10m, memory: 16Mi}
-            limits: {memory: 64Mi}
-      multi-node:
-        # Two replicas; leader election keeps one active.
-        replicaCount: 2
-        podDisruptionBudget:
-          # Keep a controller during drains.
-          enabled: true
-        webhook:
-          # Gates every cert-manager write; stay available during drains.
-          replicaCount: 2
-          podDisruptionBudget:
-            enabled: true
-        cainjector:
-          # Same reason as the controller.
-          replicaCount: 2
-          podDisruptionBudget:
-            enabled: true
+      prometheus:
+        # Metrics on the pod port; no Prometheus operator assumed.
+        enabled: true
+        servicemonitor:
+          enabled: false
+      # Idles near 39Mi; small requests fit a 2 GB node.
+      resources:
+        requests: {cpu: 10m, memory: 56Mi}
+        limits: {memory: 128Mi}
 
   # Applied after the chart: helm --wait and the chart's startupapicheck hook
   # wait for the webhook that validates these objects.

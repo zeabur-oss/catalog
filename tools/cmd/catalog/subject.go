@@ -20,8 +20,8 @@ type subject interface {
 	ID() string
 	// Source is the directory whose digest is the subject's input.
 	Source() string
-	// Order is what testing the subject installs on profile, in order.
-	Order(profile string) ([]*catalog.Component, error)
+	// Order is what testing the subject installs, in order.
+	Order() ([]*catalog.Component, error)
 	// Measurement is the directory its measurements are kept in, and the file
 	// that records a run on arch, empty when none is.
 	Measurement(arch string) (dir, path string)
@@ -31,10 +31,10 @@ type subject interface {
 
 // runSpec is how a subject runs.
 type runSpec struct {
-	cfg     config
-	profile string
-	in      Environment
-	write   bool // record the result
+	cfg    config
+	target target
+	in     Environment
+	write  bool // record the result
 	// smoke runs the quick test of the smoke tier, which records nothing;
 	// keep leaves it installed for the subjects after it.
 	smoke bool
@@ -62,16 +62,16 @@ type componentSubject struct {
 func (s componentSubject) ID() string     { return s.c.ID }
 func (s componentSubject) Source() string { return s.c.Dir() }
 
-func (s componentSubject) Order(profile string) ([]*catalog.Component, error) {
-	return s.r.cat.InstallOrder(catalog.ByID(s.c.ID), profile)
+func (s componentSubject) Order() ([]*catalog.Component, error) {
+	return s.r.cat.InstallOrder(catalog.ByID(s.c.ID))
 }
 
 func (s componentSubject) Measurement(string) (string, string) {
 	return componentsDir, measurementPath(s.c.ID)
 }
 
-// Run tests the component. If write is set, it writes the measurement under
-// the profile with the source digests of in, or marks the environment failed.
+// Run tests the component. If write is set, it writes the measurement of the
+// target with the source digests of in, or marks the environment failed.
 func (s componentSubject) Run(t *catalog.Tester, o runSpec) (string, error) {
 	if o.smoke {
 		slog.Info("testing", "component", s.c.ID)
@@ -81,12 +81,12 @@ func (s componentSubject) Run(t *catalog.Tester, o runSpec) (string, error) {
 		if !o.write {
 			return err
 		}
-		return errors.Join(err, markFailed(o.cfg, o.profile, runtime.GOARCH, s.c, env, o.in))
+		return errors.Join(err, markFailed(o.cfg, o.target, runtime.GOARCH, s.c, env, o.in))
 	}
 	if o.setupErr != nil {
 		return "", fail(o.setupErr, nil)
 	}
-	env, err := currentEnvironment(o.cfg, o.profile)
+	env, err := currentEnvironment(o.cfg, o.target)
 	if err != nil {
 		return "", fail(err, nil)
 	}
@@ -114,12 +114,12 @@ type templateSubject struct {
 func (s templateSubject) ID() string     { return s.t.ID }
 func (s templateSubject) Source() string { return s.t.Dir }
 
-func (s templateSubject) Order(profile string) ([]*catalog.Component, error) {
+func (s templateSubject) Order() ([]*catalog.Component, error) {
 	refs, err := templateRefs(s.r, s.t)
 	if err != nil {
 		return nil, err
 	}
-	return s.r.cat.InstallOrder(refs, profile)
+	return s.r.cat.InstallOrder(refs)
 }
 
 // Measurement is empty off templateArch, where templates are not run.
@@ -140,7 +140,7 @@ func (s templateSubject) Run(t *catalog.Tester, o runSpec) (string, error) {
 		_, err := runTemplate(s.r, t, s.t.ID, false)
 		return "", err
 	}
-	env, err := currentEnvironment(o.cfg, t.Profile)
+	env, err := currentEnvironment(o.cfg, o.target)
 	if err != nil {
 		return "", err
 	}

@@ -79,21 +79,6 @@
         "version"
       ],
       "type": "object"
-    },
-    "Profile": {
-      "description": "A deployment layout. Every component describes both.",
-      "oneOf": [
-        {
-          "const": "single-node",
-          "description": "One node.",
-          "type": "string"
-        },
-        {
-          "const": "multi-node",
-          "description": "Three nodes or more.",
-          "type": "string"
-        }
-      ]
     }
   },
   "$id": "https://oss-catalog.zeabur.com/v2/schema/catalog.schema.json",
@@ -120,16 +105,9 @@
       "type": "array"
     },
     "kubernetes": {
-      "description": "The Kubernetes versions every profile is rendered against.",
+      "description": "The Kubernetes versions every component is rendered against.",
       "items": {
         "type": "string"
-      },
-      "type": "array"
-    },
-    "profiles": {
-      "description": "The profiles every component describes.",
-      "items": {
-        "$ref": "#/$defs/Profile"
       },
       "type": "array"
     },
@@ -143,7 +121,6 @@
   },
   "required": [
     "catalog",
-    "profiles",
     "kubernetes",
     "distributions",
     "components",

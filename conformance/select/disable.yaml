@@ -1,10 +1,9 @@
 description: >
-  disable takes out a default by its capability or its id. Naming a known
-  component that is not chosen is not an error.
+  disable takes out a component the installer adds, by its capability or its
+  id. Naming a known component that is not chosen is not an error.
 components:
   - id: traefik
     provides: {capability: ingress}
-    defaults: {single-node: recommended, multi-node: recommended}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
@@ -12,7 +11,6 @@ components:
       - {distribution: kubesolo, platforms: [linux/amd64]}
   - id: victoria-logs
     provides: {capability: logs}
-    defaults: {single-node: recommended, multi-node: recommended}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
@@ -20,7 +18,6 @@ components:
       - {distribution: kubesolo, platforms: [linux/amd64]}
   - id: metrics-server
     provides: {capability: metrics}
-    defaults: {single-node: recommended, multi-node: recommended}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
@@ -28,16 +25,15 @@ components:
       - {distribution: kubesolo, platforms: [linux/amd64]}
   - id: gatus
     provides: {capability: uptime-probes}
-    defaults: {single-node: optional, multi-node: optional}
     distributions: [k3s, rke2, kubesolo]
     testedOn:
       - {distribution: k3s, platforms: [linux/amd64]}
       - {distribution: rke2, platforms: [linux/amd64]}
       - {distribution: kubesolo, platforms: [linux/amd64]}
 config:
-  profile: multi-node
   distribution: k3s
   platform: linux/amd64
+  add: [traefik, victoria-logs, metrics-server]
   disable: [logs, metrics-server, uptime-probes]
 want:
   components:

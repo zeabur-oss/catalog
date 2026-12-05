@@ -55,6 +55,12 @@
           "format": "date",
           "type": "string"
         },
+        "nodes": {
+          "description": "The number of nodes of the cluster.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
         "platform": {
           "$ref": "#/$defs/Platform",
           "description": "The platform of the nodes."
@@ -65,10 +71,6 @@
             "$ref": "#/$defs/PodUsage"
           },
           "type": "array"
-        },
-        "profile": {
-          "$ref": "#/$defs/Profile",
-          "description": "The profile whose values it installed."
         },
         "result": {
           "$ref": "#/$defs/RunResult",
@@ -88,7 +90,7 @@
       },
       "required": [
         "distribution",
-        "profile",
+        "nodes",
         "platform",
         "result",
         "measuredAt"
@@ -190,21 +192,6 @@
         "cpu"
       ],
       "type": "object"
-    },
-    "Profile": {
-      "description": "A deployment layout. Every component describes both.",
-      "oneOf": [
-        {
-          "const": "single-node",
-          "description": "One node.",
-          "type": "string"
-        },
-        {
-          "const": "multi-node",
-          "description": "Three nodes or more.",
-          "type": "string"
-        }
-      ]
     },
     "RunResult": {
       "description": "Whether a run passed.",

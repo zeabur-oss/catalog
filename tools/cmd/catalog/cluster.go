@@ -26,7 +26,7 @@ import (
 // kubeconfig. The tool never uses the contexts in the default kubeconfig.
 type cluster struct {
 	name, dir string
-	host      string // the host profile (k3s, rke2, kubesolo); empty for kind
+	host      string // the distribution on this host (k3s, rke2, kubesolo); empty for kind
 }
 
 // kindConfig is the part of a kind v1alpha4 cluster configuration that the tests set.
@@ -48,9 +48,10 @@ type kindMount struct {
 	ReadOnly      bool   `yaml:"readOnly"`
 }
 
-// createCluster creates a kind cluster for profile and points KUBECONFIG at
-// it. needs is the install order of what the cluster tests.
-func createCluster(profile, version string, nodeSetup map[string]string, needs []*catalog.Component) (*cluster, error) {
+// createCluster creates a kind cluster with n nodes and points KUBECONFIG at
+// it: one control plane, and the rest are workers. needs is the install order
+// of what the cluster tests.
+func createCluster(n int, version string, nodeSetup map[string]string, needs []*catalog.Component) (*cluster, error) {
 	dir, err := os.MkdirTemp("", "catalog-kind-")
 	if err != nil {
 		return nil, err
@@ -58,8 +59,8 @@ func createCluster(profile, version string, nodeSetup map[string]string, needs [
 	c := &cluster{name: "catalog-" + rand.Text()[:8], dir: dir}
 	c.name = strings.ToLower(c.name)
 	nodes := []kindNode{{Role: "control-plane"}}
-	if profile == "multi-node" {
-		nodes = append(nodes, kindNode{Role: "worker"}, kindNode{Role: "worker"})
+	for range n - 1 {
+		nodes = append(nodes, kindNode{Role: "worker"})
 	}
 	cfg := kindConfig{Kind: "Cluster", APIVersion: "kind.x-k8s.io/v1alpha4"}
 	if mirror := os.Getenv("ZEABUR_REGISTRY_MIRRORS"); mirror != "" {
@@ -82,7 +83,7 @@ func createCluster(profile, version string, nodeSetup map[string]string, needs [
 		return nil, err
 	}
 	kubeconfig := filepath.Join(dir, "kubeconfig")
-	slog.Info("creating kind cluster", "name", c.name, "profile", profile)
+	slog.Info("creating kind cluster", "name", c.name, "nodes", n)
 	if _, err := catalog.Run(nil, "kind", "create", "cluster", "--name", c.name, "--image", "kindest/node:"+version,
 		"--kubeconfig", kubeconfig, "--config", filepath.Join(dir, "kind.yaml"), "--wait", "5m"); err != nil {
 		os.RemoveAll(dir)
@@ -181,15 +182,15 @@ func loadContainerdProfile() error {
 	return nil
 }
 
-// resetHost removes the distribution of host profile p and what it left on
-// the host. It is safe on a host without p, so a run starts from it too.
+// resetHost removes distribution p and what it left on the host. It is safe
+// on a host without p, so a run starts from it too.
 func resetHost(p string) {
 	if d, ok := lookupDistribution(p); ok {
 		d.reset()
 	}
 	catalog.Run(nil, "sudo", "sh", "-c", "[ ! -e "+containerdProfilePath+" ] || apparmor_parser -R "+containerdProfilePath+"; rm -f "+containerdProfilePath)
 	if _, err := catalog.Run(nil, "sudo", "sh", "-c", hostCleanup); err != nil {
-		slog.Warn("host cleanup", "profile", p, "err", err)
+		slog.Warn("host cleanup", "distribution", p, "err", err)
 	}
 }
 
@@ -205,8 +206,8 @@ func forwardDrops(rules string) bool {
 	return false
 }
 
-// distribution is a distribution that a host profile installs on this host,
-// in one place: the release config/kubernetes.yaml pins, the add-ons it
+// distribution is a distribution that a full run installs on this host, in
+// one place: the release config/kubernetes.yaml pins, the add-ons it
 // installs, how to start it and how to remove it.
 type distribution struct {
 	name    string
@@ -216,8 +217,8 @@ type distribution struct {
 	reset   func()
 }
 
-// distributions install on this host. Each host profile tests the components
-// of single-node, with its values, whose distributions allow it.
+// distributions install on this host, with 1 node. Each tests the components
+// whose distributions allow it.
 var distributions = []distribution{
 	{
 		name:    "k3s",
@@ -239,7 +240,7 @@ var distributions = []distribution{
 		},
 	},
 	{
-		name:    kubesoloProfile,
+		name:    kubesoloDistribution,
 		version: func(cfg config) string { return cfg.Kubesolo.Version },
 		addOns: func(cfg config) map[string]string {
 			return map[string]string{"helm-controller": cfg.Kubesolo.HelmController.Version}
@@ -255,8 +256,8 @@ var distributions = []distribution{
 	},
 }
 
-// hostProfiles are the names of distributions.
-var hostProfiles = func() []string {
+// hostDistributions are the names of distributions.
+var hostDistributions = func() []string {
 	var names []string
 	for _, d := range distributions {
 		names = append(names, d.name)
@@ -272,14 +273,13 @@ func lookupDistribution(name string) (distribution, bool) {
 	return distributions[i], true
 }
 
-// hostRuns reports whether host profile p tests c.
+// hostRuns reports whether distribution p on this host tests c.
 func hostRuns(p string, c *catalog.Component) bool {
-	return c.Defaults[templateProfile] != "unsupported" &&
-		slices.Contains(c.Distributions, p)
+	return slices.Contains(c.Distributions, p)
 }
 
-// pinnedVersion returns the release of the distribution that cfg pins for
-// host profile p.
+// pinnedVersion returns the release that cfg pins for distribution p on this
+// host.
 func (cfg config) pinnedVersion(p string) string {
 	if d, ok := lookupDistribution(p); ok {
 		return d.version(cfg)
@@ -288,7 +288,7 @@ func (cfg config) pinnedVersion(p string) string {
 }
 
 // pinnedAddOns returns the release of each add-on that createHost installs
-// for host profile p, by name.
+// for distribution p, by name.
 func (cfg config) pinnedAddOns(p string) map[string]string {
 	if d, ok := lookupDistribution(p); ok && d.addOns != nil {
 		return d.addOns(cfg)
@@ -323,8 +323,8 @@ type kubesoloConfig struct {
 	} `yaml:"helmController"`
 }
 
-// createHost installs the distribution of host profile p on this host and
-// points KUBECONFIG at it. Every download must match its pinned checksum.
+// createHost installs distribution p on this host and points KUBECONFIG at
+// it. Every download must match its pinned checksum.
 // needs is the install order of what the cluster tests.
 func createHost(cfg config, p string, nodeSetup map[string]string, needs []*catalog.Component) (*cluster, error) {
 	dir, err := os.MkdirTemp("", "catalog-"+p+"-")
@@ -346,7 +346,7 @@ func createHost(cfg config, p string, nodeSetup map[string]string, needs []*cata
 	if ok {
 		err = d.start(c, cfg)
 	} else {
-		err = fmt.Errorf("unknown host profile %q", p)
+		err = fmt.Errorf("unknown distribution %q", p)
 	}
 	if err == nil {
 		err = hostSetup(nodeSetup, needs)

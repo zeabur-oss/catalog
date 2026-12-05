@@ -7,7 +7,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use crate::check::StrictProblem;
-use crate::common::{LicenseUrlProblem, PodSecurity, Profile};
+use crate::common::{LicenseUrlProblem, PodSecurity};
 use crate::order::OrderError;
 use crate::template::Port;
 
@@ -673,28 +673,15 @@ impl fmt::Display for CompatProblem {
 pub enum DryRunProblem {
     /// The API server refuses objects, or warns about a template's.
     Refused {
-        /// What was sent, such as `single-node postgresql/cnpg` or `templates/ghost`.
+        /// What was sent, such as `postgresql/cnpg` or `templates/ghost`.
         subject: String,
         /// What kubectl printed.
         output: String,
     },
-    /// The API server refuses to update a release installed on one profile to the other.
-    ProfileSwitch {
-        /// The release.
-        release: String,
-        /// The profile it is installed on.
-        from: Profile,
-        /// The profile it switches to.
-        to: Profile,
-        /// What kubectl printed.
-        output: String,
-    },
-    /// The API server refuses to update a release from the base's render on a profile.
+    /// The API server refuses to update a release from the base's render.
     Upgrade {
         /// The release.
         release: String,
-        /// The profile.
-        profile: Profile,
         /// What kubectl printed.
         output: String,
     },
@@ -706,50 +693,29 @@ impl fmt::Display for DryRunProblem {
             Self::Refused { subject, output } => {
                 write!(f, "{subject}: the API server refuses it\n{}", output.trim())
             }
-            Self::ProfileSwitch {
-                release,
-                from,
-                to,
-                output,
-            } => write!(
+            Self::Upgrade { release, output } => write!(
                 f,
-                "the API server refuses to update release {release} from {} to {}. Give the \
-                 field the same value in both profiles.\n{}",
-                from.as_str(),
-                to.as_str(),
-                output.trim()
-            ),
-            Self::Upgrade {
-                release,
-                profile,
-                output,
-            } => write!(
-                f,
-                "the API server refuses to update release {release} from the base in {}. Change \
-                 the component so the release updates in place, or add a `major` change file \
-                 with the migration steps.\n{}",
-                profile.as_str(),
+                "the API server refuses to update release {release} from the base. Change the \
+                 component so the release updates in place, or add a `major` change file with \
+                 the migration steps.\n{}",
                 output.trim()
             ),
         }
     }
 }
 
-/// One rendering of a release: on a profile, for a Kubernetes version.
+/// One rendering of a release, for a Kubernetes version.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rendering {
     /// The release.
     pub release: String,
-    /// The profile.
-    pub profile: Profile,
     /// The Kubernetes version.
     pub version: String,
 }
 
 impl fmt::Display for Rendering {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let profile = self.profile.as_str();
-        write!(f, "{} {profile} {}", self.release, self.version)
+        write!(f, "{} {}", self.release, self.version)
     }
 }
 
@@ -915,13 +881,6 @@ pub enum PolicyProblem {
         /// The SPDX id.
         license: String,
     },
-    /// A licence is opt-in only, and the component is recommended on a profile.
-    OptInRecommended {
-        /// The SPDX id.
-        license: String,
-        /// The profile.
-        profile: Profile,
-    },
     /// A `locales` map lacks a language that `config/locales.yaml` requires.
     MissingLocale {
         /// The language.
@@ -985,11 +944,6 @@ impl fmt::Display for PolicyProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotOsiApproved { license } => write!(f, "{license} is not OSI-approved"),
-            Self::OptInRecommended { license, profile } => write!(
-                f,
-                "{license} is opt-in only, so {} cannot be recommended",
-                profile.as_str()
-            ),
             Self::MissingLocale { lang } => write!(f, "no {lang}"),
             Self::NoHeadings { lang } => write!(f, "no README headings for {lang}"),
             Self::MissingReadme => f.write_str("missing"),
@@ -1047,10 +1001,8 @@ pub enum TemplateProblem {
         /// The image.
         image: String,
     },
-    /// What the template requires has no install order on a profile.
+    /// What the template requires has no install order.
     Requires {
-        /// The profile.
-        profile: Profile,
         /// Why.
         error: OrderError,
     },
@@ -1072,7 +1024,7 @@ impl fmt::Display for TemplateProblem {
                 f,
                 "must be the tag of {image} in manifests.yaml, pinned with a digest"
             ),
-            Self::Requires { profile, error } => write!(f, "on {}: {error}", profile.as_str()),
+            Self::Requires { error } => error.fmt(f),
         }
     }
 }
@@ -1156,10 +1108,8 @@ pub enum ComponentProblem {
         /// The release it names.
         release: String,
     },
-    /// The components have no install order on a profile.
+    /// The components have no install order.
     InstallOrder {
-        /// The profile.
-        profile: Profile,
         /// Why.
         error: OrderError,
     },
@@ -1197,7 +1147,7 @@ impl fmt::Display for ComponentProblem {
             Self::UnknownTargetRelease { component, release } => {
                 write!(f, "{component} has no release {release}")
             }
-            Self::InstallOrder { profile, error } => write!(f, "{}: {error}", profile.as_str()),
+            Self::InstallOrder { error } => error.fmt(f),
         }
     }
 }

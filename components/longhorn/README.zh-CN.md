@@ -1,8 +1,8 @@
 ## 简介
 
-Longhorn 是块存储，会把每个卷复制到其他节点。节点故障时卷仍在，会跟着 Pod 换到别的节点，也能原地扩容。多节点集群建议安装，它会成为默认的存储类。单节点集群可选装：副本没有其他节点可去，但仍能用到可扩容的卷和快照。KubeSolo 不能装。
+Longhorn 是块存储，会把每个卷复制到其他节点。节点故障时卷仍在，会跟着 Pod 换到别的节点，也能原地扩容。单节点集群上副本没有其他节点可去，但仍能用到可扩容的卷和快照。KubeSolo 不能装。
 
-这个组件让每个卷最多有三个副本，每个节点放一个，有几个节点就放几个。节点比副本少时，卷照样能挂载，节点加入后再补上缺少的副本。单节点时，默认存储类仍是 `local-path`，`longhorn` 类只要一个副本。
+这个组件安装时每个卷只有一个副本，默认存储类仍是 `local-path`。节点较多的集群请调高 `persistence.defaultClassReplicaCount`。节点比副本少时，卷照样能挂载，节点加入后再补上缺少的副本。
 
 Longhorn 在每个节点运行特权 Pod。这些 Pod 会从主机挂载 `/dev`、`/proc`、`/boot`、`/etc` 和 `/var/lib/longhorn`，并管理整个集群的 Pod、PersistentVolume 和存储类。Longhorn UI 没有登录验证，也没有 Ingress，而且 NetworkPolicy 不让其他 Pod 连到。
 

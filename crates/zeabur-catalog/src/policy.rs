@@ -13,9 +13,7 @@ use std::path::Path;
 use serde::Deserialize;
 use serde_json::Value;
 use zeabur_catalog_engine::kube_version;
-use zeabur_catalog_format::common::{
-    LicenseUrlProblem, LicenseUrls, Mode, Profile, license_url_problems,
-};
+use zeabur_catalog_format::common::{LicenseUrlProblem, LicenseUrls, license_url_problems};
 use zeabur_catalog_format::problem::{FieldPath, PolicyProblem, Problem, Problems, ValuesProblem};
 use zeabur_catalog_format::{Component, Template};
 
@@ -206,14 +204,9 @@ fn helm_values_problems(text: &str, component: &Component, found: &mut Problems)
         unexplained(
             text,
             &[Key("releases"), Index(i), Key("values")],
-            &at.clone().key("values"),
+            &at.key("values"),
             found,
         );
-        for profile in Profile::ALL {
-            let name = profile.as_str();
-            let path = [Key("releases"), Index(i), Key("profiles"), Key(name)];
-            unexplained(text, &path, &at.clone().key("profiles").key(name), found);
-        }
     }
     for i in 0..component.contributes.len() {
         let at = FieldPath::root().key("contributes").index(i).key("values");
@@ -376,23 +369,12 @@ fn readme_sections(
     sections
 }
 
-/// A problem for each licence of the component that is not OSI-approved, or that is opt-in only
-/// on a profile that recommends the component.
+/// A problem for each licence of the component that is neither OSI-approved nor opt-in only.
 fn license_problems(licenses: &Licenses, component: &Component, found: &mut Problems) {
     let at = FieldPath::root().key("metadata").key("license");
     for license in not_osi_approved(licenses, &component.metadata.license) {
         if !licenses.opt_in_only.contains(&license) {
             found.push(at.clone(), PolicyProblem::NotOsiApproved { license });
-            continue;
-        }
-        for profile in Profile::ALL {
-            if component.mode(profile) == Mode::Recommended {
-                let license = license.clone();
-                found.push(
-                    at.clone(),
-                    PolicyProblem::OptInRecommended { license, profile },
-                );
-            }
         }
     }
 }
@@ -488,7 +470,7 @@ mod tests {
     }
 
     #[test]
-    fn an_opt_in_licence_cannot_be_recommended() {
+    fn a_licence_is_osi_approved_or_opt_in_only() {
         let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         let catalog = zeabur_catalog_format::Catalog::read(root).unwrap();
         let mut component = catalog.components["traefik"].clone();
@@ -502,12 +484,7 @@ mod tests {
                 .map(|p| p.kind)
                 .collect::<Vec<_>>()
         };
-        let want = PolicyProblem::OptInRecommended {
-            license: "BUSL-1.1".to_owned(),
-            profile: Profile::SingleNode,
-        };
-        let got = kinds(&component);
-        assert!(got.contains(&want.into()), "{got:?}");
+        assert_eq!(kinds(&component), []);
         component.metadata.license = "SSPL-1.0".to_owned();
         let want = PolicyProblem::NotOsiApproved {
             license: "SSPL-1.0".to_owned(),
@@ -526,8 +503,8 @@ mod tests {
             .position(|r| matches!(r, Release::Helm(_)))
             .unwrap();
         let text = format!(
-            "releases:\n{}  - values:\n      # why\n      a: 1\n      b:\n        c: 2\n    \
-             profiles:\n      multi-node: # not on the key's line\n        d: 1 # why\n        e: 2\n",
+            "releases:\n{}  - values: # not on the key's line\n      # why\n      a: 1\n      \
+             b:\n        c: 2\n      d: 1 # why\n      e: 2\n",
             "  - {}\n".repeat(i)
         );
         let mut found = Problems::new(Path::new("component.yaml"));
@@ -549,7 +526,7 @@ mod tests {
                     .into()
                 ),
                 (
-                    release.key("profiles").key("multi-node"),
+                    release.key("values"),
                     ValuesProblem::Unexplained {
                         value: FieldPath::root().key("e")
                     }

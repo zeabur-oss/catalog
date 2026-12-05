@@ -13,10 +13,6 @@ metadata:
   license: Apache-2.0
   homepage: https://docs.victoriametrics.com/operator/
 provides: {capability: observability-operator}
-defaults:
-  # VictoriaMetrics and VictoriaLogs bring it in when a single node has the memory for them.
-  single-node: optional
-  multi-node: recommended
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.25.0-0"
 # cert-manager issues the admission webhook certificate.
@@ -53,15 +49,13 @@ releases:
           image:
             repository: registry.k8s.io/kubectl
             tag: v1.36.0@sha256:63e5e76b746bb8b891a94968d380736c035e768dab0d56ddad1f50c750a4be39
-    profiles:
-      single-node:
-        resources:
-          # The operator idles near 54Mi.
-          requests: {cpu: 10m, memory: 72Mi}
-          limits: {memory: 256Mi}
-        env:
-          # The config reloaders it adds to vmagent, vmalert and Alertmanager idle near 12Mi; its default asks 25Mi each.
-          - {name: VM_CONFIG_RELOADER_REQUEST_MEMORY, value: 16Mi}
+      resources:
+        # The operator idles near 54Mi.
+        requests: {cpu: 10m, memory: 72Mi}
+        limits: {memory: 256Mi}
+      env:
+        # The config reloaders it adds to vmagent, vmalert and Alertmanager idle near 12Mi; its default asks 25Mi each.
+        - {name: VM_CONFIG_RELOADER_REQUEST_MEMORY, value: 16Mi}
 
 detection:
   crds: [vmsingles.operator.victoriametrics.com, vlsingles.operator.victoriametrics.com]

@@ -2,7 +2,7 @@
 
 External Secrets Operator 会把外部机密库（例如 OpenBao、Vault、1Password 或 AWS Secrets Manager）中的机密复制为 Kubernetes Secret，并按你设置的间隔保持同步。服务读取这个 Secret 的方式和普通 Secret 相同。
 
-这个组件是可选的。添加 SecretStore 之前，它不会做任何事。webhook 的证书由 cert-manager 签发，所以 Chart 自己的证书控制器是关闭的。
+添加 SecretStore 之前，它不会做任何事。webhook 的证书由 cert-manager 签发，所以 Chart 自己的证书控制器是关闭的。
 
 Operator 会读取、创建、更新和删除每个 Namespace 的 Secret，也会为每个 Namespace 创建 ServiceAccount token，让 SecretStore 能以 ServiceAccount 身份登录。
 

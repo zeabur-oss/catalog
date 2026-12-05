@@ -121,7 +121,7 @@ mod tests {
         let as_published = Schemas::read(&published.join("schema")).unwrap();
         for (change, pointer, value) in [
             ("a new field", "/added", json!(true)),
-            ("a new profile", "/profiles/0", json!("edge")),
+            ("a new distribution", "/distributions/0/name", json!("edge")),
         ] {
             let mut doc: Value = serde_json::from_str(&text).unwrap();
             let (parent, key) = pointer.rsplit_once('/').unwrap();

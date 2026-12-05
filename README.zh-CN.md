@@ -49,7 +49,7 @@ templates/<id>/e2e.yaml                       该模板仅测试使用的输入�
 schema/v2/                                两种文件的 JSON Schema
 config/licenses.yaml                      OSI 批准的 SPDX 标识符，以及只能手动启用的例外
 config/kubernetes.yaml                    Kubernetes 版本；e2e 使用的 kind 节点版本
-config/budget.yaml                        单节点内存预算（MiB）
+config/budget.yaml                        所列组件在一个节点上的内存预算（MiB）
 config/e2e.yaml                           仅测试使用的值
 conformance/                              安装工具和模板客户端的测试用例
 measurements/                             空闲时的内存与 CPU，由 CI 写入
