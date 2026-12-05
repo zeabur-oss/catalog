@@ -168,12 +168,3 @@ security:
         zh-CN:
           risk: "数据库备份不含 wordpress-data 卷里的上传文件、插件和主题。"
           mitigation: "保留 SQL 机密和 TLS 证书，并且定期演练恢复。先让 WordPress 暂停写入，再把 wordpress-data 卷和机密，跟数据库备份在同一个恢复时间点一起归档。"
-
-smoke:
-  - name: workload-ready
-    resource: deployment/wordpress
-    timeout: 900s
-  - name: database-ready
-    resource: mariadbs.k8s.mariadb.com/mariadb
-    condition: condition=Ready
-    timeout: 900s

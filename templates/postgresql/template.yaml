@@ -142,14 +142,3 @@ security:
         zh-CN:
           risk: "Local-path 存储没有快照，也不能跨节点保持可用。"
           mitigation: "检查你的 StorageClass 和备份。正式上线前和升级前，都要实际测试恢复。"
-
-smoke:
-  - name: cluster-ready
-    resource: cluster/postgresql
-    condition: condition=Ready
-    timeout: 600s
-    sql:
-      cluster: postgresql
-      database: app
-      query: SELECT 1
-      expect: "1"

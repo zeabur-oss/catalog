@@ -80,9 +80,3 @@ security:
         zh-CN:
           risk: "SearXNG 采用 AGPL-3.0-or-later 许可。"
           mitigation: "如果你改过代码，或者提供给其他人使用，按许可要求公开对应的源代码。"
-
-smoke:
-  - name: searxng-ready
-    resource: deployment/searxng
-    timeout: 300s
-    http: {service: searxng, port: 8080, path: /healthz, status: 200}

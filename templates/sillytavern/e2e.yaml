@@ -1,0 +1,6 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: sillytavern-ready
+    resource: deployment/sillytavern
+    timeout: 300s
+    http: {service: sillytavern, port: 8000, path: /, status: 401}

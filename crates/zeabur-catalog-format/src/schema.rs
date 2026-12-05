@@ -64,25 +64,8 @@ pub(crate) mod pattern {
     pub(crate) const KIND: &str = "^[A-Z][A-Za-z0-9]*$";
     /// A condition type.
     pub(crate) const CONDITION_NAME: &str = "^[A-Za-z]+$";
-    /// A `kubectl wait --for` value.
-    pub(crate) const CONDITION: &str =
-        "^(condition=[A-Za-z][A-Za-z0-9]*(=(True|False|Unknown))?|jsonpath=.+)$";
-    /// A workload kind, ready when its rollout is complete, with or without a name.
-    pub(crate) const ROLLOUT: &str = "^([Dd]aemon[Ss]et|[Dd]eployment|[Ss]tateful[Ss]et)(/|$)";
-    /// A kind, with or without `/<name>`.
-    pub(crate) const WAIT_RESOURCE: &str = "^[A-Za-z][A-Za-z0-9.]*(/[a-z0-9][a-z0-9.-]*)?$";
-    /// A `kind/name`.
-    pub(crate) const TEMPLATE_RESOURCE: &str = "^[a-zA-Z0-9.-]+/[a-z0-9][a-z0-9.-]*$";
     /// A service or `CloudNativePG` cluster name.
     pub(crate) const SERVICE: &str = "^[a-z][a-z0-9-]*$";
-    /// The Service a check reaches.
-    pub(crate) const SERVICE_REF: &str = "^[a-z0-9][a-z0-9-]*$";
-    /// A path from `/`.
-    pub(crate) const PATH: &str = "^/";
-    /// A database name.
-    pub(crate) const DATABASE: &str = "^[A-Za-z][A-Za-z0-9_]*$";
-    /// A query that starts with `SELECT`.
-    pub(crate) const SELECT: &str = "^[Ss][Ee][Ll][Ee][Cc][Tt] ";
     /// A Secret name.
     pub(crate) const SECRET_NAME: &str = "^[a-z0-9][a-z0-9.-]*$";
     /// A Secret key.

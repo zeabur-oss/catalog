@@ -25,8 +25,8 @@ import (
 
 const selfSignedIssuer = "ci-selfsigned"
 
-// E2EValues are the test values for one template: input values, objects to
-// apply first and the smoke checks to skip with the reason. An input value is
+// E2EValues are the test data for one template: input values, objects to
+// apply first, the smoke checks and the smoke checks to skip with the reason. An input value is
 // a text/template with .ID and .S3 (see S3). S3 says the test runs SeaweedFS;
 // a value that uses .S3 needs it.
 type E2EValues struct {
@@ -34,6 +34,8 @@ type E2EValues struct {
 	Inputs    map[string]string `yaml:"inputs"`
 	Setup     string            `yaml:"setup"`
 	SkipSmoke map[string]string `yaml:"skipSmoke"`
+	// e2e checks after install, in the template's namespace.
+	Smoke []Smoke `yaml:"smoke"`
 }
 
 // E2E installs a template and what it requires with t, runs its smoke checks
@@ -42,7 +44,7 @@ type E2EValues struct {
 func E2E(t *catalog.Tester, r *Template, values E2EValues, measure bool) (usage []catalog.PodUsage, err error) {
 	ns := Namespace(r)
 	for name := range values.SkipSmoke {
-		if !slices.ContainsFunc(r.Smoke, func(s Smoke) bool { return s.Name == name }) {
+		if !slices.ContainsFunc(values.Smoke, func(s Smoke) bool { return s.Name == name }) {
 			return nil, fmt.Errorf("skipSmoke: unknown smoke check %q", name)
 		}
 	}
@@ -126,7 +128,7 @@ func E2E(t *catalog.Tester, r *Template, values E2EValues, measure bool) (usage 
 	if _, err := catalog.Kubectl(manifest, "apply", "-n", ns, "-f", "-"); err != nil {
 		return nil, err
 	}
-	for _, s := range r.Smoke {
+	for _, s := range values.Smoke {
 		if reason, ok := values.SkipSmoke[s.Name]; ok {
 			slog.Warn("smoke skipped", "template", r.ID, "check", s.Name, "reason", reason)
 			continue

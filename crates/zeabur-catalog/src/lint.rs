@@ -150,7 +150,6 @@ metadata:
   version: '1'
 services: []
 security: {summary: An app., risks: []}
-smoke: []
 ",
         )
         .unwrap();

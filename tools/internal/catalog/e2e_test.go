@@ -82,10 +82,10 @@ esac
 	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
 
 	tester := &Tester{}
-	c := &Component{ID: "databases/x", Smoke: []Smoke{{
+	c := &Component{ID: "databases/x", E2E: ComponentE2E{Smoke: []Smoke{{
 		Name: "standalone",
 		Wait: []Wait{{Resource: "mariadb/smoke", Namespace: "catalog-smoke", Condition: "condition=Ready"}},
-	}}}
+	}}}}
 	err := tester.smoke(c)
 	if err == nil {
 		t.Fatal("smoke passed although the wait timed out")
@@ -98,7 +98,7 @@ esac
 }
 
 func TestSkipSmokeNamesExistingChecks(t *testing.T) {
-	c := &Component{ID: "a/b", Smoke: []Smoke{{Name: "ok"}}}
+	c := &Component{ID: "a/b", E2E: ComponentE2E{Smoke: []Smoke{{Name: "ok"}}}}
 	cat := &Catalog{Components: []*Component{c}}
 	tt := &Tester{Catalog: cat, SkipSmoke: map[string]map[string]string{"a/b": {"ok": "why"}}}
 	if err := tt.CheckSkipSmoke(); err != nil {
@@ -140,10 +140,10 @@ func TestSmokeDeletesItsObjectsBeforeTheNamespace(t *testing.T) {
 	// keel's smoke check runs its Job in the release namespace.
 	other := "apiVersion: batch/v1\nkind: Job\nmetadata: {name: webhook, namespace: keel}\n---\n" +
 		"apiVersion: v1\nkind: ConfigMap\nmetadata: {name: unnamed}\n"
-	c := &Component{ID: "cloudnative-pg", Smoke: []Smoke{
+	c := &Component{ID: "cloudnative-pg", E2E: ComponentE2E{Smoke: []Smoke{
 		{Name: "one-instance-cluster", Manifest: manifest},
 		{Name: "other-namespace", Manifest: other},
-	}}
+	}}}
 	if err := (&Tester{}).smoke(c); err != nil {
 		t.Fatal(err)
 	}

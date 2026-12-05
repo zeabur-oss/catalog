@@ -1130,39 +1130,6 @@
       ],
       "type": "object"
     },
-    "Smoke": {
-      "additionalProperties": false,
-      "description": "An e2e check after install.",
-      "properties": {
-        "manifest": {
-          "default": null,
-          "description": "Objects to apply first, in the namespace `catalog-smoke`.",
-          "type": "string"
-        },
-        "name": {
-          "description": "Its name.",
-          "type": "string"
-        },
-        "timeout": {
-          "default": null,
-          "description": "How long to wait; 180 seconds when absent.",
-          "pattern": "^[1-9][0-9]*(s|m)$",
-          "type": "string"
-        },
-        "wait": {
-          "description": "What to wait for after the objects are applied.",
-          "items": {
-            "$ref": "#/$defs/Wait"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "name",
-        "wait"
-      ],
-      "type": "object"
-    },
     "Summary": {
       "additionalProperties": false,
       "description": "A name and a summary in English, with the summary in other languages.",
@@ -1176,108 +1143,6 @@
       "required": [
         "summary"
       ],
-      "type": "object"
-    },
-    "Wait": {
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "else": {
-            "required": [
-              "condition"
-            ]
-          },
-          "if": {
-            "properties": {
-              "resource": {
-                "pattern": "^([Dd]aemon[Ss]et|[Dd]eployment|[Ss]tateful[Ss]et)(/|$)"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "condition": {
-                "pattern": "^jsonpath="
-              }
-            }
-          }
-        }
-      ],
-      "description": "One `kubectl wait` of a smoke check.",
-      "else": {
-        "oneOf": [
-          {
-            "required": [
-              "selector"
-            ]
-          },
-          {
-            "required": [
-              "all"
-            ]
-          }
-        ]
-      },
-      "if": {
-        "properties": {
-          "resource": {
-            "pattern": "/"
-          }
-        }
-      },
-      "properties": {
-        "all": {
-          "const": true,
-          "default": false,
-          "description": "Every object of the kind.",
-          "type": "boolean"
-        },
-        "condition": {
-          "default": null,
-          "description": "What the objects reach, as a `kubectl wait --for` value.",
-          "pattern": "^(condition=[A-Za-z][A-Za-z0-9]*(=(True|False|Unknown))?|jsonpath=.+)$",
-          "type": "string"
-        },
-        "namespace": {
-          "default": null,
-          "description": "The namespace of the objects.",
-          "minLength": 1,
-          "type": "string"
-        },
-        "resource": {
-          "description": "One object as `kind/name`, or a kind alone with a selector or `all`.",
-          "pattern": "^[A-Za-z][A-Za-z0-9.]*(/[a-z0-9][a-z0-9.-]*)?$",
-          "type": "string"
-        },
-        "selector": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "default": null,
-          "description": "The labels of the objects.",
-          "minProperties": 1,
-          "type": "object"
-        }
-      },
-      "required": [
-        "resource"
-      ],
-      "then": {
-        "not": {
-          "anyOf": [
-            {
-              "required": [
-                "selector"
-              ]
-            },
-            {
-              "required": [
-                "all"
-              ]
-            }
-          ]
-        }
-      },
       "type": "object"
     },
     "Work": {
@@ -1415,16 +1280,6 @@
       "$ref": "#/$defs/Metadata",
       "description": "Its name and summary."
     },
-    "networkPolicies": {
-      "default": null,
-      "description": "`NetworkPolicy` objects for its namespaces, applied before the releases.",
-      "type": "string"
-    },
-    "persistsData": {
-      "default": false,
-      "description": "It keeps state in volumes, so uninstalling it loses data.",
-      "type": "boolean"
-    },
     "placement": {
       "description": "Where the objects of its kinds belong in a project.",
       "items": {
@@ -1469,14 +1324,6 @@
     "security": {
       "$ref": "#/$defs/Security",
       "description": "What its RBAC lets it do and what its namespaces must allow."
-    },
-    "smoke": {
-      "default": [],
-      "description": "Extra e2e checks after install.",
-      "items": {
-        "$ref": "#/$defs/Smoke"
-      },
-      "type": "array"
     }
   },
   "required": [

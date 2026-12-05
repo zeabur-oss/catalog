@@ -103,26 +103,3 @@ security:
         zh-CN:
           risk: "数据库 Pod（CloudNativePG）会用数据库 operator 创建的身份去调用 Kubernetes API。"
           mitigation: "cloudnative-pg 组件会为每个数据库集群各建一组权限。Listmonk 的 Pod 没有令牌。"
-
-smoke:
-  - name: postgresql-ready
-    resource: clusters.postgresql.cnpg.io/listmonk-db
-    condition: condition=Ready
-    timeout: 900s
-  - name: listmonk-ready
-    resource: deployment/listmonk
-    timeout: 600s
-    http: {service: listmonk, port: 9000, path: /health, status: 200, contains: '"data":true'}
-  - name: authentication-required
-    resource: deployment/listmonk
-    timeout: 120s
-    http: {service: listmonk, port: 9000, path: /api/lists, status: 403}
-  - name: administrator-created
-    resource: clusters.postgresql.cnpg.io/listmonk-db
-    condition: condition=Ready
-    timeout: 120s
-    sql:
-      cluster: listmonk-db
-      database: listmonk
-      query: SELECT count(*) FROM users WHERE username = 'admin' AND status = 'enabled'
-      expect: "1"

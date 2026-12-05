@@ -595,7 +595,7 @@ func (t *Tester) CheckSkipSmoke() error {
 			return fmt.Errorf("skipSmoke: unknown component %q", id)
 		}
 		for name := range checks {
-			if !slices.ContainsFunc(c.Smoke, func(s Smoke) bool { return s.Name == name }) {
+			if !slices.ContainsFunc(c.E2E.Smoke, func(s Smoke) bool { return s.Name == name }) {
 				return fmt.Errorf("skipSmoke: %s has no smoke check %q", id, name)
 			}
 		}
@@ -605,7 +605,7 @@ func (t *Tester) CheckSkipSmoke() error {
 
 // smoke runs the health checks of c, then its smoke checks.
 func (t *Tester) smoke(c *Component) (err error) {
-	if len(c.Health) == 0 && len(c.Smoke) == 0 {
+	if len(c.Health) == 0 && len(c.E2E.Smoke) == 0 {
 		return nil
 	}
 	defer t.Timings.Since("smoke", time.Now())
@@ -621,7 +621,7 @@ func (t *Tester) smoke(c *Component) (err error) {
 			return fmt.Errorf("health %s: %w", h.Name, err)
 		}
 	}
-	if len(c.Smoke) == 0 {
+	if len(c.E2E.Smoke) == 0 {
 		return nil
 	}
 	if _, err := kubectl("create", "namespace", smokeNamespace); err != nil {
@@ -629,7 +629,7 @@ func (t *Tester) smoke(c *Component) (err error) {
 	}
 	var applied [][]byte
 	defer func() { err = errors.Join(err, DeleteNamespace(smokeNamespace, applied...)) }()
-	for _, s := range c.Smoke {
+	for _, s := range c.E2E.Smoke {
 		if reason, ok := t.SkipSmoke[c.ID][s.Name]; ok {
 			slog.Warn("smoke skipped", "component", c.ID, "check", s.Name, "reason", reason)
 			continue

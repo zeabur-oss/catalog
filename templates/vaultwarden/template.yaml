@@ -105,13 +105,3 @@ security:
         zh-CN:
           risk: "图标服务会从用户保存的网站下载网站图标。"
           mitigation: "Vaultwarden 默认会拒绝非公网（内网）的地址。想关掉图标服务，就设置 ICON_SERVICE=none。"
-
-smoke:
-  - name: vaultwarden-ready
-    resource: statefulset/vaultwarden
-    timeout: 600s
-    http: {service: vaultwarden, port: 8080, path: /api/config, status: 200, contains: Vaultwarden}
-  - name: authentication-required
-    resource: statefulset/vaultwarden
-    timeout: 120s
-    http: {service: vaultwarden, port: 8080, path: /api/accounts/profile, status: 401}

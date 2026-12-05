@@ -1,0 +1,27 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: postgresql-ready
+    resource: clusters.postgresql.cnpg.io/paperless-ngx-db
+    condition: condition=Ready
+    timeout: 900s
+  - name: queue-ready
+    resource: dragonflies.dragonflydb.io/paperless-ngx-dragonfly
+    condition: jsonpath={.status.phase}=Ready
+    timeout: 600s
+  - name: paperless-ngx-ready
+    resource: deployment/paperless-ngx
+    timeout: 900s
+    http: {service: paperless-ngx, port: 8000, path: /accounts/login/, status: 200}
+  - name: authentication-required
+    resource: deployment/paperless-ngx
+    timeout: 120s
+    http: {service: paperless-ngx, port: 8000, path: /api/documents/, status: 401}
+  - name: administrator-created
+    resource: clusters.postgresql.cnpg.io/paperless-ngx-db
+    condition: condition=Ready
+    timeout: 120s
+    sql:
+      cluster: paperless-ngx-db
+      database: paperless
+      query: SELECT count(*) FROM auth_user WHERE username = 'admin' AND is_superuser
+      expect: "1"

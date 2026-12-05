@@ -1,0 +1,20 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: pages
+    resource: deployment/error-pages
+    timeout: 180s
+    http:
+      service: error-pages
+      port: 8080
+      path: /502.html
+      status: 200
+      contains: Bad gateway
+  - name: maintenance-port
+    resource: deployment/error-pages
+    timeout: 60s
+    http:
+      service: error-pages
+      port: 8081
+      path: /any/path
+      status: 503
+      contains: Down for maintenance

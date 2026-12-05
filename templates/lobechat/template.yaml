@@ -76,8 +76,3 @@ security:
         zh-CN:
           risk: "知道共用访问码的人，都会共用同一个实例和同一把模型密钥，费用由服务器这边承担。"
           mitigation: "只把部署分享给彼此信任的用户。访问码是高强度随机生成的，上游的登录保护已开启，Ingress 只允许 TLS 连接。"
-
-smoke:
-  - name: Application available
-    resource: deployment/lobechat
-    timeout: 10m

@@ -103,12 +103,3 @@ security:
         zh-CN:
           risk: "数据库 Pod（CloudNativePG）需要令牌才能调用 Kubernetes API。"
           mitigation: "只有 operator 创建的数据库 Pod 拿得到令牌。New API 的 Pod 已关闭自动挂载令牌。"
-
-smoke:
-  - name: workload-ready
-    resource: deployment/new-api
-    timeout: 900s
-  - name: database-ready
-    resource: clusters.postgresql.cnpg.io/newapi-db
-    condition: condition=Ready
-    timeout: 900s

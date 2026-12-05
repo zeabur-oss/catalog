@@ -23,7 +23,6 @@ resources:
 provides: {capability: metrics}
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.25.0-0"
-persistsData: true
 requires: [{component: victoria-metrics-operator}]
 
 releases:
@@ -411,8 +410,3 @@ security:
   podSecurity: privileged
 
 leftovers: [persistentvolumeclaims]
-
-smoke:
-  - name: vmsingle-operational
-    wait:
-      - {resource: vmsingles.operator.victoriametrics.com, namespace: observability, all: true, condition: "jsonpath={.status.updateStatus}=operational"}

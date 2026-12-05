@@ -1007,6 +1007,8 @@ pub enum TemplateProblem {
         /// Why.
         error: OrderError,
     },
+    /// `e2e.yaml` has no smoke check, so e2e does not show that the template works.
+    WithoutSmoke,
 }
 
 impl fmt::Display for TemplateProblem {
@@ -1026,6 +1028,7 @@ impl fmt::Display for TemplateProblem {
                 "must be the tag of {image} in manifests.yaml, pinned with a digest"
             ),
             Self::Requires { error } => error.fmt(f),
+            Self::WithoutSmoke => f.write_str("needs a smoke check that shows the template works"),
         }
     }
 }
@@ -1101,18 +1104,6 @@ pub enum ComponentProblem {
     InternalCrd {
         /// The CRD.
         crd: String,
-    },
-    /// `networkPolicies` is no list of objects.
-    NetworkPolicies {
-        /// The parser's message.
-        message: String,
-    },
-    /// An object of `networkPolicies` is no `NetworkPolicy` in a namespace the component owns.
-    NetworkPolicy {
-        /// Its kind.
-        kind: String,
-        /// Its name.
-        name: String,
     },
     /// A health check names a `condition` for a kind whose readiness kstatus judges, such as a
     /// `Deployment`.
@@ -1193,11 +1184,6 @@ impl fmt::Display for ComponentProblem {
             }
             Self::CaNamespace { namespace } => write!(f, "{namespace} is none of its namespaces"),
             Self::InternalCrd { crd } => write!(f, "{crd} is not in detection.crds"),
-            Self::NetworkPolicies { message } => f.write_str(message),
-            Self::NetworkPolicy { kind, name } => write!(
-                f,
-                "{kind} {name} must be a NetworkPolicy in one of its namespaces"
-            ),
             Self::ConditionJudged { kind } => write!(
                 f,
                 "kstatus judges a {kind}, so the check names no condition"

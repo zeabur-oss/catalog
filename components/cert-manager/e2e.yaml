@@ -1,0 +1,26 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: self-signed-certificate
+    manifest: |
+      apiVersion: cert-manager.io/v1
+      kind: Issuer
+      metadata: {name: smoke, namespace: catalog-smoke}
+      spec: {selfSigned: {}}
+      ---
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata: {name: smoke, namespace: catalog-smoke}
+      spec:
+        secretName: smoke-tls
+        dnsNames: [smoke.example.test]
+        issuerRef: {kind: Issuer, name: smoke}
+    wait:
+      - {resource: certificate/smoke, namespace: catalog-smoke, condition: condition=Ready}
+  # Ready means the ACME account is registered; it needs egress to Let's
+  # Encrypt, not a reachable ingress. CI skips this check (config/e2e.yaml)
+  # because it does not reach Let's Encrypt. They stay out of health, so
+  # cert-manager installs on a cluster without outbound access.
+  - name: acme-issuers
+    wait:
+      - {resource: clusterissuer/letsencrypt-staging, condition: condition=Ready}
+      - {resource: clusterissuer/letsencrypt, condition: condition=Ready}

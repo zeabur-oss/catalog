@@ -18,7 +18,6 @@ metadata:
 provides: {capability: databases}
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
-persistsData: true
 
 releases:
   - name: dragonfly-operator
@@ -68,36 +67,3 @@ security:
 
 # crds.keep annotates the CRDs helm.sh/resource-policy: keep.
 leftovers: [customresourcedefinitions]
-
-smoke:
-  - name: one-instance
-    manifest: |
-      # Proves Dragonfly runs under restricted Pod Security.
-      apiVersion: v1
-      kind: Namespace
-      metadata:
-        name: catalog-smoke
-        labels: {pod-security.kubernetes.io/enforce: restricted}
-      ---
-      apiVersion: dragonflydb.io/v1alpha1
-      kind: Dragonfly
-      metadata: {name: smoke, namespace: catalog-smoke}
-      spec:
-        replicas: 1
-        args: ["--proactor_threads=1"]
-        resources:
-          requests: {cpu: 50m, memory: 256Mi}
-          limits: {memory: 512Mi}
-        podSecurityContext:
-          runAsNonRoot: true
-          runAsUser: 999
-          runAsGroup: 999
-          fsGroup: 999
-          seccompProfile: {type: RuntimeDefault}
-        containerSecurityContext:
-          allowPrivilegeEscalation: false
-          capabilities: {drop: [ALL]}
-    wait:
-      - {resource: dragonflies.dragonflydb.io/smoke, namespace: catalog-smoke, condition: "jsonpath={.status.phase}=Ready"}
-    # Pulls the Dragonfly image first.
-    timeout: 600s

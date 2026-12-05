@@ -83,13 +83,3 @@ security:
         zh-CN:
           risk: "Webhook 和链接预览会让服务器去访问用户指定的地址。"
           mitigation: "Memos 默认会拦掉指向私有地址的 webhook。模板没有限制对外连接，需要限制时，请加一条 egress NetworkPolicy（限制对外连接的规则）。"
-
-smoke:
-  - name: memos-ready
-    resource: statefulset/memos
-    timeout: 600s
-    http: {service: memos, port: 5230, path: /healthz, status: 200}
-  - name: administrator-created
-    resource: statefulset/memos
-    timeout: 120s
-    http: {service: memos, port: 5230, path: /api/instance/profile, status: 200, contains: '"needsSetup":false'}

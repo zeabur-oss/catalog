@@ -4,3 +4,30 @@ setup: |
   kind: Secret
   metadata: {name: e2e-provider}
   stringData: {api-key: e2e, OPENAI_API_KEY: e2e}
+
+smoke:
+  - name: librechat-ready
+    resource: deployment/librechat
+    timeout: 600s
+    http: {service: librechat, port: 3080, path: /health, status: 200}
+  - name: rag-api-ready
+    resource: deployment/rag-api
+    timeout: 600s
+    http: {service: rag-api, port: 8000, path: /health, status: 200}
+  - name: meilisearch-ready
+    resource: statefulset/meilisearch
+    timeout: 600s
+    http: {service: meilisearch, port: 7700, path: /health, status: 200}
+  - name: mongodb-ready
+    resource: perconaservermongodbs.psmdb.percona.com/mongodb
+    condition: jsonpath={.status.state}=ready
+    timeout: 1200s
+  - name: pgvector-ready
+    resource: clusters.postgresql.cnpg.io/rag-db
+    condition: condition=Ready
+    timeout: 600s
+    sql:
+      cluster: rag-db
+      database: rag
+      query: SELECT count(*) FROM pg_extension WHERE extname='vector'
+      expect: "1"
