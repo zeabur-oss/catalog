@@ -17,13 +17,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: nginx
-    podSecurity: restricted
-    ports: [{name: http, port: 8080}]
-    domains: ['{{ .Domain }}']
-    resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {cpu: 500m, memory: 128Mi}}
-
 security:
   summary: >-
     The Pod has no Kubernetes API access. It runs as non-root UID 101 with a

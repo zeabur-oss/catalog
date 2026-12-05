@@ -13,6 +13,7 @@ mod tests {
 
     use serde_json::{Value, json};
     use zeabur_catalog_engine::template::{self, Options, RenderError};
+    use zeabur_catalog_format::template::Published;
     use zeabur_catalog_format::{Catalog, TemplateDir};
 
     fn root() -> PathBuf {
@@ -25,7 +26,7 @@ mod tests {
 
     /// `file`, a template with only the fields a case reads, with the others a template file
     /// must have.
-    fn complete(mut file: Value) -> zeabur_catalog_format::Template {
+    fn complete(mut file: Value) -> Published {
         fill(
             &mut file,
             &json!({
@@ -144,16 +145,14 @@ mod tests {
                 continue;
             };
             let id = case["id"].as_str().unwrap();
-            let template_dir = TemplateDir {
-                template: complete(case["template"].clone()),
-                manifests: manifests.to_owned(),
-            };
+            let template = complete(case["template"].clone());
             let options = &case["options"];
             let inputs: BTreeMap<String, String> =
                 serde_json::from_value(options["inputs"].clone()).unwrap_or_default();
             let got = template::render(
                 id,
-                &template_dir,
+                &template,
+                manifests,
                 &Options {
                     namespace: options["namespace"].as_str().unwrap(),
                     domain: options["domain"].as_str(),
@@ -173,21 +172,20 @@ mod tests {
 
     #[test]
     fn refuses_a_default_that_does_not_match_its_pattern() {
-        let dir = |default: &str| TemplateDir {
-            template: complete(json!({
+        let template = |default: &str| {
+            complete(json!({
                 "inputs": [{
                     "name": "port",
                     "required": false,
                     "default": default,
                     "validation": {"pattern": "[0-9]+"},
                 }],
-            })),
-            manifests: String::new(),
+            }))
         };
-        assert!(template::check("app", &dir("8080")).is_ok());
-        assert!(template::check("app", &dir("")).is_ok());
+        assert!(template::check("app", &template("8080"), "").is_ok());
+        assert!(template::check("app", &template(""), "").is_ok());
         assert!(matches!(
-            template::check("app", &dir("port")),
+            template::check("app", &template("port"), ""),
             Err(RenderError::Broken { detail, .. }) if detail.contains("default")
         ));
     }
@@ -227,18 +225,24 @@ mod tests {
             .collect()
     }
 
+    /// The template `id` of the repository as the API publishes it.
+    fn published(id: &str, dir: &TemplateDir) -> Published {
+        template::publish(id, dir).unwrap_or_else(|e| panic!("{id}: {e}"))
+    }
+
     #[test]
     fn every_template_renders_into_its_namespace_with_its_labels_and_keeps_its_traffic_to_itself() {
         for (id, dir) in &catalog().templates {
             let inputs = inputs(dir);
+            let template = published(id, dir);
             let options = Options {
                 namespace: "shop",
                 domain: Some("app.example.com"),
                 cluster_issuer: Some("letsencrypt"),
                 inputs: &inputs,
             };
-            let objects =
-                template::render(id, dir, &options).unwrap_or_else(|e| panic!("{id}: {e}"));
+            let objects = template::render(id, &template, &dir.manifests, &options)
+                .unwrap_or_else(|e| panic!("{id}: {e}"));
             assert!(!objects.is_empty(), "{id}");
             for object in &objects {
                 assert_eq!(
@@ -271,7 +275,8 @@ mod tests {
     #[test]
     fn refuses_a_domain_that_ends_the_yaml_string() {
         let catalog = catalog();
-        let miniflux = &catalog.templates["miniflux"];
+        let dir = &catalog.templates["miniflux"];
+        let miniflux = &published("miniflux", dir);
         let none = BTreeMap::new();
         let options = Options {
             namespace: "shop",
@@ -279,13 +284,13 @@ mod tests {
             cluster_issuer: Some("letsencrypt"),
             inputs: &none,
         };
-        assert!(template::render("miniflux", miniflux, &options).is_ok());
+        assert!(template::render("miniflux", miniflux, &dir.manifests, &options).is_ok());
         let escaping = Options {
             domain: Some("a.example.com'\nkind: Secret"),
             ..options
         };
         assert_eq!(
-            template::render("miniflux", miniflux, &escaping).map_err(|e| e.code()),
+            template::render("miniflux", miniflux, &dir.manifests, &escaping).map_err(|e| e.code()),
             Err("invalid-domain")
         );
     }
@@ -293,8 +298,9 @@ mod tests {
     #[test]
     fn a_template_without_a_domain_needs_none() {
         let catalog = catalog();
-        let pages = &catalog.templates["error-pages"];
-        assert!(!template::routes_domain(&pages.template));
+        let dir = &catalog.templates["error-pages"];
+        let pages = published("error-pages", dir);
+        assert!(!pages.routes_domain());
         let none = BTreeMap::new();
         let options = Options {
             namespace: "shop",
@@ -302,13 +308,13 @@ mod tests {
             cluster_issuer: None,
             inputs: &none,
         };
-        let objects = template::render("error-pages", pages, &options).unwrap();
+        let objects = template::render("error-pages", &pages, &dir.manifests, &options).unwrap();
         assert!(objects.iter().any(|o| o["kind"] == "Deployment"));
     }
 
     #[test]
     fn refuses_duplicate_input_names_and_secret_keys() {
-        let dir = |inputs: [(&str, &str, &str); 2]| {
+        let template = |inputs: [(&str, &str, &str); 2]| {
             let inputs: Vec<Value> = inputs
                 .iter()
                 .map(|(name, secret, key)| {
@@ -320,26 +326,23 @@ mod tests {
                     })
                 })
                 .collect();
-            TemplateDir {
-                template: complete(json!({ "inputs": inputs })),
-                manifests: String::new(),
-            }
+            complete(json!({ "inputs": inputs }))
         };
-        assert!(template::check("t", &dir([("a", "s", "k"), ("b", "s", "l")])).is_ok());
-        assert!(template::check("t", &dir([("a", "s", "k"), ("a", "s", "l")])).is_err());
-        assert!(template::check("t", &dir([("a", "s", "k"), ("b", "s", "k")])).is_err());
+        let check = |inputs| template::check("t", &template(inputs), "");
+        assert!(check([("a", "s", "k"), ("b", "s", "l")]).is_ok());
+        assert!(check([("a", "s", "k"), ("a", "s", "l")]).is_err());
+        assert!(check([("a", "s", "k"), ("b", "s", "k")]).is_err());
     }
 
     #[test]
     fn manifests_use_only_given_inputs_and_a_routed_domain() {
-        let dir = |manifests: &str, domains: bool| {
+        let check = |manifests: &str, domains: bool| {
             let services = if domains {
                 json!([{"name": "web", "domains": ["web"]}])
             } else {
                 json!([])
             };
-            TemplateDir {
-                template: complete(json!({
+            let template = complete(json!({
                     "services": services,
                     "inputs": [
                         {"name": "given", "validation": {"pattern": "[a-z]+"}, "default": "abc"},
@@ -350,38 +353,32 @@ mod tests {
                             "validation": {"pattern": "x"},
                         },
                     ],
-                })),
-                manifests: manifests.to_owned(),
-            }
+            }));
+            template::check("t", &template, manifests)
         };
-        assert!(template::check("t", &dir("a: {{ .Inputs.given }}", false)).is_ok());
-        assert!(template::check("t", &dir("a: {{ .Domain }}", true)).is_ok());
+        assert!(check("a: {{ .Inputs.given }}", false).is_ok());
+        assert!(check("a: {{ .Domain }}", true).is_ok());
         for (manifests, domains) in [
             ("a: {{ .Inputs.made }}", false),
             ("a: {{ .Inputs.none }}", false),
             ("a: {{ .Domain }}", false),
         ] {
-            assert!(
-                template::check("t", &dir(manifests, domains)).is_err(),
-                "{manifests}"
-            );
+            assert!(check(manifests, domains).is_err(), "{manifests}");
         }
     }
 
     #[test]
     fn an_input_generates_random_values_and_its_default_matches_its_pattern() {
-        let dir = |input: Value| TemplateDir {
-            template: complete(json!({ "inputs": [input] })),
-            manifests: String::new(),
-        };
+        let check =
+            |input: Value| template::check("t", &complete(json!({ "inputs": [input] })), "");
         let ok = json!({"name": "a", "validation": {"pattern": "[a-z]+"}, "default": "abc"});
-        assert!(template::check("t", &dir(ok)).is_ok());
+        assert!(check(ok).is_ok());
         for bad in [
             json!({"name": "a", "validation": {"pattern": "[a-z]+"}, "default": "ABC"}),
             json!({"name": "a", "validation": {"pattern": "("}}),
             json!({"name": "a", "validation": {"pattern": "x"}, "generate": {"type": "clusterIP"}}),
         ] {
-            assert!(template::check("t", &dir(bad.clone())).is_err(), "{bad}");
+            assert!(check(bad.clone()).is_err(), "{bad}");
         }
     }
 }

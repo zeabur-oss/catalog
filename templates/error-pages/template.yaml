@@ -19,13 +19,6 @@ metadata:
 
 requires: [{component: traefik}]
 
-services:
-  - name: error-pages
-    podSecurity: restricted
-    # pages: GET /<status>.html. maintenance: status 503 and maintenance.html for every request.
-    ports: [{name: pages, port: 8080}, {name: maintenance, port: 8081}]
-    resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {cpu: 100m, memory: 32Mi}}
-
 security:
   summary: "The pod cannot reach the Kubernetes API. It runs as non-root UID 101 with a read-only filesystem and no extra capabilities, and it makes no outbound connections. The Service and the ConfigMap of pages carry the label zeabur.com/page-server=true, which Zeabur OSS uses to find the page server."
   locales:

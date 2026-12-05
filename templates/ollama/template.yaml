@@ -14,12 +14,6 @@ metadata:
   homepage: https://github.com/ollama/ollama
   docs: https://docs.ollama.com/api/introduction
 
-services:
-  - name: ollama
-    podSecurity: restricted
-    ports: [{name: http, port: 11434}]
-    resources: {requests: {cpu: 500m, memory: 2Gi}, limits: {cpu: "4", memory: 8Gi}}
-
 security:
   summary: >-
     The container runs as UID 1000 with no extra system privileges and a

@@ -17,13 +17,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: searxng
-    podSecurity: restricted
-    ports: [{name: http, port: 8080}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 1000m, memory: 1Gi}}
-    domains: ['{{ .Domain }}']
-
 inputs:
   - name: signingKey
     description: Persistent server signing key; generated at installation.

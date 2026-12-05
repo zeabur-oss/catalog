@@ -166,7 +166,9 @@ pub(super) fn check(
             return Ok(found.into_vec());
         }
     };
-    let docs = match template::render(id, dir, &run.options()) {
+    let rendered = template::publish(id, dir)
+        .and_then(|published| template::render(id, &published, &dir.manifests, &run.options()));
+    let docs = match rendered {
         Ok(docs) => docs,
         Err(e) => {
             let message = e.to_string();

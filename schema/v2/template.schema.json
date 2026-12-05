@@ -25,27 +25,6 @@
         }
       ]
     },
-    "CpuMemory": {
-      "additionalProperties": false,
-      "description": "A CPU and a memory quantity.",
-      "properties": {
-        "cpu": {
-          "description": "CPU, such as `50m`.",
-          "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
-          "type": "string"
-        },
-        "memory": {
-          "description": "Memory, such as `64Mi`.",
-          "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)?$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "cpu",
-        "memory"
-      ],
-      "type": "object"
-    },
     "Encoding": {
       "description": "How random bytes are written.",
       "oneOf": [
@@ -125,49 +104,6 @@
       "required": [
         "label",
         "description"
-      ],
-      "type": "object"
-    },
-    "PodSecurity": {
-      "description": "A Pod Security Standard level.",
-      "oneOf": [
-        {
-          "const": "restricted",
-          "description": "`restricted`.",
-          "type": "string"
-        },
-        {
-          "const": "baseline",
-          "description": "`baseline`.",
-          "type": "string"
-        },
-        {
-          "const": "privileged",
-          "description": "`privileged`.",
-          "type": "string"
-        }
-      ]
-    },
-    "Port": {
-      "additionalProperties": false,
-      "description": "A named port of a service.",
-      "properties": {
-        "name": {
-          "description": "Its name.",
-          "minLength": 1,
-          "type": "string"
-        },
-        "port": {
-          "description": "Its number.",
-          "format": "uint16",
-          "maximum": 65535,
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "name",
-        "port"
       ],
       "type": "object"
     },
@@ -280,72 +216,6 @@
       "required": [
         "name",
         "key"
-      ],
-      "type": "object"
-    },
-    "Service": {
-      "additionalProperties": false,
-      "description": "A workload in `manifests.yaml`.",
-      "properties": {
-        "domains": {
-          "default": [],
-          "description": "Public hostnames; rendering then needs a domain and a `ClusterIssuer`.",
-          "items": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "name": {
-          "description": "Its name.",
-          "maxLength": 53,
-          "pattern": "^[a-z][a-z0-9-]*$",
-          "type": "string"
-        },
-        "podSecurity": {
-          "$ref": "#/$defs/PodSecurity",
-          "description": "The level its pods meet.",
-          "enum": [
-            "restricted",
-            "baseline"
-          ]
-        },
-        "ports": {
-          "default": [],
-          "description": "Its named ports.",
-          "items": {
-            "$ref": "#/$defs/Port"
-          },
-          "type": "array"
-        },
-        "resources": {
-          "$ref": "#/$defs/ServiceResources",
-          "description": "Its requests and limits."
-        }
-      },
-      "required": [
-        "name",
-        "podSecurity",
-        "resources"
-      ],
-      "type": "object"
-    },
-    "ServiceResources": {
-      "additionalProperties": false,
-      "description": "The requests and limits of a service.",
-      "properties": {
-        "limits": {
-          "$ref": "#/$defs/CpuMemory",
-          "description": "What it may use."
-        },
-        "requests": {
-          "$ref": "#/$defs/CpuMemory",
-          "description": "What it requests."
-        }
-      },
-      "required": [
-        "requests",
-        "limits"
       ],
       "type": "object"
     },
@@ -561,6 +431,14 @@
       "additionalProperties": false,
       "description": "What a template exposes and how its risks are mitigated.",
       "properties": {
+        "baseline": {
+          "description": "Services whose pods run at the `baseline` Pod Security level, by the `metadata.name` of\ntheir Deployment or StatefulSet. The pods of all other services run at `restricted`. A risk\ntells why the service needs the lower level.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
         "locales": {
           "additionalProperties": {
             "$ref": "#/$defs/Summary"
@@ -663,21 +541,12 @@
     "security": {
       "$ref": "#/$defs/TemplateSecurity",
       "description": "What it exposes and how its risks are mitigated."
-    },
-    "services": {
-      "description": "The workloads in `manifests.yaml`.",
-      "items": {
-        "$ref": "#/$defs/Service"
-      },
-      "minItems": 1,
-      "type": "array"
     }
   },
   "required": [
     "apiVersion",
     "kind",
     "metadata",
-    "services",
     "security"
   ],
   "title": "Template",

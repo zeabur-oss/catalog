@@ -23,13 +23,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: browserless
-    podSecurity: restricted
-    ports: [{name: web, port: 3000}]
-    resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
-    domains: ['{{ .Domain }}']
-
 inputs:
   - name: token
     description: >-

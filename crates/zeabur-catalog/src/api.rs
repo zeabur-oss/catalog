@@ -18,8 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use zeabur_catalog_engine::digest::source_digest;
-use zeabur_catalog_engine::quantity;
-use zeabur_catalog_format::Catalog;
+use zeabur_catalog_engine::{quantity, template};
 use zeabur_catalog_format::api::{
     CatalogRelease, Entry, Environment, Index, MeasurementFile, PinnedDistribution, Render,
     RenderedClaim, RenderedContainer, RenderedWorkload, ValuesSchema,
@@ -28,6 +27,7 @@ use zeabur_catalog_format::common::{Distribution, WorkloadKind};
 use zeabur_catalog_format::component::{Component, Release};
 use zeabur_catalog_format::contributions::Contributions;
 use zeabur_catalog_format::problem::{Problem, ProblemKind, Problems, SchemaProblem};
+use zeabur_catalog_format::{Catalog, TemplateDir};
 
 use crate::check::field_path;
 use crate::render::{Cache, documents, hex, kube_versions, values_schema};
@@ -73,7 +73,7 @@ struct WrittenComponent<'a> {
 }
 
 /// A [`TemplateFile`](zeabur_catalog_format::api::TemplateFile) whose template is `template.yaml`
-/// as written.
+/// as written, with the services of its manifests.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct WrittenTemplate<'a> {
@@ -83,6 +83,20 @@ struct WrittenTemplate<'a> {
     manifests: &'a str,
     measurements: Vec<Environment>,
     readmes: Vec<String>,
+}
+
+/// `template.yaml` of the template `id` as written, with the services of `dir`, its manifests.
+fn published(root: &Path, id: &str, dir: &TemplateDir) -> Result<Value, String> {
+    let derived = template::services(id, dir).map_err(|e| e.to_string())?;
+    if let Some(problem) = derived.problems.first() {
+        return Err(format!("{id}: {problem}"));
+    }
+    let mut written: Value = read_yaml(&root.join(format!("templates/{id}/template.yaml")))?;
+    let services = serde_json::to_value(&derived.services).map_err(|e| e.to_string())?;
+    if let Value::Object(fields) = &mut written {
+        fields.insert("services".to_owned(), services);
+    }
+    Ok(written)
 }
 
 /// Replaces `dir` with the API of the checkout at `root`, for the catalog `version` at `commit`.
@@ -158,7 +172,7 @@ fn write_with(
         let file = WrittenTemplate {
             id: &entry.id,
             source_digest: &entry.source_digest,
-            template: read_yaml(&root.join(format!("templates/{id}/template.yaml")))?,
+            template: published(root, id, template)?,
             manifests: &template.manifests,
             measurements: measurements(&root.join(format!("measurements/templates/{id}.json")))?,
             readmes: readmes(
@@ -596,16 +610,35 @@ metadata:
   license: MIT
   homepage: https://example.com
   docs: https://example.com/docs
-services:
-  - name: blog
-    podSecurity: restricted
-    ports: [{name: http, port: 8080}]
-    resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {cpu: 100m, memory: 128Mi}}
 security: {summary: Reads nothing., risks: []}
 "#;
 
     /// Not YAML until the installer expands its template field.
-    const BLOG_MANIFESTS: &str = "# The blog.\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: blog\n  namespace: '{{ .Namespace }}'\n";
+    const BLOG_MANIFESTS: &str = "# The blog.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: blog, namespace: '{{ .Namespace }}'}
+spec:
+  selector: {matchLabels: {app: blog}}
+  template:
+    metadata: {labels: {app: blog}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: blog
+          image: example.com/blog
+          ports: [{name: http, containerPort: 8080}]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {cpu: 100m, memory: 128Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: blog, namespace: '{{ .Namespace }}'}
+spec:
+  selector: {app: blog}
+  ports: [{name: http, port: 8080, targetPort: http}]
+";
 
     const KUBERNETES: &str = r#"versions: ["1.36.0", "1.37.0"]
 k3s: {version: v1.37.2+k3s1}
@@ -735,12 +768,30 @@ kubesolo: {version: v1.3.0}
     }
 
     #[test]
-    fn publishes_the_template_as_written() {
+    fn publishes_the_template_as_written_with_its_services() {
         let api = Api::new("template");
         assert_eq!(api.problems(), []);
         let doc = api.json("templates/blog.json");
         let written: Value = read_yaml(&api.0.join("templates/blog/template.yaml")).unwrap();
-        assert_eq!(doc["template"], written, "template.yaml as written");
+        assert_eq!(
+            doc["template"]["services"],
+            serde_json::json!([{
+                "name": "blog",
+                "podSecurity": "restricted",
+                "ports": [{"name": "http", "port": 8080}],
+                "resources": {
+                    "requests": {"cpu": "10m", "memory": "64Mi"},
+                    "limits": {"cpu": "100m", "memory": "128Mi"},
+                },
+            }]),
+            "the services of the manifests",
+        );
+        let mut without = doc.clone();
+        without["template"]
+            .as_object_mut()
+            .unwrap()
+            .remove("services");
+        assert_eq!(without["template"], written, "template.yaml as written");
         let file: TemplateFile = serde_json::from_value(doc).unwrap();
         assert_eq!(file.manifests, BLOG_MANIFESTS);
         let digest = source_digest(&api.0.join("templates/blog")).unwrap();

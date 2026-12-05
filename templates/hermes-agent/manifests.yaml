@@ -277,31 +277,6 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: hermes-api
-  namespace: '{{ .Namespace }}'
-  annotations:
-    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
-spec:
-  ingressClassName: traefik
-  tls:
-  - hosts:
-    - '{{ .Domain }}'
-    secretName: hermes-api-tls
-  rules:
-  - host: '{{ .Domain }}'
-    http:
-      paths:
-      - path: /
-        pathType: Prefix
-        backend:
-          service:
-            name: hermes-agent
-            port:
-              name: api
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
   name: hermes-dashboard
   namespace: '{{ .Namespace }}'
   annotations:
@@ -323,3 +298,28 @@ spec:
             name: hermes-agent
             port:
               name: dashboard
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hermes-api
+  namespace: '{{ .Namespace }}'
+  annotations:
+    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts:
+    - '{{ .Domain }}'
+    secretName: hermes-api-tls
+  rules:
+  - host: '{{ .Domain }}'
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: hermes-agent
+            port:
+              name: api

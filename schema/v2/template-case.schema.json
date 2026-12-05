@@ -19,7 +19,7 @@
         "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "The template's id, its directory name." },
         "template": {
           "type": "object",
-          "description": "template.yaml, with only the fields rendering reads.",
+          "description": "The template of templates/<id>.json, with only the fields rendering reads.",
           "additionalProperties": false,
           "required": ["metadata", "services"],
           "properties": {

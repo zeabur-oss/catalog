@@ -41,9 +41,6 @@ pub struct Template {
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
     pub requires: Vec<Reference>,
-    /// The workloads in `manifests.yaml`.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub services: Vec<Service>,
     /// Values a person gives or the installer generates.
     #[serde(default)]
     pub inputs: Vec<Input>,
@@ -51,7 +48,22 @@ pub struct Template {
     pub security: Security,
 }
 
-impl Template {
+/// A template as `templates/<id>.json` publishes it: `template.yaml` with the services that
+/// `manifests.yaml` gives.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "schema", schemars(rename = "PublishedTemplate"))]
+#[serde(rename_all = "camelCase")]
+pub struct Published {
+    /// `template.yaml`.
+    #[serde(flatten)]
+    pub template: Template,
+    /// The workloads of `manifests.yaml`.
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
+    pub services: Vec<Service>,
+}
+
+impl Published {
     /// Whether this reader can install it: the pod security level of every service and the
     /// `generate` type of every required input without a default are known. One it cannot
     /// install is not offered.
@@ -62,9 +74,16 @@ impl Template {
             .iter()
             .any(|s| s.pod_security == PodSecurity::Unknown)
             && !self
+                .template
                 .inputs
                 .iter()
                 .any(|i| i.required && i.default.is_none() && i.generate == Some(Generate::Unknown))
+    }
+
+    /// Whether a service routes a domain, so a render needs a domain and a `ClusterIssuer`.
+    #[must_use]
+    pub fn routes_domain(&self) -> bool {
+        self.services.iter().any(|s| !s.domains.is_empty())
     }
 }
 
@@ -105,25 +124,28 @@ pub struct Metadata {
     pub version: String,
 }
 
-/// A workload in `manifests.yaml`.
+/// A workload of `manifests.yaml`: a Deployment, a StatefulSet, or a database that an operator
+/// runs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Service {
-    /// Its name.
+    /// Its `metadata.name`.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::SERVICE)))]
     #[cfg_attr(feature = "schema", schemars(length(max = 53)))]
     pub name: String,
-    /// The level its pods meet.
+    /// The most restrictive level its pods meet.
     #[cfg_attr(feature = "schema", schemars(extend("enum" = ["restricted", "baseline"])))]
     pub pod_security: PodSecurity,
-    /// Its named ports.
-    #[serde(default)]
+    /// The ports of the Services that select its pods.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ports: Vec<Port>,
-    /// Its requests and limits.
+    /// The requests and limits of its containers, summed.
     pub resources: ServiceResources,
-    /// Public hostnames; rendering then needs a domain and a `ClusterIssuer`.
-    #[serde(default)]
+    /// The hosts of the Ingresses and `HTTPRoute` objects that route to its Services, with
+    /// template fields such as `{{ .Domain }}`; rendering then needs a domain and a
+    /// `ClusterIssuer`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "schema", schemars(inner(length(min = 1))))]
     pub domains: Vec<String>,
 }
@@ -245,6 +267,12 @@ pub struct Security {
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
     pub unauthenticated: Vec<String>,
+    /// Services whose pods run at the `baseline` Pod Security level, by the `metadata.name` of
+    /// their Deployment or StatefulSet. The pods of all other services run at `restricted`. A risk
+    /// tells why the service needs the lower level.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
+    pub baseline: Vec<String>,
 }
 
 /// A risk of a template and its mitigation.

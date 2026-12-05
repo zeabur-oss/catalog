@@ -70,7 +70,9 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
     for (id, dir) in &catalog.templates {
         let path = template_file(id);
         let mut found = Problems::new(&path);
-        if let Err(e) = template::check(id, dir) {
+        let checked = template::publish(id, dir)
+            .and_then(|published| template::check(id, &published, &dir.manifests));
+        if let Err(e) = checked {
             let message = e.to_string();
             found.push(FieldPath::root(), TemplateProblem::Broken { message });
         }
@@ -691,19 +693,26 @@ mod tests {
     }
 
     #[test]
-    fn a_template_memory_writes_kilo_as_lowercase_k() {
-        let schema: Value =
-            serde_json::from_str(&read(&root().join("schema/v2/template.schema.json")).unwrap())
-                .unwrap();
-        let validator = validator(&schema).unwrap();
-        let mut template: Value = serde_saphyr::from_str(
-            &read(&root().join("templates/browserless/template.yaml")).unwrap(),
+    fn a_service_memory_writes_kilo_as_lowercase_k() {
+        let file: Value = serde_json::from_str(
+            &read(&root().join("schema/v2/template-file.schema.json")).unwrap(),
         )
         .unwrap();
-        template["services"][0]["resources"]["requests"]["memory"] = Value::from("64k");
-        assert!(validator.is_valid(&template));
-        template["services"][0]["resources"]["requests"]["memory"] = Value::from("64K");
-        assert!(!validator.is_valid(&template));
+        let schema = json!({"$defs": file["$defs"], "$ref": "#/$defs/Service"});
+        let validator = validator(&schema).unwrap();
+        let mut service = json!({
+            "name": "app",
+            "podSecurity": "restricted",
+            "resources": {
+                "requests": {"cpu": "10m", "memory": "64Mi"},
+                "limits": {"cpu": "100m", "memory": "128Mi"},
+            },
+        });
+        assert!(validator.is_valid(&service));
+        service["resources"]["requests"]["memory"] = Value::from("64k");
+        assert!(validator.is_valid(&service));
+        service["resources"]["requests"]["memory"] = Value::from("64K");
+        assert!(!validator.is_valid(&service));
     }
 
     /// Whether the file at `path`, with `edit` made to its text, passes `schema/v2/<schema>`.

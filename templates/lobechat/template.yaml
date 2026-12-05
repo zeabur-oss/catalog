@@ -23,13 +23,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: lobechat
-    podSecurity: restricted
-    ports: [{name: http, port: 3210}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "2", memory: 2Gi}}
-    domains: ['{{ .Domain }}']
-
 inputs:
   - name: accessCode
     description: >-

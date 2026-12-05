@@ -16,13 +16,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: hermes-agent
-    podSecurity: restricted
-    ports: [{name: dashboard, port: 9119}, {name: api, port: 5000}]
-    resources: {requests: {cpu: 300m, memory: 768Mi}, limits: {cpu: 2500m, memory: 3Gi}}
-    domains: ['{{ .Inputs.adminDomain }}', '{{ .Domain }}']
-
 inputs:
   - name: providerSecret
     label: Provider API key secret
