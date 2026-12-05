@@ -152,20 +152,20 @@ impl ComponentFile {
         for run in runs {
             match run.result {
                 RunResult::Passed => {
-                    if pass.is_none_or(|p| run.measured_at > p.measured_at) {
+                    if pass.is_none_or(|p| run.measured_on > p.measured_on) {
                         pass = Some(run);
                     }
                 }
                 RunResult::Failed | RunResult::Unknown => {
-                    if fail.is_none_or(|f| run.measured_at.as_str() > f) {
-                        fail = Some(&run.measured_at);
+                    if fail.is_none_or(|f| run.measured_on.as_str() > f) {
+                        fail = Some(&run.measured_on);
                     }
                 }
             }
         }
         pass.is_some_and(|p| {
             p.source_digest.as_deref() == Some(self.source_digest.as_str())
-                && fail.is_none_or(|f| p.measured_at.as_str() >= f)
+                && fail.is_none_or(|f| p.measured_on.as_str() >= f)
         })
     }
 }
@@ -338,7 +338,7 @@ pub struct Environment {
     pub add_ons: BTreeMap<String, String>,
     /// The day, `YYYY-MM-DD` in UTC.
     #[cfg_attr(feature = "schema", schemars(extend("format" = "date")))]
-    pub measured_at: String,
+    pub measured_on: String,
 }
 
 /// Where an e2e run ran: kind, or a host distribution.

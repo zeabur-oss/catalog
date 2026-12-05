@@ -37,7 +37,7 @@ inputs:
       browserless-secrets/token through authorized Kubernetes access; never put
       the value in a URL logged by a proxy.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: browserless-secrets, key: token}
+    secretRef: {name: browserless-secrets, key: token}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security:

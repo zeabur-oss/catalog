@@ -58,7 +58,7 @@
                     "required": ["type", "bytes", "encoding"],
                     "properties": { "type": { "const": "random" }, "bytes": { "type": "integer" }, "encoding": { "enum": ["hex", "base64url"] } }
                   },
-                  "secret": {
+                  "secretRef": {
                     "type": "object",
                     "additionalProperties": false,
                     "required": ["name", "key"],

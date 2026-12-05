@@ -56,7 +56,7 @@ inputs:
       Password of the administrator account admin, set at the first start.
       Change it in Mattermost after you sign in; the Secret is not applied again.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: mattermost-secrets, key: admin-password}
+    secretRef: {name: mattermost-secrets, key: admin-password}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security:

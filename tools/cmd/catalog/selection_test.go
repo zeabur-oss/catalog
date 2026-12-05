@@ -225,7 +225,7 @@ func record(t *testing.T, r *repo, id string, tg target, arch string, change fun
 	if env.KubernetesVersion == "" {
 		env.KubernetesVersion = "v1.36.5"
 	}
-	env.Result, env.MeasuredAt = resultPassed, "2026-11-07"
+	env.Result, env.MeasuredOn = resultPassed, "2026-11-07"
 	if change != nil {
 		change(&env)
 	}
@@ -409,7 +409,7 @@ func TestMergeDropsRunsOfOtherInputs(t *testing.T) {
 	}
 	// A result of the new traefik, from a run older than the one that
 	// recorded the rest.
-	record(t, r, "traefik", templateTarget, "amd64", func(e *Environment) { e.MeasuredAt = "2026-11-01" })
+	record(t, r, "traefik", templateTarget, "amd64", func(e *Environment) { e.MeasuredOn = "2026-11-01" })
 	cfg, err := loadConfig()
 	if err != nil {
 		t.Fatal(err)

@@ -135,7 +135,7 @@ type Registry struct {
 	// host:port that images name.
 	Host string `yaml:"host"`
 	// The CA that signs its serving certificate.
-	CA SecretRef `yaml:"ca"`
+	CA SecretRef `yaml:"caSecretRef"`
 }
 
 // Resources is what a component needs beyond its measured idle use.
@@ -196,7 +196,7 @@ type Input struct {
 	// Dotted values path; numbers index lists.
 	Path string `yaml:"path"`
 	// Store the input in this Secret, created before install.
-	Secret   *SecretRef `yaml:"secret"`
+	Secret   *SecretRef `yaml:"secretRef"`
 	Generate *Generate  `yaml:"generate"`
 	Required bool       `yaml:"required"`
 	Default  any        `yaml:"default"`

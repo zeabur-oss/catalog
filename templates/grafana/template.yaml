@@ -37,14 +37,14 @@ inputs:
       Password of the administrator account admin, created at the first start.
       Change it in Grafana after you sign in; the Secret is not applied again.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: grafana-secrets, key: admin-password}
+    secretRef: {name: grafana-secrets, key: admin-password}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: secretKey
     description: >-
       Encrypts the passwords and tokens that data sources and alert contact
       points store. If you lose it, Grafana cannot read them again.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: grafana-secrets, key: secret-key}
+    secretRef: {name: grafana-secrets, key: secret-key}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security:

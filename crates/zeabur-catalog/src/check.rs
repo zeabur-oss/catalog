@@ -216,7 +216,7 @@ fn problems_of(catalog: &Catalog, id: &str, component: &Component, found: &mut P
         {
             found.push(at.clone(), ComponentProblem::InputWithoutValue);
         }
-        if input.secret.is_some() {
+        if input.secret_ref.is_some() {
             for (key, value) in [
                 ("default", &input.default),
                 ("testValue", &input.test_value),
@@ -289,10 +289,15 @@ fn provision_problems(component: &Component, found: &mut Problems) {
         .provides
         .as_ref()
         .and_then(|p| p.registry.as_ref())
-        && !owns(&registry.ca.namespace)
+        && let Some(namespace) = &registry.ca_secret_ref.namespace
+        && !owns(namespace)
     {
-        let at = root.clone().key("provides").key("registry").key("ca");
-        let namespace = registry.ca.namespace.clone();
+        let at = root
+            .clone()
+            .key("provides")
+            .key("registry")
+            .key("caSecretRef");
+        let namespace = namespace.clone();
         found.push(
             at.key("namespace"),
             ComponentProblem::CaNamespace { namespace },
@@ -490,6 +495,41 @@ mod tests {
         assert!(!validator.is_valid(&template));
     }
 
+    /// Whether the file at `path`, with `edit` made to its text, passes `schema/v2/<schema>`.
+    fn valid_with(schema: &str, path: &str, edit: (&str, &str)) -> bool {
+        let text = read(&root().join(path)).unwrap();
+        assert!(text.contains(edit.0), "{path} has no {:?}", edit.0);
+        let file: Value = serde_saphyr::from_str(&text.replacen(edit.0, edit.1, 1)).unwrap();
+        schema_validator(root(), schema).unwrap().is_valid(&file)
+    }
+
+    #[test]
+    fn a_component_secret_ref_names_its_namespace() {
+        let (schema, path) = ("component.schema.json", "components/velero/component.yaml");
+        let input = "secretRef: {name: velero-credentials, key: cloud, namespace: velero}";
+        assert!(valid_with(schema, path, (input, input)));
+        let without = "secretRef: {name: velero-credentials, key: cloud}";
+        assert!(!valid_with(schema, path, (input, without)));
+
+        let path = "components/zeabur-builder/component.yaml";
+        let ca = "caSecretRef: {name: registry-ca, key: ca.crt, namespace: builder-system}";
+        assert!(valid_with(schema, path, (ca, ca)));
+        let without = "caSecretRef: {name: registry-ca, key: ca.crt}";
+        assert!(!valid_with(schema, path, (ca, without)));
+    }
+
+    #[test]
+    fn a_template_secret_ref_does_not_name_a_namespace() {
+        let (schema, path) = (
+            "template.schema.json",
+            "templates/browserless/template.yaml",
+        );
+        let input = "secretRef: {name: browserless-secrets, key: token}";
+        assert!(valid_with(schema, path, (input, input)));
+        let with = "secretRef: {name: browserless-secrets, key: token, namespace: other}";
+        assert!(!valid_with(schema, path, (input, with)));
+    }
+
     #[test]
     fn a_capability_must_not_be_the_id_of_another_component() {
         let got = problems("traefik", |c| {
@@ -612,15 +652,15 @@ mod tests {
                 .registry
                 .as_mut()
                 .unwrap()
-                .ca
-                .namespace = "default".to_owned();
+                .ca_secret_ref
+                .namespace = Some("default".to_owned());
         });
         let want = problem(
             component_file("zeabur-builder"),
             FieldPath::root()
                 .key("provides")
                 .key("registry")
-                .key("ca")
+                .key("caSecretRef")
                 .key("namespace"),
             ComponentProblem::CaNamespace {
                 namespace: "default".to_owned(),

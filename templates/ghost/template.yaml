@@ -46,14 +46,14 @@ inputs:
   - name: adminPassword
     description: Generated password of the Ghost site owner.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: ghost-secrets, key: admin-password}
+    secretRef: {name: ghost-secrets, key: admin-password}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
   # Zeabur OSS reads the user's password from the key password of the Secret
   # that the MySQLCluster's zeabur.com/app-secret annotation names.
   - name: databasePassword
     description: Password for the least-privilege ghost MySQL application user.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: ghost-mysql-app, key: password}
+    secretRef: {name: ghost-mysql-app, key: password}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: smtpHost
     label: SMTP host

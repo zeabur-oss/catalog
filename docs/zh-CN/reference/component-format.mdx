@@ -102,7 +102,7 @@ placement: []     # where objects of its CRDs belong in a project
 
 `provides.capability` 是组件提供的 capability（用途类别），例如 `ingress` 或 `logs`。`requires` 写 `{capability: <capability>}` 时，会安装提供这个 capability 的其中一个组件。不提供 capability 的组件不写这个字段，`requires` 要用 `{component: <id>}` 指定它。安装工具读取 `enable` 和 `disable` 里的名称时先当作组件 ID，所以 capability 不能和另一个提供其他 capability 的组件 ID 相同。
 
-`provides.registry` 是集群里的 OCI registry：`host` 是镜像名称里的 `host:port`，`ca` 是 Secret key，存放为 registry 签发证书的 CA。Zeabur 和登录的用户都会读取这个 Secret，所以里面只放 CA，不放私钥。移除组件前，会等到其命名空间以外没有 Pod 在运行这个 host 的镜像。
+`provides.registry` 是集群里的 OCI registry：`host` 是镜像名称里的 `host:port`，`caSecretRef` 是 Secret key，存放为 registry 签发证书的 CA。Zeabur 和登录的用户都会读取这个 Secret，所以里面只放 CA，不放私钥。移除组件前，会等到其命名空间以外没有 Pod 在运行这个 host 的镜像。
 
 输入设成 `generate: {type: clusterIP}`，就是给组件的某个 Service 指定固定的 ClusterIP。节点的容器运行时解析不了 registry 的 host，所以输入留空时，Zeabur 安装组件时会从 Service CIDR 选一个空闲地址填进去。让每个节点连到这个地址由组件自己负责，Zeabur Builder 用一个 DaemonSet 处理。不经过 Zeabur 安装时（CI 就是这样），输入保持为空，Kubernetes 会自动分配地址，只有 Pod 能访问 registry。
 
@@ -116,12 +116,12 @@ provides:
   capability: builds
   registry:
     host: zot.zot.svc:5000
-    ca: {name: registry-ca, key: ca.crt, namespace: builder-system}
+    caSecretRef: {name: registry-ca, key: ca.crt, namespace: builder-system}
 ```
 
 输入的 `name` 使用 camelCase。设为 `generate: {type: random, bytes: 64, encoding: hex}` 的输入，会生成 `bytes` 个随机字节（12 到 64），再用 `encoding` 编码：小写 `hex`，或不含填充字符的 `base64url`。这两个字段都必填，安装工具无需猜测长度。遇到不认识的 `generate.type`，安装工具不会为这个输入填值。
 
-输入的值会写到某个 release 配置值里的 `path`，或写进 `secret` 指定的 Secret 的某个 key，这个 Secret 由安装工具在安装前创建。`testValue` 是 CI 安装时用的值。值可以是 `true` 或 `false`、整数、文本，或是以 key 对应这些值的 map。map 会整个写到 `path`，成为一个对象，例如 Zeabur Builder 的 `agent.auth`；Secret 的 key 只能存文本，所以 `secret` 输入的值是 map 时，`zeabur-catalog check` 会报错。
+输入的值会写到某个 release 配置值里的 `path`，或写进 `secretRef` 指定的 Secret key，这个 Secret 由安装工具在安装前创建。组件的 `secretRef` 要写明 Secret 的 `namespace`。`testValue` 是 CI 安装时用的值。值可以是 `true` 或 `false`、整数、文本，或是以 key 对应这些值的 map。map 会整个写到 `path`，成为一个对象，例如 Zeabur Builder 的 `agent.auth`；Secret 的 key 只能存文本，所以 `secretRef` 输入的值是 map 时，`zeabur-catalog check` 会报错。
 
 `detection.csiDrivers` 列出组件提供的卷所用的 CSI driver。移除组件前，会等到没有 PersistentVolume 使用其中任何一个。要找对应的 StorageClass，看它的 `provisioner`。
 
