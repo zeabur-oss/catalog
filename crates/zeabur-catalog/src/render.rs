@@ -48,9 +48,18 @@ pub(crate) fn kube_versions(root: &Path) -> Result<Vec<String>, String> {
 }
 
 /// Where pulled charts and downloaded manifests stay between runs.
-pub(crate) struct Cache(PathBuf);
+pub(crate) struct Cache {
+    dir: PathBuf,
+    /// Fail on an entry that is not in the cache instead of fetching it.
+    offline: bool,
+}
 
 impl Cache {
+    /// The cache in `dir`. An `offline` cache never runs `helm pull` or `curl`.
+    pub(crate) const fn at(dir: PathBuf, offline: bool) -> Self {
+        Self { dir, offline }
+    }
+
     /// `catalog` in the user's cache directory, the one Go's `os.UserCacheDir` names.
     pub(crate) fn user() -> Result<Self, String> {
         let home = || std::env::var_os("HOME").map(PathBuf::from);
@@ -61,13 +70,13 @@ impl Cache {
                 .map(PathBuf::from)
                 .or_else(|| home().map(|h| h.join(".cache")))
         };
-        base.map(|b| Self(b.join("catalog")))
+        base.map(|b| Self::at(b.join("catalog"), false))
             .ok_or_else(|| "no cache directory: set HOME".to_owned())
     }
 
     /// The entry of `parts`: the SHA-256 of the parts, so different parts never share one.
     fn entry(&self, kind: &str, parts: &[&str]) -> PathBuf {
-        self.0
+        self.dir
             .join(kind)
             .join(hex(&Sha256::digest(parts.join("\0"))))
     }
@@ -75,7 +84,7 @@ impl Cache {
     /// `helm` with this cache's own repositories and registry logins, not the user's.
     fn helm(&self) -> Command {
         let mut cmd = Command::new("helm");
-        let helm = self.0.join("helm");
+        let helm = self.dir.join("helm");
         cmd.env("HELM_REPOSITORY_CONFIG", helm.join("repositories.yaml"))
             .env("HELM_REPOSITORY_CACHE", helm.join("repository"))
             .env("HELM_REGISTRY_CONFIG", helm.join("registry.json"));
@@ -96,6 +105,7 @@ impl Cache {
             ],
         );
         if tgz(&dir).is_none() {
+            self.online(&format!("the chart {} {}", release.chart, release.version))?;
             fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             let mut cmd = self.helm();
             cmd.arg("pull");
@@ -136,12 +146,33 @@ impl Cache {
         Ok(chart)
     }
 
+    /// Fails if the cache is offline: `what` is not in it.
+    fn online(&self, what: &str) -> Result<(), String> {
+        if self.offline {
+            return Err(format!(
+                "{what} is not in the cache {}; fill it with zeabur-catalog fetch",
+                self.dir.display()
+            ));
+        }
+        Ok(())
+    }
+
+    /// Puts what `release` renders from (its chart or the bodies of its URLs) into the cache.
+    pub(crate) fn fetch(&self, release: &Release) -> Result<(), String> {
+        match release {
+            Release::Helm(helm) => self.chart(helm).map(drop),
+            Release::Manifest(manifest) => self.manifests(manifest).map(drop),
+            Release::Inline(_) | Release::Unknown => Ok(()),
+        }
+    }
+
     /// The body of `url`, downloaded once.
     fn download(&self, url: &str) -> Result<Vec<u8>, String> {
         let file = self.entry("manifests", &[url]);
         if let Ok(data) = fs::read(&file) {
             return Ok(data);
         }
+        self.online(url)?;
         let mut curl = Command::new("curl");
         // --retry retries a timeout, 429 and 5xx with a growing wait.
         curl.args(["-fsSL", "--retry", "4", url]);
@@ -202,6 +233,18 @@ impl Cache {
             Release::Unknown => Err("a release of an unknown type".to_owned()),
         }
     }
+}
+
+/// Puts the chart or the URL bodies of every release of every component into `cache`: what
+/// `zeabur-catalog api` renders from.
+pub(crate) fn fetch(root: &Path, cache: &Cache) -> Result<(), String> {
+    let catalog = Catalog::read(root).map_err(|e| e.to_string())?;
+    for (id, component) in &catalog.components {
+        for release in &component.releases {
+            cache.fetch(release).map_err(|e| format!("{id}: {e}"))?;
+        }
+    }
+    Ok(())
 }
 
 /// The one `.tgz` in `dir`.
@@ -767,6 +810,32 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn an_offline_cache_fails_on_what_it_does_not_hold() {
+        let dir = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../out/test/offline"
+        ));
+        let cache = Cache::at(dir.to_owned(), true);
+        let chart: Release = serde_json::from_value(json!({
+            "type": "helm", "name": "web", "namespace": "web", "chart": "web",
+            "repo": "https://charts.invalid", "version": "1.0.0",
+            "chartDigest": format!("sha256:{}", "0".repeat(64)),
+        }))
+        .unwrap();
+        let urls: Release = serde_json::from_value(json!({
+            "type": "manifest", "name": "crds", "namespace": "web",
+            "urls": ["https://manifests.invalid/crds.yaml"], "version": "1.0.0",
+            "urlDigests": [format!("sha256:{}", "0".repeat(64))],
+        }))
+        .unwrap();
+        for release in [chart, urls] {
+            let error = cache.fetch(&release).unwrap_err();
+            assert!(error.contains("not in the cache"), "{error}");
+        }
+        assert!(!dir.exists());
+    }
 
     #[test]
     fn a_crd_whose_group_is_not_a_dns_name_writes_no_schema() {

@@ -37,6 +37,20 @@ enum Command {
         version: String,
         #[arg(long, default_value = "out/api")]
         out: PathBuf,
+        /// The Git commit the API names; by default the checkout's `HEAD`.
+        #[arg(long)]
+        commit: Option<String>,
+        #[command(flatten)]
+        cache: CacheArgs,
+        /// Read charts and manifests only from the cache, and fail on one that is not in it.
+        #[arg(long)]
+        offline: bool,
+    },
+    /// Pulls the chart and downloads the manifests of every component release into the cache:
+    /// what `api` reads.
+    Fetch {
+        #[command(flatten)]
+        cache: CacheArgs,
     },
     /// Prints the problems of the catalog's files and fails if there are any.
     Check,
@@ -72,10 +86,38 @@ enum Command {
     Schema,
 }
 
+#[derive(clap::Args)]
+struct CacheArgs {
+    /// The chart and manifest cache; by default `catalog` in the user's cache directory.
+    #[arg(long)]
+    cache: Option<PathBuf>,
+}
+
+impl CacheArgs {
+    fn open(self, offline: bool) -> Result<render::Cache, String> {
+        match self.cache {
+            Some(dir) => Ok(render::Cache::at(dir, offline)),
+            None if offline => Err("--offline needs --cache".to_owned()),
+            None => render::Cache::user(),
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let root = Path::new(".");
     let result = match Cli::parse().command {
-        Command::Api { version, out } => api(&version, &out),
+        Command::Api {
+            version,
+            out,
+            commit,
+            cache,
+            offline,
+        } => cache
+            .open(offline)
+            .and_then(|cache| api(&version, &out, commit, &cache)),
+        Command::Fetch { cache } => cache
+            .open(false)
+            .and_then(|cache| render::fetch(root, &cache)),
         Command::Check => check::check(root).and_then(|p| report(&p)),
         Command::Compat { published, api } => {
             compat::compat(&published, &api).and_then(|p| report(&p))
@@ -106,10 +148,19 @@ fn report<P: std::fmt::Display>(problems: &[P]) -> Result<(), String> {
     }
 }
 
-fn api(version: &str, out: &Path) -> Result<(), String> {
+fn api(
+    version: &str,
+    out: &Path,
+    commit: Option<String>,
+    cache: &render::Cache,
+) -> Result<(), String> {
     let dir = out.join(format!("v{}", api::MAJOR));
     let root = Path::new(".");
-    api::write(root, version, &api::commit(root)?, &dir)?;
+    let commit = match commit {
+        Some(commit) => commit,
+        None => api::commit(root)?,
+    };
+    api::write(root, version, &commit, &dir, cache)?;
     report(&api::check(
         &dir,
         &api::Schemas::read(&dir.join("schema"))?,

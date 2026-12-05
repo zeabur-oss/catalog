@@ -82,8 +82,15 @@ struct WrittenTemplate<'a> {
     readmes: Vec<String>,
 }
 
-/// Replaces `dir` with the API of the checkout at `root`, for the catalog `version` at `commit`.
-pub(crate) fn write(root: &Path, version: &str, commit: &str, dir: &Path) -> Result<(), String> {
+/// Replaces `dir` with the API of the checkout at `root`, for the catalog `version` at `commit`,
+/// with the charts and manifests of `cache`.
+pub(crate) fn write(
+    root: &Path,
+    version: &str,
+    commit: &str,
+    dir: &Path,
+    cache: &Cache,
+) -> Result<(), String> {
     let catalog = Catalog::read(root).map_err(|e| e.to_string())?;
     let kubernetes = kube_versions(root)?;
     let kube_version = kubernetes
@@ -94,7 +101,6 @@ pub(crate) fn write(root: &Path, version: &str, commit: &str, dir: &Path) -> Res
         &catalog.components,
         catalog.components.keys().map(String::as_str),
     );
-    let cache = Cache::user()?;
     if dir.exists() {
         fs::remove_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
@@ -120,7 +126,7 @@ pub(crate) fn write(root: &Path, version: &str, commit: &str, dir: &Path) -> Res
     };
     for (id, component) in &catalog.components {
         let entry = entry(root, "components", id)?;
-        let render = rendered(&cache, component, id, kube_version, &contributions)
+        let render = rendered(cache, component, id, kube_version, &contributions)
             .map_err(|e| format!("{id}: {e}"))?;
         let file = WrittenComponent {
             id: &entry.id,
@@ -615,7 +621,15 @@ kubesolo: {version: v1.3.0}
             for name in SCHEMAS {
                 fs::copy(schemas.join(name), root.join("schema/v2").join(name)).unwrap();
             }
-            write(&root, "0.5.0", &"a".repeat(40), &root.join("out/v2")).unwrap();
+            let cache = Cache::at(root.join("cache"), true);
+            write(
+                &root,
+                "0.5.0",
+                &"a".repeat(40),
+                &root.join("out/v2"),
+                &cache,
+            )
+            .unwrap();
             Self(root)
         }
 

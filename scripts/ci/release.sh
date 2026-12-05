@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The files of a release: bundle.tar.gz from `nix build .#release`, and api-v<N>.tar.gz, the static
-# API of major N. `zeabur-catalog api` renders charts that helm fetches, so the API is built outside the
-# nix sandbox. Both are reproducible: the Release workflow verifies a draft by building them again.
+# API of major N from `nix build .#api`, the build that Zeabur reads too. Both are reproducible:
+# the Release workflow verifies a draft by building them again.
 # CI builds them at flake.nix's version, so a Cargo.lock change that breaks the nix build fails
 # here first. A change inside v<N> keeps every file passing the schemas of the latest published
 # release's api-v<N>.tar.gz and of each release in config/readers.txt, which released Zeabur
@@ -11,7 +11,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-version=${1:-v$(nix eval --raw .#zeabur-catalog.version)}
+flake=$(nix eval --raw .#zeabur-catalog.version)
+version=${1:-v$flake}
+# .#api names flake.nix's version.
+[[ ${version#v} == "$flake" ]] || { echo "release $version, but flake.nix has $flake" >&2; exit 1; }
 if [[ $# == 0 ]]; then
   out=${CI_ARTIFACTS:-$PWD/out/ci}
   rm -rf "$out"
@@ -30,10 +33,19 @@ fi
 nix build .#release
 install -m 644 result/bundle.tar.gz "$dir/bundle.tar.gz"
 
-api=$(mktemp -d)
+# The charts first, so that a stale nix/charts.hash says how to fix it.
+if ! log=$(nix build .#charts --no-link 2>&1); then
+  echo "$log" >&2
+  if [[ $log =~ got:[[:space:]]*(sha256-[A-Za-z0-9+/=]+) ]]; then
+    got=${BASH_REMATCH[1]}
+    echo "nix/charts.hash is not the hash of the charts and manifests the components pin ($got)." >&2
+    echo "Run nix develop -c scripts/update-charts-hash.sh and commit nix/charts.hash." >&2
+  fi
+  exit 1
+fi
+api=$(nix build .#api --no-link --print-out-paths)
 published=$(mktemp -d)
-trap 'rm -r "$api" "$published"' EXIT
-cargo run --locked -q -p zeabur-catalog -- api --version "${version#v}" --out "$api"
+trap 'rm -r "$published"' EXIT
 major=$(ls "$api")
 [[ "$major" =~ ^v[0-9]+$ ]] || { echo "zeabur-catalog api wrote $major, not one v<N> directory" >&2; exit 1; }
 tar -C "$api" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u+w,go-w,a+rX \
