@@ -79,10 +79,19 @@ fn node_span(text: &str, path: &[Step<'_>]) -> Result<Option<(usize, usize)>, St
     let mut found: Option<(usize, usize)> = None;
     // Where the last value read ends: a block collection's end event spans up to the next token.
     let mut last = 0;
+    // The end of the node's last value, with the rest of its line when that holds only a comment.
+    // Inside a flow collection the rest of the line can be the parent's closing delimiters.
     let line_end = |at: usize| {
-        text.get(at..)
+        let end = text
+            .get(at..)
             .and_then(|t| t.find('\n'))
-            .map_or(text.len(), |n| at + n)
+            .map_or(text.len(), |n| at + n);
+        let rest = text.get(at..end).unwrap_or_default().trim();
+        if rest.is_empty() || rest.starts_with('#') {
+            end
+        } else {
+            at
+        }
     };
     for next in Parser::new_from_str(text) {
         let (event, span) = next.map_err(|e| e.to_string())?;
@@ -407,6 +416,26 @@ mod tests {
             None
         );
         assert_eq!(unexplained(&b).unwrap(), Vec::<FieldPath>::new());
+    }
+
+    #[test]
+    fn a_flow_node_ends_where_its_collection_ends() {
+        let text = "releases:\n  - values: {a: {b: 1}} # why\n    profiles: {one: {c: 2}}\n";
+        let get = |path: &[Step<'_>]| node_text(text, path).unwrap();
+        assert_eq!(
+            get(&[
+                Step::Key("releases"),
+                Step::Index(0),
+                Step::Key("profiles"),
+                Step::Key("one")
+            ])
+            .as_deref(),
+            Some("{c: 2}")
+        );
+        assert_eq!(
+            get(&[Step::Key("releases"), Step::Index(0), Step::Key("values")]).as_deref(),
+            Some("{a: {b: 1}} # why")
+        );
     }
 
     #[test]
