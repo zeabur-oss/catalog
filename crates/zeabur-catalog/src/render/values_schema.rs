@@ -71,6 +71,20 @@ struct Dependency {
     /// Names under the `tags` value; the chart is off when one is `false` and none is `true`.
     #[serde(default)]
     tags: Vec<String>,
+    /// Values of the chart that the parent takes into its own values.
+    #[serde(default, rename = "import-values")]
+    import_values: Vec<Import>,
+}
+
+/// An entry of a dependency's `import-values`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+enum Import {
+    /// The mapping `exports.<name>` of the chart's values, taken into the top of the parent's.
+    Exports(String),
+    /// The mapping at the dotted path `child` of the chart's values, taken into the parent's at
+    /// the dotted path `parent`, or at the top for `.`.
+    Path { child: String, parent: String },
 }
 
 impl Chart {
@@ -175,8 +189,49 @@ impl Chart {
         let mut probe = values.clone();
         all.coalesce(&mut probe);
         let mut values = values;
-        all.enabled(&probe, "").coalesce(&mut values);
+        all.enabled(&probe, "").imported().coalesce(&mut values);
         values
+    }
+
+    /// The chart with the `import-values` of its dependencies in its defaults, as Helm's
+    /// `processDependencyImportValues` in merge mode does it at install: the subcharts first,
+    /// then the chart, whose own values win over what it imports.
+    fn imported(&self) -> Self {
+        let subcharts: Vec<Self> = self.subcharts.iter().map(Self::imported).collect();
+        let chart = Self {
+            subcharts,
+            ..self.clone()
+        };
+        if chart
+            .dependencies
+            .iter()
+            .all(|d| d.import_values.is_empty())
+        {
+            return chart;
+        }
+        let mut own = chart.defaults.clone();
+        chart.coalesce(&mut own);
+        let mut taken = Values::new();
+        for dependency in &chart.dependencies {
+            for import in &dependency.import_values {
+                let (child, parent) = match import {
+                    Import::Exports(name) => (format!("exports.{name}"), "."),
+                    Import::Path { child, parent } => (child.clone(), parent.as_str()),
+                };
+                // Helm skips an import whose source is no mapping.
+                let Some(Value::Object(table)) =
+                    lookup(&own, &format!("{}.{child}", dependency.name))
+                else {
+                    continue;
+                };
+                merge(&mut taken, &at_path(parent, table.clone()));
+            }
+        }
+        merge(&mut own, &taken);
+        Self {
+            defaults: own,
+            ..chart
+        }
     }
 
     /// Fills in `values` from the chart's defaults and those of its subcharts.
@@ -249,6 +304,32 @@ fn under(values: &mut Values, defaults: &Values) {
             (Some(_), _) => {}
         }
     }
+}
+
+/// Fills in `values` from `other` as Helm's `MergeTables` does: a key that `values` lacks takes
+/// the value of `other`, and a mapping in both fills in key by key.
+fn merge(values: &mut Values, other: &Values) {
+    for (key, theirs) in other {
+        match (values.get_mut(key), theirs) {
+            (None, _) => {
+                values.insert(key.clone(), theirs.clone());
+            }
+            (Some(Value::Object(ours)), Value::Object(theirs)) => merge(ours, theirs),
+            (Some(_), _) => {}
+        }
+    }
+}
+
+/// `table` at the dotted `path`, as nested mappings; `table` itself for `.`.
+fn at_path(path: &str, table: Values) -> Values {
+    if path == "." {
+        return table;
+    }
+    path.rsplit('.').fold(table, |inner, key| {
+        let mut outer = Values::new();
+        outer.insert(key.to_owned(), Value::Object(inner));
+        outer
+    })
 }
 
 /// Puts the parent's `global` over the `global` of a subchart's `values`, as Helm passes
@@ -562,5 +643,49 @@ mod tests {
         assert_eq!(port(json!({"tags": {"extra": false}})), None);
         let both = json!({"child": {"enabled": true}, "tags": {"extra": false}});
         assert_eq!(port(both), Some(json!(80)));
+    }
+
+    /// The child exports `data` and has `service`; the parent imports both, and its own `web.tls`
+    /// wins over the imported one.
+    #[test]
+    fn imported_values_go_under_the_parent_values() {
+        let mut chart = parent(Dependency {
+            name: "child".to_owned(),
+            import_values: vec![
+                Import::Exports("data".to_owned()),
+                Import::Path {
+                    child: "service".to_owned(),
+                    parent: "web".to_owned(),
+                },
+            ],
+            ..Dependency::default()
+        });
+        chart.defaults = values(json!({"web": {"tls": false}}));
+        if let Some(child) = chart.subcharts.first_mut() {
+            child.defaults = values(json!({
+                "exports": {"data": {"port": 80}},
+                "service": {"tls": true, "name": "child"},
+            }));
+        }
+        let schema = br#"{"type": "object", "required": ["port"],
+            "properties": {"port": {"type": "integer"}}}"#;
+        assert_eq!(problems("app", schema, &chart, Values::new()), []);
+        let got = chart.install_values(values(json!({"port": 81})));
+        assert_eq!(got.get("port"), Some(&json!(81)));
+        assert_eq!(
+            got.get("web"),
+            Some(&json!({"tls": false, "name": "child"}))
+        );
+    }
+
+    #[test]
+    fn an_import_value_is_read_from_a_chart_yaml() {
+        let text = "name: parent\ndependencies:\n  - name: child\n    import-values:\n      - data\n      - child: a.b\n        parent: c\n";
+        let meta: Metadata = serde_saphyr::from_str(text).unwrap();
+        let imports = &meta.dependencies.first().unwrap().import_values;
+        assert!(
+            matches!(imports.as_slice(), [Import::Exports(d), Import::Path { child, parent }]
+            if d == "data" && child == "a.b" && parent == "c")
+        );
     }
 }
