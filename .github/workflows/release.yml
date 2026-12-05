@@ -88,7 +88,9 @@ jobs:
   verify:
     needs: release
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    # The rebuild runs with substitution off, so nix builds the toolchain parts the dev shell
+    # lacks, such as cargo-auditable and the rustc that builds it, from source.
+    timeout-minutes: 180
     permissions:
       # GitHub shows a draft release only to a token that can push.
       contents: write
