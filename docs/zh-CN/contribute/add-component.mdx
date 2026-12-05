@@ -28,7 +28,7 @@ description: 创建组件文件、通过本地检查，并提交包含 signed-of
 
 参考类似的组件，创建 `components/<id>/component.yaml`，并在同一个目录写好 README。ID 是上游的名称，例如 `traefik`。在 `provides` 写明 capability，例如 `provides: {capability: ingress}`。
 
-在 `values` 中为每个 release 指定一组配置值。1 个节点和 3 个节点的集群都安装相同的配置值。每个配置值都要加一条注释说明原因。
+在 `values` 中为每个 release 指定一组配置值。1 个节点和 3 个节点的集群都安装相同的配置值。每个配置值都要加一条注释说明原因。用户可以修改的值写在 release 的 `settings`，Secret key 写在 `secrets`，它们的测试值放在 `e2e.yaml`；详见[设置、自动生成的值与 Secret](../reference/component-format.mdx#设置自动生成的值与-secret)。
 
 </Step>
 

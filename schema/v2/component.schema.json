@@ -264,6 +264,26 @@
         }
       ]
     },
+    "Generated": {
+      "additionalProperties": false,
+      "description": "A value of a chart release that an installer makes once.",
+      "properties": {
+        "generate": {
+          "$ref": "#/$defs/Generate",
+          "description": "How an installer makes it."
+        },
+        "path": {
+          "description": "Where it goes in the release's values: a dotted path, where a number indexes a list.",
+          "pattern": "^[^.]+(\\.[^.]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "generate"
+      ],
+      "type": "object"
+    },
     "Health": {
       "additionalProperties": false,
       "description": "A read-only check of an installed component: one `kubectl wait` or `kubectl rollout status`.",
@@ -460,101 +480,6 @@
         ]
       },
       "type": "object"
-    },
-    "Input": {
-      "additionalProperties": false,
-      "description": "A value an installer asks for or generates.",
-      "oneOf": [
-        {
-          "required": [
-            "path"
-          ]
-        },
-        {
-          "required": [
-            "secretRef"
-          ]
-        }
-      ],
-      "properties": {
-        "default": {
-          "$ref": "#/$defs/InputValue",
-          "default": null,
-          "description": "The value when none is given."
-        },
-        "description": {
-          "description": "What it is, in English.",
-          "type": "string"
-        },
-        "generate": {
-          "$ref": "#/$defs/Generate",
-          "default": null,
-          "description": "How an installer makes it when it is not given."
-        },
-        "name": {
-          "description": "Its name, camelCase.",
-          "pattern": "^[a-z][A-Za-z0-9]*$",
-          "type": "string"
-        },
-        "path": {
-          "default": null,
-          "description": "Where it goes in the release's values: a dotted path, where a number indexes a list.",
-          "type": "string"
-        },
-        "release": {
-          "default": null,
-          "description": "The release whose values take a `path` input; the first chart release when absent.",
-          "type": "string"
-        },
-        "required": {
-          "default": false,
-          "description": "An install needs a value.",
-          "type": "boolean"
-        },
-        "secretRef": {
-          "$ref": "#/$defs/SecretRef",
-          "default": null,
-          "description": "The Secret key it is stored in, created before install.",
-          "required": [
-            "namespace"
-          ]
-        },
-        "testValue": {
-          "$ref": "#/$defs/InputValue",
-          "default": null,
-          "description": "The value CI installs with."
-        }
-      },
-      "required": [
-        "name",
-        "description"
-      ],
-      "type": "object"
-    },
-    "InputValue": {
-      "anyOf": [
-        {
-          "description": "`true` or `false`.",
-          "type": "boolean"
-        },
-        {
-          "description": "A whole number.",
-          "format": "int64",
-          "type": "integer"
-        },
-        {
-          "description": "Text.",
-          "type": "string"
-        },
-        {
-          "additionalProperties": {
-            "$ref": "#/$defs/InputValue"
-          },
-          "description": "Values by key, set at a `path` as one object, such as a chart value that is a map.",
-          "type": "object"
-        }
-      ],
-      "description": "The value of an input."
     },
     "Metadata": {
       "additionalProperties": false,
@@ -861,6 +786,13 @@
               "pattern": "^sha256:[a-f0-9]{64}$",
               "type": "string"
             },
+            "generated": {
+              "description": "Values an installer makes once, at the first install, and writes into the person's layer,\nso they never change.",
+              "items": {
+                "$ref": "#/$defs/Generated"
+              },
+              "type": "array"
+            },
             "name": {
               "description": "Its name in the file.",
               "pattern": "^[a-z0-9-]+$",
@@ -880,6 +812,11 @@
               "description": "The HTTP chart repository.",
               "pattern": "^https://",
               "type": "string"
+            },
+            "settings": {
+              "additionalProperties": true,
+              "description": "A JSON Schema (draft 2020-12) over the values a person may set. Zeabur draws its form\nfrom it and writes what a person sets into the person's own layer, a `HelmChartConfig`\nwith the release's name. `required` names a value a person sets before install.",
+              "type": "object"
             },
             "skipIfPresent": {
               "default": [],
@@ -1065,6 +1002,48 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "Secret": {
+      "additionalProperties": false,
+      "description": "A Secret key an installer creates before the releases.\n\nWith `required`, a person gives the value. With `generate`, the installer makes it. With\nneither, a person may give it, and the installer otherwise creates the key empty.",
+      "not": {
+        "properties": {
+          "required": {
+            "const": true
+          }
+        },
+        "required": [
+          "required",
+          "generate"
+        ]
+      },
+      "properties": {
+        "description": {
+          "description": "What it is, in English.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "generate": {
+          "$ref": "#/$defs/Generate",
+          "description": "How an installer makes the value."
+        },
+        "required": {
+          "description": "A person gives the value before install.",
+          "type": "boolean"
+        },
+        "secretRef": {
+          "$ref": "#/$defs/SecretRef",
+          "description": "The Secret key.",
+          "required": [
+            "namespace"
+          ]
+        }
+      },
+      "required": [
+        "secretRef",
+        "description"
+      ],
       "type": "object"
     },
     "SecretRef": {
@@ -1400,14 +1379,6 @@
       },
       "type": "array"
     },
-    "inputs": {
-      "default": [],
-      "description": "Values an installer asks for or generates.",
-      "items": {
-        "$ref": "#/$defs/Input"
-      },
-      "type": "array"
-    },
     "internalCRDs": {
       "default": [],
       "description": "The CRDs of `detection.crds` whose objects it writes itself, so they do not mean anyone\nuses it.",
@@ -1480,6 +1451,13 @@
       "$ref": "#/$defs/Resources",
       "default": null,
       "description": "What it needs beyond its measured idle use."
+    },
+    "secrets": {
+      "description": "The Secrets an installer creates before the releases: given by a person, or generated.",
+      "items": {
+        "$ref": "#/$defs/Secret"
+      },
+      "type": "array"
     },
     "security": {
       "$ref": "#/$defs/Security",

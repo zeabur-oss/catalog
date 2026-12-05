@@ -28,9 +28,6 @@ type Tester struct {
 	Replacements map[string]map[string]map[string]string
 	// SkipSmoke maps a component and a smoke check to the reason e2e skips it.
 	SkipSmoke map[string]map[string]string
-	// Inputs are input values per component that replace its test values, as text/templates
-	// with .S3.
-	Inputs map[string]map[string]string
 	// Timings collects the phases of every Test, Quick and Install call.
 	Timings Timings
 	// shared is set by Share: Quick and Install keep components installed for later calls.
@@ -73,16 +70,16 @@ type Result struct {
 // run tracks one test so it can be undone in reverse order.
 type run struct {
 	undo          []func() error
-	installed     map[string]bool     // component IDs
-	releases      map[string]bool     // component/release with an undo step
-	contributions map[string][]string // component/release -> extra values
-	inputs        map[string]map[string]any
-	s3            *S3 // started for the first component whose inputs use it
+	installed     map[string]bool         // component IDs
+	releases      map[string]bool         // component/release with an undo step
+	contributions map[string][]string     // component/release -> extra values
+	e2e           map[string]ComponentE2E // expanded test data, by component
+	s3            *S3                     // started for the first component whose test data uses it
 }
 
 func newRun() *run {
 	return &run{installed: map[string]bool{}, releases: map[string]bool{}, contributions: map[string][]string{},
-		inputs: map[string]map[string]any{}}
+		e2e: map[string]ComponentE2E{}}
 }
 
 func kubectl(args ...string) (string, error) { return Kubectl(nil, args...) }
@@ -274,12 +271,12 @@ func (t *Tester) Install(refs []Ref) (uninstall func() error, err error) {
 // install installs a component's secrets and releases, then re-applies the
 // releases it contributes values to.
 func (t *Tester) install(r *run, c *Component) error {
-	inputs, err := t.inputs(r, c)
+	e2e, err := expandE2E(c.E2E, inputData{r})
 	if err != nil {
-		return err
+		return fmt.Errorf("components/%s/e2e.yaml: %w", c.ID, err)
 	}
-	r.inputs[c.ID] = inputs
-	if err := createSecrets(r, c, inputs); err != nil {
+	r.e2e[c.ID] = e2e
+	if err := createSecrets(r, c, e2e); err != nil {
 		return err
 	}
 	for _, rel := range c.Releases {
@@ -344,22 +341,28 @@ func (t *Tester) installRelease(r *run, c *Component, rel Release) error {
 	if err != nil {
 		return err
 	}
-	inputs := r.inputs[c.ID]
-	if inputs == nil {
-		inputs = c.testInputs()
-	}
-	vals, err := c.values(rel, inputs)
+	vals, err := c.values(rel)
 	if err != nil {
 		return err
 	}
 	docs := []map[string]any{vals}
-	for _, extra := range append(r.contributions[key], t.Overrides[c.ID][rel.Name]) {
+	for _, extra := range r.contributions[key] {
 		m, err := ParseValues(extra)
 		if err != nil {
 			return err
 		}
 		docs = append(docs, m)
 	}
+	// The test data stands for the person's layer, which helm-controller merges after the
+	// catalog's; the kind-only overrides go last.
+	if e2e, ok := r.e2e[c.ID].Values[rel.Name]; ok {
+		docs = append(docs, e2e)
+	}
+	m, err := ParseValues(t.Overrides[c.ID][rel.Name])
+	if err != nil {
+		return err
+	}
+	docs = append(docs, m)
 	files, cleanup, err := valuesFiles(docs...)
 	if err != nil {
 		return err
@@ -397,24 +400,71 @@ func replace(manifest []byte, replacements map[string]string) ([]byte, error) {
 	return []byte(out), nil
 }
 
-// inputs returns the test values of c with t.Inputs over them.
-func (t *Tester) inputs(r *run, c *Component) (map[string]any, error) {
-	out := c.testInputs()
-	for name, text := range t.Inputs[c.ID] {
-		var b strings.Builder
-		tmpl, err := template.New(name).Option("missingkey=error").Parse(text)
+// expandE2E returns e with each text executed as a text/template with data.
+func expandE2E(e ComponentE2E, data any) (ComponentE2E, error) {
+	out := ComponentE2E{Values: map[string]map[string]any{}, Secrets: map[string]map[string]string{}}
+	for rel, vals := range e.Values {
+		v, err := expandValue(vals, data)
 		if err != nil {
-			return nil, fmt.Errorf("input %s: %w", name, err)
+			return out, fmt.Errorf("values.%s: %w", rel, err)
 		}
-		if err := tmpl.Execute(&b, inputData{r}); err != nil {
-			return nil, fmt.Errorf("input %s: %w", name, err)
+		out.Values[rel] = v.(map[string]any)
+	}
+	for name, keys := range e.Secrets {
+		out.Secrets[name] = map[string]string{}
+		for key, text := range keys {
+			v, err := expandText(text, data)
+			if err != nil {
+				return out, fmt.Errorf("secrets.%s.%s: %w", name, key, err)
+			}
+			out.Secrets[name][key] = v
 		}
-		out[name] = b.String()
 	}
 	return out, nil
 }
 
-// inputData is what the t.Inputs templates see.
+// expandValue executes every text in v as a text/template with data.
+func expandValue(v any, data any) (any, error) {
+	switch n := v.(type) {
+	case string:
+		return expandText(n, data)
+	case map[string]any:
+		out := make(map[string]any, len(n))
+		for k, item := range n {
+			e, err := expandValue(item, data)
+			if err != nil {
+				return nil, err
+			}
+			out[k] = e
+		}
+		return out, nil
+	case []any:
+		out := make([]any, len(n))
+		for i, item := range n {
+			e, err := expandValue(item, data)
+			if err != nil {
+				return nil, err
+			}
+			out[i] = e
+		}
+		return out, nil
+	}
+	return v, nil
+}
+
+func expandText(text string, data any) (string, error) {
+	tmpl, err := template.New("").Option("missingkey=error").Parse(text)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	if err := tmpl.Execute(&b, data); err != nil {
+		return "", err
+	}
+	return b.String(), nil
+}
+
+// inputData is what the test data templates see.
 type inputData struct{ r *run }
 
 // S3 starts the run's S3 store the first time a template uses it.
@@ -430,22 +480,17 @@ func (d inputData) S3() (*S3, error) {
 	return d.r.s3, nil
 }
 
-// createSecrets creates the Secrets that inputs live in, one per name, with
-// every key. Existing Secrets are kept.
-func createSecrets(r *run, c *Component, inputs map[string]any) error {
+// createSecrets creates the Secrets of c, one per name, with every key: the test value, else a
+// generated value, else empty. Existing Secrets are kept.
+func createSecrets(r *run, c *Component, e2e ComponentE2E) error {
 	keys := map[SecretRef][]string{} // Key unset: one entry per Secret
-	for _, in := range c.Inputs {
-		if in.Secret == nil {
-			continue
+	for _, s := range c.Secrets {
+		value, ok := e2e.Secrets[s.Secret.Name][s.Secret.Key]
+		if !ok && s.Generate != nil && s.Generate.Type == GenerateRandom {
+			value = s.Generate.Random()
 		}
-		value := fmt.Sprint(inputs[in.Name])
-		if in.Generates(GenerateRandom) {
-			value = in.Generate.Random()
-		} else if inputs[in.Name] == nil {
-			continue
-		}
-		ref := SecretRef{Name: in.Secret.Name, Namespace: in.Secret.Namespace}
-		keys[ref] = append(keys[ref], "--from-literal="+in.Secret.Key+"="+value)
+		ref := SecretRef{Name: s.Secret.Name, Namespace: s.Secret.Namespace}
+		keys[ref] = append(keys[ref], "--from-literal="+s.Secret.Key+"="+value)
 	}
 	for ref, literals := range keys {
 		if _, err := kubectl("-n", ref.Namespace, "get", "secret", ref.Name); err == nil {

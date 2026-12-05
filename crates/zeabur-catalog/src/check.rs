@@ -1,7 +1,8 @@
 //! `zeabur-catalog check`: the problems of a catalog checkout that CI finds without a cluster.
 //!
 //! Each component and template file must pass its schema in `schema/v2/`. The components must
-//! then fit together: references, install order, contributions, inputs and what they provision.
+//! then fit together: references, install order, contributions, settings, Secrets and what they
+//! provision, with the test data of each component's `e2e.yaml`.
 //! Each template must render, and fit the repository: its ID, services, version and requires. Then
 //! the repository's policy: licences, languages, READMEs and Kubernetes versions.
 #![expect(
@@ -20,13 +21,18 @@ use serde_json::Value;
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::check::StrictProblem;
 use zeabur_catalog_format::common::Generate;
-use zeabur_catalog_format::component::{InputValue, Release, Resources};
+use zeabur_catalog_format::component::{HelmRelease, Release, Resources};
 use zeabur_catalog_format::problem::{
     ComponentProblem, FieldPath, Problem, Problems, QuantityProblem, SchemaProblem, TemplateProblem,
 };
+use zeabur_catalog_format::values::{Values, set_path};
 use zeabur_catalog_format::{Catalog, Component, order};
 
+use crate::e2e::{self, ComponentE2e};
 use crate::{policy, templates};
+
+/// The test data of each component by id.
+pub(crate) type Tests = BTreeMap<String, ComponentE2e>;
 
 /// The problems of the checkout at `root`. Schema problems come alone: the other rules read the
 /// files as their types.
@@ -41,7 +47,19 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
     }
     let catalog = Catalog::read(root).map_err(|e| e.to_string())?;
     let config = policy::Config::read(root)?;
-    let mut problems = component_problems(&catalog);
+    let mut problems = Vec::new();
+    let mut tests = Tests::new();
+    for id in catalog.components.keys() {
+        match e2e::read(root, id) {
+            Ok(test) => drop(tests.insert(id.clone(), test)),
+            Err(message) => {
+                let mut found = Problems::new(&e2e_file(id));
+                found.push(FieldPath::root(), StrictProblem::Decode { message });
+                problems.extend(found.into_vec());
+            }
+        }
+    }
+    problems.extend(component_problems(&catalog, &tests));
     let null = Value::Null;
     for (id, component) in &catalog.components {
         let raw = files.get(&component_file(id)).unwrap_or(&null);
@@ -79,6 +97,10 @@ fn template_file(id: &str) -> PathBuf {
 
 fn component_file(id: &str) -> PathBuf {
     Path::new("components").join(id).join("component.yaml")
+}
+
+fn e2e_file(id: &str) -> PathBuf {
+    Path::new("components").join(id).join("e2e.yaml")
 }
 
 /// The files of each kind and the schema they pass.
@@ -152,13 +174,20 @@ fn read(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// The problems of the components, each on its own and all together.
-pub(crate) fn component_problems(catalog: &Catalog) -> Vec<Problem> {
+/// The problems of the components, each on its own with its test data in `tests`, and all
+/// together.
+pub(crate) fn component_problems(catalog: &Catalog, tests: &Tests) -> Vec<Problem> {
     let mut problems = Vec::new();
+    let none = ComponentE2e::default();
     for (id, component) in &catalog.components {
         let mut found = Problems::new(&component_file(id));
+        let mut e2e_found = Problems::new(&e2e_file(id));
         problems_of(catalog, id, component, &mut found);
+        let test = tests.get(id).unwrap_or(&none);
+        settings_problems(component, test, &mut found);
+        secret_problems(component, test, &mut found, &mut e2e_found);
         problems.extend(found.into_vec());
+        problems.extend(e2e_found.into_vec());
     }
     let mut together = Problems::new(Path::new("components"));
     let order_problem = catalog
@@ -199,32 +228,6 @@ fn problems_of(catalog: &Catalog, id: &str, component: &Component, found: &mut P
                 root.clone().key("releases").index(i).key("urlDigests"),
                 ComponentProblem::UrlDigests { urls: r.urls.len() },
             );
-        }
-    }
-    for (i, input) in component.inputs.iter().enumerate() {
-        let at = root.clone().key("inputs").index(i);
-        if input.path.is_some() && component.input_release(input).is_none() {
-            found.push(
-                at.clone().key("path"),
-                ComponentProblem::InputWithoutRelease,
-            );
-        }
-        if input.required
-            && input.default.is_none()
-            && input.test_value.is_none()
-            && input.generate.is_none()
-        {
-            found.push(at.clone(), ComponentProblem::InputWithoutValue);
-        }
-        if input.secret_ref.is_some() {
-            for (key, value) in [
-                ("default", &input.default),
-                ("testValue", &input.test_value),
-            ] {
-                if matches!(value, Some(InputValue::Map(_))) {
-                    found.push(at.clone().key(key), ComponentProblem::MapInSecret);
-                }
-            }
         }
     }
     provision_problems(component, found);
@@ -275,8 +278,8 @@ struct ObjectMeta {
     namespace: Option<String>,
 }
 
-/// What `provides`, `internalCRDs`, generated inputs and `networkPolicies` name, against the
-/// component's own CRDs, inputs and namespaces.
+/// What `provides`, `internalCRDs` and `networkPolicies` name, against the component's own CRDs
+/// and namespaces.
 fn provision_problems(component: &Component, found: &mut Problems) {
     let root = FieldPath::root();
     let owns = |namespace: &str| {
@@ -312,14 +315,6 @@ fn provision_problems(component: &Component, found: &mut Problems) {
             );
         }
     }
-    for (i, input) in component.inputs.iter().enumerate() {
-        if input.generate == Some(Generate::ClusterIp) && input.path.is_none() {
-            found.push(
-                root.clone().key("inputs").index(i).key("generate"),
-                ComponentProblem::ClusterIpWithoutPath,
-            );
-        }
-    }
     let at = root.key("networkPolicies");
     let policies = component.network_policies.as_deref().unwrap_or_default();
     match serde_saphyr::from_multiple::<Option<Document>>(policies) {
@@ -340,6 +335,166 @@ fn provision_problems(component: &Component, found: &mut Problems) {
                         },
                     );
                 }
+            }
+        }
+    }
+}
+
+/// The problems of the `settings` and `generated` of each chart release of `component`, whose
+/// test data is `test`.
+fn settings_problems(component: &Component, test: &ComponentE2e, found: &mut Problems) {
+    for (i, release) in component.releases.iter().enumerate() {
+        let Some(helm) = release.helm() else {
+            continue;
+        };
+        let at = FieldPath::root().key("releases").index(i);
+        if !helm.settings.is_empty() {
+            release_settings(helm, test, &at, found);
+        }
+        for (j, generated) in helm.generated.iter().enumerate() {
+            let mut values = helm.values.clone();
+            if let Err(error) = set_path(&mut values, &generated.path, Value::Null) {
+                let at = at.clone().key("generated").index(j).key("path");
+                found.push(at, ComponentProblem::GeneratedPath { error });
+            }
+        }
+    }
+}
+
+/// The problems of the `settings` of `release`, at `at`: it must be a JSON Schema, describe each
+/// setting, and pass the values CI installs with.
+fn release_settings(
+    release: &HelmRelease,
+    test: &ComponentE2e,
+    at: &FieldPath,
+    found: &mut Problems,
+) {
+    let settings = Value::Object(release.settings.clone());
+    let at_settings = at.clone().key("settings");
+    if let Err(error) = jsonschema::draft202012::meta::validate(&settings) {
+        let message = error.to_string();
+        let at = at_settings.clone().join(field_path(error.instance_path()));
+        found.push(at, ComponentProblem::Settings { message });
+        return;
+    }
+    let validator = match settings_validator(&release.settings) {
+        Ok(validator) => validator,
+        Err(message) => {
+            found.push(at_settings, ComponentProblem::Settings { message });
+            return;
+        }
+    };
+    undescribed(&settings, &at_settings, found);
+    let values = Value::Object(test.release_values(release, Values::new()));
+    for error in validator.iter_errors(&values) {
+        let message = error.to_string();
+        let at = at
+            .clone()
+            .key("values")
+            .join(field_path(error.instance_path()));
+        found.push(at, ComponentProblem::OutsideSettings { message });
+    }
+}
+
+/// The validator of a release's `settings`, a JSON Schema of draft 2020-12 that asserts `format`.
+pub(crate) fn settings_validator(settings: &Values) -> Result<jsonschema::Validator, String> {
+    jsonschema::draft202012::options()
+        .should_validate_formats(true)
+        .build(&Value::Object(settings.clone()))
+        .map_err(|e| e.to_string())
+}
+
+/// Adds a problem for each setting below `schema`, at `at`, that holds no other setting and has
+/// no `description`. A setting holds others through `properties`, `items`, `prefixItems` or an
+/// `additionalProperties` schema.
+fn undescribed(schema: &Value, at: &FieldPath, found: &mut Problems) {
+    let Value::Object(schema) = schema else {
+        return;
+    };
+    let mut children: Vec<(FieldPath, &Value)> = Vec::new();
+    if let Some(Value::Object(properties)) = schema.get("properties") {
+        let at = at.clone().key("properties");
+        children.extend(
+            properties
+                .iter()
+                .map(|(k, v)| (at.clone().key(k.as_str()), v)),
+        );
+    }
+    if let Some(Value::Array(items)) = schema.get("prefixItems") {
+        let at = at.clone().key("prefixItems");
+        children.extend(
+            items
+                .iter()
+                .enumerate()
+                .map(|(i, v)| (at.clone().index(i), v)),
+        );
+    }
+    for key in ["items", "additionalProperties"] {
+        if let Some(child @ Value::Object(_)) = schema.get(key) {
+            children.push((at.clone().key(key), child));
+        }
+    }
+    for (at, child) in children {
+        let holds_others = match child {
+            Value::Object(child) => ["properties", "items", "prefixItems", "additionalProperties"]
+                .iter()
+                .any(|key| matches!(child.get(*key), Some(Value::Object(_) | Value::Array(_)))),
+            Value::Null
+            | Value::Bool(_)
+            | Value::Number(_)
+            | Value::String(_)
+            | Value::Array(_) => false,
+        };
+        if holds_others {
+            undescribed(child, &at, found);
+        } else if !matches!(child, Value::Object(c) if matches!(c.get("description"), Some(Value::String(d)) if !d.trim().is_empty()))
+        {
+            found.push(at, ComponentProblem::SettingWithoutDescription);
+        }
+    }
+}
+
+/// The problems of the `secrets` of `component` in its file, and of the test Secrets of `test`
+/// in its `e2e.yaml`.
+fn secret_problems(
+    component: &Component,
+    test: &ComponentE2e,
+    found: &mut Problems,
+    e2e_found: &mut Problems,
+) {
+    for (i, secret) in component.secrets.iter().enumerate() {
+        let at = FieldPath::root().key("secrets").index(i);
+        if matches!(secret.generate, Some(g) if !matches!(g, Generate::Random { .. })) {
+            found.push(
+                at.clone().key("generate"),
+                ComponentProblem::SecretNotRandom,
+            );
+        }
+        let reference = &secret.secret_ref;
+        if secret.required && test.secret(&reference.name, &reference.key).is_none() {
+            found.push(at, ComponentProblem::SecretWithoutTestValue);
+        }
+    }
+    for release in test.values.keys() {
+        if component.release(release).and_then(Release::helm).is_none() {
+            let at = FieldPath::root().key("values").key(release.as_str());
+            let release = release.clone();
+            e2e_found.push(at, ComponentProblem::UnknownTestRelease { release });
+        }
+    }
+    for (name, keys) in &test.secrets {
+        for key in keys.keys() {
+            let declared = component
+                .secrets
+                .iter()
+                .any(|s| s.secret_ref.name == *name && s.secret_ref.key == *key);
+            if !declared {
+                let at = FieldPath::root()
+                    .key("secrets")
+                    .key(name.as_str())
+                    .key(key.as_str());
+                let (name, key) = (name.clone(), key.clone());
+                e2e_found.push(at, ComponentProblem::UnknownTestSecret { name, key });
             }
         }
     }
@@ -433,6 +588,7 @@ fn contribution_problems(catalog: &Catalog, component: &Component, found: &mut P
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+    use zeabur_catalog_format::problem::ProblemKind;
 
     use super::*;
 
@@ -449,11 +605,32 @@ mod tests {
         assert_eq!(check(root()).unwrap(), Vec::new());
     }
 
+    /// The test data of every component of the repository.
+    fn tests(catalog: &Catalog) -> Tests {
+        catalog
+            .components
+            .keys()
+            .map(|id| (id.clone(), e2e::read(root(), id).unwrap()))
+            .collect()
+    }
+
     /// The problems of the repository with `edit` made to one component.
     fn problems(id: &str, edit: impl FnOnce(&mut Component)) -> Vec<Problem> {
+        problems_with(id, edit, |_| {})
+    }
+
+    /// The problems of the repository with `edit` made to one component and `edit_test` to its
+    /// test data.
+    fn problems_with(
+        id: &str,
+        edit: impl FnOnce(&mut Component),
+        edit_test: impl FnOnce(&mut ComponentE2e),
+    ) -> Vec<Problem> {
         let mut catalog = catalog();
+        let mut tests = tests(&catalog);
         edit(catalog.components.get_mut(id).unwrap());
-        component_problems(&catalog)
+        edit_test(tests.get_mut(id).unwrap());
+        component_problems(&catalog, &tests)
     }
 
     fn problem(file: PathBuf, at: FieldPath, kind: ComponentProblem) -> Problem {
@@ -545,32 +722,215 @@ mod tests {
         assert!(got.contains(&want), "{got:?}");
     }
 
+    /// The settings of the local-path-provisioner release, after `edit`.
+    fn local_path_settings(edit: impl FnOnce(&mut Values)) -> impl FnOnce(&mut Component) {
+        |c| {
+            let Release::Helm(helm) = &mut c.releases[0] else {
+                panic!("local-path-provisioner has one chart release");
+            };
+            edit(&mut helm.settings);
+        }
+    }
+
+    fn settings_at(rest: &[&str]) -> FieldPath {
+        rest.iter().fold(
+            FieldPath::root().key("releases").index(0).key("settings"),
+            |at, key| at.key(*key),
+        )
+    }
+
     #[test]
-    fn a_map_goes_to_a_path_and_not_to_a_secret() {
-        let map = || InputValue::Map([("a".to_owned(), InputValue::Flag(true))].into());
-        let got = problems("velero", |c| {
-            let input = c
-                .inputs
-                .iter_mut()
-                .find(|i| i.name == "credentials")
-                .unwrap();
-            input.test_value = Some(map());
-        });
-        let want = problem(
-            component_file("velero"),
-            FieldPath::root().key("inputs").index(3).key("testValue"),
-            ComponentProblem::MapInSecret,
+    fn settings_must_be_a_json_schema() {
+        let got = problems(
+            "local-path-provisioner",
+            local_path_settings(|s| {
+                s.insert(
+                    "properties".to_owned(),
+                    json!({"replicaCount": {"type": "number-ish"}}),
+                );
+            }),
         );
-        assert!(got.contains(&want), "{got:?}");
-        let got = problems("velero", |c| {
-            let input = c.inputs.iter_mut().find(|i| i.name == "region").unwrap();
-            input.default = Some(map());
-        });
         assert!(
-            !got.iter()
-                .any(|p| p.kind == ComponentProblem::MapInSecret.into()),
+            got.iter().any(|p| matches!(
+                &p.kind,
+                ProblemKind::Component(ComponentProblem::Settings { .. })
+            ) && p.at == settings_at(&["properties", "replicaCount", "type"])),
             "{got:?}"
         );
+    }
+
+    #[test]
+    fn the_values_must_pass_the_settings() {
+        // The release sets reclaimPolicy to Delete, which this schema refuses.
+        let got = problems(
+            "local-path-provisioner",
+            local_path_settings(|s| {
+                s["properties"]["storageClass"]["properties"]["reclaimPolicy"]["enum"] =
+                    json!(["Retain"]);
+            }),
+        );
+        let at = FieldPath::root()
+            .key("releases")
+            .index(0)
+            .key("values")
+            .key("storageClass")
+            .key("reclaimPolicy");
+        assert!(
+            got.iter().any(|p| p.at == at
+                && matches!(
+                    &p.kind,
+                    ProblemKind::Component(ComponentProblem::OutsideSettings { .. })
+                )),
+            "{got:?}"
+        );
+    }
+
+    #[test]
+    fn a_required_setting_takes_its_value_from_e2e_yaml() {
+        let got = problems_with("velero", |_| {}, |t| drop(t.values.remove("velero")));
+        assert!(
+            got.iter().any(|p| matches!(
+                &p.kind,
+                ProblemKind::Component(ComponentProblem::OutsideSettings { message })
+                    if message.contains("bucket")
+            )),
+            "{got:?}"
+        );
+    }
+
+    #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the settings are a JSON Schema, which no type holds"
+    )]
+    fn every_setting_has_a_description() {
+        let got = problems(
+            "local-path-provisioner",
+            local_path_settings(|s| {
+                s["properties"]["storageClass"]["properties"]["defaultClass"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("description");
+            }),
+        );
+        let want = problem(
+            component_file("local-path-provisioner"),
+            settings_at(&["properties", "storageClass", "properties", "defaultClass"]),
+            ComponentProblem::SettingWithoutDescription,
+        );
+        assert_eq!(got, [want]);
+    }
+
+    #[test]
+    fn undescribed_finds_leaves_in_lists_and_maps() {
+        let schema = json!({"type": "object", "properties": {
+            "list": {"type": "array", "items": {"type": "object", "properties": {
+                "described": {"type": "string", "description": "A name."},
+                "bare": {"type": "string"},
+            }}},
+            "pair": {"type": "array", "prefixItems": [{"type": "string"}]},
+            "labels": {"type": "object", "additionalProperties": {"type": "string"}},
+            "map": {"type": "object", "description": "Any keys."},
+        }});
+        let mut found = Problems::new(Path::new("c.yaml"));
+        undescribed(&schema, &FieldPath::root(), &mut found);
+        let at: Vec<String> = found.into_vec().iter().map(|p| p.at.to_string()).collect();
+        assert_eq!(
+            at,
+            [
+                "properties.labels.additionalProperties",
+                "properties.list.items.properties.bare",
+                "properties.pair.prefixItems[0]",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_generated_path_fits_the_values() {
+        let got = problems("zeabur-builder", |c| {
+            let Some(Release::Helm(zot)) = c.releases.iter_mut().find(|r| r.name() == Some("zot"))
+            else {
+                panic!("zeabur-builder has a zot release");
+            };
+            zot.generated[0].path = "image.repository.inner".to_owned();
+        });
+        assert!(
+            got.iter().any(|p| matches!(
+                &p.kind,
+                ProblemKind::Component(ComponentProblem::GeneratedPath { .. })
+            )),
+            "{got:?}"
+        );
+    }
+
+    #[test]
+    fn a_required_secret_has_a_value_in_e2e_yaml() {
+        let got = problems_with("tailscale-operator", |_| {}, |t| t.secrets.clear());
+        let want = problem(
+            component_file("tailscale-operator"),
+            FieldPath::root().key("secrets").index(0),
+            ComponentProblem::SecretWithoutTestValue,
+        );
+        assert!(got.contains(&want), "{got:?}");
+    }
+
+    #[test]
+    fn test_data_names_only_what_the_component_has() {
+        let got = problems_with(
+            "tailscale-operator",
+            |_| {},
+            |t| {
+                t.values.insert("operator-typo".to_owned(), Values::new());
+                t.secrets
+                    .get_mut("operator-oauth")
+                    .unwrap()
+                    .insert("client-id".to_owned(), "x".to_owned());
+            },
+        );
+        let file = e2e_file("tailscale-operator");
+        let want = [
+            problem(
+                file.clone(),
+                FieldPath::root().key("values").key("operator-typo"),
+                ComponentProblem::UnknownTestRelease {
+                    release: "operator-typo".to_owned(),
+                },
+            ),
+            problem(
+                file,
+                FieldPath::root()
+                    .key("secrets")
+                    .key("operator-oauth")
+                    .key("client-id"),
+                ComponentProblem::UnknownTestSecret {
+                    name: "operator-oauth".to_owned(),
+                    key: "client-id".to_owned(),
+                },
+            ),
+        ];
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn a_secret_is_required_or_generated_not_both() {
+        let (schema, path) = ("component.schema.json", "components/velero/component.yaml");
+        let required = "    required: true\n";
+        assert!(valid_with(schema, path, (required, required)));
+        let both = "    required: true\n    generate: {type: random, bytes: 32, encoding: hex}\n";
+        assert!(!valid_with(schema, path, (required, both)));
+    }
+
+    #[test]
+    fn a_secret_is_generated_as_random_bytes() {
+        let got = problems("crowdsec", |c| {
+            c.secrets[0].generate = Some(Generate::ClusterIp);
+        });
+        let want = problem(
+            component_file("crowdsec"),
+            FieldPath::root().key("secrets").index(0).key("generate"),
+            ComponentProblem::SecretNotRandom,
+        );
+        assert_eq!(got, [want]);
     }
 
     #[test]

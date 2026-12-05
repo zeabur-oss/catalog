@@ -9,7 +9,7 @@ Builder 会读取、创建、更新和删除每个 Namespace 的 Secret（Git �
 ## 安装前准备
 
 - 先安装 cert-manager，由它签发 zot 的证书。
-- 节点用输入项 `clusterIp` 的固定地址从 zot 拉镜像。这是集群 Service CIDR 里的一个空闲地址；留空时 Zeabur 会自动选一个。在 K3s、RKE2 和 KubeSolo 上，`zot-node` DaemonSet 会让每个节点改连这个地址，并把 `zot-tls` Secret 里的 CA 交给节点。其他发行版要自己在每个节点配置 `zot.zot.svc:5000` 指向这个地址的镜像仓库镜像，并信任这个 CA。
+- 节点用固定地址从 zot 拉镜像。这是集群 Service CIDR 里的一个空闲地址，Zeabur 首次安装时选定，写进 zot release 的 `service.clusterIP`。在 K3s、RKE2 和 KubeSolo 上，`zot-node` DaemonSet 会让每个节点改连这个地址，并把 `zot-tls` Secret 里的 CA 交给节点。其他发行版要自己在每个节点配置 `zot.zot.svc:5000` 指向这个地址的镜像仓库镜像，并信任这个 CA。
 
 ## 使用方法
 
@@ -19,11 +19,11 @@ Builder 会读取、创建、更新和删除每个 Namespace 的 Secret（Git �
 
 AI 构建器（`builderRef: agent`）会让模型为没有 Dockerfile、Railpack 也构建不了的仓库写一份 Dockerfile。模型会读取仓库的文件，这些文件会发给模型提供商，而且每写一份 Dockerfile 都会消耗 token。之后的构建沿用这份 Dockerfile，不再调用模型。这个构建器默认关闭，详见[用 AI 构建器构建](https://oss.zeabur.com/zh-CN/docs/builder/builds/ai-builder/)。
 
-1. 决定 run 怎样登录模型 API，并在每个有 Build 使用 AI 构建器的 Namespace 创建它需要的东西：存放 API 密钥的 Secret；用令牌交换时，则是 `agentAuth` 指定的 ServiceAccount。
-2. 设置组件的输入项：`agentEnabled` 设为 `true`，再设置 `agentProvider`（提供商在 Rig 里的名称，例如 `anthropic` 或 `openai`）、`agentModel` 和 `agentAuth`。只有要把请求发到代理服务器或自建的服务器时，才设置 `agentBaseUrl`。设置好后，组件会安装名为 `agent` 的 ClusterBuilder。
+1. 决定 run 怎样登录模型 API，并在每个有 Build 使用 AI 构建器的 Namespace 创建它需要的东西：存放 API 密钥的 Secret；用令牌交换时，则是 `agent.auth` 指定的 ServiceAccount。
+2. 设置 `builder` release 的设置项：`agent.enabled` 设为 `true`，再设置 `agent.provider`（提供商在 Rig 里的名称，例如 `anthropic` 或 `openai`）、`agent.model` 和 `agent.auth`。只有要把请求发到代理服务器或自建的服务器时，才设置 `agent.baseUrl`。设置好后，组件会安装名为 `agent` 的 ClusterBuilder。
 3. 把 Build 的 `spec.builderRef` 设为 `agent`。Zeabur 开源版的界面还不能选 AI 构建器（[zeabur-oss/zeabur#1021](https://github.com/zeabur-oss/zeabur/issues/1021)）。
 
-`agentAuth` 就是 ClusterBuilder 的 `spec.agent.model.auth`。API 密钥存放在 Secret `model` 的 key `anthropic` 时：
+`agent.auth` 就是 ClusterBuilder 的 `spec.agent.model.auth`。API 密钥存放在 Secret `model` 的 key `anthropic` 时：
 
 ```yaml
 type: apiKey
@@ -62,8 +62,8 @@ zot 会等 Secret `zot-tls` 和 `zot-token-signer` 出现。执行 `kubectl -n z
 
 ### 服务拉不到镜像
 
-Pod 停在 `ImagePullBackOff`。执行 `kubectl describe pod <name>` 查看事件。在 K3s、RKE2 和 KubeSolo 上，确认那个节点有一个在运行的 `zot-node` Pod，并且 `/var/lib/rancher/k3s/agent/etc/containerd/certs.d/zot.zot.svc:5000/hosts.toml`（RKE2 是 `rancher/rke2`，KubeSolo 是 `/var/lib/kubesolo/containerd/registry/`）写的是 `clusterIp` 的地址。
+Pod 停在 `ImagePullBackOff`。执行 `kubectl describe pod <name>` 查看事件。在 K3s、RKE2 和 KubeSolo 上，确认那个节点有一个在运行的 `zot-node` Pod，并且 `/var/lib/rancher/k3s/agent/etc/containerd/certs.d/zot.zot.svc:5000/hosts.toml`（RKE2 是 `rancher/rke2`，KubeSolo 是 `/var/lib/kubesolo/containerd/registry/`）写的是 zot release 的 `service.clusterIP` 地址。
 
 ### AI 构建器的 run 停在 `ModelKeyMissing` 等待
 
-Build 所在的 Namespace 缺少 `agentAuth` 指定的 Secret、Secret 里的 key 或 ServiceAccount。运行 `kubectl -n <namespace> get buildrun` 查看消息，创建它说缺少的东西。补好后 run 会自己开始。
+Build 所在的 Namespace 缺少 `agent.auth` 指定的 Secret、Secret 里的 key 或 ServiceAccount。运行 `kubectl -n <namespace> get buildrun` 查看消息，创建它说缺少的东西。补好后 run 会自己开始。

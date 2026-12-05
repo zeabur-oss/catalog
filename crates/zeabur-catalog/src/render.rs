@@ -18,19 +18,22 @@ use k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::{
 };
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use serde::Deserialize;
-use serde_json::{Map, Value};
+#[expect(
+    clippy::disallowed_types,
+    reason = "rendered objects are YAML documents of any kind"
+)]
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use zeabur_catalog_engine::pod_security;
 use zeabur_catalog_format::Catalog;
 use zeabur_catalog_format::common::PodSecurity;
-use zeabur_catalog_format::component::{
-    Component, HelmRelease, ManifestRelease, Release, default_accounts,
-};
+use zeabur_catalog_format::component::{HelmRelease, ManifestRelease, Release, default_accounts};
 use zeabur_catalog_format::contributions::Contributions;
 use zeabur_catalog_format::problem::{
     FieldPath, ObjectName, Problem, Problems, RenderProblem, Rendering,
 };
-use zeabur_catalog_format::values::release_values;
+
+use crate::e2e::ComponentE2e;
 
 /// `config/kubernetes.yaml`: the versions every component is rendered against.
 #[derive(Deserialize)]
@@ -167,11 +170,11 @@ impl Cache {
         Ok(out)
     }
 
-    /// The objects of `release` of `component` at `kube_version`, with the test
-    /// value of each input and what other components contribute.
+    /// The objects of `release` of the component `id` at `kube_version`, with what other
+    /// components contribute and the test values of `e2e`.
     pub(crate) fn render(
         &self,
-        component: &Component,
+        e2e: &ComponentE2e,
         release: &Release,
         kube_version: &str,
         contributions: &Contributions,
@@ -180,13 +183,7 @@ impl Cache {
         match release {
             Release::Helm(helm) => {
                 let chart = self.chart(helm)?;
-                let values = release_values(
-                    component,
-                    helm,
-                    contributions.to(id, &helm.name),
-                    &test_inputs(component),
-                )
-                .map_err(|e| e.to_string())?;
+                let values = e2e.release_values(helm, contributions.to(id, &helm.name));
                 // JSON is YAML that every YAML reader takes the same way. Helm reads `-f -` from
                 // stdin, so concurrent renders share no values file.
                 let json = serde_json::to_vec(&values).map_err(|e| e.to_string())?;
@@ -215,22 +212,6 @@ fn tgz(dir: &Path) -> Option<PathBuf> {
         [one] => Some(one.clone()),
         _ => None,
     }
-}
-
-/// The value CI installs each input with: its `testValue`, else its `default`.
-#[expect(
-    clippy::disallowed_types,
-    reason = "an input's value is a JSON value of the type the input declares"
-)]
-fn test_inputs(component: &Component) -> Map<String, Value> {
-    component
-        .inputs
-        .iter()
-        .filter_map(|input| {
-            let value = input.test_value.as_ref().or(input.default.as_ref())?;
-            Some((input.name.clone(), value.to_json()))
-        })
-        .collect()
 }
 
 /// `bytes` in lowercase hexadecimal.
@@ -313,6 +294,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
             continue;
         }
         let mut found = Problems::new(&Path::new("components").join(id).join("component.yaml"));
+        let e2e = component_e2e(root, id)?;
         let accounts = default_accounts(component);
         let mut webhook = false;
         for release in accounts.iter().chain(&component.releases) {
@@ -322,7 +304,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                     release: name.to_owned(),
                     version: version.clone(),
                 };
-                let objects = match cache.render(component, release, version, &contributions, id) {
+                let objects = match cache.render(&e2e, release, version, &contributions, id) {
                     Ok(objects) => objects,
                     Err(message) => {
                         found.push(FieldPath::root(), RenderProblem::Failed { on, message });
@@ -360,7 +342,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                 if first
                     && matches!(release, Release::Helm(_))
                     && cache
-                        .render(component, release, version, &contributions, id)
+                        .render(&e2e, release, version, &contributions, id)
                         .is_ok_and(|again| again != objects)
                 {
                     found.push(FieldPath::root(), RenderProblem::NotReproducible { on });
@@ -380,6 +362,11 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         }
     }
     Ok(problems)
+}
+
+/// The test data of the component `id`, from its `e2e.yaml`.
+pub(crate) fn component_e2e(root: &Path, id: &str) -> Result<ComponentE2e, String> {
+    crate::e2e::read(root, id).map_err(|e| format!("components/{id}/e2e.yaml: {e}"))
 }
 
 /// The components and templates that `ids` select: every one when `ids` is empty, and with a

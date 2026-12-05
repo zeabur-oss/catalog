@@ -1,0 +1,18 @@
+# Test data for catalog e2e; never published.
+values:
+  builder:
+    # The agent ClusterBuilder. Nothing answers at these addresses, and no run
+    # gets that far: the smoke check stops at the missing ServiceAccount.
+    agent:
+      enabled: true
+      provider: openai
+      model: catalog-e2e
+      baseUrl: https://model.invalid/v1
+      auth:
+        type: tokenExchange
+        tokenExchange:
+          serviceAccountName: builder-agent
+          audience: api://catalog-e2e
+          url: https://token.invalid/token
+          subjectField: subject_token
+          form: {grant_type: "urn:ietf:params:oauth:grant-type:token-exchange"}

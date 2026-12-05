@@ -8,9 +8,9 @@ Operator 会创建、更新和删除每个 Namespace 的 Service 和 Ingress，�
 
 ## 安装前准备
 
-创建一个 Tailscale OAuth client，把它的值填入输入项：
+创建一个 Tailscale OAuth client，把它的值填入 `tailscale` Namespace 的 Secret `operator-oauth`：
 
-- `oauthClientId` 是 client ID，`oauthClientSecret` 是 client secret。
+- key `client_id` 是 client ID，`client_secret` 是 client secret。
 - client 需要 Services、Devices Core 和 Auth Keys 的写入范围，以及标签 `tag:k8s-operator`。
 - 在 tailnet 策略里，`tag:k8s-operator` 要是 `tag:k8s` 的所有者，`tag:k8s` 是代理默认的标签。
 

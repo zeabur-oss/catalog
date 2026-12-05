@@ -23,9 +23,6 @@ pub const CATALOG_VERSION: &str = "catalog.zeabur.com/version";
 pub const CHART_NAMESPACE: &str = "kube-system";
 /// The field manager the engine writes as.
 pub const FIELD_MANAGER: &str = "zeabur";
-/// The annotation on a `HelmChart` that keeps the given and generated values of its release's
-/// `path` inputs, as a JSON object of input name to value, for the next install to reuse.
-pub const INPUTS: &str = "catalog.zeabur.com/inputs";
 
 /// A resource kube-apiserver serves, as discovery describes it, at the version kubectl picks
 /// for it.

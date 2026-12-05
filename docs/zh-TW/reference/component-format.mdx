@@ -5,7 +5,7 @@ description: 按照共用外框與元件欄位撰寫 YAML，並用 digest 固定
 
 元件在整個叢集只安裝一次，所有專案共用。範本則是每個專案各自安裝，同一個範本可以裝很多次。
 
-每個元件放在自己的目錄 `components/<id>/component.yaml`，每個上游各用一個目錄。目錄裡只放 `component.yaml` 和元件的 README。`component.yaml` 使用 YAML，包含共用外框、安裝內容與設定。目錄名稱就是 ID，例如 `components/traefik/component.yaml` 的 ID 是 `traefik`。ID 只用小寫英文字母、數字和單一連字號，也不會和任何範本的 ID 相同。
+每個元件放在自己的目錄 `components/<id>/component.yaml`，每個上游各用一個目錄。目錄裡只放 `component.yaml`、元件的 README，以及 CI 需要測試資料時的 `e2e.yaml`。`component.yaml` 使用 YAML，包含共用外框、安裝內容與設定。目錄名稱就是 ID，例如 `components/traefik/component.yaml` 的 ID 是 `traefik`。ID 只用小寫英文字母、數字和單一連字號，也不會和任何範本的 ID 相同。
 
 ## 共用外框
 
@@ -38,7 +38,7 @@ metadata:
 每個元件目錄裡有 `README.md`、`README.zh-TW.md` 和 `README.zh-CN.md`，寫給要決定裝不裝它的管理員。只能用這些二級標題，並照這個順序：`## 簡介`、`## 安裝前準備`、`## 使用方式`、`## 移除`、`## 疑難排解`（英文是 `Introduction`、`Before you install`、`Use it`、`Remove it`、`Troubleshooting`；簡體中文是 `简介`、`安装前准备`、`使用方法`、`移除`、`故障排除`）。
 
 - **簡介**（必填）說明元件做什麼、叢集什麼時候需要它，以及它的權限範圍有多大。
-- **安裝前準備**說明要在叢集外準備什麼，例如儲存桶和它的金鑰。有輸入設了 `required`、又沒有 `default` 和 `generate` 時必填。
+- **安裝前準備**說明要在叢集外準備什麼，例如儲存桶和它的金鑰。有 secret 設了 `required`，或某個 release 只用自己的 `values` 通不過它的 `settings` 時必填。
 - **使用方式**（必填）連到 Zeabur 開源版文件裡會用到這個元件的頁面，不重複那頁的內容。Zeabur 開源版沒有對應畫面的元件，寫出第一步，並連到上游文件。
 - **移除**（必填）說明移除會刪掉什麼、會留下什麼，以及要先確認什麼。
 - **疑難排解**（選填）每個問題一個 `###`。
@@ -75,6 +75,8 @@ releases:                         # installed in order
       image:
         # Every image is <tag>@sha256:<digest>; `zeabur-catalog render` enforces it.
         tag: v3.7.16@sha256:…
+    settings: {...}                             # JSON Schema of the values a person may set
+    generated: []                               # values Zeabur makes once, at first install
   - name: crds
     type: manifest
     namespace: kube-system
@@ -83,7 +85,7 @@ releases:                         # installed in order
     urlDigests: [sha256:…]                      # one per URL, in order
   # or type: inline with manifests: |  objects applied as written
 
-inputs: []        # values to ask for or generate; Secrets are created from them
+secrets: []       # Secret keys a person gives or Zeabur generates, created before install
 resources: {...}  # memory it needs while working, on top of idle
 internalCRDs: []  # CRDs of detection.crds whose objects it writes itself
 networkPolicies: |  # traffic it needs where an installer isolates namespaces
@@ -104,14 +106,15 @@ placement: []     # where objects of its CRDs belong in a project
 
 `provides.registry` 是叢集裡的 OCI registry：`host` 是映像檔名稱裡的 `host:port`，`caSecretRef` 是 Secret key，存放替 registry 簽發憑證的 CA。Zeabur 和登入的使用者都會讀這個 Secret，所以裡面只放 CA，不放私鑰。移除元件前，會等到元件的命名空間以外沒有 Pod 在執行這個 host 的映像檔。
 
-輸入設成 `generate: {type: clusterIP}`，就是替元件的某個 Service 指定固定的 ClusterIP。節點的容器執行環境解析不了 registry 的 host，所以輸入留空時，Zeabur 安裝元件時會從 Service CIDR 挑一個沒人用的位址填進去。讓每個節點連到這個位址是元件自己的事，Zeabur Builder 用一個 DaemonSet 處理。不經過 Zeabur 安裝時（CI 就是這樣），輸入維持空白，Kubernetes 會自動分配位址，只有 Pod 連得到 registry。
+`generated` 裡設成 `generate: {type: clusterIP}` 的項目，會替元件的某個 Service 指定固定的 ClusterIP。節點的容器執行環境解析不了 registry 的 host，所以 Zeabur 第一次安裝元件時，會從 Service CIDR 挑一個沒人用的位址寫到 `path`。讓每個節點連到這個位址是元件自己的事，Zeabur Builder 用一個 DaemonSet 處理。不經過 Zeabur 安裝時（CI 就是這樣），這個值維持空白，Kubernetes 會自動分配位址，只有 Pod 連得到 registry。
 
 ```yaml
-inputs:
-  - name: clusterIp
-    release: zot
-    path: service.clusterIP
-    generate: {type: clusterIP}
+releases:
+  - name: zot
+    # …
+    generated:
+      - path: service.clusterIP
+        generate: {type: clusterIP}
 provides:
   capability: builds
   registry:
@@ -119,9 +122,60 @@ provides:
     caSecretRef: {name: registry-ca, key: ca.crt, namespace: builder-system}
 ```
 
-輸入的 `name` 用 camelCase。設成 `generate: {type: random, bytes: 64, encoding: hex}` 的輸入，會產生 `bytes` 個隨機位元組（12 到 64），再用 `encoding` 編碼：小寫 `hex`，或不含填補字元的 `base64url`。這兩個欄位都必填，安裝工具不用猜長度。遇到不認得的 `generate.type`，安裝工具不會替這個輸入填值。
+## 設定、自動產生的值與 Secret
 
-輸入的值會寫到某個 release 設定值裡的 `path`，或寫進 `secretRef` 指定的 Secret key，這個 Secret 由安裝工具在安裝前建立。元件的 `secretRef` 要寫出 Secret 的 `namespace`。`testValue` 是 CI 安裝時用的值。值可以是 `true` 或 `false`、整數、文字，或是以 key 對應這些值的 map。map 會整個寫到 `path`，成為一個物件，例如 Zeabur Builder 的 `agent.auth`；Secret 的 key 只能存文字，所以 `secretRef` 輸入的值是 map 時，`zeabur-catalog check` 會報錯。
+Helm release 有兩層。`values` 是 catalog 這一層：Zeabur 把它寫進元件的 `HelmChart`。使用者的修改寫進同名的 `HelmChartConfig`，helm-controller 會把它合併到 catalog 這一層上面。mapping 會合併，list 則整個取代。
+
+`settings` 是一個 JSON Schema（draft 2020-12）物件，描述使用者可以在 release 裡設定哪些值。Zeabur 用它產生表單。預設值寫在 `values` 裡並加上註解，不寫在 schema 裡。設了 `required` 的設定，使用者要在安裝前填好。經過 list 的路徑用 `items` 或 `prefixItems`，而且使用者要設定整個 list，因為 Helm 會整個取代 list。`zeabur-catalog check` 會檢查 `settings` 是有效的 schema、每個不再包含其他設定的設定都有 `description`，以及 release 的 `values` 疊上 `e2e.yaml` 的測試值後能通過它。
+
+`generated` 列出 Zeabur 在第一次安裝時產生一次、寫進使用者那一層 `path` 的值。`path` 是以點分隔的 key。
+
+`secrets` 列出元件的 Secret key。Zeabur 會在安裝前建立每個 Secret。`secretRef` 寫出 Secret、它的 key 和 `namespace`。設了 `required` 的 secret 由使用者提供。設成 `generate: {type: random, bytes: 64, encoding: hex}` 的 secret 會產生 `bytes` 個隨機位元組（12 到 64），再用 `encoding` 編碼：小寫 `hex`，或不含填補字元的 `base64url`。這兩個欄位都必填，安裝工具不用猜長度。一個 secret 只能是 `required` 或自動產生，不能兩者都是。其他 secret 會以空值建立，使用者可以再填。遇到不認得的 `generate.type`，安裝工具不會替它填值。
+
+```yaml
+secrets:
+  - secretRef: {name: velero-credentials, key: cloud, namespace: velero}
+    description: Velero reads the bucket's credentials from this AWS-style credentials file.
+    required: true
+  - secretRef: {name: velero-backup-key, key: key, namespace: velero}
+    description: The S3 server encrypts every backup object with this SSE-C key.
+    generate: {type: random, bytes: 24, encoding: base64url}
+releases:
+  - name: local-path-provisioner
+    # …
+    values:
+      storageClass:
+        # The chart's default: a deleted claim frees its disk space.
+        reclaimPolicy: Delete
+    settings:
+      type: object
+      properties:
+        storageClass:
+          type: object
+          properties:
+            reclaimPolicy:
+              type: string
+              enum: [Delete, Retain]
+              description: What happens to a volume's data when its claim is deleted.
+```
+
+## 測試資料
+
+`components/<id>/e2e.yaml` 存放元件的測試資料：依 release 列出使用者會設定的值，以及依 Secret 名稱和 key 列出使用者會提供的 Secret 值。檔案開頭是 `# Test data for catalog e2e; never published.`，API 不會發布它。裡面的每段文字都是 Go `text/template`，可以用 `.S3`，也就是 e2e 啟動的 S3 儲存服務。`zeabur-catalog render`、`dry-run` 和 `check` 會改用預留值。每個 `required` secret 在這裡都要有值，而且這些值要能通過 `settings`。Helm 會整個取代 list，所以 list 裡的設定，測試值要寫出整個 list 項目。
+
+```yaml
+# Test data for catalog e2e; never published.
+values:
+  velero:                      # release name
+    configuration:
+      backupStorageLocation:
+        - name: default
+          bucket: "{{.S3.Bucket}}"
+          # … the rest of the list item
+secrets:
+  velero-credentials:          # Secret name
+    cloud: "[default]\naws_access_key_id={{.S3.AccessKey}}\n…"
+```
 
 `detection.csiDrivers` 列出元件提供的磁碟區所用的 CSI driver。移除元件前，會等到沒有 PersistentVolume 使用其中任何一個。要找對應的 StorageClass，看它的 `provisioner`。
 
@@ -141,7 +195,7 @@ resources:
       use: {memory: 500Mi}
 ```
 
-API 原樣發布 `resources.work`。排程器看的是請求量，所以安裝工具要把 `requests` 的記憶體用量加進元件渲染出的物件裡 Pod 的請求量。寫了 `cpu` 和 `memory` 以外的資源，或數量不大於零時，`validate` 會失敗。輸入不會改變結果。
+API 原樣發布 `resources.work`。排程器看的是請求量，所以安裝工具要把 `requests` 的記憶體用量加進元件渲染出的物件裡 Pod 的請求量。寫了 `cpu` 和 `memory` 以外的資源，或數量不大於零時，`validate` 會失敗。設定不會改變結果。
 
 `health` 列出唯讀檢查，讓安裝工具檢查已安裝的叢集。每項檢查會在 `timeout` 指定的時間內，等待 `resource` 指定的物件符合 `condition` 條件。`Deployment`、`DaemonSet` 和 `StatefulSet` 的檢查沒有 `condition`，也不能用 `all`，這些物件在 rollout 完成時就算就緒。`resource` 要填 `kind`，該種類有命名空間時也要填 `namespace`，並且只能從下列三種方式選一種：用 `name` 指定單一物件、用 `selector` 指定符合標籤的物件，或用 `all: true` 指定該種類的所有物件。`kind` 不在 [schema](../../../schema/v2/component.schema.json) 列出的種類中，或缺少必填欄位時，`validate` 會失敗。檢查失敗時，安裝工具會先顯示物件的原因和訊息，再顯示 `advice`，用英文告訴使用者該怎麼處理。健康檢查沒有 manifest，也不會套用任何物件。要建立物件的檢查放在 `smoke`，只有 e2e 會執行。e2e 在安裝完成後、執行 `smoke` 之前，先執行 `health`。 每個 `smoke` 檢查有 `wait` 清單。每一項用 `resource: <kind>/<name>` 指定物件，或用種類加上 `selector` 或 `all: true` 指定，該種類有命名空間時也要填 `namespace`。每一項要填 `condition`，格式是 `condition=<name>` 或 `jsonpath=<path>=<value>`；`Deployment`、`DaemonSet` 和 `StatefulSet` 不用填，rollout 完成就算就緒。
 
@@ -221,6 +275,6 @@ placement:
 
 Renovate 會一起更新映像檔和 chart 的版本與 digest，但無法讀取 URL 的 digest。Renovate 更新 URL 的 `version` 後，`zeabur-catalog render` 會失敗，並輸出新的 digest，讓你複製填入。
 
-每次安裝的結果必須一致。chart 不得產生密鑰或憑證。需要產生的值要放在 `inputs`，並儲存在 Secret 中。憑證由 cert-manager 提供。如果兩次渲染的結果不同，`zeabur-catalog render` 會失敗。
+每次安裝的結果必須一致。chart 不得產生密鑰或憑證。需要產生的值要放在 `secrets` 或 `generated`。憑證由 cert-manager 提供。如果兩次渲染的結果不同，`zeabur-catalog render` 會失敗。
 
 完整欄位定義請見[元件 JSON Schema](../../../schema/v2/component.schema.json)。
