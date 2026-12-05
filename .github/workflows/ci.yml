@@ -129,8 +129,8 @@ jobs:
 
   smoke-matrix:
     if: github.event_name == 'merge_group'
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
     steps:
@@ -139,16 +139,15 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
+      # The catalog command builds zeabur-catalog to read each template's services, which size
+      # the smoke groups, with the dev shell's Rust.
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@1bdb22ba01423490b6faec5f029c18c7c4e979d7 # main
       - name: List the components to smoke test
         id: list
         env:
           BASE: ${{ github.event.merge_group.base_sha }}
-        run: echo "matrix=$(go run ./tools/cmd/catalog list -tier smoke -since "$BASE")" >> "$GITHUB_OUTPUT"
+        run: echo "matrix=$(nix develop -c go run ./tools/cmd/catalog list -tier smoke -since "$BASE")" >> "$GITHUB_OUTPUT"
 
   smoke:
     needs: [smoke-matrix]
