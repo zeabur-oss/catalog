@@ -157,16 +157,22 @@ pub fn license_url_problems(license: &str, urls: &LicenseUrls) -> Vec<LicenseUrl
 }
 
 /// A key of a Secret.
+///
+/// A component's reference names the namespace. A template's reference does not: the Secret is
+/// in the template's namespace. The schema of each format holds this.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SecretRef {
     /// The Secret's name.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::SECRET_NAME)))]
     pub name: String,
     /// The key.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::SECRET_KEY)))]
     pub key: String,
-    /// The Secret's namespace.
-    pub namespace: String,
+    /// The Secret's namespace. A component gives it; a template leaves it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub namespace: Option<String>,
 }
 
 /// How an installer makes a value instead of asking for it.

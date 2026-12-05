@@ -231,9 +231,12 @@
       "additionalProperties": false,
       "description": "An OCI registry in the cluster that nodes pull from.",
       "properties": {
-        "ca": {
+        "caSecretRef": {
           "$ref": "#/$defs/SecretRef",
-          "description": "The CA that signs its serving certificate."
+          "description": "The Secret key of the CA that signs its serving certificate.",
+          "required": [
+            "namespace"
+          ]
         },
         "host": {
           "description": "The `host:port` that images name.",
@@ -243,31 +246,32 @@
       },
       "required": [
         "host",
-        "ca"
+        "caSecretRef"
       ],
       "type": "object"
     },
     "SecretRef": {
       "additionalProperties": false,
-      "description": "A key of a Secret.",
+      "description": "A key of a Secret.\n\nA component's reference names the namespace. A template's reference does not: the Secret is\nin the template's namespace. The schema of each format holds this.",
       "properties": {
         "key": {
           "description": "The key.",
+          "pattern": "^[A-Za-z0-9_.-]+$",
           "type": "string"
         },
         "name": {
           "description": "The Secret's name.",
+          "pattern": "^[a-z0-9][a-z0-9.-]*$",
           "type": "string"
         },
         "namespace": {
-          "description": "The Secret's namespace.",
+          "description": "The Secret's namespace. A component gives it; a template leaves it out.",
           "type": "string"
         }
       },
       "required": [
         "name",
-        "key",
-        "namespace"
+        "key"
       ],
       "type": "object"
     },

@@ -38,7 +38,7 @@ inputs:
       empty. Change it in Listmonk after you sign in; the Secret is not
       applied again.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: listmonk-secrets, key: admin-password}
+    secretRef: {name: listmonk-secrets, key: admin-password}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security:

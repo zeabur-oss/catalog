@@ -585,12 +585,12 @@ kubesolo: {version: v1.3.0}
         "nodes": 1, "platform": {"os": "linux", "architecture": "amd64"},
         "kubernetesVersion": "v1.37.2", "distributionVersion": "v1.37.2+k3s1", "result": "passed",
         "pods": [{"workload": "web", "kind": "Deployment", "memory": "30Mi", "cpu": "0"}],
-        "versions": [{"release": "web", "version": "v1.0.0"}], "measuredAt": "2026-11-20"}]}"#;
+        "versions": [{"release": "web", "version": "v1.0.0"}], "measuredOn": "2026-11-20"}]}"#;
 
     const BLOG_RUN: &str = r#"{"template": "blog", "environments": [{"distribution": "kind",
         "nodes": 1, "platform": {"os": "linux", "architecture": "amd64"},
         "result": "passed", "pods": [{"workload": "blog", "kind": "Deployment", "memory": "80Mi",
-        "cpu": "1m"}], "measuredAt": "2026-11-21"}]}"#;
+        "cpu": "1m"}], "measuredOn": "2026-11-21"}]}"#;
 
     /// A catalog with the component `web`, the template `blog`, a run and READMEs of each, and its
     /// API in `out/v2`.
@@ -772,7 +772,7 @@ kubesolo: {version: v1.3.0}
             ("catalog.json", "/catalog/commit", Some(json!("main"))),
             (
                 "components/web.json",
-                "/measurements/0/measuredAt",
+                "/measurements/0/measuredOn",
                 Some(json!("not-a-date")),
             ),
         ] {

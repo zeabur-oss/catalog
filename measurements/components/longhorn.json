@@ -86,7 +86,7 @@
         }
       ],
       "sourceDigest": "h1:KLXcopgWRZeL8+Chj/7e/PZg8qLHcbaJzCcumHHrEUY=",
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "k3s",
@@ -173,7 +173,7 @@
         }
       ],
       "sourceDigest": "h1:KLXcopgWRZeL8+Chj/7e/PZg8qLHcbaJzCcumHHrEUY=",
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "kind",
@@ -265,7 +265,7 @@
         }
       ],
       "sourceDigest": "h1:KLXcopgWRZeL8+Chj/7e/PZg8qLHcbaJzCcumHHrEUY=",
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "kind",
@@ -357,7 +357,7 @@
         }
       ],
       "sourceDigest": "h1:KLXcopgWRZeL8+Chj/7e/PZg8qLHcbaJzCcumHHrEUY=",
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "kind",
@@ -443,7 +443,7 @@
         }
       ],
       "sourceDigest": "h1:KLXcopgWRZeL8+Chj/7e/PZg8qLHcbaJzCcumHHrEUY=",
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "kind",
@@ -529,7 +529,7 @@
         }
       ],
       "sourceDigest": "h1:KLXcopgWRZeL8+Chj/7e/PZg8qLHcbaJzCcumHHrEUY=",
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "rke2",
@@ -619,7 +619,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "rke2",
@@ -709,7 +709,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     }
   ]
 }

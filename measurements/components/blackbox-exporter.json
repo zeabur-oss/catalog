@@ -32,7 +32,7 @@
         "victoria-metrics": "h1:YAuaK8rcc2LnpxLthp9ZuyIZTXKwdTM4CPvOMZGcMBA=",
         "victoria-metrics-operator": "h1:uk/JW3XcUDAu268TCwOOxjbKgO7M2qxtjgjttIxtIig="
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "k3s",
@@ -65,7 +65,7 @@
         "victoria-metrics": "h1:YAuaK8rcc2LnpxLthp9ZuyIZTXKwdTM4CPvOMZGcMBA=",
         "victoria-metrics-operator": "h1:uk/JW3XcUDAu268TCwOOxjbKgO7M2qxtjgjttIxtIig="
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -97,7 +97,7 @@
         "victoria-metrics": "h1:YAuaK8rcc2LnpxLthp9ZuyIZTXKwdTM4CPvOMZGcMBA=",
         "victoria-metrics-operator": "h1:uk/JW3XcUDAu268TCwOOxjbKgO7M2qxtjgjttIxtIig="
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -129,7 +129,7 @@
         "victoria-metrics": "h1:YAuaK8rcc2LnpxLthp9ZuyIZTXKwdTM4CPvOMZGcMBA=",
         "victoria-metrics-operator": "h1:uk/JW3XcUDAu268TCwOOxjbKgO7M2qxtjgjttIxtIig="
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -161,7 +161,7 @@
         "victoria-metrics": "h1:YAuaK8rcc2LnpxLthp9ZuyIZTXKwdTM4CPvOMZGcMBA=",
         "victoria-metrics-operator": "h1:uk/JW3XcUDAu268TCwOOxjbKgO7M2qxtjgjttIxtIig="
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kind",
@@ -193,7 +193,7 @@
         "victoria-metrics": "h1:YAuaK8rcc2LnpxLthp9ZuyIZTXKwdTM4CPvOMZGcMBA=",
         "victoria-metrics-operator": "h1:uk/JW3XcUDAu268TCwOOxjbKgO7M2qxtjgjttIxtIig="
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kubesolo",
@@ -229,7 +229,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kubesolo",
@@ -265,7 +265,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -301,7 +301,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -337,7 +337,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     }
   ]
 }

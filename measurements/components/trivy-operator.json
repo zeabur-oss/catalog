@@ -26,7 +26,7 @@
         }
       ],
       "sourceDigest": "h1:UJNPI7CnTuf7Ih98h/ZTfnJDNwVP4efBPJFpDRXUu5M=",
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "k3s",
@@ -53,7 +53,7 @@
         }
       ],
       "sourceDigest": "h1:UJNPI7CnTuf7Ih98h/ZTfnJDNwVP4efBPJFpDRXUu5M=",
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "kind",
@@ -79,7 +79,7 @@
         }
       ],
       "sourceDigest": "h1:UJNPI7CnTuf7Ih98h/ZTfnJDNwVP4efBPJFpDRXUu5M=",
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "kind",
@@ -105,7 +105,7 @@
         }
       ],
       "sourceDigest": "h1:UJNPI7CnTuf7Ih98h/ZTfnJDNwVP4efBPJFpDRXUu5M=",
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "kind",
@@ -137,7 +137,7 @@
         }
       ],
       "sourceDigest": "h1:UJNPI7CnTuf7Ih98h/ZTfnJDNwVP4efBPJFpDRXUu5M=",
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "kind",
@@ -163,7 +163,7 @@
         }
       ],
       "sourceDigest": "h1:UJNPI7CnTuf7Ih98h/ZTfnJDNwVP4efBPJFpDRXUu5M=",
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "kubesolo",
@@ -193,7 +193,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "kubesolo",
@@ -223,7 +223,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredAt": "2026-12-03"
+      "measuredOn": "2026-12-03"
     },
     {
       "distribution": "rke2",
@@ -253,7 +253,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     },
     {
       "distribution": "rke2",
@@ -283,7 +283,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-20"
+      "measuredOn": "2026-11-20"
     }
   ]
 }

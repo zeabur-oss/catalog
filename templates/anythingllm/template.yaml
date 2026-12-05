@@ -30,24 +30,24 @@ inputs:
       changing this Secret and restarting the Pod. Turning on multi-user mode
       in AnythingLLM replaces it with accounts.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: anythingllm-secrets, key: auth-token}
+    secretRef: {name: anythingllm-secrets, key: auth-token}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: jwtSecret
     description: Signs sign-in sessions. Rotating it signs everyone out.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: anythingllm-secrets, key: jwt-secret}
+    secretRef: {name: anythingllm-secrets, key: jwt-secret}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: sigKey
     description: >-
       Encrypts the keys and settings that AnythingLLM stores. If you lose it,
       AnythingLLM cannot read them again.
     generate: {type: random, bytes: 32, encoding: hex}
-    secret: {name: anythingllm-secrets, key: sig-key}
+    secretRef: {name: anythingllm-secrets, key: sig-key}
     validation: {pattern: '^[0-9a-f]{64}$'}
   - name: sigSalt
     description: The salt used together with the encryption key.
     generate: {type: random, bytes: 32, encoding: hex}
-    secret: {name: anythingllm-secrets, key: sig-salt}
+    secretRef: {name: anythingllm-secrets, key: sig-salt}
     validation: {pattern: '^[0-9a-f]{64}$'}
 
 security:
