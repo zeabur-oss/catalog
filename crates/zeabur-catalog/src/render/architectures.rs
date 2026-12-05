@@ -6,9 +6,12 @@
     reason = "a rendered object may be of any kind"
 )]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use k8s_openapi::api::core::v1::{NodeSelectorRequirement, PodSpec};
+use k8s_openapi::api::core::v1::{
+    Affinity, Container, NodeAffinity, NodeSelectorRequirement, PodSpec, PodTemplateSpec,
+};
+use serde::Deserialize;
 use serde_json::Value;
 use zeabur_catalog_engine::pod_security;
 use zeabur_catalog_format::common::Architecture;
@@ -33,18 +36,22 @@ pub(crate) fn problems(
         .iter()
         .any(|tested| !architectures.contains(tested));
     for doc in docs {
-        let Ok(Some(template)) = pod_security::pod_template(doc) else {
-            continue;
+        let specs = match pod_security::pod_template(doc) {
+            Ok(Some(template)) => vec![template.spec.unwrap_or_default()],
+            Ok(None) => operator_pods(doc),
+            Err(_) => continue,
         };
-        let spec = template.spec.unwrap_or_default();
-        images.extend(
-            spec.init_containers
-                .iter()
-                .flatten()
-                .chain(&spec.containers)
-                .filter_map(|c| c.image.clone()),
-        );
-        if subset && !selects(&spec, architectures) {
+        for spec in &specs {
+            images.extend(
+                spec.init_containers
+                    .iter()
+                    .flatten()
+                    .chain(&spec.containers)
+                    .filter_map(|c| c.image.clone())
+                    .filter(|image| !image.is_empty()),
+            );
+        }
+        if subset && specs.iter().any(|spec| !selects(spec, architectures)) {
             found.push(ArchitectureProblem::NotSelected {
                 object: object_name(doc),
             });
@@ -68,15 +75,130 @@ pub(crate) fn problems(
     found
 }
 
+/// The fields of a database of an operator that a template may use (`lint/operators.rs`) that
+/// name its images and where it schedules its pods.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Operator {
+    api_version: String,
+    kind: String,
+    spec: OperatorSpec,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct OperatorSpec {
+    /// CloudNativePG.
+    image_name: Option<String>,
+    /// Dragonfly, MariaDB and Percona.
+    image: Option<String>,
+    init_image: Option<String>,
+    backup: Images,
+    node_selector: Option<BTreeMap<String, String>>,
+    affinity: OperatorAffinity,
+    /// MOCO.
+    pod_template: Option<PodTemplateSpec>,
+    /// Percona: each replica set schedules its own pods.
+    replsets: Vec<Replset>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Images {
+    image: Option<String>,
+}
+
+/// `affinity` of CloudNativePG (with its own `nodeSelector`), Dragonfly and MariaDB.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct OperatorAffinity {
+    node_selector: Option<BTreeMap<String, String>>,
+    node_affinity: Option<NodeAffinity>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Replset {
+    node_selector: Option<BTreeMap<String, String>>,
+    affinity: ReplsetAffinity,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct ReplsetAffinity {
+    advanced: Option<Affinity>,
+}
+
+/// The pods that `doc` makes its operator run, when it is a database of an operator that a
+/// template may use: a pod spec with the images of each pod and where the resource schedules
+/// it. Empty for any other object. A CloudNativePG `Cluster` that takes its image from an image
+/// catalog has no image here; the catalog is a component's.
+fn operator_pods(doc: &Value) -> Vec<PodSpec> {
+    // An object of another shape breaks the operator's own schema, which the dry run checks.
+    let Operator {
+        api_version,
+        kind,
+        spec,
+    } = Operator::deserialize(doc).unwrap_or_default();
+    let pod = |images: &[&Option<String>], node_selector, node_affinity| PodSpec {
+        containers: images
+            .iter()
+            .filter_map(|image| image.as_ref())
+            .map(|image| Container {
+                name: "pod".to_owned(),
+                image: Some(image.clone()),
+                ..Container::default()
+            })
+            .collect(),
+        node_selector,
+        affinity: Some(Affinity {
+            node_affinity,
+            ..Affinity::default()
+        }),
+        ..PodSpec::default()
+    };
+    match (api_version.as_str(), kind.as_str()) {
+        ("postgresql.cnpg.io/v1", "Cluster") => vec![pod(
+            &[&spec.image_name],
+            spec.affinity.node_selector,
+            spec.affinity.node_affinity,
+        )],
+        ("dragonflydb.io/v1alpha1", "Dragonfly") | ("k8s.mariadb.com/v1alpha1", "MariaDB") => {
+            vec![pod(
+                &[&spec.image],
+                spec.node_selector,
+                spec.affinity.node_affinity,
+            )]
+        }
+        ("moco.cybozu.com/v1beta2", "MySQLCluster") => {
+            vec![spec.pod_template.and_then(|t| t.spec).unwrap_or_default()]
+        }
+        ("psmdb.percona.com/v1", "PerconaServerMongoDB") => {
+            let images = [&spec.image, &spec.init_image, &spec.backup.image];
+            if spec.replsets.is_empty() {
+                return vec![pod(&images, None, None)];
+            }
+            spec.replsets
+                .into_iter()
+                .map(|replset| {
+                    let affinity = replset.affinity.advanced.and_then(|a| a.node_affinity);
+                    pod(&images, replset.node_selector, affinity)
+                })
+                .collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
 fn object_name(doc: &Value) -> ObjectName {
-    #[derive(Default, serde::Deserialize)]
+    #[derive(Default, Deserialize)]
     struct Head {
         #[serde(default)]
         kind: String,
         #[serde(default)]
         metadata: k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta,
     }
-    let head = <Head as serde::Deserialize>::deserialize(doc).unwrap_or_default();
+    let head = Head::deserialize(doc).unwrap_or_default();
     ObjectName {
         kind: head.kind,
         name: head.metadata.name.unwrap_or_default(),
@@ -228,6 +350,37 @@ mod tests {
                     message: "HTTP 404".to_owned()
                 },
             ]
+        );
+    }
+
+    /// An operator's database counts as a workload: its image is looked up, and with a subset it
+    /// selects the subset in the operator's own fields.
+    #[test]
+    fn an_operator_database_is_checked_like_a_workload() {
+        let cnpg = |affinity: Value| {
+            json!({"apiVersion": "postgresql.cnpg.io/v1", "kind": "Cluster",
+                   "metadata": {"name": "db"},
+                   "spec": {"imageName": "postgres:18", "affinity": affinity}})
+        };
+        let selected = cnpg(json!({"nodeSelector": {"kubernetes.io/arch": "amd64"}}));
+        let dragonfly = json!({"apiVersion": "dragonflydb.io/v1alpha1", "kind": "Dragonfly",
+            "metadata": {"name": "cache"}, "spec": {"image": "dragonfly:1",
+            "affinity": affinity("In", &["amd64"])["affinity"]}});
+        let mongo = json!({"apiVersion": "psmdb.percona.com/v1", "kind": "PerconaServerMongoDB",
+            "metadata": {"name": "mongo"}, "spec": {"image": "mongod:8", "replsets": [
+                {"name": "rs0", "nodeSelector": {"kubernetes.io/arch": "amd64"}},
+                {"name": "rs1"}]}});
+        let docs = [cnpg(json!({})), selected, dragonfly, mongo];
+        let asked = std::cell::RefCell::new(BTreeSet::new());
+        let lookup = |image: &str| {
+            asked.borrow_mut().insert(image.to_owned());
+            Ok(amd64())
+        };
+        let found = problems(&[Architecture::Amd64], &docs, lookup);
+        assert_eq!(not_selected(&found), ["db", "mongo"]);
+        assert_eq!(
+            asked.into_inner(),
+            BTreeSet::from(["dragonfly:1", "mongod:8", "postgres:18"].map(str::to_owned))
         );
     }
 
