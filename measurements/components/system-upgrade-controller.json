@@ -15,7 +15,7 @@
         {
           "workload": "system-upgrade-controller",
           "kind": "Deployment",
-          "memory": "16Mi",
+          "memory": "15Mi",
           "cpu": "0"
         }
       ],
@@ -29,8 +29,8 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredOn": "2026-11-22"
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "measuredOn": "2026-12-05"
     },
     {
       "distribution": "k3s",
@@ -46,7 +46,7 @@
         {
           "workload": "system-upgrade-controller",
           "kind": "Deployment",
-          "memory": "16Mi",
+          "memory": "15Mi",
           "cpu": "0"
         }
       ],
@@ -60,68 +60,8 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredOn": "2026-11-22"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "system-upgrade-controller",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "crds",
-          "version": "v0.21.1"
-        },
-        {
-          "release": "controller",
-          "version": "v0.21.1"
-        }
-      ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredOn": "2026-11-22"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "system-upgrade-controller",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "crds",
-          "version": "v0.21.1"
-        },
-        {
-          "release": "controller",
-          "version": "v0.21.1"
-        }
-      ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredOn": "2026-11-22"
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "measuredOn": "2026-12-05"
     },
     {
       "distribution": "kind",
@@ -136,7 +76,7 @@
         {
           "workload": "system-upgrade-controller",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "12Mi",
           "cpu": "0"
         }
       ],
@@ -150,8 +90,8 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredOn": "2026-11-22"
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "measuredOn": "2026-12-05"
     },
     {
       "distribution": "kind",
@@ -180,24 +120,23 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredOn": "2026-11-22"
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "measuredOn": "2026-12-05"
     },
     {
-      "distribution": "rke2",
-      "nodes": 1,
+      "distribution": "kind",
+      "nodes": 3,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
+      "kubernetesVersion": "v1.37.0",
       "result": "passed",
       "pods": [
         {
           "workload": "system-upgrade-controller",
           "kind": "Deployment",
-          "memory": "16Mi",
+          "memory": "11Mi",
           "cpu": "0"
         }
       ],
@@ -211,18 +150,45 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "addOns": {
-        "local-path-provisioner": "v0.0.37"
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "measuredOn": "2026-12-05"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
       },
-      "measuredOn": "2026-11-22"
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "system-upgrade-controller",
+          "kind": "Deployment",
+          "memory": "12Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crds",
+          "version": "v0.21.1"
+        },
+        {
+          "release": "controller",
+          "version": "v0.21.1"
+        }
+      ],
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "measuredOn": "2026-12-05"
     },
     {
       "distribution": "rke2",
       "nodes": 1,
       "platform": {
         "os": "linux",
-        "architecture": "arm64"
+        "architecture": "amd64"
       },
       "kubernetesVersion": "v1.37.2",
       "distributionVersion": "v1.37.2+rke2r1",
@@ -245,11 +211,45 @@
           "version": "v0.21.1"
         }
       ],
-      "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-11-22"
+      "measuredOn": "2026-12-05"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.2",
+      "distributionVersion": "v1.37.2+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "system-upgrade-controller",
+          "kind": "Deployment",
+          "memory": "16Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crds",
+          "version": "v0.21.1"
+        },
+        {
+          "release": "controller",
+          "version": "v0.21.1"
+        }
+      ],
+      "sourceDigest": "h1:51jJvWkpoNxv/THy8ie7R16nPWeOaSDKMjaN9VSdOCI=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredOn": "2026-12-05"
     }
   ]
 }

@@ -15,13 +15,13 @@
           "workload": "wordpress",
           "kind": "Deployment",
           "memory": "61Mi",
-          "cpu": "1m"
+          "cpu": "2m"
         },
         {
           "workload": "mariadb",
           "kind": "StatefulSet",
-          "memory": "99Mi",
-          "cpu": "11m"
+          "memory": "98Mi",
+          "cpu": "8m"
         }
       ],
       "versions": [
@@ -46,13 +46,13 @@
           "digest": "sha256:82d93a279778e5307902813c402b9118521e8104459a0e350ed719f6d6c4d1ab"
         }
       ],
-      "sourceDigest": "h1:+Cmw7sTEXkGDFTZUbt4zWORQ4cbLbUzopT6I4Wox/RU=",
+      "sourceDigest": "h1:Lvcc8l3FOIVAV5qtdcITLgvD5WOmnPoseKJkwrueI3k=",
       "dependencies": {
-        "cert-manager": "h1:cl4GHwtZdGGz+1g9mNZ6jr2QOnZ0yXbXubQuKvteies=",
-        "mariadb-operator": "h1:OnbS3MkFEsMRtiak2TCEtGcVHL/UvI0x2uJ5Fg7TNc4=",
-        "traefik": "h1:p9mLhoLAXmvzWiLK+O8Q4enZFw9Z9Dy7hMvfPLSluBU="
+        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
+        "mariadb-operator": "h1:Y4JfOY5lwJPnK3JATc12ffwiPJfu990FiqRESbCzjo0=",
+        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
       },
-      "measuredOn": "2026-12-03"
+      "measuredOn": "2026-12-05"
     }
   ]
 }
