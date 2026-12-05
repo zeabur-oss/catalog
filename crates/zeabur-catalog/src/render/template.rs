@@ -18,6 +18,7 @@ use zeabur_catalog_format::common::Reference;
 use zeabur_catalog_format::problem::{FieldPath, LintProblem, LintRule, Problem, Problems};
 use zeabur_catalog_format::{Catalog, TemplateDir, order};
 
+use crate::e2e::TemplateSmoke;
 use crate::lint::{self, Subject};
 
 /// The component an e2e run installs for a template whose `e2e.yaml` sets `s3`.
@@ -35,7 +36,7 @@ struct SharedValues {
 }
 
 /// `templates/<id>/e2e.yaml`: whether the run starts an S3 store, the template's own input
-/// values, and the objects to apply before the template.
+/// values, the objects to apply before the template, and the smoke checks after it.
 #[derive(Debug, Default, Deserialize)]
 struct E2eValues {
     #[serde(default)]
@@ -44,6 +45,8 @@ struct E2eValues {
     inputs: BTreeMap<String, String>,
     #[serde(default)]
     setup: String,
+    #[serde(default)]
+    smoke: Vec<TemplateSmoke>,
 }
 
 /// The e2e run of a template, with a placeholder S3 store.
@@ -59,6 +62,8 @@ pub(crate) struct E2e {
     pub(crate) s3: bool,
     /// Objects to apply before the template, as YAML.
     pub(crate) setup: String,
+    /// The checks after install.
+    pub(crate) smoke: Vec<TemplateSmoke>,
 }
 
 impl E2e {
@@ -118,6 +123,7 @@ pub(crate) fn e2e(root: &Path, id: &str, dir: &TemplateDir) -> Result<E2e, Strin
         inputs,
         s3: own.s3,
         setup: own.setup,
+        smoke: own.smoke,
     })
 }
 

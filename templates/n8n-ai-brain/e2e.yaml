@@ -1,0 +1,14 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: database-ready
+    resource: clusters.postgresql.cnpg.io/n8n-db
+    condition: condition=Ready
+    timeout: 600s
+    sql: {cluster: n8n-db, database: n8n, query: SELECT 1, expect: "1"}
+  - name: n8n-ready
+    resource: deployment/n8n
+    timeout: 600s
+    http: {service: n8n, port: 5678, path: /healthz/readiness, status: 200}
+  - name: runners-ready
+    resource: deployment/n8n-runners
+    timeout: 600s

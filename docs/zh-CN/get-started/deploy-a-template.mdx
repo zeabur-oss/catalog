@@ -53,7 +53,7 @@ kubectl apply --server-side -f app.yaml
 kubectl -n app get pods
 ```
 
-几分钟内，每个 Pod 的 `STATUS` 会是 `Running`，`READY` 的两个数字相同，例如 `1/1`。已完成的 Job 的 Pod 显示 `Completed`。接着运行 `template.yaml` 中 `smoke` 列出的检查，以及你自己的测试。模板有域名时：
+几分钟内，每个 Pod 的 `STATUS` 会是 `Running`，`READY` 的两个数字相同，例如 `1/1`。已完成的 Job 的 Pod 显示 `Completed`。接着运行模板 `e2e.yaml` 中 `smoke` 列出的检查，以及你自己的测试。模板有域名时：
 
 ```sh
 curl -sI https://app.example.com | head -n 1

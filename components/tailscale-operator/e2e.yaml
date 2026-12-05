@@ -6,3 +6,9 @@ secrets:
   operator-oauth:
     client_id: catalog-ci
     client_secret: catalog-ci
+
+smoke:
+  - name: crds-established
+    wait:
+      - {resource: crd/proxyclasses.tailscale.com, condition: condition=Established}
+      - {resource: crd/connectors.tailscale.com, condition: condition=Established}

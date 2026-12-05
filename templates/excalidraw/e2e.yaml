@@ -1,0 +1,6 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: excalidraw-ready
+    resource: deployment/excalidraw
+    timeout: 300s
+    http: {service: excalidraw, port: 8080, path: /, status: 200, contains: Excalidraw}

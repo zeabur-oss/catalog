@@ -1,0 +1,12 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: workload-ready
+    resource: deployment/n8n
+    timeout: 900s
+  - name: runner-ready
+    resource: deployment/task-runner
+    timeout: 900s
+  - name: postgresql-ready
+    resource: clusters.postgresql.cnpg.io/n8n-db
+    condition: condition=Ready
+    timeout: 900s

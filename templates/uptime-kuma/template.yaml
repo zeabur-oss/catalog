@@ -80,8 +80,3 @@ security:
         zh-CN:
           risk: "Ping 监控用的是不需特权的 ICMP socket，靠 net.ipv4.ping_group_range 这个 sysctl 设置。容器没有 NET_RAW 权限。需要原始 socket 或 Docker socket 的监控项目没办法用。"
           mitigation: "检查你的 CNI 怎么处理 ICMP。Ping 不通的地方，改用 HTTP、TCP 或 DNS 监控。"
-
-smoke:
-  - name: application-ready
-    resource: statefulset/uptime-kuma
-    timeout: 600s

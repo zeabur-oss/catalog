@@ -16,7 +16,6 @@ use std::path::{Path, PathBuf};
 
 use jsonschema::paths::LocationSegment;
 use regex::Regex;
-use serde::Deserialize;
 use serde_json::Value;
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::check::StrictProblem;
@@ -78,6 +77,15 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
         let text = read(&root.join(&path))?;
         templates::problems(&catalog, id, dir, &text, &mut found);
         problems.extend(found.into_vec());
+        let mut e2e_found = Problems::new(&template_e2e_file(id));
+        match crate::render::template::e2e(root, id, dir) {
+            Ok(run) if run.smoke.is_empty() => {
+                e2e_found.push(FieldPath::root(), TemplateProblem::WithoutSmoke);
+            }
+            Ok(_) => {}
+            Err(message) => e2e_found.push(FieldPath::root(), StrictProblem::Decode { message }),
+        }
+        problems.extend(e2e_found.into_vec());
         let raw = files.get(&path).unwrap_or(&null);
         let template_dir = Path::new("templates").join(id);
         problems.extend(policy::template_problems(
@@ -93,6 +101,10 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
 
 fn template_file(id: &str) -> PathBuf {
     Path::new("templates").join(id).join("template.yaml")
+}
+
+fn template_e2e_file(id: &str) -> PathBuf {
+    Path::new("templates").join(id).join("e2e.yaml")
 }
 
 fn component_file(id: &str) -> PathBuf {
@@ -323,39 +335,7 @@ pub(crate) fn is_id(id: &str) -> bool {
     })
 }
 
-/// A document of `networkPolicies`: a `List` stands for its items, as `kubeobj.Decode` reads it.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Document {
-    List { items: Vec<Object> },
-    One(Object),
-}
-
-impl Document {
-    fn objects(self) -> Vec<Object> {
-        match self {
-            Self::List { items } => items,
-            Self::One(object) => vec![object],
-        }
-    }
-}
-
-/// An object of `networkPolicies`, as far as the check reads it.
-#[derive(Deserialize)]
-struct Object {
-    kind: String,
-    metadata: ObjectMeta,
-}
-
-#[derive(Deserialize)]
-struct ObjectMeta {
-    name: String,
-    #[serde(default)]
-    namespace: Option<String>,
-}
-
-/// What `provides`, `internalCRDs` and `networkPolicies` name, against the component's own CRDs
-/// and namespaces.
+/// What `provides` and `internalCRDs` name, against the component's own CRDs and namespaces.
 fn provision_problems(component: &Component, found: &mut Problems) {
     let root = FieldPath::root();
     let owns = |namespace: &str| {
@@ -389,29 +369,6 @@ fn provision_problems(component: &Component, found: &mut Problems) {
                 root.clone().key("internalCRDs").index(i),
                 ComponentProblem::InternalCrd { crd },
             );
-        }
-    }
-    let at = root.key("networkPolicies");
-    let policies = component.network_policies.as_deref().unwrap_or_default();
-    match serde_saphyr::from_multiple::<Option<Document>>(policies) {
-        Err(e) => {
-            let message = e.to_string();
-            found.push(at, ComponentProblem::NetworkPolicies { message });
-        }
-        Ok(objects) => {
-            for object in objects.into_iter().flatten().flat_map(Document::objects) {
-                if object.kind != "NetworkPolicy"
-                    || !object.metadata.namespace.as_deref().is_some_and(owns)
-                {
-                    found.push(
-                        at.clone(),
-                        ComponentProblem::NetworkPolicy {
-                            kind: object.kind,
-                            name: object.metadata.name,
-                        },
-                    );
-                }
-            }
         }
     }
 }
@@ -1042,46 +999,7 @@ mod tests {
     }
 
     #[test]
-    fn provisions_only_its_own_crds_inputs_and_namespaces() {
-        let ok = "kind: NetworkPolicy\nmetadata: {name: a, namespace: zot}\n";
-        let cases: &[(&str, Option<&str>, bool)] = &[
-            ("its own namespace", Some(ok), false),
-            (
-                "a List of policies in its own namespace",
-                Some(
-                    "kind: List\nitems:\n  - kind: NetworkPolicy\n    metadata: {name: a, namespace: zot}\n",
-                ),
-                false,
-            ),
-            (
-                "a List with a policy in another namespace",
-                Some(
-                    "kind: List\nitems:\n  - kind: NetworkPolicy\n    metadata: {name: a, namespace: default}\n",
-                ),
-                true,
-            ),
-            (
-                "a policy in another namespace",
-                Some("kind: NetworkPolicy\nmetadata: {name: a, namespace: default}\n"),
-                true,
-            ),
-            (
-                "another kind",
-                Some("kind: ConfigMap\nmetadata: {name: a, namespace: zot}\n"),
-                true,
-            ),
-            (
-                "no namespace",
-                Some("kind: NetworkPolicy\nmetadata: {name: a}\n"),
-                true,
-            ),
-        ];
-        for (name, policies, bad) in cases {
-            let got = problems("zeabur-builder", |c| {
-                c.network_policies = policies.map(str::to_owned);
-            });
-            assert_eq!(!got.is_empty(), *bad, "{name}: {got:?}");
-        }
+    fn provisions_only_its_own_crds_and_namespaces() {
         let got = problems("zeabur-builder", |c| {
             c.provides
                 .as_mut()
@@ -1294,53 +1212,31 @@ mod tests {
     }
 
     #[test]
-    fn a_smoke_wait_needs_a_condition_except_for_workloads() {
-        let cases = [
-            (
-                "object with a condition",
-                true,
-                json!({"resource": "certificate/smoke", "namespace": "x", "condition": "condition=Ready"}),
-            ),
-            (
-                "object without a condition",
-                false,
-                json!({"resource": "certificate/smoke", "namespace": "x"}),
-            ),
-            (
-                "workload without a condition",
-                true,
-                json!({"resource": "deployment/web", "namespace": "x"}),
-            ),
-            (
-                "workload with a condition",
-                false,
-                json!({"resource": "deployment/web", "namespace": "x", "condition": "condition=Available"}),
-            ),
-            (
-                "workload with a jsonpath",
-                true,
-                json!({"resource": "deployment/web", "namespace": "x", "condition": "jsonpath={.metadata.generation}=2"}),
-            ),
-            (
-                "kind alone without selector",
-                false,
-                json!({"resource": "pod", "condition": "condition=Ready"}),
-            ),
-            (
-                "kind alone with selector",
-                true,
-                json!({"resource": "pod", "selector": {"a": "b"}, "condition": "condition=Ready"}),
-            ),
-            (
-                "object with all",
-                false,
-                json!({"resource": "pod/x", "all": true, "condition": "condition=Ready"}),
-            ),
-        ];
-        for (name, ok, wait) in cases {
-            let smoke = json!([{"name": "x", "wait": [wait]}]);
-            assert_eq!(accepts("cert-manager", "smoke", smoke), ok, "{name}");
-        }
+    fn test_data_holds_smoke_checks_of_known_fields() {
+        let read = |text: &str| serde_saphyr::from_str::<ComponentE2e>(text).map(|e| e.smoke.len());
+        let smoke = "smoke:\n  - name: x\n    wait: [{resource: deployment/web, namespace: x}]\n";
+        assert_eq!(read(smoke).ok(), Some(1));
+        assert!(read(&smoke.replace("namespace:", "namepsace:")).is_err());
+    }
+
+    #[test]
+    fn a_template_has_a_smoke_check() {
+        let dir = std::env::temp_dir().join(format!("template-smoke-{}", std::process::id()));
+        let app = dir.join("templates/app");
+        fs::create_dir_all(&app).unwrap();
+        let template = catalog().templates.into_values().next().unwrap();
+        let smoke = |text: &str| {
+            fs::write(app.join("e2e.yaml"), text).unwrap();
+            crate::render::template::e2e(&dir, "app", &template).map(|run| run.smoke.len())
+        };
+        let one = "smoke:\n  - {name: ready, resource: deployment/app, timeout: 60s}\n";
+        let none = smoke("s3: false\n");
+        let found = smoke(one);
+        let unknown = smoke(&one.replace("timeout", "timout"));
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(none, Ok(0));
+        assert_eq!(found, Ok(1));
+        assert!(unknown.is_err());
     }
 
     #[test]

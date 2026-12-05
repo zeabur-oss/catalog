@@ -42,9 +42,6 @@ pub struct Template {
     pub inputs: Vec<Input>,
     /// What it exposes and how its risks are mitigated.
     pub security: Security,
-    /// e2e checks after install, in the template's namespace.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub smoke: Vec<Smoke>,
 }
 
 impl Template {
@@ -271,72 +268,4 @@ pub struct RiskLocale {
     /// How it is mitigated.
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub mitigation: String,
-}
-
-/// An e2e check after install.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(feature = "schema", schemars(rename = "TemplateSmoke"))]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("if" = {"properties": {"resource": {"pattern": crate::schema::pattern::ROLLOUT}}}, "then" = {"not": {"required": ["condition"]}}, "else" = {"required": ["condition"]})))]
-pub struct Smoke {
-    /// Its name.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub name: String,
-    /// The object to wait for, as `kind/name`.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::TEMPLATE_RESOURCE)))]
-    pub resource: String,
-    /// What it reaches, as a `kubectl wait --for` value.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::CONDITION)))]
-    pub condition: Option<String>,
-    /// How long to wait.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::TIMEOUT)))]
-    pub timeout: String,
-    /// A GET through a port-forward to a Service.
-    #[serde(default)]
-    pub http: Option<HttpCheck>,
-    /// One read-only `SELECT` on a `CloudNativePG` primary.
-    #[serde(default)]
-    pub sql: Option<SqlCheck>,
-}
-
-/// A GET through a port-forward to a Service.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct HttpCheck {
-    /// The Service.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::SERVICE_REF)))]
-    pub service: String,
-    /// Its port.
-    #[cfg_attr(feature = "schema", schemars(range(min = 1)))]
-    pub port: u16,
-    /// The path, from `/`.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::PATH)))]
-    pub path: String,
-    /// The status it answers with.
-    #[cfg_attr(feature = "schema", schemars(range(min = 100, max = 599)))]
-    pub status: u16,
-    /// Text the body contains.
-    #[serde(default)]
-    pub contains: Option<String>,
-}
-
-/// One read-only `SELECT` on a `CloudNativePG` primary.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct SqlCheck {
-    /// The `CloudNativePG` cluster.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::SERVICE)))]
-    pub cluster: String,
-    /// The database.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::DATABASE)))]
-    pub database: String,
-    /// The query.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::SELECT)))]
-    pub query: String,
-    /// What it prints.
-    pub expect: String,
 }

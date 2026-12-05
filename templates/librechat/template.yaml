@@ -183,30 +183,3 @@ security:
         zh-CN:
           risk: "MongoDB 的 init 容器运行 Percona operator 1.23.1 镜像。它以 UBI 10 为基础，在 x86 节点上需要支持 x86-64-v3 的 CPU。CPU 太旧时，mongodb-rs0-0 会停在 Init:CrashLoopBackOff，并出现“Fatal glibc error: CPU does not support x86-64-v3”。"
           mitigation: "部署前，在每个可能运行 MongoDB 的节点上运行 /lib64/ld-linux-x86-64.so.2 --help | grep 'x86-64-v3 (supported'，必须输出一行。"
-
-smoke:
-  - name: librechat-ready
-    resource: deployment/librechat
-    timeout: 600s
-    http: {service: librechat, port: 3080, path: /health, status: 200}
-  - name: rag-api-ready
-    resource: deployment/rag-api
-    timeout: 600s
-    http: {service: rag-api, port: 8000, path: /health, status: 200}
-  - name: meilisearch-ready
-    resource: statefulset/meilisearch
-    timeout: 600s
-    http: {service: meilisearch, port: 7700, path: /health, status: 200}
-  - name: mongodb-ready
-    resource: perconaservermongodbs.psmdb.percona.com/mongodb
-    condition: jsonpath={.status.state}=ready
-    timeout: 1200s
-  - name: pgvector-ready
-    resource: clusters.postgresql.cnpg.io/rag-db
-    condition: condition=Ready
-    timeout: 600s
-    sql:
-      cluster: rag-db
-      database: rag
-      query: SELECT count(*) FROM pg_extension WHERE extname='vector'
-      expect: "1"

@@ -1,0 +1,18 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: postgresql-ready
+    resource: clusters.postgresql.cnpg.io/metabase-db
+    condition: condition=Ready
+    timeout: 900s
+  - name: metabase-ready
+    resource: deployment/metabase
+    timeout: 900s
+    http: {service: metabase, port: 3000, path: /api/health, status: 200, contains: '"ok"'}
+  - name: administrator-created
+    resource: deployment/metabase
+    timeout: 300s
+    http: {service: metabase, port: 3000, path: /api/session/properties, status: 200, contains: '"has-user-setup":true'}
+  - name: authentication-required
+    resource: deployment/metabase
+    timeout: 120s
+    http: {service: metabase, port: 3000, path: /api/user/current, status: 401}

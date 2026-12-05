@@ -16,6 +16,23 @@ provides: {capability: metrics}
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 releases:
+  # kube-apiserver calls metrics-server from the node's address, so with kube-system
+  # closed to other namespaces a replica on another node gets no requests (#200).
+  - name: network-policies
+    type: inline
+    namespace: kube-system
+    manifests: |
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: metrics-server-apiserver
+        namespace: kube-system
+      spec:
+        podSelector:
+          matchLabels: {app.kubernetes.io/name: metrics-server}
+        policyTypes: [Ingress]
+        ingress:
+          - ports: [{protocol: TCP, port: 10250}]
   - name: metrics-server
     type: helm
     namespace: kube-system
@@ -35,21 +52,6 @@ releases:
         # Idles near 25Mi; the chart's 200Mi request is sized for 100+ nodes.
         requests: {cpu: 20m, memory: 32Mi}
         limits: {memory: 128Mi}
-
-# kube-apiserver calls metrics-server from the node's address, so with kube-system
-# closed to other namespaces a replica on another node gets no requests (#200).
-networkPolicies: |
-  apiVersion: networking.k8s.io/v1
-  kind: NetworkPolicy
-  metadata:
-    name: metrics-server-apiserver
-    namespace: kube-system
-  spec:
-    podSelector:
-      matchLabels: {app.kubernetes.io/name: metrics-server}
-    policyTypes: [Ingress]
-    ingress:
-      - ports: [{protocol: TCP, port: 10250}]
 
 detection:
   apiServices: [v1beta1.metrics.k8s.io]

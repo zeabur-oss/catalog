@@ -1,0 +1,10 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: vaultwarden-ready
+    resource: statefulset/vaultwarden
+    timeout: 600s
+    http: {service: vaultwarden, port: 8080, path: /api/config, status: 200, contains: Vaultwarden}
+  - name: authentication-required
+    resource: statefulset/vaultwarden
+    timeout: 120s
+    http: {service: vaultwarden, port: 8080, path: /api/accounts/profile, status: 401}

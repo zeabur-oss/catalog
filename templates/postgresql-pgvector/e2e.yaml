@@ -1,0 +1,11 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: cluster-ready
+    resource: clusters.postgresql.cnpg.io/postgresql
+    condition: condition=Ready
+    timeout: 600s
+    sql:
+      cluster: postgresql
+      database: zeabur
+      query: SELECT '[1,2,3]'::vector <-> '[1,2,4]'::vector
+      expect: "1"

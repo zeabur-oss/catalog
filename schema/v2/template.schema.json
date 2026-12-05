@@ -92,48 +92,6 @@
         }
       ]
     },
-    "HttpCheck": {
-      "additionalProperties": false,
-      "description": "A GET through a port-forward to a Service.",
-      "properties": {
-        "contains": {
-          "default": null,
-          "description": "Text the body contains.",
-          "type": "string"
-        },
-        "path": {
-          "description": "The path, from `/`.",
-          "pattern": "^/",
-          "type": "string"
-        },
-        "port": {
-          "description": "Its port.",
-          "format": "uint16",
-          "maximum": 65535,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "service": {
-          "description": "The Service.",
-          "pattern": "^[a-z0-9][a-z0-9-]*$",
-          "type": "string"
-        },
-        "status": {
-          "description": "The status it answers with.",
-          "format": "uint16",
-          "maximum": 599,
-          "minimum": 100,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "service",
-        "port",
-        "path",
-        "status"
-      ],
-      "type": "object"
-    },
     "InputLocale": {
       "additionalProperties": false,
       "description": "An input's label and description in one language.",
@@ -373,38 +331,6 @@
       "required": [
         "requests",
         "limits"
-      ],
-      "type": "object"
-    },
-    "SqlCheck": {
-      "additionalProperties": false,
-      "description": "One read-only `SELECT` on a `CloudNativePG` primary.",
-      "properties": {
-        "cluster": {
-          "description": "The `CloudNativePG` cluster.",
-          "pattern": "^[a-z][a-z0-9-]*$",
-          "type": "string"
-        },
-        "database": {
-          "description": "The database.",
-          "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
-          "type": "string"
-        },
-        "expect": {
-          "description": "What it prints.",
-          "type": "string"
-        },
-        "query": {
-          "description": "The query.",
-          "pattern": "^[Ss][Ee][Ll][Ee][Cc][Tt] ",
-          "type": "string"
-        }
-      },
-      "required": [
-        "cluster",
-        "database",
-        "query",
-        "expect"
       ],
       "type": "object"
     },
@@ -660,68 +586,6 @@
       ],
       "type": "object"
     },
-    "TemplateSmoke": {
-      "additionalProperties": false,
-      "description": "An e2e check after install.",
-      "else": {
-        "required": [
-          "condition"
-        ]
-      },
-      "if": {
-        "properties": {
-          "resource": {
-            "pattern": "^([Dd]aemon[Ss]et|[Dd]eployment|[Ss]tateful[Ss]et)(/|$)"
-          }
-        }
-      },
-      "properties": {
-        "condition": {
-          "default": null,
-          "description": "What it reaches, as a `kubectl wait --for` value.",
-          "pattern": "^(condition=[A-Za-z][A-Za-z0-9]*(=(True|False|Unknown))?|jsonpath=.+)$",
-          "type": "string"
-        },
-        "http": {
-          "$ref": "#/$defs/HttpCheck",
-          "default": null,
-          "description": "A GET through a port-forward to a Service."
-        },
-        "name": {
-          "description": "Its name.",
-          "minLength": 1,
-          "type": "string"
-        },
-        "resource": {
-          "description": "The object to wait for, as `kind/name`.",
-          "pattern": "^[a-zA-Z0-9.-]+/[a-z0-9][a-z0-9.-]*$",
-          "type": "string"
-        },
-        "sql": {
-          "$ref": "#/$defs/SqlCheck",
-          "default": null,
-          "description": "One read-only `SELECT` on a `CloudNativePG` primary."
-        },
-        "timeout": {
-          "description": "How long to wait.",
-          "pattern": "^[1-9][0-9]*(s|m)$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "name",
-        "resource",
-        "timeout"
-      ],
-      "then": {
-        "not": {
-          "required": [
-            "condition"
-          ]
-        }
-      },
-      "type": "object"
-    },
     "Validation": {
       "additionalProperties": false,
       "description": "What an input's value must match.",
@@ -783,14 +647,6 @@
       },
       "minItems": 1,
       "type": "array"
-    },
-    "smoke": {
-      "description": "e2e checks after install, in the template's namespace.",
-      "items": {
-        "$ref": "#/$defs/TemplateSmoke"
-      },
-      "minItems": 1,
-      "type": "array"
     }
   },
   "required": [
@@ -798,8 +654,7 @@
     "kind",
     "metadata",
     "services",
-    "security",
-    "smoke"
+    "security"
   ],
   "title": "Template",
   "type": "object"

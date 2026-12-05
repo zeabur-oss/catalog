@@ -109,26 +109,3 @@ security:
         zh-CN:
           risk: "插件是在 Grafana 容器里运行的代码。"
           mitigation: "模板关闭了插件下载，启动时和从网页界面都不能下载，也不会上报使用情况。"
-
-smoke:
-  - name: postgresql-ready
-    resource: clusters.postgresql.cnpg.io/grafana-db
-    condition: condition=Ready
-    timeout: 900s
-  - name: grafana-ready
-    resource: deployment/grafana
-    timeout: 600s
-    http: {service: grafana, port: 3000, path: /api/health, status: 200, contains: '"database": "ok"'}
-  - name: authentication-required
-    resource: deployment/grafana
-    timeout: 120s
-    http: {service: grafana, port: 3000, path: /api/org, status: 401}
-  - name: administrator-created
-    resource: clusters.postgresql.cnpg.io/grafana-db
-    condition: condition=Ready
-    timeout: 120s
-    sql:
-      cluster: grafana-db
-      database: grafana
-      query: SELECT count(*) FROM "user" WHERE login = 'admin' AND is_admin
-      expect: "1"

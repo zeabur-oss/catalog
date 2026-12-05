@@ -164,7 +164,7 @@ pub(crate) fn stream<'a>(docs: impl IntoIterator<Item = &'a str>) -> String {
     })
 }
 
-/// Adds every release rendered under `dir`, and each component's network policies.
+/// Adds every release rendered under `dir`.
 fn components(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), String> {
     for (id, component) in &catalog.components {
         let file = Path::new("components").join(id).join("component.yaml");
@@ -198,22 +198,6 @@ fn components(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), Stri
                     strict: false,
                 });
             }
-        }
-    }
-    for (id, component) in &catalog.components {
-        let Some(policies) = &component.network_policies else {
-            continue;
-        };
-        let docs =
-            docs(policies.as_bytes(), "").map_err(|e| format!("{id} networkPolicies: {e}"))?;
-        for (namespace, text) in by_namespace(&docs) {
-            plan.sends.push(Send {
-                file: Path::new("components").join(id).join("component.yaml"),
-                subject: format!("{id} networkPolicies"),
-                namespace,
-                text,
-                strict: false,
-            });
         }
     }
     Ok(())

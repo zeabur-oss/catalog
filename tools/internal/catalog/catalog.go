@@ -34,8 +34,6 @@ type Component struct {
 	// the strictest kubeVersion of its charts, else the oldest version that config/kubernetes.yaml
 	// renders. Every version that config/kubernetes.yaml renders or tests on must be in it.
 	KubeVersion string `yaml:"kubeVersion"`
-	// Keeps state in volumes; uninstalling loses data.
-	PersistsData bool `yaml:"persistsData"`
 	// Components installed first.
 	Requires []Ref `yaml:"requires"`
 	// Secret keys that a person gives or the installer generates, created before install.
@@ -50,10 +48,6 @@ type Component struct {
 	// uses it.
 	InternalCRDs []string   `yaml:"internalCRDs"`
 	Resources    *Resources `yaml:"resources"`
-	// Standard NetworkPolicy objects in its namespaces, for installers that block incoming traffic
-	// to each namespace by default: applied before the releases, they admit the traffic the
-	// component needs from elsewhere.
-	NetworkPolicies string `yaml:"networkPolicies"`
 	// Values this component adds to another component's release.
 	Contributes []Contribution `yaml:"contributes"`
 	Detection   Detection      `yaml:"detection"`
@@ -61,9 +55,6 @@ type Component struct {
 	// Read-only checks that an installer runs on an installed cluster.
 	// Each is one `kubectl wait` and applies nothing. e2e runs them after install, before smoke.
 	Health []Health `yaml:"health"`
-	// Extra e2e checks after install. They may apply objects in catalog-smoke, so only e2e runs
-	// them. Read-only checks go in health.
-	Smoke []Smoke `yaml:"smoke"`
 	// What the upstream keeps on uninstall: a kind (customresourcedefinitions) or
 	// <resource>/<name>.
 	Leftovers []string `yaml:"leftovers"`
@@ -198,13 +189,16 @@ type Secret struct {
 	Generate    *Generate `yaml:"generate"`
 }
 
-// ComponentE2E is the test data of a component, from components/<id>/e2e.yaml. Each text in it
-// is a text/template with .S3.
+// ComponentE2E is the test data of a component, from components/<id>/e2e.yaml. Each text in its
+// values and secrets is a text/template with .S3.
 type ComponentE2E struct {
 	// Values merged over each chart release's values, by release name, as a person's layer is.
 	Values map[string]map[string]any `yaml:"values"`
 	// The value of each Secret key, by Secret name, then key.
 	Secrets map[string]map[string]string `yaml:"secrets"`
+	// Extra e2e checks after install. They may apply objects in catalog-smoke, so only e2e runs
+	// them. Read-only checks go in the component's health.
+	Smoke []Smoke `yaml:"smoke"`
 }
 
 // SecretRef is a key of a Secret.

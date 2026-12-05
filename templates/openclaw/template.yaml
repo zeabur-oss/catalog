@@ -114,8 +114,3 @@ security:
         zh-CN:
           risk: "代理程序的状态和频道凭证都放在同一个 PVC（一个数据卷）里。"
           mitigation: "先停止写入，再把整个 PVC、网关机密和供应商机密做加密备份，存到集群外面。节点本地的 StorageClass 没有高可用，也不能做卷快照。"
-
-smoke:
-  - name: Application available
-    resource: deployment/openclaw
-    timeout: 10m

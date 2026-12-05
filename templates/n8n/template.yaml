@@ -153,15 +153,3 @@ security:
         zh-CN:
           risk: "没有设置 SMTP 服务器。"
           mitigation: "你在 n8n 里设置好 SMTP 之前，邀请邮件和重置密码邮件都发不出去。"
-
-smoke:
-  - name: workload-ready
-    resource: deployment/n8n
-    timeout: 900s
-  - name: runner-ready
-    resource: deployment/task-runner
-    timeout: 900s
-  - name: postgresql-ready
-    resource: clusters.postgresql.cnpg.io/n8n-db
-    condition: condition=Ready
-    timeout: 900s

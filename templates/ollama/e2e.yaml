@@ -1,0 +1,6 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: ollama-ready
+    resource: deployment/ollama
+    timeout: 600s
+    http: {service: ollama, port: 11434, path: /api/tags, status: 200}
