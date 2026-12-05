@@ -25,6 +25,8 @@ type Template struct {
 	// Components the cluster must have.
 	Requires []catalog.Ref `yaml:"requires" json:"requires,omitempty"`
 	// The workloads in manifests.yaml, for people and for the Pod Security profile of each.
+	// The published template has them. template.yaml does not: `zeabur-catalog services` reads
+	// them from the manifests.
 	Services []Service `yaml:"services" json:"services"`
 	Inputs   []Input   `yaml:"inputs" json:"inputs,omitempty"`
 	Security Security  `yaml:"security" json:"security"`
@@ -52,6 +54,8 @@ type Security struct {
 	// Services with no sign-in or key of their own. Each needs an ingress NetworkPolicy; the risks
 	// say why.
 	Unauthenticated []string `yaml:"unauthenticated" json:"unauthenticated,omitempty"`
+	// Services whose pods run at the baseline Pod Security level. A risk says why.
+	Baseline []string `yaml:"baseline" json:"baseline,omitempty"`
 }
 
 // Risk is a risk of a template and its mitigation.

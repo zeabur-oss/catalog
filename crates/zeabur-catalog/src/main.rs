@@ -71,6 +71,9 @@ enum Command {
     },
     /// Writes `schema/v2/` from the types of `zeabur-catalog-format`.
     Schema,
+    /// Prints, as one JSON object by template ID, the services that the manifests of each
+    /// template give, as `templates/<id>.json` publishes them.
+    Services,
 }
 
 fn main() -> ExitCode {
@@ -86,6 +89,7 @@ fn main() -> ExitCode {
         Command::Crosscheck { out } => crosscheck::crosscheck(root, &out),
         Command::Digest { dirs } => digest(&dirs),
         Command::Schema => schema(),
+        Command::Services => services(root),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -123,6 +127,21 @@ fn digest(dirs: &[PathBuf]) -> Result<(), String> {
             .map_err(|e| format!("{}: {e}", dir.display()))?;
         output::print(&digest);
     }
+    Ok(())
+}
+
+fn services(root: &Path) -> Result<(), String> {
+    let catalog = zeabur_catalog_format::Catalog::read(root).map_err(|e| e.to_string())?;
+    let mut all = std::collections::BTreeMap::new();
+    for (id, dir) in &catalog.templates {
+        let derived =
+            zeabur_catalog_engine::template::services(id, dir).map_err(|e| e.to_string())?;
+        if let Some(problem) = derived.problems.first() {
+            return Err(format!("templates/{id}: {problem}"));
+        }
+        all.insert(id.as_str(), derived.services);
+    }
+    output::print(&serde_json::to_string(&all).map_err(|e| e.to_string())?);
     Ok(())
 }
 

@@ -84,7 +84,7 @@ A render case has `manifests`:
 ```yaml
 description: Each field takes its value, and every object gets the labels of the template.
 id: app
-template:            # template.yaml, with only the fields rendering reads
+template:            # the template of templates/<id>.json, with only the fields rendering reads
   metadata: {version: "1.2.0"}
   services: [{name: app, domains: ["{{ .Domain }}"]}]
   inputs:

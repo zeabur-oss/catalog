@@ -19,13 +19,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: vaultwarden
-    podSecurity: restricted
-    ports: [{name: http, port: 8080}]
-    resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: "1", memory: 512Mi}}
-    domains: ['{{ .Domain }}']
-
 inputs:
   - name: adminToken
     description: >-

@@ -9,4 +9,5 @@ pub mod pod_security;
 pub mod progress;
 pub mod quantity;
 pub mod readiness;
+pub mod services;
 pub mod template;

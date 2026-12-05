@@ -1,287 +1,181 @@
-//! The services of `template.yaml` match the rendered objects of the same name: a service's CPU
-//! and memory are the sum of the object's containers, and its ports are their named ports. An
-//! operator's custom resource gives its resources; the operator creates its ports.
+//! The rendered objects read as the services that `templates/<id>.json` publishes: each
+//! Deployment, StatefulSet and database is a service, each Service selects one of them and reaches
+//! a container port by a named port, and each route host reaches a Service.
 
-use std::collections::BTreeMap;
-
-use k8s_openapi::api::core::v1::{PodTemplateSpec, ResourceRequirements};
-use serde::Deserialize;
-#[expect(
-    clippy::disallowed_types,
-    reason = "a template renders objects of any kind, custom resources included"
-)]
-use serde_json::Value;
-use zeabur_catalog_engine::pod_security;
-use zeabur_catalog_engine::quantity::Quantity;
-use zeabur_catalog_format::problem::LintRule;
-use zeabur_catalog_format::template::{CpuMemory, Port, Template};
+use zeabur_catalog_engine::services::Derived;
 
 use super::Found;
-use super::view::{Head, Loose, Obj, Spec, view};
 
-/// The kinds that roll out their pods, whose pod template gives a service's containers.
-const WORKLOADS: [&str; 3] = ["DaemonSet", "Deployment", "StatefulSet"];
-
-/// The spec of a database object that gives the resources of its server.
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Database {
-    /// CloudNativePG Cluster, Dragonfly, MariaDB.
-    #[serde(default)]
-    resources: Obj<ResourceRequirements>,
-    /// Percona MongoDB: the first replica set.
-    #[serde(default)]
-    replsets: Loose<Vec<Loose<Resourced>>>,
-    /// MOCO: the mysqld container.
-    #[serde(default)]
-    pod_template: Loose<MocoTemplate>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-struct Resourced {
-    #[serde(default)]
-    resources: Obj<ResourceRequirements>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-struct MocoTemplate {
-    #[serde(default)]
-    spec: Loose<MocoPod>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-struct MocoPod {
-    #[serde(default)]
-    containers: Loose<Vec<Loose<MocoContainer>>>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-struct MocoContainer {
-    #[serde(default)]
-    name: Loose<String>,
-    #[serde(default)]
-    resources: Obj<ResourceRequirements>,
-}
-
-/// Adds what the rendered objects `docs` give that the services of `template` do not say.
-#[expect(
-    clippy::disallowed_types,
-    reason = "a template renders objects of any kind, custom resources included"
-)]
-pub(super) fn check(template: &Template, docs: &[Value], found: &mut Found) {
-    for service in &template.services {
-        let at = format!("service {}", service.name);
-        let mut pod: Option<PodTemplateSpec> = None;
-        let mut operand: Option<Obj<ResourceRequirements>> = None;
-        let mut matched = false;
-        for doc in docs {
-            let head: Head = view(doc);
-            if head.name() != service.name {
-                continue;
-            }
-            let kind = head.kind.0.as_str();
-            if WORKLOADS.contains(&kind) {
-                match pod_security::pod_template(doc) {
-                    Ok(template) => pod = template,
-                    Err(e) => {
-                        let (kind, message) = ("pod".to_owned(), e.to_string());
-                        found.push(&at, LintRule::Invalid { kind, message });
-                        continue;
-                    }
-                }
-            } else {
-                let spec = || view::<Spec<Loose<Database>>>(doc).spec.0;
-                operand = match kind {
-                    "Cluster" | "Dragonfly" | "MariaDB" => Some(spec().resources),
-                    "PerconaServerMongoDB" => {
-                        spec().replsets.0.into_iter().next().map(|r| r.0.resources)
-                    }
-                    "MySQLCluster" => spec()
-                        .pod_template
-                        .0
-                        .spec
-                        .0
-                        .containers
-                        .0
-                        .into_iter()
-                        .rfind(|c| c.0.name.0 == "mysqld")
-                        .map(|c| c.0.resources)
-                        .or(operand),
-                    _ => continue,
-                }
-                .filter(|o| o.present);
-            }
-            matched = true;
-        }
-        if !matched {
-            found.push(&at, LintRule::ServiceWithoutObject);
-            continue;
-        }
-        let mut sums = Sums::default();
-        if let Some(operand) = &operand {
-            match &operand.typed {
-                Ok(resources) => sums.add(resources, &at, found),
-                Err(message) => {
-                    let message = message.clone();
-                    found.push(&at, LintRule::ServiceOperandResources { message });
-                }
-            }
-        }
-        let mut named = Vec::new();
-        let containers = pod.and_then(|p| p.spec).map(|s| s.containers);
-        for container in containers.iter().flatten() {
-            if let Some(resources) = &container.resources {
-                sums.add(resources, &at, found);
-            }
-            for port in container.ports.iter().flatten() {
-                if !port.name.as_deref().unwrap_or_default().is_empty() {
-                    named.push(Port {
-                        name: port.name.clone().unwrap_or_default(),
-                        port: u16::try_from(port.container_port).unwrap_or_default(),
-                    });
-                }
-            }
-        }
-        let resources = &service.resources;
-        sums.compare("requests", &resources.requests, &at, found);
-        sums.compare("limits", &resources.limits, &at, found);
-        if operand.is_none() {
-            let mut declared = service.ports.clone();
-            declared.sort_by_key(|p| p.port);
-            named.sort_by_key(|p| p.port);
-            if declared != named {
-                found.push(&at, LintRule::ServicePorts { declared, named });
-            }
-        }
-    }
-}
-
-/// The CPU and memory requests and limits of the containers, summed.
-#[derive(Debug, Default)]
-struct Sums(BTreeMap<(&'static str, &'static str), Quantity>);
-
-impl Sums {
-    fn add(&mut self, resources: &ResourceRequirements, at: &str, found: &mut Found) {
-        let levels = [
-            ("requests", resources.requests.as_ref()),
-            ("limits", resources.limits.as_ref()),
-        ];
-        for (level, list) in levels {
-            for resource in ["cpu", "memory"] {
-                let Some(text) = list.and_then(|l| l.get(resource)) else {
-                    continue;
-                };
-                let sum = Quantity::parse(&text.0).and_then(|q| {
-                    self.0
-                        .get(&(level, resource))
-                        .map_or(Some(q), |sum| sum.checked_add(q))
-                });
-                if let Some(sum) = sum {
-                    self.0.insert((level, resource), sum);
-                } else {
-                    let value = text.0.clone();
-                    let rule = LintRule::ServiceQuantity {
-                        level,
-                        resource,
-                        value,
-                    };
-                    found.push(at, rule);
-                }
-            }
-        }
-    }
-
-    /// Adds a problem for each of `declared` that is not the sum.
-    fn compare(&self, level: &'static str, declared: &CpuMemory, at: &str, found: &mut Found) {
-        for (resource, text) in [("cpu", &declared.cpu), ("memory", &declared.memory)] {
-            let Some(want) = Quantity::parse(text) else {
-                let value = text.clone();
-                found.push(
-                    at,
-                    LintRule::ServiceQuantity {
-                        level,
-                        resource,
-                        value,
-                    },
-                );
-                continue;
-            };
-            let sum = self.0.get(&(level, resource));
-            if sum != Some(&want) {
-                found.push(
-                    at,
-                    LintRule::ServiceResources {
-                        level,
-                        resource,
-                        declared: text.clone(),
-                        rendered: sum.map(Quantity::to_string),
-                    },
-                );
-            }
+/// Adds each problem of `derived` that the safety rules did not add first.
+pub(super) fn check(derived: &Derived, found: &mut Found) {
+    for problem in &derived.problems {
+        if !found.0.contains(problem) {
+            found.0.push(problem.clone());
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use zeabur_catalog_engine::services::derive;
+    use zeabur_catalog_format::common::PodSecurity;
     use zeabur_catalog_format::problem::LintRule;
-    use zeabur_catalog_format::template::Template;
+    use zeabur_catalog_format::template::{Port, Service};
 
-    use super::super::Found;
-    use super::super::tests::{SAFE, assert_breaks, docs, replace, service, template};
+    use super::super::tests::{SAFE, assert_breaks, docs, replace, template};
 
-    /// The rules the objects of `manifest` break of the service rules.
-    fn services(template: &Template, manifest: &str) -> Vec<LintRule> {
-        let mut found = Found::default();
-        super::check(template, &docs(manifest), &mut found);
-        found.0.into_iter().map(|p| p.rule).collect()
+    /// The services that the objects of `manifest` give.
+    fn services(manifest: &str) -> Vec<Service> {
+        derive(&docs(manifest)).services
     }
 
-    /// The template with the service `name`, which requests `requests` and limits `limits`, as
-    /// `(cpu, memory)`, and has `ports`.
-    fn declared(name: &str, requests: (&str, &str), limits: (&str, &str), ports: &str) -> Template {
-        let mut template = template(&[], &[]);
-        let mut service = service(name, "restricted");
-        service.resources.requests.cpu = requests.0.to_owned();
-        service.resources.requests.memory = requests.1.to_owned();
-        service.resources.limits.cpu = limits.0.to_owned();
-        service.resources.limits.memory = limits.1.to_owned();
-        service.ports = serde_saphyr::from_str(ports).unwrap();
-        template.services = vec![service];
-        template
+    /// The rules the objects of `manifest` break of all the lint rules.
+    fn rules(manifest: &str) -> Vec<LintRule> {
+        let template = template(&[], &[]);
+        let subject = super::super::tests::subject(&template);
+        super::super::lint(&subject, &docs(manifest))
+            .into_iter()
+            .map(|p| p.rule)
+            .collect()
+    }
+
+    /// A Service named `name` that selects `selector` with the ports `ports`.
+    fn service(name: &str, selector: &str, ports: &str) -> String {
+        format!(
+            "---\napiVersion: v1\nkind: Service\nmetadata: {{name: {name}}}\n\
+             spec: {{selector: {selector}, ports: {ports}}}\n"
+        )
+    }
+
+    /// [`SAFE`] with the container port `http`, 8080.
+    fn app() -> String {
+        replace(
+            SAFE,
+            "          readinessProbe",
+            "          ports: [{name: http, containerPort: 8080}]\n          readinessProbe",
+        )
     }
 
     #[test]
-    fn a_service_is_the_sum_of_its_containers() {
+    fn a_workload_is_a_service_with_the_ports_of_the_services_that_select_it() {
+        let manifest = app()
+            + &service(
+                "app",
+                "{app: app}",
+                "[{name: http, port: 80, targetPort: http}]",
+            );
+        assert_eq!(rules(&manifest), []);
+        let [app] = services(&manifest).try_into().unwrap();
+        assert_eq!(app.name, "app");
+        assert_eq!(app.pod_security, PodSecurity::Restricted);
+        assert_eq!(
+            app.ports,
+            [Port {
+                name: "http".to_owned(),
+                port: 80
+            }]
+        );
+        assert_eq!(app.resources.requests.cpu, "10m");
+        assert_eq!(app.resources.limits.memory, "32Mi");
+        assert_eq!(app.domains, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_service_that_selects_no_workload_breaks_a_rule() {
+        let manifest = app() + &service("web", "{app: web}", "[{name: http, port: 80}]");
+        assert_breaks!(rules(&manifest), LintRule::UnselectedService);
+        assert_eq!(services(&manifest)[0].ports, []);
+    }
+
+    #[test]
+    fn a_service_port_has_a_name_and_reaches_a_container_port() {
+        let unnamed = app() + &service("app", "{app: app}", "[{port: 80, targetPort: http}]");
+        assert_breaks!(rules(&unnamed), LintRule::UnnamedPort { port: 80 });
+        let unrouted = app()
+            + &service(
+                "app",
+                "{app: app}",
+                "[{name: web, port: 80, targetPort: web}]",
+            );
+        assert_breaks!(rules(&unrouted), LintRule::UnroutedPort { port } if port == "web");
+        let by_number = app() + &service("app", "{app: app}", "[{name: http, port: 8080}]");
+        assert_eq!(rules(&by_number), []);
+    }
+
+    #[test]
+    fn a_pod_with_two_containers_is_their_sum() {
         let sidecar = replace(
-            SAFE,
+            &app(),
             "      containers:\n",
             "      containers:
         - name: sidecar
-          ports: [{name: http, containerPort: 8080}]
+          image: example.test/sidecar@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
           resources:
             requests: {cpu: 5m, memory: 8Mi}
             limits: {cpu: 1, memory: 32Mi}
+          readinessProbe: {tcpSocket: {port: 9090}}
+          livenessProbe: {tcpSocket: {port: 9090}}
 ",
         );
-        let app = |cpu, ports| declared("app", ("15m", "24Mi"), (cpu, "64Mi"), ports);
-        let http = "[{name: http, port: 8080}]";
-        assert_eq!(services(&app("1100m", http), &sidecar), []);
-        let rules = services(&app("1", http), &sidecar);
+        let [app] = services(&sidecar).try_into().unwrap();
+        assert_eq!(app.resources.requests.cpu, "15m");
+        assert_eq!(app.resources.requests.memory, "24Mi");
+        assert_eq!(app.resources.limits.cpu, "1100m");
+        assert_eq!(app.resources.limits.memory, "64Mi");
+        let unbounded = replace(&sidecar, "            limits: {cpu: 1, memory: 32Mi}\n", "");
         assert_breaks!(
-            rules,
-            LintRule::ServiceResources {
-                level: "limits",
-                resource: "cpu",
-                ..
-            }
+            rules(&unbounded),
+            LintRule::PositiveResource { resource } if resource == "limits.cpu"
         );
+        assert_eq!(services(&unbounded), []);
+    }
+
+    #[test]
+    fn a_route_host_is_a_domain_of_the_workload_behind_its_service() {
+        let ingress = |backend: &str| {
+            format!(
+                "---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata: {{name: app}}\n\
+                 spec:\n  rules:\n    - host: app.example.test\n      http:\n        paths:\n          \
+                 - {{path: /, pathType: Prefix, backend: {{service: {{name: {backend}, port: {{name: http}}}}}}}}\n"
+            )
+        };
+        let base = app()
+            + &service(
+                "app",
+                "{app: app}",
+                "[{name: http, port: 80, targetPort: http}]",
+            );
+        let routed = base.clone() + &ingress("app");
+        assert_eq!(services(&routed)[0].domains, ["app.example.test"]);
+        let unrouted = base + &ingress("web");
         assert_breaks!(
-            services(&app("1100m", "[]"), &sidecar),
-            LintRule::ServicePorts { .. }
+            derive(&docs(&unrouted)).problems.into_iter().map(|p| p.rule).collect::<Vec<_>>(),
+            LintRule::UnroutedHost { host } if host == "app.example.test"
         );
-        let web = declared("web", ("15m", "24Mi"), ("1100m", "64Mi"), "[]");
-        assert_breaks!(services(&web, &sidecar), LintRule::ServiceWithoutObject);
+    }
+
+    #[test]
+    fn two_workloads_of_one_name_break_a_rule() {
+        let twice = format!(
+            "{SAFE}---\n{}",
+            replace(SAFE, "kind: Deployment", "kind: StatefulSet")
+        );
+        assert_breaks!(rules(&twice), LintRule::DuplicateService { name } if name == "app");
+    }
+
+    #[test]
+    fn a_pod_that_needs_baseline_is_a_baseline_service() {
+        let root = replace(SAFE, "runAsNonRoot: true", "runAsNonRoot: false");
+        assert_eq!(services(&root)[0].pod_security, PodSecurity::Baseline);
+        let host = replace(
+            SAFE,
+            "automountServiceAccountToken: false",
+            "automountServiceAccountToken: false\n      hostNetwork: true",
+        );
+        assert_eq!(services(&host)[0].pod_security, PodSecurity::Privileged);
     }
 
     #[test]
@@ -298,16 +192,16 @@ spec:
             requests: {cpu: 100m, memory: 256Mi}
             limits: {cpu: \"1\", memory: 1Gi}
 ";
-        let db = |memory| declared("db", ("100m", "256Mi"), ("1", memory), "[]");
-        assert_eq!(services(&db("1Gi"), manifest), []);
-        let rules = services(&db("2Gi"), manifest);
-        assert_breaks!(
-            rules,
-            LintRule::ServiceResources {
-                level: "limits",
-                resource: "memory",
-                ..
-            }
+        let [db] = services(manifest).try_into().unwrap();
+        assert_eq!(db.name, "db");
+        assert_eq!(
+            db.ports,
+            [Port {
+                name: "mysql".to_owned(),
+                port: 3306
+            }]
         );
+        assert_eq!(db.resources.limits.cpu, "1");
+        assert_eq!(db.resources.limits.memory, "1Gi");
     }
 }

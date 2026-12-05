@@ -30,43 +30,6 @@ requires:
   - {component: traefik}
   - {component: cert-manager}
 
-services:
-  - name: dify
-    podSecurity: restricted
-    ports: [{name: http, port: 8080}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "2", memory: 2Gi}}
-    domains: ['{{ .Domain }}']
-  - name: dify-api
-    podSecurity: restricted
-    ports: [{name: http, port: 5001}]
-    resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
-  - {name: dify-worker, podSecurity: restricted, resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}}
-  - {name: dify-beat, podSecurity: restricted, resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}}
-  - name: dify-web
-    podSecurity: restricted
-    ports: [{name: http, port: 3000}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "2", memory: 2Gi}}
-  - name: dify-plugin
-    podSecurity: restricted
-    ports: [{name: http, port: 5002}]
-    resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
-  - name: dify-sandbox
-    podSecurity: baseline
-    ports: [{name: http, port: 8194}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "2", memory: 2Gi}}
-  - name: dify-proxy
-    podSecurity: restricted
-    ports: [{name: http, port: 3128}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "2", memory: 2Gi}}
-  - name: dify-dragonfly
-    podSecurity: restricted
-    ports: [{name: redis, port: 6379}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "2", memory: 2Gi}}
-  - name: dify-db
-    podSecurity: restricted
-    ports: [{name: postgresql, port: 5432}]
-    resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
-
 inputs:
   - name: initPassword
     description: >-
@@ -188,6 +151,7 @@ security:
     zh-CN:
       summary: "应用、Dragonfly、网关和代理的 Pod 都是受限的。沙箱只拿到一个有理由的小例外，使用基线级别的策略。沙箱和代理没有登录机制，所以用 NetworkPolicy 限制谁能调用它们：沙箱只能访问代理和 DNS。其他对外连接没有限制。机密都是自动生成的，Ingress 使用 TLS，PostgreSQL/pgvector 和 Dragonfly 由 operator 管理。"
   unauthenticated: [dify-sandbox, dify-proxy]
+  baseline: [dify-sandbox]
   risks:
     - risk: "The Dragonfly engine uses the BUSL-1.1 license, which is source-available. Its Additional Use Grant excludes offering Dragonfly to third parties as a hosted or managed service or as an in-memory data store product."
       mitigation: "The template description names the license. Use it only within the pinned license grant, or get a separate license. The Apache-2.0 operator does not change the engine's license. The pinned engine version changes to Apache-2.0 on 2030-11-01."

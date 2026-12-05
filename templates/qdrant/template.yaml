@@ -16,13 +16,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: qdrant
-    podSecurity: restricted
-    ports: [{name: http, port: 6333}, {name: grpc, port: 6334}]
-    resources: {requests: {cpu: 200m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
-    domains: ['{{ .Domain }}']
-
 inputs:
   - name: apiKey
     description: >-

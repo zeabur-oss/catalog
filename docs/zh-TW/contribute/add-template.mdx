@@ -13,6 +13,8 @@ description: 建立符合標準的範本，完成本機檢查後提交 Pull Requ
 
 參考類似的範本，建立 `templates/<id>/template.yaml` 和 `manifests.yaml`。檔案結構請參考[範本檔案格式](../reference/template-format.mdx)。
 
+不要在 `template.yaml` 列出服務。目錄會從 `manifests.yaml` 裡的 Deployment、StatefulSet、Service、Ingress 和 HTTPRoute 讀出服務，所以每個 Service 連接埠都要有名稱。請見[服務](../reference/template-format.mdx#服務)。
+
 範本 ID 請使用小寫單字，字之間用連字號相連，最長 49 個字元。
 
 </Step>
@@ -24,7 +26,7 @@ description: 建立符合標準的範本，完成本機檢查後提交 Pull Requ
 依照[範本標準](../reference/template-standards.mdx)檢查範本：
 
 - 固定映像檔版本。
-- 符合 Restricted Pod Security。
+- 符合 Restricted Pod Security，或把服務列在 `security.baseline`，並用一項風險說明原因。
 - 為沒有登入功能的服務加入入站 NetworkPolicy。
 - 設定資源上限。
 - 為有狀態的資料提供備份。

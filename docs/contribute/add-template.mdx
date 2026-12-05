@@ -13,6 +13,8 @@ Use a similar template as a reference to create the files, add a smoke check, an
 
 Use a similar template as a reference to create `templates/<id>/template.yaml` and `manifests.yaml`. See [Template file format](../reference/template-format.mdx) for the file structure.
 
+Don't list services in `template.yaml`. The catalog reads them from the Deployments, StatefulSets, Services, Ingresses and HTTPRoutes in `manifests.yaml`, so give each Service port a name. See [Services](../reference/template-format.mdx#services).
+
 Use lowercase words separated by hyphens for the template ID, with a maximum length of 49 characters.
 
 </Step>
@@ -24,7 +26,7 @@ Use lowercase words separated by hyphens for the template ID, with a maximum len
 Check the template against the [Template standards](../reference/template-standards.mdx):
 
 - Pin image versions.
-- Meet Restricted Pod Security requirements.
+- Meet Restricted Pod Security requirements, or name the service in `security.baseline` with a risk that tells why.
 - Add an ingress NetworkPolicy for services without a login feature.
 - Set resource limits.
 - Provide backups for stateful data.

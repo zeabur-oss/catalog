@@ -25,21 +25,6 @@ requires:
   - {component: cloudnative-pg}
   - {component: dragonfly-operator}
 
-services:
-  - name: paperless-ngx
-    podSecurity: restricted
-    ports: [{name: http, port: 8000}]
-    resources: {requests: {cpu: 250m, memory: 768Mi}, limits: {cpu: "2", memory: 2Gi}}
-    domains: ['{{ .Domain }}']
-  - name: paperless-ngx-dragonfly
-    podSecurity: restricted
-    ports: [{name: redis, port: 6379}]
-    resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
-  - name: paperless-ngx-db
-    podSecurity: restricted
-    ports: [{name: postgresql, port: 5432}]
-    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
-
 inputs:
   - name: ocrLanguage
     label: OCR language

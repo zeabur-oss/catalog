@@ -16,13 +16,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: anythingllm
-    podSecurity: restricted
-    ports: [{name: http, port: 3001}]
-    resources: {requests: {cpu: 200m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
-    domains: ['{{ .Domain }}']
-
 inputs:
   - name: authToken
     description: >-

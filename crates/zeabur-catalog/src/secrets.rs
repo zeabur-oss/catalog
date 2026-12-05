@@ -31,7 +31,9 @@ pub(crate) fn inputs(
     if !is_dns_label(namespace) {
         return Err(format!("namespace {namespace:?} is not a DNS label"));
     }
-    template::check(id, dir).map_err(|e| e.to_string())?;
+    template::publish(id, dir)
+        .and_then(|published| template::check(id, &published, &dir.manifests))
+        .map_err(|e| e.to_string())?;
     let mut secrets: BTreeMap<&str, BTreeMap<&str, String>> = BTreeMap::new();
     for input in &dir.template.inputs {
         let (Some(generate), Some(secret)) = (&input.generate, &input.secret_ref) else {

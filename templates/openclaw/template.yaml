@@ -19,13 +19,6 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
-services:
-  - name: openclaw
-    podSecurity: restricted
-    ports: [{name: http, port: 18789}]
-    resources: {requests: {cpu: 500m, memory: 1Gi}, limits: {cpu: "2", memory: 4Gi}}
-    domains: ['{{ .Domain }}']
-
 inputs:
   - name: gatewayToken
     description: >-

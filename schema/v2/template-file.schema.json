@@ -1,5 +1,51 @@
 {
   "$defs": {
+    "ApiVersion": {
+      "description": "The `apiVersion` of every component and template file.",
+      "oneOf": [
+        {
+          "const": "catalog.zeabur.com/v2",
+          "description": "`catalog.zeabur.com/v2`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Architecture": {
+      "description": "A CPU architecture, as the node label `kubernetes.io/arch` names it.",
+      "oneOf": [
+        {
+          "const": "amd64",
+          "description": "`amd64`.",
+          "type": "string"
+        },
+        {
+          "const": "arm64",
+          "description": "`arm64`.",
+          "type": "string"
+        }
+      ]
+    },
+    "CpuMemory": {
+      "additionalProperties": false,
+      "description": "A CPU and a memory quantity.",
+      "properties": {
+        "cpu": {
+          "description": "CPU, such as `50m`.",
+          "pattern": "^[0-9]+(\\.[0-9]+)?m?$",
+          "type": "string"
+        },
+        "memory": {
+          "description": "Memory, such as `64Mi`.",
+          "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cpu",
+        "memory"
+      ],
+      "type": "object"
+    },
     "Distribution": {
       "description": "A host distribution of Kubernetes that a component runs on.",
       "oneOf": [
@@ -16,6 +62,21 @@
         {
           "const": "kubesolo",
           "description": "KubeSolo.",
+          "type": "string"
+        }
+      ]
+    },
+    "Encoding": {
+      "description": "How random bytes are written.",
+      "oneOf": [
+        {
+          "const": "hex",
+          "description": "Lowercase hexadecimal.",
+          "type": "string"
+        },
+        {
+          "const": "base64url",
+          "description": "base64url without padding.",
           "type": "string"
         }
       ]
@@ -97,6 +158,73 @@
       ],
       "type": "object"
     },
+    "Generate": {
+      "description": "How an installer makes a value instead of asking for it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`bytes` random bytes in `encoding`.",
+          "properties": {
+            "bytes": {
+              "description": "How many, 12 to 64.",
+              "format": "uint8",
+              "maximum": 64,
+              "minimum": 12,
+              "type": "integer"
+            },
+            "encoding": {
+              "$ref": "#/$defs/Encoding",
+              "description": "How they are written."
+            },
+            "type": {
+              "const": "random",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "bytes",
+            "encoding"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A free address in the cluster's Service CIDR, for a Service's fixed `ClusterIP`.",
+          "properties": {
+            "type": {
+              "const": "clusterIP",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InputLocale": {
+      "additionalProperties": false,
+      "description": "An input's label and description in one language.",
+      "properties": {
+        "description": {
+          "description": "What it is.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "label": {
+          "description": "A short name for the field.",
+          "maxLength": 40,
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "description"
+      ],
+      "type": "object"
+    },
     "Kind": {
       "description": "kind, Kubernetes in Docker.",
       "oneOf": [
@@ -162,6 +290,26 @@
       ],
       "type": "object"
     },
+    "PodSecurity": {
+      "description": "A Pod Security Standard level.",
+      "oneOf": [
+        {
+          "const": "restricted",
+          "description": "`restricted`.",
+          "type": "string"
+        },
+        {
+          "const": "baseline",
+          "description": "`baseline`.",
+          "type": "string"
+        },
+        {
+          "const": "privileged",
+          "description": "`privileged`.",
+          "type": "string"
+        }
+      ]
+    },
     "PodUsage": {
       "additionalProperties": false,
       "description": "The idle use of one pod of a workload.",
@@ -193,6 +341,180 @@
       ],
       "type": "object"
     },
+    "Port": {
+      "additionalProperties": false,
+      "description": "A named port of a service.",
+      "properties": {
+        "name": {
+          "description": "Its name.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "port": {
+          "description": "Its number.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "port"
+      ],
+      "type": "object"
+    },
+    "PublishedTemplate": {
+      "additionalProperties": false,
+      "description": "A template as `templates/<id>.json` publishes it: `template.yaml` with the services that\n`manifests.yaml` gives.",
+      "properties": {
+        "apiVersion": {
+          "$ref": "#/$defs/ApiVersion",
+          "description": "`catalog.zeabur.com/v2`."
+        },
+        "architectures": {
+          "description": "The CPU architectures of the nodes it runs on, as the node label `kubernetes.io/arch`\nnames them. Absent means every architecture the catalog tests.",
+          "items": {
+            "$ref": "#/$defs/Architecture"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "inputs": {
+          "default": [],
+          "description": "Values a person gives or the installer generates.",
+          "items": {
+            "$ref": "#/$defs/TemplateInput"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/TemplateKind",
+          "description": "`Template`."
+        },
+        "metadata": {
+          "$ref": "#/$defs/TemplateMetadata",
+          "description": "Its name, summary, version and docs."
+        },
+        "requires": {
+          "default": [],
+          "description": "The components the cluster must have.",
+          "items": {
+            "$ref": "#/$defs/Reference"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "security": {
+          "$ref": "#/$defs/TemplateSecurity",
+          "description": "What it exposes and how its risks are mitigated."
+        },
+        "services": {
+          "description": "The workloads of `manifests.yaml`.",
+          "items": {
+            "$ref": "#/$defs/Service"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "apiVersion",
+        "kind",
+        "metadata",
+        "security",
+        "services"
+      ],
+      "type": "object"
+    },
+    "Reference": {
+      "description": "A component by id, or a capability: one component that provides it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`{component: <id>}`.",
+          "properties": {
+            "component": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "component"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`{capability: <name>}`.",
+          "properties": {
+            "capability": {
+              "pattern": "^[a-z0-9-]+$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "capability"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Risk": {
+      "additionalProperties": false,
+      "description": "A risk of a template and its mitigation.",
+      "properties": {
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RiskLocale"
+          },
+          "description": "Both in other languages.",
+          "propertyNames": {
+            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "mitigation": {
+          "description": "How it is mitigated.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "risk": {
+          "description": "The risk.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "risk",
+        "mitigation",
+        "locales"
+      ],
+      "type": "object"
+    },
+    "RiskLocale": {
+      "additionalProperties": false,
+      "description": "A risk and its mitigation in one language.",
+      "properties": {
+        "mitigation": {
+          "description": "How it is mitigated.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "risk": {
+          "description": "The risk.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "risk",
+        "mitigation"
+      ],
+      "type": "object"
+    },
     "RunResult": {
       "description": "Whether a run passed.",
       "oneOf": [
@@ -207,12 +529,376 @@
           "type": "string"
         }
       ]
+    },
+    "SecretRef": {
+      "additionalProperties": false,
+      "description": "A key of a Secret.\n\nA component's reference names the namespace. A template's reference does not: the Secret is\nin the template's namespace. The schema of each format holds this.",
+      "properties": {
+        "key": {
+          "description": "The key.",
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "type": "string"
+        },
+        "name": {
+          "description": "The Secret's name.",
+          "pattern": "^[a-z0-9][a-z0-9.-]*$",
+          "type": "string"
+        },
+        "namespace": {
+          "description": "The Secret's namespace. A component gives it; a template leaves it out.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "key"
+      ],
+      "type": "object"
+    },
+    "Service": {
+      "additionalProperties": false,
+      "description": "A workload of `manifests.yaml`: a Deployment, a StatefulSet, or a database that an operator\nruns.",
+      "properties": {
+        "domains": {
+          "description": "The hosts of the Ingresses and `HTTPRoute` objects that route to its Services, with\ntemplate fields such as `{{ .Domain }}`; rendering then needs a domain and a\n`ClusterIssuer`.",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "Its `metadata.name`.",
+          "maxLength": 53,
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "type": "string"
+        },
+        "podSecurity": {
+          "$ref": "#/$defs/PodSecurity",
+          "description": "The most restrictive level its pods meet.",
+          "enum": [
+            "restricted",
+            "baseline"
+          ]
+        },
+        "ports": {
+          "description": "The ports of the Services that select its pods.",
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "type": "array"
+        },
+        "resources": {
+          "$ref": "#/$defs/ServiceResources",
+          "description": "The requests and limits of its containers, summed."
+        }
+      },
+      "required": [
+        "name",
+        "podSecurity",
+        "resources"
+      ],
+      "type": "object"
+    },
+    "ServiceResources": {
+      "additionalProperties": false,
+      "description": "The requests and limits of a service.",
+      "properties": {
+        "limits": {
+          "$ref": "#/$defs/CpuMemory",
+          "description": "What it may use."
+        },
+        "requests": {
+          "$ref": "#/$defs/CpuMemory",
+          "description": "What it requests."
+        }
+      },
+      "required": [
+        "requests",
+        "limits"
+      ],
+      "type": "object"
+    },
+    "Summary": {
+      "additionalProperties": false,
+      "description": "A name and a summary in English, with the summary in other languages.",
+      "properties": {
+        "summary": {
+          "description": "One line.",
+          "pattern": "^[^\\n]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary"
+      ],
+      "type": "object"
+    },
+    "TemplateInput": {
+      "additionalProperties": false,
+      "description": "A value the person installing gives, or the installer generates into a Secret.",
+      "oneOf": [
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "required"
+                ]
+              },
+              {
+                "required": [
+                  "default"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "generate",
+            "secretRef"
+          ]
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "generate"
+                ]
+              },
+              {
+                "required": [
+                  "secretRef"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "required",
+            "label",
+            "locales"
+          ]
+        }
+      ],
+      "properties": {
+        "default": {
+          "default": null,
+          "description": "The value when a deploy does not give it.",
+          "type": "string"
+        },
+        "description": {
+          "description": "What it is, in English.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "generate": {
+          "$ref": "#/$defs/Generate",
+          "default": null,
+          "description": "How the installer makes it."
+        },
+        "label": {
+          "default": null,
+          "description": "A short name for the field, in English.",
+          "maxLength": 40,
+          "type": "string"
+        },
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputLocale"
+          },
+          "default": {},
+          "description": "The label and description in other languages.",
+          "propertyNames": {
+            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "name": {
+          "description": "Its name, camelCase.",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "required": {
+          "default": false,
+          "description": "A deploy needs a value.",
+          "type": "boolean"
+        },
+        "secretRef": {
+          "$ref": "#/$defs/SecretRef",
+          "default": null,
+          "description": "The Secret key in the template's namespace that a generated value is stored in.",
+          "not": {
+            "required": [
+              "namespace"
+            ]
+          }
+        },
+        "validation": {
+          "$ref": "#/$defs/Validation",
+          "description": "What the value must match."
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "validation"
+      ],
+      "type": "object"
+    },
+    "TemplateKind": {
+      "description": "The `kind` of a template file.",
+      "oneOf": [
+        {
+          "const": "Template",
+          "description": "`Template`.",
+          "type": "string"
+        }
+      ]
+    },
+    "TemplateMetadata": {
+      "additionalProperties": false,
+      "description": "A template's name, summary, version and docs.",
+      "properties": {
+        "docs": {
+          "description": "The upstream docs on how to use the application.",
+          "format": "uri",
+          "pattern": "^https://",
+          "type": "string"
+        },
+        "homepage": {
+          "description": "The project's home page.",
+          "format": "uri",
+          "pattern": "^https?://",
+          "type": "string"
+        },
+        "license": {
+          "description": "An SPDX expression for the application, its images and charts.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "licenseUrls": {
+          "additionalProperties": {
+            "format": "uri",
+            "pattern": "^https://",
+            "type": "string"
+          },
+          "description": "The URL of the text of each `LicenseRef-` licence in `license`, by its id.",
+          "propertyNames": {
+            "pattern": "^LicenseRef-[A-Za-z0-9.-]+$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Summary"
+          },
+          "description": "The summary in other languages.",
+          "propertyNames": {
+            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "name": {
+          "description": "The name for people.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "summary": {
+          "description": "What the application is, in one plain sentence.",
+          "pattern": "^[^\\n]+$",
+          "type": "string"
+        },
+        "version": {
+          "description": "The tag of its main image.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "summary",
+        "locales",
+        "license",
+        "homepage",
+        "docs",
+        "version"
+      ],
+      "type": "object"
+    },
+    "TemplateSecurity": {
+      "additionalProperties": false,
+      "description": "What a template exposes and how its risks are mitigated.",
+      "properties": {
+        "baseline": {
+          "description": "Services whose pods run at the `baseline` Pod Security level, by the `metadata.name` of\ntheir Deployment or StatefulSet. The pods of all other services run at `restricted`. A risk\ntells why the service needs the lower level.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Summary"
+          },
+          "default": {},
+          "description": "The summary in other languages.",
+          "propertyNames": {
+            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "risks": {
+          "description": "Its risks.",
+          "items": {
+            "$ref": "#/$defs/Risk"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "description": "What it exposes.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "unauthenticated": {
+          "default": [],
+          "description": "Services with no sign-in or key of their own.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "summary",
+        "risks"
+      ],
+      "type": "object"
+    },
+    "Validation": {
+      "additionalProperties": false,
+      "description": "What an input's value must match.",
+      "properties": {
+        "pattern": {
+          "description": "A regular expression the whole value matches.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "pattern"
+      ],
+      "type": "object"
     }
   },
   "$id": "https://oss-catalog.zeabur.com/v2/schema/template-file.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "`templates/<id>.json`: the two files of a template as written.",
+  "description": "`templates/<id>.json`: the two files of a template as written, and the services its manifests\ngive.",
   "properties": {
     "id": {
       "description": "Its id.",
@@ -244,8 +930,8 @@
       "type": "string"
     },
     "template": {
-      "$ref": "template.schema.json",
-      "description": "`template.yaml` as written."
+      "$ref": "#/$defs/PublishedTemplate",
+      "description": "`template.yaml` as written, with the services that `manifests.yaml` gives."
     }
   },
   "required": [
