@@ -84,7 +84,8 @@ fn read_yaml<T: for<'de> Deserialize<'de>>(root: &Path, path: &str) -> Result<T,
 }
 
 /// The level-2 headings of a component README by language (`""` is English), in order. The
-/// second and fifth are optional; the second is required when an input needs a value from outside.
+/// second and fifth are optional; the second is required when an install needs a value from a
+/// person.
 const COMPONENT_SECTIONS: &[(&str, [&str; 5])] = &[
     (
         "",
@@ -137,10 +138,7 @@ pub(crate) fn component_problems(
     license_urls(&metadata.license, &metadata.license_urls, &mut found);
     missing_locales(raw, &config.locales, &mut found);
     let mut out = kube_version_problems(config, &component.kube_version, &mut found);
-    let needs_setup = component
-        .inputs
-        .iter()
-        .any(|i| i.required && i.default.is_none() && i.generate.is_none());
+    let needs_setup = needs_setup(component);
     for (lang, want, text) in readmes(root, dir, &config.locales, COMPONENT_SECTIONS, &mut out) {
         let mut required = vec![want[0], want[2], want[3]];
         if needs_setup {
@@ -163,6 +161,17 @@ pub(crate) fn component_problems(
     let mut problems = found.into_vec();
     problems.extend(out);
     problems
+}
+
+/// Whether an install needs a value from a person: a required Secret, or a value that the
+/// settings of a chart release require and its values leave out.
+fn needs_setup(component: &Component) -> bool {
+    let required_setting = component.releases.iter().filter_map(|r| r.helm()).any(|r| {
+        !r.settings.is_empty()
+            && crate::check::settings_validator(&r.settings)
+                .is_ok_and(|v| !v.is_valid(&Value::Object(r.values.clone())))
+    });
+    required_setting || component.secrets.iter().any(|s| s.required)
 }
 
 /// The problem of `range` against the versions `config/kubernetes.yaml` tests: the first version

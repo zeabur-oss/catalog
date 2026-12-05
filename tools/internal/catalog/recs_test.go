@@ -17,15 +17,14 @@ func TestValues(t *testing.T) {
 a: {b: 1, c: [3]}
 list: [{name: first}]`,
 		}},
-		Inputs: []Input{{Name: "bucket", Path: "list.0.bucket"}},
 	}
-	got, err := c.values(c.Releases[0], map[string]any{"bucket": "b1"})
+	got, err := c.values(c.Releases[0])
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]any{
 		"a":    map[string]any{"b": 1, "c": []any{3}},
-		"list": []any{map[string]any{"name": "first", "bucket": "b1"}},
+		"list": []any{map[string]any{"name": "first"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)

@@ -145,6 +145,10 @@ Run the component's health checks and smoke checks, then uninstall the component
 
 </Steps>
 
+### Component test data
+
+A component's test data is in `components/<id>/e2e.yaml`: the values a person would set, by release, and the Secret keys a person would give. e2e merges the values over the release values and the contributions, as helm-controller merges a person's `HelmChartConfig`, and creates the Secrets before the install. The `overrides` of [`config/e2e.yaml`](../../config/e2e.yaml) go last; they only make a component installable on kind. A text that uses `.S3` starts the S3 store described below. See [Component file format](../reference/component-format.mdx#test-data).
+
 ### Components that require additional credentials
 
 The `unready` list in [`config/e2e.yaml`](../../config/e2e.yaml) identifies components that require credentials CI doesn't have.

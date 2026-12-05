@@ -1,5 +1,6 @@
-# Test-only values merged after the release values in e2e runs. They make a
-# component installable on kind and are never part of what the catalog publishes.
+# Test-only values merged last in e2e runs, after the release values and the
+# component's own test data (components/<id>/e2e.yaml). They make a component
+# installable on kind and are never part of what the catalog publishes.
 overrides:
   metrics-server:
     metrics-server: |
@@ -17,22 +18,6 @@ overrides:
       defaultSettings:
         # e2e uninstalls after every test; the chart refuses to without it.
         deletingConfirmationFlag: true
-  zeabur-builder:
-    builder: |
-      # The agent ClusterBuilder, which the agentEnabled and agentAuth inputs
-      # turn on; the published v1 API cannot hold agentAuth as a testValue.
-      # Nothing answers at these addresses, and no run gets that far: the
-      # smoke check stops at the missing ServiceAccount.
-      agent:
-        enabled: true
-        auth:
-          type: tokenExchange
-          tokenExchange:
-            serviceAccountName: builder-agent
-            audience: api://catalog-e2e
-            url: https://token.invalid/token
-            subjectField: subject_token
-            form: {grant_type: "urn:ietf:params:oauth:grant-type:token-exchange"}
   local-path-provisioner:
     local-path-provisioner: |
       storageClass:
@@ -45,19 +30,6 @@ overrides:
         # Otherwise Velero copies the smoke Backup back from the store after
         # the smoke checks delete it.
         backupSyncPeriod: 0s
-
-# Input values per component that replace its test values. A value is a
-# text/template with .S3, an S3 store the run starts when a value uses it:
-# SeaweedFS in one Pod, with its S3 API over HTTPS at .S3.Endpoint
-# (https://s3.catalog-e2e-s3.svc) and a certificate from a test CA. .S3.CA is
-# that CA as PEM, .S3.Bucket is e2e, and .S3.AccessKey and .S3.SecretKey are
-# its credentials. Every value is disposable test data.
-inputs:
-  velero:
-    bucket: "{{.S3.Bucket}}"
-    s3Url: "{{.S3.Endpoint}}"
-    credentials: "[default]\naws_access_key_id={{.S3.AccessKey}}\naws_secret_access_key={{.S3.SecretKey}}\n"
-    caCert: "{{.S3.CA}}"
 
 # Components whose workloads cannot become ready without external credentials
 # CI does not have. e2e installs them without waiting for their workloads, runs

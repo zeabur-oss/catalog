@@ -19,18 +19,16 @@ kubeVersion: ">=1.34.0-0"
 persistsData: true
 requires: [{component: traefik}, {capability: certificates}]
 
-inputs:
-  - name: bouncerKey
+# Zeabur makes each key once, at first install.
+secrets:
+  - secretRef: {name: crowdsec-bouncer-key, key: key, namespace: crowdsec}
     description: The Traefik bouncer uses this key to call the CrowdSec local API.
-    secretRef: {name: crowdsec-bouncer-key, key: key, namespace: crowdsec}
     generate: {type: random, bytes: 64, encoding: hex}
-  - name: lapiSecret
+  - secretRef: {name: crowdsec-lapi, key: csLapiSecret, namespace: crowdsec}
     description: The local API (LAPI) signs agent sessions with this shared secret.
-    secretRef: {name: crowdsec-lapi, key: csLapiSecret, namespace: crowdsec}
     generate: {type: random, bytes: 64, encoding: hex}
-  - name: registrationToken
+  - secretRef: {name: crowdsec-lapi, key: registrationToken, namespace: crowdsec}
     description: The chart's LAPI reads this token. Auto-registration is off, so nothing uses it.
-    secretRef: {name: crowdsec-lapi, key: registrationToken, namespace: crowdsec}
     generate: {type: random, bytes: 64, encoding: hex}
 
 releases:
@@ -105,7 +103,7 @@ releases:
                 cert: 7d
       secrets:
         externalSecret:
-          # Inputs, not chart-generated, so every render is identical.
+          # Secrets of the component, not chart-generated, so every render is identical.
           name: crowdsec-lapi
       agent:
         wait_for_lapi:
@@ -138,7 +136,7 @@ releases:
           # No data leaves the cluster unless the user opts in.
           - name: DISABLE_ONLINE_API
             value: "true"
-          # Registers the Traefik bouncer (input bouncerKey).
+          # Registers the Traefik bouncer with the Secret crowdsec-bouncer-key.
           - name: BOUNCER_KEY_traefik
             valueFrom:
               secretKeyRef: {name: crowdsec-bouncer-key, key: key}

@@ -33,13 +33,12 @@ mod tests {
             assert_eq!(order.last(), Some(id), "{id}");
             let contributed = Contributions::before(components, &order, id);
             for release in component.releases.iter().filter_map(|r| r.helm()) {
-                values::release_values(
-                    component,
-                    release,
-                    contributed.to(id, &release.name),
-                    &serde_json::Map::new(),
-                )
-                .unwrap_or_else(|e| panic!("{id}/{}: {e}", release.name));
+                let values = values::release_values(release, contributed.to(id, &release.name));
+                assert!(
+                    release.values.keys().all(|k| values.contains_key(k)),
+                    "{id}/{}",
+                    release.name
+                );
             }
         }
     }

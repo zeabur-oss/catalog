@@ -1,0 +1,8 @@
+# Test data for catalog e2e; never published.
+#
+# No tailnet accepts this client, so the operator never becomes ready in CI
+# (config/e2e.yaml lists it as unready).
+secrets:
+  operator-oauth:
+    client_id: catalog-ci
+    client_secret: catalog-ci

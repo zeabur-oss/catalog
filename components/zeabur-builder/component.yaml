@@ -2,7 +2,7 @@
 # Railpack, and keeps them in zot, an OCI registry installed with it, so builds
 # need no external registry account. Zeabur OSS needs it to deploy services from
 # Git. Optional: without it, services deploy from images only. Nodes pull from
-# zot at the fixed address of the clusterIp input; the zot-node DaemonSet points
+# zot at a fixed ClusterIP that Zeabur picks at first install; the zot-node DaemonSet points
 # each node there and gives it zot's CA.
 apiVersion: catalog.zeabur.com/v2
 kind: Component
@@ -31,65 +31,6 @@ resources:
       limits: {cpu: "1", memory: 1Gi}
       # buildkitd running one small Railpack build, pushing to zot.
       use: {memory: 500Mi}
-
-inputs:
-  # A node's container runtime cannot resolve zot.zot.svc. With a fixed
-  # ClusterIP, the zot-node DaemonSet sends zot.zot.svc:5000 there on each
-  # node, and the certificate names that address.
-  - name: clusterIp
-    description: >
-      A free address in the cluster's Service CIDR for the registry's Service.
-      Zeabur picks one when you leave it empty. Nodes pull built images from
-      this address.
-    release: zot
-    path: service.clusterIP
-    generate: {type: clusterIP}
-  # The `agent` ClusterBuilder: a model writes the Dockerfile for a repository
-  # that has none (Builder's docs/builds/ai-builder.mdx). Off by default: each
-  # Dockerfile it writes costs tokens, and the model reads the repository. The
-  # inputs map onto the chart's agent values one to one. agentEnabled and
-  # agentAuth have no testValue: config/e2e.yaml turns the agent on with a
-  # token exchange, because the published v1 API has no map input values.
-  - name: agentEnabled
-    description: >
-      Off by default. Set true to install the `agent` builder, which asks a
-      model to write a Dockerfile for a repository without one and sends the
-      repository's files to the model provider. agentProvider, agentModel and
-      agentAuth are then required.
-    release: builder
-    path: agent.enabled
-    default: false
-  - name: agentProvider
-    description: >
-      The model provider by its name in Rig, such as anthropic, openai,
-      gcp.gemini or openrouter. It sets the endpoint and the API format.
-    release: builder
-    path: agent.provider
-    testValue: openai
-  - name: agentModel
-    description: The model as the provider names it, such as claude-opus-5-5. Pick one that supports tool calls.
-    release: builder
-    path: agent.model
-    testValue: catalog-e2e
-  - name: agentBaseUrl
-    description: >
-      Another endpoint of the same API, such as a proxy or a server you run.
-      Leave it empty for the provider's own.
-    release: builder
-    path: agent.baseUrl
-    testValue: https://model.invalid/v1
-  - name: agentAuth
-    description: >
-      How runs sign in to the model API, the ClusterBuilder's
-      spec.agent.model.auth. An API key in a Secret:
-      {type: apiKey, apiKey: {name: model, key: anthropic}}. Service account
-      federation: {type: anthropicFederation, anthropicFederation: {...}} or
-      {type: openaiFederation, openaiFederation: {...}}. Another OAuth 2.0
-      token endpoint: {type: tokenExchange, tokenExchange: {...}}. Every
-      namespace with a Build on the agent builder needs that Secret or
-      ServiceAccount.
-    release: builder
-    path: agent.auth
 
 provides:
   capability: builds
@@ -214,7 +155,8 @@ releases:
         # default is NodePort).
         type: ClusterIP
         port: 5000
-        # Set by the clusterIp input; the certificate below names it.
+        # Empty here: Zeabur writes a free address at first install (see
+        # generated below), and the certificate below names it.
         clusterIP: ""
       httpGet:
         # The probes must speak TLS once zot does.
@@ -430,6 +372,14 @@ releases:
         requests: {cpu: 20m, memory: 104Mi}
         limits: {memory: 512Mi}
 
+    # A node's container runtime cannot resolve zot.zot.svc. With a fixed
+    # ClusterIP, the zot-node DaemonSet sends zot.zot.svc:5000 there on each
+    # node, and the certificate names that address. A Service's ClusterIP
+    # cannot change, so it is no setting.
+    generated:
+      - path: service.clusterIP
+        generate: {type: clusterIP}
+
   - name: builder
     type: helm
     namespace: builder-system
@@ -464,6 +414,113 @@ releases:
       extraArgs:
         # Each namespace's build cache on the node's disk.
         - --buildkitd-cache-size=10Gi
+      agent:
+        # Off: each Dockerfile it writes costs tokens, and the model reads the
+        # repository. A person turns it on.
+        enabled: false
+    # The `agent` ClusterBuilder: a model writes the Dockerfile for a
+    # repository that has none (Builder's docs/builds/ai-builder.mdx). These
+    # are the chart's agent values, and auth is the ClusterBuilder's
+    # spec.agent.model.auth.
+    settings:
+      type: object
+      properties:
+        agent:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+              description: >
+                Off by default. Set true to install the `agent` builder, which
+                asks a model to write a Dockerfile for a repository without
+                one and sends the repository's files to the model provider.
+                provider, model and auth are then required.
+            provider:
+              type: string
+              minLength: 1
+              description: >
+                The model provider by its name in Rig, such as anthropic,
+                openai, gcp.gemini or openrouter. It sets the endpoint and the
+                API format.
+            model:
+              type: string
+              minLength: 1
+              description: >
+                The model as the provider names it, such as claude-opus-5-5.
+                Pick one that supports tool calls.
+            baseUrl:
+              type: string
+              description: >
+                Another endpoint of the same API, such as a proxy or a server
+                you run. Leave it empty for the provider's own.
+            auth:
+              type: object
+              description: >
+                How runs sign in to the model API. Every namespace with a
+                Build on the agent builder needs the Secret or the
+                ServiceAccount it names.
+              required: [type]
+              properties:
+                type:
+                  type: string
+                  enum: [apiKey, anthropicFederation, openaiFederation, tokenExchange]
+                  description: >
+                    apiKey: an API key in a Secret. anthropicFederation and
+                    openaiFederation: the provider's workload identity
+                    federation. tokenExchange: another OAuth 2.0 token
+                    endpoint. Set only the object of the same name.
+                apiKey:
+                  type: object
+                  required: [name, key]
+                  properties:
+                    name: {type: string, minLength: 1, description: "The Secret, in each Build's own namespace."}
+                    key: {type: string, minLength: 1, description: "The Secret key that holds the API key."}
+                anthropicFederation:
+                  type: object
+                  required: [federationRuleId, organizationId, serviceAccountName]
+                  properties:
+                    federationRuleId: {type: string, minLength: 1, description: "The federation rule, fdrl_…."}
+                    organizationId: {type: string, minLength: 1, description: "The Anthropic organization."}
+                    serviceAccountName: {type: string, minLength: 1, description: "The Kubernetes ServiceAccount, in each Build's own namespace, whose token the run exchanges."}
+                    serviceAccountId: {type: string, minLength: 1, description: "Anthropic's service account, svac_…, when the rule names none."}
+                    workspaceId: {type: string, minLength: 1, description: "The workspace, wrkspc_…, when the rule has several."}
+                openaiFederation:
+                  type: object
+                  required: [identityProviderId, serviceAccountId, serviceAccountName]
+                  properties:
+                    identityProviderId: {type: string, minLength: 1, description: "The workload identity provider."}
+                    serviceAccountId: {type: string, minLength: 1, description: "OpenAI's service account the token maps to."}
+                    serviceAccountName: {type: string, minLength: 1, description: "The Kubernetes ServiceAccount, in each Build's own namespace, whose token the run exchanges."}
+                tokenExchange:
+                  type: object
+                  required: [url, audience, serviceAccountName, subjectField]
+                  properties:
+                    url: {type: string, pattern: "^https://", description: "The token endpoint, https://…."}
+                    audience: {type: string, minLength: 1, description: "The audience of the projected ServiceAccount token, such as api://AzureADTokenExchange."}
+                    serviceAccountName: {type: string, minLength: 1, description: "The Kubernetes ServiceAccount, in each Build's own namespace, whose token the run exchanges."}
+                    subjectField: {type: string, minLength: 1, description: "The form field that carries the ServiceAccount token, such as client_assertion or subject_token."}
+                    form:
+                      type: object
+                      description: "The other form fields, sent as they are. Put no secret here; the ClusterBuilder is not a Secret."
+                      additionalProperties: {type: string, description: "A form field value."}
+              # The ClusterBuilder refuses an auth object with another type's
+              # settings, so each type needs its own object and no other.
+              allOf:
+                - if: {properties: {type: {const: apiKey}}}
+                  then: {required: [apiKey]}
+                  else: {not: {required: [apiKey]}}
+                - if: {properties: {type: {const: anthropicFederation}}}
+                  then: {required: [anthropicFederation]}
+                  else: {not: {required: [anthropicFederation]}}
+                - if: {properties: {type: {const: openaiFederation}}}
+                  then: {required: [openaiFederation]}
+                  else: {not: {required: [openaiFederation]}}
+                - if: {properties: {type: {const: tokenExchange}}}
+                  then: {required: [tokenExchange]}
+                  else: {not: {required: [tokenExchange]}}
+          # The agent builder needs a model and a way to sign in.
+          if: {properties: {enabled: {const: true}}, required: [enabled]}
+          then: {required: [provider, model, auth]}
 
 detection:
   crds: [builds.builder.zeabur.com]
@@ -523,7 +580,7 @@ smoke:
     wait:
       - {resource: deployment/zeabur-builder, namespace: builder-system}
       - {resource: crd/builds.builder.zeabur.com, condition: condition=Established}
-  # With the agent on in config/e2e.yaml, the agent inputs reach the
+  # With the agent on in e2e.yaml, the agent settings reach the
   # ClusterBuilder, and a run reads its auth: with no ServiceAccount
   # builder-agent in the namespace, the run waits with ModelKeyMissing before
   # it creates a Job or calls the model. An archive source with a made-up

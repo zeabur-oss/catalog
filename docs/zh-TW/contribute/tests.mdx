@@ -145,6 +145,10 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 </Steps>
 
+### 元件測試資料
+
+元件的測試資料放在 `components/<id>/e2e.yaml`：依 release 列出使用者會設定的值，以及使用者會提供的 Secret 值。e2e 會把這些值合併到 release 的設定值和 `contributes` 之上，和 helm-controller 合併使用者的 `HelmChartConfig` 一樣，並在安裝前建立 Secret。[`config/e2e.yaml`](../../../config/e2e.yaml) 的 `overrides` 最後才合併，只用來讓元件能裝在 kind 上。用到 `.S3` 的文字會啟動下面說明的 S3 儲存服務。詳見[元件檔案格式](../reference/component-format.mdx#測試資料)。
+
 ### 需要額外憑證的元件
 
 有些元件需要額外的認證資訊，但 CI 沒有這些資訊。[`config/e2e.yaml`](../../../config/e2e.yaml) 中的 `unready` 列出了這些元件。

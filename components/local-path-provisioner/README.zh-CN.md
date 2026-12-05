@@ -12,11 +12,11 @@ Local Path Provisioner 把每个卷建成单个节点磁盘上的一个目录。
 
 ## 使用方法
 
-三个输入控制这个 class：
+三个设置控制这个 class：
 
-- `dataPath`：每个节点上存放卷的目录。默认的 `/var/lib/rancher/k3s/storage` 是 k3s 使用的路径。RKE2 请设成 `/var/lib/rancher/rke2/storage`，或设成空间更大的磁盘上的路径。
-- `defaultClass`：设成 `true` 会让 `local-path` 成为默认 StorageClass，没指定 class 的 claim 就会用它。集群已有默认 class 时，保持 `false`。
-- `reclaimPolicy`：`Delete`（默认）会在 claim 删除时移除卷的目录。设成 `Retain` 则把数据留在节点上，直到你自己移除。
+- `nodePathMap`：每个节点上存放卷的目录。默认的 `/var/lib/rancher/k3s/storage` 是 k3s 使用的路径。RKE2 请设成 `/var/lib/rancher/rke2/storage`，或设成空间更大的磁盘上的路径。
+- `storageClass.defaultClass`：设成 `true` 会让 `local-path` 成为默认 StorageClass，没指定 class 的 claim 就会用它。集群已有默认 class 时，保持 `false`。
+- `storageClass.reclaimPolicy`：`Delete`（默认）会在 claim 删除时移除卷的目录。设成 `Retain` 则把数据留在节点上，直到你自己移除。
 
 检查这个 class：
 

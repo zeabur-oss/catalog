@@ -55,6 +55,7 @@ curl -s https://oss-catalog.zeabur.com/v2/catalog.json | jq -r .catalog.version
 ```text
 components/<id>/component.yaml            一個上游；用途寫在 provides
 components/<id>/README*.md                它的 README：README.md、README.zh-TW.md、README.zh-CN.md
+components/<id>/e2e.yaml                  它的測試資料，不會發布（選用）
 templates/<id>/template.yaml              一個應用程式：輸入、服務、安全性、煙霧測試
 templates/<id>/manifests.yaml             它的 Kubernetes 物件
 schema/v2/                                兩種檔案的 JSON Schema

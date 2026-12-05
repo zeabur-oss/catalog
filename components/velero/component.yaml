@@ -15,60 +15,28 @@ metadata:
 provides: {capability: volume-backup}
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.16.0-0"
-inputs:
-  - name: bucket
-    description: Velero stores backups in this S3 bucket.
-    path: configuration.backupStorageLocation.0.bucket
-    required: true
-    testValue: catalog-ci
-  - name: s3Url
-    description: >
-      Velero connects to this S3 endpoint URL; any S3-compatible service works.
-      Use https: the store encrypts each backup with the backupKey input, and
-      S3 servers refuse that encryption over plain HTTP.
-    path: configuration.backupStorageLocation.0.config.s3Url
-    required: true
-    testValue: http://minio.invalid:9000
-  - name: region
-    description: The bucket's region; S3-compatible services that have none accept the default.
-    path: configuration.backupStorageLocation.0.config.region
-    default: us-east-1
-  - name: credentials
+# The Secrets a person gives or Zeabur makes, all in the velero namespace.
+secrets:
+  - secretRef: {name: velero-credentials, key: cloud, namespace: velero}
     description: Velero reads the bucket's credentials from this AWS-style credentials file.
-    secretRef: {name: velero-credentials, key: cloud, namespace: velero}
     required: true
-    testValue: "[default]\naws_access_key_id=ci\naws_secret_access_key=ci\n"
-  - name: caCert
+  # Not required: Velero fails when caCertRef names a missing Secret, so the
+  # Secret always exists, and an empty CA keeps the system CAs.
+  - secretRef: {name: velero-ca, key: ca.crt, namespace: velero}
     description: >
       The CA certificate, in PEM, that signs the S3 endpoint's certificate,
       such as a self-hosted MinIO's own CA. Leave it empty for a store with a
       public certificate.
-    secretRef: {name: velero-ca, key: ca.crt, namespace: velero}
-    # Velero fails when caCertRef names a missing Secret, so the Secret always
-    # exists; an empty CA keeps the system CAs.
-    default: ""
-  - name: repositoryPassword
+  - secretRef: {name: velero-repo-credentials, key: repository-password, namespace: velero}
     description: >
       Kopia encrypts file-system backups with this password. Without the
       Secret, Velero uses its built-in password, which is public.
-    secretRef: {name: velero-repo-credentials, key: repository-password, namespace: velero}
     generate: {type: random, bytes: 64, encoding: hex}
-  - name: backupKey
+  - secretRef: {name: velero-backup-key, key: key, namespace: velero}
     description: >
       The S3 server encrypts every backup object, Secrets included, with this
       SSE-C key. The AWS plugin needs exactly 32 bytes.
-    secretRef: {name: velero-backup-key, key: key, namespace: velero}
     generate: {type: random, bytes: 24, encoding: base64url}
-  - name: fileBackup
-    description: >
-      Off by default. Set true to install the node agent on every node, so
-      Velero can copy volume files with Kopia. The agent runs as root, mounts
-      host paths, holds Velero's cluster-admin token, and needs the velero
-      namespace to allow the privileged Pod Security level. Each Backup and
-      Schedule must then set defaultVolumesToFsBackup to true. While the input
-      is false, such a backup fails partly.
-    path: deployNodeAgent
-    default: false
 
 releases:
   - name: velero
@@ -105,28 +73,28 @@ releases:
             - mountPath: /target
               name: plugins
       credentials:
-        # Secret comes from the credentials input, not the chart.
+        # The Secret velero-credentials, which a person gives, not the chart.
         useSecret: true
         existingSecret: velero-credentials
       configuration:
         backupStorageLocation:
-          # One S3 location; bucket and URL are inputs.
+          # One S3 location; a person sets its bucket and URL.
           - name: default
             # Helm keeps the location when a later chart stops rendering it.
             annotations: {helm.sh/resource-policy: keep}
             provider: aws
             default: true
-            # The caCert input; Velero checks the store's certificate with it.
+            # The Secret velero-ca; Velero checks the store's certificate with it.
             caCertRef: {name: velero-ca, key: ca.crt}
             config:
               region: us-east-1
               s3ForcePathStyle: "true"
               # Velero writes Secrets into the backup as they are. The
-              # store encrypts them with the backupKey input (SSE-C).
+              # store encrypts them with the Secret velero-backup-key (SSE-C).
               customerKeyEncryptionSecret: velero-backup-key/key
         # Kopia file-system backups work on any storage class, local-path included.
         uploaderType: kopia
-        # No node agent by default, so no volume copy. Backups opt in with fileBackup.
+        # No node agent by default, so no volume copy. Backups opt in with deployNodeAgent.
         defaultVolumesToFsBackup: false
       # CSI snapshots need per-driver setup; use file-system backups instead.
       snapshotsEnabled: false
@@ -134,6 +102,60 @@ releases:
         # Idle between backups; chart sets none.
         requests: {cpu: 20m, memory: 64Mi}
         limits: {memory: 512Mi}
+      # No node agent: it runs as root on every node. A person turns it on.
+      deployNodeAgent: false
+    # The values a person may change. The store location is a list item, and
+    # Helm replaces a list as a whole, so a person sets the whole item.
+    settings:
+      type: object
+      required: [configuration]
+      properties:
+        configuration:
+          type: object
+          required: [backupStorageLocation]
+          properties:
+            backupStorageLocation:
+              type: array
+              description: The S3 store where Velero keeps backups.
+              minItems: 1
+              maxItems: 1
+              prefixItems:
+                - type: object
+                  required: [bucket, config]
+                  properties:
+                    bucket:
+                      type: string
+                      minLength: 1
+                      description: Velero stores backups in this S3 bucket.
+                    config:
+                      type: object
+                      required: [s3Url]
+                      properties:
+                        s3Url:
+                          type: string
+                          format: uri
+                          pattern: "^https://"
+                          description: >
+                            Velero connects to this S3 endpoint URL; any
+                            S3-compatible service works. Use https: the store
+                            encrypts each backup with the Secret
+                            velero-backup-key, and S3 servers refuse that
+                            encryption over plain HTTP.
+                        region:
+                          type: string
+                          minLength: 1
+                          description: >
+                            The bucket's region; S3-compatible services that
+                            have none accept us-east-1.
+        deployNodeAgent:
+          type: boolean
+          description: >
+            Off by default. Set true to install the node agent on every node,
+            so Velero can copy volume files with Kopia. The agent runs as root,
+            mounts host paths, holds Velero's cluster-admin token, and needs
+            the velero namespace to allow the privileged Pod Security level.
+            Each Backup and Schedule must then set defaultVolumesToFsBackup to
+            true. While it is false, such a backup fails partly.
 
 detection:
   crds: [backups.velero.io, schedules.velero.io]
@@ -146,7 +168,7 @@ security:
   summary: >
     Bound to cluster-admin; reads and restores every object. By default no
     Pod is privileged and the velero namespace needs only the baseline Pod
-    Security level. With the fileBackup input, a root node agent on every
+    Security level. With deployNodeAgent, a root node agent on every
     node holds the same token, mounts host paths and needs the privileged level.
   podSecurity: restricted
 

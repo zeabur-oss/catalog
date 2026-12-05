@@ -11,6 +11,7 @@ mod check;
 mod compat;
 mod crosscheck;
 mod dry_run;
+mod e2e;
 mod lint;
 mod policy;
 mod render;
