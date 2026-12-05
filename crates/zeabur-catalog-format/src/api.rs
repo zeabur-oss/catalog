@@ -1,5 +1,5 @@
 //! The static API of a catalog release [releases]: `catalog.json`, `components/<id>.json` and
-//! `templates/<id>.json` under `/v1/`, and the measurement files they carry.
+//! `templates/<id>.json` under `/v2/`, and the measurement files they carry.
 //!
 //! [releases]: https://github.com/zeabur-oss/catalog/blob/main/docs/reference/releases.mdx
 

@@ -1,6 +1,6 @@
 # Backs up each namespace with restic to any S3-compatible store, so tenants can
 # safely manage their own backups.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: K8up
@@ -27,7 +27,7 @@ releases:
     chart: k8up
     version: 4.10.1
     chartDigest: sha256:6d8a2e69ea3b75e25de80b4d173b2858e337586edf603c485567c5bf1ec8697a
-    values: |
+    values:
       # Pinned by digest; a tag alone can move. The chart joins registry and
       # repository. registry comes second, so Renovate reads both.
       image:
@@ -38,7 +38,7 @@ releases:
         # Back up only PVCs annotated for backup.
         skipWithoutAnnotation: true
     profiles:
-      single-node: |
+      single-node:
         k8up:
           # No leader election with a single replica.
           enableLeaderElection: false
@@ -46,7 +46,7 @@ releases:
           # Idle between schedules; backup Jobs have their own requests.
           requests: {cpu: 10m, memory: 32Mi}
           limits: {memory: 256Mi}
-      multi-node: |
+      multi-node:
         # Keeps schedules firing through node drains.
         replicaCount: 2
         resources:

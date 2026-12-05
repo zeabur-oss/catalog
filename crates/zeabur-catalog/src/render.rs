@@ -301,8 +301,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
     let contributions = Contributions::of(
         &catalog.components,
         catalog.components.keys().map(String::as_str),
-    )
-    .map_err(|e| e.to_string())?;
+    );
     let schemas = PathBuf::from(format!("{}-schemas", out.display()));
     let template_schemas = PathBuf::from(format!("{}-template-schemas", out.display()));
     for dir in [out, &schemas, &template_schemas] {

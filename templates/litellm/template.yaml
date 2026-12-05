@@ -1,7 +1,7 @@
 # The image includes the litellm_enterprise package under the BerriAI Enterprise
 # license (https://github.com/BerriAI/litellm/blob/main/enterprise/LICENSE.md),
 # which allows production use only with a subscription.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Template
 metadata:
   name: LiteLLM

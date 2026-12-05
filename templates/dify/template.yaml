@@ -5,7 +5,7 @@
 # (https://github.com/dragonflydb/dragonfly/blob/main/LICENSE.md): offering it
 # to third parties as a hosted service or in-memory data store product needs a
 # separate license.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Template
 metadata:
   name: Dify

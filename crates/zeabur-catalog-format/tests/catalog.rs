@@ -34,7 +34,7 @@ mod tests {
                     continue;
                 };
                 assert_eq!(order.last(), Some(id), "{id} on {profile}");
-                let contributed = Contributions::before(components, &order, id).unwrap();
+                let contributed = Contributions::before(components, &order, id);
                 for release in component.releases.iter().filter_map(|r| r.helm()) {
                     values::release_values(
                         component,

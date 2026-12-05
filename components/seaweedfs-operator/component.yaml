@@ -2,7 +2,7 @@
 # S3 API, with buckets, users, keys and policies as objects. Beta: almost all of
 # the chart comes from one maintainer, and its features and CRDs still change
 # from release to release.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: SeaweedFS Operator
@@ -32,7 +32,7 @@ releases:
     chart: seaweedfs-operator
     version: 0.1.48
     chartDigest: sha256:b9aba3be5edb2af5efde668cb00e7540ae86f3ac817d5d8d92b78f6b0c3c0ca9
-    values: |
+    values:
       # Pinned by digest; a tag alone can move. An empty registry lets
       # repository hold the full name, which Renovate looks up.
       image:
@@ -60,12 +60,12 @@ releases:
         fsGroup: 65532
         seccompProfile: {type: RuntimeDefault}
     profiles:
-      single-node: |
+      single-node:
         resources:
           # The chart asks for 100m and 50Mi; it idles lower.
           requests: {cpu: 10m, memory: 64Mi}
           limits: {memory: 256Mi}
-      multi-node: |
+      multi-node:
         # Leader election keeps one active; survives a drain.
         replicaCount: 2
         resources:

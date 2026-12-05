@@ -192,10 +192,10 @@ type Release struct {
 	Unpinned []string `yaml:"unpinnedImages"`
 	// Objects applied as written.
 	Manifests string `yaml:"manifests"`
-	// Values for every profile: Helm values (YAML). Every value needs a comment saying why.
-	Values string `yaml:"values"`
+	// Values for every profile: a mapping of Helm values. Every value needs a comment saying why.
+	Values ValuesDoc `yaml:"values"`
 	// Per-profile values merged over values (maps merge, lists replace).
-	Profiles map[string]string `yaml:"profiles"`
+	Profiles map[string]ValuesDoc `yaml:"profiles"`
 }
 
 // Input is a value the installer asks for or generates.
@@ -226,8 +226,24 @@ type SecretRef struct {
 // Contribution is values that a component adds to a release of another component.
 type Contribution struct {
 	Target ReleaseRef `yaml:"target"`
-	// Helm values (YAML). Every value needs a comment saying why.
-	Values string `yaml:"values"`
+	// A mapping of Helm values. Every value needs a comment saying why.
+	Values ValuesDoc `yaml:"values"`
+}
+
+// ValuesDoc is a mapping of Helm values in a component file, kept as YAML text.
+type ValuesDoc string
+
+// UnmarshalYAML keeps the mapping as YAML text.
+func (d *ValuesDoc) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: values are no mapping", node.Line)
+	}
+	out, err := yaml.Marshal(node)
+	if err != nil {
+		return err
+	}
+	*d = ValuesDoc(out)
+	return nil
 }
 
 // Detection is how to recognise an existing installation.
@@ -488,7 +504,7 @@ func (cat *Catalog) InstallOrder(refs []Ref, profile string) ([]*Component, erro
 // profile's overrides, then inputs set at their paths. Comments are dropped.
 func (c *Component) values(rel Release, profile string, inputs map[string]any) (map[string]any, error) {
 	vals := map[string]any{}
-	for _, doc := range []string{rel.Values, rel.Profiles[profile]} {
+	for _, doc := range []ValuesDoc{rel.Values, rel.Profiles[profile]} {
 		var m map[string]any
 		if err := yaml.Unmarshal([]byte(doc), &m); err != nil {
 			return nil, fmt.Errorf("%s/%s: %w", c.ID, rel.Name, err)

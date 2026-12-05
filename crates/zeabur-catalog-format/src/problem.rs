@@ -39,7 +39,7 @@ pub enum ProblemKind {
     Strict(StrictProblem),
     /// A `LicenseRef-` id and its link.
     LicenseUrl(LicenseUrlProblem),
-    /// The file does not pass its schema in `schema/v1/`.
+    /// The file does not pass its schema in `schema/v2/`.
     Schema(SchemaProblem),
     /// A component, alone or with the others.
     Component(ComponentProblem),
@@ -661,8 +661,8 @@ impl fmt::Display for CompatProblem {
         match self {
             Self::PublishedSchema(p) => write!(
                 f,
-                "{p}: a change inside v1 must keep passing the published schemas; a breaking \
-                 change goes to v2"
+                "{p}: a change inside an API major version must keep passing the published \
+                 schemas; a breaking change goes to the next major version"
             ),
         }
     }

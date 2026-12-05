@@ -30,7 +30,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Writes the static API of the release to `<out>/v1/` and checks it against its schemas.
+    /// Writes the static API of the release to `<out>/v2/` and checks it against its schemas.
     Api {
         /// The release version.
         #[arg(long)]
@@ -68,7 +68,7 @@ enum Command {
         #[arg(required = true)]
         dirs: Vec<PathBuf>,
     },
-    /// Writes `schema/v1/` from the types of `zeabur-catalog-format`.
+    /// Writes `schema/v2/` from the types of `zeabur-catalog-format`.
     Schema,
 }
 
@@ -127,7 +127,7 @@ fn digest(dirs: &[PathBuf]) -> Result<(), String> {
 
 fn schema() -> Result<(), String> {
     for (name, text) in zeabur_catalog_format::schema::schemas() {
-        let path = format!("schema/v1/{name}");
+        let path = format!("schema/v2/{name}");
         std::fs::write(&path, text).map_err(|e| format!("{path}: {e}"))?;
     }
     Ok(())

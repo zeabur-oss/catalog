@@ -152,7 +152,16 @@ pub(crate) fn component_problems(
         readme_sections(&text, &want, &required, &mut readme_found);
         out.extend(readme_found.into_vec());
     }
-    helm_values_problems(component, &mut found);
+    let file = root.join(dir).join("component.yaml");
+    match fs::read_to_string(&file) {
+        Ok(text) => helm_values_problems(&text, component, &mut found),
+        Err(e) => found.push(
+            FieldPath::root(),
+            ValuesProblem::NotYaml {
+                message: format!("{}: {e}", file.display()),
+            },
+        ),
+    }
     let mut problems = found.into_vec();
     problems.extend(out);
     problems
@@ -186,32 +195,49 @@ fn kube_version_problems(config: &Config, range: &str, found: &mut Problems) -> 
     Vec::new()
 }
 
-/// Adds a problem for each Helm value of `component` that no comment explains.
-fn helm_values_problems(component: &Component, found: &mut Problems) {
+/// Adds a problem for each Helm value of `component`, read from `text`, that no comment explains.
+fn helm_values_problems(text: &str, component: &Component, found: &mut Problems) {
+    use values::Step::{Index, Key};
     for (i, release) in component.releases.iter().enumerate() {
-        let Some(helm) = release.helm() else {
+        if release.helm().is_none() {
             continue;
-        };
-        let at = FieldPath::root().key("releases").index(i);
-        if let Some(values) = &helm.values {
-            unexplained(values, &at.clone().key("values"), found);
         }
+        let at = FieldPath::root().key("releases").index(i);
+        unexplained(
+            text,
+            &[Key("releases"), Index(i), Key("values")],
+            &at.clone().key("values"),
+            found,
+        );
         for profile in Profile::ALL {
-            if let Some(values) = helm.profiles.get(profile) {
-                let at = at.clone().key("profiles").key(profile.as_str());
-                unexplained(values, &at, found);
-            }
+            let name = profile.as_str();
+            let path = [Key("releases"), Index(i), Key("profiles"), Key(name)];
+            unexplained(text, &path, &at.clone().key("profiles").key(name), found);
         }
     }
-    for (i, contribution) in component.contributes.iter().enumerate() {
+    for i in 0..component.contributes.len() {
         let at = FieldPath::root().key("contributes").index(i).key("values");
-        unexplained(&contribution.values, &at, found);
+        unexplained(
+            text,
+            &[Key("contributes"), Index(i), Key("values")],
+            &at,
+            found,
+        );
     }
 }
 
-/// Adds a problem for each value in `values`, the field at `at`, that no comment explains.
-fn unexplained(values: &str, at: &FieldPath, found: &mut Problems) {
-    match values::unexplained(values) {
+/// Adds a problem for each value at `path` of the file `text`, the field at `at`, that no comment
+/// explains.
+fn unexplained(text: &str, path: &[values::Step<'_>], at: &FieldPath, found: &mut Problems) {
+    let values = match values::node_text(text, path) {
+        Ok(Some(values)) => values,
+        Ok(None) => return,
+        Err(message) => {
+            found.push(at.clone(), ValuesProblem::NotYaml { message });
+            return;
+        }
+    };
+    match values::unexplained(&values) {
         Ok(paths) => {
             for value in paths {
                 found.push(at.clone(), ValuesProblem::Unexplained { value });
@@ -493,40 +519,58 @@ mod tests {
     fn every_helm_value_says_why() {
         let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         let catalog = zeabur_catalog_format::Catalog::read(root).unwrap();
-        let mut component = catalog.components["traefik"].clone();
-        let (i, helm) = component
+        let component = &catalog.components["traefik"];
+        let i = component
             .releases
-            .iter_mut()
-            .enumerate()
-            .find_map(|(i, r)| match r {
-                Release::Helm(helm) => Some((i, helm)),
-                Release::Manifest(_) | Release::Inline(_) | Release::Unknown => None,
-            })
+            .iter()
+            .position(|r| matches!(r, Release::Helm(_)))
             .unwrap();
-        helm.values = Some("# why\na: 1\nb:\n  c: 2\n".to_owned());
-        helm.profiles.multi_node = Some("d: [1\n".to_owned());
+        let text = format!(
+            "releases:\n{}  - values:\n      # why\n      a: 1\n      b:\n        c: 2\n    \
+             profiles:\n      multi-node: # not on the key's line\n        d: 1 # why\n        e: 2\n",
+            "  - {}\n".repeat(i)
+        );
         let mut found = Problems::new(Path::new("component.yaml"));
-        helm_values_problems(&component, &mut found);
+        helm_values_problems(&text, component, &mut found);
         let got: Vec<_> = found
             .into_vec()
             .into_iter()
             .map(|p| (p.at, p.kind))
             .collect();
         let release = FieldPath::root().key("releases").index(i);
-        let value = FieldPath::root().key("b").key("c");
         assert_eq!(
-            got[0],
-            (
-                release.clone().key("values"),
-                ValuesProblem::Unexplained { value }.into()
-            )
+            got,
+            [
+                (
+                    release.clone().key("values"),
+                    ValuesProblem::Unexplained {
+                        value: FieldPath::root().key("b").key("c")
+                    }
+                    .into()
+                ),
+                (
+                    release.key("profiles").key("multi-node"),
+                    ValuesProblem::Unexplained {
+                        value: FieldPath::root().key("e")
+                    }
+                    .into()
+                ),
+            ]
         );
-        assert_eq!(got.len(), 2, "{got:?}");
-        assert!(matches!(
-            &got[1],
-            (at, ProblemKind::Values(ValuesProblem::NotYaml { .. }))
-                if *at == release.key("profiles").key("multi-node")
-        ));
+    }
+
+    #[test]
+    fn values_that_do_not_read_are_a_problem() {
+        let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let catalog = zeabur_catalog_format::Catalog::read(root).unwrap();
+        let mut found = Problems::new(Path::new("component.yaml"));
+        helm_values_problems("releases: [\n", &catalog.components["traefik"], &mut found);
+        let got = found.into_vec();
+        assert!(matches!(got.as_slice(), [_, ..]), "{got:?}");
+        assert!(
+            got.iter()
+                .all(|p| matches!(p.kind, ProblemKind::Values(ValuesProblem::NotYaml { .. })))
+        );
     }
 
     #[test]

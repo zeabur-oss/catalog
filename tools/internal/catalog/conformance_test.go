@@ -8,7 +8,7 @@ import (
 )
 
 func TestGeneratedInputsStateLengthAndEncoding(t *testing.T) {
-	schemaPath, err := filepath.Abs(filepath.Join("../../..", "schema", "v1", "component.schema.json"))
+	schemaPath, err := filepath.Abs(filepath.Join("../../..", "schema", "v2", "component.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

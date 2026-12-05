@@ -4,7 +4,7 @@
 # elsewhere. k3s and KubeSolo already ship it as `local-path`; this component
 # is for clusters that do not (RKE2, or k3s started with `--disable=local-storage`)
 # or that want the storage class chosen and tuned from the catalog.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Local Path Provisioner
@@ -56,7 +56,7 @@ releases:
     chart: oci://ghcr.io/rancher/local-path-provisioner/charts/local-path-provisioner
     version: 0.0.37
     chartDigest: sha256:81033683ce790e593524b2105945ee0d81bf6608f0c85eb5e0c1082cc74ff03d
-    values: |
+    values:
       # One name for every object, so they never clash with the add-on of k3s
       # or KubeSolo, whose objects are named local-path-provisioner-role and so on.
       fullnameOverride: local-path-provisioner

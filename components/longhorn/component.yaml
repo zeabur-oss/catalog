@@ -3,7 +3,7 @@
 # multi-node, where it becomes the default storage class. Optional on
 # single-node, where a replica has nowhere else to go; it still gives expandable
 # volumes and snapshots there.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Longhorn
@@ -46,7 +46,7 @@ releases:
     chart: longhorn
     version: 1.13.0
     chartDigest: sha256:e57f010d2a8bcf0da5b8b03ffecf49c5bc35ddc2663588ce8f22b7567b6133ed
-    values: |
+    values:
       # Pinned by digest; a tag alone can move.
       image:
         longhorn:
@@ -89,7 +89,7 @@ releases:
           # and detach on its node.
           requests: {cpu: 25m, memory: 128Mi}
     profiles:
-      single-node: |
+      single-node:
         persistence:
           # local-path stays the default: on one node it is faster, and
           # Longhorn is for volumes that need to grow.
@@ -105,7 +105,7 @@ releases:
         longhornGlobalManager:
           # One node: the chart's three warm standbys gain nothing.
           replicas: 1
-      multi-node: |
+      multi-node:
         persistence:
           # New volumes without a class survive losing a node. local-path stays
           # available for databases that replicate themselves.

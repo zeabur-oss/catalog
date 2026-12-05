@@ -22,7 +22,7 @@ pub enum TemplateKind {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Template {
-    /// `catalog.zeabur.com/v1`.
+    /// `catalog.zeabur.com/v2`.
     pub api_version: ApiVersion,
     /// `Template`.
     pub kind: TemplateKind,

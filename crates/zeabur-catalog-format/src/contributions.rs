@@ -9,29 +9,14 @@ use crate::values::{self, Values};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Contributions(BTreeMap<ReleaseRef, Values>);
 
-/// A contribution that is no YAML mapping.
-#[derive(Debug, thiserror::Error)]
-#[error("{component} contributes to {}/{}: {message}", target.component, target.release)]
-pub struct ContributionError {
-    /// The contributor.
-    pub component: String,
-    /// The release it contributes to.
-    pub target: ReleaseRef,
-    /// Why.
-    pub message: String,
-}
-
 impl Contributions {
     /// What `contributors` add, merged in id order, so the later id wins a key both set. An id
     /// that is not in `components` adds nothing.
-    ///
-    /// # Errors
-    ///
-    /// A contribution is no YAML mapping.
+    #[must_use]
     pub fn of<'a, C: AsRef<Component>>(
         components: &BTreeMap<String, C>,
         contributors: impl IntoIterator<Item = &'a str>,
-    ) -> Result<Self, ContributionError> {
+    ) -> Self {
         let contributors: BTreeSet<&str> = contributors.into_iter().collect();
         let mut added: BTreeMap<ReleaseRef, Values> = BTreeMap::new();
         for id in contributors {
@@ -39,15 +24,10 @@ impl Contributions {
                 continue;
             };
             for c in &component.as_ref().contributes {
-                let values = values::parse(&c.values).map_err(|e| ContributionError {
-                    component: id.to_owned(),
-                    target: c.target.clone(),
-                    message: e.to_string(),
-                })?;
-                values::merge(added.entry(c.target.clone()).or_default(), values);
+                values::merge(added.entry(c.target.clone()).or_default(), c.values.clone());
             }
         }
-        Ok(Self(added))
+        Self(added)
     }
 
     /// What the components before `id` in `order` add: a component's step takes values only
@@ -60,7 +40,7 @@ impl Contributions {
         components: &BTreeMap<String, C>,
         order: &[String],
         id: &str,
-    ) -> Result<Self, ContributionError> {
+    ) -> Self {
         Self::of(
             components,
             order.iter().map(String::as_str).take_while(|o| *o != id),

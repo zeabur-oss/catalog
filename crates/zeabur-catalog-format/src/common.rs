@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum ApiVersion {
-    /// `catalog.zeabur.com/v1`.
-    #[serde(rename = "catalog.zeabur.com/v1")]
+    /// `catalog.zeabur.com/v2`.
+    #[serde(rename = "catalog.zeabur.com/v2")]
     V1,
 }
 

@@ -18,7 +18,7 @@ import (
 const root = "../../.."
 
 func TestTemplateCases(t *testing.T) {
-	schemaPath, err := filepath.Abs(filepath.Join(root, "schema", "v1", "template-case.schema.json"))
+	schemaPath, err := filepath.Abs(filepath.Join(root, "schema", "v2", "template-case.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

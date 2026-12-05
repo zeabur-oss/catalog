@@ -12,6 +12,7 @@ use crate::common::{
     ApiVersion, Distribution, Generate, LicenseUrls, Locales, Mode, PerProfile, PodSecurity,
     Profile, Reference, SecretRef, Summary, WorkloadKind,
 };
+use crate::values::Values;
 
 /// The `kind` of a component file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,7 +27,7 @@ pub enum ComponentKind {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Component {
-    /// `catalog.zeabur.com/v1`.
+    /// `catalog.zeabur.com/v2`.
     pub api_version: ApiVersion,
     /// `Component`.
     pub kind: ComponentKind,
@@ -339,10 +340,10 @@ pub struct HelmRelease {
     /// Images, without tag, that the chart cannot pin by digest.
     #[serde(default, rename = "unpinnedImages")]
     pub unpinned_images: Vec<String>,
-    /// Values for every profile, as YAML.
-    #[serde(default)]
-    pub values: Option<String>,
-    /// Values merged over `values` on each profile, as YAML.
+    /// Helm values for every profile.
+    #[serde(default, skip_serializing_if = "Values::is_empty")]
+    pub values: Values,
+    /// Values merged over `values` on each profile.
     #[serde(default)]
     pub profiles: ProfileValues,
 }
@@ -361,20 +362,20 @@ impl HelmRelease {
 #[serde(rename_all = "kebab-case")]
 pub struct ProfileValues {
     /// On `single-node`.
-    #[serde(default)]
-    pub single_node: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub single_node: Option<Values>,
     /// On `multi-node`.
-    #[serde(default)]
-    pub multi_node: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multi_node: Option<Values>,
 }
 
 impl ProfileValues {
     /// The values on `profile`.
     #[must_use]
-    pub fn get(&self, profile: Profile) -> Option<&str> {
+    pub const fn get(&self, profile: Profile) -> Option<&Values> {
         match profile {
-            Profile::SingleNode => self.single_node.as_deref(),
-            Profile::MultiNode => self.multi_node.as_deref(),
+            Profile::SingleNode => self.single_node.as_ref(),
+            Profile::MultiNode => self.multi_node.as_ref(),
         }
     }
 }
@@ -518,8 +519,8 @@ impl InputValue {
 pub struct Contribution {
     /// The release that receives them.
     pub target: ReleaseRef,
-    /// Helm values, as YAML.
-    pub values: String,
+    /// Helm values.
+    pub values: Values,
 }
 
 /// A release of a component.

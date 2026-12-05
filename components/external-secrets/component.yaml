@@ -1,7 +1,7 @@
 # Copies values from an external secret store, such as OpenBao, Vault, 1Password
 # or AWS Secrets Manager, into Kubernetes Secrets and keeps them in sync.
 # Optional: it does nothing until you add a SecretStore.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: External Secrets Operator
@@ -29,7 +29,7 @@ releases:
     chart: external-secrets
     version: 2.15.0
     chartDigest: sha256:ed94d41cc67e392ea45e370345eb491b0fdc21387f1aaaefcf8e2e6c85089e1d
-    values: |
+    values:
       # Pinned by digest; the chart's tag alone can move.
       image:
         repository: ghcr.io/external-secrets/external-secrets
@@ -70,7 +70,7 @@ releases:
           spec:
             selfSigned: {}
     profiles:
-      single-node: |
+      single-node:
         resources:
           # Caches ExternalSecrets and the Secrets it owns.
           requests: {cpu: 10m, memory: 64Mi}
@@ -80,7 +80,7 @@ releases:
           resources:
             requests: {cpu: 10m, memory: 32Mi}
             limits: {cpu: 100m, memory: 128Mi}
-      multi-node: |
+      multi-node:
         # One leader and one standby, so a node drain does not stop syncs.
         replicaCount: 2
         # Only the leader reconciles.

@@ -1,5 +1,5 @@
 # Recommender only: nothing changes pods unless you apply a suggestion.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Vertical Pod Autoscaler (recommender only)
@@ -27,7 +27,7 @@ releases:
     chart: vertical-pod-autoscaler
     version: 0.17.0
     chartDigest: sha256:06a9056a0d717bc32cfb6e807905ecd740edcc316b5759e9e9efa6152f09f870
-    values: |
+    values:
       # The chart sets no container context and no seccomp profile; the namespace enforces Pod Security restricted.
       podSecurityContext:
         runAsNonRoot: true

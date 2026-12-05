@@ -1,6 +1,6 @@
 # Scans running images and workload configs and writes namespaced reports next
 # to each workload. Optional: scan jobs cost noticeable CPU and memory.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Trivy Operator
@@ -27,7 +27,7 @@ releases:
     chart: trivy-operator
     version: 0.38.1
     chartDigest: sha256:9c1de16f159bb9e1fca820b43cd7c5b1475fa869c2ce90541db0e747e8a4c674
-    values: |
+    values:
       # Pinned by digest; a tag alone can move. The chart joins registry and
       # repository. registry comes second, so Renovate reads both.
       image:
@@ -50,7 +50,7 @@ releases:
         # Only fixable findings are actionable.
         ignoreUnfixed: true
     profiles:
-      single-node: |
+      single-node:
         operator:
           # One scan at a time; each job loads an image and the DB.
           scanJobsConcurrentLimit: 1
@@ -63,7 +63,7 @@ releases:
           # The operator idles under 100Mi; scan jobs set their own.
           requests: {cpu: 20m, memory: 64Mi}
           limits: {memory: 512Mi}
-      multi-node: |
+      multi-node:
         operator:
           # A few parallel scans keep reports fresh without flooding nodes.
           scanJobsConcurrentLimit: 3

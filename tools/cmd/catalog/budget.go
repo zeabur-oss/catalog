@@ -116,7 +116,7 @@ func contributions(cat *catalog.Catalog, target, release string) ([]map[string]a
 	for _, c := range cat.Components {
 		for _, ct := range c.Contributes {
 			if ct.Target == (catalog.ReleaseRef{Component: target, Release: release}) {
-				m, err := catalog.ParseValues(ct.Values)
+				m, err := catalog.ParseValues(string(ct.Values))
 				if err != nil {
 					return nil, fmt.Errorf("%s: %w", c.ID, err)
 				}

@@ -1,7 +1,7 @@
 # Runs MySQL from a MySQLCluster object in the tenant's namespace, one instance
 # or a semi-synchronous primary with replicas, with backups and point-in-time
 # recovery from S3. For applications that need MySQL itself.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: MOCO
@@ -32,20 +32,20 @@ releases:
     chart: moco
     version: 0.28.0
     chartDigest: sha256:98c147a7915f233c0b539824bec7d6748a177ceed25fdfbdbdf41e46d42f9fbb
-    values: |
+    values:
       # Pinned by digest; a tag alone can move.
       image:
         repository: ghcr.io/cybozu-go/moco
         tag: 0.37.0@sha256:32e7cab1bdd8ea302e570685696287a9524017f26eaf4ed63d5929e8053d6fce
     profiles:
-      single-node: |
+      single-node:
         # One node: a second replica gains nothing.
         replicaCount: 1
         resources:
           # The chart asks for 100m and 20Mi; grows with MySQLClusters.
           requests: {cpu: 10m, memory: 64Mi}
           limits: {memory: 256Mi}
-      multi-node: |
+      multi-node:
         # The chart's default, stated: leader election keeps one active.
         replicaCount: 2
         resources:

@@ -4,8 +4,8 @@
       "description": "The `apiVersion` of every component and template file.",
       "oneOf": [
         {
-          "const": "catalog.zeabur.com/v1",
-          "description": "`catalog.zeabur.com/v1`.",
+          "const": "catalog.zeabur.com/v2",
+          "description": "`catalog.zeabur.com/v2`.",
           "type": "string"
         }
       ]
@@ -729,14 +729,14 @@
       "type": "object"
     }
   },
-  "$id": "https://oss-catalog.zeabur.com/v1/schema/template.schema.json",
+  "$id": "https://oss-catalog.zeabur.com/v2/schema/template.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "One application that a project member installs into one namespace.",
   "properties": {
     "apiVersion": {
       "$ref": "#/$defs/ApiVersion",
-      "description": "`catalog.zeabur.com/v1`."
+      "description": "`catalog.zeabur.com/v2`."
     },
     "inputs": {
       "default": [],

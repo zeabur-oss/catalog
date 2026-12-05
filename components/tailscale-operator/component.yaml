@@ -3,7 +3,7 @@
 # without a domain still serves trusted HTTPS; a Service is proxied as it is,
 # without TLS. Optional: it needs a Tailscale account, and an Ingress needs
 # HTTPS and MagicDNS enabled on the tailnet.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: Tailscale Kubernetes operator
@@ -46,7 +46,7 @@ releases:
     chart: tailscale-operator
     version: 1.104.7
     chartDigest: sha256:55d1df3c16b2ac1871908b78f37b4c341b963b3bb626ab1c18ed48b69620ef8b
-    values: |
+    values:
       oauth:
         # Empty, so the chart renders no Secret; the operator mounts
         # operator-oauth, created from the inputs before install.
@@ -68,13 +68,13 @@ releases:
         mode: "false"
         allowImpersonation: "false"
     profiles:
-      single-node: |
+      single-node:
         operatorConfig:
           resources:
             # Chart sets none; one controller and one tailnet node.
             requests: {cpu: 20m, memory: 64Mi}
             limits: {memory: 256Mi}
-      multi-node: |
+      multi-node:
         operatorConfig:
           resources:
             # More Services and Ingresses to reconcile.

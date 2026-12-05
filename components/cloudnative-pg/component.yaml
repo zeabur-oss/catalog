@@ -1,6 +1,6 @@
 # Runs PostgreSQL clusters from a Cluster object in the tenant's namespace:
 # replicas, failover, and backups to S3 through the Barman Cloud plugin.
-apiVersion: catalog.zeabur.com/v1
+apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
   name: CloudNativePG
@@ -31,7 +31,7 @@ releases:
     chart: cloudnative-pg
     version: 0.29.2
     chartDigest: sha256:9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887655960
-    values: |
+    values:
       # Pinned by digest; a tag alone can move.
       image:
         repository: ghcr.io/cloudnative-pg/cloudnative-pg
@@ -45,12 +45,12 @@ releases:
         grafanaDashboard:
           create: false
     profiles:
-      single-node: |
+      single-node:
         resources:
           # Idles near 40Mi; grows with Clusters. Chart sets none.
           requests: {cpu: 10m, memory: 56Mi}
           limits: {memory: 256Mi}
-      multi-node: |
+      multi-node:
         # Leader election keeps one active; the webhook stays up during drains.
         replicaCount: 2
         resources:
@@ -67,7 +67,7 @@ releases:
     chart: plugin-barman-cloud
     version: 0.9.0
     chartDigest: sha256:7fb78e89f25c18737e5649ae3c5e840065052f89757d541eaf310a1706ebd7dd
-    values: |
+    values:
       # Pinned by digest; a tag alone can move. The chart joins registry and
       # repository. registry comes second, so Renovate reads both.
       image:
@@ -78,13 +78,13 @@ releases:
         # Self-signed issuer for the operator-plugin mTLS, made by the chart.
         createIssuer: true
     profiles:
-      single-node: |
+      single-node:
         resources:
           # Idles near 18Mi, about 30Mi on a cluster with apps; backups run in
           # the instance sidecar, not here.
           requests: {cpu: 10m, memory: 32Mi}
           limits: {memory: 128Mi}
-      multi-node: |
+      multi-node:
         resources:
           # Uses about 30Mi on a two-node cluster with apps; the limit leaves
           # room for more Clusters.
