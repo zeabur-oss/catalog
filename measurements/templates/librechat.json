@@ -14,31 +14,31 @@
         {
           "workload": "rag-db",
           "kind": "Cluster",
-          "memory": "110Mi",
+          "memory": "111Mi",
           "cpu": "5m"
         },
         {
           "workload": "librechat",
           "kind": "Deployment",
-          "memory": "263Mi",
-          "cpu": "3m"
+          "memory": "252Mi",
+          "cpu": "2m"
         },
         {
           "workload": "rag-api",
           "kind": "Deployment",
-          "memory": "206Mi",
+          "memory": "225Mi",
           "cpu": "2m"
         },
         {
           "workload": "meilisearch",
           "kind": "StatefulSet",
-          "memory": "8Mi",
+          "memory": "9Mi",
           "cpu": "0"
         },
         {
           "workload": "mongodb-rs0",
           "kind": "StatefulSet",
-          "memory": "181Mi",
+          "memory": "188Mi",
           "cpu": "34m"
         }
       ],
@@ -64,7 +64,7 @@
           "digest": "sha256:a62ce2221b43a9bb57fa6cb733e7047c80132960272c33d5704028f3071a1251"
         }
       ],
-      "sourceDigest": "h1:jVNPLMOZ0SzzKAHJ1DJTjz+XE9R7Js+2okpXNATWae0=",
+      "sourceDigest": "h1:Ow0VrMSB/trsGjPYuju8QUC6o7bss3eYL5nGhEEcF50=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",

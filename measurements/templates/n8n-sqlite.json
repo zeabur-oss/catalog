@@ -14,8 +14,8 @@
         {
           "workload": "n8n",
           "kind": "Deployment",
-          "memory": "330Mi",
-          "cpu": "2m"
+          "memory": "331Mi",
+          "cpu": "3m"
         },
         {
           "workload": "task-runner",
@@ -36,7 +36,7 @@
           "digest": "sha256:7d6bf76088a08962b812a39dcb8c5ef7b038253a21f69fc4a2bfc1b6e9e486b9"
         }
       ],
-      "sourceDigest": "h1:W1vwQ7MPxub0ANkcRcKekkdPhUubWTfL2oz0NDn48G0=",
+      "sourceDigest": "h1:b3gYk8xwe7UqgdVuMZTDYTpGi7bO1MjF0o7wnNmqNNY=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="

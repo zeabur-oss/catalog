@@ -20,8 +20,8 @@
         {
           "workload": "halo",
           "kind": "StatefulSet",
-          "memory": "342Mi",
-          "cpu": "8m"
+          "memory": "349Mi",
+          "cpu": "7m"
         }
       ],
       "versions": [
@@ -31,7 +31,7 @@
           "digest": "sha256:94ca6f3446383217d9a5a2bbed1d41a255330ba57d03ac4d0273736357ff501d"
         }
       ],
-      "sourceDigest": "h1:Uf9SC5cHCZ/RaaoTHrW5nryiz/wxxqTYRypafrQwh9A=",
+      "sourceDigest": "h1:MvTLg8fdd1Q1hi+9Nx0jYaP0rTIDz4IKXVik/cvaVSo=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",

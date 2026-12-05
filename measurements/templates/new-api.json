@@ -14,14 +14,14 @@
         {
           "workload": "newapi-db",
           "kind": "Cluster",
-          "memory": "61Mi",
-          "cpu": "4m"
+          "memory": "54Mi",
+          "cpu": "5m"
         },
         {
           "workload": "new-api",
           "kind": "Deployment",
-          "memory": "48Mi",
-          "cpu": "5m"
+          "memory": "47Mi",
+          "cpu": "6m"
         }
       ],
       "versions": [
@@ -31,7 +31,7 @@
           "digest": "sha256:abf1f675efa1847b90c049c03766e2daaf62a78998aae3625cf34b6a045b1b97"
         }
       ],
-      "sourceDigest": "h1:R2LKYd7jkkUPv22XtwxA+dlIvQgHDmIl4DpWPR98rqo=",
+      "sourceDigest": "h1:GFraWvjYX6hxJXYYFtcQDCuO2sR/mWzaglER6gx+tQY=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",

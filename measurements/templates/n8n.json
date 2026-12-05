@@ -14,13 +14,13 @@
         {
           "workload": "n8n-db",
           "kind": "Cluster",
-          "memory": "114Mi",
-          "cpu": "6m"
+          "memory": "97Mi",
+          "cpu": "7m"
         },
         {
           "workload": "n8n",
           "kind": "Deployment",
-          "memory": "357Mi",
+          "memory": "317Mi",
           "cpu": "3m"
         },
         {
@@ -42,7 +42,7 @@
           "digest": "sha256:7d6bf76088a08962b812a39dcb8c5ef7b038253a21f69fc4a2bfc1b6e9e486b9"
         }
       ],
-      "sourceDigest": "h1:siDma27t6ChIPmHNE1rLq5KWuX+VM5I2PQVTP2OCAdI=",
+      "sourceDigest": "h1:I1e2y9XH43hY/spjuqN40N9ozaXyIkdI12CgjmQNeBg=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",

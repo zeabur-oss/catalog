@@ -14,14 +14,14 @@
         {
           "workload": "wordpress",
           "kind": "Deployment",
-          "memory": "61Mi",
-          "cpu": "2m"
+          "memory": "60Mi",
+          "cpu": "1m"
         },
         {
           "workload": "mariadb",
           "kind": "StatefulSet",
           "memory": "98Mi",
-          "cpu": "8m"
+          "cpu": "12m"
         }
       ],
       "versions": [
@@ -46,7 +46,7 @@
           "digest": "sha256:82d93a279778e5307902813c402b9118521e8104459a0e350ed719f6d6c4d1ab"
         }
       ],
-      "sourceDigest": "h1:Lvcc8l3FOIVAV5qtdcITLgvD5WOmnPoseKJkwrueI3k=",
+      "sourceDigest": "h1:0vLYGe40UupZRdltKd2A8ORPXdVcRMvDFUDOgwsIITY=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "mariadb-operator": "h1:Y4JfOY5lwJPnK3JATc12ffwiPJfu990FiqRESbCzjo0=",

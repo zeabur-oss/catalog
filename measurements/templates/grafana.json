@@ -14,14 +14,14 @@
         {
           "workload": "grafana-db",
           "kind": "Cluster",
-          "memory": "74Mi",
-          "cpu": "26m"
+          "memory": "73Mi",
+          "cpu": "34m"
         },
         {
           "workload": "grafana",
           "kind": "Deployment",
-          "memory": "258Mi",
-          "cpu": "33m"
+          "memory": "252Mi",
+          "cpu": "45m"
         }
       ],
       "versions": [
@@ -31,7 +31,7 @@
           "digest": "sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101"
         }
       ],
-      "sourceDigest": "h1:ZbNA6q7AusiJF7mbjE3NazWnp3AwvqneZ96QtXeO3lg=",
+      "sourceDigest": "h1:5o3QT+l0okpng6GQBM3UJOQSodSt/XjtY/7vgn9j9K8=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",

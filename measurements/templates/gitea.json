@@ -14,13 +14,13 @@
         {
           "workload": "gitea-db",
           "kind": "Cluster",
-          "memory": "62Mi",
-          "cpu": "5m"
+          "memory": "64Mi",
+          "cpu": "4m"
         },
         {
           "workload": "gitea",
           "kind": "Deployment",
-          "memory": "93Mi",
+          "memory": "91Mi",
           "cpu": "1m"
         }
       ],
@@ -31,7 +31,7 @@
           "digest": "sha256:94807314454f6525994a3b76286ba12bc7e7f8cd14f61d9e67431767f8103306"
         }
       ],
-      "sourceDigest": "h1:gx+GgQtoSbRmVkSJ54iQfcX7lFVBwN7OPS6osf8S+3U=",
+      "sourceDigest": "h1:WF0e2iKNS4DeNX7wXpb1InSCL6PzX9nB6FwoToLKxqs=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",

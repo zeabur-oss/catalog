@@ -14,7 +14,7 @@
         {
           "workload": "cliproxyapi",
           "kind": "Deployment",
-          "memory": "21Mi",
+          "memory": "22Mi",
           "cpu": "0"
         }
       ],
@@ -25,7 +25,7 @@
           "digest": "sha256:29717a242f16aa12256b36a2d86f5ac7bbfe2dd002f23ce66eeb27fddbc096c0"
         }
       ],
-      "sourceDigest": "h1:otqJaIjfIoRy9giurQJmo4PvESOp7ifPXYZQrE7O7wM=",
+      "sourceDigest": "h1:hAxj0Obczbw+jWZKph6lb1OdUUwQmXJTauxB1Ry0/+o=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
