@@ -8,6 +8,6 @@ if [[ -n "$unformatted" ]]; then
   echo "$unformatted" >&2
   exit 1
 fi
-shellcheck scripts/ci/*.sh
+shellcheck scripts/*.sh scripts/ci/*.sh
 scripts/ci/patterns.sh
 jactionlint

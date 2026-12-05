@@ -50,6 +50,61 @@
           ];
           doCheck = false;
         };
+        # The commit the static API names. A build from a dirty checkout names its HEAD, as
+        # `git rev-parse HEAD` does.
+        commit = self.rev or (pkgs.lib.removeSuffix "-dirty" (self.dirtyRev or ""));
+        # The charts and manifest bodies that `zeabur-catalog api` renders, in the layout of its
+        # cache. Their pins (chartDigest, urlDigests) make them fixed, so this derivation may use
+        # the network and nix checks its hash. The name follows components/: a changed pin builds a
+        # new path instead of reusing an old cache from the store. After a change of a pin, run
+        # scripts/update-charts-hash.sh.
+        components = builtins.path {
+          path = ./components;
+          name = "components";
+        };
+        charts = pkgs.stdenvNoCC.mkDerivation {
+          name = "catalog-charts-${
+            builtins.substring 0 12 (
+              builtins.hashString "sha256" (builtins.unsafeDiscardStringContext "${components}")
+            )
+          }";
+          nativeBuildInputs = [
+            zeabur-catalog
+            pkgs.kubernetes-helm
+            pkgs.curl
+          ];
+          SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+          impureEnvVars = pkgs.lib.fetchers.proxyImpureEnvVars;
+          outputHashMode = "recursive";
+          outputHashAlgo = "sha256";
+          outputHash = pkgs.lib.removeSuffix "\n" (builtins.readFile ./nix/charts.hash);
+          buildCommand = ''
+            export HOME=$TMPDIR
+            cd ${self}
+            zeabur-catalog fetch --cache $out
+            # helm's repository configuration and index cache change with the repositories, not
+            # with the pins.
+            rm -rf $out/helm
+          '';
+        };
+        # The static API of the release: api-v<N>.tar.gz holds this directory. It renders from
+        # the charts only; a chart or manifest that is not there fails the build.
+        api =
+          pkgs.runCommand "catalog-api-${version}"
+            {
+              nativeBuildInputs = [
+                zeabur-catalog
+                pkgs.kubernetes-helm
+              ];
+            }
+            ''
+              export HOME=$TMPDIR
+              cp -r ${charts} $TMPDIR/cache
+              chmod -R u+w $TMPDIR/cache
+              cd ${self}
+              zeabur-catalog api --version ${version} --commit ${commit} \
+                --cache $TMPDIR/cache --offline --out $out
+            '';
         # The check tier runs this API server with etcd and no nodes. Keep the version equal to the RKE2
         # release in config/kubernetes.yaml.
         kube-apiserver = pkgs.buildGoModule rec {
@@ -76,10 +131,14 @@
       in
       {
         packages = {
-          inherit zeabur-catalog kube-apiserver;
+          inherit
+            zeabur-catalog
+            kube-apiserver
+            charts
+            api
+            ;
           # The bundle that a release publishes. Zeabur OSS builds this output at its
-          # pinned commit, so it embeds the same bytes as the release. The static API needs helm
-          # to fetch charts, so scripts/ci/release.sh builds it outside this sandbox.
+          # pinned commit, so it embeds the same bytes as the release.
           release = pkgs.runCommand "catalog-release" { nativeBuildInputs = [ zeabur-catalog ]; } ''
             cp -r ${self} src
             chmod -R u+w src

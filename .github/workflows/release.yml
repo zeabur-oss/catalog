@@ -99,8 +99,10 @@ jobs:
         with:
           version: ${{ env.VERSION }}
       - name: Check that a rebuild at the tag makes the same bytes
+        # Without substitutes, nix builds the bundle, the charts and the API again instead of
+        # downloading the build job's outputs from the cache.
         run: |
-          scripts/ci/release.sh "$VERSION" rebuilt
+          NIX_CONFIG="substitute = false" scripts/ci/release.sh "$VERSION" rebuilt
           for file in rebuilt/*; do
             cmp "$file" "downloaded/${file#rebuilt/}" ||
               { echo "::error::${file#rebuilt/} differs from a rebuild at $VERSION"; exit 1; }

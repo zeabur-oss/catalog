@@ -121,7 +121,7 @@ v0.5.1 及之前的版本由 `zeabur-oss/.github` 的 `release.yml` 簽署，驗
 
 ```sh
 nix build .#release
-cargo run -p zeabur-catalog -- api --version X.Y.Z
+nix build .#api
 ```
 
 `nix build .#release` 建置的 `bundle.tar.gz` 包含：
@@ -136,6 +136,6 @@ cargo run -p zeabur-catalog -- api --version X.Y.Z
 - `LICENSE`
 - `README.md`
 
-`zeabur-catalog api` 將 API 寫入 `out/api/v2/`，並用對應的 schema 檢查每個檔案。這個指令會渲染 chart，需要 helm 和網路連線。`scripts/ci/release.sh <version> <dir>` 會按發布版本的方式，將 API 打包成 `api-v2.tar.gz`。
+`nix build .#api` 將 API 建置到 `result/v2/`，並用對應的 schema 檢查每個檔案。它從 `.#charts` 這個固定輸出的 derivation 取得元件鎖定的 chart 和 manifest（`chartDigest`、`urlDigests`）來渲染，不需要網路連線。鎖定的版本變更時，`scripts/update-charts-hash.sh` 會把 chart 的新雜湊寫入 `nix/charts.hash`。`scripts/ci/release.sh <version> <dir>` 會按發布版本的方式，將 API 打包成 `api-v2.tar.gz`。
 
 這些指令建置的檔案會與發布版本逐位元組相同。工具可以先從尚未發布的 commit 建置檔案，等該 commit 發布後，再與已簽章的版本比對。
