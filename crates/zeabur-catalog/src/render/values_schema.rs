@@ -224,10 +224,10 @@ impl Chart {
                 else {
                     continue;
                 };
-                merge(&mut taken, &at_path(parent, table.clone()));
+                under(&mut taken, &at_path(parent, table.clone()), true);
             }
         }
-        merge(&mut own, &taken);
+        under(&mut own, &taken, true);
         Self {
             defaults: own,
             ..chart
@@ -236,7 +236,23 @@ impl Chart {
 
     /// Fills in `values` from the chart's defaults and those of its subcharts.
     fn coalesce(&self, values: &mut Values) {
-        under(values, &self.defaults);
+        // Helm keeps a `null` under the key of a subchart until it coalesces that subchart, so
+        // that the subchart's own default goes too.
+        let subchart = |key: &str| self.subcharts.iter().any(|s| s.name == key);
+        for (key, default) in &self.defaults {
+            match (values.get_mut(key), default) {
+                (None, _) => {
+                    values.insert(key.clone(), default.clone());
+                }
+                (Some(Value::Null), _) => {
+                    values.remove(key);
+                }
+                (Some(Value::Object(values)), Value::Object(defaults)) => {
+                    under(values, defaults, subchart(key));
+                }
+                (Some(_), _) => {}
+            }
+        }
         let global = match values.get("global") {
             Some(Value::Object(global)) => global.clone(),
             _ => Values::new(),
@@ -288,33 +304,21 @@ fn lookup<'a>(values: &'a Values, path: &str) -> Option<&'a Value> {
     Some(value)
 }
 
-/// Fills in `values` from `defaults` as Helm coalesces a chart's values: a key that `values`
-/// lacks takes the default, a mapping in both fills in key by key, and `null` over a default
-/// removes the key.
-fn under(values: &mut Values, defaults: &Values) {
+/// Fills in `values` from `defaults` as Helm's `coalesceTablesFullKey` does: a key that
+/// `values` lacks takes the default, and a mapping in both fills in key by key. A `null` over a
+/// default removes the key, or stays when `keep_null` (Helm's merge mode).
+fn under(values: &mut Values, defaults: &Values, keep_null: bool) {
     for (key, default) in defaults {
         match (values.get_mut(key), default) {
             (None, _) => {
                 values.insert(key.clone(), default.clone());
             }
-            (Some(Value::Null), _) => {
+            (Some(Value::Null), _) if !keep_null => {
                 values.remove(key);
             }
-            (Some(Value::Object(values)), Value::Object(defaults)) => under(values, defaults),
-            (Some(_), _) => {}
-        }
-    }
-}
-
-/// Fills in `values` from `other` as Helm's `MergeTables` does: a key that `values` lacks takes
-/// the value of `other`, and a mapping in both fills in key by key.
-fn merge(values: &mut Values, other: &Values) {
-    for (key, theirs) in other {
-        match (values.get_mut(key), theirs) {
-            (None, _) => {
-                values.insert(key.clone(), theirs.clone());
+            (Some(Value::Object(values)), Value::Object(defaults)) => {
+                under(values, defaults, keep_null);
             }
-            (Some(Value::Object(ours)), Value::Object(theirs)) => merge(ours, theirs),
             (Some(_), _) => {}
         }
     }
@@ -344,7 +348,7 @@ fn over_global(values: &mut Values, parent: Values) {
     for (key, value) in parent {
         match (own.get(&key), value) {
             (Some(Value::Object(theirs)), Value::Object(mut ours)) => {
-                under(&mut ours, theirs);
+                under(&mut ours, theirs, false);
                 own.insert(key, Value::Object(ours));
             }
             (Some(Value::Object(_)), _) => {}
@@ -643,6 +647,27 @@ mod tests {
         assert_eq!(port(json!({"tags": {"extra": false}})), None);
         let both = json!({"child": {"enabled": true}, "tags": {"extra": false}});
         assert_eq!(port(both), Some(json!(80)));
+    }
+
+    /// Both charts default `child.probe.httpGet`; the person's `null` removes it, as with Helm,
+    /// and leaves only their `exec`.
+    #[test]
+    fn a_null_for_a_subchart_value_removes_the_subchart_default_too() {
+        let mut chart = parent(Dependency {
+            name: "child".to_owned(),
+            ..Dependency::default()
+        });
+        chart.defaults = values(json!({"child": {"probe": {"httpGet": {"path": "/"}}}}));
+        if let Some(child) = chart.subcharts.first_mut() {
+            child.defaults = values(json!({"probe": {"httpGet": {"path": "/healthz"}}}));
+        }
+        let set =
+            values(json!({"child": {"probe": {"httpGet": null, "exec": {"command": ["true"]}}}}));
+        let got = chart.install_values(set);
+        assert_eq!(
+            lookup(&got, "child.probe"),
+            Some(&json!({"exec": {"command": ["true"]}}))
+        );
     }
 
     /// The child exports `data` and has `service`; the parent imports both, and its own `web.tls`
