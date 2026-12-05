@@ -282,6 +282,6 @@ Renovate 會一起更新映像檔和 chart 的版本與 digest，但無法讀取
 
 每次安裝的結果必須一致。chart 不得產生密鑰或憑證。需要產生的值要放在 `secrets` 或 `generated`。憑證由 cert-manager 提供。如果兩次渲染的結果不同，`zeabur-catalog render` 會失敗。
 
-chart 有 `values.schema.json` 時，API 會發布它（見[版本與 API](releases.mdx#api)）。`zeabur-catalog render` 會把 chart 的 `values.yaml` 加上 release 的設定值和 `e2e.yaml` 的測試值，依 `$schema` 指定的 draft 用這個 schema 檢查。有值不通過，或 schema 無法讀取（例如 `$ref` 指向別的檔案）時，`zeabur-catalog render` 會失敗。
+chart 有 `values.schema.json` 時，API 會發布它（見[版本與 API](releases.mdx#api)）。`zeabur-catalog render` 會把 chart 的 `values.yaml` 加上 release 的設定值和 `e2e.yaml` 的測試值，再像 Helm 一樣把每個啟用的 subchart 的 `values.yaml` 放進它的鍵下，依 `$schema` 指定的 draft 用這個 schema 檢查。有值不通過，或 schema 無法讀取（例如 `$ref` 指向別的檔案）時，`zeabur-catalog render` 會失敗。
 
 完整欄位定義請見[元件 JSON Schema](../../../schema/v2/component.schema.json)。

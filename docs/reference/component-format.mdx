@@ -282,6 +282,6 @@ Renovate updates image and chart versions together with their digests. It can't 
 
 Installation results must be consistent: charts must not generate keys or certificates. Put values that need generation in `secrets` or `generated`; cert-manager supplies certificates. If two renders produce different results, `zeabur-catalog render` fails.
 
-When a chart has a `values.schema.json`, the API publishes it (see [Releases and the API](releases.mdx#the-api)). `zeabur-catalog render` checks the chart's `values.yaml`, with the release's values and the test values of `e2e.yaml` over it, against that schema, in the draft that its `$schema` names. It fails on a value that does not pass and on a schema that it cannot read, such as one with a `$ref` to another file.
+When a chart has a `values.schema.json`, the API publishes it (see [Releases and the API](releases.mdx#the-api)). `zeabur-catalog render` checks the chart's `values.yaml`, with the release's values and the test values of `e2e.yaml` over it and the `values.yaml` of each subchart that is on under its key, as Helm coalesces them, against that schema, in the draft that its `$schema` names. It fails on a value that does not pass and on a schema that it cannot read, such as one with a `$ref` to another file.
 
 For the complete field definitions, see the [component JSON Schema](../../schema/v2/component.schema.json).

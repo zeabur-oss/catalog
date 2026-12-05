@@ -206,6 +206,32 @@ impl Cache {
         run(Command::new("tar").arg("-xzOf").arg(&chart).arg(entry)).map(Some)
     }
 
+    /// The directory of the chart of `release` unpacked once, the one that holds its
+    /// `Chart.yaml`. Each subchart `.tgz` in a `charts/` directory is unpacked too, into
+    /// `<file>.d` beside it.
+    pub(crate) fn unpacked(&self, release: &HelmRelease) -> Result<PathBuf, String> {
+        let chart = self.chart(release)?;
+        let dir = chart.with_extension("d");
+        if !dir.is_dir() {
+            let partial = chart.with_extension(format!("d.{}", std::process::id()));
+            if partial.exists() {
+                fs::remove_dir_all(&partial).map_err(|e| format!("{}: {e}", partial.display()))?;
+            }
+            let top = unpack(&chart, &partial)?;
+            unpack_subcharts(&top)?;
+            // Another run can unpack the same chart at the same time.
+            if let Err(e) = fs::rename(&partial, &dir)
+                && !dir.is_dir()
+            {
+                return Err(format!("{}: {e}", dir.display()));
+            }
+            if partial.exists() {
+                fs::remove_dir_all(&partial).map_err(|e| format!("{}: {e}", partial.display()))?;
+            }
+        }
+        chart_root(&dir)
+    }
+
     /// The body of `url`, downloaded once.
     fn download(&self, url: &str) -> Result<Vec<u8>, String> {
         let file = self.entry("manifests", &[url]);
@@ -291,6 +317,53 @@ fn tgz(dir: &Path) -> Option<PathBuf> {
     match found.as_slice() {
         [one] => Some(one.clone()),
         _ => None,
+    }
+}
+
+/// Unpacks the chart archive `tgz` into the new directory `into` and returns the directory
+/// of the chart in it.
+fn unpack(tgz: &Path, into: &Path) -> Result<PathBuf, String> {
+    fs::create_dir_all(into).map_err(|e| format!("{}: {e}", into.display()))?;
+    run(Command::new("tar").arg("-xzf").arg(tgz).arg("-C").arg(into))?;
+    chart_root(into)
+}
+
+/// Unpacks each `.tgz` in `charts/` of the chart in `chart`, and of its subcharts, into
+/// `<file>.d`.
+fn unpack_subcharts(chart: &Path) -> Result<(), String> {
+    let charts = chart.join("charts");
+    let Ok(entries) = fs::read_dir(&charts) else {
+        return Ok(());
+    };
+    let paths = entries
+        .map(|e| e.map(|e| e.path()))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| format!("{}: {e}", charts.display()))?;
+    for path in paths {
+        let sub = if path.is_dir() {
+            path
+        } else if path.extension().is_some_and(|x| x == "tgz") {
+            let mut into = path.clone().into_os_string();
+            into.push(".d");
+            unpack(&path, Path::new(&into))?
+        } else {
+            continue;
+        };
+        unpack_subcharts(&sub)?;
+    }
+    Ok(())
+}
+
+/// The one directory in `dir` that holds a `Chart.yaml`: where a chart archive unpacks.
+pub(crate) fn chart_root(dir: &Path) -> Result<PathBuf, String> {
+    let found: Vec<PathBuf> = fs::read_dir(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.join("Chart.yaml").is_file())
+        .collect();
+    match found.as_slice() {
+        [one] => Ok(one.clone()),
+        _ => Err(format!("{}: expected one chart", dir.display())),
     }
 }
 
