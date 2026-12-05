@@ -297,6 +297,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         let e2e = component_e2e(root, id)?;
         let accounts = default_accounts(component);
         let mut webhook = false;
+        let mut crds = Vec::new();
         for release in accounts.iter().chain(&component.releases) {
             let name = release.name().unwrap_or_default();
             for version in &versions {
@@ -332,6 +333,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                     }
                 };
                 webhook |= docs.iter().any(is_webhook);
+                crds.extend(docs.iter().filter_map(crd_scope));
                 let first = versions.first() == Some(version);
                 let images = unpinned_allowed(release).filter(|_| first);
                 for refused in refusals(&on, component.security.pod_security, images, &docs) {
@@ -352,6 +354,14 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         if webhook && component.health.is_empty() {
             found.push(FieldPath::root(), RenderProblem::WebhookWithoutHealth);
         }
+        // `check` judges the kinds it knows; the CRDs of the render give the scope of the rest.
+        let scope = |group: &str, kind: &str| {
+            crds.iter()
+                .find(|(g, k, _)| g == group && k == kind)
+                .filter(|_| crate::check::builtin_scope(group, kind).is_none())
+                .map(|(_, _, namespaced)| *namespaced)
+        };
+        crate::check::health_scope_problems(component, scope, &mut found);
         problems.extend(found.into_vec());
         crate::output::info(&format!("rendered {id}"));
     }
@@ -590,6 +600,20 @@ fn unpinned_allowed(release: &Release) -> Option<&[String]> {
         Release::Inline(_) | Release::Unknown => Some(&[]),
         Release::Manifest(_) => None,
     }
+}
+
+/// The group, kind and scope of `doc` when it is a CRD: `true` when its objects are namespaced.
+#[expect(
+    clippy::disallowed_types,
+    reason = "a rendered object may be of any kind"
+)]
+fn crd_scope(doc: &Value) -> Option<(String, String, bool)> {
+    if Head::of(doc).kind != "CustomResourceDefinition" {
+        return None;
+    }
+    let crd: CustomResourceDefinition = serde_json::from_value(doc.clone()).ok()?;
+    let spec = crd.spec;
+    Some((spec.group, spec.names.kind, spec.scope == "Namespaced"))
 }
 
 /// An admission webhook, which the API server calls before it stores an object.

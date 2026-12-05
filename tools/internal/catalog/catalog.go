@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v4"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // Component is one upstream, at components/<id>/component.yaml. A cluster administrator installs it.
@@ -263,63 +264,87 @@ type DetectedWorkload struct {
 	Labels map[string]string `yaml:"labels"`
 }
 
-// Health is a read-only check of an installed component: one kubectl wait
-// that applies nothing, so it can run on a production cluster.
+// Health is a read-only check of an installed component that applies nothing, so it can run
+// on a production cluster.
 type Health struct {
 	Name string `yaml:"name"`
 	// The objects to wait for.
 	Resource HealthResource `yaml:"resource"`
-	// The condition the objects reach, such as Ready. A Deployment, DaemonSet or StatefulSet has none:
-	// it is ready when its rollout is complete.
+	// The condition the objects reach, such as Available, for a kind that kstatus cannot judge.
+	// Without it, the objects are ready when kstatus finds them Current.
 	Condition string `yaml:"condition"`
 	Timeout   string `yaml:"timeout"`
 	// What to do when the check fails, in English. An installer shows it to the reader.
 	Advice string `yaml:"advice"`
 }
 
-// HealthResource names the objects of one kind by name, by labels, or all of them.
+// HealthResource names the objects of one kind: one by name, or those that the selector selects.
 type HealthResource struct {
-	// The kind of the objects. A kind outside the core and apps groups that shares a name with
-	// another has its group after a dot, such as Node.longhorn.io.
-	Kind string `yaml:"kind"`
+	APIVersion string `yaml:"apiVersion"`
+	Kind       string `yaml:"kind"`
+	// The namespace of the objects, for a namespaced kind.
+	Namespace string `yaml:"namespace"`
 	// The name of one object.
 	Name string `yaml:"name"`
-	// The labels of the objects, each a key with its value.
-	Selector map[string]string `yaml:"selector"`
-	// Every object of the kind.
-	All bool `yaml:"all"`
-	// The namespace of the objects. A kind that has namespaces needs it, and any other kind can't have it.
-	Namespace string `yaml:"namespace"`
+	// The labels of the objects. An empty selector selects every object.
+	Selector *LabelSelector `yaml:"selector"`
 }
 
-// healthKind is a kind that a health check can wait for.
-type healthKind struct {
-	resource   string // the resource that kubectl names
-	namespaced bool
+// LabelSelector is a Kubernetes label selector.
+type LabelSelector struct {
+	MatchLabels      map[string]string `yaml:"matchLabels"`
+	MatchExpressions []struct {
+		Key      string   `yaml:"key"`
+		Operator string   `yaml:"operator"`
+		Values   []string `yaml:"values"`
+	} `yaml:"matchExpressions"`
 }
 
-// healthKinds are the kinds that a health check can wait for.
-var healthKinds = map[string]healthKind{
-	"APIService":       {"apiservices.apiregistration.k8s.io", false},
-	"DaemonSet":        {"daemonsets.apps", true},
-	"Deployment":       {"deployments.apps", true},
-	"GatewayClass":     {"gatewayclasses.gateway.networking.k8s.io", false},
-	"Node.longhorn.io": {"nodes.longhorn.io", true},
-	"Pod":              {"pods", true},
-	"StatefulSet":      {"statefulsets.apps", true},
+// String returns s as kubectl -l reads it; empty for every object.
+func (s LabelSelector) String() (string, error) {
+	ls := &metav1.LabelSelector{MatchLabels: s.MatchLabels}
+	for _, e := range s.MatchExpressions {
+		ls.MatchExpressions = append(ls.MatchExpressions, metav1.LabelSelectorRequirement{
+			Key: e.Key, Operator: metav1.LabelSelectorOperator(e.Operator), Values: e.Values})
+	}
+	selector, err := metav1.LabelSelectorAsSelector(ls)
+	if err != nil {
+		return "", err
+	}
+	return selector.String(), nil
 }
 
-// Wait returns the wait that runs h.
-func (h Health) Wait() Wait {
-	r, k := h.Resource, healthKinds[h.Resource.Kind]
-	w := Wait{Resource: k.resource, Namespace: r.Namespace, Selector: r.Selector, All: r.All}
+// Wait returns the wait that runs h. A check with a condition waits for it, a Pod for its Ready
+// condition, and any other object until kstatus finds it Current.
+func (h Health) Wait() (Wait, error) {
+	r := h.Resource
+	group, version, ok := strings.Cut(r.APIVersion, "/")
+	if !ok {
+		group, version = "", r.APIVersion
+	}
+	// kubectl reads kind.version.group as a kind of that version and group.
+	resource := strings.ToLower(r.Kind)
+	if group != "" {
+		resource += "." + version + "." + group
+	}
+	w := Wait{Resource: resource, Namespace: r.Namespace}
 	if r.Name != "" {
 		w.Resource += "/" + r.Name
 	}
-	if h.Condition != "" {
-		w.Condition = "condition=" + h.Condition
+	if r.Selector != nil {
+		selector, err := r.Selector.String()
+		if err != nil {
+			return Wait{}, err
+		}
+		w.LabelSelector, w.All = selector, selector == ""
 	}
-	return w
+	switch {
+	case h.Condition != "":
+		w.Condition = "condition=" + h.Condition
+	case group == "" && r.Kind == "Pod":
+		w.Condition = "condition=Ready"
+	}
+	return w, nil
 }
 
 // Smoke is an e2e check after install.

@@ -66,11 +66,11 @@ security:
 
 health:
   - name: operator
-    resource: {kind: Deployment, name: keda-operator, namespace: keda}
+    resource: {apiVersion: apps/v1, kind: Deployment, namespace: keda, name: keda-operator}
     timeout: 60s
     advice: Nothing is scaled on events until the KEDA operator runs. Check its pods with kubectl -n keda get pods.
   - name: webhook
-    resource: {kind: Deployment, name: keda-admission-webhooks, namespace: keda}
+    resource: {apiVersion: apps/v1, kind: Deployment, namespace: keda, name: keda-admission-webhooks}
     timeout: 60s
     advice: Scaled objects can't be created or changed until the KEDA admission webhook runs. Check its pods with kubectl -n keda get pods.
 

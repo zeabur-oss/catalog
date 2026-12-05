@@ -613,7 +613,11 @@ func (t *Tester) smoke(c *Component) (err error) {
 		slog.Info("health", "component", c.ID, "check", h.Name)
 		// A check describes an installed component at rest. Right after
 		// install, the objects it waits for may not exist yet.
-		if err := h.Wait().Run(kubectl, "", h.Timeout); err != nil {
+		w, err := h.Wait()
+		if err == nil {
+			err = w.Run(kubectl, "", h.Timeout)
+		}
+		if err != nil {
 			return fmt.Errorf("health %s: %w", h.Name, err)
 		}
 	}
