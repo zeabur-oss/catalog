@@ -282,6 +282,6 @@ Renovate 会一起更新镜像和 chart 的版本与 digest，但无法读取 UR
 
 安装结果必须一致：chart 不得生成密钥或证书。需要生成的值放在 `secrets` 或 `generated` 中；证书由 cert-manager 提供。如果两次渲染的结果不同，`zeabur-catalog render` 会失败。
 
-chart 有 `values.schema.json` 时，API 会发布它（见[版本与 API](releases.mdx#api)）。`zeabur-catalog render` 会把 chart 的 `values.yaml` 加上 release 的配置值和 `e2e.yaml` 的测试值，按 `$schema` 指定的 draft 用这个 schema 检查。有值不通过，或 schema 无法读取（例如 `$ref` 指向别的文件）时，`zeabur-catalog render` 会失败。
+chart 有 `values.schema.json` 时，API 会发布它（见[版本与 API](releases.mdx#api)）。`zeabur-catalog render` 会把 chart 的 `values.yaml` 加上 release 的配置值和 `e2e.yaml` 的测试值，再像 Helm 一样把每个启用的 subchart 的 `values.yaml` 放进它的键下，按 `$schema` 指定的 draft 用这个 schema 检查。有值不通过，或 schema 无法读取（例如 `$ref` 指向别的文件）时，`zeabur-catalog render` 会失败。
 
 完整字段定义见[组件 JSON Schema](../../../schema/v2/component.schema.json)。
