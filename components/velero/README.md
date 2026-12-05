@@ -14,6 +14,8 @@ Prepare an S3 bucket outside this cluster. If you store backups in the cluster, 
 - The key `cloud` of the Secret `velero-credentials`: the bucket's keys as an AWS-style credentials file, with a `[default]` profile that sets `aws_access_key_id` and `aws_secret_access_key`.
 - `deployNodeAgent`: leave it `false` unless you need volume files in backups. When `true`, a node agent runs as root on every node, mounts host paths and holds Velero's token, and the `velero` namespace must allow the privileged Pod Security level.
 
+Helm replaces a list as a whole, so set the whole location item. Copy its fixed fields, such as `provider` and `caCertRef`, from the component's values; the settings refuse an item without them.
+
 ## Use it
 
 In Zeabur OSS, open **Cluster** → **Backups** to set the backup location and schedule, run a backup, and restore. See [Back up a cluster and restore from a backup](https://oss.zeabur.com/docs/zeabur/cluster/backups/).
