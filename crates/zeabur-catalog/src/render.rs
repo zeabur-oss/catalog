@@ -6,6 +6,7 @@
 //! fetches charts and manifests into a cache.
 
 pub(crate) mod template;
+pub(crate) mod values_schema;
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -27,11 +28,14 @@ use sha2::{Digest, Sha256};
 use zeabur_catalog_engine::pod_security;
 use zeabur_catalog_format::Catalog;
 use zeabur_catalog_format::common::PodSecurity;
-use zeabur_catalog_format::component::{HelmRelease, ManifestRelease, Release, default_accounts};
+use zeabur_catalog_format::component::{
+    Component, HelmRelease, ManifestRelease, Release, default_accounts,
+};
 use zeabur_catalog_format::contributions::Contributions;
 use zeabur_catalog_format::problem::{
     FieldPath, ObjectName, Problem, Problems, RenderProblem, Rendering,
 };
+use zeabur_catalog_format::values::Values;
 
 use crate::e2e::ComponentE2e;
 
@@ -66,6 +70,25 @@ impl Cache {
         };
         base.map(|b| Self(b.join("catalog")))
             .ok_or_else(|| "no cache directory: set HOME".to_owned())
+    }
+
+    /// The cache in `dir`.
+    #[cfg(test)]
+    pub(crate) const fn at(dir: PathBuf) -> Self {
+        Self(dir)
+    }
+
+    /// The directory that holds the chart of `release`, where a test puts a chart that it made.
+    #[cfg(test)]
+    pub(crate) fn chart_dir(&self, release: &HelmRelease) -> PathBuf {
+        let repo = release.repo.as_deref().unwrap_or_default();
+        let parts = [
+            repo,
+            &release.chart,
+            &release.version,
+            &release.chart_digest,
+        ];
+        self.entry("charts", &parts)
     }
 
     /// The entry of `parts`: the SHA-256 of the parts, so different parts never share one.
@@ -137,6 +160,26 @@ impl Cache {
             }
         }
         Ok(chart)
+    }
+
+    /// The file `name` at the top of the chart of `release`, such as `values.schema.json`, as
+    /// the chart has it; `None` when the chart has no such file. A file of a subchart does not
+    /// count.
+    pub(crate) fn chart_file(
+        &self,
+        release: &HelmRelease,
+        name: &str,
+    ) -> Result<Option<Vec<u8>>, String> {
+        let chart = self.chart(release)?;
+        let list = run(Command::new("tar").arg("-tzf").arg(&chart))?;
+        let list = String::from_utf8_lossy(&list);
+        let Some(entry) = list
+            .lines()
+            .find(|entry| entry.split_once('/').is_some_and(|(_, rest)| rest == name))
+        else {
+            return Ok(None);
+        };
+        run(Command::new("tar").arg("-xzOf").arg(&chart).arg(entry)).map(Some)
     }
 
     /// The body of `url`, downloaded once.
@@ -305,6 +348,11 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                     release: name.to_owned(),
                     version: version.clone(),
                 };
+                let first = versions.first() == Some(version);
+                if first && let Release::Helm(helm) = release {
+                    let values = e2e.release_values(helm, contributions.to(id, &helm.name));
+                    chart_values(&cache, component, helm, values, &mut found);
+                }
                 let objects = match cache.render(&e2e, release, version, &contributions, id) {
                     Ok(objects) => objects,
                     Err(message) => {
@@ -334,7 +382,6 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                 };
                 webhook |= docs.iter().any(is_webhook);
                 crds.extend(docs.iter().filter_map(crd_scope));
-                let first = versions.first() == Some(version);
                 let images = unpinned_allowed(release).filter(|_| first);
                 for refused in refusals(&on, component.security.pod_security, images, &docs) {
                     found.push(FieldPath::root(), refused);
@@ -372,6 +419,27 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         }
     }
     Ok(problems)
+}
+
+/// Adds what the `values.schema.json` of the chart of `helm`, a release of `component`, finds in
+/// `values`. Helm refuses such values too, but names no path of a value.
+fn chart_values(
+    cache: &Cache,
+    component: &Component,
+    helm: &HelmRelease,
+    values: Values,
+    found: &mut Problems,
+) {
+    let index = component
+        .releases
+        .iter()
+        .position(|r| r.name() == Some(helm.name.as_str()));
+    let at = FieldPath::root()
+        .key("releases")
+        .index(index.unwrap_or_default());
+    for problem in values_schema::check(cache, helm, values) {
+        found.push(at.clone(), problem);
+    }
 }
 
 /// The test data of the component `id`, from its `e2e.yaml`.
