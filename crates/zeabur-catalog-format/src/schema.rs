@@ -58,6 +58,10 @@ pub(crate) mod pattern {
     pub(crate) const HOST_PORT: &str = "^[a-z0-9.-]+:[0-9]+$";
     /// A duration in seconds or minutes, such as `60s`.
     pub(crate) const TIMEOUT: &str = "^[1-9][0-9]*(s|m)$";
+    /// An `apiVersion`: `v1`, or `<group>/<version>`.
+    pub(crate) const API_VERSION: &str = "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$";
+    /// A Kubernetes kind, such as `Deployment`.
+    pub(crate) const KIND: &str = "^[A-Z][A-Za-z0-9]*$";
     /// A condition type.
     pub(crate) const CONDITION_NAME: &str = "^[A-Za-z]+$";
     /// A `kubectl wait --for` value.

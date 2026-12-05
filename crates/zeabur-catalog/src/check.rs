@@ -231,10 +231,86 @@ fn problems_of(catalog: &Catalog, id: &str, component: &Component, found: &mut P
         }
     }
     provision_problems(component, found);
+    health_problems(component, found);
     if let Some(resources) = &component.resources {
         work_problems(resources, found);
     }
     contribution_problems(catalog, component, found);
+}
+
+/// The kinds whose readiness kstatus judges by a rule of their own [kstatus-core], as
+/// `(group, kind)`. A health check of one names no condition.
+///
+/// [kstatus-core]: https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/status/core.go
+const JUDGED: [(&str, &str); 5] = [
+    ("apps", "Deployment"),
+    ("apps", "DaemonSet"),
+    ("apps", "StatefulSet"),
+    ("", "Pod"),
+    ("batch", "Job"),
+];
+
+/// The scope of the kinds that health checks name, as `(group, kind, namespaced)`. `render`
+/// finds the scope of other kinds in the CRDs it renders.
+const SCOPES: [(&str, &str, bool); 12] = [
+    ("apps", "Deployment", true),
+    ("apps", "DaemonSet", true),
+    ("apps", "StatefulSet", true),
+    ("", "Pod", true),
+    ("", "Service", true),
+    ("", "PersistentVolumeClaim", true),
+    ("batch", "Job", true),
+    ("", "Node", false),
+    ("", "Namespace", false),
+    ("apiregistration.k8s.io", "APIService", false),
+    ("apiextensions.k8s.io", "CustomResourceDefinition", false),
+    ("gateway.networking.k8s.io", "GatewayClass", false),
+];
+
+/// Whether objects of `group` and `kind` are namespaced, when [`SCOPES`] knows it.
+pub(crate) fn builtin_scope(group: &str, kind: &str) -> Option<bool> {
+    SCOPES
+        .iter()
+        .find(|(g, k, _)| *g == group && *k == kind)
+        .map(|(_, _, namespaced)| *namespaced)
+}
+
+/// The `namespace` of each health check against the scope of its kind, as `scope` gives it by
+/// group and kind.
+pub(crate) fn health_scope_problems(
+    component: &Component,
+    scope: impl Fn(&str, &str) -> Option<bool>,
+    found: &mut Problems,
+) {
+    for (i, check) in component.health.iter().enumerate() {
+        let r = &check.resource;
+        let at = FieldPath::root().key("health").index(i).key("resource");
+        let kind = r.kind.clone();
+        match (scope(r.group(), &r.kind), &r.namespace) {
+            (Some(true), None) => {
+                found.push(at, ComponentProblem::HealthWithoutNamespace { kind });
+            }
+            (Some(false), Some(_)) => found.push(
+                at.key("namespace"),
+                ComponentProblem::HealthClusterScoped { kind },
+            ),
+            _ => {}
+        }
+    }
+}
+
+/// The health checks of `component`: no `condition` where kstatus judges, and a `namespace`
+/// that fits the scope of each kind of [`SCOPES`].
+fn health_problems(component: &Component, found: &mut Problems) {
+    for (i, check) in component.health.iter().enumerate() {
+        let r = &check.resource;
+        if check.condition.is_some() && JUDGED.contains(&(r.group(), r.kind.as_str())) {
+            let at = FieldPath::root().key("health").index(i).key("condition");
+            let kind = r.kind.clone();
+            found.push(at, ComponentProblem::ConditionJudged { kind });
+        }
+    }
+    health_scope_problems(component, builtin_scope, found);
 }
 
 /// Whether `id` names a component or template: lowercase words joined by single hyphens.
@@ -588,6 +664,7 @@ fn contribution_problems(catalog: &Catalog, component: &Component, found: &mut P
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+    use zeabur_catalog_format::component::Health;
     use zeabur_catalog_format::problem::ProblemKind;
 
     use super::*;
@@ -1062,74 +1139,84 @@ mod tests {
         let health = |edit: &dyn Fn(&mut Value)| {
             let mut check = json!({
                 "name": "controller",
-                "resource": {"kind": "Deployment", "name": "traefik", "namespace": "traefik"},
+                "resource": {"apiVersion": "apps/v1", "kind": "Deployment", "namespace": "traefik", "name": "traefik"},
                 "timeout": "60s",
                 "advice": "Check the pods.",
             });
             edit(&mut check);
             json!([check])
         };
-        let pod = |h: &mut Value| {
-            h["resource"]["kind"] = json!("Pod");
-            h["condition"] = json!("Ready");
-        };
         let unname = |h: &mut Value| {
             h["resource"].as_object_mut().unwrap().remove("name");
         };
+        let api_service = |h: &mut Value| {
+            h["resource"] = json!({"apiVersion": "apiregistration.k8s.io/v1", "kind": "APIService", "name": "v1beta1.metrics.k8s.io"});
+            h["condition"] = json!("Available");
+        };
         let cases: &[(&str, bool, &Edit<'_>)] = &[
             ("by name", true, &|_| {}),
-            ("by selector", true, &|h| {
+            ("by labels", true, &|h| {
+                unname(h);
+                h["resource"]["selector"] =
+                    json!({"matchLabels": {"app.kubernetes.io/name": "traefik"}});
+            }),
+            ("by expressions", true, &|h| {
+                unname(h);
+                h["resource"]["selector"] = json!({"matchExpressions": [
+                    {"key": "tier", "operator": "In", "values": ["api"]},
+                    {"key": "legacy", "operator": "DoesNotExist"},
+                ]});
+            }),
+            ("empty selector, every object", true, &|h| {
+                unname(h);
+                h["resource"]["selector"] = json!({});
+            }),
+            ("any kind", true, &|h| {
+                h["resource"]["apiVersion"] = json!("example.com/v1alpha1");
+                h["resource"]["kind"] = json!("Widget");
+            }),
+            ("APIService with a condition", true, &api_service),
+            ("APIService without a condition", false, &|h| {
+                api_service(h);
+                h.as_object_mut().unwrap().remove("condition");
+            }),
+            ("GatewayClass without a condition", false, &|h| {
+                h["resource"] = json!({"apiVersion": "gateway.networking.k8s.io/v1", "kind": "GatewayClass", "name": "traefik"});
+            }),
+            ("name and selector", false, &|h| {
+                h["resource"]["selector"] = json!({});
+            }),
+            ("no object", false, &unname),
+            ("all", false, &|h| {
+                unname(h);
+                h["resource"]["all"] = json!(true);
+            }),
+            ("selector as a map", false, &|h| {
                 unname(h);
                 h["resource"]["selector"] = json!({"app.kubernetes.io/name": "traefik"});
             }),
-            ("all", true, &|h| {
-                pod(h);
+            ("In without values", false, &|h| {
                 unname(h);
-                h["resource"]["all"] = json!(true);
+                h["resource"]["selector"] =
+                    json!({"matchExpressions": [{"key": "tier", "operator": "In"}]});
             }),
-            ("condition of a kind that is not a workload", true, &pod),
-            ("cluster-scoped kind", true, &|h| {
-                h["resource"] = json!({"kind": "GatewayClass", "name": "traefik"});
-                h["condition"] = json!("Accepted");
-            }),
-            ("workload with a condition", false, &|h| {
-                h["condition"] = json!("Available");
-            }),
-            ("all of a workload", false, &|h| {
+            ("Exists with values", false, &|h| {
                 unname(h);
-                h["resource"]["all"] = json!(true);
+                h["resource"]["selector"] = json!({"matchExpressions": [
+                    {"key": "tier", "operator": "Exists", "values": ["api"]},
+                ]});
             }),
-            ("unknown kind", false, &|h| {
-                h["resource"]["kind"] = json!("ConfigMap");
+            ("no apiVersion", false, &|h| {
+                h["resource"].as_object_mut().unwrap().remove("apiVersion");
             }),
-            ("no condition", false, &|h| {
-                pod(h);
-                h.as_object_mut().unwrap().remove("condition");
+            ("kind with a group", false, &|h| {
+                h["resource"]["kind"] = json!("Node.longhorn.io");
             }),
             ("no advice", false, &|h| {
                 h.as_object_mut().unwrap().remove("advice");
             }),
             ("no timeout", false, &|h| {
                 h.as_object_mut().unwrap().remove("timeout");
-            }),
-            ("no object", false, &unname),
-            ("name and all", false, &|h| {
-                h["resource"]["all"] = json!(true);
-            }),
-            ("all false", false, &|h| {
-                unname(h);
-                h["resource"]["all"] = json!(false);
-            }),
-            ("empty selector", false, &|h| {
-                unname(h);
-                h["resource"]["selector"] = json!({});
-            }),
-            ("namespaced kind without namespace", false, &|h| {
-                h["resource"].as_object_mut().unwrap().remove("namespace");
-            }),
-            ("cluster-scoped kind with namespace", false, &|h| {
-                h["resource"] =
-                    json!({"kind": "GatewayClass", "name": "traefik", "namespace": "traefik"});
             }),
             ("kubectl arguments", false, &|h| {
                 h["wait"] = json!(["--for=condition=Ready", "pod"]);
@@ -1138,6 +1225,72 @@ mod tests {
         for (name, ok, edit) in cases {
             assert_eq!(accepts("traefik", "health", health(edit)), *ok, "{name}");
         }
+    }
+
+    /// The first health check of `id` with `edit` made to it.
+    fn health_problems_of(id: &str, edit: impl FnOnce(&mut Health)) -> Vec<Problem> {
+        problems(id, |c| edit(&mut c.health[0]))
+    }
+
+    #[test]
+    fn kstatus_judges_a_workload_without_a_condition() {
+        for (api_version, kind) in [
+            ("apps/v1", "Deployment"),
+            ("apps/v1", "DaemonSet"),
+            ("apps/v1", "StatefulSet"),
+            ("v1", "Pod"),
+            ("batch/v1", "Job"),
+        ] {
+            let got = health_problems_of("cert-manager", |h| {
+                api_version.clone_into(&mut h.resource.api_version);
+                kind.clone_into(&mut h.resource.kind);
+                h.condition = Some("Available".to_owned());
+            });
+            let want = problem(
+                component_file("cert-manager"),
+                FieldPath::root().key("health").index(0).key("condition"),
+                ComponentProblem::ConditionJudged {
+                    kind: kind.to_owned(),
+                },
+            );
+            assert!(got.contains(&want), "{kind}: {got:?}");
+        }
+        // A custom resource of the same name is not judged.
+        let got = health_problems_of("cert-manager", |h| {
+            "example.com/v1".clone_into(&mut h.resource.api_version);
+            h.condition = Some("Ready".to_owned());
+        });
+        assert_eq!(got, Vec::new());
+    }
+
+    #[test]
+    fn a_health_check_names_a_namespace_by_the_scope_of_its_kind() {
+        let at = || FieldPath::root().key("health").index(0).key("resource");
+        let got = health_problems_of("cert-manager", |h| h.resource.namespace = None);
+        let want = problem(
+            component_file("cert-manager"),
+            at(),
+            ComponentProblem::HealthWithoutNamespace {
+                kind: "Deployment".to_owned(),
+            },
+        );
+        assert_eq!(got, vec![want]);
+
+        let got = health_problems_of("metrics-server", |h| {
+            h.resource.namespace = Some("kube-system".to_owned());
+        });
+        let want = problem(
+            component_file("metrics-server"),
+            at().key("namespace"),
+            ComponentProblem::HealthClusterScoped {
+                kind: "APIService".to_owned(),
+            },
+        );
+        assert_eq!(got, vec![want]);
+
+        // The scope of a custom resource comes from its CRD in the render.
+        let got = health_problems_of("longhorn", |h| h.resource.namespace = None);
+        assert_eq!(got, Vec::new());
     }
 
     #[test]

@@ -80,7 +80,7 @@ leftovers: [customresourcedefinitions, persistentvolumeclaims]
 
 health:
   - name: operator
-    resource: {kind: Deployment, name: seaweedfs-operator, namespace: seaweedfs-operator}
+    resource: {apiVersion: apps/v1, kind: Deployment, namespace: seaweedfs-operator, name: seaweedfs-operator}
     timeout: 60s
     advice: SeaweedFS clusters can't be created or changed until the SeaweedFS operator and its webhook run. Check its pods with kubectl -n seaweedfs-operator get pods.
 

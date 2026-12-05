@@ -1114,6 +1114,22 @@ pub enum ComponentProblem {
         /// Its name.
         name: String,
     },
+    /// A health check names a `condition` for a kind whose readiness kstatus judges, such as a
+    /// `Deployment`.
+    ConditionJudged {
+        /// The kind.
+        kind: String,
+    },
+    /// A health check of a namespaced kind names no `namespace`.
+    HealthWithoutNamespace {
+        /// The kind.
+        kind: String,
+    },
+    /// A health check of a cluster-scoped kind names a `namespace`.
+    HealthClusterScoped {
+        /// The kind.
+        kind: String,
+    },
     /// Two works have the same name.
     WorkTwice {
         /// The name.
@@ -1182,6 +1198,22 @@ impl fmt::Display for ComponentProblem {
                 f,
                 "{kind} {name} must be a NetworkPolicy in one of its namespaces"
             ),
+            Self::ConditionJudged { kind } => write!(
+                f,
+                "kstatus judges a {kind}, so the check names no condition"
+            ),
+            Self::HealthWithoutNamespace { kind } => {
+                write!(
+                    f,
+                    "a {kind} is namespaced, so the check names its namespace"
+                )
+            }
+            Self::HealthClusterScoped { kind } => {
+                write!(
+                    f,
+                    "a {kind} is cluster-scoped, so the check names no namespace"
+                )
+            }
             Self::WorkTwice { name } => write!(f, "{name} is listed twice"),
             Self::Quantity(p) => p.fmt(f),
             Self::ContributorWithoutHelm => f.write_str("needs a helm release of its own"),

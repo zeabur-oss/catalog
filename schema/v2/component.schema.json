@@ -286,21 +286,15 @@
     },
     "Health": {
       "additionalProperties": false,
-      "description": "A read-only check of an installed component: one `kubectl wait` or `kubectl rollout status`.",
-      "else": {
-        "required": [
-          "condition"
-        ]
-      },
+      "description": "A read-only check of an installed component.\n\nThe objects of `resource` are ready when kstatus [kstatus] finds them `Current`. kstatus\ncounts an object as `Current` when it has none of the conditions kstatus knows, so a check of\nsuch a kind, such as `APIService` or `GatewayClass`, names its `condition`.\n\n[kstatus]: https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md",
       "if": {
         "properties": {
           "resource": {
             "properties": {
               "kind": {
                 "enum": [
-                  "DaemonSet",
-                  "Deployment",
-                  "StatefulSet"
+                  "APIService",
+                  "GatewayClass"
                 ]
               }
             }
@@ -315,7 +309,7 @@
         },
         "condition": {
           "default": null,
-          "description": "The condition the objects reach. A workload kind has none: it is ready when its rollout\nis complete.",
+          "description": "The condition that must be `True` on each object, in place of kstatus, for a kind whose\nreadiness kstatus cannot judge.",
           "pattern": "^[A-Za-z]+$",
           "type": "string"
         },
@@ -341,86 +335,15 @@
         "advice"
       ],
       "then": {
-        "not": {
-          "required": [
-            "condition"
-          ]
-        },
-        "properties": {
-          "resource": {
-            "not": {
-              "required": [
-                "all"
-              ]
-            }
-          }
-        }
+        "required": [
+          "condition"
+        ]
       },
       "type": "object"
     },
-    "HealthKind": {
-      "description": "A kind that a health check can wait for.",
-      "oneOf": [
-        {
-          "const": "APIService",
-          "description": "`APIService`.",
-          "type": "string"
-        },
-        {
-          "const": "DaemonSet",
-          "description": "`DaemonSet`.",
-          "type": "string"
-        },
-        {
-          "const": "Deployment",
-          "description": "`Deployment`.",
-          "type": "string"
-        },
-        {
-          "const": "GatewayClass",
-          "description": "`GatewayClass`.",
-          "type": "string"
-        },
-        {
-          "const": "Node.longhorn.io",
-          "description": "Longhorn's `Node`.",
-          "type": "string"
-        },
-        {
-          "const": "Pod",
-          "description": "`Pod`.",
-          "type": "string"
-        },
-        {
-          "const": "StatefulSet",
-          "description": "`StatefulSet`.",
-          "type": "string"
-        }
-      ]
-    },
     "HealthResource": {
       "additionalProperties": false,
-      "description": "The objects of one kind a health check waits for: by `name`, by `selector`, or `all`.",
-      "else": {
-        "not": {
-          "required": [
-            "namespace"
-          ]
-        }
-      },
-      "if": {
-        "properties": {
-          "kind": {
-            "enum": [
-              "DaemonSet",
-              "Deployment",
-              "Node.longhorn.io",
-              "Pod",
-              "StatefulSet"
-            ]
-          }
-        }
-      },
+      "description": "The objects of one kind that a health check waits for: one by `name`, or those that\n`selector` selects.",
       "oneOf": [
         {
           "required": [
@@ -431,52 +354,111 @@
           "required": [
             "selector"
           ]
-        },
-        {
-          "required": [
-            "all"
-          ]
         }
       ],
       "properties": {
-        "all": {
-          "const": true,
-          "default": false,
-          "description": "Every object of the kind.",
-          "type": "boolean"
+        "apiVersion": {
+          "description": "Their API version, such as `apps/v1`.",
+          "pattern": "^([a-z0-9.-]+/)?v[0-9]+((alpha|beta)[0-9]+)?$",
+          "type": "string"
         },
         "kind": {
-          "$ref": "#/$defs/HealthKind",
-          "description": "Their kind."
+          "description": "Their kind, such as `Deployment`.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
         },
         "name": {
-          "default": null,
           "description": "The name of one object.",
           "minLength": 1,
           "type": "string"
         },
         "namespace": {
-          "default": null,
           "description": "Their namespace, for a namespaced kind.",
           "minLength": 1,
           "type": "string"
         },
         "selector": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "default": null,
-          "description": "The labels of the objects.",
-          "minProperties": 1,
-          "type": "object"
+          "$ref": "#/$defs/LabelSelector",
+          "description": "The labels of the objects. An empty selector selects every object, as in Kubernetes."
         }
       },
       "required": [
+        "apiVersion",
         "kind"
       ],
+      "type": "object"
+    },
+    "LabelSelector": {
+      "additionalProperties": false,
+      "description": "A Kubernetes label selector [label-selector]. The requirements of both fields must all hold.\n\n[label-selector]: https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/label-selector/",
+      "properties": {
+        "matchExpressions": {
+          "description": "Requirements on labels.",
+          "items": {
+            "$ref": "#/$defs/LabelSelectorRequirement"
+          },
+          "type": "array"
+        },
+        "matchLabels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Labels that must have these values.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "LabelSelectorRequirement": {
+      "additionalProperties": false,
+      "description": "One requirement of a label selector.",
+      "else": {
+        "properties": {
+          "values": {
+            "maxItems": 0
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "operator": {
+            "enum": [
+              "In",
+              "NotIn"
+            ]
+          }
+        }
+      },
+      "properties": {
+        "key": {
+          "description": "The label key.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "operator": {
+          "$ref": "#/$defs/SelectorOperator",
+          "description": "How the label relates to `values`."
+        },
+        "values": {
+          "description": "The values, for `In` and `NotIn`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "operator"
+      ],
       "then": {
+        "properties": {
+          "values": {
+            "minItems": 1
+          }
+        },
         "required": [
-          "namespace"
+          "values"
         ]
       },
       "type": "object"
@@ -1089,6 +1071,31 @@
         "podSecurity"
       ],
       "type": "object"
+    },
+    "SelectorOperator": {
+      "description": "The operator of a label selector requirement.",
+      "oneOf": [
+        {
+          "const": "In",
+          "description": "The label has one of the values.",
+          "type": "string"
+        },
+        {
+          "const": "NotIn",
+          "description": "The label is absent or has none of the values.",
+          "type": "string"
+        },
+        {
+          "const": "Exists",
+          "description": "The label is present.",
+          "type": "string"
+        },
+        {
+          "const": "DoesNotExist",
+          "description": "The label is absent.",
+          "type": "string"
+        }
+      ]
     },
     "Selects": {
       "additionalProperties": false,
