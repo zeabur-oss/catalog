@@ -67,8 +67,8 @@ create kind clusters on a Linux machine with Docker.
    (`catalog merge -keep`), commits them and `VERSION` on top of the tested commit and tags that
    commit with the latest patch + 1. The commit is not on `main`.
 4. The tag runs the workflow again. It builds `bundle.tar.gz` and `api-v<N>.tar.gz` with
-   `scripts/ci/release.sh` twice, the second time without substitutes, compares the bytes,
-   signs and attests `SHA256SUMS` with `zeabur-oss-release` of
+   `scripts/ci/release.sh` twice, the second time with only nixpkgs from cache.nixos.org,
+   compares the bytes, signs and attests `SHA256SUMS` with `zeabur-oss-release` of
    [zeabur-oss/.github](https://github.com/zeabur-oss/.github), publishes the release with notes
    from the titles of the merged pull requests, and publishes its API under `/v<N>/`.
 

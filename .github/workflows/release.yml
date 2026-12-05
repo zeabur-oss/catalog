@@ -5,8 +5,9 @@ name: Release
 # When every job passes, zeabur-oss-bot commits the merged measurements and VERSION on top of the
 # tested commit and pushes the tag vX.Y.Z (the latest patch + 1, or the version of a manual run)
 # to that commit, which is not on main. The tag runs this workflow again: it builds the files
-# twice and compares the bytes, signs and attests SHA256SUMS, publishes the release and its API
-# under /v<N>/. A failure releases nothing and opens or updates an issue.
+# twice, the second time with cache.nixos.org as the only substituter, and compares the bytes,
+# signs and attests SHA256SUMS, publishes the release and its API under /v<N>/. A failure
+# releases nothing and opens or updates an issue.
 # Manual run on a release tag (gh workflow run release.yml --ref vX.Y.Z): publish its API again,
 # such as to roll back.
 on:
@@ -192,9 +193,9 @@ jobs:
   rebuild:
     if: github.event_name == 'push'
     runs-on: ubuntu-26.04
-    # With substitution off, nix builds the bundle, the charts and the API again instead of
-    # downloading them from the cache, and the toolchain parts the dev shell lacks, such as
-    # cargo-auditable and the rustc that builds it, from source.
+    # Nix builds the bundle, the charts and the API again from cache.nixos.org's nixpkgs, and the
+    # toolchain parts that cache.nixos.org lacks, such as cargo-auditable and the rustc that
+    # builds it, from source.
     timeout-minutes: 180
     defaults:
       run:
@@ -205,12 +206,27 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
-      - name: Build the bundle and the static API again, without substitutes
+      # Not ci-setup: its hestia cache holds the build job's outputs. Turning substitution off
+      # instead fails, since a new runner cannot bootstrap nixpkgs without the stage0 seed from
+      # cache.nixos.org.
+      - name: Set up Nix with cache.nixos.org as its only substituter
+        uses: DeterminateSystems/determinate-nix-action@16f94ba7aae399b9f9077c254b6719ec6de7e3e3 # v3.24.2
+        with:
+          extra-conf: |
+            substituters = https://cache.nixos.org/
+      - name: Check the substituters
+        shell: bash
+        run: |
+          substituters=$(nix config show substituters)
+          echo "substituters: $substituters"
+          if [[ $substituters != "https://cache.nixos.org/" ]]; then
+            echo "::error::the rebuild must substitute from https://cache.nixos.org/ only"
+            exit 1
+          fi
+      - name: Build the bundle and the static API again
         env:
           VERSION: ${{ github.ref_name }}
-        run: NIX_CONFIG="substitute = false" scripts/ci/release.sh "$VERSION" rebuilt
+        run: scripts/ci/release.sh "$VERSION" rebuilt
       - name: Upload the rebuilt files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
