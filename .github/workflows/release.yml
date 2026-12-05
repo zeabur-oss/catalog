@@ -38,7 +38,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@1bdb22ba01423490b6faec5f029c18c7c4e979d7 # main
+        uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
       - name: Install the packages
         run: bun install --frozen-lockfile
       - name: The version is flake.nix's, with a CHANGELOG.md section, on main
@@ -70,7 +70,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@1bdb22ba01423490b6faec5f029c18c7c4e979d7 # main
+        uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
       - name: Install the packages
         run: bun install --frozen-lockfile
       - name: Download the assets
@@ -79,7 +79,7 @@ jobs:
           name: assets
           path: assets
       - name: Sign and attest the checksums, and create the draft release with the assets
-        uses: zeabur-oss/.github/actions/release-draft@1bdb22ba01423490b6faec5f029c18c7c4e979d7 # main
+        uses: zeabur-oss/.github/actions/release-draft@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
         with:
           version: ${{ env.VERSION }}
           name: Zeabur Catalog
@@ -97,7 +97,7 @@ jobs:
       attestations: read
     steps:
       - name: Download the draft's files and verify them
-        uses: zeabur-oss/.github/actions/release-verify@1bdb22ba01423490b6faec5f029c18c7c4e979d7 # main
+        uses: zeabur-oss/.github/actions/release-verify@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
         with:
           version: ${{ env.VERSION }}
       - name: Check that a rebuild at the tag makes the same bytes
