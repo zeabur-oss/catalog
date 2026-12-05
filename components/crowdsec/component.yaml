@@ -117,9 +117,16 @@ releases:
             repository: crowdsecurity/crowdsec
             tag: v1.8.2@sha256:65b74942f7e7ed5c60fde4ac15fc4ba715904c398c8b16dd451f4907d90347d4
         acquisition:
-          # Traefik's JSON access log.
+          # Traefik's JSON access log: from the catalog, then packaged by k3s
+          # and by RKE2. A pattern without files only logs a warning.
           - namespace: traefik
             podName: traefik-*
+            program: traefik
+          - namespace: kube-system
+            podName: traefik-*
+            program: traefik
+          - namespace: kube-system
+            podName: rke2-traefik-*
             program: traefik
         env:
           # Parsers and scenarios for Traefik plus generic HTTP attacks.
