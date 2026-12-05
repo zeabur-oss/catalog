@@ -14,7 +14,7 @@
         {
           "workload": "ntfy",
           "kind": "StatefulSet",
-          "memory": "15Mi",
+          "memory": "14Mi",
           "cpu": "1m"
         }
       ],
@@ -25,7 +25,7 @@
           "digest": "sha256:874299b207a9815e7a0cf551b3a094241db7604fa2d274bbd86f569154b6ea51"
         }
       ],
-      "sourceDigest": "h1:OjufuzrNOel4V5DuAJEm0VqKpYk+t3MkjwmbWWSpDCk=",
+      "sourceDigest": "h1:qZILSGi6UgMvxR5geAj+mcHqvq/BBcviNTw/WLKpBOE=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="

@@ -14,7 +14,7 @@
         {
           "workload": "uptime-kuma",
           "kind": "StatefulSet",
-          "memory": "119Mi",
+          "memory": "117Mi",
           "cpu": "2m"
         }
       ],
@@ -25,7 +25,7 @@
           "digest": "sha256:e37da4d06fc3ac2c9f2a8a73304cca5d8efd2c539dad16e17b211646a15556c0"
         }
       ],
-      "sourceDigest": "h1:9WMNmSrhNzPD9Ey7WrrxmbAZAUa8wLl+MHvWtbB/YC4=",
+      "sourceDigest": "h1:B4DcoA1doSO2ELlWPceIYLWGpAlFfRoxQPCV2jrgXok=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="

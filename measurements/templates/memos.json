@@ -14,7 +14,7 @@
         {
           "workload": "memos",
           "kind": "StatefulSet",
-          "memory": "17Mi",
+          "memory": "16Mi",
           "cpu": "0"
         }
       ],
@@ -25,7 +25,7 @@
           "digest": "sha256:3c7bd779510403350465ecabb7e6fbc0887206f9d55b8decf51a205613fa5616"
         }
       ],
-      "sourceDigest": "h1:WxIynm8qKbVEDf0Ghs++c17qp03ya8gOkOh8S45QxUw=",
+      "sourceDigest": "h1:NnuRRUNxipW94mJPVznGdZ4vFvDuPtoqeyatBf1NRdk=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="

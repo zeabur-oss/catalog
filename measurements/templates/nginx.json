@@ -25,7 +25,7 @@
           "digest": "sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e"
         }
       ],
-      "sourceDigest": "h1:c0c9h4Y1DPL+S6rUOew/YXOXoHi/MgpccRIgbRyscfU=",
+      "sourceDigest": "h1:XqBQlc9jJo+drbgdtyeTb1kEMKjWU+jaa19PFItxEKw=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="

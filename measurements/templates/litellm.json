@@ -14,8 +14,8 @@
         {
           "workload": "litellm-db",
           "kind": "Cluster",
-          "memory": "67Mi",
-          "cpu": "5m"
+          "memory": "69Mi",
+          "cpu": "8m"
         },
         {
           "workload": "litellm",
@@ -31,7 +31,7 @@
           "digest": "sha256:4fe2270c8b66d25654514744ee6629445c255c0303c292fcbd2d973117a04207"
         }
       ],
-      "sourceDigest": "h1:282CS09nlgJ0FU0ICiBvniqF3j4aheYFg5aQT2HjWX4=",
+      "sourceDigest": "h1:DTFQKwwti89uxgdFf9GxFNO1SLowaCREvDi2bKLQk00=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",

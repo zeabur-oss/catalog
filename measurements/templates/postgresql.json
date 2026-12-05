@@ -14,11 +14,11 @@
         {
           "workload": "postgresql",
           "kind": "Cluster",
-          "memory": "48Mi",
-          "cpu": "5m"
+          "memory": "49Mi",
+          "cpu": "6m"
         }
       ],
-      "sourceDigest": "h1:2NtiYkSEOtKP5i3qN3IZGAtmEoxsb/5f/0c8EZ5YTsc=",
+      "sourceDigest": "h1:LEHD/ALS7pq5HqVKpUrDWh0/mAaaoUUI6eBCtKVc2Uw=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",

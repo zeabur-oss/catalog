@@ -14,14 +14,14 @@
         {
           "workload": "metabase-db",
           "kind": "Cluster",
-          "memory": "111Mi",
+          "memory": "122Mi",
           "cpu": "4m"
         },
         {
           "workload": "metabase",
           "kind": "Deployment",
-          "memory": "1317Mi",
-          "cpu": "10m"
+          "memory": "1321Mi",
+          "cpu": "12m"
         }
       ],
       "versions": [
@@ -31,7 +31,7 @@
           "digest": "sha256:f8dbde1aa67b525ed64637f1903a79c9320319360a9d7a3b995d68b8c0f3c2bb"
         }
       ],
-      "sourceDigest": "h1:DPgQ2ZCuTuNBnGDtWyGftAVSonIKHeNdwjqSKZhLNos=",
+      "sourceDigest": "h1:K0j4uzAZTqf+BrpneWZJNTmhh811dWFnKii+tGS3nIU=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",

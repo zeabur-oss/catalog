@@ -14,7 +14,7 @@
         {
           "workload": "hermes-agent",
           "kind": "Deployment",
-          "memory": "255Mi",
+          "memory": "256Mi",
           "cpu": "2m"
         }
       ],
@@ -25,7 +25,7 @@
           "digest": "sha256:a39fc11620213e3669a327aff5c6cb1eb2b8a238c6044e33e7ef8885833d89a7"
         }
       ],
-      "sourceDigest": "h1:Hs+EZvPN0lLPiSJ/XzdSZnhOl+E8kJl1FdptreHhEpk=",
+      "sourceDigest": "h1:rEt/R6DhQ7LugPE1Ylc+uf94IRgfOs6+DzUy77SDFwg=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="

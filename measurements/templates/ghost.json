@@ -14,13 +14,13 @@
         {
           "workload": "ghost",
           "kind": "StatefulSet",
-          "memory": "163Mi",
-          "cpu": "0"
+          "memory": "174Mi",
+          "cpu": "6m"
         },
         {
           "workload": "moco-ghost-mysql",
           "kind": "StatefulSet",
-          "memory": "534Mi",
+          "memory": "535Mi",
           "cpu": "3m"
         }
       ],
@@ -36,7 +36,7 @@
           "digest": "sha256:4195f6c405e40230cd10c0770425cf500c1f542a96e9f6584c11649c150e5a89"
         }
       ],
-      "sourceDigest": "h1:WkfuNWRE3rCRkdNlSHbzUczqn13se2AwcMKcrCijuVo=",
+      "sourceDigest": "h1:zqj8Q0IiJzevIni0pEgVnZShuerS+SKUnIpbV7ri2f8=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "moco": "h1:Zv+JcQRm4cS8RWaZg85UBFtqQNWevd4xI39eBhrUnRA=",

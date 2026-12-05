@@ -14,7 +14,7 @@
         {
           "workload": "open-webui",
           "kind": "Deployment",
-          "memory": "930Mi",
+          "memory": "771Mi",
           "cpu": "3m"
         },
         {
@@ -36,7 +36,7 @@
           "digest": "sha256:b48e9bc338ce2be0acfbeff01810db72408a12f07739f9e3879c1f2b00952d6e"
         }
       ],
-      "sourceDigest": "h1:pX1oG4qpP1YFb/71wo9PLz4BQbYXEWlUH/vt8S7IBg4=",
+      "sourceDigest": "h1:Rj+s7JOUBUXgA/MrmqmVbgvLKHZ/apX1wv2hJ9jN3LQ=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="

@@ -31,7 +31,7 @@
           "digest": "sha256:e69d1a7932e9dab0fc523edc7be1f3a53f3c261f57856fc2167ae74a8fc022e8"
         }
       ],
-      "sourceDigest": "h1:1vFluXu69tUSexyy2N/TnzCi9AHAyI58yIM8cwnv0Yk=",
+      "sourceDigest": "h1:yVf9FeuATITcGfzE9Uz8CXky0HQouEGZxqm/Xq5p4T4=",
       "dependencies": {
         "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
         "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",
