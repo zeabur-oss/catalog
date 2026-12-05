@@ -36,6 +36,7 @@ pub(crate) fn problems(
         .iter()
         .any(|tested| !architectures.contains(tested));
     for doc in docs {
+        images.extend(catalog_images(doc));
         let specs = match pod_security::pod_template(doc) {
             Ok(Some(template)) => vec![template.spec.unwrap_or_default()],
             Ok(None) => operator_pods(doc),
@@ -132,7 +133,7 @@ struct ReplsetAffinity {
 /// The pods that `doc` makes its operator run, when it is a database of an operator that a
 /// template may use: a pod spec with the images of each pod and where the resource schedules
 /// it. Empty for any other object. A CloudNativePG `Cluster` that takes its image from an image
-/// catalog has no image here; the catalog is a component's.
+/// catalog has no image here: `catalog_images` checks the catalog's images where it is defined.
 fn operator_pods(doc: &Value) -> Vec<PodSpec> {
     // An object of another shape breaks the operator's own schema, which the dry run checks.
     let Operator {
@@ -188,6 +189,48 @@ fn operator_pods(doc: &Value) -> Vec<PodSpec> {
         }
         _ => Vec::new(),
     }
+}
+
+/// The images that `doc` lists, when it is a CloudNativePG `ImageCatalog` or
+/// `ClusterImageCatalog`: a `Cluster` with `imageCatalogRef` runs one of them. A catalog schedules
+/// no pod, so only its images are checked. Empty for any other object.
+fn catalog_images(doc: &Value) -> Vec<String> {
+    #[derive(Default, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Catalog {
+        #[serde(default)]
+        api_version: String,
+        #[serde(default)]
+        kind: String,
+        #[serde(default)]
+        spec: CatalogSpec,
+    }
+    #[derive(Default, Deserialize)]
+    struct CatalogSpec {
+        #[serde(default)]
+        images: Vec<CatalogImage>,
+    }
+    #[derive(Deserialize)]
+    struct CatalogImage {
+        #[serde(default)]
+        image: String,
+    }
+    let catalog = Catalog::deserialize(doc).unwrap_or_default();
+    if catalog.api_version != "postgresql.cnpg.io/v1"
+        || !matches!(
+            catalog.kind.as_str(),
+            "ImageCatalog" | "ClusterImageCatalog"
+        )
+    {
+        return Vec::new();
+    }
+    catalog
+        .spec
+        .images
+        .into_iter()
+        .map(|entry| entry.image)
+        .filter(|image| !image.is_empty())
+        .collect()
 }
 
 fn object_name(doc: &Value) -> ObjectName {
@@ -381,6 +424,36 @@ mod tests {
         assert_eq!(
             asked.into_inner(),
             BTreeSet::from(["dragonfly:1", "mongod:8", "postgres:18"].map(str::to_owned))
+        );
+    }
+
+    #[test]
+    fn an_image_catalog_is_checked_for_its_images_only() {
+        let docs = [
+            json!({"apiVersion": "postgresql.cnpg.io/v1", "kind": "ClusterImageCatalog",
+                   "metadata": {"name": "standard"},
+                   "spec": {"images": [{"major": 17, "image": "postgresql:17"},
+                                       {"major": 18, "image": "postgresql:18"}]}}),
+            json!({"apiVersion": "postgresql.cnpg.io/v1", "kind": "Cluster",
+                   "metadata": {"name": "db"},
+                   "spec": {"imageCatalogRef": {"apiGroup": "postgresql.cnpg.io",
+                            "kind": "ClusterImageCatalog", "name": "standard", "major": 18},
+                            "affinity": {"nodeSelector": {"kubernetes.io/arch": "amd64"}}}}),
+        ];
+        let lookup = |image: &str| {
+            if image == "postgresql:17" {
+                Ok(BTreeSet::from(["arm64".to_owned()]))
+            } else {
+                Ok(amd64())
+            }
+        };
+        let found = problems(&[Architecture::Amd64], &docs, lookup);
+        assert_eq!(
+            found,
+            [ArchitectureProblem::NoImage {
+                image: "postgresql:17".to_owned(),
+                architecture: Architecture::Amd64
+            }]
         );
     }
 
