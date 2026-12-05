@@ -1,0 +1,85 @@
+# Renovate moves a chart or a manifest URL in components/, and nix/charts.hash must follow. This
+# workflow builds the new hash and commits it to Renovate's branch as zeabur-oss-bot. Renovate
+# ignores the bot's commits (gitIgnoredAuthors), and the bot's push starts CI again, which a push
+# with GITHUB_TOKEN would not.
+name: charts-hash
+
+on:
+  push:
+    branches: ["renovate/**"]
+    paths: ["components/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: charts-hash-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Fetches the charts with GITHUB_TOKEN alone: this job has no access to the bot's key.
+  hash:
+    if: github.actor == 'renovate[bot]'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    outputs:
+      hash: ${{ steps.hash.outputs.hash }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@1bdb22ba01423490b6faec5f029c18c7c4e979d7 # main
+      - name: Build the hash of the charts
+        run: nix develop -c scripts/update-charts-hash.sh
+      - name: Output the hash if it changed
+        id: hash
+        run: |
+          if ! git diff --quiet -- nix/charts.hash; then
+            echo "hash=$(cat nix/charts.hash)" >> "$GITHUB_OUTPUT"
+          fi
+
+  commit:
+    needs: hash
+    if: needs.hash.outputs.hash != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    # Holds zeabur-oss-bot's key. The environment keeps the name of the workflow that first used it.
+    environment: vendorhash
+    permissions:
+      contents: read
+    steps:
+      - name: Create a bot token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.ZEABUR_OSS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ZEABUR_OSS_BOT_PRIVATE_KEY }}
+          repositories: catalog
+          permission-contents: write
+      # Commits through the API, so GitHub signs it as zeabur-oss-bot, which the sign-off must
+      # name for DCO. It fails if the branch moved on from the commit that was hashed.
+      - name: Commit nix/charts.hash to the branch
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          HASH: ${{ needs.hash.outputs.hash }}
+          BRANCH: ${{ github.ref_name }}
+          HEAD: ${{ github.sha }}
+        shell: bash
+        run: |
+          # shellcheck disable=SC2016 # $input and the jq variables are not shell expansions
+          jq -n \
+            --arg repo "$GITHUB_REPOSITORY" --arg branch "$BRANCH" --arg head "$HEAD" \
+            --arg contents "$(printf '%s\n' "$HASH" | base64 -w0)" '{
+              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+              variables: {input: {
+                branch: {repositoryNameWithOwner: $repo, branchName: $branch},
+                expectedHeadOid: $head,
+                message: {
+                  headline: "chore(deps): update nix/charts.hash",
+                  body: "Signed-off-by: zeabur-oss-bot[bot] <349476329+zeabur-oss-bot[bot]@users.noreply.github.com>"
+                },
+                fileChanges: {additions: [{path: "nix/charts.hash", contents: $contents}]}
+              }}
+            }' | gh api graphql --input -

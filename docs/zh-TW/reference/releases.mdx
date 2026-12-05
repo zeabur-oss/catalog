@@ -136,6 +136,6 @@ nix build .#api
 - `LICENSE`
 - `README.md`
 
-`nix build .#api` 將 API 建置到 `result/v2/`，並用對應的 schema 檢查每個檔案。它從 `.#charts` 這個固定輸出的 derivation 取得元件鎖定的 chart 和 manifest（`chartDigest`、`urlDigests`）來渲染，不需要網路連線。鎖定的版本變更時，`scripts/update-charts-hash.sh` 會把 chart 的新雜湊寫入 `nix/charts.hash`。`scripts/ci/release.sh <version> <dir>` 會按發布版本的方式，將 API 打包成 `api-v2.tar.gz`。
+`nix build .#api` 將 API 建置到 `result/v2/`，並用對應的 schema 檢查每個檔案。它從 `.#charts` 這個固定輸出的 derivation 取得元件鎖定的 chart 和 manifest（`chartDigest`、`urlDigests`）來渲染，不需要網路連線。鎖定的版本變更時，`scripts/update-charts-hash.sh` 會把 chart 的新雜湊寫入 `nix/charts.hash`。Renovate 更新 chart 時，zeabur-oss-bot 會自動提交這個變更。`scripts/ci/release.sh <version> <dir>` 會按發布版本的方式，將 API 打包成 `api-v2.tar.gz`。
 
 這些指令建置的檔案會與發布版本逐位元組相同。工具可以先從尚未發布的 commit 建置檔案，等該 commit 發布後，再與已簽章的版本比對。
