@@ -2,6 +2,142 @@
 
 All notable changes to this catalog are documented in this file; each section comes from the change files in `.changeset/` (CONTRIBUTING.md, "Releases").
 
+## 0.7.0 (2026-12-05)
+
+### Features
+
+#### `nix build .#api` builds the static API offline
+
+`nix build .#api` builds the API that `api-v2.tar.gz` holds, from `.#charts`, a fixed-output derivation of the charts and manifests the components pin. A project can build the API at any catalog commit with Nix alone, and the release packs the same output. `zeabur-catalog fetch` fills the chart cache, and `zeabur-catalog api` takes `--cache`, `--offline` and `--commit`.
+
+#### The format and the API move to v2
+
+Component and template files now start with `apiVersion: catalog.zeabur.com/v2`, and the schemas are in `schema/v2/`. A release writes its API to `v2/`, publishes `api-v2.tar.gz`, and its pages go to `https://oss-catalog.zeabur.com/v2/`.
+
+`https://oss-catalog.zeabur.com/v1/` keeps the last v0.6 release and does not change again. A reader of `/v1/` keeps working, and moves to `/v2/` when it reads the new format.
+
+#### Components and templates declare their CPU architectures
+
+A component and a template have the new optional field `architectures`, a list of `amd64` and `arm64`. Without it, the component or template runs on each architecture that the catalog tests. The API publishes the field in `declaration` and `template`.
+
+`zeabur-catalog render` checks a declared list:
+
+- Each image that the component or template runs has a Linux image for each listed architecture in its registry.
+- When the list leaves out an architecture that the catalog tests, each workload limits its pods to the listed architectures with a `nodeSelector` on `kubernetes.io/arch` or with a required node affinity on that label.
+
+The Mattermost image has no `arm64` image, so the Mattermost template lists `architectures: [amd64]`, and its Job now selects `amd64` as its Deployment does.
+
+The e2e tiers skip a component or template on a runner whose architecture it, or a component that it requires, does not list. `catalog list` logs each one that it leaves out, and the smoke and full tiers report it as `SKIP`.
+
+Changes in the crates:
+
+- `common::Architecture`, `component::Component::architectures` and `template::Template::architectures` are added.
+- The problem kind `ProblemKind::Architecture` with `ArchitectureProblem` is added.
+
+#### A template's services come from its manifests
+
+`template.yaml` no longer has `services`. The catalog reads them from `manifests.yaml`: each Deployment, StatefulSet and operator database is a service, its ports are the named ports of the Services that select its pods, its resources are the sum of its containers, in whole bytes or millicores when the schema does not take the text as written, its domains are the hosts of the Ingresses and HTTPRoutes that reach it, and its `podSecurity` is the most restrictive level its pods pass. `templates/<id>.json` publishes `services` in the same shape as before.
+
+A service that runs at `baseline` is named in the new field `security.baseline`. The template lint refuses manifests that it cannot read as services: a Service that selects no workload, a Service port without a name or that reaches no container port, a host that reaches no service, and two services with the same name.
+
+#### Health checks name objects as Kubernetes does and wait for kstatus
+
+A health check's `resource` is `{apiVersion, kind, namespace, name}` or `{apiVersion, kind, namespace, selector}`, where `selector` is a Kubernetes label selector with `matchLabels` and `matchExpressions`. Any `apiVersion` and `kind` is allowed. `all: true` is removed: an empty `selector: {}` selects every object of the kind, as in Kubernetes.
+
+The objects are ready when kstatus finds them `Current`. `condition` replaces the kstatus result for a kind that kstatus cannot judge, because kstatus finds an object with none of the conditions it knows `Current`. The schema requires `condition` for an `APIService` and a `GatewayClass`. `zeabur-catalog check` refuses `condition` for a `Deployment`, `DaemonSet`, `StatefulSet`, `Pod` and `Job`, a missing `namespace` for a namespaced built-in kind, and a `namespace` for a cluster-scoped kind. `zeabur-catalog render` compares the `namespace` of a custom resource with the scope of its CRD in the render.
+
+Traefik's `controller` check waits for its Pods by kstatus, without `condition: Ready`.
+
+Changes in the crates:
+
+- `component::HealthKind` is removed. `HealthResource` has `api_version`, `kind`, `namespace`, `name` and `selector`, and the methods `group` and `version`. `component::LabelSelector`, `LabelSelectorRequirement` and `SelectorOperator` are added; `LabelSelector::query` writes a selector as `kubectl -l` reads it.
+- `progress::health_resource` takes the check's `HealthResource` and finds the served resource of its `apiVersion` and `kind`. `progress::check_progress` uses kstatus without a `condition` and only the condition with one. `progress::selector` is removed.
+- The problems `ConditionJudged`, `HealthWithoutNamespace` and `HealthClusterScoped` are added.
+
+#### Network policies are an inline release; persistsData and smoke leave the published format
+
+`networkPolicies` is removed. A component puts the NetworkPolicy objects that admit the traffic it needs from elsewhere in an ordinary `inline` release, listed first in `releases`. Metrics Server and Zeabur Builder now have a `network-policies` release with the same objects as before. An installer applies it as it applies any release.
+
+`persistsData` is removed. Nothing read it.
+
+`smoke` leaves `component.yaml` and `template.yaml`. It is test data, so it moves to `components/<id>/e2e.yaml` and `templates/<id>/e2e.yaml`, which the API does not publish. A smoke check keeps its shape. `zeabur-catalog check` reads these files strictly and fails on a template without a smoke check.
+
+Changes in the crates:
+
+- `Component::persists_data`, `Component::network_policies` and `Component::smoke` are removed, with `component::Smoke` and `component::Wait`.
+- `Template::smoke` is removed, with `template::Smoke`, `template::HttpCheck` and `template::SqlCheck`.
+- The problems `NetworkPolicies` and `NetworkPolicy` are removed. `TemplateProblem::WithoutSmoke` is added.
+
+#### Components have no profiles and no defaults
+
+A component's Helm release now has one set of `values`. The `single-node` values of each release are now in its `values`. The `multi-node` values are removed. Zeabur proposes replicas and other sizing for a cluster with more nodes; the catalog does not guess them.
+
+`defaults` is removed. The catalog no longer says which components a fresh cluster starts with: Zeabur decides what to preselect.
+
+Changes in the API and the crate:
+
+- `Index.profiles`, `Profile`, `PerProfile`, `Mode`, `Component::mode` and `values::profile_values` are removed. `release_values` takes no profile.
+- A render is one object, `{kubernetesVersion, workloads, persistentVolumeClaims}`, not one object per profile.
+- A measurement environment has `nodes` (1 or 3) in place of `profile`.
+- `select::Config` has no `profile`, and `installOrder` of a candidate is one list. The left-out reason `unsupported` is removed.
+- The problems `optInRecommended` and `profileSwitch` are removed. `upgrade`, `requires` and `installOrder` have no profile.
+- In the install order, a capability with several providers resolves to the first by id. `select` picks a tested provider first, then the first by id.
+- `zeabur-catalog render` writes `out/<version>/components/<id>/<release>.yaml`.
+- A licence that is not OSI-approved is allowed only when it is in `optInOnly`. Such a component is never installed unless a person picks it.
+
+#### One SecretRef type, caSecretRef, secretRef and measuredOn
+
+Components and templates now use one type for a key of a Secret, `SecretRef {name, key, namespace}`. A component's reference gives `namespace`. A template's reference leaves it out, because the Secret is in the template's namespace. The schemas refuse a reference that does not follow this rule.
+
+These keys are renamed in the files and in the API:
+
+- `inputs[].secret` is now `inputs[].secretRef`, in components and in templates.
+- `provides.registry.ca` is now `provides.registry.caSecretRef`.
+- `measuredAt` of a measurement environment is now `measuredOn`. It is still a day, `YYYY-MM-DD`.
+
+Changes in the crate:
+
+- `InputSecret` is removed. `template::Input::secret_ref` is a `SecretRef`.
+- `SecretRef::namespace` is an `Option<String>`.
+- `component::Input::secret`, `Registry::ca` and `api::Environment::measured_at` are now `secret_ref`, `ca_secret_ref` and `measured_on`.
+
+#### Settings and secrets replace component inputs
+
+A component no longer has `inputs`. A Helm release's `values` are the catalog's layer, which Zeabur writes into the component's `HelmChart`. A person's changes go into a `HelmChartConfig` with the same name, which helm-controller merges over that layer.
+
+`releases[].settings` is a JSON Schema (draft 2020-12) object over the values a person may set. Zeabur draws its form from it. A default is now in `values`, with a comment. A `required` setting is one that a person sets before the install. `zeabur-catalog check` refuses settings that are no valid schema, a setting without a `description`, and release values that do not pass the settings with the test values over them.
+
+`releases[].generated` lists values that Zeabur makes once, at the first install, such as the fixed ClusterIP of Zeabur Builder's registry. `secrets` lists the Secret keys of a component: a person gives a `required` one, and Zeabur generates one with `generate`. A secret is not both.
+
+A component file holds no test value. Its test data is in `components/<id>/e2e.yaml`, which the API does not publish. `config/e2e.yaml` has no `inputs` section. The `catalog.zeabur.com/inputs` annotation is removed.
+
+Changes in the crates:
+
+- `Component::inputs`, `component::Input`, its value type and `Component::input_release` are removed. `Component::secrets` and `component::Secret` are added.
+- `HelmRelease` has `settings` and `generated`, a list of `component::Generated`.
+- `values::release_values` takes the release and the contributions only, and returns no error. `values::set_path` sets one value at a dotted path.
+- `ValuesError::Path` and `ValuesError::NotIndex` have no input name.
+- The problems `InputWithoutRelease`, `InputWithoutValue`, `MapInSecret` and `ClusterIpWithoutPath` are removed. `Settings`, `OutsideSettings`, `SettingWithoutDescription`, `GeneratedPath`, `SecretNotRandom`, `SecretWithoutTestValue`, `UnknownTestRelease` and `UnknownTestSecret` are added.
+- `objects::INPUTS` is removed from the engine.
+
+#### Helm values are YAML mappings, not YAML text
+
+`values`, each profile under `profiles` and the `values` of each entry of `contributes` are now YAML mappings in component files, and objects in the API. Before, each was a string that held YAML. A file that still writes `values: |` fails the schema.
+
+A reader no longer parses these values itself, and a component can no longer hold values that do not read. `Contributions::of`, `Contributions::before` and `values::profile_values` no longer return errors. `ContributionError`, `values::parse` and `ValuesError::Parse` are removed.
+
+Every value still needs a comment that says why. A comment after `values:` on its line explains no value.
+
+### Fixes
+
+#### Ghost and Mattermost create the administrator before they get traffic
+
+Ghost and Mattermost no longer have a setup Job. A setup container in the application Pod creates the site owner or the administrator on loopback, and is ready only after the application reports that the account exists. The Pod is not ready until then, so the Service and the domain send it no traffic, and nobody can create the account first. The generated passwords stay in `ghost-secrets` and `mattermost-secrets`.
+
+A template smoke check with `http` can now send a `POST` with a JSON `body`.
+
+The resources of a template service now include its native sidecars, init containers with `restartPolicy: Always`, because they run as long as the pod.
+
 ## 0.6.7 (2026-12-04)
 
 ### Fixes
