@@ -2,9 +2,9 @@
 //!
 //! A service is each Deployment and StatefulSet, in the order of the objects, then each database
 //! of an operator that the catalog ships. Its ports are the ports of the Services that select its
-//! pods, its requests and limits are the sum of its containers, its domains are the hosts of the
-//! Ingresses and `HTTPRoute` objects that route to those Services, and its Pod Security level is
-//! the most restrictive level its pods meet.
+//! pods, its requests and limits are the sum of its containers and native sidecars, its domains are
+//! the hosts of the Ingresses and `HTTPRoute` objects that route to those Services, and its Pod
+//! Security level is the most restrictive level its pods meet.
 //!
 //! [template-format]: https://github.com/zeabur-oss/catalog/blob/main/docs/reference/template-format.mdx
 
@@ -261,7 +261,18 @@ fn workloads(objects: &[Value], heads: &[Head], derived: &mut Derived) -> Vec<So
                 at,
                 labels: meta.labels.unwrap_or_default(),
                 container_ports: container_ports(&spec.containers),
-                resources: spec.containers.into_iter().map(|c| c.resources).collect(),
+                // A native sidecar runs as long as the pod; another init container runs before.
+                resources: spec
+                    .containers
+                    .into_iter()
+                    .chain(
+                        spec.init_containers
+                            .unwrap_or_default()
+                            .into_iter()
+                            .filter(|c| c.restart_policy.as_deref() == Some("Always")),
+                    )
+                    .map(|c| c.resources)
+                    .collect(),
                 pod_security,
                 ports: Vec::new(),
                 domains: Vec::new(),

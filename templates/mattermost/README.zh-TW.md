@@ -8,7 +8,7 @@
 
 ## 開始使用
 
-1. 在 Zeabur 開源版打開 `mattermost` 服務。**概覽**顯示副本已就緒，服務就啟動好了。第一次啟動要先設定資料庫，會多等幾分鐘。網域在**網路**分頁的**公開網域**，就是你在安裝表單填的網域，例如 `chat.example.com`。
+1. 在 Zeabur 開源版打開 `mattermost` 服務。**概覽**顯示副本已就緒，服務就啟動好了。第一次啟動要先設定資料庫，會多等幾分鐘。網域在**網路**分頁的**公開網域**，就是你在安裝表單填的網域，例如 `chat.example.com`。Pod 裡的設定容器註冊好 `admin` 之後，副本才會就緒，網域才會收到流量。
 2. 以 `admin` 登入。密碼從 `mattermost` 服務取得：打開**環境變數**，在**來自設定檔和機密變數**點 `mattermost-secrets`，再按 `admin-password` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `mattermost-secrets` 的 `admin-password`：
 
    ```sh
