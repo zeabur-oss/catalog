@@ -3,8 +3,9 @@
 //! asks for charts and manifests.
 
 use std::collections::BTreeSet;
-use std::fs;
 use std::process::Command;
+use std::time::Duration;
+use std::{fs, thread};
 
 use serde::Deserialize;
 
@@ -175,12 +176,30 @@ struct Response {
     body: Vec<u8>,
 }
 
+/// The statuses that curl's `--retry` retries [curl-retry]. This module retries them itself,
+/// because with `--retry` curl writes the body of every attempt to standard output.
+///
+/// [curl-retry]: https://curl.se/docs/manpage.html#--retry
+const RETRY: [u16; 6] = [408, 429, 500, 502, 503, 504];
+
 fn get(url: &str, accept: &str, token: Option<&str>) -> Result<Response, String> {
+    let mut wait = Duration::from_secs(1);
+    for _ in 0..4 {
+        let response = get_once(url, accept, token)?;
+        if !RETRY.contains(&response.status) {
+            return Ok(response);
+        }
+        thread::sleep(wait);
+        wait *= 2;
+    }
+    get_once(url, accept, token)
+}
+
+fn get_once(url: &str, accept: &str, token: Option<&str>) -> Result<Response, String> {
     let mut curl = Command::new("curl");
-    // --retry retries a timeout, 429 and 5xx with a growing wait. curl sends the Authorization
-    // header of -H to the host of the URL only, not to the host of a redirect.
-    curl.args(["-sSL", "--retry", "4", "-H"])
-        .arg(format!("Accept: {accept}"));
+    // curl sends the Authorization header of -H to the host of the URL only, not to the host
+    // of a redirect.
+    curl.args(["-sSL", "-H"]).arg(format!("Accept: {accept}"));
     if let Some(token) = token {
         curl.arg("-H").arg(format!("Authorization: Bearer {token}"));
     }
