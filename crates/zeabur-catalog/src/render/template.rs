@@ -156,6 +156,7 @@ pub(super) fn check(
     dir: &TemplateDir,
     versions: &[String],
     out: &Path,
+    cache: &super::Cache,
 ) -> Result<Vec<Problem>, String> {
     let mut found = Problems::new(&Path::new("templates").join(id).join("manifests.yaml"));
     let run = match e2e(root, id, dir) {
@@ -192,18 +193,21 @@ pub(super) fn check(
         template: &dir.template,
         namespace: &run.namespace,
     };
+    let mut declared = Problems::new(&Path::new("templates").join(id).join("template.yaml"));
+    super::architecture_problems(cache, &dir.template.architectures, &docs, &mut declared);
+    let declared = declared.into_vec();
     let problems = lint::lint(&subject, &docs);
     if !problems.is_empty() {
         for problem in problems {
             found.push(FieldPath::root(), problem);
         }
-        return Ok(found.into_vec());
+        return Ok([found.into_vec(), declared].concat());
     }
     let components = match installs(catalog, id, dir, run.s3) {
         Ok(components) => components,
         Err(message) => {
             found.push(FieldPath::root(), whole(LintRule::E2eInputs { message }));
-            return Ok(found.into_vec());
+            return Ok([found.into_vec(), declared].concat());
         }
     };
     let schemas = PathBuf::from(format!("{}-template-schemas", out.display())).join(id);
@@ -221,7 +225,7 @@ pub(super) fn check(
             );
         }
     }
-    Ok(found.into_vec())
+    Ok([found.into_vec(), declared].concat())
 }
 
 /// Writes the schemas of the CRDs that `components` render under `rendered`, one directory

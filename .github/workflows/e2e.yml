@@ -10,6 +10,9 @@
 # - k3s, rke2 and kubesolo install that distribution on the runner, with 1
 #   node, test the components that their distributions allow, and record a
 #   measurement for each.
+# - The matrix leaves out a component or template on an architecture that it,
+#   or a component that it requires, does not list in architectures; list logs
+#   each as skipped.
 name: e2e
 
 on:

@@ -8,7 +8,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::common::{
-    ApiVersion, Generate, LicenseUrls, Locales, PodSecurity, Reference, SecretRef, Summary,
+    ApiVersion, Architecture, Generate, LicenseUrls, Locales, PodSecurity, Reference, SecretRef,
+    Summary,
 };
 
 /// The `kind` of a template file.
@@ -30,6 +31,12 @@ pub struct Template {
     pub kind: TemplateKind,
     /// Its name, summary, version and docs.
     pub metadata: Metadata,
+    /// The CPU architectures of the nodes it runs on, as the node label `kubernetes.io/arch`
+    /// names them. Absent means every architecture the catalog tests.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
+    #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
+    pub architectures: Vec<Architecture>,
     /// The components the cluster must have.
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]

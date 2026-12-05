@@ -7,7 +7,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use crate::check::StrictProblem;
-use crate::common::{LicenseUrlProblem, PodSecurity};
+use crate::common::{Architecture, LicenseUrlProblem, PodSecurity};
 use crate::order::OrderError;
 use crate::template::Port;
 use crate::values::ValuesError;
@@ -58,6 +58,8 @@ pub enum ProblemKind {
     Lint(LintProblem),
     /// What an API server refuses of the rendered objects.
     DryRun(DryRunProblem),
+    /// The images and workloads of a component or template with `architectures`.
+    Architecture(ArchitectureProblem),
 }
 
 impl fmt::Display for ProblemKind {
@@ -74,6 +76,7 @@ impl fmt::Display for ProblemKind {
             Self::Compat(p) => p.fmt(f),
             Self::Lint(p) => p.fmt(f),
             Self::DryRun(p) => p.fmt(f),
+            Self::Architecture(p) => p.fmt(f),
         }
     }
 }
@@ -123,6 +126,12 @@ impl From<ValuesProblem> for ProblemKind {
 impl From<RenderProblem> for ProblemKind {
     fn from(p: RenderProblem) -> Self {
         Self::Render(p)
+    }
+}
+
+impl From<ArchitectureProblem> for ProblemKind {
+    fn from(p: ArchitectureProblem) -> Self {
+        Self::Architecture(p)
     }
 }
 
@@ -732,6 +741,50 @@ pub struct ObjectName {
 impl fmt::Display for ObjectName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}/{}", self.kind, self.name)
+    }
+}
+
+/// What `architectures` finds in the rendered objects of a component or template.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ArchitectureProblem {
+    /// An image has no manifest for a listed architecture.
+    NoImage {
+        /// The image.
+        image: String,
+        /// The architecture.
+        architecture: Architecture,
+    },
+    /// The registry of an image does not tell its architectures.
+    Registry {
+        /// The image.
+        image: String,
+        /// Why.
+        message: String,
+    },
+    /// The list leaves out an architecture that the catalog tests, and a workload does not
+    /// select listed ones with `nodeSelector` or a required node affinity.
+    NotSelected {
+        /// The workload.
+        object: ObjectName,
+    },
+}
+
+impl fmt::Display for ArchitectureProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoImage {
+                image,
+                architecture,
+            } => write!(f, "{image} has no image for linux/{architecture}"),
+            Self::Registry { image, message } => {
+                write!(f, "{image}: cannot read its architectures: {message}")
+            }
+            Self::NotSelected { object } => write!(
+                f,
+                "{object} does not select the listed architectures with nodeSelector \
+                 kubernetes.io/arch or a required node affinity"
+            ),
+        }
     }
 }
 

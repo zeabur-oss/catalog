@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"runtime"
+	"slices"
 
 	"github.com/zeabur-oss/catalog/tools/internal/catalog"
 	"github.com/zeabur-oss/catalog/tools/internal/templates"
@@ -27,6 +28,32 @@ type subject interface {
 	Measurement(arch string) (dir, path string)
 	// Run tests the subject on the current cluster.
 	Run(t *catalog.Tester, o runSpec) (status string, err error)
+	// Architectures are the CPU architectures it runs on; empty means all.
+	Architectures() []string
+}
+
+// runsOn reports whether s, and each component that testing it installs,
+// runs on arch.
+func runsOn(s subject, arch string) (bool, error) {
+	order, err := s.Order()
+	if err != nil {
+		return false, err
+	}
+	lists := [][]string{s.Architectures()}
+	for _, c := range order {
+		lists = append(lists, c.Architectures)
+	}
+	for _, list := range lists {
+		if len(list) > 0 && !slices.Contains(list, arch) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// skipped is the status of a subject that does not run on arch.
+func skipped(arch string) string {
+	return "SKIP not for " + arch
 }
 
 // runSpec is how a subject runs.
@@ -59,8 +86,9 @@ type componentSubject struct {
 	c *catalog.Component
 }
 
-func (s componentSubject) ID() string     { return s.c.ID }
-func (s componentSubject) Source() string { return s.c.Dir() }
+func (s componentSubject) ID() string              { return s.c.ID }
+func (s componentSubject) Source() string          { return s.c.Dir() }
+func (s componentSubject) Architectures() []string { return s.c.Architectures }
 
 func (s componentSubject) Order() ([]*catalog.Component, error) {
 	return s.r.cat.InstallOrder(catalog.ByID(s.c.ID))
@@ -111,8 +139,9 @@ type templateSubject struct {
 	t *templates.Template
 }
 
-func (s templateSubject) ID() string     { return s.t.ID }
-func (s templateSubject) Source() string { return s.t.Dir }
+func (s templateSubject) ID() string              { return s.t.ID }
+func (s templateSubject) Source() string          { return s.t.Dir }
+func (s templateSubject) Architectures() []string { return s.t.Architectures }
 
 func (s templateSubject) Order() ([]*catalog.Component, error) {
 	refs, err := templateRefs(s.r, s.t)
