@@ -59,6 +59,8 @@ security: {...}      # summary, risks with mitigations, unauthenticated services
 
 冒烟测试属于测试数据，所以写在 `templates/<id>/e2e.yaml` 的 `smoke` 下，API 不会发布。请参阅[模板标准](./template-standards.mdx)。
 
+`architectures` 列出模板能运行的 CPU 架构：`amd64` 或 `arm64`，规则与[组件的 `architectures`](./component-format.mdx) 相同。没有这个字段时，模板能在 catalog 测试的每个架构上运行。例如 Mattermost 的镜像没有 `arm64` 镜像，所以 `templates/mattermost/template.yaml` 写了 `architectures: [amd64]`，它的 Deployment 和 Job 也都有 `nodeSelector: {kubernetes.io/arch: amd64}`。
+
 ## manifests.yaml
 
 `manifests.yaml` 只允许字段替换，规则如下：

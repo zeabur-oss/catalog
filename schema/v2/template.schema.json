@@ -10,6 +10,21 @@
         }
       ]
     },
+    "Architecture": {
+      "description": "A CPU architecture, as the node label `kubernetes.io/arch` names it.",
+      "oneOf": [
+        {
+          "const": "amd64",
+          "description": "`amd64`.",
+          "type": "string"
+        },
+        {
+          "const": "arm64",
+          "description": "`arm64`.",
+          "type": "string"
+        }
+      ]
+    },
     "CpuMemory": {
       "additionalProperties": false,
       "description": "A CPU and a memory quantity.",
@@ -610,6 +625,15 @@
     "apiVersion": {
       "$ref": "#/$defs/ApiVersion",
       "description": "`catalog.zeabur.com/v2`."
+    },
+    "architectures": {
+      "description": "The CPU architectures of the nodes it runs on, as the node label `kubernetes.io/arch`\nnames them. Absent means every architecture the catalog tests.",
+      "items": {
+        "$ref": "#/$defs/Architecture"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
     },
     "inputs": {
       "default": [],

@@ -153,6 +153,9 @@ spec:
     spec:
       automountServiceAccountToken: false
       restartPolicy: OnFailure
+      # The template lists only amd64, so every workload selects it.
+      nodeSelector:
+        kubernetes.io/arch: amd64
       securityContext:
         runAsNonRoot: true
         runAsUser: 2000
@@ -241,6 +244,10 @@ spec:
     labels:
       templates.zeabur.com/template: mattermost
   instances: 1
+  # Mattermost runs on amd64 only (template.yaml architectures), its database too.
+  affinity:
+    nodeSelector:
+      kubernetes.io/arch: amd64
   imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie@sha256:0675340b02be838319b9b6f323c206693e519dcd62ec729d539be9f46bb7a2f9
   enableSuperuserAccess: false
   enablePDB: true

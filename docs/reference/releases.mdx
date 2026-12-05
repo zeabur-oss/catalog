@@ -49,6 +49,7 @@ The schemas are the contract, and the Rust types of `crates/zeabur-catalog-forma
 | `releases[].type`, `security.podSecurity` | Don't offer the component. |
 | A template's `inputs[].generate.type`, a component's `secrets[].generate.type` and `releases[].generated[].generate.type` | Don't make the value. A component or template that needs it can't be installed. |
 | `distributions`, `detection.addons[].distribution`, a measurement's `distribution`, a workload's `kind` in `render` | Ignore the entry. |
+| `architectures` of a component or template | Ignore the entry. A list that has no entry the reader knows allows no architecture that the reader knows. |
 | A measurement's `result` | The run didn't pass. |
 
 Each measurement names its environment with `distribution` (`kind`, `k3s`, `rke2` or `kubesolo`), `nodes`, the node count of the cluster (1 or 3), `platform`, `kubernetesVersion` and `distributionVersion`, the release of a distribution on the host. `result` is `passed` or `failed`, and `sourceDigest` is the digest of the component file that the run installed, and `dependencies` the `sourceDigest` of each component that the run installed before it, by ID. `addOns` gives the pinned release of each add-on that the run installed on the host, by name. `versions` gives the version of each release that the run installed.

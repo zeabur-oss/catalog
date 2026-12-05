@@ -16,6 +16,43 @@ pub enum ApiVersion {
     V1,
 }
 
+/// A CPU architecture, as the node label `kubernetes.io/arch` names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum Architecture {
+    /// `amd64`.
+    Amd64,
+    /// `arm64`.
+    Arm64,
+    /// An architecture this reader does not know. An entry that names it is ignored.
+    #[serde(other)]
+    #[cfg_attr(feature = "schema", schemars(skip))]
+    Unknown,
+}
+
+impl Architecture {
+    /// The architectures that the catalog tests on. An `architectures` list that is absent means
+    /// these.
+    pub const TESTED: [Self; 2] = [Self::Amd64, Self::Arm64];
+
+    /// The value of the node label (`amd64`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Amd64 => "amd64",
+            Self::Arm64 => "arm64",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+impl fmt::Display for Architecture {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// A host distribution of Kubernetes that a component runs on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]

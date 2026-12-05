@@ -98,12 +98,17 @@ type group struct {
 // about 40 seconds.
 const groupCost = 20
 
-// smokeGroups returns the subjects on 1-node kind that p selects, in groups
-// that share dependencies. The grouping is deterministic.
-func smokeGroups(r *repo, p pick) ([]*group, error) {
-	items, err := subjects(r, templateTarget, p)
+// smokeGroups returns the subjects on 1-node kind that p selects and that run
+// on arch, in groups that share dependencies, and the IDs of those that do not
+// run on arch. The grouping is deterministic.
+func smokeGroups(r *repo, p pick, arch string) ([]*group, []string, error) {
+	all, err := subjects(r, templateTarget, p)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	items, skip, err := onArch(all, arch)
+	if err != nil {
+		return nil, nil, err
 	}
 	// Place the items with the most dependencies first.
 	slices.SortStableFunc(items, func(a, b candidate) int { return len(b.deps) - len(a.deps) })
@@ -135,7 +140,25 @@ func smokeGroups(r *repo, p pick) ([]*group, error) {
 			best.deps[d] = true
 		}
 	}
-	return groups, nil
+	return groups, skip, nil
+}
+
+// onArch splits subs into those that run on arch and the IDs of the others.
+func onArch(subs []candidate, arch string) ([]candidate, []string, error) {
+	var on []candidate
+	var off []string
+	for _, s := range subs {
+		ok, err := runsOn(s, arch)
+		if err != nil {
+			return nil, nil, err
+		}
+		if ok {
+			on = append(on, s)
+		} else {
+			off = append(off, s.ID())
+		}
+	}
+	return on, off, nil
 }
 
 func ids(cs []*catalog.Component) []string {
@@ -240,11 +263,14 @@ func runSmoke(r *repo, cfg config, o tierOptions) error {
 	if err != nil {
 		return err
 	}
-	groups, err := smokeGroups(r, p)
+	groups, skip, err := smokeGroups(r, p, runtime.GOARCH)
 	if err != nil {
 		return err
 	}
 	var rows []row
+	for _, id := range skip {
+		rows = append(rows, row{subject: id, status: skipped(runtime.GOARCH)})
+	}
 	for i, g := range groups {
 		slog.Info("smoke group", "n", i+1, "of", len(groups), "tests", strings.Join(g.IDs, " "))
 		rows = append(rows, smokeGroup(r, cfg, o, g)...)
@@ -334,11 +360,18 @@ func runFull(r *repo, cfg config, o tierOptions) error {
 			return fmt.Errorf("%s is not tested on %s", id, o.target)
 		}
 	}
-	t, err := newTester(r)
+	subs, skip, err := onArch(subs, runtime.GOARCH)
 	if err != nil {
 		return err
 	}
 	var rows []row
+	for _, id := range skip {
+		rows = append(rows, row{subject: id, status: skipped(runtime.GOARCH)})
+	}
+	t, err := newTester(r)
+	if err != nil {
+		return err
+	}
 	for _, s := range subs {
 		t.Timings = nil
 		in, err := inputs(r, cfg, s.ID(), o.target, runtime.GOARCH)
