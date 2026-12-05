@@ -71,7 +71,7 @@ type Environment struct {
 	// The pinned release of each add-on that the run installed on the host, by name.
 	AddOns map[string]string `json:"addOns,omitempty"`
 	// The day of the run, in UTC.
-	MeasuredAt string `json:"measuredAt"`
+	MeasuredOn string `json:"measuredOn"`
 }
 
 // MeasuredVersion is the version of a component's release or of a template's image.
@@ -241,7 +241,7 @@ func writeMeasurement(c *catalog.Component, env, in Environment, res catalog.Res
 	env.Pods = res.Pods
 	env.Versions = releaseVersions(c)
 	env.SourceDigest, env.Dependencies, env.AddOns = in.SourceDigest, in.Dependencies, in.AddOns
-	env.MeasuredAt = today()
+	env.MeasuredOn = today()
 	m.put(env)
 	return writeMeasurementFile(measurementPath(c.ID), m)
 }
@@ -258,7 +258,7 @@ func markFailed(cfg config, tg target, arch string, c *catalog.Component, env *E
 		return Environment{Distribution: e.Distribution, Nodes: e.Nodes, Platform: e.Platform,
 			KubernetesVersion: e.KubernetesVersion, DistributionVersion: e.DistributionVersion,
 			Result: resultFailed, Versions: releaseVersions(c), SourceDigest: in.SourceDigest,
-			Dependencies: in.Dependencies, AddOns: in.AddOns, MeasuredAt: today()}
+			Dependencies: in.Dependencies, AddOns: in.AddOns, MeasuredOn: today()}
 	}
 	if env != nil {
 		m.put(failed(*env))
@@ -285,7 +285,7 @@ func writeTemplateMeasurement(tmpl *templates.Template, env, in Environment, pod
 	env.Pods = pods
 	env.Versions = imageVersions(images)
 	env.SourceDigest, env.Dependencies, env.AddOns = in.SourceDigest, in.Dependencies, in.AddOns
-	env.MeasuredAt = today()
+	env.MeasuredOn = today()
 	m.put(env)
 	return writeMeasurementFile(path, m)
 }

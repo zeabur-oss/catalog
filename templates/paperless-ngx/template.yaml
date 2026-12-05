@@ -63,17 +63,17 @@ inputs:
       Change it in Paperless-ngx after you sign in; the Secret is not applied
       again.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: paperless-ngx-secrets, key: admin-password}
+    secretRef: {name: paperless-ngx-secrets, key: admin-password}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: secretKey
     description: Signs sessions and tokens. Rotating it signs everyone out.
     generate: {type: random, bytes: 48, encoding: base64url}
-    secret: {name: paperless-ngx-secrets, key: secret-key}
+    secretRef: {name: paperless-ngx-secrets, key: secret-key}
     validation: {pattern: '^[A-Za-z0-9_-]{64}$'}
   - name: redisPassword
     description: Password of the Dragonfly queue.
     generate: {type: random, bytes: 32, encoding: base64url}
-    secret: {name: paperless-ngx-secrets, key: redis-password}
+    secretRef: {name: paperless-ngx-secrets, key: redis-password}
     validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security:

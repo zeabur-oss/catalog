@@ -155,27 +155,6 @@
       ],
       "type": "object"
     },
-    "InputSecret": {
-      "additionalProperties": false,
-      "description": "A key of a Secret in the template's namespace.",
-      "properties": {
-        "key": {
-          "description": "The key.",
-          "pattern": "^[A-Za-z0-9_.-]+$",
-          "type": "string"
-        },
-        "name": {
-          "description": "The Secret's name.",
-          "pattern": "^[a-z0-9][a-z0-9.-]*$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "name",
-        "key"
-      ],
-      "type": "object"
-    },
     "PodSecurity": {
       "description": "A Pod Security Standard level.",
       "oneOf": [
@@ -303,6 +282,31 @@
       "required": [
         "risk",
         "mitigation"
+      ],
+      "type": "object"
+    },
+    "SecretRef": {
+      "additionalProperties": false,
+      "description": "A key of a Secret.\n\nA component's reference names the namespace. A template's reference does not: the Secret is\nin the template's namespace. The schema of each format holds this.",
+      "properties": {
+        "key": {
+          "description": "The key.",
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "type": "string"
+        },
+        "name": {
+          "description": "The Secret's name.",
+          "pattern": "^[a-z0-9][a-z0-9.-]*$",
+          "type": "string"
+        },
+        "namespace": {
+          "description": "The Secret's namespace. A component gives it; a template leaves it out.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "key"
       ],
       "type": "object"
     },
@@ -440,7 +444,7 @@
           },
           "required": [
             "generate",
-            "secret"
+            "secretRef"
           ]
         },
         {
@@ -453,7 +457,7 @@
               },
               {
                 "required": [
-                  "secret"
+                  "secretRef"
                 ]
               }
             ]
@@ -509,10 +513,15 @@
           "description": "A deploy needs a value.",
           "type": "boolean"
         },
-        "secret": {
-          "$ref": "#/$defs/InputSecret",
+        "secretRef": {
+          "$ref": "#/$defs/SecretRef",
           "default": null,
-          "description": "The Secret key a generated value is stored in."
+          "description": "The Secret key in the template's namespace that a generated value is stored in.",
+          "not": {
+            "required": [
+              "namespace"
+            ]
+          }
         },
         "validation": {
           "$ref": "#/$defs/Validation",

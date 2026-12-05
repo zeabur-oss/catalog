@@ -50,7 +50,7 @@
           "description": "Absent when the cluster never answered.",
           "type": "string"
         },
-        "measuredAt": {
+        "measuredOn": {
           "description": "The day, `YYYY-MM-DD` in UTC.",
           "format": "date",
           "type": "string"
@@ -93,7 +93,7 @@
         "nodes",
         "platform",
         "result",
-        "measuredAt"
+        "measuredOn"
       ],
       "type": "object"
     },

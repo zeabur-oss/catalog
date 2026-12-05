@@ -1063,7 +1063,7 @@ pub enum ComponentProblem {
     InputWithoutValue,
     /// A Secret input has a map as its value; a Secret key holds text.
     MapInSecret,
-    /// `provides.registry.ca` is in a namespace the component does not own.
+    /// `provides.registry.caSecretRef` is in a namespace the component does not own.
     CaNamespace {
         /// The namespace.
         namespace: String,

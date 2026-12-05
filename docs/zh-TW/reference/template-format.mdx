@@ -46,11 +46,12 @@ inputs:
       zh-CN: {label: 数据库名称, description: "要创建的数据库名称。"}
     required: true
     validation: {pattern: '^[a-z][a-z0-9_]{0,62}$'}
-  # From n8n: the installer generates this value into a Secret.
+  # From n8n: the installer generates this value into a Secret in the
+  # template's namespace, so secretRef names no namespace.
   # - name: encryptionKey
   #   description: Deploy-time random secret; preserve it across upgrades.
   #   generate: {type: random, bytes: 32, encoding: base64url}
-  #   secret: {name: n8n-secrets, key: encryption-key}
+  #   secretRef: {name: n8n-secrets, key: encryption-key}
   #   validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security: {...}      # summary, risks with mitigations, unauthenticated services

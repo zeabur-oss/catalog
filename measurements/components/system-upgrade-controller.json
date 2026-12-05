@@ -30,7 +30,7 @@
         }
       ],
       "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredAt": "2026-11-22"
+      "measuredOn": "2026-11-22"
     },
     {
       "distribution": "k3s",
@@ -61,7 +61,7 @@
         }
       ],
       "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredAt": "2026-11-22"
+      "measuredOn": "2026-11-22"
     },
     {
       "distribution": "kind",
@@ -91,7 +91,7 @@
         }
       ],
       "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredAt": "2026-11-22"
+      "measuredOn": "2026-11-22"
     },
     {
       "distribution": "kind",
@@ -121,7 +121,7 @@
         }
       ],
       "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredAt": "2026-11-22"
+      "measuredOn": "2026-11-22"
     },
     {
       "distribution": "kind",
@@ -151,7 +151,7 @@
         }
       ],
       "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredAt": "2026-11-22"
+      "measuredOn": "2026-11-22"
     },
     {
       "distribution": "kind",
@@ -181,7 +181,7 @@
         }
       ],
       "sourceDigest": "h1:c4Z/hGMx5y4kbDtRJ2q4IUE984n2AItbkOnDbdJdSDg=",
-      "measuredAt": "2026-11-22"
+      "measuredOn": "2026-11-22"
     },
     {
       "distribution": "rke2",
@@ -215,7 +215,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-22"
+      "measuredOn": "2026-11-22"
     },
     {
       "distribution": "rke2",
@@ -249,7 +249,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredAt": "2026-11-22"
+      "measuredOn": "2026-11-22"
     }
   ]
 }

@@ -95,7 +95,7 @@ provides:
   capability: builds
   registry:
     host: zot.zot.svc:5000
-    ca: {name: registry-ca, key: ca.crt, namespace: builder-system}
+    caSecretRef: {name: registry-ca, key: ca.crt, namespace: builder-system}
 
 # Only builds, installers and nodes reach zot, so an app can't pull other
 # projects' images.
@@ -447,7 +447,7 @@ releases:
           name: zot-token-signer
         # zot's CA. The controller follows this Secret and publishes the CA
         # alone in builder-system/registry-ca, which buildkitd mounts and
-        # provides.registry.ca names.
+        # provides.registry.caSecretRef names.
         caSecretRef:
           namespace: zot
           name: zot-tls

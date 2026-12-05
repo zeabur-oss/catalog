@@ -34,7 +34,7 @@ pub(crate) fn inputs(
     template::check(id, dir).map_err(|e| e.to_string())?;
     let mut secrets: BTreeMap<&str, BTreeMap<&str, String>> = BTreeMap::new();
     for input in &dir.template.inputs {
-        let (Some(generate), Some(secret)) = (&input.generate, &input.secret) else {
+        let (Some(generate), Some(secret)) = (&input.generate, &input.secret_ref) else {
             continue;
         };
         let value = match generate {
@@ -111,7 +111,7 @@ mod tests {
         })
         .unwrap();
         for input in dir.template.inputs.iter().filter(|i| i.generate.is_some()) {
-            let secret = input.secret.as_ref().unwrap();
+            let secret = input.secret_ref.as_ref().unwrap();
             let item = list["items"]
                 .as_array()
                 .unwrap()

@@ -259,7 +259,7 @@ pub(crate) fn template_problems(
         // A generated value is only in its Secret, so the README says where to read it.
         let getting_started = sections.get(want[1]).map_or("", String::as_str);
         for input in &template.inputs {
-            if let Some(secret) = &input.secret
+            if let Some(secret) = &input.secret_ref
                 && input.generate.is_some()
                 && !getting_started.contains(&secret.name)
             {

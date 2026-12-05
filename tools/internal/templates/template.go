@@ -103,7 +103,7 @@ type Input struct {
 	Secret  *struct {
 		Name string `yaml:"name" json:"name"`
 		Key  string `yaml:"key" json:"key"`
-	} `yaml:"secret" json:"secret,omitempty"`
+	} `yaml:"secretRef" json:"secretRef,omitempty"`
 	Validation struct {
 		// Regular expression the whole value matches.
 		Pattern string `yaml:"pattern" json:"pattern"`
