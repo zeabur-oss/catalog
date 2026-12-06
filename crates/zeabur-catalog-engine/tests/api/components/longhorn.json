@@ -1,0 +1,209 @@
+{
+  "id": "longhorn",
+  "sourceDigest": "h1:DZQJFJ7Y2ote8hpFDwiB3u5ceZM167zA9U7OqWkir2c=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v2",
+    "detection": {
+      "crds": [
+        "volumes.longhorn.io",
+        "engines.longhorn.io"
+      ],
+      "csiDrivers": [
+        "driver.longhorn.io"
+      ],
+      "helmCharts": [
+        "longhorn"
+      ],
+      "workloads": [
+        {
+          "kind": "DaemonSet",
+          "labels": {
+            "app": "longhorn-manager"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2"
+    ],
+    "health": [
+      {
+        "advice": "The message above names what the node lacks for Longhorn, such as open-iscsi, an NFS client or a kernel module. Install it on that node; the check passes once Longhorn finds it.",
+        "condition": "Ready",
+        "name": "nodes-ready",
+        "resource": {
+          "apiVersion": "longhorn.io/v1beta2",
+          "kind": "Node",
+          "namespace": "longhorn-system",
+          "selector": {}
+        },
+        "timeout": "60s"
+      }
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.34.0-0",
+    "leftovers": [
+      "storageclasses/longhorn-static"
+    ],
+    "metadata": {
+      "homepage": "https://longhorn.io",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "把每个卷另外复制一份到其他节点，节点故障时数据仍在。"
+        },
+        "zh-TW": {
+          "summary": "把每個磁碟區另外複製一份到其他節點，節點故障時資料仍在。"
+        }
+      },
+      "name": "Longhorn",
+      "summary": "Keeps copies of each volume on other nodes, so it survives losing a node."
+    },
+    "provides": {
+      "capability": "replicated-storage"
+    },
+    "releases": [
+      {
+        "chart": "longhorn",
+        "chartDigest": "sha256:e57f010d2a8bcf0da5b8b03ffecf49c5bc35ddc2663588ce8f22b7567b6133ed",
+        "name": "longhorn",
+        "namespace": "longhorn-system",
+        "repo": "https://charts.longhorn.io",
+        "type": "helm",
+        "values": {
+          "csi": {
+            "attacherReplicaCount": 1,
+            "provisionerReplicaCount": 1,
+            "resizerReplicaCount": 1,
+            "snapshotterReplicaCount": 1
+          },
+          "defaultSettings": {
+            "allowCollectingLonghornUsageMetrics": false,
+            "allowVolumeCreationWithDegradedAvailability": true,
+            "concurrentAutomaticEngineUpgradePerNodeLimit": 1,
+            "replicaAutoBalance": "best-effort",
+            "upgradeChecker": false
+          },
+          "image": {
+            "longhorn": {
+              "manager": {
+                "repository": "longhornio/longhorn-manager",
+                "tag": "v1.13.0@sha256:7372f3c59239e9a67c0017b3af32fabdf08c4dcc0631140161da9a47e3b142f0"
+              },
+              "shareManager": {
+                "repository": "longhornio/longhorn-share-manager",
+                "tag": "v1.13.0@sha256:53950f78b7af38b8a943c298cd3020622191a4661a13036f69d83c154cc8690d"
+              },
+              "ui": {
+                "repository": "longhornio/longhorn-ui",
+                "tag": "v1.13.0@sha256:f22fb0254ae50195c1635ce428dfae26375956b3d7bd39640fae8fe33a236023"
+              }
+            }
+          },
+          "longhornGlobalManager": {
+            "replicas": 1
+          },
+          "longhornManager": {
+            "resources": {
+              "requests": {
+                "cpu": "25m",
+                "memory": "128Mi"
+              }
+            }
+          },
+          "longhornUI": {
+            "replicas": 1
+          },
+          "persistence": {
+            "defaultClass": false,
+            "defaultClassReplicaCount": 1,
+            "reclaimPolicy": "Delete"
+          }
+        },
+        "version": "1.13.0"
+      },
+      {
+        "manifests": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: longhorn-ui-port-forward-only\n  namespace: longhorn-system\nspec:\n  podSelector:\n    matchLabels: {app: longhorn-ui}\n  policyTypes: [Ingress]\n",
+        "name": "ui-policy",
+        "namespace": "longhorn-system",
+        "type": "inline"
+      }
+    ],
+    "security": {
+      "podSecurity": "privileged",
+      "summary": "Privileged pods on every node: they mount /dev, /proc, /boot, /etc and /var/lib/longhorn from the host, run iscsiadm and mount in the host's namespaces, and manage pods, PVs and storage classes cluster-wide. The chart binds the longhorn-support-bundle ServiceAccount to cluster-admin; only support bundle pods mount its token.\n"
+    }
+  },
+  "render": {
+    "kubernetesVersion": "1.37.0",
+    "workloads": [
+      {
+        "release": "longhorn",
+        "namespace": "longhorn-system",
+        "name": "longhorn-manager",
+        "kind": "DaemonSet",
+        "containers": [
+          {
+            "name": "longhorn-manager",
+            "requests": {
+              "cpu": "25m",
+              "memory": "128Mi"
+            }
+          },
+          {
+            "name": "pre-pull-share-manager-image"
+          }
+        ]
+      },
+      {
+        "release": "longhorn",
+        "namespace": "longhorn-system",
+        "name": "longhorn-driver-deployer",
+        "kind": "Deployment",
+        "replicas": 1,
+        "containers": [
+          {
+            "name": "longhorn-driver-deployer"
+          }
+        ],
+        "initContainers": [
+          {
+            "name": "wait-longhorn-manager"
+          }
+        ]
+      },
+      {
+        "release": "longhorn",
+        "namespace": "longhorn-system",
+        "name": "longhorn-global-manager",
+        "kind": "Deployment",
+        "replicas": 1,
+        "containers": [
+          {
+            "name": "longhorn-global-manager"
+          }
+        ]
+      },
+      {
+        "release": "longhorn",
+        "namespace": "longhorn-system",
+        "name": "longhorn-ui",
+        "kind": "Deployment",
+        "replicas": 1,
+        "containers": [
+          {
+            "name": "longhorn-ui"
+          }
+        ]
+      }
+    ],
+    "persistentVolumeClaims": []
+  },
+  "measurements": [],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

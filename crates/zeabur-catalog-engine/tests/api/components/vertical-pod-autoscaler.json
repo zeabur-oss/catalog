@@ -1,0 +1,124 @@
+{
+  "id": "vertical-pod-autoscaler",
+  "sourceDigest": "h1:A+zzOSsXKjGZaoqU2YNwMOGR5JzBDaMqoiLfv/XqzAw=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v2",
+    "detection": {
+      "crds": [
+        "verticalpodautoscalers.autoscaling.k8s.io"
+      ],
+      "helmCharts": [
+        "vertical-pod-autoscaler"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/component": "recommender"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.34.0-0",
+    "leftovers": [
+      "customresourcedefinitions"
+    ],
+    "metadata": {
+      "homepage": "https://github.com/kubernetes/autoscaler/tree/master/vertical-pod-autoscaler",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "根据实际用量建议 CPU 和内存的预留量。"
+        },
+        "zh-TW": {
+          "summary": "依實際用量建議 CPU 與記憶體的保留量。"
+        }
+      },
+      "name": "Vertical Pod Autoscaler (recommender only)",
+      "summary": "Suggests CPU and memory requests from actual use."
+    },
+    "provides": {
+      "capability": "resource-recommendations"
+    },
+    "releases": [
+      {
+        "chart": "vertical-pod-autoscaler",
+        "chartDigest": "sha256:06a9056a0d717bc32cfb6e807905ecd740edcc316b5759e9e9efa6152f09f870",
+        "name": "vpa",
+        "namespace": "vpa-system",
+        "repo": "https://kubernetes.github.io/autoscaler",
+        "type": "helm",
+        "values": {
+          "admissionController": {
+            "enabled": false
+          },
+          "containerSecurityContext": {
+            "allowPrivilegeEscalation": false,
+            "capabilities": {
+              "drop": [
+                "ALL"
+              ]
+            }
+          },
+          "podSecurityContext": {
+            "runAsNonRoot": true,
+            "runAsUser": 65534,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "recommender": {
+            "enabled": true,
+            "image": {
+              "repository": "registry.k8s.io/autoscaling/vpa-recommender",
+              "tag": "1.8.1@sha256:edf874b830984d1df9d60f839874eba42de3465051922b929754edc42ea0f69b"
+            }
+          },
+          "updater": {
+            "enabled": false
+          }
+        },
+        "version": "0.17.0"
+      }
+    ],
+    "requires": [
+      {
+        "component": "metrics-server"
+      }
+    ],
+    "security": {
+      "podSecurity": "restricted",
+      "summary": "Reads pods, workloads and metrics in all namespaces; writes VPA status."
+    }
+  },
+  "render": {
+    "kubernetesVersion": "1.37.0",
+    "workloads": [
+      {
+        "release": "vpa",
+        "namespace": "vpa-system",
+        "name": "vpa-vertical-pod-autoscaler-recommender",
+        "kind": "Deployment",
+        "replicas": 2,
+        "containers": [
+          {
+            "name": "recommender"
+          }
+        ]
+      }
+    ],
+    "persistentVolumeClaims": []
+  },
+  "measurements": [],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "id": "system-upgrade-controller",
+  "sourceDigest": "h1:lGilXi2t8g4uDt8d6CZviVhxcoApWZdt5DaJ5ZqscdQ=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v2",
+    "detection": {
+      "crds": [
+        "plans.upgrade.cattle.io"
+      ],
+      "helmCharts": [
+        "system-upgrade-controller"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "upgrade.cattle.io/controller": "system-upgrade-controller"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2"
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.34.0-0",
+    "metadata": {
+      "homepage": "https://github.com/rancher/system-upgrade-controller",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "逐个升级各节点上的 Kubernetes。"
+        },
+        "zh-TW": {
+          "summary": "逐一升級各節點上的 Kubernetes。"
+        }
+      },
+      "name": "System Upgrade Controller",
+      "summary": "Upgrades Kubernetes on the nodes, one node at a time."
+    },
+    "provides": {
+      "capability": "node-updates"
+    },
+    "releases": [
+      {
+        "name": "crds",
+        "namespace": "system-upgrade",
+        "type": "manifest",
+        "urlDigests": [
+          "sha256:1393ba034e7691273fc519b721a7f72a0cdbef8c7b051c9e408be96090b8478d"
+        ],
+        "urls": [
+          "https://github.com/rancher/system-upgrade-controller/releases/download/{version}/crd.yaml"
+        ],
+        "version": "v0.21.1"
+      },
+      {
+        "name": "controller",
+        "namespace": "system-upgrade",
+        "type": "manifest",
+        "urlDigests": [
+          "sha256:5b46172058b198f8297c9966aacdcd9da2604f740254f0beae74e61b1ad84eac"
+        ],
+        "urls": [
+          "https://github.com/rancher/system-upgrade-controller/releases/download/{version}/system-upgrade-controller.yaml"
+        ],
+        "version": "v0.21.1"
+      }
+    ],
+    "security": {
+      "podSecurity": "privileged",
+      "summary": "Cordons and drains nodes, and creates privileged Jobs that run Plan images on the host."
+    }
+  },
+  "render": {
+    "kubernetesVersion": "1.37.0",
+    "workloads": [
+      {
+        "release": "controller",
+        "namespace": "system-upgrade",
+        "name": "system-upgrade-controller",
+        "kind": "Deployment",
+        "replicas": 1,
+        "containers": [
+          {
+            "name": "system-upgrade-controller"
+          }
+        ]
+      }
+    ],
+    "persistentVolumeClaims": []
+  },
+  "measurements": [],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}
