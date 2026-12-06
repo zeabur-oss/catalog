@@ -111,16 +111,6 @@ impl Cache {
                 &release.chart_digest,
             ],
         );
-        if repo.is_empty() && !self.offline {
-            // The digest of an OCI chart is the one of its manifest, which a cached `.tgz` cannot
-            // be checked against, so pull it again.
-            match fs::remove_dir_all(&dir) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                    return Err(format!("{}: {e}", dir.display()));
-                }
-                _ => {}
-            }
-        }
         if tgz(&dir).is_none() {
             self.online(&format!("the chart {} {}", release.chart, release.version))?;
             fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
