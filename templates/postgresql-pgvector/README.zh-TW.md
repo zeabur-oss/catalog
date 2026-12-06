@@ -1,6 +1,6 @@
 ## 簡介
 
-這個範本跑一個由 CloudNativePG 運算子管理的 PostgreSQL 18 資料庫。擴充套件 [pgvector](https://github.com/pgvector/pgvector) 已經啟用，你可以用 SQL 儲存向量，並搜尋最近的向量。
+這個範本跑一個由 CloudNativePG Operator 管理的 PostgreSQL 18 資料庫。擴充套件 [pgvector](https://github.com/pgvector/pgvector) 已經啟用，你可以用 SQL 儲存向量，並搜尋最近的向量。
 
 資料庫名稱是 `zeabur`，擁有者是使用者 `app`。只有一個執行個體，磁碟區為 10Gi。
 
@@ -8,7 +8,7 @@
 
 1. 在 Zeabur 開源版的專案裡打開 `postgresql` 資料庫。**概覽**顯示它已就緒，就啟動好了。資料庫沒有網域，也沒有網頁。
 2. 同一個專案裡的應用程式連到 Service `postgresql-rw` 的 `5432` 連接埠，資料庫用 `zeabur`，使用者用 `app`。在**概覽**的**連線**區塊可以看到**主機**、**連接埠**、**資料庫**和**使用者名稱**，按密碼旁的**顯示**就能讀取密碼。要把這些值當成變數交給應用程式，按同一區塊的**接到服務**。
-3. 運算子還會建立機密變數 `postgresql-app`。專案裡沒有服務把它當成變數讀取，所以用 kubectl 讀取。密碼在 `password`：
+3. Operator 還會建立機密變數 `postgresql-app`。專案裡沒有服務把它當成變數讀取，所以用 kubectl 讀取。密碼在 `password`：
 
    ```sh
    kubectl -n <namespace> get secret postgresql-app -o jsonpath='{.data.password}' | base64 -d

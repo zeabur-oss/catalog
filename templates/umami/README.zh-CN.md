@@ -2,7 +2,7 @@
 
 [Umami](https://umami.is/) 是网站流量分析的仪表盘。你在网页上加一小段跟踪脚本，就能在仪表盘看到访问数据。
 
-这个模板在你的域名后面运行一个 Umami，并附带它自己的 PostgreSQL 数据库（Service `umami-db-rw`，端口 `5432`），由 CloudNativePG 运算符管理。它在项目里显示为数据库 `umami-db`。
+这个模板在你的域名后面运行一个 Umami，并附带它自己的 PostgreSQL 数据库（Service `umami-db-rw`，端口 `5432`），由 CloudNativePG Operator 管理。它在项目里显示为数据库 `umami-db`。
 
 ## 开始使用
 

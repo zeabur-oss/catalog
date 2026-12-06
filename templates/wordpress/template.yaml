@@ -99,9 +99,9 @@ security:
     use this catalog.
   locales:
     zh-TW:
-      summary: "WordPress 和 MariaDB 的 Pod 都不用 root 權限執行，並套用嚴格限制。資料庫一律要用 TLS 連線，SQL 帳密是自動產生的。運算子的輔助映像檔，是你使用這個目錄時必須信任的一部分。"
+      summary: "WordPress 和 MariaDB 的 Pod 都不用 root 權限執行，並套用嚴格限制。資料庫一律要用 TLS 連線，SQL 帳密是自動產生的。Operator 的輔助映像檔，是你使用這個目錄時必須信任的一部分。"
     zh-CN:
-      summary: "WordPress 和 MariaDB 的 Pod 都不用 root 权限运行，并应用严格限制。数据库一律要用 TLS 连接，SQL 账号密码是自动生成的。运算符的辅助镜像，是你使用这个目录时必须信任的一部分。"
+      summary: "WordPress 和 MariaDB 的 Pod 都不用 root 权限运行，并应用严格限制。数据库一律要用 TLS 连接，SQL 账号密码是自动生成的。Operator 的辅助镜像，是你使用这个目录时必须信任的一部分。"
   risks:
     - risk: >-
         WordPress plugins and themes run code that can reach the database and

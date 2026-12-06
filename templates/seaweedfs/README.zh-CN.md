@@ -1,6 +1,6 @@
 ## 简介
 
-[SeaweedFS](https://github.com/seaweedfs/seaweedfs) 是分布式的文件与对象存储。这个模板把它作为兼容 S3 的对象存储来运行，由 SeaweedFS 运算符管理：一个 master、一个 volume 服务器、一个 filer 和一个 S3 网关，各自运行在自己的 Pod 里。创建时你可以选名称，以及存放对象的卷大小。
+[SeaweedFS](https://github.com/seaweedfs/seaweedfs) 是分布式的文件与对象存储。这个模板把它作为兼容 S3 的对象存储来运行，由 SeaweedFS Operator 管理：一个 master、一个 volume 服务器、一个 filer 和一个 S3 网关，各自运行在自己的 Pod 里。创建时你可以选名称，以及存放对象的卷大小。
 
 镜像在模板里以摘要值固定。目录更新模板后，新建的存储才会用上 SeaweedFS 新版。已经创建的存储，只有在你更换它的镜像时才会更新。这时每个服务器会一次一个 Pod 重新启动，S3 会短暂停止。
 
@@ -27,7 +27,7 @@ S3 网关从第一次启动就要求密钥。模板会生成一把管理员密�
 
 ### 为应用程序创建专用密钥
 
-管理员密钥留给自己用，为每个应用程序各建一把只能用它自己存储桶的密钥。用 SeaweedFS 运算符的 `S3Identity`、`S3Credentials`、`S3Policy` 和 `S3PolicyBinding` 对象，或网关的 IAM API，创建身份和策略。请参考 SeaweedFS wiki 的 [S3 Configuration](https://github.com/seaweedfs/seaweedfs/wiki/S3-Configuration)。
+管理员密钥留给自己用，为每个应用程序各建一把只能用它自己存储桶的密钥。用 SeaweedFS Operator 的 `S3Identity`、`S3Credentials`、`S3Policy` 和 `S3PolicyBinding` 对象，或网关的 IAM API，创建身份和策略。请参考 SeaweedFS wiki 的 [S3 Configuration](https://github.com/seaweedfs/seaweedfs/wiki/S3-Configuration)。
 
 ### 使用 AWS CLI 或 SDK
 
@@ -44,8 +44,7 @@ SeaweedFS 支持常见的 S3 调用。把端点设成 `-s3` 的 Service，并开
 SeaweedFS 把每个存储桶写进它自己的数据卷，每个 100 MB，模板让每 GiB 存储空间有十个数据卷。每个新的存储桶一次占 7 个，所以小的存储只放得下几个存储桶。请加大存储空间，或少用几个存储桶。请参考 SeaweedFS wiki 的 [Volume Management](https://github.com/seaweedfs/seaweedfs/wiki/Volume-Management)。
 
 ### S3 网关没有启动
-
-运算符等 master、volume 和 filer 服务器就绪后，才会启动网关。检查 Seaweed 和它的 Pod。各服务器需要什么，请参考 [SeaweedFS 运算符](https://github.com/seaweedfs/seaweedfs-operator)：
+Operator 等 master、volume 和 filer 服务器就绪后，才会启动网关。检查 Seaweed 和它的 Pod。各服务器需要什么，请参考 [SeaweedFS Operator](https://github.com/seaweedfs/seaweedfs-operator)：
 
 ```sh
 kubectl -n <namespace> get seaweed files
