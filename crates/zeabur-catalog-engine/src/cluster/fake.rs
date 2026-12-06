@@ -18,7 +18,7 @@ use kube_core::params::Preconditions;
 use kube_core::{ApiResource, DynamicObject, Status};
 
 use super::{Cluster, ClusterError, Written};
-use crate::objects::ServedResource;
+use crate::objects::{FIELD_MANAGER, SETTINGS_FIELD_MANAGER, ServedResource};
 
 /// The output of `future`, which must be ready at once, as every call of [`FakeCluster`] is.
 pub(crate) fn ready<F: Future>(future: F) -> F::Output {
@@ -56,6 +56,10 @@ pub(crate) struct Write {
     pub(crate) namespace: Option<String>,
     pub(crate) name: String,
     pub(crate) dry_run: bool,
+    /// The field manager of an apply.
+    pub(crate) field_manager: Option<&'static str>,
+    /// The apply was forced.
+    pub(crate) force: bool,
 }
 
 #[derive(Debug, Default)]
@@ -159,8 +163,8 @@ impl FakeCluster {
             .insert((resource.group.clone(), resource.plural.clone()));
     }
 
-    /// Every apply of the object, a dry run too, fails with `status`, as admission or a field
-    /// conflict fails it.
+    /// Every apply of the object, a dry run and a settings apply too, fails with `status`, as
+    /// admission or a field conflict fails it.
     pub(crate) fn fail_apply(
         &self,
         resource: &ApiResource,
@@ -223,6 +227,7 @@ impl FakeCluster {
         resource: &ApiResource,
         object: &DynamicObject,
         dry_run: bool,
+        (field_manager, force): (&'static str, bool),
     ) -> Result<Written, ClusterError> {
         let mut state = self.state();
         let namespace = object.metadata.namespace.clone();
@@ -233,6 +238,8 @@ impl FakeCluster {
             namespace: namespace.clone(),
             name: name.clone(),
             dry_run,
+            field_manager: Some(field_manager),
+            force,
         });
         let at = key(resource, namespace.as_deref(), &name);
         if let Some(failing) = state.failing.get(&at) {
@@ -277,6 +284,8 @@ impl FakeCluster {
             namespace: namespace.map(str::to_owned),
             name: name.to_owned(),
             dry_run,
+            field_manager: None,
+            force: false,
         });
         let at = key(resource, namespace, name);
         let found = state
@@ -417,7 +426,16 @@ impl Cluster for FakeCluster {
         object: &DynamicObject,
         dry_run: bool,
     ) -> impl Future<Output = Result<Written, ClusterError>> + Send {
-        std::future::ready(self.applied(resource, object, dry_run))
+        std::future::ready(self.applied(resource, object, dry_run, (FIELD_MANAGER, false)))
+    }
+
+    fn apply_settings(
+        &self,
+        resource: &ApiResource,
+        object: &DynamicObject,
+        dry_run: bool,
+    ) -> impl Future<Output = Result<Written, ClusterError>> + Send {
+        std::future::ready(self.applied(resource, object, dry_run, (SETTINGS_FIELD_MANAGER, true)))
     }
 
     fn delete(
