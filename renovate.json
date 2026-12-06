@@ -57,6 +57,17 @@
       "datasourceTemplate": "docker"
     },
     {
+      "description": "The Dragonfly image that the Dragonfly Operator runs for each Dragonfly without spec.image, and the smoke check that waits for it",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^components/dragonfly-operator/(component|e2e)\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:dragonflyImage: |containers\\[0\\]\\.image\\}=)(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>v?[0-9][^\\s\"@]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
       "description": "Container image tags pinned under a chart's image.repository",
       "customType": "regex",
       "managerFilePatterns": [
@@ -154,6 +165,13 @@
       "pinDigests": true
     },
     {
+      "description": "The smoke check of the Dragonfly Operator names the component's dragonflyImage; both files move in the pull request of component.yaml",
+      "matchFileNames": [
+        "components/dragonfly-operator/**"
+      ],
+      "groupName": "components/dragonfly-operator/component.yaml"
+    },
+    {
       "description": "Pre-1.0 upstreams change behaviour in minor releases; never automerge them",
       "matchFileNames": [
         "components/**"
@@ -218,6 +236,7 @@
       ],
       "matchPackageNames": [
         "/^(docker\\.io/)?(library/)?(mariadb|mysql)$/",
+        "docker.dragonflydb.io/dragonflydb/dragonfly",
         "ghcr.io/cloudnative-pg/postgresql",
         "ghcr.io/cybozu-go/moco/mysql"
       ],

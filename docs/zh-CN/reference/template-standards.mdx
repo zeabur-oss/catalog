@@ -20,6 +20,7 @@ Zeabur Catalog 的每个模板都必须符合以下规则。新增或修改模�
 - 必须列出应用与镜像的许可证。对于源码可用的软件，必须使用确切的许可证名称，例如 `BUSL-1.1` 或 `SSPL-1.0`，没有 SPDX 标识符时用 `LicenseRef-<名称>`，并在 `template.yaml` 开头的注释中附上许可证链接。不得新增要求用户输入接受许可字符串的输入项。
 - 每个镜像都必须固定到 digest，并在旁边保留可读的 tag。这项规则也适用于初始化、迁移与备份镜像。
 - CloudNativePG 的 `Cluster` 可以用 `imageCatalogRef`，从 `cloudnative-pg` 组件的 `ClusterImageCatalog` 获取镜像，取代 `imageName`。组件用 digest 固定目录里的镜像，所以升级组件时，新的小版本会跟着到达数据库。lint 只接受 `ClusterImageCatalog`，这时 `metadata.version` 是输入 `version` 的 `default`，而 `version` 设置引用的 `major`。
+- `Dragonfly` 可以不写 `spec.image`。这时 Dragonfly Operator 会用 `dragonfly-operator` 组件的 `dragonflyImage`，组件用 digest 固定它，所以升级组件时，新的 Dragonfly 镜像会跟着到达数据库。这时 manifests 不写任何镜像，`metadata.version` 是那个 `dragonflyImage` 的主版本。
 - 运行期间不得安装任何东西，包括使用包管理工具、下载内容可变的代码，或在应用模板内运行集群级别的安装程序。
 
 ## Pod 安全

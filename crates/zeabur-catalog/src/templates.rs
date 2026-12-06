@@ -2,10 +2,12 @@
 //! its version names and what it requires.
 
 use regex::Regex;
+use zeabur_catalog_format::component::Release;
 use zeabur_catalog_format::problem::{FieldPath, Problems, TemplateProblem};
 use zeabur_catalog_format::{Catalog, TemplateDir, order};
 
 use crate::check::is_id;
+use crate::render::pinned;
 
 /// Adds the problems of the template `id`, whose `template.yaml` reads `text`.
 pub(crate) fn problems(
@@ -25,6 +27,7 @@ pub(crate) fn problems(
     }
     if let Err(problem) = version(text, &dir.manifests, &template.metadata.version)
         && !names_default_of_catalog_version(dir)
+        && !names_major_of_component_dragonfly(catalog, dir)
     {
         found.push(FieldPath::root().key("metadata").key("version"), problem);
     }
@@ -73,6 +76,37 @@ fn names_default_of_catalog_version(dir: &TemplateDir) -> bool {
         && dir.template.inputs.iter().any(|i| {
             i.name == "version" && i.default.as_deref() == Some(&dir.template.metadata.version)
         })
+}
+
+/// Whether the manifests run a Dragonfly and name no image, and `metadata.version` is the major
+/// version of the pinned `dragonflyImage` of the `dragonfly-operator` component. The operator runs
+/// that image for each Dragonfly without `spec.image`, so the component pins the image.
+fn names_major_of_component_dragonfly(catalog: &Catalog, dir: &TemplateDir) -> bool {
+    let names_image = dir.manifests.lines().any(|line| {
+        let key = line.trim_start().trim_start_matches("- ").trim_start();
+        key.starts_with("image:")
+    });
+    if !dir.manifests.contains("kind: Dragonfly") || names_image {
+        return false;
+    }
+    let image = catalog
+        .components
+        .get("dragonfly-operator")
+        .into_iter()
+        .flat_map(|c| &c.releases)
+        .find_map(|release| match release {
+            Release::Helm(helm) => helm.values.get("dragonflyImage")?.as_str(),
+            Release::Manifest(_) | Release::Inline(_) | Release::Unknown => None,
+        });
+    image.is_some_and(|image| {
+        let tag = image
+            .split_once('@')
+            .map_or(image, |(named, _)| named)
+            .rsplit_once(':')
+            .map(|(_, tag)| tag.trim_start_matches('v'));
+        let major = tag.and_then(|tag| tag.split('.').next());
+        pinned(image) && major == Some(dir.template.metadata.version.as_str())
+    })
 }
 
 /// Whether `value` is a Kubernetes label value [label]: at most 63 characters, alphanumerics with
@@ -137,6 +171,21 @@ mod tests {
         dir.template.metadata.version = "18".to_owned();
         dir.manifests = dir.manifests.replace("imageCatalogRef:", "imageName:");
         assert!(!names_default_of_catalog_version(&dir));
+    }
+
+    #[test]
+    fn a_dragonfly_template_names_the_major_of_the_component_image() {
+        let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let catalog = Catalog::read(root).unwrap();
+        let mut dir = catalog.templates["dragonfly"].clone();
+        assert!(names_major_of_component_dragonfly(&catalog, &dir));
+        dir.template.metadata.version = "1".to_owned();
+        assert!(!names_major_of_component_dragonfly(&catalog, &dir));
+        dir.template.metadata.version = "2".to_owned();
+        dir.manifests = dir
+            .manifests
+            .replace("spec:\n", "spec:\n  image: dragonfly:v2\n");
+        assert!(!names_major_of_component_dragonfly(&catalog, &dir));
     }
 
     #[test]

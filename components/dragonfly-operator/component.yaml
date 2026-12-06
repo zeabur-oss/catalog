@@ -46,6 +46,11 @@ releases:
           # Guards the metrics port; the chart asks for 64Mi.
           requests: {cpu: 5m, memory: 32Mi}
           limits: {memory: 128Mi}
+      # The image of each Dragonfly without spec.image, pinned by digest; the
+      # operator's own default is v2.0.2. The operator reads it on every
+      # reconcile, so an upgrade restarts those Dragonfly pods on the new image:
+      # replicas first, the master last.
+      dragonflyImage: docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0@sha256:94891bb22ce2fb0f7a5a3ff1bb3b2fbbc5830e2523293e47723d87fa3e5b1184
       crds:
         # The chart's default, stated: CRDs outlive the release, and with them
         # every Dragonfly object.

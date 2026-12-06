@@ -1,0 +1,19 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: dragonfly-ready
+    resource: dragonflies.dragonflydb.io/dragonfly
+    condition: jsonpath={.status.phase}=Ready
+    # Pulls the Dragonfly image first.
+    timeout: 600s
+  # Dragonfly answers HTTP on its Redis port. /healthz is open and says whether
+  # it serves; every other path needs the password.
+  - name: dragonfly-answers
+    resource: dragonflies.dragonflydb.io/dragonfly
+    condition: jsonpath={.status.phase}=Ready
+    timeout: 120s
+    http: {service: dragonfly, port: 6379, path: /healthz, status: 200, contains: OK}
+  - name: password-required
+    resource: dragonflies.dragonflydb.io/dragonfly
+    condition: jsonpath={.status.phase}=Ready
+    timeout: 120s
+    http: {service: dragonfly, port: 6379, path: /, status: 401}
