@@ -7,7 +7,7 @@ kind: Template
 metadata:
   name: n8n SQLite
   # renovate: depName=docker.io/n8nio/n8n
-  version: "3.3.0"
+  version: "3.4.1"
   summary: The smallest n8n, with SQLite on a volume and no database server, for one person or light use.
   locales:
     zh-TW:
