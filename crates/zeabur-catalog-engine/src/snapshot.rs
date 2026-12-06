@@ -304,10 +304,56 @@ pub fn needed_by<'a>(
 pub(crate) mod fixture {
     use super::{Fetched, Snapshot, Timestamp, component, index, template};
 
+    macro_rules! files {
+        ($($name:literal,)*) => {
+            &[$((
+                $name,
+                include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/api/", $name)),
+            ),)*]
+        };
+    }
+
+    /// Every file, built into the tests.
+    const FILES: &[(&str, &[u8])] = files![
+        "catalog.json",
+        "components/blackbox-exporter.json",
+        "components/cert-manager.json",
+        "components/cloudnative-pg.json",
+        "components/crowdsec.json",
+        "components/dragonfly-operator.json",
+        "components/external-secrets.json",
+        "components/falco.json",
+        "components/k8up.json",
+        "components/keda-http-add-on.json",
+        "components/keda.json",
+        "components/keel.json",
+        "components/local-path-provisioner.json",
+        "components/longhorn.json",
+        "components/mariadb-operator.json",
+        "components/metrics-server.json",
+        "components/moco.json",
+        "components/percona-mongodb.json",
+        "components/reloader.json",
+        "components/seaweedfs-operator.json",
+        "components/system-upgrade-controller.json",
+        "components/tailscale-operator.json",
+        "components/traefik.json",
+        "components/trivy-operator.json",
+        "components/velero.json",
+        "components/vertical-pod-autoscaler.json",
+        "components/victoria-logs.json",
+        "components/victoria-metrics-operator.json",
+        "components/victoria-metrics.json",
+        "components/zeabur-builder.json",
+        "templates/ghost.json",
+    ];
+
     /// The file `name` (`catalog.json`, `components/<id>.json`).
     pub(crate) fn file(name: &str) -> Vec<u8> {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/api");
-        std::fs::read(dir.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
+        FILES
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map_or_else(|| panic!("{name} is not in tests/api"), |(_, b)| b.to_vec())
     }
 
     /// The snapshot of every file.
