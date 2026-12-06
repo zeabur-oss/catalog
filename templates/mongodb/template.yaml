@@ -1,0 +1,211 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
+# The Percona Server for MongoDB image is SSPL-1.0
+# (https://www.mongodb.com/legal/licensing/server-side-public-license); read
+# section 13 on service-offering obligations before you offer this to others.
+apiVersion: catalog.zeabur.com/v2
+kind: Template
+metadata:
+  name: MongoDB
+  # The tag of the default choice of the input version.
+  # renovate: depName=docker.io/percona/percona-server-mongodb
+  version: "8.0.32-14"
+  summary: A MongoDB replica set that the Percona Operator runs, with optional automatic patch updates.
+  locales:
+    zh-TW:
+      summary: "由 Percona Operator 執行的 MongoDB 副本集，可選擇自動更新小版本。"
+    zh-CN:
+      summary: "由 Percona Operator 运行的 MongoDB 副本集，可选择自动更新小版本。"
+  license: SSPL-1.0 AND Apache-2.0
+  # Also: https://docs.percona.com/percona-operator-for-mongodb/
+  homepage: https://www.percona.com/mongodb/software/percona-server-for-mongodb
+  docs: https://www.mongodb.com/docs/manual/
+
+requires: [{component: percona-mongodb}]
+
+inputs:
+  - name: name
+    label: Database name
+    description: Name of the database in the project. Apps connect to the Service named after it, with -rs0 added.
+    locales:
+      zh-TW: {label: 資料庫名稱, description: "資料庫在專案裡的名稱。應用程式連到以它命名、後面加上 -rs0 的 Service。"}
+      zh-CN: {label: 数据库名称, description: "数据库在项目里的名称。应用程序连到以它命名、后面加上 -rs0 的 Service。"}
+    default: mongodb
+    required: false
+    validation: {pattern: '^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$'}
+  # Each choice is the version that Percona's version service recommends for
+  # operator 1.23.1, pinned by digest. Renovate does not move these images
+  # (renovate.json): they move by hand when the operator moves.
+  - name: version
+    label: MongoDB version
+    description: The MongoDB major version. Choose the automatic updates for the same version.
+    locales:
+      zh-TW: {label: MongoDB 版本, description: "MongoDB 的主版本。自動更新也要選同一個版本。"}
+      zh-CN: {label: MongoDB 版本, description: "MongoDB 的主版本。自动更新也要选同一个版本。"}
+    default: docker.io/percona/percona-server-mongodb:8.0.32-14@sha256:5ba5f240d2dc98bc6236ab1d79c0862c4b62dba9d98cd0ffdf716c30473d2d11
+    required: false
+    validation: {pattern: '^docker\.io/percona/percona-server-mongodb:(8\.0|7\.0)\.[0-9]+-[0-9]+@sha256:[0-9a-f]{64}$'}
+    choices:
+      - label: "8.0"
+        value: docker.io/percona/percona-server-mongodb:8.0.32-14@sha256:5ba5f240d2dc98bc6236ab1d79c0862c4b62dba9d98cd0ffdf716c30473d2d11
+      - label: "7.0"
+        value: docker.io/percona/percona-server-mongodb:7.0.43-23@sha256:38a0ded7c7694d78de66c2b8f9ce5c83eba803df25e694b335efd978c4d26670
+  # The value is spec.upgradeOptions.apply. The operator reads the major version
+  # from it: with a bare "recommended", a new database would get the newest
+  # recommended major, whatever the input version says.
+  - name: updates
+    label: Automatic updates
+    description: >-
+      When on, the operator asks Percona's version service (check.percona.com) every day at 02:00 UTC
+      for the recommended patch release of the major version, and moves the database to it.
+      The request sends the database's ID, the Kubernetes version, the platform, the cluster
+      size and which features are on. When off, the database keeps its image until you update it.
+    locales:
+      zh-TW:
+        label: 自動更新
+        description: "開啟時，Operator 每天 UTC 02:00 向 Percona 的版本服務（check.percona.com）查詢這個主版本建議的小版本，並把資料庫換過去。查詢會送出資料庫的 ID、Kubernetes 版本、平台、叢集大小和開啟了哪些功能。關閉時，資料庫會保留原本的映像檔，直到你更新它。"
+      zh-CN:
+        label: 自动更新
+        description: "开启时，Operator 每天 UTC 02:00 向 Percona 的版本服务（check.percona.com）查询这个主版本推荐的小版本，并把数据库换过去。查询会发送数据库的 ID、Kubernetes 版本、平台、集群大小和开启了哪些功能。关闭时，数据库会保留原本的镜像，直到你更新它。"
+    default: 8.0-recommended
+    required: false
+    validation: {pattern: '^(disabled|8\.0-recommended|7\.0-recommended)$'}
+    choices:
+      - {label: "On, 8.0", value: 8.0-recommended}
+      - {label: "On, 7.0", value: 7.0-recommended}
+      - {label: "Off", value: disabled}
+  - name: members
+    label: Members
+    description: How many members the replica set has. One is the primary; the others copy it and elect a new primary when it fails. Each member needs its own node.
+    locales:
+      zh-TW: {label: 成員數, description: "副本集有幾個成員。其中一個是主要，其他的複製它，主要故障時選出新的主要。每個成員需要自己的節點。"}
+      zh-CN: {label: 成员数, description: "副本集有几个成员。其中一个是主要，其他的复制它，主要故障时选出新的主要。每个成员需要自己的节点。"}
+    default: "1"
+    required: false
+    validation: {pattern: '^[135]$'}
+    choices:
+      - {label: "1", value: "1"}
+      - {label: "3", value: "3"}
+      - {label: "5", value: "5"}
+  - name: storage
+    label: Storage per member
+    description: Size of each member's volume, such as 10Gi.
+    locales:
+      zh-TW: {label: 每個成員的儲存空間, description: "每個成員磁碟區的大小，例如 10Gi。"}
+      zh-CN: {label: 每个成员的存储空间, description: "每个成员卷的大小，例如 10Gi。"}
+    default: 10Gi
+    required: false
+    validation: {pattern: '^[1-9][0-9]{0,5}(Mi|Gi|Ti)$'}
+  - name: cpuRequest
+    label: CPU reserved per member
+    description: The CPU each member is promised, in cores or millicores, such as 100m.
+    locales:
+      zh-TW: {label: 每個成員保留的 CPU, description: "每個成員確定拿得到的 CPU，單位是核心或毫核，例如 100m。"}
+      zh-CN: {label: 每个成员保留的 CPU, description: "每个成员确定拿得到的 CPU，单位是核心或毫核，例如 100m。"}
+    default: 100m
+    required: false
+    validation: {pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$'}
+  - name: cpuLimit
+    label: CPU limit per member
+    description: The most CPU each member can use, in cores or millicores, such as 1.
+    locales:
+      zh-TW: {label: 每個成員的 CPU 上限, description: "每個成員最多能用的 CPU，單位是核心或毫核，例如 1。"}
+      zh-CN: {label: 每个成员的 CPU 上限, description: "每个成员最多能用的 CPU，单位是核心或毫核，例如 1。"}
+    default: "1"
+    required: false
+    validation: {pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$'}
+  # MongoDB's cache takes half of the memory limit less 1 GiB, at least 256 MiB.
+  - name: memory
+    label: Memory per member
+    description: The memory each member is promised and may use, such as 1Gi or 2Gi.
+    locales:
+      zh-TW: {label: 每個成員的記憶體, description: "每個成員確定拿得到、也最多能用的記憶體，例如 1Gi 或 2Gi。"}
+      zh-CN: {label: 每个成员的内存, description: "每个成员确定拿得到、也最多能用的内存，例如 1Gi 或 2Gi。"}
+    default: 1Gi
+    required: false
+    validation: {pattern: '^[1-9][0-9]{0,4}(Mi|Gi)$'}
+
+security:
+  summary: >-
+    The Percona Operator runs the members of the replica set without root
+    rights, under restricted settings and without a Kubernetes API token. It
+    generates the passwords of the system users and of the user app into
+    Secrets. There is no public database port.
+  locales:
+    zh-TW:
+      summary: "Percona Operator 讓副本集的成員不用 root 權限執行，套用受限設定，也沒有 Kubernetes API 權杖。它會產生系統使用者和使用者 app 的密碼，存進機密。資料庫沒有對外的連接埠。"
+    zh-CN:
+      summary: "Percona Operator 让副本集的成员不用 root 权限运行，套用受限设置，也没有 Kubernetes API 令牌。它会生成系统用户和用户 app 的密码，存进机密。数据库没有对外的端口。"
+  risks:
+    - risk: >-
+        The operator creates the database pods and their Services, Secrets and
+        certificates. What it runs is part of what you trust when you use this
+        catalog.
+      mitigation: >-
+        Check the permissions of the Percona Operator component and the pods it
+        creates. The pods run at the restricted Pod Security level with their
+        own ServiceAccount, whose token is not mounted.
+      locales:
+        zh-TW:
+          risk: "Operator 會建立資料庫 Pod，以及它們的 Service、機密和憑證。它執行的內容，是你使用這個目錄時要信任的一部分。"
+          mitigation: "檢查 Percona Operator 元件的權限，以及它建立的 Pod。這些 Pod 以受限的 Pod 安全性等級執行，用自己的 ServiceAccount，也不掛載它的權杖。"
+        zh-CN:
+          risk: "Operator 会创建数据库 Pod，以及它们的 Service、机密和证书。它运行的内容，是你使用这个目录时要信任的一部分。"
+          mitigation: "检查 Percona Operator 组件的权限，以及它创建的 Pod。这些 Pod 以受限的 Pod 安全级别运行，用自己的 ServiceAccount，也不挂载它的令牌。"
+    - risk: >-
+        With automatic updates on, the operator sends the database's ID, the
+        Kubernetes version, the platform, the cluster size and which features
+        are on to Percona every day. It then moves the database to the image
+        Percona names, which has a tag and no digest, and restarts each member.
+        A database with one member stops for a short time.
+      mitigation: >-
+        Turn automatic updates off if the cluster must not reach
+        check.percona.com or must run only images pinned by digest. Then update
+        the database from its settings in Zeabur OSS. Run three members for a
+        database that must keep answering, and keep a recent backup.
+      locales:
+        zh-TW:
+          risk: "開啟自動更新時，Operator 每天會把資料庫的 ID、Kubernetes 版本、平台、叢集大小和開啟了哪些功能送給 Percona。接著把資料庫換成 Percona 指定的映像檔，這個映像檔只有標籤、沒有 digest，並逐一重新啟動每個成員。只有一個成員的資料庫會短暫停止。"
+          mitigation: "如果叢集不能連到 check.percona.com，或只能跑以 digest 固定的映像檔，就關閉自動更新，改從 Zeabur 開源版的資料庫設定更新它。必須持續回應的資料庫要跑三個成員，並保留近期的備份。"
+        zh-CN:
+          risk: "开启自动更新时，Operator 每天会把数据库的 ID、Kubernetes 版本、平台、集群大小和开启了哪些功能发送给 Percona。接着把数据库换成 Percona 指定的镜像，这个镜像只有标签、没有 digest，并逐个重新启动每个成员。只有一个成员的数据库会短暂停止。"
+          mitigation: "如果集群不能连到 check.percona.com，或只能运行以 digest 固定的镜像，就关闭自动更新，改从 Zeabur 开源版的数据库设置更新它。必须持续响应的数据库要运行三个成员，并保留近期的备份。"
+    - risk: >-
+        The Percona entry scripts write TLS files under /tmp, so the members'
+        root file system is writable. Their init container runs the operator
+        image, which is built on UBI 10 and needs an x86-64-v3 CPU.
+      mitigation: >-
+        Only the members get this exception. They run as UID 1001, drop all
+        capabilities, allow no escalation and use RuntimeDefault. Check that
+        your amd64 nodes support x86-64-v3 before you install.
+      locales:
+        zh-TW:
+          risk: "Percona 的啟動腳本會把 TLS 檔案寫到 /tmp，所以成員的根檔案系統可寫入。它們的 init 容器執行 Operator 的映像檔，這個映像檔以 UBI 10 為基礎，需要支援 x86-64-v3 的 CPU。"
+          mitigation: "只有成員拿到這個例外。它們以 UID 1001 執行，拿掉所有額外權限，不允許提升權限，並使用 RuntimeDefault。安裝前先確認你的 amd64 節點支援 x86-64-v3。"
+        zh-CN:
+          risk: "Percona 的启动脚本会把 TLS 文件写到 /tmp，所以成员的根文件系统可写。它们的 init 容器运行 Operator 的镜像，这个镜像以 UBI 10 为基础，需要支持 x86-64-v3 的 CPU。"
+          mitigation: "只有成员拿到这个例外。它们以 UID 1001 运行，去掉所有额外权限，不允许提升权限，并使用 RuntimeDefault。安装前先确认你的 amd64 节点支持 x86-64-v3。"
+    - risk: >-
+        The MongoDB server uses the SSPL-1.0 license, which sets duties for
+        anyone who offers MongoDB as a service. SSPL is not OSI-approved.
+      mitigation: >-
+        Read section 13 of the license before you offer the database to others.
+        The Apache-2.0 license of the operator covers only the operator.
+      locales:
+        zh-TW:
+          risk: "MongoDB 伺服器採用 SSPL-1.0 授權，把 MongoDB 當成服務提供給別人時，要負擔額外義務。SSPL 並未通過 OSI 認可。"
+          mitigation: "把資料庫提供給別人之前，先讀授權的第 13 節。Operator 的 Apache-2.0 授權只涵蓋 Operator 本身。"
+        zh-CN:
+          risk: "MongoDB 服务器采用 SSPL-1.0 许可，把 MongoDB 作为服务提供给别人时，要承担额外义务。SSPL 并未通过 OSI 认可。"
+          mitigation: "把数据库提供给别人之前，先读许可的第 13 节。Operator 的 Apache-2.0 许可只涵盖 Operator 本身。"
+    - risk: >-
+        Local-path storage has no snapshots and no availability across nodes.
+      mitigation: >-
+        Check your StorageClass and your backups. Test a restore before you go
+        to production and before upgrades.
+      locales:
+        zh-TW:
+          risk: "Local-path 儲存沒有快照，也不能跨節點維持可用。"
+          mitigation: "檢查你的 StorageClass 和備份。正式上線前和升級前，都要實際測試還原。"
+        zh-CN:
+          risk: "Local-path 存储没有快照，也不能跨节点保持可用。"
+          mitigation: "检查你的 StorageClass 和备份。正式上线前和升级前，都要实际测试恢复。"

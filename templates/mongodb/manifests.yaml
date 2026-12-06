@@ -1,0 +1,110 @@
+# The members need no Kubernetes API, so their token is not mounted.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: '{{ .Inputs.name }}-workload'
+  namespace: '{{ .Namespace }}'
+automountServiceAccountToken: false
+---
+# The operator generates the passwords of its system users into the Secret
+# <name>-secrets, and the password of the user app into
+# <name>-custom-user-secret, key app.
+apiVersion: psmdb.percona.com/v1
+kind: PerconaServerMongoDB
+metadata:
+  name: '{{ .Inputs.name }}'
+  namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mongodb/
+  # The operator deletes the data volumes with the database.
+  finalizers: [percona.com/delete-psmdb-pvc]
+spec:
+  crVersion: 1.23.1
+  # A choice of the input version: an image pinned by digest. With automatic
+  # updates on, the operator replaces it with the image that Percona's version
+  # service names, at the first reconcile and then on the schedule.
+  image: '{{ .Inputs.version }}'
+  # The operator image copies its entry point into the members. Built on UBI 10,
+  # which needs an x86-64-v3 CPU (security.risks).
+  initImage: docker.io/percona/percona-server-mongodb-operator:1.23.1@sha256:78c87b933e184b9af36dbb0078751862c75934c1521c33d3be4d0a38aa58dd0a
+  initContainerSecurityContext:
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+    seccompProfile:
+      type: RuntimeDefault
+  # SmartUpdate, the default: on a new image the secondaries restart one at a
+  # time, then the primary after a step down.
+  updateStrategy: SmartUpdate
+  # apply is disabled or <major>-recommended, a choice of the input updates.
+  # The operator turns off telemetry for this component, so with disabled it
+  # sends nothing to Percona.
+  upgradeOptions:
+    apply: '{{ .Inputs.updates }}'
+    schedule: "0 2 * * *"
+    setFCV: false
+  # One or two members need this flag; the input members offers 1, 3 and 5 only.
+  unsafeFlags:
+    replsetSize: true
+  sharding:
+    enabled: false
+  secrets:
+    users: '{{ .Inputs.name }}-secrets'
+  # The user that apps connect as, with rights on the database app only.
+  users:
+    - name: app
+      db: app
+      roles:
+        - name: readWrite
+          db: app
+  replsets:
+    - name: rs0
+      size: {{ .Inputs.members }}
+      labels:
+        templates.zeabur.com/template: mongodb
+      serviceAccountName: '{{ .Inputs.name }}-workload'
+      # The image sets glibc.pthread.rseq=0, so TCMalloc takes rseq for per-CPU
+      # caches. Kernels 6.19 to 7.0.13 break that, and mongod 8.0 then exits at
+      # start (SERVER-121912). With rseq kept by glibc, TCMalloc uses per-thread
+      # caches. A template has no conditions, so 7.0 gets the setting too.
+      env:
+        - name: GLIBC_TUNABLES
+          value: glibc.pthread.rseq=1
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      # The entry script writes TLS files under /tmp (security.risks).
+      containerSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: false
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: '{{ .Inputs.cpuRequest }}'
+          memory: '{{ .Inputs.memory }}'
+        limits:
+          cpu: '{{ .Inputs.cpuLimit }}'
+          memory: '{{ .Inputs.memory }}'
+      volumeSpec:
+        persistentVolumeClaim:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: '{{ .Inputs.storage }}'
+  # Off until backups are set up. The image is the one Percona's version service
+  # names for operator 1.23.1, pinned by digest.
+  backup:
+    enabled: false
+    image: docker.io/percona/percona-backup-mongodb:2.15.0@sha256:12dcba7f1b55e00eb1b49dac51427d942c221b826d621d6bfad926a9d959a7c5
