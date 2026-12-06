@@ -210,7 +210,7 @@ jobs:
       # instead fails, since a new runner cannot bootstrap nixpkgs without the stage0 seed from
       # cache.nixos.org.
       - name: Set up Nix with cache.nixos.org as its only substituter
-        uses: DeterminateSystems/determinate-nix-action@16f94ba7aae399b9f9077c254b6719ec6de7e3e3 # v3.24.2
+        uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a # v3.24.3
         with:
           extra-conf: |
             substituters = https://cache.nixos.org/
