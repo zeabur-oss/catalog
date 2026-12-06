@@ -10,6 +10,10 @@ The component turns off what Zeabur OSS does not read: Grafana, the default dash
 
 In Zeabur OSS, a service's **Usage** tab shows the usage history from this store. See [View logs, events, and usage, and open a terminal](https://oss.zeabur.com/docs/zeabur/configure/logs-terminal/#view-usage). Add channels and send a test under **Cluster** → **Notifications**. See [Send cluster alerts to notification channels](https://oss.zeabur.com/docs/zeabur/cluster/notifications/).
 
+### Choose the volume's storage class
+
+The history volume takes the cluster's default storage class. To use another one, set `vmsingle.spec.storage.storageClassName` in the settings of the `k8s-stack` release before the install. On a cluster with Longhorn, `longhorn-local` suits it: it keeps one copy on the node that runs the store, so the store's steady writes do not cross the network, and lost metrics are scraped again. The setting applies to a new volume only. An existing volume keeps its class.
+
 ## Remove it
 
 Removal deletes the metrics store, the agent, the alert rules, Alertmanager and the exporters. The history volume stays in the `observability` namespace. Delete it yourself when you no longer need the data.

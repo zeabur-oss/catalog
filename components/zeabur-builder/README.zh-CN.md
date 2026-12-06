@@ -48,6 +48,10 @@ tokenExchange:
 
 ClusterBuilder 不是 Secret，所以 `form` 里不要放任何机密。上面链接的页面列出每种类型的字段，也说明怎样向提供商注册集群。
 
+### 选择构建缓存的存储类
+
+每个命名空间的 buildkitd 把缓存放在一个 10Gi 的卷中，使用集群的默认存储类。要改用其他存储类，请把 `builder` release 设置中的 `extraArgs` 设为 `[--buildkitd-cache-size=10Gi, --buildkitd-storage-class=<存储类>]`。有 Longhorn 的集群适合用 `longhorn-local`：它只在构建节点上保留一份副本，所以缓存的写入不经过网络，缓存丢失了也会重新生成。运行中的 buildkitd 会保留原来的缓存，直到空闲后缩容到零；下一次构建就会在新存储类中从空缓存开始。
+
 ## 移除
 
 移除 Zeabur Builder 后，所有构建都会停止。`zot` 的卷和里面所有的镜像会保留，CRD 和所有 Build 也会保留。

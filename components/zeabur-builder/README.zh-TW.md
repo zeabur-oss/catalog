@@ -48,6 +48,10 @@ tokenExchange:
 
 ClusterBuilder 不是 Secret，所以 `form` 裡不要放任何機密。上面連結的頁面列出每種類型的欄位，也說明怎麼向供應商註冊叢集。
 
+### 選擇建置快取的儲存類別
+
+每個命名空間的 buildkitd 把快取放在一個 10Gi 的磁碟區，使用叢集的預設儲存類別。要改用其他類別，請把 `builder` release 設定中的 `extraArgs` 設為 `[--buildkitd-cache-size=10Gi, --buildkitd-storage-class=<類別>]`。有 Longhorn 的叢集適合用 `longhorn-local`：它只在建置節點上保留一份副本，所以快取的寫入不經過網路，快取遺失了也會重新建立。執行中的 buildkitd 會保留原本的快取，直到閒置後縮減為零；下一次建置就會在新類別裡從空的快取開始。
+
 ## 移除
 
 移除 Zeabur Builder 後，所有建置都會停止。`zot` 的磁碟區和裡面所有的映像檔會留著，CRD 和所有 Build 也會留著。

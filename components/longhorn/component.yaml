@@ -2,8 +2,9 @@
 # Block storage replicated across nodes: a volume survives losing its node,
 # follows its pod to another node, and can be expanded in place. The values keep
 # one replica and leave local-path the default class; on more nodes, raise
-# defaultClassReplicaCount. On one node it still gives expandable volumes and
-# snapshots.
+# defaultSettings.defaultReplicaCount. On one node it still gives expandable
+# volumes and snapshots. The class longhorn-local keeps one replica on the
+# node that runs the pod, for data that needs no copy on another node.
 apiVersion: catalog.zeabur.com/v2
 kind: Component
 metadata:
@@ -57,16 +58,22 @@ releases:
             repository: longhornio/longhorn-ui
             tag: v1.13.0@sha256:f22fb0254ae50195c1635ce428dfae26375956b3d7bd39640fae8fe33a236023
       persistence:
-        # One node: a second replica would sit on the same disk.
-        defaultClassReplicaCount: 1
+        # 0: the class names no replica count, so each new volume takes
+        # default-replica-count below, which can change at any time. The
+        # chart always writes numberOfReplicas; Longhorn's volume webhook
+        # replaces 0 with that setting (webhook/resources/volume/mutator.go).
+        defaultClassReplicaCount: 0
         # Volumes outlive their claims only when a person asks for it, as with local-path.
         reclaimPolicy: Delete
         # local-path stays the default: on one node it is faster, and
         # Longhorn is for volumes that need to grow.
         defaultClass: false
       defaultSettings:
+        # One node: a second replica would sit on the same disk. It applies
+        # to new volumes only; each volume keeps its own count.
+        defaultReplicaCount: 1
         # With fewer nodes than replicas, volumes still attach (degraded) and gain
-        # their missing replicas as nodes join, so a class asking for 3 gives
+        # their missing replicas as nodes join, so a volume asking for 3 gives
         # min(3, nodes) copies.
         allowVolumeCreationWithDegradedAvailability: true
         # Spread existing replicas onto nodes that join later.
@@ -95,6 +102,92 @@ releases:
       longhornGlobalManager:
         # One node: the chart's three warm standbys gain nothing.
         replicas: 1
+    # The values a person may change. Zeabur suggests defaultReplicaCount and
+    # defaultClass when the node count changes.
+    settings:
+      type: object
+      properties:
+        defaultSettings:
+          type: object
+          properties:
+            defaultReplicaCount:
+              type: integer
+              minimum: 1
+              maximum: 20
+              description: >
+                How many copies of each new volume of the class longhorn
+                Longhorn keeps, each on another node. Longhorn suggests 3 with
+                three or more nodes, otherwise 2, and 1 on one node. Existing
+                volumes keep their count; change it on each volume in the
+                Longhorn UI.
+        persistence:
+          type: object
+          properties:
+            defaultClass:
+              type: boolean
+              description: >
+                Make longhorn the default StorageClass, so claims without a
+                class use it. Leave it false where another default class
+                exists, such as local-path on k3s.
+        csi:
+          type: object
+          properties:
+            attacherReplicaCount:
+              type: integer
+              minimum: 1
+              description: Pods of the CSI attacher. More than one keeps attaching volumes while a node is down.
+            provisionerReplicaCount:
+              type: integer
+              minimum: 1
+              description: Pods of the CSI provisioner. More than one keeps creating volumes while a node is down.
+            resizerReplicaCount:
+              type: integer
+              minimum: 1
+              description: Pods of the CSI resizer. More than one keeps growing volumes while a node is down.
+            snapshotterReplicaCount:
+              type: integer
+              minimum: 1
+              description: Pods of the CSI snapshotter. More than one keeps taking snapshots while a node is down.
+        longhornGlobalManager:
+          type: object
+          properties:
+            replicas:
+              type: integer
+              minimum: 1
+              description: >
+                Pods of the global manager. One leads and the others wait to
+                take over when its node is down.
+
+  # One replica on the node that runs the pod, with no copy on another node:
+  # for data that is cheap to lose or that copies itself, such as metrics,
+  # logs, a build cache or a database with its own replicas. It keeps
+  # Longhorn's size limit, expansion and snapshots. When the node is down,
+  # the volume waits for it. StorageClass parameters cannot change; a new
+  # value here needs the class deleted first.
+  - name: local-class
+    type: inline
+    namespace: longhorn-system
+    manifests: |
+      apiVersion: storage.k8s.io/v1
+      kind: StorageClass
+      metadata:
+        name: longhorn-local
+      provisioner: driver.longhorn.io
+      allowVolumeExpansion: true
+      # As the class longhorn.
+      reclaimPolicy: Delete
+      # The replica is placed on the node of the first attach, and the
+      # volume then stays there.
+      volumeBindingMode: Immediate
+      parameters:
+        # strict-local takes exactly one replica.
+        numberOfReplicas: "1"
+        dataLocality: strict-local
+        # The rest as the class longhorn.
+        staleReplicaTimeout: "30"
+        fsType: ext4
+        disableRevisionCounter: "true"
+        dataEngine: v1
 
   # The UI has no login and the chart's own policies leave it open to every
   # pod. kubectl port-forward does not pass through NetworkPolicies, so it

@@ -335,6 +335,31 @@ releases:
       kubeEtcd:
         # k3s single-node uses SQLite (kine), not etcd.
         enabled: false
+    # The values a person may change. vmsingle's claim has no class in the
+    # values, so it takes the cluster's default class.
+    settings:
+      type: object
+      properties:
+        vmsingle:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                storage:
+                  type: object
+                  properties:
+                    storageClassName:
+                      type: string
+                      minLength: 1
+                      description: >
+                        The StorageClass of the metrics volume. Leave it unset
+                        for the cluster's default class. With Longhorn,
+                        longhorn-local keeps one copy on the node of the pod
+                        instead of copying every write to other nodes; lost
+                        metrics are scraped again. It applies to a new claim
+                        only; the operator leaves the class of an existing
+                        claim as it is.
 
   - name: alertmanager-access
     type: inline
