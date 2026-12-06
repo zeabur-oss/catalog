@@ -57,13 +57,15 @@
       "datasourceTemplate": "docker"
     },
     {
-      "description": "The Dragonfly image that the Dragonfly Operator runs for each Dragonfly without spec.image, and the smoke check that waits for it",
+      "description": "The Dragonfly image that the Dragonfly Operator runs for each Dragonfly without spec.image, the smoke check that waits for it, and the redis-cli Job of the dragonfly template's e2e",
       "customType": "regex",
       "managerFilePatterns": [
-        "/^components/dragonfly-operator/(component|e2e)\\.yaml$/"
+        "/^components/dragonfly-operator/(component|e2e)\\.yaml$/",
+        "/^templates/dragonfly/e2e\\.yaml$/"
       ],
       "matchStrings": [
-        "(?:dragonflyImage: |containers\\[0\\]\\.image\\}=)(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>v?[0-9][^\\s\"@]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+        "(?:dragonflyImage: |containers\\[0\\]\\.image\\}=)(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>v?[0-9][^\\s\"@]*)@(?<currentDigest>sha256:[a-f0-9]{64})",
+        "image: (?<depName>docker\\.dragonflydb\\.io/dragonflydb/dragonfly):(?<currentValue>v?[0-9][^\\s\"@]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
     },
@@ -211,6 +213,16 @@
       ],
       "groupName": "{{{packageFileDir}}}",
       "pinDigests": true
+    },
+    {
+      "description": "The redis-cli Job of the dragonfly template's e2e runs the component's dragonflyImage; it moves in the pull request of components/dragonfly-operator/component.yaml",
+      "matchFileNames": [
+        "templates/dragonfly/e2e.yaml"
+      ],
+      "matchPackageNames": [
+        "docker.dragonflydb.io/dragonflydb/dragonfly"
+      ],
+      "groupName": "components/dragonfly-operator/component.yaml"
     },
     {
       "description": "metadata.version is a tag alone; its digest is on the image in manifests.yaml",
