@@ -823,6 +823,13 @@
               },
               "type": "array"
             },
+            "suggestions": {
+              "description": "Settings that depend on how many nodes the cluster has, which Zeabur suggests writing\ninto the person's layer when enough nodes are Ready.",
+              "items": {
+                "$ref": "#/$defs/Suggestion"
+              },
+              "type": "array"
+            },
             "type": {
               "const": "helm",
               "type": "string"
@@ -1142,6 +1149,68 @@
       "required": [
         "apiVersion",
         "kind"
+      ],
+      "type": "object"
+    },
+    "Suggestion": {
+      "additionalProperties": false,
+      "description": "Values of a chart release that suit a cluster of `nodes` or more Ready nodes, which Zeabur\nsuggests writing into the person's layer.\n\nOf a release's suggestions, Zeabur offers the one with the most `nodes` that the cluster has.\nIt offers none while the person's layer already holds that one, or one for more nodes, so it\nnever suggests going back to fewer.",
+      "properties": {
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SuggestionLocale"
+          },
+          "description": "The reason in other languages.",
+          "propertyNames": {
+            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "name": {
+          "description": "Its name in the release, which a person's dismissal remembers.",
+          "pattern": "^[a-z0-9-]+$",
+          "type": "string"
+        },
+        "nodes": {
+          "description": "The fewest Ready nodes it suits.",
+          "format": "uint32",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "reason": {
+          "description": "Why, in one plain sentence in English.",
+          "pattern": "^[^\\n]+$",
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": true,
+          "description": "Values merged over the person's layer: a mapping merges key by key, anything else\nreplaces. It holds no `null`, since a suggestion only sets values, and passes the\nrelease's `settings`.",
+          "minProperties": 1,
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "nodes",
+        "values",
+        "reason",
+        "locales"
+      ],
+      "type": "object"
+    },
+    "SuggestionLocale": {
+      "additionalProperties": false,
+      "description": "A suggestion's reason in one language.",
+      "properties": {
+        "reason": {
+          "description": "One line.",
+          "pattern": "^[^\\n]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
       ],
       "type": "object"
     },

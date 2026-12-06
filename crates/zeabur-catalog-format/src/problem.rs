@@ -1133,6 +1133,16 @@ pub enum ComponentProblem {
         /// The validator's message.
         message: String,
     },
+    /// A suggestion's values do not pass the release's `settings`, or the release has none.
+    SuggestionOutsideSettings {
+        /// The validator's message.
+        message: String,
+    },
+    /// Two suggestions of a release have the same name or the same `nodes`.
+    SuggestionTwice {
+        /// The name or the node count.
+        what: String,
+    },
     /// A setting that holds no other settings has no `description`, which Zeabur shows as the
     /// field's help.
     SettingWithoutDescription,
@@ -1224,6 +1234,15 @@ impl fmt::Display for ComponentProblem {
                 write!(f, "needs one digest for each of the {urls} urls")
             }
             Self::Settings { message } => write!(f, "no JSON Schema 2020-12: {message}"),
+            Self::SuggestionOutsideSettings { message } => {
+                write!(
+                    f,
+                    "the suggestion's values do not pass the release's settings: {message}"
+                )
+            }
+            Self::SuggestionTwice { what } => {
+                write!(f, "another suggestion of the release has {what}")
+            }
             Self::OutsideSettings { message } => {
                 write!(
                     f,

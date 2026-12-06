@@ -78,6 +78,7 @@ releases:                         # installed in order
         tag: v3.7.16@sha256:…
     settings: {...}                             # JSON Schema of the values a person may set
     generated: []                               # values Zeabur makes once, at first install
+    suggestions: []                             # values Zeabur suggests by node count
   - name: crds
     type: manifest
     namespace: kube-system
@@ -128,6 +129,18 @@ Helm release 有兩層。`values` 是 catalog 這一層：Zeabur 把它寫進元
 `settings` 是一個 JSON Schema（draft 2020-12）物件，描述使用者可以在 release 裡設定哪些值。Zeabur 用它產生表單。預設值寫在 `values` 裡並加上註解，不寫在 schema 裡。設了 `required` 的設定，使用者要在安裝前填好。經過 list 的路徑用 `items` 或 `prefixItems`，而且使用者要設定整個 list，因為 Helm 會整個取代 list。`zeabur-catalog check` 會檢查 `settings` 是有效的 schema、每個不再包含其他設定的設定都有 `description`，以及 release 的 `values` 疊上 `e2e.yaml` 的測試值後能通過它。
 
 `generated` 列出 Zeabur 在第一次安裝時產生一次、寫進使用者那一層 `path` 的值。`path` 是以點分隔的 key。
+
+`suggestions` 列出適合節點較多的叢集的值。每一項有 `name`、適用的最少 Ready 節點數 `nodes`（2 以上）、`values`（合併到使用者那一層：mapping 逐個 key 合併，其他值直接取代；不能有 `null`，且要通過 `settings`）和一行說明 `reason`，其他語言寫在 `locales`。Zeabur 會提出叢集節點數符合、`nodes` 最多的那一項。使用者那一層已經有這一項，或有節點數更多的一項時，就不再提出，所以不會建議改回較少的值。`zeabur-catalog check` 會檢查同一個 release 裡名稱和節點數不重複，以及每一項的值疊在 release 的 `values` 上能通過 `settings`。
+
+```yaml
+    suggestions:
+      - name: two-replicas
+        nodes: 2
+        values: {defaultSettings: {defaultReplicaCount: 2}}
+        reason: With two nodes, each new volume can keep a copy on the other node.
+        locales:
+          zh-TW: {reason: "有兩個節點時，每個新的磁碟區都能在另一個節點多存一份。"}
+```
 
 `secrets` 列出元件的 Secret key。Zeabur 會在安裝前建立每個 Secret。`secretRef` 寫出 Secret、它的 key 和 `namespace`。設了 `required` 的 secret 由使用者提供。設成 `generate: {type: random, bytes: 64, encoding: hex}` 的 secret 會產生 `bytes` 個隨機位元組（12 到 64），再用 `encoding` 編碼：小寫 `hex`，或不含填補字元的 `base64url`。這兩個欄位都必填，安裝工具不用猜長度。一個 secret 只能是 `required` 或自動產生，不能兩者都是。其他 secret 會以空值建立，使用者可以再填。遇到不認得的 `generate.type`，安裝工具不會替它填值。
 
