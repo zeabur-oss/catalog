@@ -54,7 +54,6 @@ security:
     Roles for MySQLClusters in every namespace, and copies certificates into them.
   podSecurity: baseline
 
-# The CRDs carry helm.sh/resource-policy: keep.
 # The chart annotates its CRDs helm.sh/resource-policy: keep.
 leftovers: [customresourcedefinitions, persistentvolumeclaims]
 

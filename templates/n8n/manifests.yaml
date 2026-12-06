@@ -31,7 +31,7 @@ spec:
         app: n8n
     spec:
       automountServiceAccountToken: false
-      # The Service n8n would set N8N_PORT to its address.
+      # Service links would set N8N_PORT to the address of the Service n8n.
       enableServiceLinks: false
       securityContext:
         runAsNonRoot: true

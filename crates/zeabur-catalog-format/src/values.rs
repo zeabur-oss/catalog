@@ -47,7 +47,7 @@ pub fn merge(dst: &mut Values, src: Values) {
 /// A missing key becomes a list when the next key is a number and a mapping otherwise; a list
 /// grows with empty mappings up to the index.
 ///
-/// An installer writes each generated value into the person's layer with it.
+/// An installer uses it to write each generated value into the person's layer.
 ///
 /// # Errors
 ///

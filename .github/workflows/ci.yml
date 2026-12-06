@@ -1,7 +1,8 @@
-# Each check job runs scripts/ci/<job>.sh in the Nix dev shell, the same as locally: Go tests and
-# lint, then zeabur-catalog check, render (with the template lint) and a server-side dry run on a local API server, also of
-# an upgrade from the pull request's base, then nix build .#release. Rulesets
-# require check / ok. docs runs the website's check of docs/ (locally: bun scripts/docs-check.ts
+# Each check job runs scripts/ci/<job>.sh in the Nix dev shell, the same as locally. The check
+# job runs Go tests and lint, then zeabur-catalog check, render (with the template lint) and a
+# server-side dry run on a local API server. The dry run also covers an upgrade from the pull
+# request's base. Then it runs nix build .#release. Rulesets require check / ok.
+# docs runs the website's check of docs/ (locally: bun scripts/docs-check.ts
 # <this checkout> in the website).
 # smoke runs in the merge queue: it installs and smoke tests what changed since the queue's base,
 # what it needs and what installs it, in groups. A merge group that changes no component or

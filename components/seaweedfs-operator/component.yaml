@@ -74,7 +74,6 @@ security:
     for Seaweed objects in every namespace, and calls each cluster's admin API.
   podSecurity: restricted
 
-# The CRDs carry helm.sh/resource-policy: keep.
 # The chart annotates its CRDs helm.sh/resource-policy: keep.
 leftovers: [customresourcedefinitions, persistentvolumeclaims]
 

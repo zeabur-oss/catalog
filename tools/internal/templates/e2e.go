@@ -274,8 +274,8 @@ func postgresSelect(ns, cluster, database, query string, timeout time.Duration) 
 
 // mariadbSelect runs query in a read-only transaction as root on the first
 // member of the MariaDB name in ns. The operator gives the mariadb container
-// the root password in MARIADB_ROOT_PASSWORD; it reaches the client through
-// the environment, and the database and statement through arguments.
+// the root password in MARIADB_ROOT_PASSWORD. The client reads it from the
+// environment. The database and the statement are arguments.
 func mariadbSelect(ns, name, database, query string, timeout time.Duration) (string, error) {
 	statement := fmt.Sprintf("SET SESSION max_statement_time = %d; START TRANSACTION READ ONLY; %s; COMMIT;", int(timeout.Seconds()), query)
 	return catalog.Kubectl(nil, "exec", "-n", ns, name+"-0", "-c", "mariadb", "--", "bash", "-c",

@@ -356,7 +356,7 @@ fn contributions_of(snapshot: &Snapshot, contributors: &BTreeSet<String>) -> Con
 ///
 /// # Errors
 ///
-/// What [`components`] refuses, a catalog file that does not read, a file of `manifests` is
+/// [`components`] refuses the request, a catalog file does not read, a file of `manifests` is
 /// missing, a packaged chart's major does not match, or `random` fails.
 pub fn install(
     snapshot: &Snapshot,

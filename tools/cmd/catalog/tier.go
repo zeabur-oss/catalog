@@ -15,13 +15,18 @@ import (
 )
 
 // Tiers. The check tier of every pull request is scripts/ci/check.sh, which runs
-// zeabur-catalog check, render and dry-run. smoke runs in
-// the merge queue: it installs and smoke tests what changed, what it needs and
-// what installs it, on 1-node kind amd64, in groups that share their
-// dependencies. full runs what is stale once a day, before the release: every
-// target and architecture in a fresh cluster each, with
-// idle usage, uninstall, and residue checks. With -cluster current, smoke and full use the current cluster
-// instead of kind.
+// zeabur-catalog check, render and dry-run.
+//
+// smoke runs in the merge queue. It installs and smoke tests what changed,
+// what it needs and what installs it, on 1-node kind amd64, in groups that
+// share their dependencies.
+//
+// full runs once a day, before the release, and tests what is stale. Each
+// target and architecture gets a fresh cluster, with idle usage, uninstall
+// and residue checks.
+//
+// With -cluster current, smoke and full use the current cluster instead of
+// kind.
 var tiers = []string{"smoke", "full"}
 
 // target is where a full run installs: kind with 1 or 3 nodes, or a

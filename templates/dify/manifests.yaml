@@ -433,7 +433,7 @@ spec:
         templates.zeabur.com/postgresql-client: 'true'
     spec:
       automountServiceAccountToken: false
-      # The Service dify would set DIFY_PORT to its address.
+      # Service links would set DIFY_PORT to the address of the Service dify.
       enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
