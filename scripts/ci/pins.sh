@@ -10,6 +10,8 @@ cd "$(dirname "$0")/../.."
 config=config/kubernetes.yaml
 failed=0
 checked=0
+download=$(mktemp)
+trap 'rm -f "$download"' EXIT
 
 pinned() { yq -e "$1" "$config"; }
 
@@ -34,8 +36,9 @@ asset() { # <repo> <tag> <asset name> <yq path of its hash>
 }
 
 file() { # <repo> <tag> <path in the repository> <yq path of its hash>
-  local found
-  found=$(curl -fsSL --retry 3 "https://raw.githubusercontent.com/$1/${2//+/%2B}/$3" | sha256sum | cut -d' ' -f1)
+  local found _
+  curl -fsSL --retry 3 -o "$download" "https://raw.githubusercontent.com/$1/${2//+/%2B}/$3"
+  read -r found _ < <(sha256sum "$download")
   compare "$1 $2 $3" "$(pinned "$4")" "$found"
 }
 
