@@ -12,6 +12,9 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `inputs`: the values an install starts from: the person's layer of each chart release and the
   value of each Secret key, given, kept on the cluster or generated, with free Service addresses
   for `generate: {type: clusterIP}`.
+- `install`: what installing or removing a component writes: the components it needs first, the
+  refusals and warnings, and the steps that write again what other components add to a release.
+  The caller passes its own steps and the labels of the namespaces.
 - `installed`: what is installed of a component, its version and who manages it, and the
   steps the engine has not started.
 - `kube_version`: whether a component's `kubeVersion` range admits a Kubernetes version.
@@ -26,3 +29,5 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `settings`: the checks of a release's `settings` schema over the values a person sets.
 - `snapshot`: one catalog release, read from the files of its static API. The tests read the
   files in `tests/api/`, from `nix build .#api`.
+- `steps`: the objects each release of a component writes, in order, and the files of its
+  manifest releases with their digests.

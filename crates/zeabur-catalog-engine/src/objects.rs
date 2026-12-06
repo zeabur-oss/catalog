@@ -6,6 +6,7 @@
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::{Metadata, NamespaceResourceScope, Resource};
 use serde::{Deserialize, Serialize};
+use zeabur_catalog_format::values::Values;
 
 /// The label that marks what the engine installed, with [`MANAGED_BY_ZEABUR`].
 pub const MANAGED_BY: &str = "app.kubernetes.io/managed-by";
@@ -23,6 +24,13 @@ pub const CATALOG_VERSION: &str = "catalog.zeabur.com/version";
 pub const CHART_NAMESPACE: &str = "kube-system";
 /// The field manager the engine writes as.
 pub const FIELD_MANAGER: &str = "zeabur";
+/// The field manager of the person's layer: the `spec.values` of a release's `HelmChartConfig`.
+///
+/// It is not [`FIELD_MANAGER`], so a write of the engine's own fields, which never names
+/// `spec.values`, keeps the person's keys there [ssa].
+///
+/// [ssa]: https://kubernetes.io/docs/reference/using-api/server-side-apply/#field-management
+pub const SETTINGS_FIELD_MANAGER: &str = "zeabur-settings";
 
 /// A resource kube-apiserver serves, as discovery describes it, at the version kubectl picks
 /// for it.
@@ -153,6 +161,10 @@ impl Metadata for HelmChartConfig {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HelmChartConfigSpec {
+    /// The person's layer, merged over the chart's values; only [`SETTINGS_FIELD_MANAGER`]
+    /// writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub values: Option<Values>,
     /// The values merged over the chart's, as YAML.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub values_content: Option<String>,
