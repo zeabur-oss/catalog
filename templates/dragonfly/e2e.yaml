@@ -12,6 +12,9 @@ setup: |
     backoffLimit: 0
     activeDeadlineSeconds: 900
     template:
+      metadata:
+        # e2e refuses any pod in the namespace without the template label.
+        labels: {templates.zeabur.com/template: dragonfly}
       spec:
         restartPolicy: Never
         automountServiceAccountToken: false
