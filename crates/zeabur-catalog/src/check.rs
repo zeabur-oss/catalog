@@ -432,6 +432,21 @@ fn release_settings(
     }
 }
 
+/// The path of the first `null` in `value`, if any.
+fn null_path(value: &Value) -> Option<FieldPath> {
+    match value {
+        Value::Null => Some(FieldPath::root()),
+        Value::Object(map) => map
+            .iter()
+            .find_map(|(k, v)| Some(FieldPath::root().key(k).join(null_path(v)?))),
+        Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .find_map(|(i, v)| Some(FieldPath::root().index(i).join(null_path(v)?))),
+        Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
+    }
+}
+
 /// The problems of the `suggestions` of `release`, at `at`: each has its own name and node
 /// count, and its values over the values CI installs with pass the release's `settings`, since
 /// Zeabur writes them into the person's layer.
@@ -460,6 +475,13 @@ fn suggestion_problems(
             found.push(
                 at.clone().key("nodes"),
                 ComponentProblem::SuggestionTwice { what },
+            );
+        }
+        if let Some(path) = null_path(&Value::Object(suggestion.values.clone())) {
+            let message = "a suggestion only sets values, so it holds no null".to_owned();
+            found.push(
+                at.clone().key("values").join(path),
+                ComponentProblem::SuggestionOutsideSettings { message },
             );
         }
         let validator = match (&validator, release.settings.is_empty()) {
@@ -920,6 +942,32 @@ mod tests {
                 && matches!(
                     &p.kind,
                     ProblemKind::Component(ComponentProblem::SuggestionOutsideSettings { .. })
+                )),
+            "{got:?}"
+        );
+    }
+
+    #[test]
+    fn a_suggestion_holds_no_null() {
+        let got = problems(
+            "longhorn",
+            longhorn(|h| {
+                h.suggestions[0].values = serde_json::from_value(
+                    json!({"defaultSettings": {"defaultReplicaCount": 2, "upgradeChecker": null}}),
+                )
+                .unwrap();
+            }),
+        );
+        let at = suggestion_at(0)
+            .key("values")
+            .key("defaultSettings")
+            .key("upgradeChecker");
+        assert!(
+            got.iter().any(|p| p.at == at
+                && matches!(
+                    &p.kind,
+                    ProblemKind::Component(ComponentProblem::SuggestionOutsideSettings { message })
+                        if message.contains("null")
                 )),
             "{got:?}"
         );

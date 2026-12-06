@@ -1185,7 +1185,7 @@
         },
         "values": {
           "additionalProperties": true,
-          "description": "A merge patch (RFC 7396) of the person's layer. It passes the release's `settings`.",
+          "description": "Values merged over the person's layer: a mapping merges key by key, anything else\nreplaces. It holds no `null`, since a suggestion only sets values, and passes the\nrelease's `settings`.",
           "minProperties": 1,
           "type": "object"
         }

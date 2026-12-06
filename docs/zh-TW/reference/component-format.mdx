@@ -130,7 +130,7 @@ Helm release 有兩層。`values` 是 catalog 這一層：Zeabur 把它寫進元
 
 `generated` 列出 Zeabur 在第一次安裝時產生一次、寫進使用者那一層 `path` 的值。`path` 是以點分隔的 key。
 
-`suggestions` 列出適合節點較多的叢集的值。每一項有 `name`、適用的最少 Ready 節點數 `nodes`（2 以上）、`values`（使用者那一層的 merge patch，要通過 `settings`）和一行說明 `reason`，其他語言寫在 `locales`。Zeabur 會提出叢集節點數符合、`nodes` 最多的那一項。使用者那一層已經有這一項，或有節點數更多的一項時，就不再提出，所以不會建議改回較少的值。`zeabur-catalog check` 會檢查同一個 release 裡名稱和節點數不重複，以及每一項的值疊在 release 的 `values` 上能通過 `settings`。
+`suggestions` 列出適合節點較多的叢集的值。每一項有 `name`、適用的最少 Ready 節點數 `nodes`（2 以上）、`values`（合併到使用者那一層：mapping 逐個 key 合併，其他值直接取代；不能有 `null`，且要通過 `settings`）和一行說明 `reason`，其他語言寫在 `locales`。Zeabur 會提出叢集節點數符合、`nodes` 最多的那一項。使用者那一層已經有這一項，或有節點數更多的一項時，就不再提出，所以不會建議改回較少的值。`zeabur-catalog check` 會檢查同一個 release 裡名稱和節點數不重複，以及每一項的值疊在 release 的 `values` 上能通過 `settings`。
 
 ```yaml
     suggestions:

@@ -130,7 +130,7 @@ A Helm release has two layers. Its `values` are the catalog's layer: Zeabur writ
 
 `generated` lists values that Zeabur makes once, at the first install, and writes at `path` into the person's layer. `path` is dotted keys into the values.
 
-`suggestions` lists values that suit a cluster with more nodes. Each has a `name`, the fewest Ready `nodes` it suits (2 or more), `values` (a merge patch of the person's layer that passes `settings`) and a one-line `reason`, with `locales` for other languages. Zeabur offers the suggestion with the most `nodes` that the cluster has. It offers none while the person's layer already holds it or one for more nodes, so it never suggests fewer. `zeabur-catalog check` makes sure that names and node counts are unique in a release and that each suggestion's values over the release `values` pass `settings`.
+`suggestions` lists values that suit a cluster with more nodes. Each has a `name`, the fewest Ready `nodes` it suits (2 or more), `values` (merged over the person's layer: a mapping merges key by key and anything else replaces; it holds no `null` and passes `settings`) and a one-line `reason`, with `locales` for other languages. Zeabur offers the suggestion with the most `nodes` that the cluster has. It offers none while the person's layer already holds it or one for more nodes, so it never suggests fewer. `zeabur-catalog check` makes sure that names and node counts are unique in a release and that each suggestion's values over the release `values` pass `settings`.
 
 ```yaml
     suggestions:

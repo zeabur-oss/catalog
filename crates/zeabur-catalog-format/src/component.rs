@@ -357,7 +357,9 @@ pub struct Suggestion {
     /// The fewest Ready nodes it suits.
     #[cfg_attr(feature = "schema", schemars(range(min = 2)))]
     pub nodes: u32,
-    /// A merge patch (RFC 7396) of the person's layer. It passes the release's `settings`.
+    /// Values merged over the person's layer: a mapping merges key by key, anything else
+    /// replaces. It holds no `null`, since a suggestion only sets values, and passes the
+    /// release's `settings`.
     #[cfg_attr(feature = "schema", schemars(extend("minProperties" = 1)))]
     pub values: Values,
     /// Why, in one plain sentence in English.
