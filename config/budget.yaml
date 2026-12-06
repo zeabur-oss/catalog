@@ -1,6 +1,6 @@
-# Memory budget of one node: the idle memory of the components below, as
-# measured on one-node kind on amd64: the idle memory of one pod of each
-# workload times the replicas that the rendered objects set.
+# Memory budget of one node: the idle memory of the components below, measured
+# on one-node kind on amd64. A component's idle memory is the idle memory of one
+# pod of each workload times the replicas that the rendered objects set.
 # The cluster itself is not included. Over budget fails CI.
 budgetMiB: 512
 # The components a fresh cluster usually runs.

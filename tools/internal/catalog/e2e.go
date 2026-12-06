@@ -770,8 +770,9 @@ func podNames() (map[string]bool, error) {
 	return names, err
 }
 
-// ignored resources churn on their own or belong to tracked objects. K3s and RKE2 record each
-// scheduled etcd snapshot (every 12 hours by default) as an ETCDSnapshotFile.
+// ignored lists the resources that churn on their own or belong to tracked
+// objects. K3s and RKE2 record each scheduled etcd snapshot (every 12 hours by
+// default) as an ETCDSnapshotFile.
 var ignored = []string{
 	"events", "events.events.k8s.io", "leases.coordination.k8s.io", "endpoints",
 	"endpointslices.discovery.k8s.io", "pods", "replicasets.apps", "controllerrevisions.apps",

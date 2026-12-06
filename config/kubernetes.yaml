@@ -9,13 +9,12 @@ versions: ["1.34.0", "1.35.0", "1.36.0", "1.37.0"]
 e2e:
   version: v1.37.0 # renovate: docker kindest/node
 
-# Full runs on k3s, rke2 and kubesolo install that distribution on the runner,
-# with 1 node, and test every component whose distributions allow it.
-# Templates run on kind only. The API
-# publishes these pinned versions with the measurements, so a reader can tell
-# which distributions a component passed on. sha256 is the checksum of each release asset; change it
-# with the version. scripts/ci/pins.sh, a pull request check, compares each hash with
-# the release.
+# A full run on k3s, rke2 or kubesolo installs that distribution on the runner
+# with 1 node, and tests every component whose distributions allow it.
+# Templates run on kind only. The API publishes these pinned versions with the
+# measurements, so a reader can tell which distributions a component passed on.
+# sha256 is the checksum of each release asset. Change it with the version.
+# scripts/ci/pins.sh, a pull request check, compares each hash with the release.
 k3s:
   version: v1.37.2+k3s1 # renovate: github-releases k3s-io/k3s
   sha256:
@@ -33,9 +32,8 @@ rke2:
     version: v0.0.37 # renovate: github-releases rancher/local-path-provisioner
     sha256: 9781b39c24f3f651bd6d6e41b561e04e4904bbdb6d4f8c7a6009df3a702dcd65 # deploy/local-path-storage.yaml
 
-# KubeSolo enforces no NetworkPolicy and has one node. The helm controller is
-# the standalone k3s-io one. v1.3.0 runs
-# Kubernetes 1.36.6: KubeSolo has no 1.37 release yet.
+# KubeSolo enforces no NetworkPolicy and has one node. Its helm controller is
+# the standalone k3s-io one.
 kubesolo:
   version: v1.3.1 # renovate: github-releases portainer/kubesolo
   sha256:

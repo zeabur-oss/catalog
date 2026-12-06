@@ -448,8 +448,8 @@ mod tests {
         );
     }
 
-    /// Given a plan whose first step is ready, then the next step is written; while the plan is
-    /// held, a step failed, a value is missing, or every step is ready, nothing is.
+    /// Given a plan whose first step is ready, the next step is written. Given a held plan, a
+    /// failed step, a missing value or only ready steps, nothing is written.
     #[test]
     fn only_the_next_step_is_written() {
         let steps = || {

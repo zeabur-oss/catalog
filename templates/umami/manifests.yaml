@@ -4,8 +4,9 @@ metadata:
   name: umami-setup
   namespace: '{{ .Namespace }}'
 data:
-  # The first migration creates admin with the published password "umami".
-  # Replace it once; a password changed in Umami no longer matches.
+  # The first migration creates the user admin with the public password
+  # "umami". The script replaces it only while that hash is still set, so it
+  # does not change a password set in Umami.
   set-admin-password.mjs: |
     import { PrismaPg } from '@prisma/adapter-pg';
     import { PrismaClient } from './generated/prisma/client.js';
