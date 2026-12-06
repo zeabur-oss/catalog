@@ -6,6 +6,8 @@ Install it when your cluster serves the internet through Traefik. It needs Traef
 
 The component fails open. If the CrowdSec API is unreachable, Traefik keeps serving traffic. The online API is off, so no data leaves the cluster. The keys it needs are generated for you.
 
+CrowdSec never blocks private addresses or the shared address space `100.64.0.0/10`, which Tailscale and source NAT use. When Traefik sees a node's address instead of the visitor's, a block would stop every site behind that node.
+
 An agent on each node reads `/var/log` through a read-only host path and runs privileged. Its client certificate can send and read alerts and delete decisions.
 
 ## Use it

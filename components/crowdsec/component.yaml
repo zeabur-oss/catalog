@@ -92,6 +92,17 @@ releases:
             # fails schema validation.
             labels: {app.kubernetes.io/part-of: crowdsec}
       config:
+        parsers:
+          s02-enrich:
+            # crowdsecurity/whitelists skips private ranges but not RFC 6598.
+            # Tailscale and source NAT in front of Traefik use it, so a ban
+            # there would block a node and every site behind it.
+            shared-address-space.yaml: |
+              name: zeabur/shared-address-space
+              description: Never ban RFC 6598 shared address space (100.64.0.0/10).
+              whitelist:
+                reason: node, tailnet or source-NAT address
+                cidr: ["100.64.0.0/10"]
         # Replaces the chart's default, which turns on token registration.
         # Merged into the image's config.yaml, which keeps its flush max_items
         # and max_age.
