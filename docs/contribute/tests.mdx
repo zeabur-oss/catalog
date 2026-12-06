@@ -85,6 +85,14 @@ Build `bundle.tar.gz` with `nix build .#release` and the static API with `zeabur
 
 </Step>
 
+<Step>
+
+### Check the pinned downloads
+
+`scripts/ci/pins.sh` compares each SHA-256 in `config/kubernetes.yaml` with the release of the version next to it: a release asset with the digest GitHub shows for it, and a file at the tag with its downloaded bytes. Renovate moves a version and keeps the old hash, so the check fails until the hash moves too, and names the file and both hashes.
+
+</Step>
+
 </Steps>
 
 ## `smoke`: Install what a change affects

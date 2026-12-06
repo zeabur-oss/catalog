@@ -105,6 +105,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The hashes in config/kubernetes.yaml against GitHub's digests of the pinned releases.
+  pins:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
+      - name: Check the pinned hashes
+        run: nix develop -c scripts/ci/pins.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   docs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -114,7 +130,7 @@ jobs:
   ok:
     name: check / ok
     if: always()
-    needs: [lint, test, rust, check, release, docs]
+    needs: [lint, test, rust, check, release, pins, docs]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:

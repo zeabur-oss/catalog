@@ -85,6 +85,14 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 </Step>
 
+<Step>
+
+### 檢查固定的下載檔
+
+`scripts/ci/pins.sh` 把 `config/kubernetes.yaml` 的每個 SHA-256 跟旁邊版本的 release 比對：release 附件比對 GitHub 顯示的 digest，標籤上的檔案則下載後比對內容。Renovate 只改版本、不改雜湊，所以雜湊沒跟著改之前這項檢查都會失敗，並列出檔案和兩個雜湊。
+
+</Step>
+
 </Steps>
 
 ## `smoke`：安裝變更影響的項目
