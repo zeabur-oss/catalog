@@ -67,13 +67,15 @@ security: {...}      # summary, risks with mitigations, unauthenticated and base
     locales: {...}
     default: docker.io/mariadb:12.3.3@sha256:4aaf88b3…
     required: false
-    validation: {pattern: '^docker\.io/mariadb:(12\.3|11\.8)\.[0-9]+@sha256:[0-9a-f]{64}$'}
+    validation: {pattern: '^docker\.io/mariadb:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$'}
     choices:
       - {label: "12.3", value: "docker.io/mariadb:12.3.3@sha256:4aaf88b3…"}
       - {label: "11.8", value: "docker.io/mariadb:11.8.9@sha256:e1d5495f…"}
 ```
 
 `zeabur-catalog check` 要求每个值都不重复且匹配 `validation.pattern`，`default` 也要是其中一个值。自动生成的输入字段没有选项。模板 lint 会为每个选项各渲染一次资源清单，所以选项指定的镜像也要用 digest 固定。默认选项指定的是主镜像时，`metadata.version` 就是它的 tag，上一行要有 `# renovate: depName=<image>` 注释。Renovate 会在同一个 pull request 里更新这些值、`default` 和 `metadata.version`。
+
+选项只决定表单显示什么。渲染和安装只检查 `validation.pattern`，选项以外但匹配它的值也接受，所以选项更新后，已安装的模板仍保留原来的镜像。pattern 只写每个值都必须有的部分，例如 registry、镜像和 digest，版本列表交给选项。
 
 ## 服务
 

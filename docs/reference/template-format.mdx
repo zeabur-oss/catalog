@@ -67,13 +67,15 @@ An input can list `choices`, the values a form offers. Each choice has a `value`
     locales: {...}
     default: docker.io/mariadb:12.3.3@sha256:4aaf88b3…
     required: false
-    validation: {pattern: '^docker\.io/mariadb:(12\.3|11\.8)\.[0-9]+@sha256:[0-9a-f]{64}$'}
+    validation: {pattern: '^docker\.io/mariadb:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$'}
     choices:
       - {label: "12.3", value: "docker.io/mariadb:12.3.3@sha256:4aaf88b3…"}
       - {label: "11.8", value: "docker.io/mariadb:11.8.9@sha256:e1d5495f…"}
 ```
 
 `zeabur-catalog check` requires that each value is unique and matches `validation.pattern`, and that `default` is one of the values. A generated input has no choices. The template lint renders the manifests once for each choice, so an image that a choice names must be pinned with a digest too. When the default choice names the main image, `metadata.version` is its tag, with the `# renovate: depName=<image>` comment above it. Renovate moves the values, the default and `metadata.version` in one pull request.
+
+The choices only shape the form. Rendering and install check only `validation.pattern`, and accept a value outside the choices that matches it, so an install keeps its image when the choices move. Put in the pattern what every value must have, such as the registry, the image and the digest, and leave the list of versions to the choices.
 
 ## Services
 
