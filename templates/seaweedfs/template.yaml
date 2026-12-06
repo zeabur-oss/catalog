@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v2
+kind: Template
+metadata:
+  name: SeaweedFS
+  # renovate: depName=chrislusf/seaweedfs
+  version: "4.55"
+  summary: S3-compatible object storage that the SeaweedFS operator runs.
+  locales:
+    zh-TW:
+      summary: "相容 S3 的物件儲存，由 SeaweedFS 運算子執行。"
+    zh-CN:
+      summary: "兼容 S3 的对象存储，由 SeaweedFS 运算符运行。"
+  license: Apache-2.0
+  # Also: https://github.com/seaweedfs/seaweedfs-operator
+  homepage: https://github.com/seaweedfs/seaweedfs
+  docs: https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API
+
+requires: [{component: seaweedfs-operator}]
+
+inputs:
+  - name: name
+    label: Storage name
+    description: Name of the object storage in the project. Apps connect to the Service named after it, with -s3 added, on port 8333.
+    locales:
+      zh-TW: {label: 儲存名稱, description: "物件儲存在專案裡的名稱。應用程式連到以它命名、後面加上 -s3 的 Service，連接埠 8333。"}
+      zh-CN: {label: 存储名称, description: "对象存储在项目里的名称。应用程序连到以它命名、后面加上 -s3 的 Service，端口 8333。"}
+    default: files
+    required: false
+    validation: {pattern: '^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$'}
+  - name: storage
+    label: Storage in GiB
+    description: Size of the volume that holds the objects, in GiB, such as 10.
+    locales:
+      zh-TW: {label: 儲存空間（GiB）, description: "存放物件的磁碟區大小，單位是 GiB，例如 10。"}
+      zh-CN: {label: 存储空间（GiB）, description: "存放对象的卷大小，单位是 GiB，例如 10。"}
+    default: "10"
+    required: false
+    validation: {pattern: '^[1-9][0-9]{0,2}$'}
+  - name: accessKey
+    description: Generated access key of the S3 administrator.
+    generate: {type: random, bytes: 16, encoding: hex}
+    secretRef: {name: seaweedfs-secrets, key: access-key}
+    validation: {pattern: '^[0-9a-f]{32}$'}
+  - name: secretKey
+    description: Generated secret key of the S3 administrator.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: seaweedfs-secrets, key: secret-key}
+    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    The SeaweedFS operator runs the storage servers without root rights. The
+    S3 gateway asks for a key from the first start, and no port is public.
+  locales:
+    zh-TW:
+      summary: "SeaweedFS 運算子讓儲存伺服器不用 root 權限執行。S3 閘道從第一次啟動就要求金鑰，也沒有對外公開的連接埠。"
+    zh-CN:
+      summary: "SeaweedFS 运算符让存储服务器不用 root 权限运行。S3 网关从第一次启动就要求密钥，也没有对外公开的端口。"
+  risks:
+    - risk: >-
+        Only the S3 gateway checks keys. The master, volume and filer servers
+        answer any Pod in the same project without a password, so such a Pod
+        can read and change every object.
+      mitigation: >-
+        Zeabur OSS keeps projects apart from each other. Run only services you
+        trust in the project of the storage, and connect apps through the S3
+        gateway.
+      locales:
+        zh-TW:
+          risk: "只有 S3 閘道會檢查金鑰。master、volume 和 filer 伺服器不用密碼就會回應同一個專案裡的任何 Pod，所以這樣的 Pod 能讀取、修改每個物件。"
+          mitigation: "Zeabur OSS 會把各專案彼此隔開。儲存所在的專案只跑你信任的服務，應用程式一律透過 S3 閘道連線。"
+        zh-CN:
+          risk: "只有 S3 网关会检查密钥。master、volume 和 filer 服务器不用密码就会响应同一个项目里的任何 Pod，所以这样的 Pod 能读取、修改每个对象。"
+          mitigation: "Zeabur OSS 会把各项目彼此隔开。存储所在的项目只运行你信任的服务，应用程序一律通过 S3 网关连接。"
+    - risk: >-
+        The administrator key in seaweedfs-secrets can do everything, on every
+        bucket.
+      mitigation: >-
+        Give each app a key of its own, limited to its buckets, and keep the
+        administrator key for yourself.
+      locales:
+        zh-TW:
+          risk: "seaweedfs-secrets 裡的管理員金鑰什麼都能做，所有儲存桶都能動。"
+          mitigation: "替每個應用程式各建一把只能用它自己儲存桶的金鑰，管理員金鑰留給自己用。"
+        zh-CN:
+          risk: "seaweedfs-secrets 里的管理员密钥什么都能做，所有存储桶都能动。"
+          mitigation: "为每个应用程序各建一把只能用它自己存储桶的密钥，管理员密钥留给自己用。"
+    - risk: >-
+        Each server runs one Pod. When the image changes, each server restarts,
+        one Pod at a time, and S3 stops for a short time. SeaweedFS may change
+        its data on a new release, so going back to an older image can need a
+        restore.
+      mitigation: >-
+        Keep a recent copy of the buckets before you update, and update when a
+        short stop is acceptable.
+      locales:
+        zh-TW:
+          risk: "每個伺服器只跑一個 Pod。換映像檔時，每個伺服器會一次一個 Pod 重新啟動，S3 會短暫停止。SeaweedFS 新版可能改動資料，所以換回舊映像檔可能需要還原。"
+          mitigation: "更新前先保留儲存桶的近期副本，並挑短暫停止也沒關係的時候更新。"
+        zh-CN:
+          risk: "每个服务器只运行一个 Pod。换镜像时，每个服务器会一次一个 Pod 重新启动，S3 会短暂停止。SeaweedFS 新版可能改动数据，所以换回旧镜像可能需要恢复。"
+          mitigation: "更新前先保留存储桶的近期副本，并挑短暂停止也没关系的时候更新。"
+    - risk: >-
+        Local-path storage has no snapshots and no availability across nodes.
+      mitigation: >-
+        Check your StorageClass and your backups. Test a restore before you go
+        to production and before upgrades.
+      locales:
+        zh-TW:
+          risk: "Local-path 儲存沒有快照，也不能跨節點維持可用。"
+          mitigation: "檢查你的 StorageClass 和備份。正式上線前和升級前，都要實際測試還原。"
+        zh-CN:
+          risk: "Local-path 存储没有快照，也不能跨节点保持可用。"
+          mitigation: "检查你的 StorageClass 和备份。正式上线前和升级前，都要实际测试恢复。"

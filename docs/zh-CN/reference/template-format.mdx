@@ -60,7 +60,7 @@ security: {...}      # summary, risks with mitigations, unauthenticated and base
 `template.yaml` 不列出服务。`templates/<id>.json` 发布的 `services` 由目录从 `manifests.yaml` 读出：
 
 - 每个 Deployment 和 StatefulSet 都是一个服务，名称是它的 `metadata.name`。
-- operator 的每个数据库也是一个服务：CloudNativePG `Cluster`（端口 `postgresql`，5432）、`Dragonfly`（`redis`，6379）、`MariaDB`（`database`，3306）、MOCO `MySQLCluster`（`mysql`，3306）和 `PerconaServerMongoDB`（`mongodb`，27017）。资源取自它的 spec。
+- operator 的每个数据库也是一个服务：CloudNativePG `Cluster`（端口 `postgresql`，5432）、`Dragonfly`（`redis`，6379）、`MariaDB`（`database`，3306）、MOCO `MySQLCluster`（`mysql`，3306）、`PerconaServerMongoDB`（`mongodb`，27017）和 SeaweedFS `Seaweed`（`s3-http`，8333）。资源取自它的 spec；`Seaweed` 的资源是 master、volume、filer 和 S3 服务器的总和。
 - 服务的端口，是选中它的 Pod 的 Service 上的命名端口。
 - 服务的资源，是它所有容器和原生 sidecar（`restartPolicy: Always` 的 init 容器）的请求与上限之和。schema 不接受的数量（例如 `1.5Gi` 或 `100u`）会向上取整，写成整数字节（`1536Mi`）或整数毫核（`1m`）。
 - 服务的域名，是 Ingress 和 HTTPRoute 的主机名，前提是它们的后端 Service 选中了这个服务的 Pod。有 HTTPRoute 的模板要依赖 `traefik`，由它安装 Gateway API。

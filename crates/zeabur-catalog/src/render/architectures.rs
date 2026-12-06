@@ -91,7 +91,7 @@ struct Operator {
 struct OperatorSpec {
     /// CloudNativePG.
     image_name: Option<String>,
-    /// Dragonfly, MariaDB and Percona.
+    /// Dragonfly, MariaDB, Percona and SeaweedFS.
     image: Option<String>,
     init_image: Option<String>,
     backup: Images,
@@ -109,7 +109,7 @@ struct Images {
     image: Option<String>,
 }
 
-/// `affinity` of CloudNativePG (with its own `nodeSelector`), Dragonfly and MariaDB.
+/// `affinity` of CloudNativePG (with its own `nodeSelector`), Dragonfly, MariaDB and SeaweedFS.
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct OperatorAffinity {
@@ -164,7 +164,9 @@ fn operator_pods(doc: &Value) -> Vec<PodSpec> {
             spec.affinity.node_selector,
             spec.affinity.node_affinity,
         )],
-        ("dragonflydb.io/v1alpha1", "Dragonfly") | ("k8s.mariadb.com/v1alpha1", "MariaDB") => {
+        ("dragonflydb.io/v1alpha1", "Dragonfly")
+        | ("k8s.mariadb.com/v1alpha1", "MariaDB")
+        | ("seaweed.seaweedfs.com/v1", "Seaweed") => {
             vec![pod(
                 &[&spec.image],
                 spec.node_selector,
@@ -413,17 +415,21 @@ mod tests {
             "metadata": {"name": "mongo"}, "spec": {"image": "mongod:8", "replsets": [
                 {"name": "rs0", "nodeSelector": {"kubernetes.io/arch": "amd64"}},
                 {"name": "rs1"}]}});
-        let docs = [cnpg(json!({})), selected, dragonfly, mongo];
+        let seaweed = json!({"apiVersion": "seaweed.seaweedfs.com/v1", "kind": "Seaweed",
+            "metadata": {"name": "files"}, "spec": {"image": "seaweedfs:4"}});
+        let docs = [cnpg(json!({})), selected, dragonfly, mongo, seaweed];
         let asked = std::cell::RefCell::new(BTreeSet::new());
         let lookup = |image: &str| {
             asked.borrow_mut().insert(image.to_owned());
             Ok(amd64())
         };
         let found = problems(&[Architecture::Amd64], &docs, lookup);
-        assert_eq!(not_selected(&found), ["db", "mongo"]);
+        assert_eq!(not_selected(&found), ["db", "mongo", "files"]);
         assert_eq!(
             asked.into_inner(),
-            BTreeSet::from(["dragonfly:1", "mongod:8", "postgres:18"].map(str::to_owned))
+            BTreeSet::from(
+                ["dragonfly:1", "mongod:8", "postgres:18", "seaweedfs:4"].map(str::to_owned)
+            )
         );
     }
 

@@ -370,6 +370,12 @@ pub enum LintRule {
     MocoProvider,
     /// A MOCO `MySQLCluster`, and `security.risks` is empty.
     MocoRisks,
+    /// A SeaweedFS `Seaweed`, and the template does not require `seaweedfs-operator`.
+    SeaweedProvider,
+    /// A SeaweedFS `Seaweed`, and `security.risks` is empty.
+    SeaweedRisks,
+    /// A SeaweedFS `Seaweed` image without a digest.
+    SeaweedDigest,
     /// A Traefik Middleware, and the template does not require `traefik`.
     MiddlewareProvider,
     /// A Gateway API `HTTPRoute`, and the template does not require `traefik`, which installs
@@ -615,6 +621,11 @@ impl fmt::Display for LintRule {
             Self::MocoRisks => f.write_str(
                 "security.risks must describe the operator-generated pods and service account",
             ),
+            Self::SeaweedProvider => f.write_str("Seaweed requires exact seaweedfs-operator"),
+            Self::SeaweedRisks => f.write_str(
+                "security.risks must describe the operator-generated pods and their open ports",
+            ),
+            Self::SeaweedDigest => f.write_str("Seaweed image must use sha256 digest"),
             Self::MiddlewareProvider => f.write_str("Middleware requires traefik"),
             Self::HttpRouteProvider => f.write_str("HTTPRoute requires traefik"),
             Self::IpAllowListOnly => f.write_str("only explicit ipAllowList Middleware supported"),
