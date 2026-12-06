@@ -258,7 +258,11 @@ fn network_policy(
         ingress_policies.push(labels.unwrap_or_default());
     }
     let ingress = spec.ingress.iter().flatten().map(|r| {
-        let ports = r.ports.as_ref().is_some_and(|p| !p.is_empty());
+        // An entry without `port` matches every port.
+        let ports = r
+            .ports
+            .as_ref()
+            .is_some_and(|p| !p.is_empty() && p.iter().all(|p| p.port.is_some()));
         ("ingress", &r.from, ports)
     });
     let egress = spec
@@ -345,8 +349,8 @@ fn matches_label(selector: Option<&LabelSelector>, key: &str, value: &str) -> bo
 
 /// Checks the peers of a NetworkPolicy rule. A rule without peers, or an empty peer, allows all
 /// traffic. A pod selector for the template's own namespace selects only the template's pods or
-/// its clients. An ingress rule that names its ports may also allow every pod of that namespace
-/// with `podSelector: {}`; `ingress_ports` says whether the rule is one.
+/// its clients. An ingress rule whose every `ports` entry names a port may also allow every pod of
+/// that namespace with `podSelector: {}`; `ingress_ports` says whether the rule is one.
 fn check_peers(
     subject: &Subject<'_>,
     direction: &str,
@@ -601,6 +605,11 @@ mod tests {
         assert_eq!(safety(&app, &(SAFE.to_owned() + &ported(every))), []);
         let portless = safety(&app, &(SAFE.to_owned() + &allow(every)));
         assert_breaks!(portless, LintRule::ForeignPods { .. });
+        for entry in ["{}", "{protocol: TCP}"] {
+            let open = replace(&ported(every), "{port: 6379}", entry);
+            let rules = safety(&app, &(SAFE.to_owned() + &open));
+            assert_breaks!(rules, LintRule::ForeignPods { .. });
+        }
         for peer in [
             "{podSelector: {matchLabels: {app: other}}}",
             "{podSelector: {matchExpressions: [{key: app, operator: Exists}]}}",
