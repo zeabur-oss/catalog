@@ -59,7 +59,7 @@ pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 讀法都一樣的語
 
 ## 範本需要的元件
 
-`requires` 的每一項是 `{component: <id>}` 或 `{capability: <capability>}`，項目唯一欄位的值就是它的名稱。`zeabur-catalog check` 會檢查每一項都對得到這個版本裡的元件。
+`requires` 的每一項是 `{component: <id>}` 或 `{capability: <capability>}`，項目唯一欄位的值就是項目的名稱。`zeabur-catalog check` 會檢查每一項都對得到這個版本裡的元件。
 
 - `{component: <id>}` 對到 ID 相同的那個元件。
 - `{capability: <capability>}` 對到 `provides.capability` 是這個 capability 的所有元件。
@@ -137,7 +137,7 @@ want:
 {/* vale ZeaburZhTW.Terms = NO */}
 
 1. 渲染案例：用 `options` 渲染 `template` 和 `manifests`，再把渲染出的物件和 `want` 比對。檢查沒過時，改比對那項檢查的代碼和 `input`。比對代碼和欄位，不比對用戶端顯示的文字。
-2. 元件案例：每個元件的 capability 是它的 `provides.capability`。找出 `requires` 裡每一項的狀態，再和以名稱為鍵的 `want` 比對。
+2. 元件案例：每個元件的 capability 是 `provides.capability`。找出 `requires` 裡每一項的狀態，再和以名稱為鍵的 `want` 比對。
 3. 文字案例：依 `language` 挑出要顯示的文字，再和 `want` 比對。`want` 沒寫的清單或對照表就是空的。
 
 {/* vale ZeaburZhTW.Terms = YES */}

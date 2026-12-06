@@ -21,7 +21,7 @@ metadata:
 requires: [{capability: certificates}]   # or {component: <id>}
 ```
 
-组件的 `metadata` 还有 `summary`：用一句平实的话说明它为集群提供什么，给挑选组件的人看，翻译放在 `locales`。文件开头的注释说明选用这个组件的原因。`license` 里的 `LicenseRef-` 许可证要在 `licenseUrls` 写上许可证全文的 HTTPS 网址，例如 `licenseUrls: {LicenseRef-example: https://example.com/license}`，读取端才能放上链接。
+组件的 `metadata` 还有 `summary`：用一句平实的话说明组件为集群提供什么，给挑选组件的人看，翻译放在 `locales`。文件开头的注释说明选用这个组件的原因。`license` 里的 `LicenseRef-` 许可证要在 `licenseUrls` 写上许可证全文的 HTTPS 网址，例如 `licenseUrls: {LicenseRef-example: https://example.com/license}`，读取端才能放上链接。
 
 ```yaml
 metadata:
@@ -35,10 +35,10 @@ metadata:
 
 ## README
 
-每个组件目录里有 `README.md`、`README.zh-TW.md` 和 `README.zh-CN.md`，写给要决定装不装它的管理员。只能用这些二级标题，并按这个顺序：`## 简介`、`## 安装前准备`、`## 使用方法`、`## 移除`、`## 故障排除`（英文是 `Introduction`、`Before you install`、`Use it`、`Remove it`、`Troubleshooting`；繁体中文是 `簡介`、`安裝前準備`、`使用方式`、`移除`、`疑難排解`）。
+每个组件目录里有 `README.md`、`README.zh-TW.md` 和 `README.zh-CN.md`，写给要决定装不装这个组件的管理员。只能用这些二级标题，并按这个顺序：`## 简介`、`## 安装前准备`、`## 使用方法`、`## 移除`、`## 故障排除`（英文是 `Introduction`、`Before you install`、`Use it`、`Remove it`、`Troubleshooting`；繁体中文是 `簡介`、`安裝前準備`、`使用方式`、`移除`、`疑難排解`）。
 
-- **简介**（必填）说明组件做什么、集群什么时候需要它，以及它的权限范围有多大。
-- **安装前准备**说明要在集群外准备什么，例如存储桶和它的密钥。有 secret 设了 `required`，或某个 release 只用自己的 `values` 通不过它的 `settings` 时必填。
+- **简介**（必填）说明组件做什么、集群什么时候需要这个组件，以及组件的权限范围有多大。
+- **安装前准备**说明要在集群外准备什么，例如存储桶和密钥。有 secret 设了 `required`，或某个 release 只用自己的 `values` 通不过 `settings` 时必填。
 - **使用方法**（必填）链接到 Zeabur 开源版文档里会用到这个组件的页面，不重复那页的内容。Zeabur 开源版没有对应界面的组件，写出第一步，并链接到上游文档。
 - **移除**（必填）说明移除会删除什么、会保留什么，以及要先确认什么。
 - **故障排除**（选填）每个问题一个 `###`。
@@ -101,7 +101,7 @@ placement: []     # where objects of its CRDs belong in a project
 
 这些字段告诉安装工具组件提供什么，安装工具不需要靠 ID 认出组件。
 
-`provides.capability` 是组件提供的 capability（用途类别），例如 `ingress` 或 `logs`。`requires` 写 `{capability: <capability>}` 时，会安装提供这个 capability 的其中一个组件。不提供 capability 的组件不写这个字段，`requires` 要用 `{component: <id>}` 指定它。安装工具读取 `enable` 和 `disable` 里的名称时先当作组件 ID，所以 capability 不能和另一个提供其他 capability 的组件 ID 相同。
+`provides.capability` 是组件提供的 capability（用途类别），例如 `ingress` 或 `logs`。`requires` 写 `{capability: <capability>}` 时，会安装提供这个 capability 的其中一个组件。不提供 capability 的组件不写这个字段，`requires` 要用 `{component: <id>}` 指定这个组件。安装工具读取 `enable` 和 `disable` 里的名称时先当作组件 ID，所以 capability 不能和另一个提供其他 capability 的组件 ID 相同。
 
 `provides.registry` 是集群里的 OCI registry：`host` 是镜像名称里的 `host:port`，`caSecretRef` 是 Secret key，存放为 registry 签发证书的 CA。Zeabur 和登录的用户都会读取这个 Secret，所以里面只放 CA，不放私钥。移除组件前，会等到其命名空间以外没有 Pod 在运行这个 host 的镜像。
 
@@ -123,13 +123,13 @@ provides:
 
 ## 设置、自动生成的值与 Secret
 
-Helm release 有两层。`values` 是 catalog 这一层：Zeabur 把它写进组件的 `HelmChart`。用户的修改写进同名的 `HelmChartConfig`，helm-controller 会把它合并到 catalog 这一层之上。mapping 会合并，list 则整个替换。
+Helm release 有两层。`values` 是 catalog 这一层：Zeabur 把这些值写进组件的 `HelmChart`。用户的修改写进同名的 `HelmChartConfig`，helm-controller 会把修改合并到 catalog 这一层之上。mapping 会合并，list 则整个替换。
 
-`settings` 是一个 JSON Schema（draft 2020-12）对象，描述用户可以在 release 里设置哪些值。Zeabur 用它生成表单。默认值写在 `values` 里并加上注释，不写在 schema 里。设了 `required` 的设置，用户要在安装前填好。经过 list 的路径用 `items` 或 `prefixItems`，而且用户要设置整个 list，因为 Helm 会整个替换 list。`zeabur-catalog check` 会检查 `settings` 是有效的 schema、每个不再包含其他设置的设置都有 `description`，以及 release 的 `values` 叠加 `e2e.yaml` 的测试值后能通过它。
+`settings` 是一个 JSON Schema（draft 2020-12）对象，描述用户可以在 release 里设置哪些值。Zeabur 用这份 schema 生成表单。默认值写在 `values` 里并加上注释，不写在 schema 里。设了 `required` 的设置，用户要在安装前填好。经过 list 的路径用 `items` 或 `prefixItems`，而且用户要设置整个 list，因为 Helm 会整个替换 list。`zeabur-catalog check` 会检查 `settings` 是有效的 schema、每个不再包含其他设置的设置都有 `description`，以及 release 的 `values` 叠加 `e2e.yaml` 的测试值后能通过 `settings`。
 
 `generated` 列出 Zeabur 在首次安装时生成一次、写进用户那一层 `path` 的值。`path` 是以点分隔的 key。
 
-`secrets` 列出组件的 Secret key。Zeabur 会在安装前创建每个 Secret。`secretRef` 写明 Secret、它的 key 和 `namespace`。设了 `required` 的 secret 由用户提供。设为 `generate: {type: random, bytes: 64, encoding: hex}` 的 secret 会生成 `bytes` 个随机字节（12 到 64），再用 `encoding` 编码：小写 `hex`，或不含填充字符的 `base64url`。这两个字段都必填，安装工具无需猜测长度。一个 secret 只能是 `required` 或自动生成，不能两者都是。其他 secret 会以空值创建，用户可以再填。遇到不认识的 `generate.type`，安装工具不会为它填值。
+`secrets` 列出组件的 Secret key。Zeabur 会在安装前创建每个 Secret。`secretRef` 写明 Secret、key 和 `namespace`。设了 `required` 的 secret 由用户提供。设为 `generate: {type: random, bytes: 64, encoding: hex}` 的 secret 会生成 `bytes` 个随机字节（12 到 64），再用 `encoding` 编码：小写 `hex`，或不含填充字符的 `base64url`。这两个字段都必填，安装工具无需猜测长度。一个 secret 只能是 `required` 或自动生成，不能两者都是。其他 secret 会以空值创建，用户可以再填。遇到不认识的 `generate.type`，安装工具不会为它填值。
 
 ```yaml
 secrets:
@@ -160,7 +160,7 @@ releases:
 
 ## 测试数据
 
-`components/<id>/e2e.yaml` 存放组件的测试数据：按 release 列出用户会设置的值，以及按 Secret 名称和 key 列出用户会提供的 Secret 值。文件开头是 `# Test data for catalog e2e; never published.`，API 不会发布它。`values` 和 `secrets` 中的每段文本都是 Go `text/template`，可以用 `.S3`，也就是 e2e 启动的 S3 存储服务。`zeabur-catalog render`、`dry-run` 和 `check` 会改用占位值。每个 `required` secret 在这里都要有值，而且这些值要能通过 `settings`。Helm 会整个替换 list，所以 list 里的设置，测试值要写出整个 list 条目。
+`components/<id>/e2e.yaml` 存放组件的测试数据：按 release 列出用户会设置的值，以及按 Secret 名称和 key 列出用户会提供的 Secret 值。文件开头是 `# Test data for catalog e2e; never published.`，API 不会发布这个文件。`values` 和 `secrets` 中的每段文本都是 Go `text/template`，可以用 `.S3`，也就是 e2e 启动的 S3 存储服务。`zeabur-catalog render`、`dry-run` 和 `check` 会改用占位值。每个 `required` secret 在这里都要有值，而且这些值要能通过 `settings`。Helm 会整个替换 list，所以 list 里的设置，测试值要写出整个 list 条目。
 
 ```yaml
 # Test data for catalog e2e; never published.
@@ -185,7 +185,7 @@ smoke:
       - {resource: crd/proxyclasses.tailscale.com, condition: condition=Established}
 ```
 
-`detection.csiDrivers` 列出组件提供的卷所用的 CSI driver。移除组件前，会等到没有 PersistentVolume 使用其中任何一个。要找对应的 StorageClass，看它的 `provisioner`。
+`detection.csiDrivers` 列出组件提供的卷所用的 CSI driver。移除组件前，会等到没有 PersistentVolume 使用其中任何一个。要找对应的 StorageClass，看 `provisioner`。
 
 移除组件前，也会等到其命名空间以外没有 `detection.crds` 的对象，但 `internalCRDs` 列出的除外：这些 CRD 的对象是组件自己写的，例如扫描报告。`internalCRDs` 的每一项都必须在 `detection.crds` 里。
 
@@ -205,7 +205,7 @@ resources:
 
 API 原样发布 `resources.work`。调度器看的是请求量，所以安装工具要把 `requests` 的内存用量加进组件渲染出的对象里 Pod 的请求量。写了 `cpu` 和 `memory` 以外的资源，或数量不大于零时，`validate` 会失败。设置不会改变结果。
 
-`health` 列出只读检查，供安装工具检查已安装的集群。`resource` 用 Kubernetes 的方式指定对象：`apiVersion`、`kind`，该类型有命名空间时再加上 `namespace`，并且在以下两种方式中只能选一种：用 `name` 指定单个对象，或用 `selector` 指定 Kubernetes 标签选择器选中的对象，选择器可以有 `matchLabels` 和 `matchExpressions`。空的 `selector: {}` 会选中该类型的所有对象，与 Kubernetes 相同。[kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) 判定对象为 `Current` 时，对象就算就绪：工作负载已完成 rollout、Pod 已就绪、Job 已完成，其他对象则没有报告 `Reconciling` 或 `Stalled` 状况，而且有 `Ready` 状况时它是 `True`。对象没有任何 kstatus 认识的状况时，kstatus 也会判定它为 `Current`，所以这类类型的检查要填写 `condition`，改为要求这个状况是 `True`，不看 kstatus 的结果。`APIService` 和 `GatewayClass` 的检查必须填写。`Deployment`、`DaemonSet`、`StatefulSet`、`Pod` 和 `Job` 的检查不能填写，因为 kstatus 会判定这些类型。每项检查最多等待 `timeout`。检查为 kstatus 会判定的类型填写了 `condition`、有命名空间的内置类型缺少 `namespace`，或不分命名空间的类型填写了 `namespace` 时，`zeabur-catalog check` 会失败。自定义资源的 `namespace` 则由 `zeabur-catalog render` 与渲染结果中其 CRD 的范围比对。检查失败时，安装工具会先显示对象的原因和消息，再显示 `advice`，用英文告诉用户该怎么处理。健康检查没有 manifest，也不会应用任何对象。需要创建对象的检查放在 `e2e.yaml` 的 `smoke` 列表，只有 e2e 会运行，请参阅[测试数据](#测试数据)。e2e 在安装完成后、运行 `smoke` 之前，先运行 `health`。
+`health` 列出只读检查，供安装工具检查已安装的集群。`resource` 用 Kubernetes 的方式指定对象：`apiVersion`、`kind`，该类型有命名空间时再加上 `namespace`，并且在以下两种方式中只能选一种：用 `name` 指定单个对象，或用 `selector` 指定 Kubernetes 标签选择器选中的对象，选择器可以有 `matchLabels` 和 `matchExpressions`。空的 `selector: {}` 会选中该类型的所有对象，与 Kubernetes 相同。[kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) 判定对象为 `Current` 时，对象就算就绪：工作负载已完成 rollout、Pod 已就绪、Job 已完成，其他对象则没有报告 `Reconciling` 或 `Stalled` 状况，而且有 `Ready` 状况时该状况为 `True`。对象没有任何 kstatus 认识的状况时，kstatus 也会判定为 `Current`，所以这类类型的检查要填写 `condition`，改为要求这个状况是 `True`，不看 kstatus 的结果。`APIService` 和 `GatewayClass` 的检查必须填写。`Deployment`、`DaemonSet`、`StatefulSet`、`Pod` 和 `Job` 的检查不能填写，因为 kstatus 会判定这些类型。每项检查最多等待 `timeout`。检查为 kstatus 会判定的类型填写了 `condition`、有命名空间的内置类型缺少 `namespace`，或不分命名空间的类型填写了 `namespace` 时，`zeabur-catalog check` 会失败。自定义资源的 `namespace` 则由 `zeabur-catalog render` 与渲染结果中其 CRD 的范围比对。检查失败时，安装工具会先显示对象的原因和消息，再显示 `advice`，用英文告诉用户该怎么处理。健康检查没有 manifest，也不会应用任何对象。需要创建对象的检查放在 `e2e.yaml` 的 `smoke` 列表，只有 e2e 会运行，请参阅[测试数据](#测试数据)。e2e 在安装完成后、运行 `smoke` 之前，先运行 `health`。
 
 提供 admission webhook（`ValidatingWebhookConfiguration` 或 `MutatingWebhookConfiguration`）的组件至少要有一项 `health` 检查，这样需要它的组件才会等 webhook 能响应后再安装。没有的话，`zeabur-catalog render` 会失败。
 
@@ -218,17 +218,17 @@ health:
     advice: "The message above names what the node lacks for Longhorn, such as open-iscsi, an NFS client or a kernel module. Install it on that node; the check passes once Longhorn finds it."
 ```
 
-`distributions` 列出组件支持的发行版，e2e 会在每个发行版上测试它。通过测试的环境是另一个列表，由安装工具根据 API 的测量数据算出，做法见[安装工具如何选择和安装组件](installers.mdx#通过测试的环境)。组件在某个发行版和平台上没有通过测试时，安装工具会提示用户。
+`distributions` 列出组件支持的发行版，e2e 会在每个发行版上测试。通过测试的环境是另一个列表，由安装工具根据 API 的测量数据算出，做法见[安装工具如何选择和安装组件](installers.mdx#通过测试的环境)。组件在某个发行版和平台上没有通过测试时，安装工具会提示用户。
 
-`architectures` 列出组件能运行的 CPU 架构：`amd64` 或 `arm64`。没有这个字段时，组件能在 catalog 测试的每个架构上运行。`zeabur-catalog render` 会向组件每个镜像的 registry 获取 manifest，镜像没有列出架构的 Linux 镜像时就失败。列表没有覆盖 catalog 测试的某个架构时，工作负载如果没有用 `kubernetes.io/arch` 的 `nodeSelector` 或这个标签的必需节点亲和性（required node affinity），把 Pod 限制在列出的架构上，`zeabur-catalog render` 也会失败。运行器的架构不在列表里，或不在它所需组件的列表里时，e2e 会跳过这个组件。集群没有列出架构的节点时，安装工具不会提供这个组件。
+`architectures` 列出组件能运行的 CPU 架构：`amd64` 或 `arm64`。没有这个字段时，组件能在 catalog 测试的每个架构上运行。`zeabur-catalog render` 会向组件每个镜像的 registry 获取 manifest，镜像没有列出架构的 Linux 镜像时就失败。列表没有覆盖 catalog 测试的某个架构时，工作负载如果没有用 `kubernetes.io/arch` 的 `nodeSelector` 或这个标签的必需节点亲和性（required node affinity），把 Pod 限制在列出的架构上，`zeabur-catalog render` 也会失败。运行器的架构不在列表里，或不在所需组件的列表里时，e2e 会跳过这个组件。集群没有列出架构的节点时，安装工具不会提供这个组件。
 
 `kubeVersion` 是组件支持的 Kubernetes 版本范围，写法与 Helm chart 的 `kubeVersion` 相同。填写各 chart 中最严格的范围，chart 都没写时填 `">=1.34.0-0"`。范围没有覆盖 catalog 测试的某个 Kubernetes 版本时，`zeabur-catalog check` 会失败。集群版本不在范围内时，安装工具不会提供这个组件。
 
-`values` 是 YAML mapping，也就是 chart 读到的 Helm values。每个值都要有注释说明原因。注释可以写在值的那一行、key 的上方，或包住它的区块的第一个条目上方。
+`values` 是 YAML mapping，也就是 chart 读到的 Helm values。每个值都要有注释说明原因。注释可以写在值的那一行、key 的上方，或包住这个值的区块的第一个条目上方。
 
 带 `skipIfPresent` 的 release，在列出的 CRD 全都已经存在时会跳过，例如集群上已有其他安装装好的 Gateway API CRD。`releaseName` 用在 Helm release 名称与 `name` 不同的时候。
 
-`contributes` 会把配置值加到另一个组件的 release。`target` 写明组件和它的 release，`values` 放配置值。组件本身要有一个 `helm` release：安装工具靠 Helm release 找出自己装过的组件，每次写入目标时再把它们的配置值加回去。
+`contributes` 会把配置值加到另一个组件的 release。`target` 写明组件和 release，`values` 放配置值。组件本身要有一个 `helm` release：安装工具靠 Helm release 找出自己装过的组件，每次写入目标时再把这些组件的配置值加回去。
 
 ```yaml
 contributes:
@@ -241,19 +241,19 @@ contributes:
 
 `detection.addons` 列出发行版自带、安装同一个上游的附加组件，例如 k3s 内置的 Traefik 写成 `{distribution: k3s, name: traefik}`，RKE2 的写成 `{distribution: rke2, name: rke2-traefik}`。名称是该附加组件在 `kube-system` 里的 HelmChart。读取方遇到不认识的发行版时，跳过那一项。
 
-`security.podSecurity` 是组件自己的 namespace 需要的 Pod Security 级别：`restricted`、`baseline` 或 `privileged`。`zeabur-catalog render` 会用它检查渲染出的每个 Pod。
+`security.podSecurity` 是组件自己的 namespace 需要的 Pod Security 级别：`restricted`、`baseline` 或 `privileged`。`zeabur-catalog render` 会用这个级别检查渲染出的每个 Pod。
 
-安装工具可能默认拦截每个命名空间的入站流量。组件需要从其他地方（例如 API server）进来的流量时，把放行这些流量的 NetworkPolicy 对象放在 `inline` release，并列在 `releases` 的第一个，让它们在其他 releases 启动前就存在。Metrics Server 的 `network-policies` release 就是一例。每个安装工具都会像应用其他 release 一样应用它们。
+安装工具可能默认拦截每个命名空间的入站流量。组件需要从其他地方（例如 API server）进来的流量时，把放行这些流量的 NetworkPolicy 对象放在 `inline` release，并列在 `releases` 的第一个，让这些对象在其他 releases 启动前就存在。Metrics Server 的 `network-policies` release 就是一例。每个安装工具都会像应用其他 release 一样应用这些对象。
 
 `placement` 告诉 Zeabur 这类读取工具，大家用组件的 CRD 创建的对象属于哪里：放在哪个服务、数据库或卷下面，以及哪个标签页。每一项对应一组 `apiVersion` 和 `kind`，`capability` 是标签页：`backups`、`domains`、`scaling`、`variables` 或 `runs`。这份列表由读取工具决定，组件不能新增标签页。
 
-`parent` 说明对象怎么指出它的上层对象，只能写下面其中一个字段。上层对象一定在对象自己的 namespace 里。
+`parent` 说明对象怎么指出上层对象，只能写下面其中一个字段。上层对象一定在对象自己的 namespace 里。
 
 - `name`：`path` 是存放上层对象名称的字段，用点分隔，和 OLM 的 spec descriptor 一样；`apiVersion` 和 `kind` 是上层对象的。
 - `ref`：`path` 是存放对象引用的字段，引用里有 `apiVersion` 或 `group`、`kind` 和 `name`。CRD 允许引用省略的成员，由 `default` 补上。
 - `selects`：对象会选中所有带有 `matchAnnotations`、并且符合 `selectorsPath` 里任一个 label selector 的 `apiVersion` 和 `kind` 对象。没有 `selectorsPath`，或那里是空列表时，label selector 匹配所有对象。每个被选中的对象都是上层对象。
 
-controller owner reference 优先于 `parent`，所以 K8up Schedule 拥有的 Backup 对象会留在 Schedule 下面。字段不存在，或上层对象还不存在时，对象要等到它们出现才会放进去。
+controller owner reference 优先于 `parent`，所以 K8up Schedule 拥有的 Backup 对象会留在 Schedule 下面。字段不存在，或上层对象还不存在时，对象要等到缺少的那一项出现才会放进去。
 
 `run` 表示这类对象是一次次的运行。同一个上层对象、同一个 kind 只有最新一次运行会计入标签页的状态，旧的失败运行不会让数据库一直显示红色。`unlessSet` 指定一个字段，设置了这个字段的对象是定时任务，而不是运行，例如 mariadb-operator Backup 的 `spec.schedule`。
 
@@ -283,6 +283,6 @@ placement:
 
 Renovate 会一起更新镜像和 chart 的版本与 digest，但无法读取 URL 的 digest。Renovate 更新 URL 的 `version` 后，`zeabur-catalog render` 会失败，并输出新的 digest，供你复制填入。
 
-安装结果必须一致：chart 不得生成密钥或证书。需要生成的值放在 `secrets` 或 `generated` 中；证书由 cert-manager 提供。如果两次渲染的结果不同，`zeabur-catalog render` 会失败。
+安装结果必须一致：chart 不得生成密钥或证书。需要生成的值放在 `secrets` 或 `generated` 中。证书由 cert-manager 提供。如果两次渲染的结果不同，`zeabur-catalog render` 会失败。
 
 完整字段定义见[组件 JSON Schema](../../../schema/v2/component.schema.json)。

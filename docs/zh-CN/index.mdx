@@ -19,7 +19,7 @@ Zeabur 开源版已经内置 catalog，不用另外安装。在项目中选择**
 
 ## 我单独使用 catalog
 
-不配合 Zeabur 开源版时，catalog 是一份给 Kubernetes 集群用的组件与模板数据，全部经过测试。每次发布都会提供一个签名的包和一份静态 API，任何工具都能读取它们，生成 `helm install` 命令、Flux 或 Argo CD 清单、k3s 的 `HelmChart` 对象，或安装模板。
+不配合 Zeabur 开源版时，catalog 是一份给 Kubernetes 集群用的组件与模板数据，全部经过测试。每次发布都会提供一个签名的包和一份静态 API，任何工具都能读取，生成 `helm install` 命令、Flux 或 Argo CD 清单、k3s 的 `HelmChart` 对象，或安装模板。
 
 - **组件**由集群管理员在每个集群安装一次，例如 Ingress、证书、指标和数据库 operator。每种用途都写明采用哪个上游 chart、哪个版本、哪些配置，以及原因。
 - **模板**由项目成员安装到单个 Namespace，例如 n8n、Dify、WordPress 和 PostgreSQL。模板固定镜像，设置资源请求与限制，在可行时遵循 Restricted Pod Security Standard 运行。模板用 `requires` 指定需要的组件。
@@ -38,7 +38,7 @@ Zeabur 开源版已经内置 catalog，不用另外安装。在项目中选择**
 
 读取 `https://oss-catalog.zeabur.com/v2/` 的[静态 API](reference/releases.mdx#api)，或固定一个版本并验证签名。详情见[版本与 API](reference/releases.mdx)，文件格式见[组件文件格式](reference/component-format.mdx)与[模板文件格式](reference/template-format.mdx)。
 
-确认 API 有响应，输出它当前的版本：
+确认 API 有响应，输出当前的版本：
 
 ```sh
 curl -s https://oss-catalog.zeabur.com/v2/catalog.json | jq -r .catalog.version
@@ -54,10 +54,10 @@ curl -s https://oss-catalog.zeabur.com/v2/catalog.json | jq -r .catalog.version
 
 ```text
 components/<id>/component.yaml            一个上游；用途写在 provides
-components/<id>/README*.md                它的 README：README.md、README.zh-TW.md、README.zh-CN.md
-components/<id>/e2e.yaml                  它的测试数据，不会发布（可选）
+components/<id>/README*.md                组件的 README：README.md、README.zh-TW.md、README.zh-CN.md
+components/<id>/e2e.yaml                  组件的测试数据，不会发布（可选）
 templates/<id>/template.yaml              一个应用：输入、安全
-templates/<id>/manifests.yaml             它的 Kubernetes 对象
+templates/<id>/manifests.yaml             模板的 Kubernetes 对象
 schema/v2/                                两种文件的 JSON Schema
 config/licenses.yaml                      OSI 批准的 SPDX 标识符，以及只能选择启用的例外
 config/kubernetes.yaml                    Kubernetes 版本，以及 e2e 用的 kind 节点版本
