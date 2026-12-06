@@ -1,0 +1,22 @@
+# The downloads that the e2e jobs check on every read, apart from the ci cache.
+# release.yml commits e2e measurements to a release tag, so the jobs never read
+# a cached file that they cannot check: charts from a Helm repository and
+# manifests against their digests, Go modules with go mod verify. Charts pulled
+# by OCI digest, the Go build cache and image architectures are not cached.
+name: e2e-downloads
+description: Restores and saves the charts, manifests and Go modules that the e2e jobs check
+runs:
+  using: composite
+  steps:
+    - name: Restore and save the charts, manifests and Go modules
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/catalog/charts
+          ~/.cache/catalog/manifests
+          ~/go/pkg/mod
+        key: e2e-downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum', 'components/*/component.yaml') }}
+        restore-keys: e2e-downloads-${{ runner.os }}-${{ runner.arch }}-
+    - name: Check the Go modules
+      shell: bash
+      run: nix develop -c go mod verify
