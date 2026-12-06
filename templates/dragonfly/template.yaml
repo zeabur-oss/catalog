@@ -97,12 +97,13 @@ security:
   summary: >-
     The Dragonfly Operator runs each member without root rights, with a
     read-only root filesystem and no Kubernetes token. Clients need the
-    generated password. There is no public port.
+    generated password. A NetworkPolicy keeps the admin port to the operator
+    and the members. There is no public port.
   locales:
     zh-TW:
-      summary: "Dragonfly Operator 讓每個成員不用 root 權限執行，根檔案系統唯讀，也沒有 Kubernetes 權杖。用戶端需要產生的密碼才能連線。沒有對外的連接埠。"
+      summary: "Dragonfly Operator 讓每個成員不用 root 權限執行，根檔案系統唯讀，也沒有 Kubernetes 權杖。用戶端需要產生的密碼才能連線。NetworkPolicy 只讓 operator 和成員連到管理連接埠。沒有對外的連接埠。"
     zh-CN:
-      summary: "Dragonfly Operator 让每个成员不用 root 权限运行，根文件系统只读，也没有 Kubernetes 令牌。客户端需要生成的密码才能连接。没有对外的端口。"
+      summary: "Dragonfly Operator 让每个成员不用 root 权限运行，根文件系统只读，也没有 Kubernetes 令牌。客户端需要生成的密码才能连接。NetworkPolicy 只让 operator 和成员连接管理端口。没有对外的端口。"
   risks:
     - risk: >-
         The Dragonfly engine uses the BUSL-1.1 license, which is
@@ -151,3 +152,21 @@ security:
         zh-CN:
           risk: "Dragonfly 把数据放在内存，每小时和停止时各存一份快照。只有一个成员的数据库崩溃时，上一次快照之后写入的数据会丢失。快照在它自己的卷上，所以不算备份。"
           mitigation: "用 Dragonfly 存应用程序能重建的数据，例如缓存、会话和队列，或在别的地方另外保留一份数据。"
+    - risk: >-
+        Each member also listens on admin port 9999, which needs no password:
+        the Dragonfly Operator uses it to set the master and the replicas, and
+        the replicas copy the master through it. A NetworkPolicy lets only the
+        operator and the members of the same database reach port 9999. KubeSolo
+        enforces no NetworkPolicy, so there every pod that can reach a member
+        can run any command on port 9999 without the password.
+      mitigation: >-
+        Run this template on a cluster whose network plugin enforces
+        NetworkPolicy. On KubeSolo, run only workloads you trust in the same
+        cluster.
+      locales:
+        zh-TW:
+          risk: "每個成員還會在管理連接埠 9999 上監聽，這個連接埠不需要密碼：Dragonfly Operator 透過它設定主要和副本，副本也透過它複製主要。NetworkPolicy 只讓 operator 和同一個資料庫的成員連到 9999。KubeSolo 不執行 NetworkPolicy，所以在 KubeSolo 上，任何連得到成員的 Pod 都能不用密碼在 9999 上執行任何指令。"
+          mitigation: "請在網路外掛會執行 NetworkPolicy 的叢集上使用這個範本。在 KubeSolo 上，同一個叢集只執行你信任的工作負載。"
+        zh-CN:
+          risk: "每个成员还会在管理端口 9999 上监听，这个端口不需要密码：Dragonfly Operator 通过它设置主要和副本，副本也通过它复制主要。NetworkPolicy 只让 operator 和同一个数据库的成员连接 9999。KubeSolo 不执行 NetworkPolicy，所以在 KubeSolo 上，任何能连到成员的 Pod 都能不用密码在 9999 上执行任何命令。"
+          mitigation: "请在网络插件会执行 NetworkPolicy 的集群上使用这个模板。在 KubeSolo 上，同一个集群只运行你信任的工作负载。"

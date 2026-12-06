@@ -44,9 +44,9 @@ Zeabur Catalog 的每个模板都必须符合以下规则。新增或修改模�
 
 - 每个 Pod 都必须加上 `templates.zeabur.com/template: <id>` 标签。operator 管理的 Pod 必须在自定义资源中设置标签：CloudNativePG 使用 `inheritedMetadata`，Dragonfly 与 MariaDB 使用 `podMetadata`，Percona 使用 `replsets[].labels`，MOCO 使用 `podTemplate.metadata.labels`。
 - 模板不得附带默认拒绝流量或针对单个 Pod 的 NetworkPolicy。安装程序会使用基础策略隔离不同项目的 Namespace，这就是默认的隔离边界。
-- 没有登录机制或自身密钥的组件属于例外，必须配置只允许所属应用连入的 ingress NetworkPolicy。例如未设置密码的 Redis 或 Dragonfly、未设置密钥的 Meilisearch 或 Qdrant，以及运行他人代码的沙箱。必须将该服务列在 `security.unauthenticated` 中；模板 lint 会要求提供 ingress NetworkPolicy，且其 `podSelector` 必须指定该服务。`security` 的风险说明必须解释这项策略存在的原因。运行不受信任代码的组件也可以将出站流量限制为 DNS 与自身的对等服务。
+- 没有登录机制或自身密钥的组件属于例外，必须配置只允许所属应用连入的 ingress NetworkPolicy。例如未设置密码的 Redis 或 Dragonfly、未设置密钥的 Meilisearch 或 Qdrant，以及运行他人代码的沙箱。必须将该服务列在 `security.unauthenticated` 中；模板 lint 会要求提供 ingress NetworkPolicy，且其 `podSelector` 必须指定该服务。`security` 的风险说明必须解释这项策略存在的原因。运行不受信任代码的组件也可以将出站流量限制为 DNS 与自身的对等服务。组件如果另外开了不需要密码的端口，例如 Dragonfly Operator 使用的管理端口 9999，就要用 ingress NetworkPolicy，只让它的 Operator 所在的 Namespace 和自己的 Pod 连接这个端口。
 - 除了上述情况，不得限制出站流量。
-- 每个 NetworkPolicy 都必须用上述标签选择 Pod。模板 Namespace 内的每个对等端，要选择这些 Pod，或选择模板的客户端，也就是带有标签 `templates.zeabur.com/<id>-client: "true"` 的 Pod。调用这个模板的其他模板，要在自己的 Pod 加上这个标签。例如 OpenClaw 模板加上了 `templates.zeabur.com/openclaw-browser-sandbox-client: "true"`。
+- 每个 NetworkPolicy 都必须用上述标签选择 Pod。模板 Namespace 内的每个对等端，要选择这些 Pod，或选择模板的客户端，也就是带有标签 `templates.zeabur.com/<id>-client: "true"` 的 Pod。写明 `ports` 的 ingress 规则，也可以用 `podSelector: {}`（不加 `namespaceSelector`）允许 Namespace 内的所有 Pod，这样只关闭一个端口的策略，不会挡住其他端口；没写 `ports` 的规则或 egress 规则使用这种对等端，lint 会拒绝。调用这个模板的其他模板，要在自己的 Pod 加上这个标签。例如 OpenClaw 模板加上了 `templates.zeabur.com/openclaw-browser-sandbox-client: "true"`。
 - 需要在 Namespace 内加强隔离的用户可以自行新增 NetworkPolicy。例如，下列配置只允许带有 `role=frontend` 标签的 Pod 连入指定模板的 Pod：
 
   ```yaml

@@ -60,3 +60,34 @@ spec:
     limits:
       cpu: '{{ .Inputs.cpuLimit }}'
       memory: '{{ .Inputs.memory }}'
+---
+# Dragonfly also listens on admin port 9999 without a password: the operator
+# connects there to set the master and the replicas, and each replica copies
+# the master there. Only the operator and the members of this database reach
+# it; every pod of the namespace reaches 6379, which needs the password.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: '{{ .Inputs.name }}'
+  namespace: '{{ .Namespace }}'
+spec:
+  podSelector:
+    matchLabels:
+      templates.zeabur.com/template: dragonfly
+      app: '{{ .Inputs.name }}'
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+    ports:
+    - {port: 6379, protocol: TCP}
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: dragonfly-operator-system
+    - podSelector:
+        matchLabels:
+          templates.zeabur.com/template: dragonfly
+          app: '{{ .Inputs.name }}'
+    ports:
+    - {port: 9999, protocol: TCP}

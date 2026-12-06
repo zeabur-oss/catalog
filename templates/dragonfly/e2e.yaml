@@ -2,8 +2,9 @@
 # The operator turns off HTTP on the Redis port, so the checks speak the Redis
 # protocol: a Job with redis-cli from the Dragonfly image pings the Service
 # without the password, which Dragonfly refuses with NOAUTH, then with it,
-# which answers PONG. The pod waits for Secret dragonfly-auth, which e2e
-# creates after this setup.
+# which answers PONG. Then it connects to admin port 9999 of the member, which
+# the NetworkPolicy keeps from this pod. The pod waits for Secret
+# dragonfly-auth, which e2e creates after this setup.
 setup: |
   apiVersion: batch/v1
   kind: Job
@@ -39,7 +40,18 @@ setup: |
                 case "$denied" in *NOAUTH*) ;; *) exit 1 ;; esac
                 answer=$(REDISCLI_AUTH="$PASSWORD" redis-cli -h dragonfly -p 6379 PING 2>&1 || true)
                 echo "with the password: $answer"
-                [ "$answer" = PONG ]
+                [ "$answer" = PONG ] || exit 1
+                # laddr is the member's address of this connection: its Pod IP.
+                ip=$(REDISCLI_AUTH="$PASSWORD" redis-cli -h dragonfly -p 6379 CLIENT LIST |
+                  sed -n 's/.* laddr=\([0-9.]*\):.*/\1/p' | head -n 1)
+                echo "member: $ip"
+                [ -n "$ip" ] || exit 1
+                # kind's kindnet enforces NetworkPolicy, which drops this pod's
+                # packets to the admin port, so the connection times out.
+                status=0
+                timeout 10 redis-cli -h "$ip" -p 9999 PING || status=$?
+                echo "admin port: exit $status"
+                [ "$status" = 124 ]
             env:
               - name: PASSWORD
                 valueFrom:
@@ -58,7 +70,7 @@ smoke:
     condition: jsonpath={.status.phase}=Ready
     # Pulls the Dragonfly image first.
     timeout: 600s
-  - name: password-required
+  - name: password-required-and-admin-port-closed
     resource: job/e2e-redis-ping
     condition: condition=Complete
     timeout: 300s
