@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
 # The Dragonfly engine is BUSL-1.1
 # (https://github.com/dragonflydb/dragonfly/blob/main/LICENSE.md): offering it
 # to third parties as a hosted service or in-memory data store product needs a

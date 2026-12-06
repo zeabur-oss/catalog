@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
 # Runs SeaweedFS from a Seaweed object in the tenant's namespace and serves its
 # S3 API, with buckets, users, keys and policies as objects. Beta: almost all of
 # the chart comes from one maintainer, and its features and CRDs still change

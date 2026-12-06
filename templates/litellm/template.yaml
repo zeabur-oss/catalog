@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
 # The image includes the litellm_enterprise package under the BerriAI Enterprise
 # license (https://github.com/BerriAI/litellm/blob/main/enterprise/LICENSE.md),
 # which allows production use only with a subscription.

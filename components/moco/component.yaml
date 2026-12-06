@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
 # Runs MySQL from a MySQLCluster object in the tenant's namespace, one instance
 # or a semi-synchronous primary with replicas, with backups and point-in-time
 # recovery from S3. For applications that need MySQL itself.

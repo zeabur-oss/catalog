@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
 # Connects to MariaDB over TLS.
 apiVersion: catalog.zeabur.com/v2
 kind: Template

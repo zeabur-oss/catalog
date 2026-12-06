@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
 # Flags suspicious runtime behavior (container shells, privilege escalation)
 # from kernel events, and keeps each namespace's recent alerts in a PolicyReport
 # there, readable with namespace admin rights. Optional: it needs a privileged

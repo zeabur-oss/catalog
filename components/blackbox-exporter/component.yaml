@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
 # Probes HTTP, TCP and DNS targets; it comes from the Prometheus project, and
 # uptime alerts are plain rules. It needs VictoriaMetrics, so it follows
 # VictoriaMetrics' defaults.

@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
 # Generates its signing secret and answers both HTML and JSON searches.
 apiVersion: catalog.zeabur.com/v2
 kind: Template

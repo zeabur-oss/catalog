@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
 # OpenClaw, formerly Clawdbot and Moltbot, connects to the messaging platforms
 # through a WebSocket gateway.
 apiVersion: catalog.zeabur.com/v2
