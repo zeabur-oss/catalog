@@ -830,12 +830,24 @@ mod tests {
 
     #[test]
     fn a_required_setting_takes_its_value_from_e2e_yaml() {
-        let got = problems_with("velero", |_| {}, |t| drop(t.values.remove("velero")));
+        // Velero's location is optional; require it, as a component with a required setting does.
+        let require = |c: &mut Component| {
+            let Release::Helm(helm) = &mut c.releases[0] else {
+                panic!("velero has one chart release");
+            };
+            helm.settings
+                .insert("required".to_owned(), json!(["configuration"]));
+            helm.settings["properties"]["configuration"]["required"] =
+                json!(["backupStorageLocation"]);
+            helm.settings["properties"]["configuration"]["properties"]["backupStorageLocation"]["minItems"] =
+                json!(1);
+        };
+        let got = problems_with("velero", require, |t| drop(t.values.remove("velero")));
         assert!(
             got.iter().any(|p| matches!(
                 &p.kind,
                 ProblemKind::Component(ComponentProblem::OutsideSettings { message })
-                    if message.contains("bucket")
+                    if message.contains("less than 1 item")
             )),
             "{got:?}"
         );
@@ -956,7 +968,10 @@ mod tests {
 
     #[test]
     fn a_secret_is_required_or_generated_not_both() {
-        let (schema, path) = ("component.schema.json", "components/velero/component.yaml");
+        let (schema, path) = (
+            "component.schema.json",
+            "components/tailscale-operator/component.yaml",
+        );
         let required = "    required: true\n";
         assert!(valid_with(schema, path, (required, required)));
         let both = "    required: true\n    generate: {type: random, bytes: 32, encoding: hex}\n";
