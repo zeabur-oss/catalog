@@ -9,6 +9,9 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `detect`: which capabilities a cluster already has, from each component's `detection`.
 - `digest`: the `sourceDigest` of a component or template directory, Go's `dirhash` `h1:`.
 - `facts`: what the engine reads of a whole cluster to detect components.
+- `inputs`: the values an install starts from: the person's layer of each chart release and the
+  value of each Secret key, given, kept on the cluster or generated, with free Service addresses
+  for `generate: {type: clusterIP}`.
 - `installed`: what is installed of a component, its version and who manages it, and the
   steps the engine has not started.
 - `kube_version`: whether a component's `kubeVersion` range admits a Kubernetes version.
@@ -20,5 +23,6 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `progress`: how far a chart, an object or a health check has come.
 - `quantity`: the canonical text of a resource quantity, as Kubernetes writes it.
 - `readiness`: whether an object has reached the state its spec asks for, as kstatus computes it.
+- `settings`: the checks of a release's `settings` schema over the values a person sets.
 - `snapshot`: one catalog release, read from the files of its static API. The tests read the
   files in `tests/api/`, from `nix build .#api`.

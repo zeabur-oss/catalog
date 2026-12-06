@@ -2,8 +2,6 @@
 
 use std::collections::BTreeMap;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use regex::Regex;
 #[expect(
     clippy::disallowed_types,
@@ -12,9 +10,9 @@ use regex::Regex;
 use serde_json::Value;
 use serde_json::json;
 use zeabur_catalog_engine::dns::is_dns_label;
-use zeabur_catalog_engine::template;
+use zeabur_catalog_engine::{inputs, template};
 use zeabur_catalog_format::TemplateDir;
-use zeabur_catalog_format::common::{Encoding, Generate};
+use zeabur_catalog_format::common::Generate;
 
 /// A `List` of the Secrets that hold the generated inputs of the template `id` in `namespace`,
 /// with values from `random`, which fills its buffer with random bytes.
@@ -40,14 +38,7 @@ pub(crate) fn inputs(
             continue;
         };
         let value = match generate {
-            Generate::Random { bytes, encoding } => {
-                let mut buf = vec![0; usize::from(*bytes)];
-                random(&mut buf)?;
-                match encoding {
-                    Encoding::Hex => crate::render::hex(&buf),
-                    Encoding::Base64url => URL_SAFE_NO_PAD.encode(&buf),
-                }
-            }
+            Generate::Random { bytes, encoding } => inputs::random(*bytes, *encoding, &mut random)?,
             Generate::ClusterIp | Generate::Unknown => {
                 return Err(format!(
                     "input {}: a template generates random values only",

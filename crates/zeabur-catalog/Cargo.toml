@@ -12,7 +12,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-base64.workspace = true
 clap.workspace = true
 getrandom.workspace = true
 granit-parser.workspace = true
