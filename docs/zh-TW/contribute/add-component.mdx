@@ -28,7 +28,7 @@ description: 建立元件檔案、完成本機檢查，再提交包含 signed-of
 
 參考相似的元件，建立 `components/<id>/component.yaml`，並在同一個目錄寫好 README。ID 是上游的名稱，例如 `traefik`。在 `provides` 寫出 capability，例如 `provides: {capability: ingress}`。
 
-在 `values` 為每個 release 指定一組設定值。1 個節點和 3 個節點的叢集都安裝相同的設定值。每個設定值都要加一則註解，說明設定原因。使用者可以修改的值寫在 release 的 `settings`，Secret key 寫在 `secrets`，它們的測試值放在 `e2e.yaml`；詳見[設定、自動產生的值與 Secret](../reference/component-format.mdx#設定自動產生的值與-secret)。
+在 `values` 為每個 release 指定一組設定值。1 個節點和 3 個節點的叢集都安裝相同的設定值。每個設定值都要加一則註解，說明設定原因。使用者可以修改的值寫在 release 的 `settings`，Secret key 寫在 `secrets`，兩者的測試值放在 `e2e.yaml`。詳見[設定、自動產生的值與 Secret](../reference/component-format.mdx#設定自動產生的值與-secret)。
 
 </Step>
 

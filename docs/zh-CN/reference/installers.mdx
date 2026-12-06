@@ -10,7 +10,7 @@ description: 安装工具从 catalog API 选择组件、排定顺序、装好后
 - 一个 catalog 版本的 API：`catalog.json` 和各组件的文件。
 - 发行版，即 `k3s`、`rke2` 或 `kubesolo`。
 - 集群节点的平台，例如 `linux/amd64`。
-- 安装工具的 `add` 列表：安装工具要装的组件，例如它预先勾选的组件。
+- 安装工具的 `add` 列表：安装工具要装的组件，例如预先勾选的组件。
 - 用户写的 `enable` 和 `disable` 列表。每一项可以是组件 ID（例如 `victoria-logs`），也可以是 capability（例如 `logs`）。
 
 ## 安装工具要算出的列表
@@ -48,7 +48,7 @@ API 保存的是原始数据。安装工具根据这些数据，为每个组件�
    | `distributions` 没有列当前发行版 | `distributions` | 一律排除。启用的组件另外显示 `left-out` 警告 |
 
    `testedOn` 没有在当前发行版下列出当前平台的已选组件，照样保留，并显示 `untested` 警告。从未在这里测试过的组件、最近一次在这里测试失败的组件，以及自上次通过测试后内容有变动的组件，都这样处理。
-5. 按 ID 顺序遍历已选的组件，取每个组件的 `installOrder`，排出**安装顺序**。`installOrder` 先列它需要的组件，最后是它自己。结果里还没有的 ID 就依次加进去。结果里没有被选中的组件，是因为其他组件需要才安装的。
+5. 按 ID 顺序遍历已选的组件，取每个组件的 `installOrder`，排出**安装顺序**。`installOrder` 先列这个组件需要的组件，最后是组件本身。结果里还没有的 ID 就依次加进去。结果里没有被选中的组件，是因为其他组件需要才安装的。
 
    `installOrder` 里需要的组件，可能已停用、被排除或没测试过：
 
@@ -65,7 +65,7 @@ API 保存的是原始数据。安装工具根据这些数据，为每个组件�
 - 排除的组件和原因。
 - 警告。
 
-每个 `installOrder` 都已经把组件排在它需要的组件之后，所以结果也是这样。`add`、`enable` 和 `disable` 怎么排列，都不影响结果。
+每个 `installOrder` 都已经把组件排在需要的组件之后，所以结果也是这样。`add`、`enable` 和 `disable` 怎么排列，都不影响结果。
 
 ## 错误
 
@@ -88,7 +88,7 @@ API 保存的是原始数据。安装工具根据这些数据，为每个组件�
 kubectl wait --for=condition=Ready node.v1beta2.longhorn.io --all -n longhorn-system --timeout=60s
 ```
 
-安装工具可以用自己的等待时间代替 `timeout`。检查失败时，先显示对象的原因和消息（和 `kubectl describe` 显示的相同），再显示它的 `advice`。`advice` 说明该怎么处理，不说明哪里出错。
+安装工具可以用自己的等待时间代替 `timeout`。检查失败时，先显示对象的原因和消息（和 `kubectl describe` 显示的相同），再显示这项检查的 `advice`。`advice` 说明该怎么处理，不说明哪里出错。
 
 ## 测试用例
 
@@ -128,6 +128,6 @@ want:
 
 运行用例的步骤如下。
 
-1. 把 `components` 当作 catalog，直接使用其中的 `testedOn` 和 `installOrder`。每个组件的 capability 是它的 `provides.capability`。组件没有 `installOrder` 时，只装组件本身。
+1. 把 `components` 当作 catalog，直接使用其中的 `testedOn` 和 `installOrder`。每个组件的 capability 是 `provides.capability`。组件没有 `installOrder` 时，只装组件本身。
 2. 按 `config` 选择组件。
 3. 和 `want` 比对。`want` 没写的列表或映射就是空的。原因、警告和错误都比对代码和字段，不比对安装工具显示的文字。

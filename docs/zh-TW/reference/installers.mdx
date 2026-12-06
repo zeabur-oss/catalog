@@ -10,7 +10,7 @@ description: 安裝工具從 catalog API 挑選元件、排定順序、裝好後
 - 一個 catalog 版本的 API：`catalog.json` 和各元件的檔案。
 - 發行版，也就是 `k3s`、`rke2` 或 `kubesolo`。
 - 叢集節點的平台，例如 `linux/amd64`。
-- 安裝工具的 `add` 清單：安裝工具要裝的元件，例如它預先勾選的元件。
+- 安裝工具的 `add` 清單：安裝工具要裝的元件，例如預先勾選的元件。
 - 使用者寫的 `enable` 和 `disable` 清單。每一項可以是元件 ID（例如 `victoria-logs`），也可以是 capability（例如 `logs`）。
 
 ## 安裝工具要算出的清單
@@ -48,7 +48,7 @@ API 存放的是原始資料。安裝工具根據這些資料，替每個元件�
    | `distributions` 沒有列這個發行版 | `distributions` | 一律排除。啟用的元件另外顯示 `left-out` 警告 |
 
    `testedOn` 沒有在這個發行版底下列出這個平台的已選元件，照樣保留，並顯示 `untested` 警告。從沒在這裡測過的元件、最近一次在這裡測試失敗的元件，以及自上次通過測試後內容有變動的元件，都是這樣處理。
-5. 依 ID 順序走過已選的元件，取每個元件的 `installOrder`，排出**安裝順序**。`installOrder` 先列它需要的元件，最後是它自己。結果裡還沒有的 ID 就依序加進去。結果裡沒被選到的元件，是因為其他元件需要才安裝的。
+5. 依 ID 順序走過已選的元件，取每個元件的 `installOrder`，排出**安裝順序**。`installOrder` 先列這個元件需要的元件，最後是元件本身。結果裡還沒有的 ID 就依序加進去。結果裡沒被選到的元件，是因為其他元件需要才安裝的。
 
    `installOrder` 裡需要的元件，可能已停用、被排除或沒測過：
 
@@ -65,7 +65,7 @@ API 存放的是原始資料。安裝工具根據這些資料，替每個元件�
 - 排除的元件和原因。
 - 警告。
 
-每個 `installOrder` 都已經把元件排在它需要的元件之後，所以結果也是這樣。`add`、`enable` 和 `disable` 怎麼排列，都不影響結果。
+每個 `installOrder` 都已經把元件排在需要的元件之後，所以結果也是這樣。`add`、`enable` 和 `disable` 怎麼排列，都不影響結果。
 
 ## 錯誤
 
@@ -88,7 +88,7 @@ API 存放的是原始資料。安裝工具根據這些資料，替每個元件�
 kubectl wait --for=condition=Ready node.v1beta2.longhorn.io --all -n longhorn-system --timeout=60s
 ```
 
-安裝工具可以用自己的等待時間取代 `timeout`。檢查失敗時，先顯示物件的原因和訊息（和 `kubectl describe` 顯示的相同），再顯示它的 `advice`。`advice` 說明該怎麼處理，不說明哪裡出錯。
+安裝工具可以用自己的等待時間取代 `timeout`。檢查失敗時，先顯示物件的原因和訊息（和 `kubectl describe` 顯示的相同），再顯示這項檢查的 `advice`。`advice` 說明該怎麼處理，不說明哪裡出錯。
 
 ## 測試案例
 
@@ -128,6 +128,6 @@ want:
 
 執行案例的步驟如下。
 
-1. 把 `components` 當作 catalog，直接使用其中的 `testedOn` 和 `installOrder`。每個元件的 capability 是它的 `provides.capability`。元件沒有 `installOrder` 時，只裝元件本身。
+1. 把 `components` 當作 catalog，直接使用其中的 `testedOn` 和 `installOrder`。每個元件的 capability 是 `provides.capability`。元件沒有 `installOrder` 時，只裝元件本身。
 2. 依 `config` 挑選元件。
 3. 和 `want` 比對。`want` 沒寫的清單或對照表就是空的。原因、警告和錯誤都比對代碼和欄位，不比對安裝工具顯示的文字。

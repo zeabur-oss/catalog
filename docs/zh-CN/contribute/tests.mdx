@@ -3,7 +3,7 @@ title: 测试与 CI
 description: 了解各层 CI 的运行时机和检查内容，并配置模板测试输入。
 ---
 
-`check` 在每个 pull request 中运行，`smoke` 在 merge queue 中、对即将合并的 commit 运行。`full` 每天在每日发布前运行一次，只测过期的项目；每日发布只在没有过期项目时才打 tag。各层分工检查，前一层未覆盖的项目会在后续层级运行。你也可以运行与 CI 相同的测试：`check` 用 `scripts/ci/check.sh`，其他层级用 `catalog e2e -tier smoke|full`。
+`check` 在每个 pull request 中运行，`smoke` 在 merge queue 中、对即将合并的 commit 运行。`full` 每天在每日发布前运行一次，只测过期的项目。每日发布只在没有过期项目时才打 tag。各层分工检查，前一层未覆盖的项目会在后续层级运行。你也可以运行与 CI 相同的测试：`check` 用 `scripts/ci/check.sh`，其他层级用 `catalog e2e -tier smoke|full`。
 
 ## 开始前
 
@@ -51,7 +51,7 @@ description: 了解各层 CI 的运行时机和检查内容，并配置模板测
 
 接着，针对 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 列出的每个 Kubernetes 版本，用 kubeconform 验证输出。自定义资源会按照同次渲染的 CRD 验证。
 
-接着 dry-run 升级。对每个组件，先把 PR 基线的渲染结果应用到 API server，再用 `--dry-run=server` 发送这个版本的渲染结果来替换它。基线是和 `main` 的 merge-base，并用它自己的工具渲染。CRD、Namespace、webhook 配置和 Helm hook 不计入。只要 API server 拒绝更新，例如 `volumeClaimTemplates` 有变化的 StatefulSet，检查就会失败，并指出是哪个组件的哪个对象。Kubernetes 无法原地修改这类字段。
+接着 dry-run 升级。对每个组件，先把 PR 基线的渲染结果应用到 API server，再用 `--dry-run=server` 发送这个版本的渲染结果来替换。基线是和 `main` 的 merge-base，并用基线版本的工具渲染。CRD、Namespace、webhook 配置和 Helm hook 不计入。只要 API server 拒绝更新，例如 `volumeClaimTemplates` 有变化的 StatefulSet，检查就会失败，并指出是哪个组件的哪个对象。Kubernetes 无法原地修改这类字段。
 
 检查失败时，先找有没有能原地更新的改法，例如保持字段原来的值。如果没有，就把 pull request 的一个 commit 标成破坏性变更：在标题的冒号前加上 `!`（`fix(postgresql)!:`），或加上 `BREAKING CHANGE:` footer。pull request 标题也加上 `!`，并把迁移步骤写在 pull request 说明里。API server 拒绝升级时，检查会接受，并记为预期的破坏。
 
@@ -103,9 +103,9 @@ description: 了解各层 CI 的运行时机和检查内容，并配置模板测
 - 变更的项目所需要的组件。
 - 会安装变更组件的组件和模板。
 
-进入 merge queue 时，测试的是它和队列基准 commit 之间的差异，pull request 本身不会启动 `smoke`。没有改动任何组件或模板时，没有东西要测，GitHub 会跳过 `smoke` job。请把 `smoke-ok` 设为必需检查，job 被跳过时它会通过，`smoke` job 失败时它会失败。
+进入 merge queue 时，测试的是 pull request 和队列基准 commit 之间的差异，pull request 本身不会启动 `smoke`。没有改动任何组件或模板时，没有东西要测，GitHub 会跳过 `smoke` job。请把 `smoke-ok` 设为必需检查，job 被跳过时这项检查会通过，`smoke` job 失败时会失败。
 
-共用依赖组件的测试会共用集群，依赖组件在每个集群中只安装一次。组件完成冒烟测试后就会卸载，除非同一集群后续的测试仍需要它。
+共用依赖组件的测试会共用集群，依赖组件在每个集群中只安装一次。组件完成冒烟测试后就会卸载，除非同一集群后续的测试仍需要这个组件。
 
 变更 `config/kubernetes.yaml` 时，`smoke` 会测试所有项目。变更 `tools/`、`go.mod`、`go.sum`、flake、`config/` 的其他文件或工作流时，`smoke` 改测 [`config/e2e.yaml`](../../../config/e2e.yaml) 中 `smokeRepresentative` 列出的项目。
 
@@ -113,7 +113,7 @@ description: 了解各层 CI 的运行时机和检查内容，并配置模板测
 
 每日发布的 `release.yml` 会调用 `e2e.yml`，以最新版本 tag 为准，对过期的项目和会安装它的项目运行 `full`。运行步骤见[版本与 API](../reference/releases.mdx#版本如何发布)。
 
-每次运行都会记下它的输入：组件或模板的 `sourceDigest`、先安装的每个组件的 `sourceDigest`（`dependencies`）、主机发行版安装的每个附加组件的版本（`addOns`），以及 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 固定的版本，也就是 kind 节点的 `kubernetesVersion` 或主机发行版的 `distributionVersion`。组件或模板在某个发行版、节点数和架构上，如果还没测过、上次测试失败，或那次运行的输入和现在不同，就算过期。`catalog list -tier full` 会列出运行时要测的项目，不带 ID 的 `catalog e2e -tier full` 则会测这些项目。
+每次运行都会记下输入：组件或模板的 `sourceDigest`、先安装的每个组件的 `sourceDigest`（`dependencies`）、主机发行版安装的每个附加组件的版本（`addOns`），以及 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 固定的版本，也就是 kind 节点的 `kubernetesVersion` 或主机发行版的 `distributionVersion`。组件或模板在某个发行版、节点数和架构上，如果还没测过、上次测试失败，或那次运行的输入和现在不同，就算过期。`catalog list -tier full` 会列出运行时要测的项目，不带 ID 的 `catalog e2e -tier full` 则会测这些项目。
 
 输入无法覆盖所有会影响结果的变更。下面这些变更不会改动输入，所以每日发布不会再测一次：
 
@@ -190,7 +190,7 @@ description: 了解各层 CI 的运行时机和检查内容，并配置模板测
 
 `full` 也会汇总 [`config/budget.yaml`](../../../config/budget.yaml) 的 `components` 列出的组件在 1 个节点的 amd64 kind 集群上测得的用量，确认总和不超过该文件的 `budgetMiB`。
 
-每日发布只把 `measurements/` 提交到版本 tag 上。每次运行都会保留最新版本的结果，再去掉输入与这次测试的 commit 不同的记录，所以旧文件的结果不会留下来。同一时间只会有一个运行。新的运行会取代还在排队的运行，但不会漏掉什么，因为它会重新找出过期的项目。Renovate 则会针对每个新的上游版本和镜像 digest 创建 pull request。
+每日发布只把 `measurements/` 提交到版本 tag 上。每次运行都会保留最新版本的结果，再去掉输入与这次测试的 commit 不同的记录，所以旧文件的结果不会留下来。同一时间只会有一个运行。新的运行会取代还在排队的运行，但不会漏掉什么，因为会重新找出过期的项目。Renovate 则会针对每个新的上游版本和镜像 digest 创建 pull request。
 
 ### 在 k3s、RKE2 和 KubeSolo 上测试
 
@@ -202,7 +202,7 @@ description: 了解各层 CI 的运行时机和检查内容，并配置模板测
 
 接着，测试会使用和 kind 相同的配置值，对每个组件运行 `full`。组件的 `distributions` 没有列出这个发行版时，就不会在上面测试。模板不在这些发行版上测试。
 
-测量结果与 kind 的结果放在一起，`nodes` 为 `1`，`distribution` 是发行版，`distributionVersion` 是它的版本，例如 `v1.37.2+k3s1`。测试失败时，该环境会改为 `result: failed`。如果集群一直没有响应，这一条就没有 `kubernetesVersion`。
+测量结果与 kind 的结果放在一起，`nodes` 为 `1`，`distribution` 是发行版，`distributionVersion` 是发行版的版本，例如 `v1.37.2+k3s1`。测试失败时，该环境会改为 `result: failed`。如果集群一直没有响应，这一条就没有 `kubernetesVersion`。
 
 每个测量环境都有 `sourceDigest`，记录那次运行安装的组件文件（模板则是 `template.yaml` 和 `manifests.yaml`）的哈希值，`dependencies` 则记录先安装的每个组件的 `sourceDigest`。API 在各组件的测量数据旁发布该组件的 `sourceDigest`。只有在某个发行版和平台上通过测试的记录，其哈希值与组件当前的值相同时，安装工具才算这个组件[通过该环境的测试](../reference/installers.mdx#通过测试的环境)。组件文件一改（包括里面的 release 版本），在新文件通过测试之前，都算未通过测试。在某个平台上测试失败后，该平台也算未通过测试，等下一次在该平台上通过才恢复。
 
