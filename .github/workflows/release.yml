@@ -116,6 +116,9 @@ jobs:
           private-key: ${{ secrets.ZEABUR_OSS_BOT_PRIVATE_KEY }}
           repositories: catalog
           permission-contents: write
+          # A tag whose commits change a file under .github/workflows/ needs this,
+          # or GitHub refuses the push.
+          permission-workflows: write
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
