@@ -141,17 +141,16 @@
             charts
             api
             ;
-          # The bundle that a release publishes. Zeabur OSS builds this output at its
-          # pinned commit, so it embeds the same bytes as the release.
+          # The bundle that a release publishes: the test kit for a reader of the catalog, with
+          # no catalog data, which the API holds (scripts/ci/release.sh checks this).
           release = pkgs.runCommand "catalog-release" { nativeBuildInputs = [ zeabur-catalog ]; } ''
             cp -r ${self} src
             chmod -R u+w src
             cd src
-            # Git keeps no empty directory, and the tar below needs measurements/.
-            mkdir -p measurements
             zeabur-catalog crosscheck --out crosscheck.json
             tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u+w,go-w,a+rX \
-              -c crosscheck.json components templates schema config conformance measurements LICENSE README.md |
+              -c crosscheck.json conformance schema/v2/select-case.schema.json \
+              schema/v2/template-case.schema.json LICENSE README.md |
               gzip -9n > bundle.tar.gz
             mkdir $out
             cp bundle.tar.gz $out/
