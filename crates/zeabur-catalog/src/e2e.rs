@@ -101,7 +101,7 @@ pub(crate) struct TemplateSmoke {
     /// A request through a port-forward to a Service.
     #[serde(default)]
     pub(crate) http: Option<HttpCheck>,
-    /// One read-only `SELECT` on a `CloudNativePG` primary.
+    /// One read-only `SELECT` on a `CloudNativePG` primary or a `MariaDB`.
     #[serde(default)]
     pub(crate) sql: Option<SqlCheck>,
 }
@@ -140,13 +140,18 @@ pub(crate) enum HttpMethod {
     Post,
 }
 
-/// One read-only `SELECT` on a `CloudNativePG` primary.
+/// One read-only `SELECT` on a `CloudNativePG` primary, or as root on the first member of a
+/// `MariaDB`. It names one of the two.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[expect(dead_code, reason = "the Go e2e runs it; check reads it strictly only")]
 pub(crate) struct SqlCheck {
     /// The `CloudNativePG` cluster.
-    pub(crate) cluster: String,
+    #[serde(default)]
+    pub(crate) cluster: Option<String>,
+    /// The `MariaDB`.
+    #[serde(default)]
+    pub(crate) mariadb: Option<String>,
     /// The database.
     pub(crate) database: String,
     /// The query, which starts with `SELECT`.

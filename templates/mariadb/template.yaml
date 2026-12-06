@@ -1,0 +1,138 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v2
+kind: Template
+metadata:
+  name: MariaDB
+  # The tag of the default choice of the input version.
+  # renovate: depName=docker.io/mariadb
+  version: "12.3.3"
+  summary: A MariaDB database, on an image pinned by digest for each version.
+  locales:
+    zh-TW:
+      summary: "MariaDB 資料庫，每個版本的映像檔都以 digest 固定。"
+    zh-CN:
+      summary: "MariaDB 数据库，每个版本的镜像都以 digest 固定。"
+  license: GPL-2.0-only AND MIT
+  # Also: https://github.com/mariadb-operator/mariadb-operator
+  homepage: https://mariadb.org/
+  docs: https://mariadb.com/docs/server/
+
+requires: [{component: mariadb-operator}]
+
+inputs:
+  - name: name
+    label: Database name
+    description: Name of the database in the project. Apps connect to the Service named after it.
+    locales:
+      zh-TW: {label: 資料庫名稱, description: "資料庫在專案裡的名稱。應用程式連到以它命名的 Service。"}
+      zh-CN: {label: 数据库名称, description: "数据库在项目里的名称。应用程序连到以它命名的 Service。"}
+    default: mariadb
+    required: false
+    validation: {pattern: '^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$'}
+  # Each choice is the newest patch release of a long-term support series, pinned by
+  # digest. Renovate moves the values, the default and metadata.version together.
+  - name: version
+    label: MariaDB version
+    description: The MariaDB release series. A new database gets its newest patch release. An existing database keeps its image until you update it.
+    locales:
+      zh-TW: {label: MariaDB 版本, description: "MariaDB 的版本系列。新的資料庫會拿到它最新的小版本。現有的資料庫會保留原本的映像檔，直到你更新它。"}
+      zh-CN: {label: MariaDB 版本, description: "MariaDB 的版本系列。新的数据库会拿到它最新的小版本。现有的数据库会保留原本的镜像，直到你更新它。"}
+    default: docker.io/mariadb:12.3.3@sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3
+    required: false
+    validation: {pattern: '^docker\.io/mariadb:(12\.3|11\.8)\.[0-9]+@sha256:[0-9a-f]{64}$'}
+    choices:
+      - label: "12.3"
+        value: docker.io/mariadb:12.3.3@sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3
+      - label: "11.8"
+        value: docker.io/mariadb:11.8.9@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+  - name: storage
+    label: Storage
+    description: Size of the database volume, such as 10Gi.
+    locales:
+      zh-TW: {label: 儲存空間, description: "資料庫磁碟區的大小，例如 10Gi。"}
+      zh-CN: {label: 存储空间, description: "数据库卷的大小，例如 10Gi。"}
+    default: 10Gi
+    required: false
+    validation: {pattern: '^[1-9][0-9]{0,5}(Mi|Gi|Ti)$'}
+  - name: cpuRequest
+    label: CPU reserved
+    description: The CPU the database is promised, in cores or millicores, such as 100m.
+    locales:
+      zh-TW: {label: 保留的 CPU, description: "資料庫確定拿得到的 CPU，單位是核心或毫核，例如 100m。"}
+      zh-CN: {label: 保留的 CPU, description: "数据库确定拿得到的 CPU，单位是核心或毫核，例如 100m。"}
+    default: 100m
+    required: false
+    validation: {pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$'}
+  - name: cpuLimit
+    label: CPU limit
+    description: The most CPU the database can use, in cores or millicores, such as 1.
+    locales:
+      zh-TW: {label: CPU 上限, description: "資料庫最多能用的 CPU，單位是核心或毫核，例如 1。"}
+      zh-CN: {label: CPU 上限, description: "数据库最多能用的 CPU，单位是核心或毫核，例如 1。"}
+    default: "1"
+    required: false
+    validation: {pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$'}
+  - name: memory
+    label: Memory
+    description: The memory the database is promised and may use, such as 512Mi or 2Gi.
+    locales:
+      zh-TW: {label: 記憶體, description: "資料庫確定拿得到、也最多能用的記憶體，例如 512Mi 或 2Gi。"}
+      zh-CN: {label: 内存, description: "数据库确定拿得到、也最多能用的内存，例如 512Mi 或 2Gi。"}
+    default: 512Mi
+    required: false
+    validation: {pattern: '^[1-9][0-9]{0,4}(Mi|Gi)$'}
+
+security:
+  summary: >-
+    The MariaDB operator runs one database pod without root rights, under
+    restricted settings and without a Kubernetes API token. The operator
+    generates the root and app passwords into Secrets. There is no public
+    database port.
+  locales:
+    zh-TW:
+      summary: "MariaDB 運算子跑一個資料庫 Pod，不用 root 權限，套用受限設定，也沒有 Kubernetes API 權杖。運算子會產生 root 和 app 的密碼，存進機密。資料庫沒有對外的連接埠。"
+    zh-CN:
+      summary: "MariaDB 运算符运行一个数据库 Pod，不用 root 权限，套用受限设置，也没有 Kubernetes API 令牌。运算符会生成 root 和 app 的密码，存进机密。数据库没有对外的端口。"
+  risks:
+    - risk: >-
+        The operator creates the database pod and its Services, Secrets and
+        certificates. What it runs is part of what you trust when you use this
+        catalog.
+      mitigation: >-
+        Check the permissions of the MariaDB operator component and the pod it
+        creates. The pod runs at the restricted Pod Security level with its own
+        ServiceAccount, whose token is not mounted.
+      locales:
+        zh-TW:
+          risk: "運算子會建立資料庫 Pod，以及它的 Service、機密和憑證。它執行的內容，是你使用這個目錄時要信任的一部分。"
+          mitigation: "檢查 MariaDB 運算子元件的權限，以及它建立的 Pod。這個 Pod 以受限的 Pod 安全性等級執行，用自己的 ServiceAccount，也不掛載它的權杖。"
+        zh-CN:
+          risk: "运算符会创建数据库 Pod，以及它的 Service、机密和证书。它运行的内容，是你使用这个目录时要信任的一部分。"
+          mitigation: "检查 MariaDB 运算符组件的权限，以及它创建的 Pod。这个 Pod 以受限的 Pod 安全级别运行，用自己的 ServiceAccount，也不挂载它的令牌。"
+    - risk: >-
+        A new patch release does not reach an existing database by itself. It
+        keeps the image it was created with until you update it, and it then
+        restarts. A database with one member stops for a short time.
+      mitigation: >-
+        In Zeabur OSS, update the database from its settings when a new patch
+        release is offered, at a time when a short stop is acceptable. Keep a
+        recent backup.
+      locales:
+        zh-TW:
+          risk: "新的小版本不會自己進到現有的資料庫。它會保留建立時的映像檔，直到你更新它，更新時會重新啟動。只有一個成員的資料庫會短暫停止。"
+          mitigation: "在 Zeabur 開源版，有新的小版本可用時，在短暫停止可以接受的時段，從資料庫的設定更新它。並保留近期的備份。"
+        zh-CN:
+          risk: "新的小版本不会自己进到现有的数据库。它会保留创建时的镜像，直到你更新它，更新时会重新启动。只有一个成员的数据库会短暂停止。"
+          mitigation: "在 Zeabur 开源版，有新的小版本可用时，在短暂停止可以接受的时段，从数据库的设置更新它。并保留近期的备份。"
+    - risk: >-
+        Local-path storage has no snapshots and no availability across nodes.
+      mitigation: >-
+        Check your StorageClass and your backups. Test a restore before you go
+        to production and before upgrades.
+      locales:
+        zh-TW:
+          risk: "Local-path 儲存沒有快照，也不能跨節點維持可用。"
+          mitigation: "檢查你的 StorageClass 和備份。正式上線前和升級前，都要實際測試還原。"
+        zh-CN:
+          risk: "Local-path 存储没有快照，也不能跨节点保持可用。"
+          mitigation: "检查你的 StorageClass 和备份。正式上线前和升级前，都要实际测试恢复。"

@@ -17,7 +17,8 @@ kind: Template
 metadata:
   name: PostgreSQL
   # renovate: depName=ghcr.io/cloudnative-pg/postgresql
-  version: "18-standard-trixie"     # the tag of the main image in manifests.yaml
+  version: "18-standard-trixie"     # the tag of the main image in manifests.yaml,
+                                    # or of the image of the default choice of an input,
                                     # or, with an image catalog, the default of the input version
   summary: A PostgreSQL 18 database.
   locales:
@@ -55,6 +56,25 @@ The smoke checks are test data, so they go in `templates/<id>/e2e.yaml` under `s
 
 `architectures` names the CPU architectures, `amd64` or `arm64`, that the template runs on, with the same rules as the [`architectures` of a component](./component-format.mdx). Without it, the template runs on each architecture that the catalog tests. For example, the Mattermost image has no `arm64` image, so `templates/mattermost/template.yaml` has `architectures: [amd64]`, and its Deployment and its Job have `nodeSelector: {kubernetes.io/arch: amd64}`.
 
+## Choices
+
+An input can list `choices`, the values a form offers. Each choice has a `value`, which `{{ .Inputs.<name> }}` substitutes, and a `label`, which a form shows in every language. For example, `templates/mariadb/template.yaml` offers one image for each MariaDB version:
+
+```yaml
+  - name: version
+    label: MariaDB version
+    description: The MariaDB release series.
+    locales: {...}
+    default: docker.io/mariadb:12.3.3@sha256:4aaf88b3…
+    required: false
+    validation: {pattern: '^docker\.io/mariadb:(12\.3|11\.8)\.[0-9]+@sha256:[0-9a-f]{64}$'}
+    choices:
+      - {label: "12.3", value: "docker.io/mariadb:12.3.3@sha256:4aaf88b3…"}
+      - {label: "11.8", value: "docker.io/mariadb:11.8.9@sha256:e1d5495f…"}
+```
+
+`zeabur-catalog check` requires that each value is unique and matches `validation.pattern`, and that `default` is one of the values. A generated input has no choices. The template lint renders the manifests once for each choice, so an image that a choice names must be pinned with a digest too. When the default choice names the main image, `metadata.version` is its tag, with the `# renovate: depName=<image>` comment above it. Renovate moves the values, the default and `metadata.version` in one pull request.
+
 ## Services
 
 `template.yaml` has no list of services. `templates/<id>.json` publishes `services`, which the catalog reads from `manifests.yaml`:
@@ -82,7 +102,7 @@ security:
 - The only permitted substitution fields are `{{ .Namespace }}`, `{{ .Domain }}`, `{{ .ClusterIssuer }}`, and `{{ .Inputs.<name> }}` for input values that aren't automatically generated.
 - Conditions, functions, pipelines, and whitespace-trimming markers aren't permitted.
 - Missing input values use `default`; without a `default`, the value is empty.
-- When a template needs options, use input fields with a `default`.
+- When a template needs options, use input fields with a `default`, and list the options as [`choices`](#choices).
 - Rendered objects must reference a Secret and must not contain automatically generated values.
 
 [How clients render templates](template-clients.mdx) gives the checks before rendering and the labels every object gets.
