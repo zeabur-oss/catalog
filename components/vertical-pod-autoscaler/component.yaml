@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
 # Recommender only: nothing changes pods unless you apply a suggestion.
 apiVersion: catalog.zeabur.com/v2
 kind: Component

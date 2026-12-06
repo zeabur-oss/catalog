@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
 # Backs up the whole cluster to S3 for disaster recovery. It can touch any
 # namespace, so it is for administrators only.
 apiVersion: catalog.zeabur.com/v2

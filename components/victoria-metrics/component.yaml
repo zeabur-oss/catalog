@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
 # Keeps metrics history and evaluates alerts with a fraction of Prometheus'
 # memory. Its Alertmanager sends the alerts of every VMRule in the cluster:
 # each namespace's VMAlertmanagerConfig routes that namespace's alerts.

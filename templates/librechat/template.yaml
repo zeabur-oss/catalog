@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
 # Document search uses PostgreSQL with pgvector, through CloudNativePG. The
 # Percona MongoDB server is SSPL-1.0
 # (https://www.mongodb.com/legal/licensing/server-side-public-license); read

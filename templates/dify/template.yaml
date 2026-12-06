@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
 # Dify uses a modified Apache license
 # (https://github.com/langgenius/dify/blob/main/LICENSE): one workspace only
 # without written permission, and keep the frontend logo and copyright. The

@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
 # The source tree of Mattermost also holds the directory server/enterprise under
 # a commercial licence (https://github.com/mattermost/mattermost/blob/v12.1.1/server/enterprise/LICENSE).
 # This template runs the Team Edition image, which Mattermost, Inc. releases
