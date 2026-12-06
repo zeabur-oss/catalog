@@ -335,6 +335,47 @@ pub struct HelmRelease {
     /// so they never change.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub generated: Vec<Generated>,
+    /// Settings that depend on how many nodes the cluster has, which Zeabur suggests writing
+    /// into the person's layer when enough nodes are Ready.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suggestions: Vec<Suggestion>,
+}
+
+/// Values of a chart release that suit a cluster of `nodes` or more Ready nodes, which Zeabur
+/// suggests writing into the person's layer.
+///
+/// Of a release's suggestions, Zeabur offers the one with the most `nodes` that the cluster has.
+/// It offers none while the person's layer already holds that one, or one for more nodes, so it
+/// never suggests going back to fewer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct Suggestion {
+    /// Its name in the release, which a person's dismissal remembers.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::NAME)))]
+    pub name: String,
+    /// The fewest Ready nodes it suits.
+    #[cfg_attr(feature = "schema", schemars(range(min = 2)))]
+    pub nodes: u32,
+    /// A merge patch (RFC 7396) of the person's layer. It passes the release's `settings`.
+    #[cfg_attr(feature = "schema", schemars(extend("minProperties" = 1)))]
+    pub values: Values,
+    /// Why, in one plain sentence in English.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::LINE)))]
+    pub reason: String,
+    /// The reason in other languages.
+    #[cfg_attr(feature = "schema", schemars(extend("propertyNames" = {"type": "string", "pattern": crate::schema::pattern::LOCALE})))]
+    pub locales: Locales<SuggestionLocale>,
+}
+
+/// A suggestion's reason in one language.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct SuggestionLocale {
+    /// One line.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::LINE)))]
+    pub reason: String,
 }
 
 impl HelmRelease {
