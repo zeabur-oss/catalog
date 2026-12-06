@@ -1,0 +1,131 @@
+# The annotations name the database and the Secret of its user, so Zeabur OSS
+# connects services as that user. MOCO's pods run as 10000.
+apiVersion: moco.cybozu.com/v1beta2
+kind: MySQLCluster
+metadata:
+  name: '{{ .Inputs.name }}'
+  namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mysql/
+    zeabur.com/app-database: app
+    zeabur.com/app-secret: mysql-app
+spec:
+  replicas: {{ .Inputs.members }}
+  podTemplate:
+    metadata:
+      labels:
+        templates.zeabur.com/template: mysql
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10000
+        runAsGroup: 10000
+        fsGroup: 10000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: mysqld
+        # MOCO has no default image. A new image rolls out one Pod at a time:
+        # MOCO moves the StatefulSet partition to the next Pod only when the
+        # cluster is Healthy again, and switches the primary away from a Pod
+        # before it restarts. MySQL cannot go back to an older image.
+        image: ghcr.io/cybozu-go/moco/mysql:8.4.13.1@sha256:74df7179c47a7c34711adc35dc288214c52a8b80c3ed1905a7481f8c1cce2dd1
+        resources:
+          requests:
+            cpu: '{{ .Inputs.cpuRequest }}'
+            memory: '{{ .Inputs.memoryRequest }}'
+          limits:
+            cpu: '{{ .Inputs.cpuLimit }}'
+            memory: '{{ .Inputs.memoryLimit }}'
+        securityContext: &system
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+    overwriteContainers:
+    - name: agent
+      securityContext: *system
+    - name: moco-init
+      securityContext: *system
+    - name: copy-moco-init
+      securityContext: *system
+    - name: slow-log
+      securityContext: *system
+  volumeClaimTemplates:
+  - metadata:
+      name: mysql-data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: '{{ .Inputs.storage }}'
+---
+# MOCO makes no database. This Job waits for the primary, then makes the app
+# database and user as moco-writable. The passwords go in through a file
+# descriptor and standard input, so no process's arguments hold them.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: '{{ .Inputs.name }}-app-setup'
+  namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mysql/
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: mysql
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10000
+        runAsGroup: 10000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: setup
+        image: ghcr.io/cybozu-go/moco/mysql:8.4.13.1@sha256:74df7179c47a7c34711adc35dc288214c52a8b80c3ed1905a7481f8c1cce2dd1
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        env:
+        - name: HOST
+          value: 'moco-{{ .Inputs.name }}-primary'
+        - name: WRITABLE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: 'moco-{{ .Inputs.name }}'
+              key: WRITABLE_PASSWORD
+        - name: APP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mysql-app
+              key: password
+        command:
+        - bash
+        - -c
+        - |
+          set -eu
+          sql() { mysql --defaults-extra-file=<(printf '[client]\npassword=%s\n' "$WRITABLE_PASSWORD") -h "$HOST" -u moco-writable "$@"; }
+          for _ in $(seq 120); do sql -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 5; done
+          sql <<SQL
+          CREATE DATABASE IF NOT EXISTS app;
+          CREATE USER IF NOT EXISTS 'app'@'%' IDENTIFIED BY '$APP_PASSWORD';
+          GRANT ALL ON app.* TO 'app'@'%';
+          SQL

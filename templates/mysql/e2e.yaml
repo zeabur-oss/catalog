@@ -1,0 +1,12 @@
+# Test data for catalog e2e; never published.
+smoke:
+  - name: cluster-healthy
+    resource: mysqlclusters.moco.cybozu.com/mysql
+    condition: condition=Healthy
+    timeout: 600s
+  # The Job completes only after the primary answers SELECT 1 and runs the
+  # statements that make the app database and user.
+  - name: app-user-created
+    resource: job/mysql-app-setup
+    condition: condition=Complete
+    timeout: 600s
