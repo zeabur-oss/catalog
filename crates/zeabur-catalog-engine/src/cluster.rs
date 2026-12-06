@@ -74,6 +74,21 @@ pub trait Cluster: Send + Sync {
         dry_run: bool,
     ) -> impl Future<Output = Result<Written, ClusterError>> + Send;
 
+    /// A server-side apply of `object` as [`crate::objects::SETTINGS_FIELD_MANAGER`], forced
+    /// (`force=true`): a field that another manager owns becomes this manager's, and the write
+    /// does not fail with `409 Conflict` [k8s-ssa]. It sends the person's layer of a release,
+    /// [`crate::plan::Op::ApplySettings`], so the person's value replaces one that `kubectl` set
+    /// at the same key. This is the only forced write of the engine. With `dry_run`, as
+    /// [`Cluster::apply`].
+    ///
+    /// [k8s-ssa]: https://kubernetes.io/docs/reference/using-api/server-side-apply/#conflicts
+    fn apply_settings(
+        &self,
+        resource: &ApiResource,
+        object: &DynamicObject,
+        dry_run: bool,
+    ) -> impl Future<Output = Result<Written, ClusterError>> + Send;
+
     /// A deletion with background propagation and `preconditions`: kube-apiserver refuses it
     /// with `409 Conflict` when the object's `uid` or `resourceVersion` is no longer the one
     /// given [k8s-delete-options], and with `404` when the object does not exist. With

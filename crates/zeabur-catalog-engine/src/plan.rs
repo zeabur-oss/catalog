@@ -6,7 +6,8 @@
 //!
 //! An install is the steps of [`install::install`]. A release often needs the one before it
 //! (cert-manager's `ClusterIssuers` need its CRDs), so the caller writes one step at a time, the
-//! first step that is not ready, and plans again until every step and health check is ready.
+//! first step that is not ready, with [`crate::apply::apply_next`], and plans again until every
+//! step and health check is ready.
 //! A component's health checks run once its steps are ready, and the next component's steps wait
 //! for them: a chart can need the webhook of an operator installed before it. While they wait,
 //! the plan is [`Plan::held`]. Steps of the same component do not wait for its checks. A release
@@ -232,7 +233,8 @@ pub enum Op {
     Apply,
     /// The person's layer, a release's `HelmChartConfig`: a server-side apply as
     /// [`SETTINGS_FIELD_MANAGER`], forced. The person's value replaces one that another field
-    /// manager set at the same key [ssa-conflicts]. This is the one forced write of a plan.
+    /// manager set at the same key [ssa-conflicts]. This is the one forced write of a plan:
+    /// [`Cluster::apply_settings`].
     ///
     /// [ssa-conflicts]: https://kubernetes.io/docs/reference/using-api/server-side-apply/#conflicts
     ApplySettings,
