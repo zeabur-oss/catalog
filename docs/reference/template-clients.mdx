@@ -30,6 +30,8 @@ The client checks the options before it renders. When a check fails, it renders 
 
 A pattern uses only the syntax that RE2, Rust's `regex` crate and JavaScript read the same way: ASCII characters, bracket classes of characters and ranges such as `[a-z0-9_-]`, groups `( )` and `(?: )`, `|`, the repetitions `?`, `*`, `+`, `{n}`, `{n,}` and `{n,m}` with counts up to 1000, and `^` and `$`. Escape a special character with `\`, and always escape `]` inside a class. The catalog's check refuses every other construct, such as `.`, negated classes `[^...]`, a repetition of a repetition such as `a++`, `\d`, `\s`, `\w`, `\b`, `\p{...}`, flags and named groups, because these engines read them differently. To match the whole value, wrap a pattern as `^(?:<pattern>)$`.
 
+When an input has `choices`, a form offers their labels, with the choice whose value is the `default` picked, and gives the value of the choice the person picks. The check is still the pattern: a value that matches it and is none of the choices is accepted. So when a new catalog release moves the choices to newer images, an install keeps the value it was created with until the person picks another one.
+
 When several checks fail, the client reports one of them. Each case breaks one rule, so the order doesn't change the result.
 
 ## Render

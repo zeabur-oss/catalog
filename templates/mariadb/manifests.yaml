@@ -1,0 +1,61 @@
+# The database pod needs no Kubernetes API, so its token is not mounted.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: '{{ .Inputs.name }}-workload'
+  namespace: '{{ .Namespace }}'
+automountServiceAccountToken: false
+---
+# The operator generates both passwords into the Secrets <name>-root and
+# <name>-app, key password. The image runs as 999.
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: MariaDB
+metadata:
+  name: '{{ .Inputs.name }}'
+  namespace: '{{ .Namespace }}'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mariadb/
+spec:
+  podMetadata:
+    labels:
+      templates.zeabur.com/template: mariadb
+  # A choice of the input version: an image pinned by digest.
+  image: '{{ .Inputs.version }}'
+  # The webhook refuses more than one replica without spec.replication, and
+  # replication with one, and a template has no conditions. More members are an
+  # edit of both fields after install.
+  replicas: 1
+  # updateStrategy stays at the operator's default, ReplicasFirstPrimaryLast: when
+  # the image changes, the replicas restart one at a time and the primary last.
+  rootPasswordSecretKeyRef:
+    name: '{{ .Inputs.name }}-root'
+    key: password
+    generate: true
+  database: app
+  username: app
+  passwordSecretKeyRef:
+    name: '{{ .Inputs.name }}-app'
+    key: password
+    generate: true
+  serviceAccountName: '{{ .Inputs.name }}-workload'
+  storage:
+    size: '{{ .Inputs.storage }}'
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+  resources:
+    requests:
+      cpu: '{{ .Inputs.cpuRequest }}'
+      memory: '{{ .Inputs.memory }}'
+    limits:
+      cpu: '{{ .Inputs.cpuLimit }}'
+      memory: '{{ .Inputs.memory }}'

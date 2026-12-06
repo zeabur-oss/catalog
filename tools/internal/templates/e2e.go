@@ -234,21 +234,19 @@ func sqlSmoke(ns string, s Smoke) error {
 	if strings.Contains(query, ";") || strings.Contains(query, "--") || strings.Contains(query, "/*") {
 		return errors.New("SQL smoke takes one SELECT statement")
 	}
-	pods, err := catalog.Kubectl(nil, "get", "pods", "-n", ns, "-l", "cnpg.io/cluster="+s.SQL.Cluster+",cnpg.io/instanceRole=primary",
-		"-o", "jsonpath={.items[*].metadata.name}")
-	if err != nil {
-		return err
-	}
-	names := strings.Fields(pods)
-	if len(names) != 1 {
-		return fmt.Errorf("expected one CloudNativePG primary, found %d", len(names))
+	if (s.SQL.Cluster == "") == (s.SQL.MariaDB == "") {
+		return errors.New("SQL smoke names either a cluster or a mariadb")
 	}
 	timeout, err := time.ParseDuration(s.Timeout)
 	if err != nil {
 		return err
 	}
-	got, err := catalog.Kubectl(nil, "exec", "-n", ns, names[0], "-c", "postgres", "--", "psql", "-U", "postgres", "-d", s.SQL.Database,
-		"-v", "ON_ERROR_STOP=1", "-qAtc", fmt.Sprintf("SET statement_timeout = %d; BEGIN READ ONLY; %s; COMMIT;", timeout.Milliseconds(), query))
+	var got string
+	if s.SQL.MariaDB != "" {
+		got, err = mariadbSelect(ns, s.SQL.MariaDB, s.SQL.Database, query, timeout)
+	} else {
+		got, err = postgresSelect(ns, s.SQL.Cluster, s.SQL.Database, query, timeout)
+	}
 	if err != nil {
 		return err
 	}
@@ -256,6 +254,32 @@ func sqlSmoke(ns string, s Smoke) error {
 		return fmt.Errorf("SQL result %q, want %q", got, s.SQL.Expect)
 	}
 	return nil
+}
+
+// postgresSelect runs query in a read-only transaction on the primary of the
+// CloudNativePG cluster in ns.
+func postgresSelect(ns, cluster, database, query string, timeout time.Duration) (string, error) {
+	pods, err := catalog.Kubectl(nil, "get", "pods", "-n", ns, "-l", "cnpg.io/cluster="+cluster+",cnpg.io/instanceRole=primary",
+		"-o", "jsonpath={.items[*].metadata.name}")
+	if err != nil {
+		return "", err
+	}
+	names := strings.Fields(pods)
+	if len(names) != 1 {
+		return "", fmt.Errorf("expected one CloudNativePG primary, found %d", len(names))
+	}
+	return catalog.Kubectl(nil, "exec", "-n", ns, names[0], "-c", "postgres", "--", "psql", "-U", "postgres", "-d", database,
+		"-v", "ON_ERROR_STOP=1", "-qAtc", fmt.Sprintf("SET statement_timeout = %d; BEGIN READ ONLY; %s; COMMIT;", timeout.Milliseconds(), query))
+}
+
+// mariadbSelect runs query in a read-only transaction as root on the first
+// member of the MariaDB name in ns. The operator gives the mariadb container
+// the root password in MARIADB_ROOT_PASSWORD; it reaches the client through
+// the environment, and the database and statement through arguments.
+func mariadbSelect(ns, name, database, query string, timeout time.Duration) (string, error) {
+	statement := fmt.Sprintf("SET SESSION max_statement_time = %d; START TRANSACTION READ ONLY; %s; COMMIT;", int(timeout.Seconds()), query)
+	return catalog.Kubectl(nil, "exec", "-n", ns, name+"-0", "-c", "mariadb", "--", "bash", "-c",
+		`MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -u root -D "$1" -N -B -e "$2"`, "select", database, statement)
 }
 
 func httpSmoke(ns string, s Smoke) error {

@@ -142,9 +142,11 @@ type Smoke struct {
 		Status   int    `yaml:"status" json:"status"`
 		Contains string `yaml:"contains" json:"contains,omitempty"`
 	} `yaml:"http" json:"http,omitempty"`
-	// One read-only SELECT on the CloudNativePG primary.
+	// One read-only SELECT on the CloudNativePG primary of Cluster, or as root on the
+	// first member of the MariaDB named MariaDB. It names one of the two.
 	SQL *struct {
-		Cluster  string `yaml:"cluster" json:"cluster"`
+		Cluster  string `yaml:"cluster" json:"cluster,omitempty"`
+		MariaDB  string `yaml:"mariadb" json:"mariadb,omitempty"`
 		Database string `yaml:"database" json:"database"`
 		Query    string `yaml:"query" json:"query"`
 		Expect   string `yaml:"expect" json:"expect"`

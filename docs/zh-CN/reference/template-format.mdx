@@ -17,7 +17,8 @@ kind: Template
 metadata:
   name: PostgreSQL
   # renovate: depName=ghcr.io/cloudnative-pg/postgresql
-  version: "18-standard-trixie"     # the tag of the main image in manifests.yaml
+  version: "18-standard-trixie"     # the tag of the main image in manifests.yaml,
+                                    # or of the image of the default choice of an input,
                                     # or, with an image catalog, the default of the input version
   summary: A PostgreSQL 18 database.
   locales:
@@ -55,6 +56,25 @@ security: {...}      # summary, risks with mitigations, unauthenticated and base
 
 `architectures` 列出模板能运行的 CPU 架构：`amd64` 或 `arm64`，规则与[组件的 `architectures`](./component-format.mdx) 相同。没有这个字段时，模板能在 catalog 测试的每个架构上运行。例如 Mattermost 的镜像没有 `arm64` 镜像，所以 `templates/mattermost/template.yaml` 写了 `architectures: [amd64]`，它的 Deployment 和 Job 也都有 `nodeSelector: {kubernetes.io/arch: amd64}`。
 
+## 选项
+
+输入字段可以列出 `choices`，也就是表单提供的值。每个选项有 `value` 和 `label`：`{{ .Inputs.<name> }}` 代入的是 `value`，表单在每种语言都显示 `label`。例如 `templates/mariadb/template.yaml` 为每个 MariaDB 版本提供一个镜像：
+
+```yaml
+  - name: version
+    label: MariaDB version
+    description: The MariaDB release series.
+    locales: {...}
+    default: docker.io/mariadb:12.3.3@sha256:4aaf88b3…
+    required: false
+    validation: {pattern: '^docker\.io/mariadb:(12\.3|11\.8)\.[0-9]+@sha256:[0-9a-f]{64}$'}
+    choices:
+      - {label: "12.3", value: "docker.io/mariadb:12.3.3@sha256:4aaf88b3…"}
+      - {label: "11.8", value: "docker.io/mariadb:11.8.9@sha256:e1d5495f…"}
+```
+
+`zeabur-catalog check` 要求每个值都不重复且匹配 `validation.pattern`，`default` 也要是其中一个值。自动生成的输入字段没有选项。模板 lint 会为每个选项各渲染一次资源清单，所以选项指定的镜像也要用 digest 固定。默认选项指定的是主镜像时，`metadata.version` 就是它的 tag，上一行要有 `# renovate: depName=<image>` 注释。Renovate 会在同一个 pull request 里更新这些值、`default` 和 `metadata.version`。
+
 ## 服务
 
 `template.yaml` 不列出服务。`templates/<id>.json` 发布的 `services` 由目录从 `manifests.yaml` 读出：
@@ -82,7 +102,7 @@ security:
 - 可用的替换字段只有 `{{ .Namespace }}`、`{{ .Domain }}`、`{{ .ClusterIssuer }}`，以及非自动生成输入值的 `{{ .Inputs.<name> }}`。
 - 不允许条件、函数、管道或空白裁剪标记。
 - 未提供的输入值使用 `default`；没有 `default` 时，值为空。
-- 模板需要选项时，使用设有 `default` 的输入字段。
+- 模板需要选项时，使用设有 `default` 的输入字段，并把选项列在 [`choices`](#选项)。
 - 渲染后的对象必须引用 Secret，不得包含自动生成的值。
 
 渲染前的检查和每个对象都会加上的 label，见[客户端如何渲染模板](template-clients.mdx)。

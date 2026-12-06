@@ -146,7 +146,8 @@ pub(super) fn installs(
     Ok(found)
 }
 
-/// Renders the template `id`, writes it for each of `versions`, lints it, and when the lint
+/// Renders the template `id`, writes it for each of `versions`, lints it and its render with each
+/// other choice of its inputs, and when the lint
 /// finds nothing, checks it with kubeconform against the CRDs that `components`, rendered under
 /// `out/<last version>/components`, install. It returns the problems.
 pub(super) fn check(
@@ -166,8 +167,11 @@ pub(super) fn check(
             return Ok(found.into_vec());
         }
     };
-    let rendered = template::publish(id, dir)
-        .and_then(|published| template::render(id, &published, &dir.manifests, &run.options()));
+    let published = template::publish(id, dir);
+    let rendered = published
+        .as_ref()
+        .map_err(Clone::clone)
+        .and_then(|published| template::render(id, published, &dir.manifests, &run.options()));
     let docs = match rendered {
         Ok(docs) => docs,
         Err(e) => {
@@ -198,7 +202,27 @@ pub(super) fn check(
     let mut declared = Problems::new(&Path::new("templates").join(id).join("template.yaml"));
     super::architecture_problems(cache, &dir.template.architectures, &docs, &mut declared);
     let declared = declared.into_vec();
-    let problems = lint::lint(&subject, &docs);
+    let mut problems = lint::lint(&subject, &docs);
+    // Each choice is a value a form offers, so the objects of each pass the lint too.
+    if let Ok(published) = &published {
+        for inputs in choice_inputs(dir, &run.inputs) {
+            let options = template::Options {
+                inputs: &inputs,
+                ..run.options()
+            };
+            let more = match template::render(id, published, &dir.manifests, &options) {
+                Ok(docs) => lint::lint(&subject, &docs),
+                Err(e) => vec![whole(LintRule::NotRendered {
+                    message: e.to_string(),
+                })],
+            };
+            for problem in more {
+                if !problems.contains(&problem) {
+                    problems.push(problem);
+                }
+            }
+        }
+    }
     if !problems.is_empty() {
         for problem in problems {
             found.push(FieldPath::root(), problem);
@@ -228,6 +252,25 @@ pub(super) fn check(
         }
     }
     Ok([found.into_vec(), declared].concat())
+}
+
+/// The input values of the template for each choice that `inputs`, the values of the e2e run, do
+/// not already give: `inputs` with that one value changed. An input that the run does not give
+/// has its default.
+fn choice_inputs(
+    dir: &TemplateDir,
+    inputs: &BTreeMap<String, String>,
+) -> Vec<BTreeMap<String, String>> {
+    let mut found = Vec::new();
+    for input in &dir.template.inputs {
+        let given = inputs.get(&input.name).or(input.default.as_ref());
+        for choice in input.choices.iter().filter(|c| Some(&c.value) != given) {
+            let mut inputs = inputs.clone();
+            inputs.insert(input.name.clone(), choice.value.clone());
+            found.push(inputs);
+        }
+    }
+    found
 }
 
 /// Writes the schemas of the CRDs that `components` render under `rendered`, one directory
@@ -316,6 +359,34 @@ mod tests {
         assert_eq!(run.inputs["storageBucket"], "e2e");
         let components = super::installs(&catalog, "dify", dir, run.s3).unwrap();
         assert!(components.contains(super::S3_COMPONENT));
+    }
+
+    /// The lint renders each choice that the e2e run does not, once.
+    #[test]
+    fn each_other_choice_is_rendered_once() {
+        let catalog = Catalog::read(&root()).unwrap();
+        let dir = &catalog.templates["mariadb"];
+        let choices = &dir
+            .template
+            .inputs
+            .iter()
+            .find(|i| i.name == "version")
+            .unwrap()
+            .choices;
+        let versions = |inputs: &std::collections::BTreeMap<String, String>| {
+            super::choice_inputs(dir, inputs)
+                .into_iter()
+                .map(|i| i["version"].clone())
+                .collect::<Vec<_>>()
+        };
+        let mut inputs = std::collections::BTreeMap::new();
+        assert_eq!(versions(&inputs), [choices[1].value.clone()]);
+        inputs.insert("version".to_owned(), choices[1].value.clone());
+        assert_eq!(versions(&inputs), [choices[0].value.clone()]);
+        assert_eq!(
+            super::choice_inputs(&catalog.templates["miniflux"], &inputs),
+            Vec::<std::collections::BTreeMap<String, String>>::new()
+        );
     }
 
     /// A template is checked against the CRDs of what its e2e run installs only, so a custom

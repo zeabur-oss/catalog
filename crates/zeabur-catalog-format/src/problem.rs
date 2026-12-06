@@ -1063,6 +1063,12 @@ pub enum TemplateProblem {
     },
     /// `e2e.yaml` has no smoke check, so e2e does not show that the template works.
     WithoutSmoke,
+    /// Two choices of an input have the same value.
+    ChoiceTwice,
+    /// A choice does not match the pattern of its input.
+    ChoicePattern,
+    /// An input has choices, and its default is none of them.
+    DefaultNotAChoice,
 }
 
 impl fmt::Display for TemplateProblem {
@@ -1082,6 +1088,9 @@ impl fmt::Display for TemplateProblem {
             ),
             Self::Requires { error } => error.fmt(f),
             Self::WithoutSmoke => f.write_str("needs a smoke check that shows the template works"),
+            Self::ChoiceTwice => f.write_str("another choice of the input has the same value"),
+            Self::ChoicePattern => f.write_str("must match the pattern of its input"),
+            Self::DefaultNotAChoice => f.write_str("must be the value of one of the choices"),
         }
     }
 }
