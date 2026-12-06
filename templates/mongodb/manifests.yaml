@@ -38,7 +38,7 @@ spec:
   # SmartUpdate, the default: on a new image the secondaries restart one at a
   # time, then the primary after a step down.
   updateStrategy: SmartUpdate
-  # apply is disabled or <major>-recommended, the input updates.
+  # The updates input sets apply to disabled or <major>-recommended.
   # The operator turns off telemetry for this component, so with disabled it
   # sends nothing to Percona.
   upgradeOptions:
