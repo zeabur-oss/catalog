@@ -132,11 +132,11 @@ impl FakeCluster {
         self.state.lock().expect("the fake cluster's lock")
     }
 
-    /// Stores `object` as another client would write it, with a new `uid` and
-    /// `resourceVersion`, and answers it as stored.
+    /// Stores `object` as another client would write it, with a new `resourceVersion` and the
+    /// `uid` of the object it replaces, and answers it as stored.
     pub(crate) fn put(&self, resource: &ApiResource, object: DynamicObject) -> DynamicObject {
         let mut state = self.state();
-        state.store(resource, object, true)
+        state.store(resource, object)
     }
 
     /// The object as it is stored, a Secret with its values.
@@ -254,7 +254,7 @@ impl FakeCluster {
                 ..Written::default()
             });
         }
-        let stored = state.store(resource, object.clone(), false);
+        let stored = state.store(resource, object.clone());
         Ok(written(&stored))
     }
 
@@ -324,13 +324,8 @@ fn written(object: &DynamicObject) -> Written {
 
 impl State {
     /// Stores `object` with a new `resourceVersion`, keeping the `uid` of the object it
-    /// replaces unless `fresh`.
-    fn store(
-        &mut self,
-        resource: &ApiResource,
-        mut object: DynamicObject,
-        fresh: bool,
-    ) -> DynamicObject {
+    /// replaces.
+    fn store(&mut self, resource: &ApiResource, mut object: DynamicObject) -> DynamicObject {
         let at = key(
             resource,
             object.metadata.namespace.as_deref(),
@@ -340,10 +335,10 @@ impl State {
         self.counter += 1;
         let counter = self.counter;
         let metadata = &mut object.metadata;
-        metadata.uid = match before.as_ref().and_then(|b| b.uid.clone()) {
-            Some(uid) if !fresh => Some(uid),
-            Some(_) | None => Some(format!("uid-{counter}")),
-        };
+        metadata.uid = Some(
+            (before.as_ref().and_then(|b| b.uid.clone()))
+                .unwrap_or_else(|| format!("uid-{counter}")),
+        );
         metadata.resource_version = Some(counter.to_string());
         metadata.generation = Some(before.and_then(|b| b.generation).unwrap_or_default() + 1);
         self.objects.insert(at, object.clone());
