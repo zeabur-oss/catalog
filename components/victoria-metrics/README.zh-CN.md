@@ -10,6 +10,10 @@ VictoriaMetrics 保存集群的指标历史，并评估告警规则。每 30 秒
 
 在 Zeabur 开源版中，服务的**用量**标签页会显示 VictoriaMetrics 保存的用量历史。详见[查看日志、事件和用量，打开终端](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/logs-terminal/#查看用量)。到**集群** → **通知**添加渠道并发送测试，详见[将集群告警发送到通知渠道](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/notifications/)。
 
+### 选择卷的存储类
+
+历史卷使用集群的默认存储类。要改用其他存储类，请在安装前设置 `k8s-stack` release 的 `vmsingle.spec.storage.storageClassName`。有 Longhorn 的集群适合用 `longhorn-local`：它只在运行存储服务的节点上保留一份副本，所以持续的写入不经过网络，丢失的指标也会重新抓取。这个设置只应用到新的卷，已有的卷保留原来的存储类。
+
 ## 移除
 
 移除会删除指标存储、代理、告警规则、Alertmanager 和导出器。历史数据的卷会留在 `observability` Namespace，不再需要数据时自己删除。

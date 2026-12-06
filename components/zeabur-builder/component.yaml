@@ -413,19 +413,38 @@ releases:
         requests: {cpu: 10m, memory: 16Mi}
         limits: {memory: 256Mi}
       extraArgs:
-        # Each namespace's build cache on the node's disk.
+        # Each namespace's build cache. No --buildkitd-storage-class: the
+        # cache claims take the cluster's default class.
         - --buildkitd-cache-size=10Gi
       agent:
         # Off: each Dockerfile it writes costs tokens, and the model reads the
         # repository. A person turns it on.
         enabled: false
-    # The `agent` ClusterBuilder: a model writes the Dockerfile for a
-    # repository that has none (Builder's docs/builds/ai-builder.mdx). These
-    # are the chart's agent values, and auth is the ClusterBuilder's
-    # spec.agent.model.auth.
     settings:
       type: object
       properties:
+        # The chart has no value for the cache's class, only the
+        # controller's flag. A person sets the list as a whole.
+        extraArgs:
+          type: array
+          description: >
+            Flags of the controller for each namespace's build cache. Keep
+            --buildkitd-cache-size=10Gi, or set another size. Add
+            --buildkitd-storage-class=<class> to put the caches on that
+            StorageClass; without it they take the cluster's default class.
+            With Longhorn, longhorn-local keeps one copy on the build node
+            instead of copying every write to other nodes; a lost cache is
+            built again. A namespace's running buildkitd keeps its cache
+            until it scales to zero when idle; the next build then gets a
+            new, empty cache of the new class and size.
+          items:
+            type: string
+            pattern: "^--buildkitd-(cache-size|storage-class)=.+$"
+            description: --buildkitd-cache-size=<size> or --buildkitd-storage-class=<class>.
+        # The `agent` ClusterBuilder: a model writes the Dockerfile for a
+        # repository that has none (Builder's docs/builds/ai-builder.mdx).
+        # These are the chart's agent values, and auth is the
+        # ClusterBuilder's spec.agent.model.auth.
         agent:
           type: object
           properties:
