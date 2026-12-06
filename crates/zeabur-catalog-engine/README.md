@@ -6,9 +6,12 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `template`: the objects of a template for one namespace. It follows
   [the rules for clients](https://github.com/zeabur-oss/catalog/blob/main/docs/reference/template-clients.mdx),
   and the tests run the cases in `conformance/template/`.
+- `cluster`: the calls the engine makes to a cluster, which the caller implements over its own
+  client: discovery, reads, Secret values, server-side apply and deletes with preconditions.
 - `detect`: which capabilities a cluster already has, from each component's `detection`.
 - `digest`: the `sourceDigest` of a component or template directory, Go's `dirhash` `h1:`.
-- `facts`: what the engine reads of a whole cluster to detect components.
+- `facts`: what the engine reads of a whole cluster: the facts that detect components, the
+  served resources and the platform of the nodes.
 - `inputs`: the values an install starts from: the person's layer of each chart release and the
   value of each Secret key, given, kept on the cluster or generated, with free Service addresses
   for `generate: {type: clusterIP}`.

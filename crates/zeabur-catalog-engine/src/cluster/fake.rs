@@ -1,0 +1,554 @@
+//! A [`Cluster`] in memory for the engine's tests. Its futures are ready at once, so [`ready`]
+//! runs them without an executor.
+//!
+//! It is not kube-apiserver: an apply replaces the whole object, and it neither merges fields
+//! nor tracks their managers. A test sets what only kube-apiserver decides (a refusal, an apply
+//! that admission or a field conflict fails) with [`FakeCluster::refuse`] and
+//! [`FakeCluster::fail_apply`].
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::future::Future;
+use std::pin::pin;
+use std::sync::{Mutex, MutexGuard};
+use std::task::{Context, Poll, Waker};
+
+use k8s_openapi::api::core::v1::{Namespace, Secret};
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
+use kube_core::params::Preconditions;
+use kube_core::{ApiResource, DynamicObject, Status};
+
+use super::{Cluster, ClusterError, Written};
+use crate::objects::ServedResource;
+
+/// The output of `future`, which must be ready at once, as every call of [`FakeCluster`] is.
+pub(crate) fn ready<F: Future>(future: F) -> F::Output {
+    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(output) => output,
+        Poll::Pending => panic!("a future of the fake cluster waited"),
+    }
+}
+
+/// Where an object is: its resource's group and plural, its namespace (empty when it is
+/// cluster-scoped) and its name.
+type Key = (String, String, String, String);
+
+fn key(resource: &ApiResource, namespace: Option<&str>, name: &str) -> Key {
+    (
+        resource.group.clone(),
+        resource.plural.clone(),
+        namespace.unwrap_or_default().to_owned(),
+        name.to_owned(),
+    )
+}
+
+/// How a write changed an object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Op {
+    Apply,
+    Delete,
+}
+
+/// One write the engine sent, refused or not.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Write {
+    pub(crate) op: Op,
+    pub(crate) kind: String,
+    pub(crate) namespace: Option<String>,
+    pub(crate) name: String,
+    pub(crate) dry_run: bool,
+}
+
+#[derive(Debug, Default)]
+struct State {
+    objects: BTreeMap<Key, DynamicObject>,
+    /// `(group, plural)` of the resources that answer `403`.
+    refused: BTreeSet<(String, String)>,
+    failing: BTreeMap<Key, Status>,
+    writes: Vec<Write>,
+    /// The last `resourceVersion` and `uid` given out.
+    counter: u64,
+}
+
+/// A cluster in memory.
+#[derive(Debug, Default)]
+pub(crate) struct FakeCluster {
+    pub(crate) version: String,
+    pub(crate) served: Vec<ServedResource>,
+    state: Mutex<State>,
+}
+
+fn status(code: u16, reason: &str, message: &str) -> ClusterError {
+    Status::failure(message, reason).with_code(code).into()
+}
+
+fn not_found(resource: &ApiResource, name: &str) -> ClusterError {
+    status(
+        404,
+        "NotFound",
+        &format!("{} \"{name}\" not found", resource.plural),
+    )
+}
+
+fn is_secret(resource: &ApiResource) -> bool {
+    resource.group.is_empty() && resource.plural == "secrets"
+}
+
+/// `object` without a Secret's values.
+fn hidden(resource: &ApiResource, object: &DynamicObject) -> DynamicObject {
+    if !is_secret(resource) {
+        return object.clone();
+    }
+    let mut secret: Secret = serde_json::to_value(object)
+        .and_then(serde_json::from_value)
+        .expect("a Secret");
+    secret.data = None;
+    secret.string_data = None;
+    serde_json::to_value(secret)
+        .and_then(serde_json::from_value)
+        .expect("an object")
+}
+
+/// Whether `labels` match `selector`, of `key=value` terms separated by commas.
+fn selects(selector: Option<&str>, labels: Option<&BTreeMap<String, String>>) -> bool {
+    selector.into_iter().flat_map(|s| s.split(',')).all(|term| {
+        let (key, value) = term
+            .split_once('=')
+            .expect("the fake cluster reads only key=value selectors");
+        labels.and_then(|l| l.get(key)).map(String::as_str) == Some(value)
+    })
+}
+
+impl FakeCluster {
+    /// A cluster of kube-apiserver `version` that serves `served`.
+    pub(crate) fn new(version: &str, served: Vec<ServedResource>) -> Self {
+        Self {
+            version: version.to_owned(),
+            served,
+            state: Mutex::default(),
+        }
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().expect("the fake cluster's lock")
+    }
+
+    /// Stores `object` as another client would write it, with a new `uid` and
+    /// `resourceVersion`, and answers it as stored.
+    pub(crate) fn put(&self, resource: &ApiResource, object: DynamicObject) -> DynamicObject {
+        let mut state = self.state();
+        state.store(resource, object, true)
+    }
+
+    /// The object as it is stored, a Secret with its values.
+    pub(crate) fn object(
+        &self,
+        resource: &ApiResource,
+        namespace: Option<&str>,
+        name: &str,
+    ) -> Option<DynamicObject> {
+        self.state()
+            .objects
+            .get(&key(resource, namespace, name))
+            .cloned()
+    }
+
+    /// Every read of `resource` answers `403 Forbidden`.
+    pub(crate) fn refuse(&self, resource: &ApiResource) {
+        self.state()
+            .refused
+            .insert((resource.group.clone(), resource.plural.clone()));
+    }
+
+    /// Every apply of the object, a dry run too, fails with `status`, as admission or a field
+    /// conflict fails it.
+    pub(crate) fn fail_apply(
+        &self,
+        resource: &ApiResource,
+        namespace: Option<&str>,
+        name: &str,
+        status: Status,
+    ) {
+        self.state()
+            .failing
+            .insert(key(resource, namespace, name), status);
+    }
+
+    /// The writes sent so far, in order.
+    pub(crate) fn writes(&self) -> Vec<Write> {
+        self.state().writes.clone()
+    }
+
+    fn read(&self, resource: &ApiResource) -> Result<MutexGuard<'_, State>, ClusterError> {
+        let state = self.state();
+        if state
+            .refused
+            .contains(&(resource.group.clone(), resource.plural.clone()))
+        {
+            return Err(status(
+                403,
+                "Forbidden",
+                &format!("{} is forbidden", resource.plural),
+            ));
+        }
+        Ok(state)
+    }
+
+    fn listed(
+        &self,
+        resource: &ApiResource,
+        namespace: Option<&str>,
+        label_selector: Option<&str>,
+    ) -> Result<Vec<DynamicObject>, ClusterError> {
+        let state = self.read(resource)?;
+        Ok(state
+            .objects
+            .iter()
+            .filter(|((group, plural, ns, _), _)| {
+                *group == resource.group
+                    && *plural == resource.plural
+                    && namespace.is_none_or(|n| n == ns)
+            })
+            .map(|(_, object)| object)
+            .filter(|o| selects(label_selector, o.metadata.labels.as_ref()))
+            .map(|o| hidden(resource, o))
+            .collect())
+    }
+
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "a write holds the lock from its check to its change"
+    )]
+    fn applied(
+        &self,
+        resource: &ApiResource,
+        object: &DynamicObject,
+        dry_run: bool,
+    ) -> Result<Written, ClusterError> {
+        let mut state = self.state();
+        let namespace = object.metadata.namespace.clone();
+        let name = object.metadata.name.clone().unwrap_or_default();
+        state.writes.push(Write {
+            op: Op::Apply,
+            kind: resource.kind.clone(),
+            namespace: namespace.clone(),
+            name: name.clone(),
+            dry_run,
+        });
+        let at = key(resource, namespace.as_deref(), &name);
+        if let Some(failing) = state.failing.get(&at) {
+            return Err(failing.clone().into());
+        }
+        if let Some(namespace) = &namespace {
+            let namespaces = ApiResource::erase::<Namespace>(&());
+            if !state
+                .objects
+                .contains_key(&key(&namespaces, None, namespace))
+            {
+                return Err(not_found(&namespaces, namespace));
+            }
+        }
+        if dry_run {
+            let found = state.objects.get(&at);
+            return Ok(Written {
+                uid: found.and_then(|f| f.metadata.uid.clone()),
+                ..Written::default()
+            });
+        }
+        let stored = state.store(resource, object.clone(), false);
+        Ok(written(&stored))
+    }
+
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "a write holds the lock from its check to its change"
+    )]
+    fn deleted(
+        &self,
+        resource: &ApiResource,
+        namespace: Option<&str>,
+        name: &str,
+        preconditions: &Preconditions,
+        dry_run: bool,
+    ) -> Result<Written, ClusterError> {
+        let mut state = self.state();
+        state.writes.push(Write {
+            op: Op::Delete,
+            kind: resource.kind.clone(),
+            namespace: namespace.map(str::to_owned),
+            name: name.to_owned(),
+            dry_run,
+        });
+        let at = key(resource, namespace, name);
+        let found = state
+            .objects
+            .get(&at)
+            .ok_or_else(|| not_found(resource, name))?;
+        let metadata = &found.metadata;
+        for (field, wanted, actual) in [
+            ("UID", &preconditions.uid, &metadata.uid),
+            (
+                "ResourceVersion",
+                &preconditions.resource_version,
+                &metadata.resource_version,
+            ),
+        ] {
+            if let Some(wanted) = wanted
+                && Some(wanted) != actual.as_ref()
+            {
+                return Err(status(
+                    409,
+                    "Conflict",
+                    &format!(
+                        "Precondition failed: {field} in precondition: {wanted}, {field} in object meta: {}",
+                        actual.as_deref().unwrap_or_default()
+                    ),
+                ));
+            }
+        }
+        let answer = written(found);
+        if !dry_run {
+            state.objects.remove(&at);
+        }
+        Ok(answer)
+    }
+}
+
+fn written(object: &DynamicObject) -> Written {
+    Written {
+        uid: object.metadata.uid.clone(),
+        resource_version: object.metadata.resource_version.clone(),
+        generation: object.metadata.generation,
+        warnings: Vec::new(),
+    }
+}
+
+impl State {
+    /// Stores `object` with a new `resourceVersion`, keeping the `uid` of the object it
+    /// replaces unless `fresh`.
+    fn store(
+        &mut self,
+        resource: &ApiResource,
+        mut object: DynamicObject,
+        fresh: bool,
+    ) -> DynamicObject {
+        let at = key(
+            resource,
+            object.metadata.namespace.as_deref(),
+            object.metadata.name.as_deref().unwrap_or_default(),
+        );
+        let before = self.objects.get(&at).map(|o| o.metadata.clone());
+        self.counter += 1;
+        let counter = self.counter;
+        let metadata = &mut object.metadata;
+        metadata.uid = match before.as_ref().and_then(|b| b.uid.clone()) {
+            Some(uid) if !fresh => Some(uid),
+            Some(_) | None => Some(format!("uid-{counter}")),
+        };
+        metadata.resource_version = Some(counter.to_string());
+        metadata.generation = Some(before.and_then(|b| b.generation).unwrap_or_default() + 1);
+        self.objects.insert(at, object.clone());
+        object
+    }
+}
+
+impl Cluster for FakeCluster {
+    fn version(&self) -> impl Future<Output = Result<String, ClusterError>> + Send {
+        std::future::ready(Ok(self.version.clone()))
+    }
+
+    fn served_resources(
+        &self,
+    ) -> impl Future<Output = Result<Vec<ServedResource>, ClusterError>> + Send {
+        std::future::ready(Ok(self.served.clone()))
+    }
+
+    fn get(
+        &self,
+        resource: &ApiResource,
+        namespace: Option<&str>,
+        name: &str,
+    ) -> impl Future<Output = Result<Option<DynamicObject>, ClusterError>> + Send {
+        std::future::ready(self.read(resource).map(|state| {
+            state
+                .objects
+                .get(&key(resource, namespace, name))
+                .map(|o| hidden(resource, o))
+        }))
+    }
+
+    fn list(
+        &self,
+        resource: &ApiResource,
+        namespace: Option<&str>,
+        label_selector: Option<&str>,
+    ) -> impl Future<Output = Result<Vec<DynamicObject>, ClusterError>> + Send {
+        std::future::ready(self.listed(resource, namespace, label_selector))
+    }
+
+    fn list_metadata(
+        &self,
+        resource: &ApiResource,
+        namespace: Option<&str>,
+        label_selector: Option<&str>,
+    ) -> impl Future<Output = Result<Vec<ObjectMeta>, ClusterError>> + Send {
+        std::future::ready(
+            self.listed(resource, namespace, label_selector)
+                .map(|objects| objects.into_iter().map(|o| o.metadata).collect()),
+        )
+    }
+
+    fn secret_data(
+        &self,
+        namespace: &str,
+        name: &str,
+    ) -> impl Future<Output = Result<Option<BTreeMap<String, Vec<u8>>>, ClusterError>> + Send {
+        let secrets = ApiResource::erase::<Secret>(&());
+        std::future::ready(self.read(&secrets).map(|state| {
+            let secret: Secret = state
+                .objects
+                .get(&key(&secrets, Some(namespace), name))
+                .map(|o| serde_json::to_value(o).and_then(serde_json::from_value))?
+                .expect("a Secret");
+            let data = secret.data.into_iter().flatten().map(|(k, v)| (k, v.0));
+            let strings =
+                (secret.string_data.into_iter().flatten()).map(|(k, v)| (k, v.into_bytes()));
+            Some(data.chain(strings).collect())
+        }))
+    }
+
+    fn apply(
+        &self,
+        resource: &ApiResource,
+        object: &DynamicObject,
+        dry_run: bool,
+    ) -> impl Future<Output = Result<Written, ClusterError>> + Send {
+        std::future::ready(self.applied(resource, object, dry_run))
+    }
+
+    fn delete(
+        &self,
+        resource: &ApiResource,
+        namespace: Option<&str>,
+        name: &str,
+        preconditions: &Preconditions,
+        dry_run: bool,
+    ) -> impl Future<Output = Result<Written, ClusterError>> + Send {
+        std::future::ready(self.deleted(resource, namespace, name, preconditions, dry_run))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![expect(
+        clippy::disallowed_types,
+        reason = "the cases are objects as JSON, the shape the API server gives"
+    )]
+    use k8s_openapi::api::core::v1::ConfigMap;
+    use serde_json::json;
+
+    use super::*;
+
+    fn object(value: serde_json::Value) -> DynamicObject {
+        serde_json::from_value(value).unwrap()
+    }
+
+    fn config_map(namespace: &str, name: &str) -> DynamicObject {
+        object(json!({
+            "apiVersion": "v1", "kind": "ConfigMap",
+            "metadata": {"name": name, "namespace": namespace},
+        }))
+    }
+
+    fn with_namespace(namespace: &str) -> FakeCluster {
+        let cluster = FakeCluster::new("v1.36.5+k3s1", Vec::new());
+        cluster.put(
+            &ApiResource::erase::<Namespace>(&()),
+            object(
+                json!({"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": namespace}}),
+            ),
+        );
+        cluster
+    }
+
+    /// Given an apply that admission refuses, when the engine dry-runs it, then the dry run fails
+    /// with the refusal and nothing is stored.
+    #[test]
+    fn a_refused_dry_run_stores_nothing() {
+        let cluster = with_namespace("demo");
+        let maps = ApiResource::erase::<ConfigMap>(&());
+        let refusal = Status::failure("denied by policy", "Invalid").with_code(422);
+        cluster.fail_apply(&maps, Some("demo"), "settings", refusal.clone());
+        let applied = ready(cluster.apply(&maps, &config_map("demo", "settings"), true));
+        assert_eq!(applied, Err(refusal.into()));
+        assert_eq!(cluster.object(&maps, Some("demo"), "settings"), None);
+        let dry_runs: Vec<bool> = cluster.writes().iter().map(|w| w.dry_run).collect();
+        assert_eq!(dry_runs, [true]);
+    }
+
+    /// Given an object in a namespace that does not exist, when it is applied, then the apply
+    /// fails with `404`, as kube-apiserver answers.
+    #[test]
+    fn an_object_needs_its_namespace() {
+        let cluster = with_namespace("demo");
+        let maps = ApiResource::erase::<ConfigMap>(&());
+        let applied = ready(cluster.apply(&maps, &config_map("other", "settings"), true));
+        assert!(applied.is_err_and(|e| e.is_not_found()));
+    }
+
+    /// Given an object changed after the engine read it, when the engine deletes it with the
+    /// `resourceVersion` it read, then the delete fails with `409` and the object stays. With the
+    /// current one it goes, and a second delete finds it gone.
+    #[test]
+    fn a_delete_holds_to_its_preconditions() {
+        let cluster = with_namespace("demo");
+        let maps = ApiResource::erase::<ConfigMap>(&());
+        let read = cluster.put(&maps, config_map("demo", "settings"));
+        let read_written = written(&read);
+        let applied = ready(cluster.apply(&maps, &config_map("demo", "settings"), false)).unwrap();
+        assert_eq!(applied.uid, read.metadata.uid);
+        assert_ne!(applied.resource_version, read.metadata.resource_version);
+        let preconditions = |w: &Written| Preconditions {
+            uid: w.uid.clone(),
+            resource_version: w.resource_version.clone(),
+        };
+        let delete =
+            |p: &Preconditions| ready(cluster.delete(&maps, Some("demo"), "settings", p, false));
+        assert!(delete(&preconditions(&read_written)).is_err_and(|e| e.is_conflict()));
+        assert!(cluster.object(&maps, Some("demo"), "settings").is_some());
+        assert!(delete(&preconditions(&applied)).is_ok());
+        assert!(delete(&preconditions(&applied)).is_err_and(|e| e.is_not_found()));
+    }
+
+    /// Given a Secret, when it is read, then `get` and `list` answer it without its values, and
+    /// `secret_data` answers them.
+    #[test]
+    fn only_secret_data_reads_a_secrets_values() {
+        let cluster = with_namespace("demo");
+        let secrets = ApiResource::erase::<Secret>(&());
+        cluster.put(
+            &secrets,
+            object(json!({
+                "apiVersion": "v1", "kind": "Secret",
+                "metadata": {"name": "keys", "namespace": "demo"},
+                "data": {"password": "aHVudGVyMg=="}, "stringData": {"user": "admin"},
+            })),
+        );
+        let got = ready(cluster.get(&secrets, Some("demo"), "keys"))
+            .unwrap()
+            .unwrap();
+        let listed = ready(cluster.list(&secrets, None, None)).unwrap();
+        for read in [got, listed[0].clone()] {
+            let secret: Secret = read.try_parse().unwrap();
+            assert_eq!((secret.data, secret.string_data), (None, None));
+        }
+        let data = ready(cluster.secret_data("demo", "keys")).unwrap().unwrap();
+        assert_eq!(
+            data,
+            BTreeMap::from([
+                ("password".to_owned(), b"hunter2".to_vec()),
+                ("user".to_owned(), b"admin".to_vec()),
+            ])
+        );
+        assert_eq!(ready(cluster.secret_data("demo", "gone")), Ok(None));
+    }
+}
