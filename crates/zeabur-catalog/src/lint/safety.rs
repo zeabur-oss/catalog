@@ -257,12 +257,24 @@ fn network_policy(
             .and_then(|s| s.match_labels.clone());
         ingress_policies.push(labels.unwrap_or_default());
     }
-    let ingress = spec.ingress.iter().flatten().map(|r| ("ingress", &r.from));
-    let egress = spec.egress.iter().flatten().map(|r| ("egress", &r.to));
-    for (direction, peers) in ingress.chain(egress) {
+    let ingress = spec.ingress.iter().flatten().map(|r| {
+        // An entry without `port` matches every port.
+        let ports = r
+            .ports
+            .as_ref()
+            .is_some_and(|p| !p.is_empty() && p.iter().all(|p| p.port.is_some()));
+        ("ingress", &r.from, ports)
+    });
+    let egress = spec
+        .egress
+        .iter()
+        .flatten()
+        .map(|r| ("egress", &r.to, false));
+    for (direction, peers, ingress_ports) in ingress.chain(egress) {
         check_peers(
             subject,
             direction,
+            ingress_ports,
             peers.as_deref().unwrap_or_default(),
             at,
             found,
@@ -337,10 +349,12 @@ fn matches_label(selector: Option<&LabelSelector>, key: &str, value: &str) -> bo
 
 /// Checks the peers of a NetworkPolicy rule. A rule without peers, or an empty peer, allows all
 /// traffic. A pod selector for the template's own namespace selects only the template's pods or
-/// its clients.
+/// its clients. An ingress rule whose every `ports` entry names a port may also allow every pod of
+/// that namespace with `podSelector: {}`; `ingress_ports` says whether the rule is one.
 fn check_peers(
     subject: &Subject<'_>,
     direction: &str,
+    ingress_ports: bool,
     peers: &[NetworkPolicyPeer],
     at: &str,
     found: &mut Found,
@@ -357,10 +371,17 @@ fn check_peers(
         }
         let own = namespaces.is_none()
             || matches_label(namespaces, "kubernetes.io/metadata.name", subject.namespace);
+        let whole_namespace = ingress_ports
+            && namespaces.is_none()
+            && pods.is_some_and(|p| {
+                p.match_labels.as_ref().is_none_or(BTreeMap::is_empty)
+                    && p.match_expressions.as_ref().is_none_or(Vec::is_empty)
+            });
         if own
             && (namespaces.is_some() || pods.is_some())
             && !own_pods(pods, subject.id)
             && !client_pods(pods, subject.id)
+            && !whole_namespace
         {
             let selector = direction.to_owned();
             found.push(at, LintRule::ForeignPods { selector });
@@ -573,6 +594,39 @@ mod tests {
         assert_breaks!(
             safety(&app, &(SAFE.to_owned() + binding)),
             LintRule::UnsupportedKind
+        );
+    }
+
+    #[test]
+    fn every_pod_of_the_namespace_reaches_only_named_ingress_ports() {
+        let app = template(&[], &[]);
+        let ported = |peer: &str| replace(&allow(peer), "]}]\n", "], ports: [{port: 6379}]}]\n");
+        let every = "{podSelector: {}}";
+        assert_eq!(safety(&app, &(SAFE.to_owned() + &ported(every))), []);
+        let portless = safety(&app, &(SAFE.to_owned() + &allow(every)));
+        assert_breaks!(portless, LintRule::ForeignPods { .. });
+        for entry in ["{}", "{protocol: TCP}"] {
+            let open = replace(&ported(every), "{port: 6379}", entry);
+            let rules = safety(&app, &(SAFE.to_owned() + &open));
+            assert_breaks!(rules, LintRule::ForeignPods { .. });
+        }
+        for peer in [
+            "{podSelector: {matchLabels: {app: other}}}",
+            "{podSelector: {matchExpressions: [{key: app, operator: Exists}]}}",
+            "{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: test}}, \
+             podSelector: {}}",
+        ] {
+            let rules = safety(&app, &(SAFE.to_owned() + &ported(peer)));
+            assert_breaks!(rules, LintRule::ForeignPods { .. });
+        }
+        let egress = replace(
+            &ported(every),
+            "[Ingress]\n  ingress: [{from:",
+            "[Egress]\n  egress: [{to:",
+        );
+        assert_breaks!(
+            safety(&app, &(SAFE.to_owned() + &egress)),
+            LintRule::ForeignPods { .. }
         );
     }
 

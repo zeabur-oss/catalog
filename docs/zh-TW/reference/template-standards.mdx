@@ -20,6 +20,7 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 - 必須列出應用程式與映像檔的授權。如果軟體採用來源可用授權，必須使用確切的授權名稱，例如 `BUSL-1.1` 或 `SSPL-1.0`，沒有 SPDX 識別碼時用 `LicenseRef-<名稱>`，並在 `template.yaml` 開頭的註解附上授權連結。不得新增要求使用者輸入接受授權字串的輸入欄位。
 - 每個映像檔都必須固定到 digest，並在旁邊保留可讀的 tag。這項規則也適用於初始化、遷移與備份映像檔。
 - CloudNativePG 的 `Cluster` 可以用 `imageCatalogRef`，從 `cloudnative-pg` 元件的 `ClusterImageCatalog` 取得映像檔，取代 `imageName`。元件用 digest 固定目錄裡的映像檔，所以升級元件時，新的小版本會跟著到達資料庫。lint 只接受 `ClusterImageCatalog`，這時 `metadata.version` 是輸入 `version` 的 `default`，而 `version` 設定參照的 `major`。
+- `Dragonfly` 可以不寫 `spec.image`。這時 Dragonfly Operator 會用 `dragonfly-operator` 元件的 `dragonflyImage`，元件用 digest 固定它，所以升級元件時，新的 Dragonfly 映像檔會跟著到達資料庫。這時 manifests 不寫任何映像檔，`metadata.version` 是那個 `dragonflyImage` 的主版本。
 - 執行期間不得安裝任何東西，包括使用套件管理工具、下載內容可能變動的程式碼，或在應用程式範本內執行叢集層級的安裝程式。
 
 ## Pod 安全性
@@ -43,9 +44,9 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 
 - 每個 Pod 都必須加上 `templates.zeabur.com/template: <id>` 標籤。operator 管理的 Pod 必須在自訂資源中設定標籤：CloudNativePG 使用 `inheritedMetadata`，Dragonfly 與 MariaDB 使用 `podMetadata`，Percona 使用 `replsets[].labels`，MOCO 使用 `podTemplate.metadata.labels`，SeaweedFS 使用 `labels`。
 - 範本不得附帶預設拒絕流量或針對個別 Pod 的 NetworkPolicy。安裝程式會使用基礎政策隔離不同專案的 Namespace，這就是預設的隔離邊界。
-- 沒有登入機制或自身金鑰的元件屬於例外，必須設定 ingress NetworkPolicy，只允許所屬應用程式連入。例如未設定密碼的 Redis 或 Dragonfly、未設定金鑰的 Meilisearch 或 Qdrant，以及執行他人程式碼的沙盒。必須將該服務列在 `security.unauthenticated` 中。範本 lint 會要求提供 ingress NetworkPolicy，且其 `podSelector` 必須指定該服務。`security` 的風險說明必須交代為什麼需要這項政策。執行不受信任程式碼的元件也可以限制對外流量，只允許連往 DNS 與自身的對等服務。
+- 沒有登入機制或自身金鑰的元件屬於例外，必須設定 ingress NetworkPolicy，只允許所屬應用程式連入。例如未設定密碼的 Redis 或 Dragonfly、未設定金鑰的 Meilisearch 或 Qdrant，以及執行他人程式碼的沙盒。必須將該服務列在 `security.unauthenticated` 中。範本 lint 會要求提供 ingress NetworkPolicy，且其 `podSelector` 必須指定該服務。`security` 的風險說明必須交代為什麼需要這項政策。執行不受信任程式碼的元件也可以限制對外流量，只允許連往 DNS 與自身的對等服務。元件如果另外開了不需要密碼的連接埠，例如 Dragonfly Operator 使用的管理連接埠 9999，就要用 ingress NetworkPolicy，只讓它的 Operator 所在的 Namespace 和自己的 Pod 連到這個連接埠。
 - 除了上述情況，不得限制對外流量。
-- 每個 NetworkPolicy 都必須用上述標籤選取 Pod。範本 Namespace 內的每個對等端，要選取這些 Pod，或選取範本的用戶端，也就是帶有標籤 `templates.zeabur.com/<id>-client: "true"` 的 Pod。呼叫這個範本的其他範本，要在自己的 Pod 加上這個標籤。例如 OpenClaw 範本加上了 `templates.zeabur.com/openclaw-browser-sandbox-client: "true"`。
+- 每個 NetworkPolicy 都必須用上述標籤選取 Pod。範本 Namespace 內的每個對等端，要選取這些 Pod，或選取範本的用戶端，也就是帶有標籤 `templates.zeabur.com/<id>-client: "true"` 的 Pod。如果 ingress 規則的 `ports` 每一項都寫了 `port`，也可以用 `podSelector: {}`（不加 `namespaceSelector`）允許 Namespace 內的所有 Pod，這樣只關閉一個連接埠的政策，不會擋到其他連接埠。沒寫 `port` 的項目會符合所有連接埠，所以沒寫 `ports` 的規則、有這種項目的規則或 egress 規則用這種對等端，lint 會拒絕。呼叫這個範本的其他範本，要在自己的 Pod 加上這個標籤。例如 OpenClaw 範本加上了 `templates.zeabur.com/openclaw-browser-sandbox-client: "true"`。
 - 需要在 Namespace 內加強隔離的使用者可以自行新增 NetworkPolicy。例如，下列設定只允許標示 `role=frontend` 的 Pod 連入指定範本的 Pod：
 
   ```yaml

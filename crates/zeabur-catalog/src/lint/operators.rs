@@ -752,7 +752,9 @@ fn dragonfly(object: &Object<'_>, found: &mut Found) {
     ];
     only_keys(&keys, &allowed, "Dragonfly", at, found);
     let spec = view::<Spec<Loose<Dragonfly>>>(object.doc).spec.0;
-    if !pinned(&spec.image.0) {
+    // Without an image, the operator runs the `dragonflyImage` of the dragonfly-operator
+    // component, which the template check requires to be pinned.
+    if !spec.image.0.is_empty() && !pinned(&spec.image.0) {
         found.push(at, LintRule::DragonflyDigest);
     }
     pod_metadata(object.subject, &spec.pod_metadata.0, at, found);
@@ -1565,6 +1567,8 @@ spec:
         );
         let tag = replace(&dragonfly, &format!("dragonfly{digest}"), "dragonfly:v1");
         assert_breaks!(database(&tag, provider), LintRule::DragonflyDigest);
+        let image = format!("  image: docker.dragonflydb.io/dragonflydb/dragonfly{digest}\n");
+        assert_eq!(database(&replace(&dragonfly, &image, ""), provider), []);
         let open = replace(
             &dragonfly,
             "  authentication: {passwordFromSecret: {name: app, key: password}}\n",

@@ -57,6 +57,19 @@
       "datasourceTemplate": "docker"
     },
     {
+      "description": "The Dragonfly image that the Dragonfly Operator runs for each Dragonfly without spec.image, the smoke check that waits for it, and the redis-cli Job of the dragonfly template's e2e",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^components/dragonfly-operator/(component|e2e)\\.yaml$/",
+        "/^templates/dragonfly/e2e\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:dragonflyImage: |containers\\[0\\]\\.image\\}=)(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>v?[0-9][^\\s\"@]*)@(?<currentDigest>sha256:[a-f0-9]{64})",
+        "image: (?<depName>docker\\.dragonflydb\\.io/dragonflydb/dragonfly):(?<currentValue>v?[0-9][^\\s\"@]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
       "description": "Container image tags pinned under a chart's image.repository",
       "customType": "regex",
       "managerFilePatterns": [
@@ -166,6 +179,13 @@
       "pinDigests": true
     },
     {
+      "description": "The smoke check of the Dragonfly Operator names the component's dragonflyImage; both files move in the pull request of component.yaml",
+      "matchFileNames": [
+        "components/dragonfly-operator/**"
+      ],
+      "groupName": "components/dragonfly-operator/component.yaml"
+    },
+    {
       "description": "Pre-1.0 upstreams change behaviour in minor releases; never automerge them",
       "matchFileNames": [
         "components/**"
@@ -207,6 +227,16 @@
       "pinDigests": true
     },
     {
+      "description": "The redis-cli Job of the dragonfly template's e2e runs the component's dragonflyImage; it moves in the pull request of components/dragonfly-operator/component.yaml",
+      "matchFileNames": [
+        "templates/dragonfly/e2e.yaml"
+      ],
+      "matchPackageNames": [
+        "docker.dragonflydb.io/dragonflydb/dragonfly"
+      ],
+      "groupName": "components/dragonfly-operator/component.yaml"
+    },
+    {
       "description": "metadata.version is a tag alone; its digest is on the image in manifests.yaml",
       "matchFileNames": [
         "templates/*/template.yaml"
@@ -230,6 +260,7 @@
       ],
       "matchPackageNames": [
         "/^(docker\\.io/)?(library/)?(mariadb|mysql)$/",
+        "docker.dragonflydb.io/dragonflydb/dragonfly",
         "ghcr.io/cloudnative-pg/postgresql",
         "ghcr.io/cybozu-go/moco/mysql"
       ],
