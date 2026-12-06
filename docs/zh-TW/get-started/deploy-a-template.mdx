@@ -43,7 +43,7 @@ kubectl diff --server-side -f app.yaml
 kubectl apply --server-side -f app.yaml
 ```
 
-範本要求的每個輸入都用 `--set <name>=<value>` 提供。沒提供的輸入、缺少的 `--domain` 和 `--cluster-issuer` 會以 `<name>` 預留位置出現，套用前要帶上這些值重新匯出。如果叢集缺少範本需要的元件，`zeaburctl` 會說明，並列出安裝它的 `zeaburctl components export` 指令。物件儲存貯體和認證資訊必須事先準備好。
+範本要求的每個輸入都用 `--set <name>=<value>` 提供。沒提供的輸入、缺少的 `--domain` 和 `--cluster-issuer` 會以 `<name>` 預留位置出現，套用前要帶上這些值重新匯出。如果叢集缺少範本需要的元件，`zeaburctl` 會說明，並列出安裝這個元件的 `zeaburctl components export` 指令。物件儲存貯體和認證資訊必須事先準備好。
 
 輸出的開頭是存放範本自動產生的密碼和金鑰的 Secret。每次匯出都會產生新值，所以只匯出一次，並套用那個檔案。再套用之後的匯出，會換掉執行中應用程式的密碼。不要把這個檔案加入版本控制。
 

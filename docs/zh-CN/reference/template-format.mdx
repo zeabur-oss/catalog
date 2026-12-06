@@ -55,22 +55,22 @@ security: {...}      # summary, risks with mitigations, unauthenticated and base
 
 冒烟测试属于测试数据，所以写在 `templates/<id>/e2e.yaml` 的 `smoke` 下，API 不会发布。请参阅[模板标准](./template-standards.mdx)。
 
-`architectures` 列出模板能运行的 CPU 架构：`amd64` 或 `arm64`，规则与[组件的 `architectures`](./component-format.mdx) 相同。没有这个字段时，模板能在 catalog 测试的每个架构上运行。例如 Mattermost 的镜像没有 `arm64` 镜像，所以 `templates/mattermost/template.yaml` 写了 `architectures: [amd64]`，它的 Deployment 和 Job 也都有 `nodeSelector: {kubernetes.io/arch: amd64}`。
+`architectures` 列出模板能运行的 CPU 架构：`amd64` 或 `arm64`，规则与[组件的 `architectures`](./component-format.mdx) 相同。没有这个字段时，模板能在 catalog 测试的每个架构上运行。例如 Mattermost 的镜像没有 `arm64` 镜像，所以 `templates/mattermost/template.yaml` 写了 `architectures: [amd64]`，模板的 Deployment 和 Job 也都有 `nodeSelector: {kubernetes.io/arch: amd64}`。
 
 ## 服务
 
 `template.yaml` 不列出服务。`templates/<id>.json` 发布的 `services` 由目录从 `manifests.yaml` 读出：
 
-- 每个 Deployment 和 StatefulSet 都是一个服务，名称是它的 `metadata.name`。
-- operator 的每个数据库也是一个服务：CloudNativePG `Cluster`（端口 `postgresql`，5432）、`Dragonfly`（`redis`，6379）、`MariaDB`（`database`，3306）、MOCO `MySQLCluster`（`mysql`，3306）、`PerconaServerMongoDB`（`mongodb`，27017）和 SeaweedFS `Seaweed`（`s3-http`，8333）。资源取自它的 spec；`Seaweed` 的资源是 master、volume、filer 和 S3 服务器的总和。
-- 服务的端口，是选中它的 Pod 的 Service 上的命名端口。
-- 服务的资源，是它所有容器和原生 sidecar（`restartPolicy: Always` 的 init 容器）的请求与上限之和。schema 不接受的数量（例如 `1.5Gi` 或 `100u`）会向上取整，写成整数字节（`1536Mi`）或整数毫核（`1m`）。
-- 服务的域名，是 Ingress 和 HTTPRoute 的主机名，前提是它们的后端 Service 选中了这个服务的 Pod。有 HTTPRoute 的模板要依赖 `traefik`，由它安装 Gateway API。
-- 服务的 `podSecurity`，是它的 Pod 能通过的最严格 Pod Security 级别。
+- 每个 Deployment 和 StatefulSet 都是一个服务，名称是 `metadata.name`。
+- operator 的每个数据库也是一个服务：CloudNativePG `Cluster`（端口 `postgresql`，5432）、`Dragonfly`（`redis`，6379）、`MariaDB`（`database`，3306）、MOCO `MySQLCluster`（`mysql`，3306）、`PerconaServerMongoDB`（`mongodb`，27017）和 SeaweedFS `Seaweed`（`s3-http`，8333）。服务的资源取自数据库对象的 spec，`Seaweed` 则是 master、volume、filer 和 S3 服务器四部分的总和。
+- 服务的端口，是选中这个服务的 Pod 的 Service 上的命名端口。
+- 服务的资源，是所有容器和原生 sidecar（`restartPolicy: Always` 的 init 容器）的请求与上限之和。schema 不接受的数量（例如 `1.5Gi` 或 `100u`）会向上取整，写成整数字节（`1536Mi`）或整数毫核（`1m`）。
+- 服务的域名，是 Ingress 和 HTTPRoute 的主机名，前提是后端 Service 选中了这个服务的 Pod。有 HTTPRoute 的模板要依赖 `traefik`，由 `traefik` 安装 Gateway API。
+- 服务的 `podSecurity`，是 Pod 能通过的最严格 Pod Security 级别。
 
 如果无法这样从 manifests 读出服务，模板 lint 会拒绝：Service 没有选中任何 Deployment 或 StatefulSet、Service 端口没有名称或对应不到容器端口、主机名对应不到任何服务，或两个服务同名。
 
-Pod 以 `restricted` 级别运行。如果服务需要 `baseline`，请把它的 Deployment 或 StatefulSet 的 `metadata.name` 加入 `security.baseline`，并添加一项风险说明原因：
+Pod 以 `restricted` 级别运行。如果服务需要 `baseline`，请把这个服务的 Deployment 或 StatefulSet 的 `metadata.name` 加入 `security.baseline`，并添加一项风险说明原因：
 
 ```yaml
 security:
