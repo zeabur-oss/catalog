@@ -32,6 +32,16 @@ if [[ $# != 0 ]]; then
 fi
 nix build .#release
 install -m 644 result/bundle.tar.gz "$dir/bundle.tar.gz"
+# The bundle is the test kit only; readers take components, templates and measurements from the API.
+kit='^(crosscheck\.json|conformance/.*|schema/v2/(select|template)-case\.schema\.json|LICENSE|README\.md)$'
+extra=0
+while read -r entry; do
+  if [[ ! $entry =~ $kit ]]; then
+    echo "bundle.tar.gz holds $entry, outside the test kit; the API publishes catalog data" >&2
+    extra=1
+  fi
+done < <(tar -tzf "$dir/bundle.tar.gz")
+if ((extra)); then exit 1; fi
 
 # The charts first, so that a stale nix/charts.hash says how to fix it.
 if ! log=$(nix build .#charts --no-link 2>&1); then

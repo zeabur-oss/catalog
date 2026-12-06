@@ -14,7 +14,7 @@ Release 工作流程 每天執行一次：`main` 的檔案和最新版本不同�
 | `api-v2.tar.gz` | catalog 本身，工具讀取它。 | 這個版本的 [API](#api)，放在 `v2/` 下。 |
 | `bundle.tar.gz` | 測試套件，工具用它測試自己的讀取程式。 | `conformance/`（[安裝工具案例](installers.mdx)和[範本用戶端案例](template-clients.mdx)）、`crosscheck.json`（catalog 自己對每個範本的渲染結果），以及放在 `schema/` 下的對應 schema。 |
 
-元件、範本和量測資料只從 `api-v2.tar.gz` 讀取。要測試讀取程式，就拿同一版本的 `bundle.tar.gz`，逐一跑過其中的案例，並比對渲染結果。`bundle.tar.gz` 目前仍以這個儲存庫的目錄結構附帶一份 `components/`、`templates/`、`measurements/` 和 `config/`。不要讀取這份資料：次要版本可能改變它，[#459](https://github.com/zeabur-oss/catalog/issues/459) 也會把它移出 bundle。
+元件、範本和量測資料只從 `api-v2.tar.gz` 讀取。要測試讀取程式，就拿同一版本的 `bundle.tar.gz`，逐一跑過其中的案例，並比對渲染結果。`bundle.tar.gz` 不含任何元件、範本或量測檔案。
 
 `SHA256SUMS` 列出其他每個檔案的雜湊值，並附有 cosign 無金鑰 Sigstore 簽章套件 `SHA256SUMS.sigstore.json`。每個檔案也都有 GitHub 建置來源證明（build provenance attestation）。
 
@@ -142,14 +142,12 @@ nix build .#api
 `nix build .#release` 建置的 `bundle.tar.gz` 包含：
 
 - `crosscheck.json`
-- `components/`
-- `templates/`
-- `schema/`
-- `config/`
 - `conformance/`
-- `measurements/`
+- `schema/v2/select-case.schema.json` 和 `schema/v2/template-case.schema.json`
 - `LICENSE`
 - `README.md`
+
+`bundle.tar.gz` 含有其他檔案時，`scripts/ci/release.sh` 會失敗。
 
 `nix build .#api` 將 API 建置到 `result/v2/`，並用對應的 schema 檢查每個檔案。它從 `.#charts` 這個固定輸出的 derivation 取得元件鎖定的 chart 和 manifest（`chartDigest`、`urlDigests`）來渲染，不需要網路連線。鎖定的版本變更時，`scripts/update-charts-hash.sh` 會把 chart 的新雜湊寫入 `nix/charts.hash`。Renovate 更新 chart 時，zeabur-oss-bot 會自動提交這個變更。`scripts/ci/release.sh <version> <dir>` 會按發布版本的方式，將 API 打包成 `api-v2.tar.gz`。
 
