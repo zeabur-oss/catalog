@@ -24,6 +24,9 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `namespace`: the namespaces Kubernetes keeps for itself.
 - `objects`: the labels, annotations and field manager an install writes, the K3s/RKE2
   `HelmChart` and `HelmChartConfig`, and the resources discovery serves.
+- `plan`: an install or a removal of one component against a cluster: each step's writes and
+  state, the health checks that hold the next component, the refusals, and what a removal leaves.
+  The person's layer is its own kind of write, the one write that is forced.
 - `pod_security`: the Pod Security Standards checks of Pod Security Admission, with its messages,
   and the levels as namespace labels name them.
 - `progress`: how far a chart, an object or a health check has come.

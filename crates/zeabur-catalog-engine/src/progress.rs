@@ -15,7 +15,7 @@ use kube_core::DynamicObject;
 use serde::Deserialize;
 use zeabur_catalog_format::component::{Health, HealthResource};
 
-use crate::objects::{FIELD_MANAGER, HelmChart, ServedResource};
+use crate::objects::{FIELD_MANAGER, HelmChart, SETTINGS_FIELD_MANAGER, ServedResource};
 use crate::readiness::{self, Explained, GenericStatus, Reason, Status};
 
 /// How far one step, or one check, has come.
@@ -31,13 +31,19 @@ pub enum Progress {
     Failed(String),
 }
 
-/// When the engine last wrote the object.
+/// When the engine last wrote the object, as either of its field managers: a person's layer
+/// changes the release as much as the chart does.
 fn written_at(metadata: &ObjectMeta) -> Option<Timestamp> {
     metadata
         .managed_fields
         .iter()
         .flatten()
-        .filter(|m| m.manager.as_deref() == Some(FIELD_MANAGER))
+        .filter(|m| {
+            matches!(
+                m.manager.as_deref(),
+                Some(FIELD_MANAGER | SETTINGS_FIELD_MANAGER)
+            )
+        })
         .filter_map(|m| m.time.as_ref().map(|t| t.0))
         .max()
 }
@@ -344,6 +350,28 @@ mod tests {
         assert_eq!(chart_progress(&c, Some(&now)), Progress::Ready);
         let running = job("2026-11-19T10:00:01Z", &json!([]));
         assert_eq!(chart_progress(&c, Some(&running)), Progress::Waiting);
+    }
+
+    /// Given a layer applied as the settings field manager after the chart's Job completed, when
+    /// the config's progress is read, then it waits for the Job after that write.
+    #[test]
+    fn a_config_waits_for_the_job_after_the_last_write_of_the_layer() {
+        let c = chart("2026-11-19T09:00:00Z", &json!([]));
+        let config: ObjectMeta = serde_json::from_value(json!({
+            "name": "cert-manager",
+            "managedFields": [
+                {"manager": "zeabur", "operation": "Apply", "time": "2026-11-19T09:00:00Z"},
+                {"manager": "zeabur-settings", "operation": "Apply", "time": "2026-11-19T10:00:00Z"},
+            ],
+        }))
+        .unwrap();
+        let before = job("2026-11-19T09:30:00Z", &complete());
+        assert_eq!(
+            config_progress(&config, &c, Some(&before)),
+            Progress::Waiting
+        );
+        let after = job("2026-11-19T10:00:05Z", &complete());
+        assert_eq!(config_progress(&config, &c, Some(&after)), Progress::Ready);
     }
 
     #[test]
