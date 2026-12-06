@@ -1063,12 +1063,6 @@ pub enum TemplateProblem {
     },
     /// `e2e.yaml` has no smoke check, so e2e does not show that the template works.
     WithoutSmoke,
-    /// Two choices of an input have the same value.
-    ChoiceTwice,
-    /// A choice does not match the pattern of its input.
-    ChoicePattern,
-    /// An input has choices, and its default is none of them.
-    DefaultNotAChoice,
 }
 
 impl fmt::Display for TemplateProblem {
@@ -1088,9 +1082,6 @@ impl fmt::Display for TemplateProblem {
             ),
             Self::Requires { error } => error.fmt(f),
             Self::WithoutSmoke => f.write_str("needs a smoke check that shows the template works"),
-            Self::ChoiceTwice => f.write_str("another choice of the input has the same value"),
-            Self::ChoicePattern => f.write_str("must match the pattern of its input"),
-            Self::DefaultNotAChoice => f.write_str("must be the value of one of the choices"),
         }
     }
 }
@@ -1132,16 +1123,6 @@ pub enum ComponentProblem {
     OutsideSettings {
         /// The validator's message.
         message: String,
-    },
-    /// A suggestion's values do not pass the release's `settings`, or the release has none.
-    SuggestionOutsideSettings {
-        /// The validator's message.
-        message: String,
-    },
-    /// Two suggestions of a release have the same name or the same `nodes`.
-    SuggestionTwice {
-        /// The name or the node count.
-        what: String,
     },
     /// A setting that holds no other settings has no `description`, which Zeabur shows as the
     /// field's help.
@@ -1234,15 +1215,6 @@ impl fmt::Display for ComponentProblem {
                 write!(f, "needs one digest for each of the {urls} urls")
             }
             Self::Settings { message } => write!(f, "no JSON Schema 2020-12: {message}"),
-            Self::SuggestionOutsideSettings { message } => {
-                write!(
-                    f,
-                    "the suggestion's values do not pass the release's settings: {message}"
-                )
-            }
-            Self::SuggestionTwice { what } => {
-                write!(f, "another suggestion of the release has {what}")
-            }
             Self::OutsideSettings { message } => {
                 write!(
                     f,

@@ -65,7 +65,7 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 
 ## 標籤
 
-- `metadata.version` 必須設為應用程式主要映像檔的 tag，且該映像檔在 `manifests.yaml` 裡，或在資源清單代入的輸入欄位的預設[選項](./template-format.mdx#選項)裡，要用 digest 固定。它的上一行要寫 `# renovate: depName=<image>` 指出是哪個映像檔，Renovate 才會在同一個 pull request 裡一起更新版本和映像檔。渲染器會在每個渲染後的物件，以及自動產生輸入值的 Secret 上，加上 `app.kubernetes.io/instance: <id>`、`app.kubernetes.io/version: <version>` 與 `templates.zeabur.com/template: <id>`。因此，使用 `kubectl delete <kinds> -l app.kubernetes.io/instance=<id>` 就能從 Namespace 中移除單次安裝的資源。
+- `metadata.version` 必須設為應用程式主要映像檔的 tag，且該映像檔在 `manifests.yaml` 裡，或在資源清單代入的輸入欄位的預設值裡，要用 digest 固定。它的上一行要寫 `# renovate: depName=<image>` 指出是哪個映像檔，Renovate 才會在同一個 pull request 裡一起更新版本和映像檔。渲染器會在每個渲染後的物件，以及自動產生輸入值的 Secret 上，加上 `app.kubernetes.io/instance: <id>`、`app.kubernetes.io/version: <version>` 與 `templates.zeabur.com/template: <id>`。因此，使用 `kubectl delete <kinds> -l app.kubernetes.io/instance=<id>` 就能從 Namespace 中移除單次安裝的資源。
 - 每個工作負載（Deployment、StatefulSet、DaemonSet、ReplicaSet、Job、CronJob 或 Pod）都要有 `org.opencontainers.image.documentation` 註解，值是範本說明文件的 https 網址，通常是 `https://oss.zeabur.com/catalog/templates/<id>/`。這個鍵沿用 [OCI 映像檔註解](https://github.com/opencontainers/image-spec/blob/main/annotations.md)為說明文件定義的鍵。
 
 ## 資料與備份
@@ -77,7 +77,7 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 - 必須說明刪除應用程式時會保留什麼，以及會刪除什麼。
 - 不得指定儲存類別。磁碟區使用叢集預設的 StorageClass，範本 lint 會拒絕 `storageClassName`。
 - 每個 S3 端點的用戶端只要支援自訂 CA，就必須提供選填的 CA 輸入。使用者可提供包含 `ca.crt` 的 Secret，讓用戶端連線到使用私有 CA 的儲存服務。端對端測試會使用這項輸入。資源清單不得包含條件判斷。掛載 Secret 時必須設定 `optional: true`，CA 檔案路徑則必須有獨立的輸入與 `default`。
-- `manifests.yaml` 只能使用欄位替換。需要提供選項時，必須使用帶有 `default` 的輸入，不得使用條件判斷。固定的一組值，例如每個版本一個映像檔，列在輸入欄位的 [`choices`](./template-format.mdx#選項)。
+- `manifests.yaml` 只能使用欄位替換。需要提供選項時，必須使用帶有 `default` 的輸入，不得使用條件判斷。
 
 ## 擴充與資源
 

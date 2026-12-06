@@ -2,7 +2,7 @@
 
 This template runs a MariaDB database managed by the MariaDB operator. You choose the version, the volume size and the resources when you create it. The volume uses the cluster's default StorageClass.
 
-The template offers MariaDB 12.3 and 11.8, the two long-term support series. Each version is one image pinned by digest, and a new database gets the newest patch release that the catalog lists. When the catalog moves to a newer patch release, existing databases keep their image. Each one moves only when you update it.
+The template runs MariaDB 12.3, a long-term support series, on one image pinned by digest, and a new database gets the newest patch release that the catalog lists. When the catalog moves to a newer patch release, existing databases keep their image. Each one moves only when you update it. MariaDB 11.8 works too: set the version input to the 11.8 image, which must match the input's pattern, so it is `docker.io/mariadb:<version>@sha256:<digest>`.
 
 The database is called `app`, and the user `app` owns it. The operator generates the passwords of `app` and `root`.
 

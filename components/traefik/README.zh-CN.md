@@ -14,6 +14,8 @@ K3s 和 RKE2 自带 Traefik，Zeabur 开源版会标示为由发行版安装。�
 
 在 Zeabur 开源版的服务**网络**标签页添加公开域名，Zeabur 开源版会替你创建 Ingress 或路由。详见[添加公开域名与 HTTPS](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/domains/)。
 
+集群有两个以上节点时，把 `deployment.kind` 设为 `DaemonSet`，让每个节点都运行 Traefik。`externalTrafficPolicy` 为 `Local` 时，只有运行 Traefik 的节点会处理流量。只有一个节点时，保留默认的 `Deployment`，并用 `deployment.replicas` 设置它的 Pod 数。
+
 ## 移除
 
 移除 Traefik 后，所有入口流量都会中断。Ingress、HTTPRoute 和 Middleware 对象会保留，但没有东西处理，CRD 也会保留。cert-manager 需要入口组件，所以 cert-manager 还装着时，Zeabur 开源版会拒绝移除 Traefik。移除前先确认没有公开域名还要用它。详见[移除组件](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/components/#移除组件)。

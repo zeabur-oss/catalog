@@ -3,15 +3,15 @@ apiVersion: catalog.zeabur.com/v2
 kind: Template
 metadata:
   name: MariaDB
-  # The tag of the default choice of the input version.
+  # The tag of the default of the input version.
   # renovate: depName=docker.io/mariadb
   version: "12.3.3"
-  summary: A MariaDB database, on an image pinned by digest for each version.
+  summary: A MariaDB database, on an image pinned by digest.
   locales:
     zh-TW:
-      summary: "MariaDB 資料庫，每個版本的映像檔都以 digest 固定。"
+      summary: "MariaDB 資料庫，映像檔以 digest 固定。"
     zh-CN:
-      summary: "MariaDB 数据库，每个版本的镜像都以 digest 固定。"
+      summary: "MariaDB 数据库，镜像以 digest 固定。"
   license: GPL-2.0-only AND MIT
   # Also: https://github.com/mariadb-operator/mariadb-operator
   homepage: https://mariadb.org/
@@ -29,22 +29,17 @@ inputs:
     default: mariadb
     required: false
     validation: {pattern: '^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$'}
-  # Each choice is the newest patch release of a long-term support series, pinned by
-  # digest. Renovate moves the values, the default and metadata.version together.
+  # The default is the newest patch release of the 12.3 long-term support series, pinned by
+  # digest. Renovate moves the default and metadata.version together.
   - name: version
     label: MariaDB version
-    description: The MariaDB release series. A new database gets its newest patch release. An existing database keeps its image until you update it.
+    description: The MariaDB image, pinned by digest. A new database gets the default. An existing database keeps its image until you update it.
     locales:
-      zh-TW: {label: MariaDB 版本, description: "MariaDB 的版本系列。新的資料庫會拿到它最新的小版本。現有的資料庫會保留原本的映像檔，直到你更新它。"}
-      zh-CN: {label: MariaDB 版本, description: "MariaDB 的版本系列。新的数据库会拿到它最新的小版本。现有的数据库会保留原本的镜像，直到你更新它。"}
+      zh-TW: {label: MariaDB 版本, description: "MariaDB 的映像檔，以 digest 固定。新的資料庫會拿到預設值。現有的資料庫會保留原本的映像檔，直到你更新它。"}
+      zh-CN: {label: MariaDB 版本, description: "MariaDB 的镜像，以 digest 固定。新的数据库会拿到默认值。现有的数据库会保留原本的镜像，直到你更新它。"}
     default: docker.io/mariadb:12.3.3@sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3
     required: false
     validation: {pattern: '^docker\.io/mariadb:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$'}
-    choices:
-      - label: "12.3"
-        value: docker.io/mariadb:12.3.3@sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3
-      - label: "11.8"
-        value: docker.io/mariadb:11.8.9@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
   - name: storage
     label: Storage
     description: Size of the database volume, such as 10Gi.

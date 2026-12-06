@@ -10,7 +10,7 @@
     reason = "a file is checked against its JSON Schema as JSON of any shape"
 )]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -24,7 +24,7 @@ use zeabur_catalog_format::component::{HelmRelease, Release, Resources};
 use zeabur_catalog_format::problem::{
     ComponentProblem, FieldPath, Problem, Problems, QuantityProblem, SchemaProblem, TemplateProblem,
 };
-use zeabur_catalog_format::values::{Values, merge, set_path};
+use zeabur_catalog_format::values::{Values, set_path};
 use zeabur_catalog_format::{Catalog, Component, order};
 
 use crate::e2e::{self, ComponentE2e};
@@ -386,7 +386,6 @@ fn settings_problems(component: &Component, test: &ComponentE2e, found: &mut Pro
         if !helm.settings.is_empty() {
             release_settings(helm, test, &at, found);
         }
-        suggestion_problems(helm, test, &at, found);
         for (j, generated) in helm.generated.iter().enumerate() {
             let mut values = helm.values.clone();
             if let Err(error) = set_path(&mut values, &generated.path, Value::Null) {
@@ -429,82 +428,6 @@ fn release_settings(
             .key("values")
             .join(field_path(error.instance_path()));
         found.push(at, ComponentProblem::OutsideSettings { message });
-    }
-}
-
-/// The path of the first `null` in `value`, if any.
-fn null_path(value: &Value) -> Option<FieldPath> {
-    match value {
-        Value::Null => Some(FieldPath::root()),
-        Value::Object(map) => map
-            .iter()
-            .find_map(|(k, v)| Some(FieldPath::root().key(k).join(null_path(v)?))),
-        Value::Array(items) => items
-            .iter()
-            .enumerate()
-            .find_map(|(i, v)| Some(FieldPath::root().index(i).join(null_path(v)?))),
-        Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
-    }
-}
-
-/// The problems of the `suggestions` of `release`, at `at`: each has its own name and node
-/// count, and its values over the values CI installs with pass the release's `settings`, since
-/// Zeabur writes them into the person's layer.
-fn suggestion_problems(
-    release: &HelmRelease,
-    test: &ComponentE2e,
-    at: &FieldPath,
-    found: &mut Problems,
-) {
-    let mut names = BTreeSet::new();
-    let mut counts = BTreeSet::new();
-    let validator = (!release.suggestions.is_empty())
-        .then(|| settings_validator(&release.settings))
-        .transpose();
-    for (i, suggestion) in release.suggestions.iter().enumerate() {
-        let at = at.clone().key("suggestions").index(i);
-        if !names.insert(suggestion.name.as_str()) {
-            let what = format!("the name {}", suggestion.name);
-            found.push(
-                at.clone().key("name"),
-                ComponentProblem::SuggestionTwice { what },
-            );
-        }
-        if !counts.insert(suggestion.nodes) {
-            let what = format!("nodes {}", suggestion.nodes);
-            found.push(
-                at.clone().key("nodes"),
-                ComponentProblem::SuggestionTwice { what },
-            );
-        }
-        if let Some(path) = null_path(&Value::Object(suggestion.values.clone())) {
-            let message = "a suggestion only sets values, so it holds no null".to_owned();
-            found.push(
-                at.clone().key("values").join(path),
-                ComponentProblem::SuggestionOutsideSettings { message },
-            );
-        }
-        let validator = match (&validator, release.settings.is_empty()) {
-            (_, true) => {
-                let message = "the release has no settings".to_owned();
-                found.push(at, ComponentProblem::SuggestionOutsideSettings { message });
-                continue;
-            }
-            (Ok(Some(validator)), false) => validator,
-            // `release_settings` reports a schema that does not build.
-            _ => continue,
-        };
-        let mut values = test.release_values(release, Values::new());
-        merge(&mut values, suggestion.values.clone());
-        let values = Value::Object(values);
-        for error in validator.iter_errors(&values) {
-            let message = error.to_string();
-            let at = at
-                .clone()
-                .key("values")
-                .join(field_path(error.instance_path()));
-            found.push(at, ComponentProblem::SuggestionOutsideSettings { message });
-        }
     }
 }
 
@@ -900,106 +823,6 @@ mod tests {
                 && matches!(
                     &p.kind,
                     ProblemKind::Component(ComponentProblem::OutsideSettings { .. })
-                )),
-            "{got:?}"
-        );
-    }
-
-    /// The first release of Longhorn, which has suggestions, after `edit`.
-    fn longhorn(edit: impl FnOnce(&mut HelmRelease)) -> impl FnOnce(&mut Component) {
-        |c| {
-            let Release::Helm(helm) = &mut c.releases[0] else {
-                panic!("longhorn's first release is a chart");
-            };
-            edit(helm);
-        }
-    }
-
-    fn suggestion_at(i: usize) -> FieldPath {
-        FieldPath::root()
-            .key("releases")
-            .index(0)
-            .key("suggestions")
-            .index(i)
-    }
-
-    #[test]
-    fn a_suggestion_must_pass_the_settings() {
-        let got = problems(
-            "longhorn",
-            longhorn(|h| {
-                h.suggestions[1].values =
-                    serde_json::from_value(json!({"defaultSettings": {"defaultReplicaCount": 30}}))
-                        .unwrap();
-            }),
-        );
-        let at = suggestion_at(1)
-            .key("values")
-            .key("defaultSettings")
-            .key("defaultReplicaCount");
-        assert!(
-            got.iter().any(|p| p.at == at
-                && matches!(
-                    &p.kind,
-                    ProblemKind::Component(ComponentProblem::SuggestionOutsideSettings { .. })
-                )),
-            "{got:?}"
-        );
-    }
-
-    #[test]
-    fn a_suggestion_holds_no_null() {
-        let got = problems(
-            "longhorn",
-            longhorn(|h| {
-                h.suggestions[0].values = serde_json::from_value(
-                    json!({"defaultSettings": {"defaultReplicaCount": 2, "upgradeChecker": null}}),
-                )
-                .unwrap();
-            }),
-        );
-        let at = suggestion_at(0)
-            .key("values")
-            .key("defaultSettings")
-            .key("upgradeChecker");
-        assert!(
-            got.iter().any(|p| p.at == at
-                && matches!(
-                    &p.kind,
-                    ProblemKind::Component(ComponentProblem::SuggestionOutsideSettings { message })
-                        if message.contains("null")
-                )),
-            "{got:?}"
-        );
-    }
-
-    #[test]
-    fn a_suggestion_needs_settings_and_its_own_name_and_node_count() {
-        let got = problems(
-            "longhorn",
-            longhorn(|h| {
-                let mut again = h.suggestions[0].clone();
-                again.values = Values::new();
-                h.suggestions.push(again);
-                h.settings = Values::new();
-            }),
-        );
-        let twice = |at: FieldPath| {
-            got.iter().any(|p| {
-                p.at == at
-                    && matches!(
-                        &p.kind,
-                        ProblemKind::Component(ComponentProblem::SuggestionTwice { .. })
-                    )
-            })
-        };
-        assert!(twice(suggestion_at(2).key("name")), "{got:?}");
-        assert!(twice(suggestion_at(2).key("nodes")), "{got:?}");
-        assert!(
-            got.iter().any(|p| p.at == suggestion_at(0)
-                && matches!(
-                    &p.kind,
-                    ProblemKind::Component(ComponentProblem::SuggestionOutsideSettings { .. })
                 )),
             "{got:?}"
         );

@@ -117,13 +117,13 @@
       "versioningTemplate": "docker"
     },
     {
-      "description": "Images pinned by digest in the choices and the default of a template input",
+      "description": "Images pinned by digest in the default of a template input",
       "customType": "regex",
       "managerFilePatterns": [
         "/^templates/[^/]+/template\\.yaml$/"
       ],
       "matchStrings": [
-        "(?:value|default):\\s*[\"']?(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>[a-zA-Z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+        "default:\\s*[\"']?(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>[a-zA-Z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker",
       "versioningTemplate": "docker"
@@ -317,26 +317,14 @@
       "versioning": "regex:^(?<major>\\d{4})\\.(?<minor>\\d{1,2})\\.(?<patch>\\d{1,2})-[0-9a-f]+$"
     },
     {
-      "description": "MariaDB LTS series only, and each image stays in its series (12.3 and 11.8 today, the choices of templates/mariadb); other series such as 13 are rolling releases with a short support window. Add the next LTS by hand",
+      "description": "MariaDB LTS series only (12.3 today); other series such as 13 are rolling releases with a short support window. Move to the next LTS by hand",
       "matchDatasources": [
         "docker"
       ],
       "matchPackageNames": [
         "/^(docker\\.io/)?(library/)?mariadb$/"
       ],
-      "matchCurrentValue": "/^12\\.3\\./",
       "allowedVersions": "/^12\\.3\\./"
-    },
-    {
-      "description": "MariaDB 11.8 LTS stays in its series",
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchPackageNames": [
-        "/^(docker\\.io/)?(library/)?mariadb$/"
-      ],
-      "matchCurrentValue": "/^11\\.8\\./",
-      "allowedVersions": "/^11\\.8\\./"
     }
   ]
 }

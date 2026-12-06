@@ -14,6 +14,8 @@ K3s and RKE2 ship their own Traefik. Zeabur OSS shows it as installed by the dis
 
 In Zeabur OSS, add a public domain on the service's **Networking** tab. Zeabur OSS creates the Ingress or route for you. See [Add public domains and HTTPS](https://oss.zeabur.com/docs/zeabur/configure/domains/).
 
+On a cluster with 2 or more nodes, set `deployment.kind` to `DaemonSet`, so that Traefik runs on every node. With `externalTrafficPolicy: Local`, only nodes that run Traefik serve traffic. On a single node, keep the default `Deployment`, and use `deployment.replicas` to set its Pods.
+
 ## Remove it
 
 Removing Traefik stops all ingress. Ingress, HTTPRoute and Middleware objects stay, but nothing serves them, and the CRDs stay. cert-manager needs an ingress component, so Zeabur OSS refuses to remove Traefik while cert-manager is installed. Check that no public domain still needs it. See [Remove components](https://oss.zeabur.com/docs/zeabur/cluster/components/#remove-components).

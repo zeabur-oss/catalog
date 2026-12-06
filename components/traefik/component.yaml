@@ -118,14 +118,6 @@ releases:
               type: integer
               minimum: 1
               description: Pods of Traefik when it runs as a Deployment.
-    suggestions:
-      - name: every-node
-        nodes: 2
-        values: {deployment: {kind: DaemonSet}}
-        reason: Only nodes that run Traefik serve traffic, so run it on every node.
-        locales:
-          zh-TW: {reason: "只有執行 Traefik 的節點會處理流量，所以要讓每個節點都執行它。"}
-          zh-CN: {reason: "只有运行 Traefik 的节点会处理流量，所以要让每个节点都运行它。"}
 
 detection:
   gatewayControllers: [traefik.io/gateway-controller]
