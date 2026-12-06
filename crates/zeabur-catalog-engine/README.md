@@ -6,7 +6,11 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `template`: the objects of a template for one namespace. It follows
   [the rules for clients](https://github.com/zeabur-oss/catalog/blob/main/docs/reference/template-clients.mdx),
   and the tests run the cases in `conformance/template/`.
+- `detect`: which capabilities a cluster already has, from each component's `detection`.
 - `digest`: the `sourceDigest` of a component or template directory, Go's `dirhash` `h1:`.
+- `facts`: what the engine reads of a whole cluster to detect components.
+- `installed`: what is installed of a component, its version and who manages it, and the
+  steps the engine has not started.
 - `kube_version`: whether a component's `kubeVersion` range admits a Kubernetes version.
 - `namespace`: the namespaces Kubernetes keeps for itself.
 - `objects`: the labels, annotations and field manager an install writes, the K3s/RKE2
@@ -16,3 +20,5 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `progress`: how far a chart, an object or a health check has come.
 - `quantity`: the canonical text of a resource quantity, as Kubernetes writes it.
 - `readiness`: whether an object has reached the state its spec asks for, as kstatus computes it.
+- `snapshot`: one catalog release, read from the files of its static API. The tests read the
+  files in `tests/api/`, from `nix build .#api`.
