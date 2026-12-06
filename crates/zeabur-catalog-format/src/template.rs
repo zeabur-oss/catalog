@@ -192,7 +192,7 @@ pub struct CpuMemory {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "schema", schemars(rename = "TemplateInput"))]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"not": {"anyOf": [{"required": ["required"]}, {"required": ["default"]}, {"required": ["choices"]}]}, "required": ["generate", "secretRef"]}, {"not": {"anyOf": [{"required": ["generate"]}, {"required": ["secretRef"]}]}, "required": ["required", "label", "locales"]}])))]
+#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"not": {"anyOf": [{"required": ["required"]}, {"required": ["default"]}]}, "required": ["generate", "secretRef"]}, {"not": {"anyOf": [{"required": ["generate"]}, {"required": ["secretRef"]}]}, "required": ["required", "label", "locales"]}])))]
 pub struct Input {
     /// Its name, camelCase.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::INPUT)))]
@@ -223,25 +223,6 @@ pub struct Input {
     pub secret_ref: Option<SecretRef>,
     /// What the value must match.
     pub validation: Validation,
-    /// The values a form offers, such as one image for each version. Each matches the pattern,
-    /// and the default is one of them. A value outside them that matches the pattern is still
-    /// accepted, so an install keeps its value when the choices move to a newer image.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub choices: Vec<Choice>,
-}
-
-/// A value that a form offers for an input.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct Choice {
-    /// What `{{ .Inputs.<name> }}` substitutes, such as an image pinned by digest.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub value: String,
-    /// What a form shows for it, such as the version `12.3`. It is the same in every language.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 40)))]
-    pub label: String,
 }
 
 /// An input's label and description in one language.

@@ -2,7 +2,7 @@
 
 这个模板运行一个由 Percona Operator for MongoDB 管理的 MongoDB 副本集。创建时你可以选版本、成员数、卷大小和资源，也可以选 Operator 要不要自己更新数据库。卷用集群默认的 StorageClass。
 
-模板提供 MongoDB 8.0 和 7.0。每个版本是一个以 digest 固定的 Percona Server for MongoDB 镜像，也就是 Percona 针对目录安装的 Operator 版本所推荐的小版本。
+默认是 MongoDB 8.0，一个以 digest 固定的 Percona Server for MongoDB 镜像，也就是 Percona 针对目录安装的 Operator 版本所推荐的小版本。MongoDB 7.0 也能用：把版本输入项设为同一个 Percona 版本的 7.0 镜像（含 digest），并把自动更新输入项设为 `7.0-recommended` 或 `disabled`。成员数输入项可填 `1`、`3` 或 `5`。
 
 数据库名称是 `app`，用户 `app` 只能读写这个数据库。Operator 会生成 `app` 和它自己系统用户的密码。
 
@@ -35,8 +35,8 @@
 
 输入项**自动更新**决定 `PerconaServerMongoDB` 的 `spec.upgradeOptions.apply`：
 
-- **On, 8.0** 和 **On, 7.0** 分别设为 `8.0-recommended` 和 `7.0-recommended`。请选跟你选的版本一样的那个。第一次启动时，以及之后每天 UTC 02:00，Operator 会向 Percona 的版本服务（`check.percona.com`）查询这个主版本推荐的小版本，并把 `spec.image` 设为它。它设置的镜像只有标签、没有 digest。查询会发送数据库的 ID、Kubernetes 版本、平台、集群大小和开启了哪些功能。如果这里选的主版本跟 **MongoDB 版本**不同，数据库会以这个输入项的主版本启动。
-- **Off** 设为 `disabled`。Operator 不会发送任何东西给 Percona，数据库会保留原本的镜像，直到你更新它。目录的组件已经关掉 Operator 的遥测。
+- `8.0-recommended` 和 `7.0-recommended` 会开启更新。请用跟你设的版本一样的那个。第一次启动时，以及之后每天 UTC 02:00，Operator 会向 Percona 的版本服务（`check.percona.com`）查询这个主版本推荐的小版本，并把 `spec.image` 设为它。它设置的镜像只有标签、没有 digest。查询会发送数据库的 ID、Kubernetes 版本、平台、集群大小和开启了哪些功能。如果这里选的主版本跟 **MongoDB 版本**不同，数据库会以这个输入项的主版本启动。
+- `disabled` 会关闭更新。Operator 不会发送任何东西给 Percona，数据库会保留原本的镜像，直到你更新它。目录的组件已经关掉 Operator 的遥测。
 
 之后要开启或关闭更新，改 `spec.upgradeOptions.apply`。在 Zeabur 开源版，用数据库的设置。详见 Operator 文档的 [Upgrade the database](https://docs.percona.com/percona-operator-for-mongodb/update-db.html)。
 

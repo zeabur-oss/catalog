@@ -19,7 +19,7 @@ spec:
   podMetadata:
     labels:
       templates.zeabur.com/template: mariadb
-  # A choice of the input version: an image pinned by digest.
+  # The input version: an image pinned by digest.
   image: '{{ .Inputs.version }}'
   # The webhook refuses more than one replica without spec.replication, and
   # replication with one, and a template has no conditions. More members are an

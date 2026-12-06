@@ -45,7 +45,7 @@ A claim's class cannot change. To move data to the other class, create a new cla
 
 ### How many copies
 
-`defaultSettings.defaultReplicaCount` is the number of copies of a new `longhorn` volume. It is `1`. Longhorn suggests 3 on three or more nodes and 2 on two nodes. Change it when nodes join or leave. A new value applies only to volumes created after the change: each volume keeps its own count. To change an existing volume, open it in the Longhorn UI and update its replica count. With fewer nodes than copies, volumes still attach and gain the missing copies as nodes join.
+`defaultSettings.defaultReplicaCount` is the number of copies of a new `longhorn` volume. It is `1`. Set it to 2 on a cluster with two nodes and to 3 on a cluster with three or more. Change it when nodes join or leave. A new value applies only to volumes created after the change: each volume keeps its own count. To change an existing volume, open it in the Longhorn UI and update its replica count. With fewer nodes than copies, volumes still attach and gain the missing copies as nodes join.
 
 ## Remove it
 

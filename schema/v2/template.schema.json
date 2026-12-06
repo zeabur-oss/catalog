@@ -25,28 +25,6 @@
         }
       ]
     },
-    "Choice": {
-      "additionalProperties": false,
-      "description": "A value that a form offers for an input.",
-      "properties": {
-        "label": {
-          "description": "What a form shows for it, such as the version `12.3`. It is the same in every language.",
-          "maxLength": 40,
-          "minLength": 1,
-          "type": "string"
-        },
-        "value": {
-          "description": "What `{{ .Inputs.<name> }}` substitutes, such as an image pinned by digest.",
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "value",
-        "label"
-      ],
-      "type": "object"
-    },
     "Encoding": {
       "description": "How random bytes are written.",
       "oneOf": [
@@ -272,11 +250,6 @@
                 "required": [
                   "default"
                 ]
-              },
-              {
-                "required": [
-                  "choices"
-                ]
               }
             ]
           },
@@ -308,14 +281,6 @@
         }
       ],
       "properties": {
-        "choices": {
-          "description": "The values a form offers, such as one image for each version. Each matches the pattern,\nand the default is one of them. A value outside them that matches the pattern is still\naccepted, so an install keeps its value when the choices move to a newer image.",
-          "items": {
-            "$ref": "#/$defs/Choice"
-          },
-          "minItems": 1,
-          "type": "array"
-        },
         "default": {
           "default": null,
           "description": "The value when a deploy does not give it.",

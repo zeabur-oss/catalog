@@ -6,7 +6,7 @@ apiVersion: catalog.zeabur.com/v2
 kind: Template
 metadata:
   name: MongoDB
-  # The tag of the default choice of the input version.
+  # The tag of the default of the input version.
   # renovate: depName=docker.io/percona/percona-server-mongodb
   version: "8.0.32-14"
   summary: A MongoDB replica set that the Percona Operator runs, with optional automatic patch updates.
@@ -32,9 +32,9 @@ inputs:
     default: mongodb
     required: false
     validation: {pattern: '^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$'}
-  # Each choice is the version that Percona's version service recommends for
-  # operator 1.23.1, pinned by digest. Renovate does not move these images
-  # (renovate.json): they move by hand when the operator moves.
+  # The default is the version that Percona's version service recommends for
+  # operator 1.23.1, pinned by digest. Renovate does not move this image
+  # (renovate.json): it moves by hand when the operator moves.
   - name: version
     label: MongoDB version
     description: The MongoDB major version. Choose the automatic updates for the same version.
@@ -44,11 +44,6 @@ inputs:
     default: docker.io/percona/percona-server-mongodb:8.0.32-14@sha256:5ba5f240d2dc98bc6236ab1d79c0862c4b62dba9d98cd0ffdf716c30473d2d11
     required: false
     validation: {pattern: '^docker\.io/percona/percona-server-mongodb:(8\.0|7\.0)\.[0-9]+-[0-9]+@sha256:[0-9a-f]{64}$'}
-    choices:
-      - label: "8.0"
-        value: docker.io/percona/percona-server-mongodb:8.0.32-14@sha256:5ba5f240d2dc98bc6236ab1d79c0862c4b62dba9d98cd0ffdf716c30473d2d11
-      - label: "7.0"
-        value: docker.io/percona/percona-server-mongodb:7.0.43-23@sha256:38a0ded7c7694d78de66c2b8f9ce5c83eba803df25e694b335efd978c4d26670
   # The value is spec.upgradeOptions.apply. The operator reads the major version
   # from it: with a bare "recommended", a new database would get the newest
   # recommended major, whatever the input version says.
@@ -69,10 +64,6 @@ inputs:
     default: 8.0-recommended
     required: false
     validation: {pattern: '^(disabled|8\.0-recommended|7\.0-recommended)$'}
-    choices:
-      - {label: "On, 8.0", value: 8.0-recommended}
-      - {label: "On, 7.0", value: 7.0-recommended}
-      - {label: "Off", value: disabled}
   - name: members
     label: Members
     description: How many members the replica set has. One is the primary; the others copy it and elect a new primary when it fails. Each member needs its own node.
@@ -82,10 +73,6 @@ inputs:
     default: "1"
     required: false
     validation: {pattern: '^[135]$'}
-    choices:
-      - {label: "1", value: "1"}
-      - {label: "3", value: "3"}
-      - {label: "5", value: "5"}
   - name: storage
     label: Storage per member
     description: Size of each member's volume, such as 10Gi.

@@ -2,7 +2,7 @@
 
 This template runs a MongoDB replica set that the Percona Operator for MongoDB manages. You choose the version, the number of members, the volume size and the resources when you create it, and whether the operator updates the database by itself. The volumes use the cluster's default StorageClass.
 
-The template offers MongoDB 8.0 and 7.0. Each version is one Percona Server for MongoDB image pinned by digest, the patch release that Percona recommends for the operator version the catalog installs.
+The default is MongoDB 8.0, one Percona Server for MongoDB image pinned by digest, the patch release that Percona recommends for the operator version the catalog installs. MongoDB 7.0 works too: set the version input to the 7.0 image of the same Percona release, with its digest, and set the automatic updates input to `7.0-recommended` or `disabled`. The members input takes `1`, `3` or `5`.
 
 The database is called `app`, and the user `app` has read and write rights on it only. The operator generates the passwords of `app` and of its own system users.
 
@@ -35,8 +35,8 @@ The database is called `app`, and the user `app` has read and write rights on it
 
 The input **Automatic updates** sets `spec.upgradeOptions.apply` of the `PerconaServerMongoDB`:
 
-- **On, 8.0** and **On, 7.0** set `8.0-recommended` and `7.0-recommended`. Choose the one for the version you chose. At the first start, and then every day at 02:00 UTC, the operator asks Percona's version service (`check.percona.com`) for the recommended patch release of that major version, and sets `spec.image` to it. The image it sets has a tag and no digest. The request sends the database's ID, the Kubernetes version, the platform, the cluster size and which features are on. If you choose another major version here than in **MongoDB version**, the database starts on the major version of this input.
-- **Off** sets `disabled`. The operator sends nothing to Percona, and the database keeps its image until you update it. The catalog component turns off the operator's telemetry.
+- `8.0-recommended` and `7.0-recommended` turn updates on. Use the one for the version you set. At the first start, and then every day at 02:00 UTC, the operator asks Percona's version service (`check.percona.com`) for the recommended patch release of that major version, and sets `spec.image` to it. The image it sets has a tag and no digest. The request sends the database's ID, the Kubernetes version, the platform, the cluster size and which features are on. If you choose another major version here than in **MongoDB version**, the database starts on the major version of this input.
+- `disabled` turns updates off. The operator sends nothing to Percona, and the database keeps its image until you update it. The catalog component turns off the operator's telemetry.
 
 To turn updates on or off later, change `spec.upgradeOptions.apply`. In Zeabur OSS, use the database's settings. See [Upgrade the database](https://docs.percona.com/percona-operator-for-mongodb/update-db.html) in the operator docs.
 

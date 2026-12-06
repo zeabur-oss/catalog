@@ -20,7 +20,7 @@ metadata:
   finalizers: [percona.com/delete-psmdb-pvc]
 spec:
   crVersion: 1.23.1
-  # A choice of the input version: an image pinned by digest. With automatic
+  # The input version: an image pinned by digest. With automatic
   # updates on, the operator replaces it with the image that Percona's version
   # service names, at the first reconcile and then on the schedule.
   image: '{{ .Inputs.version }}'
@@ -38,7 +38,7 @@ spec:
   # SmartUpdate, the default: on a new image the secondaries restart one at a
   # time, then the primary after a step down.
   updateStrategy: SmartUpdate
-  # apply is disabled or <major>-recommended, a choice of the input updates.
+  # apply is disabled or <major>-recommended, the input updates.
   # The operator turns off telemetry for this component, so with disabled it
   # sends nothing to Percona.
   upgradeOptions:

@@ -1,12 +1,9 @@
 //! The rules for a template in this repository, on top of what rendering needs: its ID, the image
-//! its version names, the choices of its inputs and what it requires.
-
-use std::collections::BTreeSet;
+//! its version names and what it requires.
 
 use regex::Regex;
 use zeabur_catalog_format::component::Release;
 use zeabur_catalog_format::problem::{FieldPath, Problems, TemplateProblem};
-use zeabur_catalog_format::template::Input;
 use zeabur_catalog_format::{Catalog, TemplateDir, order};
 
 use crate::check::is_id;
@@ -34,9 +31,6 @@ pub(crate) fn problems(
     {
         found.push(FieldPath::root().key("metadata").key("version"), problem);
     }
-    for (i, input) in template.inputs.iter().enumerate() {
-        choice_problems(input, &FieldPath::root().key("inputs").index(i), found);
-    }
     let order = template.requires.iter().try_for_each(|reference| {
         let provider = order::provider(&catalog.components, reference, id)?;
         order::install_order(&catalog.components, provider).map(drop)
@@ -47,37 +41,11 @@ pub(crate) fn problems(
     }
 }
 
-/// Adds the problems of the choices of `input`, at `at`: each value is unique and matches the
-/// pattern, and the default is one of them, so a form shows it as chosen.
-fn choice_problems(input: &Input, at: &FieldPath, found: &mut Problems) {
-    if input.choices.is_empty() {
-        return;
-    }
-    // The engine's check reports a pattern that does not compile.
-    let pattern = Regex::new(&format!(r"\A(?:{})\z", input.validation.pattern)).ok();
-    let mut values = BTreeSet::new();
-    for (j, choice) in input.choices.iter().enumerate() {
-        let at = at.clone().key("choices").index(j).key("value");
-        if !values.insert(choice.value.as_str()) {
-            found.push(at.clone(), TemplateProblem::ChoiceTwice);
-        }
-        if pattern.as_ref().is_some_and(|p| !p.is_match(&choice.value)) {
-            found.push(at, TemplateProblem::ChoicePattern);
-        }
-    }
-    if !input.default.as_deref().is_some_and(|d| values.contains(d)) {
-        found.push(
-            at.clone().key("default"),
-            TemplateProblem::DefaultNotAChoice,
-        );
-    }
-}
-
-/// The text that pins the images of a template: its manifests, and the default of each input with
-/// choices, which the manifests substitute.
+/// The text that pins the images of a template: its manifests, and the default of each input,
+/// which the manifests may substitute.
 fn pinned_text(dir: &TemplateDir) -> String {
     let mut text = dir.manifests.clone();
-    for input in dir.template.inputs.iter().filter(|i| !i.choices.is_empty()) {
+    for input in &dir.template.inputs {
         if let Some(default) = &input.default {
             text.push('\n');
             text.push_str(default);
@@ -88,7 +56,7 @@ fn pinned_text(dir: &TemplateDir) -> String {
 
 /// Checks that `metadata.version` names, on the line above it, an image of the manifests pinned at
 /// that tag with a digest, so that Renovate moves the version with the image. `manifests` is the
-/// [`pinned_text`] of the template, so the default of an input with choices counts.
+/// [`pinned_text`] of the template, so the default of an input counts.
 fn version(text: &str, manifests: &str, version: &str) -> Result<(), TemplateProblem> {
     // The pattern is a constant that compiles; were it not to, no version would match.
     let above = Regex::new(r#"(?m)^  # renovate: depName=(\S+)\n  version: "?([^"\s]+)"?$"#).ok();
@@ -262,56 +230,13 @@ mod tests {
     }
 
     #[test]
-    fn choices_are_unique_match_the_pattern_and_hold_the_default() {
+    fn the_version_is_pinned_by_the_default_of_an_input() {
         let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         let catalog = Catalog::read(root).unwrap();
-        let mut dir = catalog.templates["mariadb"].clone();
+        let dir = &catalog.templates["mariadb"];
         let text = std::fs::read_to_string(root.join("templates/mariadb/template.yaml")).unwrap();
-        let found = |dir: &TemplateDir| {
-            let mut found = Problems::new(Path::new("template.yaml"));
-            problems(&catalog, "mariadb", dir, &text, &mut found);
-            found
-                .into_vec()
-                .into_iter()
-                .map(|p| (p.at, p.kind))
-                .collect::<Vec<_>>()
-        };
-        let kind = |p: TemplateProblem| ProblemKind::from(p);
-        // The version is pinned by the default of the input, not by the manifests.
-        assert_eq!(found(&dir), []);
-
-        let i = dir
-            .template
-            .inputs
-            .iter()
-            .position(|i| i.name == "version")
-            .unwrap();
-        let input = FieldPath::root().key("inputs").index(i);
-        let value = |j: usize| input.clone().key("choices").index(j).key("value");
-        let first = dir.template.inputs[i].choices[0].value.clone();
-        dir.template.inputs[i].choices[1].value = first;
-        assert_eq!(
-            found(&dir),
-            [(value(1), kind(TemplateProblem::ChoiceTwice))]
-        );
-
-        dir.template.inputs[i].choices[1].value = "docker.io/mariadb:10.6".to_owned();
-        assert_eq!(
-            found(&dir),
-            [(value(1), kind(TemplateProblem::ChoicePattern))]
-        );
-
-        dir.template.inputs[i].choices.remove(0);
-        dir.template.inputs[i].choices[0].value = catalog.templates["mariadb"].template.inputs[i]
-            .choices[1]
-            .value
-            .clone();
-        assert_eq!(
-            found(&dir),
-            [(
-                input.key("default"),
-                kind(TemplateProblem::DefaultNotAChoice)
-            )]
-        );
+        let mut found = Problems::new(Path::new("template.yaml"));
+        problems(&catalog, "mariadb", dir, &text, &mut found);
+        assert_eq!(found.into_vec(), []);
     }
 }
