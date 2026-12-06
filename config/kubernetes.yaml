@@ -14,7 +14,8 @@ e2e:
 # Templates run on kind only. The API
 # publishes these pinned versions with the measurements, so a reader can tell
 # which distributions a component passed on. sha256 is the checksum of each release asset; change it
-# with the version.
+# with the version. scripts/ci/pins.sh, a pull request check, compares each hash with
+# the release.
 k3s:
   version: v1.37.2+k3s1 # renovate: github-releases k3s-io/k3s
   sha256:
