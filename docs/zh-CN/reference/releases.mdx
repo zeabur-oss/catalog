@@ -3,7 +3,7 @@ title: 版本与 API
 description: 从静态 API 读取 catalog、固定 Zeabur Catalog 版本并验证 Sigstore 签名，或从指定 commit 构建版本文件。
 ---
 
-打上 `vX.Y.Z` tag 会构建 `bundle.tar.gz`、`api-v2.tar.gz`，以及 `SHA256SUMS` 和它的 Sigstore 签名包，并用它们创建草稿版本，由维护者发布。已发布的非预发布版本也会将 API 发布到 `https://oss-catalog.zeabur.com/v2/`。Zeabur Catalog 的版本号是这个仓库的发布编号。1.0 之前，像 0.1 升到 0.2 这样的更新可能改变 `bundle.tar.gz` 和仓库里的文件，但 `v2/` 的 API 只会按 [API](#api) 一节所说的方式变更，所以能读取 `v2` 的工具能读取 `v2` 上的每个版本。`v1/` 保留 API 主版本 1 的最后一个版本，也就是 v0.6.x。
+Release 工作流 每天运行一次：`main` 的文件和最新版本不同，且变更部分的 e2e 通过时，就发布 `main`。每个版本都有 `bundle.tar.gz`、`api-v2.tar.gz`，以及 `SHA256SUMS` 和它的 Sigstore 签名包，并把 API 发布到 `https://oss-catalog.zeabur.com/v2/`。步骤见[版本如何发布](#版本如何发布)。Zeabur Catalog 的版本号是这个仓库的发布编号，只会往上加。版本更新可能改变 `bundle.tar.gz` 和仓库里的文件，但 `v2/` 的 API 只会按 [API](#api) 一节所说的方式变更，所以能读取 `v2` 的工具能读取 `v2` 上的每个版本。`v1/` 保留 API 主版本 1 的最后一个版本，也就是 v0.6.x。
 
 ## 版本文件
 
@@ -116,9 +116,23 @@ v0.5.1 及以前的版本由 `zeabur-oss/.github` 的 `release.yml` 签署，验
 
 </Steps>
 
+## 版本如何发布
+
+`.github/workflows/release.yml` 每天在 `main` 上运行一次：
+
+1. `main` 的文件和最新版本 tag 相同时就停止。
+2. 对过时的组件和模板跑完整的 e2e：kind 1 节点和 3 节点、k3s、RKE2、KubeSolo。过时指的是最新版本里没有对应当前输入的通过测量。有 job 失败时，不发布任何东西，并打开或更新「The daily release failed」issue。第二天会再试一次。
+3. zeabur-oss-bot 把新的测量和最新版本的测量合并，连同 `VERSION` 提交到测过的 commit 上，再用最新版本的 patch + 1 为这个 commit 打 tag。这个 commit 不在 `main` 上，所以 tag 不会指向还没通过测试的组件或模板。
+4. tag 会再运行一次这个工作流：构建两次文件，第二次只从 cache.nixos.org 获取 nixpkgs，两次的字节不同就停止。接着签名并证明 `SHA256SUMS`，用已合并 pull request 的标题作为说明发布版本，再把 API 发布到 `/v2/`。
+
+维护者也可以手动发布：
+
+- **次版本。** 在 `main` 上运行 Release 工作流，并填入 `version`，例如 `v0.8.0`。这个版本必须在最新版本之后。
+- **回滚。** 在较早版本的 tag 上运行 Release 工作流：`gh workflow run release.yml --ref vX.Y.Z`。它会把那个版本的 API 重新发布到 `/v2/`。v0.7.1 之前的版本，`release.yml` 没有这一步，请改为运行 `gh workflow run pages --ref vX.Y.Z`。
+
 ## 从 commit 构建版本文件
 
-在任意 commit 运行以下命令：
+在版本的 tag 上运行以下命令：
 
 ```sh
 nix build .#release
@@ -139,4 +153,4 @@ nix build .#api
 
 `nix build .#api` 将 API 构建到 `result/v2/`，并用对应的 schema 检查每个文件。它从 `.#charts` 这个固定输出的 derivation 获取组件锁定的 chart 和 manifest（`chartDigest`、`urlDigests`）来渲染，不需要网络连接。锁定的版本变更时，`scripts/update-charts-hash.sh` 会把 chart 的新哈希写入 `nix/charts.hash`。Renovate 更新 chart 时，zeabur-oss-bot 会自动提交这个变更。`scripts/ci/release.sh <version> <dir>` 会按发布版本的方式，将 API 打包成 `api-v2.tar.gz`。
 
-这些命令构建的文件会与发布版本逐字节相同。工具可先从尚未发布的 commit 构建文件，等该 commit 发布后，再与已签名的版本比对。
+在 tag 上，这些命令构建的文件会与发布版本逐字节相同。版本 tag 的 commit 是在 `main` 的某个 commit 上加入 `measurements/` 和 `VERSION`。在 `main` 的 commit 上，同样的命令会构建出没有测量的 0.0.0 版。

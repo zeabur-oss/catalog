@@ -28,7 +28,6 @@ existing branch: `git rebase --signoff main`, then force-push.
 - Never copy secrets, account IDs, domains, IP addresses or cloud-specific
   settings into values. Test data goes in `components/<id>/e2e.yaml`, which is
   never published.
-- Do not edit `measurements/`; CI writes it.
 - Run `cargo run -p zeabur-catalog -- check` and `cargo run -p zeabur-catalog -- render`
   before pushing (inside `nix develop`). The render also runs the template lint;
   `render <id>` renders one component or template.
@@ -42,14 +41,13 @@ existing branch: `git rebase --signoff main`, then force-push.
   what you changed, what it needs and what installs it is installed on one node and
   smoke tested. A change to a shared file such as `config/` or `tools/` tests the
   `smokeRepresentative` list in `config/e2e.yaml` instead of everything. A queued change that touches no component or template skips it.
-- **After a push to `main` that changes a component or template, and every Saturday (`full`):**
-  what is stale, on one and three nodes, amd64 and arm64, with idle memory and CPU,
-  uninstall and leftover checks. A component or template is stale when it has no
-  passing run of its current inputs on a node count and architecture: its file, the
-  files of what it installs first, and the Kubernetes or distribution release in
-  `config/kubernetes.yaml`. What installs it runs too.
-  `go run ./tools/cmd/catalog list -tier full` prints that list. The release pull
-  request fails `check / ok` until it is empty (`scripts/ci/measurements.sh`).
+- **Once a day, before a release (`full`):** what is stale, on one and three nodes,
+  amd64 and arm64, with idle memory and CPU, uninstall and leftover checks. A component
+  or template is stale when the latest release has no passing run of its current inputs
+  on a node count and architecture: its file, the files of what it installs first, and
+  the Kubernetes or distribution release in `config/kubernetes.yaml`. What installs it
+  runs too. `go run ./tools/cmd/catalog list -tier full` prints that list, with the
+  latest release's `measurements/` in the checkout ([Releases](#releases)).
 
 Run `check` with `scripts/ci/check.sh`, and the other tiers with
 `go run ./tools/cmd/catalog e2e -tier smoke <ids>` or `-tier full <id>`. `check` needs no Docker. `smoke` and `full`
@@ -58,42 +56,40 @@ create kind clusters on a Linux machine with Docker.
 
 ## Releases
 
-The Release workflow, `.github/workflows/release.yml`, builds `bundle.tar.gz` and `api-v<N>.tar.gz`
-with `scripts/ci/release.sh`, signs their `SHA256SUMS` and attests them with `zeabur-oss-release`
-of [zeabur-oss/.github](https://github.com/zeabur-oss/.github), and verifies the draft against a
-rebuild.
+`.github/workflows/release.yml` releases `main` once a day, with no manual step:
 
-A pull request that changes what users of the catalog see (components, the index, the CLI, the
-release files) adds a change file. `nix develop -c knope document-change` asks for its level and
-summary and writes it to `.changeset/`; add paragraphs under the summary when it needs them:
+1. It stops when `main` has the files of the latest release tag.
+2. It runs `full` (`.github/workflows/e2e.yml`) on what is stale against the latest tag's
+   measurements. When a job fails, it releases nothing and opens or updates the issue "The daily
+   release failed" with the failed jobs and the run. The next day's run tries again; fix or revert
+   the change to unblock it.
+3. zeabur-oss-bot merges the new measurements with the latest tag's
+   (`catalog merge -keep`), commits them and `VERSION` on top of the tested commit and tags that
+   commit with the latest patch + 1. The commit is not on `main`.
+4. The tag runs the workflow again. It builds `bundle.tar.gz` and `api-v<N>.tar.gz` with
+   `scripts/ci/release.sh` twice, the second time with only nixpkgs from cache.nixos.org,
+   compares the bytes, signs and attests `SHA256SUMS` with `zeabur-oss-release` of
+   [zeabur-oss/.github](https://github.com/zeabur-oss/.github), publishes the release with notes
+   from the titles of the merged pull requests, and publishes its API under `/v<N>/`.
 
-```md
----
-default: patch
----
+A pull request title is a line of the release notes: write it for the users of the catalog. When
+users must act to upgrade, such as after an upgrade that the API server refuses, mark a commit and
+the title as a breaking change (`feat(format)!:`, or a `BREAKING CHANGE:` footer in the commit) and
+say how to migrate in the pull request body.
 
-# Longhorn's health check waits for the manager pods
-```
+- **A minor release.** Run the Release workflow on `main` with `version` (`v0.8.0`). A version must
+  be after the latest tag.
+- **A rollback.** Run the Release workflow on the release tag to publish its API again:
+  `gh workflow run release.yml --ref vX.Y.Z`. A tag from before the daily release has no such
+  workflow; run its `pages.yml` instead: `gh workflow run pages --ref vX.Y.Z`.
+- **Stale on a laptop.** `catalog list -tier full` compares with `measurements/` in the checkout,
+  which Git ignores on `main`. Copy in the latest release's first:
 
-Choose the level by the effect on users: `major` when they have to change something, `minor` for
-something new, `patch` for a fix (before 1.0, a `major` change makes the next minor
-version, such as 0.2.0 after 0.1.2, and a `minor` change the next patch). A change only to CI or tooling needs
-none; label the pull request `changelog: none` when its title is `feat`, `fix` or `perf` and users
-see no difference. The Changeset check enforces this. Keep each paragraph on one line: the section
-becomes the release body as it is.
-
-To release:
-
-1. Run the Release pull request workflow, with `prerelease: rc` for a release candidate. knope
-   turns the change files into the next `CHANGELOG.md` section and sets `version` in `flake.nix`,
-   and zeabur-oss-bot opens `chore(release): vX.Y.Z`. Edit `CHANGELOG.md` on that branch if the
-   section should read differently.
-2. Optionally rehearse: run the Release workflow by hand with the version. It builds the release
-   and publishes nothing.
-3. Merge the release pull request. zeabur-oss-bot tags the merge commit, and the Release workflow
-   creates the draft release with its files and verifies it. When the run has passed, check the
-   draft and publish it. If its verify job fails because of the check itself, fix
-   the check and run `verify` again from a checkout, as zeabur-oss/.github's README shows.
+  ```sh
+  git fetch --tags origin
+  tag=$(git tag --list | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/' | sort -V | tail -n 1)
+  git archive "$tag" measurements | tar -x
+  ```
 
 ## License
 

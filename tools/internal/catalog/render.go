@@ -54,6 +54,13 @@ func Run(stdin []byte, name string, args ...string) (string, error) {
 // release has a chartDigest, pull fails unless the chart matches it.
 func pull(rel Release) (string, error) {
 	dir := filepath.Join(CacheDir, "charts", cacheKey(rel.Repo, rel.Chart, rel.Version, rel.ChartDigest))
+	if rel.Repo == "" {
+		// The digest of an OCI chart is the one of its manifest, which a
+		// cached .tgz cannot be checked against, so pull it again.
+		if err := os.RemoveAll(dir); err != nil {
+			return "", err
+		}
+	}
 	m, _ := filepath.Glob(filepath.Join(dir, "*.tgz"))
 	if len(m) != 1 {
 		if err := os.MkdirAll(dir, 0o755); err != nil {

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # The files of a release: bundle.tar.gz from `nix build .#release`, and api-v<N>.tar.gz, the static
 # API of major N from `nix build .#api`, the build that Zeabur reads too. Both are reproducible:
-# the Release workflow verifies a draft by building them again.
-# CI builds them at flake.nix's version, so a Cargo.lock change that breaks the nix build fails
-# here first. A change inside v<N> keeps every file passing the schemas of the latest published
+# release.yml builds them twice and compares the bytes before it publishes them.
+# CI builds them at version 0.0.0, so a Cargo.lock change that breaks the nix build fails here
+# first. A change inside v<N> keeps every file passing the schemas of the latest published
 # release's api-v<N>.tar.gz and of each release in config/readers.txt, which released Zeabur
 # reads the API with; a breaking change goes to v<N+1>, which has none yet.
 #
@@ -13,8 +13,8 @@ cd "$(dirname "$0")/../.."
 
 flake=$(nix eval --raw .#zeabur-catalog.version)
 version=${1:-v$flake}
-# .#api names flake.nix's version.
-[[ ${version#v} == "$flake" ]] || { echo "release $version, but flake.nix has $flake" >&2; exit 1; }
+# .#api names the version in VERSION, which the commit of a release tag has.
+[[ ${version#v} == "$flake" ]] || { echo "release $version, but VERSION has $flake" >&2; exit 1; }
 if [[ $# == 0 ]]; then
   out=${CI_ARTIFACTS:-$PWD/out/ci}
   rm -rf "$out"

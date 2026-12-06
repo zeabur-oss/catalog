@@ -1,9 +1,10 @@
 # full: installs each component in a fresh cluster, on amd64 and arm64:
 # dependencies first, idle memory and CPU once they are stable, health and
-# smoke checks, uninstall and residue check. It tests components, or what is
-# stale when that is empty (catalog list -tier full). distributions picks the
-# distributions of one call; a matrix holds at most 256 jobs, so weekly.yml calls it
-# once for kind and once for the host distributions. Every run installs the same values.
+# smoke checks, uninstall and residue check. It tests what is stale against the
+# measurements of the release tag in measurements (catalog list -tier full).
+# distributions picks the distributions of one call; a matrix holds at most 256
+# jobs, so release.yml calls it once for kind and once for the host distributions.
+# Every run installs the same values.
 # - kind runs with 1 node and with 3 nodes. 1-node amd64 also installs every
 #   template with the components it requires, runs its smoke checks, then
 #   measures its idle memory and CPU.
@@ -13,6 +14,9 @@
 # - The matrix leaves out a component or template on an architecture that it,
 #   or a component that it requires, does not list in architectures; list logs
 #   each as skipped.
+# - The jobs restore only the downloads that they check on every read
+#   (.github/actions/e2e-downloads): release.yml commits their measurements to
+#   a release tag.
 name: e2e
 
 on:
@@ -22,10 +26,10 @@ on:
         description: Full tier distributions, separated by commas; kind runs with 1 and 3 nodes
         type: string
         required: true
-      components:
-        description: Component or template IDs, separated by commas; empty tests what is stale
+      measurements:
+        description: The release tag whose measurements/ the run compares with
         type: string
-        required: false
+        required: true
     outputs:
       ran:
         description: Whether the matrix had a job
@@ -49,12 +53,18 @@ jobs:
       # The catalog command builds zeabur-catalog to work out sourceDigest, with the dev shell's Rust.
       - name: Set up Nix
         uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
+      - name: Read the measurements of the release tag
+        shell: bash
+        env:
+          TAG: ${{ inputs.measurements }}
+        run: |
+          git fetch --depth=1 origin "refs/tags/$TAG"
+          git archive FETCH_HEAD measurements | tar -x
       - name: List the components to test
         id: list
         env:
           DISTRIBUTIONS: ${{ inputs.distributions }}
-          IDS: ${{ inputs.components }}
-        run: echo "matrix=$(nix develop -c go run ./tools/cmd/catalog list -tier full -distributions "$DISTRIBUTIONS" -ids "$IDS")" >> "$GITHUB_OUTPUT"
+        run: echo "matrix=$(nix develop -c go run ./tools/cmd/catalog list -tier full -distributions "$DISTRIBUTIONS")" >> "$GITHUB_OUTPUT"
 
   e2e:
     needs: matrix
@@ -63,7 +73,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      # The organisation runs 20 jobs at once and weekly.yml calls this twice: 12 at most,
+      # The organisation runs 20 jobs at once and release.yml calls this twice: 12 at most,
       # so pull requests still get runners.
       max-parallel: 6
       matrix:
@@ -76,8 +86,8 @@ jobs:
           persist-credentials: false
       - name: Set up Nix
         uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
-      - name: Restore the downloads
-        uses: ./.github/actions/downloads
+      - name: Restore the checked downloads
+        uses: ./.github/actions/e2e-downloads
       - name: iSCSI module for Longhorn
         if: matrix.component == 'longhorn'
         run: sudo modprobe iscsi_tcp
@@ -136,8 +146,17 @@ jobs:
           persist-credentials: false
       - name: Set up Nix
         uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
-      - name: Restore the downloads
-        uses: ./.github/actions/downloads
+      - name: Restore the checked downloads
+        uses: ./.github/actions/e2e-downloads
+      # The new measurements below replace the ones of the release tag; the
+      # components that this run did not test keep the tag's.
+      - name: Read the measurements of the release tag
+        shell: bash
+        env:
+          TAG: ${{ inputs.measurements }}
+        run: |
+          git fetch --depth=1 origin "refs/tags/$TAG"
+          git archive FETCH_HEAD measurements | tar -x
       - name: Download the 1-node kind amd64 measurements
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

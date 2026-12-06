@@ -3,7 +3,7 @@ title: Tests and CI
 description: Learn when each CI tier runs, what it checks, and how to configure template test inputs.
 ---
 
-`check` runs on every pull request, and `smoke` runs in the merge queue, on the commit about to land. `full` runs on what is stale, after a push to `main` that changes a component or template and every Saturday. Check that nothing is stale before tagging a commit. Each tier covers different checks, and later tiers run checks that earlier tiers don't cover. You can also run the same tests as CI: `scripts/ci/check.sh` for `check`, and `catalog e2e -tier smoke|full` for the others.
+`check` runs on every pull request, and `smoke` runs in the merge queue, on the commit about to land. `full` runs once a day on what is stale, before the daily release, which tags a commit only when nothing is stale. Each tier covers different checks, and later tiers run checks that earlier tiers don't cover. You can also run the same tests as CI: `scripts/ci/check.sh` for `check`, and `catalog e2e -tier smoke|full` for the others.
 
 ## Before you start
 
@@ -53,7 +53,7 @@ Then validate the output with kubeconform for every Kubernetes version listed in
 
 Then dry-run upgrades. For each component, apply the render of the pull request's base to the API server and send this one's render over it with `--dry-run=server`. The base is the merge-base with `main`, rendered with its own tools. When a release's CRDs differ, the check installs the base's CRDs first, applies the base's objects, then installs the new CRDs before the dry run, as an upgrade does. An object of the base that does not apply against the base's own CRDs fails the check. Namespaces, webhook configurations and Helm hooks are left out of the comparison, and so are the CRDs themselves. The check fails when the API server refuses an update, and names the component and the object. A StatefulSet whose `volumeClaimTemplates` change is one such case, because Kubernetes can't change that field in place.
 
-When the check fails, look first for a change that updates in place, such as keeping the field's value. If there is none, mark the change file in `.changeset/` as `major` and write the migration steps in it. The check then accepts that upgrade refusal and logs it as an intended break.
+When the check fails, look first for a change that updates in place, such as keeping the field's value. If there is none, mark a commit of the pull request as a breaking change, with `!` before the colon of its subject (`fix(postgresql)!:`) or a `BREAKING CHANGE:` footer, give the pull request title the `!` too, and write the migration steps in its body. The check then accepts that upgrade refusal and logs it as an intended break.
 
 </Step>
 
@@ -103,17 +103,17 @@ If a change affects `config/kubernetes.yaml`, `smoke` tests everything. If it af
 
 ## `full`: Test resource usage and cleanup
 
-`weekly.yml` calls `e2e.yml` to run `full` on what is stale, and on what installs it. It runs after a push to `main` that changes `components/` or `templates/`, every Saturday, and when you run it by hand. A manual run can test only some IDs instead (`components`).
+The daily release, `release.yml`, calls `e2e.yml` to run `full` on what is stale against the latest release tag, and on what installs it. [Releases](../reference/releases.mdx#how-a-release-is-made) describes the run.
 
 Each run records its inputs: the `sourceDigest` of the component or template, the `sourceDigest` of each component installed before it (`dependencies`), the release of each add-on that a host distribution installs (`addOns`), and the release that [`config/kubernetes.yaml`](../../config/kubernetes.yaml) pins, the kind node's `kubernetesVersion` or the host distribution's `distributionVersion`. A component or template is stale on a distribution, node count and architecture when it has no run there, its run there failed, or the inputs of that run differ from the current ones. `catalog list -tier full` prints what a run would test, and `catalog e2e -tier full` without IDs tests it.
 
-The inputs don't cover everything that can change a result. After one of these changes, run `weekly.yml` by hand with the IDs it affects in `components`:
+The inputs don't cover everything that can change a result. These changes leave the inputs as they are, so the daily release doesn't test them again:
 
 - An image tag or chart version that upstream points to new content.
 - The test itself, in `tools/`, or its settings in `config/e2e.yaml`.
 - The GitHub runner image.
 
-Before tagging a release, merge the open measurements pull request, then check that `catalog list -tier full` on the commit to tag prints an empty `include`. Otherwise run `weekly.yml` on `main`, merge its pull request and check again.
+To find what is stale on your machine, copy the latest release's `measurements/` into the checkout first, as [CONTRIBUTING.md](../../CONTRIBUTING.md#releases) shows.
 
 `full` creates a fresh kind cluster for each component on amd64 and arm64, once with 1 node and once with 3 nodes (`-nodes 1` or `-nodes 3`). Both install the same values.
 
@@ -182,7 +182,7 @@ Component measurements are stored in `measurements/components/<id>.json`, and te
 
 `full` also adds up the usage of the components that `components` in [`config/budget.yaml`](../../config/budget.yaml) lists, measured on 1-node kind on amd64, and checks the total against `budgetMiB` there.
 
-`weekly.yml` opens or updates one pull request to update `measurements/`. A run keeps the results already in that pull request, then drops each run whose inputs differ from those of the commit it tested, so a result of older files never stays. A run that tests nothing leaves the pull request as it is. One run goes at a time. A newer run replaces a waiting one and loses nothing, because it finds what is stale again. Renovate opens a pull request for each new upstream version and image digest.
+The daily release commits `measurements/` to the release tag only. A run keeps the results of the latest release, then drops each run whose inputs differ from those of the commit it tested, so a result of older files never stays. One run goes at a time. A newer run replaces a waiting one and loses nothing, because it finds what is stale again. Renovate opens a pull request for each new upstream version and image digest.
 
 ### Tests on k3s, RKE2 and KubeSolo
 

@@ -75,7 +75,7 @@ config/kubernetes.yaml                    Kubernetes versions; kind node version
 config/budget.yaml                        memory budget of one node for the listed components (MiB)
 config/e2e.yaml                           test-only values
 conformance/                              test cases for installers and template clients
-measurements/                             idle memory and CPU, written by CI
+measurements/                             idle memory and CPU, on release tags only
 crates/                                   the format types and the `zeabur-catalog` command (Rust)
 tools/                                    the `catalog` command (Go)
 docs/                                     the documentation

@@ -52,7 +52,7 @@ config/kubernetes.yaml                    Kubernetes 版本；e2e 使用的 kind
 config/budget.yaml                        所列元件在一個節點上的記憶體預算（MiB）
 config/e2e.yaml                           只在測試使用的值
 conformance/                              安裝工具和範本用戶端的測試案例
-measurements/                             閒置時的記憶體與 CPU，由 CI 寫入
+measurements/                             閒置時的記憶體與 CPU，只在版本 tag 上
 tools/                                    `catalog` 指令（Go）
 docs/                                     文件
 ```

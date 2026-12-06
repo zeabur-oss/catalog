@@ -3,7 +3,7 @@ title: Releases and the API
 description: Read the catalog from its static API, pin a Zeabur Catalog version and verify its Sigstore signature, or build the release files from a specific commit.
 ---
 
-Pushing a `vX.Y.Z` tag builds `bundle.tar.gz`, `api-v2.tar.gz`, and `SHA256SUMS` with its Sigstore signature bundle, and creates a draft release with them. A maintainer publishes the draft. Each published release that isn't a pre-release also publishes its API at `https://oss-catalog.zeabur.com/v2/`. The Zeabur Catalog version numbers the releases of this repository. Before 1.0, a minor release can change `bundle.tar.gz` and the files in this repository, but the API on `v2/` changes only as [The API](#the-api) describes, so a reader of `v2` reads every release on it. `v1/` keeps the last release of API major version 1, v0.6.x.
+Once a day, the Release workflow releases `main` when its files differ from the latest release, after the e2e of what changed passes. Each release has `bundle.tar.gz`, `api-v2.tar.gz`, and `SHA256SUMS` with its Sigstore signature bundle, and publishes its API at `https://oss-catalog.zeabur.com/v2/`. [How a release is made](#how-a-release-is-made) gives the steps. The Zeabur Catalog version numbers the releases of this repository and only goes up. A release can change `bundle.tar.gz` and the files in this repository, but the API on `v2/` changes only as [The API](#the-api) describes, so a reader of `v2` reads every release on it. `v1/` keeps the last release of API major version 1, v0.6.x.
 
 ## Release files
 
@@ -116,9 +116,23 @@ For deployment instructions, see [Deploy a template](../get-started/deploy-a-tem
 
 </Steps>
 
+## How a release is made
+
+`.github/workflows/release.yml` runs once a day on `main`:
+
+1. It stops when `main` has the files of the latest release tag.
+2. It runs the full e2e tier on kind with 1 and 3 nodes, k3s, RKE2 and KubeSolo, on what is stale: what has no passing measurement of its current inputs in the latest release. When a job fails, it releases nothing and opens or updates the issue "The daily release failed". The next day's run tries again.
+3. zeabur-oss-bot merges the new measurements with those of the latest release, commits them and `VERSION` on top of the tested commit, and tags that commit with the latest version's patch + 1. The commit isn't on `main`, so a tag never points to a component or template that has not passed.
+4. The tag runs the workflow again. It builds the files twice, the second time with only nixpkgs from cache.nixos.org, and stops unless both builds have the same bytes. It then signs and attests `SHA256SUMS`, publishes the release with notes from the titles of the merged pull requests, and publishes the API under `/v2/`.
+
+A maintainer can also release by hand:
+
+- **Minor release.** Run the Release workflow on `main` with a `version`, such as `v0.8.0`. It must come after the latest release.
+- **Rollback.** Run the Release workflow on the tag of an earlier release: `gh workflow run release.yml --ref vX.Y.Z`. It publishes that release's API under `/v2/` again. A release from before v0.7.1 has no such step in its `release.yml`; run `gh workflow run pages --ref vX.Y.Z` instead.
+
 ## Build the release files from a commit
 
-Run these commands at any commit:
+Run these commands at the tag of a release:
 
 ```sh
 nix build .#release
@@ -139,4 +153,4 @@ nix build .#api
 
 `nix build .#api` builds the API in `result/v2/` and checks each file against its schema. It renders the charts and manifests that the components pin (`chartDigest`, `urlDigests`) from `.#charts`, a fixed-output derivation, with no network. When a pin changes, `scripts/update-charts-hash.sh` writes the new hash of the charts to `nix/charts.hash`. Renovate's chart updates get this commit from zeabur-oss-bot automatically. `scripts/ci/release.sh <version> <dir>` packs the API into `api-v2.tar.gz` the same way a release does.
 
-These commands build files that are byte-for-byte identical to the release files. Tools can build from an unreleased commit, then compare the files with the signed release after that commit is released.
+At the tag, these commands build files that are byte-for-byte identical to the release files. The commit of a release tag adds `measurements/` and `VERSION` to a commit of `main`. At a commit of `main`, the same commands build version 0.0.0 without measurements.

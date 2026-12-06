@@ -182,7 +182,7 @@ func TestFailedRunMarksOnlyItsEnvironment(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Chdir(t.TempDir())
-			// The weekly job checks out main, fails on k3s arm64 and uploads its file.
+			// The e2e job fails on k3s arm64 and uploads its file.
 			writeFile(t, "measurements/components/traefik.json", main)
 			if err := markFailed(cfg, target{"k3s", 1}, "arm64", comp, c.env, Environment{}); err != nil {
 				t.Fatal(err)
@@ -220,7 +220,7 @@ func TestFailureSurvivesAnotherJobsStaleCopy(t *testing.T) {
 		k3sEnv("amd64", 22, day), k3sEnv("arm64", 22, day), kindEnv(1, "amd64", 22, day),
 	}}
 	// The k3s arm64 job fails. The 1-node kind job, merged after it, uploads
-	// its checkout of main with the old passing k3s measurements.
+	// a file with the old passing k3s measurements.
 	writeFile(t, "measurements/components/traefik.json", main)
 	arm := k3sEnv("arm64", 0, "")
 	if err := markFailed(cfg, target{"k3s", 1}, "arm64", comp, &arm, Environment{}); err != nil {

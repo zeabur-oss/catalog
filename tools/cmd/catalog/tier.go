@@ -18,7 +18,7 @@ import (
 // zeabur-catalog check, render and dry-run. smoke runs in
 // the merge queue: it installs and smoke tests what changed, what it needs and
 // what installs it, on 1-node kind amd64, in groups that share their
-// dependencies. full runs what is stale after a push to main and weekly: every
+// dependencies. full runs what is stale once a day, before the release: every
 // target and architecture in a fresh cluster each, with
 // idle usage, uninstall, and residue checks. With -cluster current, smoke and full use the current cluster
 // instead of kind.

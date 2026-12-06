@@ -5,7 +5,6 @@ mod tests {
     use std::collections::BTreeMap;
     use std::path::Path;
 
-    use zeabur_catalog_format::api::MeasurementFile;
     use zeabur_catalog_format::check::StrictProblem;
     use zeabur_catalog_format::common::Distribution;
     use zeabur_catalog_format::component::{Release, default_accounts};
@@ -74,19 +73,6 @@ mod tests {
                 automount_service_account_token: false,
             }
         );
-    }
-
-    #[test]
-    fn every_measurement_file_reads() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../measurements");
-        for kind in ["components", "templates"] {
-            for entry in std::fs::read_dir(root.join(kind)).unwrap() {
-                let path = entry.unwrap().path();
-                let text = std::fs::read_to_string(&path).unwrap();
-                check::from_yaml::<MeasurementFile>(&path, &text)
-                    .unwrap_or_else(|e| panic!("{}: {e:?}", path.display()));
-            }
-        }
     }
 
     fn traefik() -> String {
