@@ -1,0 +1,159 @@
+{
+  "id": "victoria-metrics-operator",
+  "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v2",
+    "detection": {
+      "crds": [
+        "vmsingles.operator.victoriametrics.com",
+        "vlsingles.operator.victoriametrics.com"
+      ],
+      "helmCharts": [
+        "victoria-metrics-operator"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/name": "victoria-metrics-operator"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "health": [
+      {
+        "advice": "VictoriaMetrics and VictoriaLogs objects can't be created or changed until the operator and its webhook run. Check its pods with kubectl -n observability get pods.",
+        "name": "operator",
+        "resource": {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "victoria-metrics-operator",
+          "namespace": "observability"
+        },
+        "timeout": "60s"
+      }
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.25.0-0",
+    "leftovers": [
+      "customresourcedefinitions",
+      "clusterroles/victoria-metrics-operator-cleanup-hook",
+      "clusterrolebindings/victoria-metrics-operator-cleanup-hook"
+    ],
+    "metadata": {
+      "homepage": "https://docs.victoriametrics.com/operator/",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "运行指标和日志的存储服务。"
+        },
+        "zh-TW": {
+          "summary": "執行指標與日誌的儲存服務。"
+        }
+      },
+      "name": "VictoriaMetrics operator",
+      "summary": "Runs the metrics and log stores."
+    },
+    "provides": {
+      "capability": "observability-operator"
+    },
+    "releases": [
+      {
+        "chart": "oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-operator",
+        "chartDigest": "sha256:1817be5446c975a306e404d6b605eafc45dbe6512a64d25b80d72f458fa4664a",
+        "name": "operator",
+        "namespace": "observability",
+        "releaseName": "victoria-metrics-operator",
+        "type": "helm",
+        "values": {
+          "admissionWebhooks": {
+            "certManager": {
+              "enabled": true
+            }
+          },
+          "crds": {
+            "cleanup": {
+              "enabled": true,
+              "image": {
+                "repository": "registry.k8s.io/kubectl",
+                "tag": "v1.36.0@sha256:63e5e76b746bb8b891a94968d380736c035e768dab0d56ddad1f50c750a4be39"
+              }
+            }
+          },
+          "env": [
+            {
+              "name": "VM_CONFIG_RELOADER_REQUEST_MEMORY",
+              "value": "16Mi"
+            }
+          ],
+          "image": {
+            "repository": "victoriametrics/operator",
+            "tag": "v0.75.2@sha256:237fac68b608c7ed7bc4c47ad25ebcb1cbe973c9a789661d2b6cfaa83093f87a"
+          },
+          "resources": {
+            "limits": {
+              "memory": "256Mi"
+            },
+            "requests": {
+              "cpu": "10m",
+              "memory": "72Mi"
+            }
+          },
+          "securityContext": {
+            "runAsNonRoot": true,
+            "runAsUser": 65534,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          }
+        },
+        "version": "0.68.1"
+      }
+    ],
+    "requires": [
+      {
+        "capability": "certificates"
+      }
+    ],
+    "security": {
+      "podSecurity": "restricted",
+      "summary": "Manages VictoriaMetrics and VictoriaLogs objects and their workloads in all namespaces. It can read every Secret, create pods in any namespace, and create ClusterRoles and bindings, so its token equals cluster-admin.\n"
+    }
+  },
+  "render": {
+    "kubernetesVersion": "1.37.0",
+    "workloads": [
+      {
+        "release": "operator",
+        "namespace": "observability",
+        "name": "victoria-metrics-operator",
+        "kind": "Deployment",
+        "replicas": 1,
+        "containers": [
+          {
+            "name": "operator",
+            "requests": {
+              "cpu": "10m",
+              "memory": "72Mi"
+            },
+            "limits": {
+              "memory": "256Mi"
+            }
+          }
+        ]
+      }
+    ],
+    "persistentVolumeClaims": []
+  },
+  "measurements": [],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

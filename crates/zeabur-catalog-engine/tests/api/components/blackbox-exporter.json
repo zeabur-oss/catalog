@@ -1,0 +1,136 @@
+{
+  "id": "blackbox-exporter",
+  "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v2",
+    "detection": {
+      "helmCharts": [
+        "prometheus-blackbox-exporter"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/name": "prometheus-blackbox-exporter"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.21.0-0",
+    "metadata": {
+      "homepage": "https://github.com/prometheus/blackbox_exporter",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "检查网站和端口是否响应，无响应时发出告警。"
+        },
+        "zh-TW": {
+          "summary": "檢查網站與連接埠是否回應，沒有回應時發出警示。"
+        }
+      },
+      "name": "Prometheus Blackbox Exporter",
+      "summary": "Checks that your sites and ports answer, and alerts when they don't."
+    },
+    "provides": {
+      "capability": "uptime-probes"
+    },
+    "releases": [
+      {
+        "chart": "oci://ghcr.io/prometheus-community/charts/prometheus-blackbox-exporter",
+        "chartDigest": "sha256:dff2a707004310c712745e884f548c4c63e6af43be14b831673b519b530c0fe8",
+        "name": "blackbox-exporter",
+        "namespace": "observability",
+        "type": "helm",
+        "values": {
+          "config": {
+            "modules": {
+              "http_2xx": {
+                "http": {
+                  "follow_redirects": true,
+                  "ip_protocol_fallback": true,
+                  "preferred_ip_protocol": "ip6",
+                  "valid_http_versions": [
+                    "HTTP/1.1",
+                    "HTTP/2.0"
+                  ]
+                },
+                "prober": "http",
+                "timeout": "5s"
+              },
+              "tcp_connect": {
+                "prober": "tcp",
+                "timeout": "5s"
+              }
+            }
+          },
+          "image": {
+            "registry": "quay.io",
+            "repository": "prometheus/blackbox-exporter",
+            "tag": "v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13"
+          },
+          "podSecurityContext": {
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "resources": {
+            "limits": {
+              "memory": "64Mi"
+            },
+            "requests": {
+              "cpu": "10m",
+              "memory": "16Mi"
+            }
+          }
+        },
+        "version": "11.20.2"
+      }
+    ],
+    "requires": [
+      {
+        "component": "victoria-metrics"
+      }
+    ],
+    "security": {
+      "podSecurity": "restricted",
+      "summary": "Has no API access and only makes outbound probes."
+    }
+  },
+  "render": {
+    "kubernetesVersion": "1.37.0",
+    "workloads": [
+      {
+        "release": "blackbox-exporter",
+        "namespace": "observability",
+        "name": "blackbox-exporter-prometheus-blackbox-exporter",
+        "kind": "Deployment",
+        "replicas": 1,
+        "containers": [
+          {
+            "name": "blackbox-exporter",
+            "requests": {
+              "cpu": "10m",
+              "memory": "16Mi"
+            },
+            "limits": {
+              "memory": "64Mi"
+            }
+          }
+        ]
+      }
+    ],
+    "persistentVolumeClaims": []
+  },
+  "measurements": [],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

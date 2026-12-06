@@ -1,0 +1,150 @@
+{
+  "catalog": {
+    "version": "0.0.0",
+    "commit": "67a7c9f24fab7420527c588fc3af13e9f6218328"
+  },
+  "kubernetes": [
+    "1.34.0",
+    "1.35.0",
+    "1.36.0",
+    "1.37.0"
+  ],
+  "distributions": [
+    {
+      "name": "k3s",
+      "version": "v1.37.2+k3s1"
+    },
+    {
+      "name": "rke2",
+      "version": "v1.37.2+rke2r1"
+    },
+    {
+      "name": "kubesolo",
+      "version": "v1.3.1"
+    }
+  ],
+  "components": [
+    {
+      "id": "blackbox-exporter",
+      "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk="
+    },
+    {
+      "id": "cert-manager",
+      "sourceDigest": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc="
+    },
+    {
+      "id": "cloudnative-pg",
+      "sourceDigest": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98="
+    },
+    {
+      "id": "crowdsec",
+      "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0="
+    },
+    {
+      "id": "dragonfly-operator",
+      "sourceDigest": "h1:PBCpMQ2tfnoZwfvSsVOeSVf66/fA1DW/CcyhBw/zljc="
+    },
+    {
+      "id": "external-secrets",
+      "sourceDigest": "h1:hc/oo18nRoe8VvKLAg1GnL6QkLHyk1Ge8g/rye68tRI="
+    },
+    {
+      "id": "falco",
+      "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk="
+    },
+    {
+      "id": "k8up",
+      "sourceDigest": "h1:kyfMRfo8rm3Gpz65L5fb4X8wVofYJn0cXJ2taU+8L/A="
+    },
+    {
+      "id": "keda",
+      "sourceDigest": "h1:nOvc7blA73VLFbCGxMA2mxdgZO8uSpreGfeLYiKh60U="
+    },
+    {
+      "id": "keda-http-add-on",
+      "sourceDigest": "h1:s1tOyEj7XxgGr00aUMCjSl2RohBsBodBNzwVgiik1fE="
+    },
+    {
+      "id": "keel",
+      "sourceDigest": "h1:ZBOme9Yl7Cv8E0A5arxgS0WtmHCzWnI1wDT2bFu9+nM="
+    },
+    {
+      "id": "local-path-provisioner",
+      "sourceDigest": "h1:xbYXniQc0UNyD2E0XlTaWSBhsptnh3kx2YWn0k2+Vvo="
+    },
+    {
+      "id": "longhorn",
+      "sourceDigest": "h1:DZQJFJ7Y2ote8hpFDwiB3u5ceZM167zA9U7OqWkir2c="
+    },
+    {
+      "id": "mariadb-operator",
+      "sourceDigest": "h1:gUSw4AgYrsHoEBpdRYMEp6UJm91KJsCQKFVc6MJn+EI="
+    },
+    {
+      "id": "metrics-server",
+      "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8="
+    },
+    {
+      "id": "moco",
+      "sourceDigest": "h1:0BqW37/no1hfulo+h1n8aGJGOix3cTdcYoqv+4BfjGA="
+    },
+    {
+      "id": "percona-mongodb",
+      "sourceDigest": "h1:aRMN1YKVz2pCUA7DnIkh8VLCSUGTXZQcOw7j8fUVD08="
+    },
+    {
+      "id": "reloader",
+      "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs="
+    },
+    {
+      "id": "seaweedfs-operator",
+      "sourceDigest": "h1:vfHrvJx6DuOAidccjtLp1FntWOPnsB1WYz0u65T+Q4A="
+    },
+    {
+      "id": "system-upgrade-controller",
+      "sourceDigest": "h1:lGilXi2t8g4uDt8d6CZviVhxcoApWZdt5DaJ5ZqscdQ="
+    },
+    {
+      "id": "tailscale-operator",
+      "sourceDigest": "h1:iogRBvOIbYO2vPLPqi//9USVnW1WU8bl7aTuCMKnf7Q="
+    },
+    {
+      "id": "traefik",
+      "sourceDigest": "h1:m7DCLwyLg3k2E1ARvMa8PFhOpxH0SKGXu6S+III8ynw="
+    },
+    {
+      "id": "trivy-operator",
+      "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g="
+    },
+    {
+      "id": "velero",
+      "sourceDigest": "h1:wX3cackj9Yn9FTMPeBRNUSrJ+2QHvpaDIF96/28vGiw="
+    },
+    {
+      "id": "vertical-pod-autoscaler",
+      "sourceDigest": "h1:A+zzOSsXKjGZaoqU2YNwMOGR5JzBDaMqoiLfv/XqzAw="
+    },
+    {
+      "id": "victoria-logs",
+      "sourceDigest": "h1:ICc3fy7KpC5ZTNtGE6dptYmojE8TwglVWnjZvdjnChE="
+    },
+    {
+      "id": "victoria-metrics",
+      "sourceDigest": "h1:4tmImMMXxNq9P9iXsOl3g9rwhLNvKEOyhyRJW+FFxDY="
+    },
+    {
+      "id": "victoria-metrics-operator",
+      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+    },
+    {
+      "id": "zeabur-builder",
+      "sourceDigest": "h1:Vc2Mx2T/lYn48+7cFS+6kR+OB+VjtnjCdqzHrdAcnOA="
+    }
+  ],
+  "templates": [
+    {
+      "id": "ghost",
+      "sourceDigest": "h1:J2f9kjbkefDs0A64HLGUI5iVpuNxj4hf8mD5MCZ8IxI="
+    }
+  ]
+}
