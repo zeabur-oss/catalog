@@ -67,13 +67,15 @@ security: {...}      # summary, risks with mitigations, unauthenticated and base
     locales: {...}
     default: docker.io/mariadb:12.3.3@sha256:4aaf88b3…
     required: false
-    validation: {pattern: '^docker\.io/mariadb:(12\.3|11\.8)\.[0-9]+@sha256:[0-9a-f]{64}$'}
+    validation: {pattern: '^docker\.io/mariadb:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$'}
     choices:
       - {label: "12.3", value: "docker.io/mariadb:12.3.3@sha256:4aaf88b3…"}
       - {label: "11.8", value: "docker.io/mariadb:11.8.9@sha256:e1d5495f…"}
 ```
 
 `zeabur-catalog check` 要求每個值都不重複且符合 `validation.pattern`，`default` 也要是其中一個值。自動產生的輸入欄位沒有選項。範本 lint 會為每個選項各渲染一次資源清單，所以選項指定的映像檔也要用 digest 固定。預設選項指定的是主要映像檔時，`metadata.version` 就是它的 tag，上一行要有 `# renovate: depName=<image>` 註解。Renovate 會在同一個 pull request 裡更新這些值、`default` 和 `metadata.version`。
+
+選項只決定表單顯示什麼。渲染和安裝只檢查 `validation.pattern`，選項以外但符合它的值也接受，所以選項更新後，已安裝的範本仍保留原本的映像檔。pattern 只寫每個值都必須有的部分，例如 registry、映像檔和 digest，版本清單交給選項。
 
 ## 服務
 
