@@ -11,6 +11,7 @@ pub mod installed;
 pub mod kube_version;
 pub mod namespace;
 pub mod objects;
+pub mod plan;
 pub mod pod_security;
 pub mod progress;
 pub mod quantity;

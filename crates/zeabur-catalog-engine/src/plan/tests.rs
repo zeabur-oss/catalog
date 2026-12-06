@@ -1,0 +1,419 @@
+#![expect(
+    clippy::disallowed_types,
+    reason = "the cases are objects as JSON, the shape the API server gives"
+)]
+
+use std::collections::BTreeMap;
+
+use k8s_openapi::api::apps::v1::Deployment;
+use k8s_openapi::api::core::v1::Node;
+use serde_json::json;
+
+use super::*;
+use crate::cluster::fake::{FakeCluster, ready};
+use crate::facts::facts;
+use crate::install::fixture::{fixed_bytes, manifests, snapshot};
+
+fn object(value: Value) -> DynamicObject {
+    serde_json::from_value(value).unwrap()
+}
+
+fn served(
+    group: &str,
+    version: &str,
+    resource: &str,
+    kind: &str,
+    namespaced: bool,
+) -> ServedResource {
+    ServedResource {
+        group: group.to_owned(),
+        version: version.to_owned(),
+        resource: resource.to_owned(),
+        kind: kind.to_owned(),
+        namespaced,
+        verbs: ["get", "list", "patch", "delete"]
+            .map(str::to_owned)
+            .to_vec(),
+    }
+}
+
+/// A k3s cluster with one node and helm-controller's `HelmChartConfig` CRD, with
+/// `spec.values` when `config_values`.
+fn k3s(config_values: bool) -> FakeCluster {
+    let cluster = FakeCluster::new(
+        "v1.36.5+k3s1",
+        vec![
+            served("", "v1", "namespaces", "Namespace", false),
+            served("", "v1", "secrets", "Secret", true),
+            served("", "v1", "nodes", "Node", false),
+            served("apps", "v1", "deployments", "Deployment", true),
+            served("batch", "v1", "jobs", "Job", true),
+            served("helm.cattle.io", "v1", "helmcharts", "HelmChart", true),
+            served(
+                "helm.cattle.io",
+                "v1",
+                "helmchartconfigs",
+                "HelmChartConfig",
+                true,
+            ),
+            served(
+                "apiextensions.k8s.io",
+                "v1",
+                "customresourcedefinitions",
+                "CustomResourceDefinition",
+                false,
+            ),
+        ],
+    );
+    cluster.put(
+        &erase::<Namespace>(),
+        object(
+            json!({"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": "kube-system"}}),
+        ),
+    );
+    cluster.put(
+        &erase::<Node>(),
+        object(json!({"apiVersion": "v1", "kind": "Node",
+                      "metadata": {"name": "a", "labels": {"kubernetes.io/arch": "amd64"}}})),
+    );
+    let spec = if config_values {
+        json!({"type": "object", "properties": {"values": {"type": "object"}}})
+    } else {
+        json!({"type": "object", "properties": {"valuesContent": {"type": "string"}}})
+    };
+    cluster.put(
+        &erase::<CustomResourceDefinition>(),
+        object(json!({
+            "apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition",
+            "metadata": {"name": "helmchartconfigs.helm.cattle.io"},
+            "spec": {
+                "group": "helm.cattle.io", "scope": "Namespaced",
+                "names": {"plural": "helmchartconfigs", "kind": "HelmChartConfig"},
+                "versions": [{"name": "v1", "served": true, "storage": true,
+                              "schema": {"openAPIV3Schema": {"type": "object",
+                                         "properties": {"spec": spec}}}}],
+            },
+        })),
+    );
+    cluster
+}
+
+/// The plan of `action` on `component`, on `cluster` as it is now.
+fn plan(
+    cluster: &FakeCluster,
+    action: Action,
+    component: &str,
+    given: &Values,
+) -> Result<Plan, PlanError> {
+    let snapshot = snapshot();
+    let facts = ready(facts(cluster)).map_err(read_error("the facts"))?;
+    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+    let world = World::new(
+        &snapshot,
+        &facts,
+        &labels,
+        &extra,
+        &|_, _, _, _| None,
+        Timestamp::UNIX_EPOCH,
+    );
+    let request = Request {
+        action,
+        component,
+        given,
+        manifests: &manifests(),
+    };
+    let mut random = fixed_bytes;
+    let planned = world.plan(cluster, &request, &mut random);
+    // A server plans on a multi-threaded runtime.
+    send(&planned);
+    ready(planned)
+}
+
+const fn send<T: Send>(_: &T) {}
+
+/// Writes the objects of the steps of `components`, as the caller sends them, and installs
+/// each `HelmChart` as helm-controller does: its Job completes.
+fn write(cluster: &FakeCluster, plan: &Plan, components: &[&str]) {
+    let writes = plan
+        .steps
+        .iter()
+        .filter(|s| components.contains(&s.component.as_str()))
+        .flat_map(|s| &s.writes);
+    for write in writes {
+        // A kind the cluster does not serve, as a CRD of a chart, is not written.
+        let Some(place) = write.place.as_ref() else {
+            continue;
+        };
+        assert_ne!(write.op, Op::Delete(None));
+        let mut object = write.object.clone();
+        if place.resource.kind == HelmChart::KIND {
+            let job = format!("helm-install-{}", place.name);
+            object.data["status"] = json!({"jobName": job});
+            cluster.put(
+                &erase::<Job>(),
+                self::object(json!({
+                    "apiVersion": "batch/v1", "kind": "Job",
+                    "metadata": {"name": job, "namespace": CHART_NAMESPACE,
+                                 "creationTimestamp": "2026-12-01T00:00:00Z"},
+                    "status": {"conditions": [{"type": "Complete", "status": "True"}]},
+                })),
+            );
+        }
+        cluster.put(&place.resource, object);
+    }
+}
+
+/// An available Deployment, as the Deployment controller reports it.
+fn deployment(namespace: &str, name: &str) -> DynamicObject {
+    object(json!({
+        "apiVersion": "apps/v1", "kind": "Deployment",
+        "metadata": {"name": name, "namespace": namespace},
+        "spec": {"replicas": 1},
+        "status": {
+            "observedGeneration": 1, "replicas": 1, "updatedReplicas": 1,
+            "readyReplicas": 1, "availableReplicas": 1,
+            "conditions": [{"type": "Available", "status": "True"}],
+        },
+    }))
+}
+
+fn progress_of(plan: &Plan, component: &str) -> Vec<Progress> {
+    (plan.steps.iter())
+        .filter(|s| s.component == component)
+        .map(|s| s.progress.clone())
+        .collect()
+}
+
+/// Given KEDA's steps written and its Deployments not there yet, when the add-on that needs it
+/// is planned, then the plan is held: KEDA's checks wait and the add-on's step is not written.
+/// Once the Deployments are available, the hold ends and the add-on's step is next.
+#[test]
+fn a_step_waits_for_the_health_checks_of_the_component_it_needs() {
+    let cluster = k3s(true);
+    let first = plan(
+        &cluster,
+        Action::Install,
+        "keda-http-add-on",
+        &Values::new(),
+    )
+    .unwrap();
+    assert_eq!(first.components, ["keda", "keda-http-add-on"]);
+    // Nothing is written: the first step is next, so nothing holds it.
+    assert!(!first.held);
+    assert!(first.checks.iter().all(|c| c.progress == Progress::Pending));
+
+    write(&cluster, &first, &["keda"]);
+    let held = plan(
+        &cluster,
+        Action::Install,
+        "keda-http-add-on",
+        &Values::new(),
+    )
+    .unwrap();
+    assert!(
+        progress_of(&held, "keda")
+            .iter()
+            .all(|p| *p == Progress::Ready)
+    );
+    let checks: Vec<(&str, &str, &Progress)> = (held.checks.iter())
+        .map(|c| (c.component.as_str(), c.name.as_str(), &c.progress))
+        .collect();
+    assert_eq!(
+        checks,
+        [
+            ("keda", "operator", &Progress::Waiting),
+            ("keda", "webhook", &Progress::Waiting),
+        ]
+    );
+    assert_eq!(progress_of(&held, "keda-http-add-on"), [Progress::Pending]);
+    assert!(held.held);
+    assert!(!held.done);
+
+    for name in ["keda-operator", "keda-admission-webhooks"] {
+        cluster.put(&erase::<Deployment>(), deployment("keda", name));
+    }
+    let next = plan(
+        &cluster,
+        Action::Install,
+        "keda-http-add-on",
+        &Values::new(),
+    )
+    .unwrap();
+    assert!(next.checks.iter().all(|c| c.progress == Progress::Ready));
+    assert_eq!(progress_of(&next, "keda-http-add-on"), [Progress::Pending]);
+    assert!(!next.held);
+}
+
+/// Given the add-on installed, when KEDA's removal is planned, then it is refused: the add-on
+/// still needs it.
+#[test]
+fn a_removal_is_refused_while_another_component_needs_it() {
+    let cluster = k3s(true);
+    let install = plan(
+        &cluster,
+        Action::Install,
+        "keda-http-add-on",
+        &Values::new(),
+    )
+    .unwrap();
+    write(&cluster, &install, &["keda", "keda-http-add-on"]);
+    assert_eq!(
+        plan(&cluster, Action::Remove, "keda", &Values::new()),
+        Err(PlanError::NeededBy {
+            component: "keda".to_owned(),
+            needing: vec!["keda-http-add-on".to_owned()],
+        })
+    );
+    // Without the add-on, nothing needs KEDA.
+    let add_on = plan(&cluster, Action::Remove, "keda-http-add-on", &Values::new()).unwrap();
+    assert!(add_on.ours);
+}
+
+/// Given `crowdsec` installed with its values in Traefik's chart, when its removal is planned,
+/// then Traefik's chart is first written again without them, then `crowdsec`'s objects are
+/// deleted with the preconditions read, and the plan lists what stays.
+#[test]
+fn a_removal_writes_the_target_again_deletes_and_lists_the_leftovers() {
+    let cluster = k3s(true);
+    let install = plan(&cluster, Action::Install, "crowdsec", &Values::new()).unwrap();
+    let components: Vec<&str> = install.components.iter().map(String::as_str).collect();
+    write(&cluster, &install, &components);
+
+    let removal = plan(&cluster, Action::Remove, "crowdsec", &Values::new()).unwrap();
+    let first = removal.steps.first().unwrap();
+    assert_eq!(
+        (first.component.as_str(), first.release.as_str()),
+        ("traefik", "traefik")
+    );
+    assert_eq!(first.progress, Progress::Pending);
+    assert!(first.writes.iter().all(|w| w.op == Op::Apply));
+    let deletes: Vec<&Write> = removal
+        .steps
+        .iter()
+        .skip(1)
+        .flat_map(|s| &s.writes)
+        .collect();
+    assert_ne!(deletes.len(), 0);
+    for write in deletes {
+        let place = write.place.as_ref().unwrap();
+        let found = cluster
+            .object(&place.resource, place.namespace.as_deref(), &place.name)
+            .unwrap();
+        let Op::Delete(Some(preconditions)) = &write.op else {
+            panic!("{} {} is not deleted", place.resource.kind, place.name);
+        };
+        assert_eq!(preconditions.uid, found.metadata.uid);
+        assert_eq!(
+            preconditions.resource_version,
+            found.metadata.resource_version
+        );
+        assert_ne!(place.resource.kind, Namespace::KIND);
+    }
+    for leftover in [
+        "persistentvolumeclaims",
+        "crowdsec/crowdsec-bouncer-key",
+        "crowdsec/crowdsec-lapi",
+    ] {
+        assert!(
+            removal.leftovers.iter().any(|l| l == leftover),
+            "{leftover} in {:?}",
+            removal.leftovers
+        );
+    }
+    assert!(removal.ours);
+    assert!(!removal.done);
+}
+
+/// The person's layer for Velero's release.
+fn velero_given() -> Values {
+    let velero = &snapshot().components["velero"];
+    let release = velero
+        .declaration
+        .release("velero")
+        .unwrap()
+        .helm()
+        .unwrap();
+    let mut item = release.values["configuration"]["backupStorageLocation"][0].clone();
+    item["bucket"] = json!("backups");
+    item["config"]["s3Url"] = json!("http://minio.minio:9000");
+    let Value::Object(layer) = json!({"configuration": {"backupStorageLocation": [item]}}) else {
+        unreachable!()
+    };
+    Values::from([(
+        "velero".to_owned(),
+        Settings {
+            releases: BTreeMap::from([("velero".to_owned(), layer)]),
+            secrets: BTreeMap::from([(
+                "velero/velero-credentials/cloud".to_owned(),
+                "[default]\naws_access_key_id=a\n".to_owned(),
+            )]),
+        },
+    )])
+}
+
+/// Given a layer the person sets, when the install is planned, then the layer's
+/// `HelmChartConfig` is the one write sent as the settings field manager, forced, and every
+/// other write is a plain apply. A cluster whose `HelmChartConfig` has no `spec.values` is
+/// refused.
+#[test]
+fn the_layer_is_the_one_forced_write() {
+    let cluster = k3s(true);
+    let install = plan(&cluster, Action::Install, "velero", &velero_given()).unwrap();
+    let ops: Vec<(String, &Op)> = (install.steps.iter())
+        .flat_map(|s| &s.writes)
+        .map(|w| {
+            (
+                format!(
+                    "{}/{}",
+                    kind(&w.object),
+                    w.object.metadata.name.clone().unwrap()
+                ),
+                &w.op,
+            )
+        })
+        .collect();
+    let settings: Vec<&str> = (ops.iter())
+        .filter(|(_, op)| **op == Op::ApplySettings)
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(settings, ["HelmChartConfig/velero"]);
+    assert!(
+        ops.iter()
+            .all(|(_, op)| matches!(op, Op::Apply | Op::ApplySettings))
+    );
+    assert!(ops.iter().any(|(name, _)| name == "HelmChart/velero"));
+
+    assert_eq!(
+        plan(&k3s(false), Action::Install, "velero", &velero_given()),
+        Err(PlanError::NoConfigValues)
+    );
+}
+
+/// Given an install, when its files are listed, then they are the manifest releases of the
+/// components it installs.
+#[test]
+fn the_downloads_are_the_files_of_the_manifest_releases() {
+    let cluster = k3s(true);
+    let snapshot = snapshot();
+    let facts = ready(facts(&cluster)).unwrap();
+    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+    let world = World::new(
+        &snapshot,
+        &facts,
+        &labels,
+        &extra,
+        &|_, _, _, _| None,
+        Timestamp::UNIX_EPOCH,
+    );
+    let urls = |action, id| -> Vec<String> {
+        (world.downloads(action, id).unwrap().into_iter())
+            .map(|d| d.url)
+            .collect()
+    };
+    assert!(
+        urls(Action::Install, "traefik")
+            .iter()
+            .any(|u| u.ends_with("/standard-install.yaml"))
+    );
+    assert_eq!(urls(Action::Install, "keda"), Vec::<String>::new());
+}
