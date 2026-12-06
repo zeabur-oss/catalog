@@ -8,9 +8,9 @@ metadata:
   summary: S3-compatible object storage that the SeaweedFS operator runs.
   locales:
     zh-TW:
-      summary: "相容 S3 的物件儲存，由 SeaweedFS 運算子執行。"
+      summary: "相容 S3 的物件儲存，由 SeaweedFS Operator 執行。"
     zh-CN:
-      summary: "兼容 S3 的对象存储，由 SeaweedFS 运算符运行。"
+      summary: "兼容 S3 的对象存储，由 SeaweedFS Operator 运行。"
   license: Apache-2.0
   # Also: https://github.com/seaweedfs/seaweedfs-operator
   homepage: https://github.com/seaweedfs/seaweedfs
@@ -54,9 +54,9 @@ security:
     S3 gateway asks for a key from the first start, and no port is public.
   locales:
     zh-TW:
-      summary: "SeaweedFS 運算子讓儲存伺服器不用 root 權限執行。S3 閘道從第一次啟動就要求金鑰，也沒有對外公開的連接埠。"
+      summary: "SeaweedFS Operator 讓儲存伺服器不用 root 權限執行。S3 閘道從第一次啟動就要求金鑰，也沒有對外公開的連接埠。"
     zh-CN:
-      summary: "SeaweedFS 运算符让存储服务器不用 root 权限运行。S3 网关从第一次启动就要求密钥，也没有对外公开的端口。"
+      summary: "SeaweedFS Operator 让存储服务器不用 root 权限运行。S3 网关从第一次启动就要求密钥，也没有对外公开的端口。"
   risks:
     - risk: >-
         Only the S3 gateway checks keys. The master, volume and filer servers

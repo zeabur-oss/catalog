@@ -1,6 +1,6 @@
 ## 簡介
 
-[SeaweedFS](https://github.com/seaweedfs/seaweedfs) 是分散式的檔案與物件儲存。這個範本把它當成相容 S3 的物件儲存來跑，由 SeaweedFS 運算子管理：一個 master、一個 volume 伺服器、一個 filer 和一個 S3 閘道，各自跑在自己的 Pod 裡。建立時你可以選名稱，以及存放物件的磁碟區大小。
+[SeaweedFS](https://github.com/seaweedfs/seaweedfs) 是分散式的檔案與物件儲存。這個範本把它當成相容 S3 的物件儲存來跑，由 SeaweedFS Operator 管理：一個 master、一個 volume 伺服器、一個 filer 和一個 S3 閘道，各自跑在自己的 Pod 裡。建立時你可以選名稱，以及存放物件的磁碟區大小。
 
 映像檔在範本裡以摘要值固定。目錄更新範本後，新建的儲存才會用上 SeaweedFS 新版。已經建立的儲存，只有在你換它的映像檔時才會更新。這時每個伺服器會一次一個 Pod 重新啟動，S3 會短暫停止。
 
@@ -27,7 +27,7 @@ S3 閘道從第一次啟動就要求金鑰。範本會產生一把管理員金�
 
 ### 替應用程式建立專用金鑰
 
-管理員金鑰留給自己用，替每個應用程式各建一把只能用它自己儲存桶的金鑰。用 SeaweedFS 運算子的 `S3Identity`、`S3Credentials`、`S3Policy` 和 `S3PolicyBinding` 物件，或閘道的 IAM API，建立身分和政策。請參考 SeaweedFS wiki 的 [S3 Configuration](https://github.com/seaweedfs/seaweedfs/wiki/S3-Configuration)。
+管理員金鑰留給自己用，替每個應用程式各建一把只能用它自己儲存桶的金鑰。用 SeaweedFS Operator 的 `S3Identity`、`S3Credentials`、`S3Policy` 和 `S3PolicyBinding` 物件，或閘道的 IAM API，建立身分和政策。請參考 SeaweedFS wiki 的 [S3 Configuration](https://github.com/seaweedfs/seaweedfs/wiki/S3-Configuration)。
 
 ### 使用 AWS CLI 或 SDK
 
@@ -44,8 +44,7 @@ SeaweedFS 支援常見的 S3 呼叫。把端點設成 `-s3` 的 Service，並開
 SeaweedFS 把每個儲存桶寫進它自己的磁碟卷，每個 100 MB，範本讓每 GiB 儲存空間有十個磁碟卷。每個新的儲存桶一次佔 7 個，所以小的儲存只放得下幾個儲存桶。請加大儲存空間，或少用幾個儲存桶。請參考 SeaweedFS wiki 的 [Volume Management](https://github.com/seaweedfs/seaweedfs/wiki/Volume-Management)。
 
 ### S3 閘道沒有啟動
-
-運算子等 master、volume 和 filer 伺服器就緒後，才會啟動閘道。檢查 Seaweed 和它的 Pod。各伺服器需要什麼，請參考 [SeaweedFS 運算子](https://github.com/seaweedfs/seaweedfs-operator)：
+Operator 等 master、volume 和 filer 伺服器就緒後，才會啟動閘道。檢查 Seaweed 和它的 Pod。各伺服器需要什麼，請參考 [SeaweedFS Operator](https://github.com/seaweedfs/seaweedfs-operator)：
 
 ```sh
 kubectl -n <namespace> get seaweed files

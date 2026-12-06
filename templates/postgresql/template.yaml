@@ -91,9 +91,9 @@ security:
     database port and no superuser login.
   locales:
     zh-TW:
-      summary: "CloudNativePG 運算子（CNPG）讓資料庫 Pod 不用 root 權限執行，並替每個叢集設好權限。資料庫沒有對外的連接埠，也不能用超級使用者登入。"
+      summary: "CloudNativePG Operator（CNPG）讓資料庫 Pod 不用 root 權限執行，並替每個叢集設好權限。資料庫沒有對外的連接埠，也不能用超級使用者登入。"
     zh-CN:
-      summary: "CloudNativePG 运算符（CNPG）让数据库 Pod 不用 root 权限运行，并为每个集群设好权限。数据库没有对外的端口，也不能用超级用户登录。"
+      summary: "CloudNativePG Operator（CNPG）让数据库 Pod 不用 root 权限运行，并为每个集群设好权限。数据库没有对外的端口，也不能用超级用户登录。"
   risks:
     - risk: >-
         The database pods need a Kubernetes API token, which the operator
@@ -104,11 +104,11 @@ security:
         operator needs it.
       locales:
         zh-TW:
-          risk: "資料庫 Pod 需要一個 Kubernetes API 權杖，由運算子負責管理。這個範本本身不會建立任何 Role 或綁定。"
-          mitigation: "檢查目錄裡的運算子建立了哪些權限，以及它產生的 Pod。資料庫 Pod 的權杖自動掛載要保持開啟，因為運算子需要它。"
+          risk: "資料庫 Pod 需要一個 Kubernetes API 權杖，由 Operator 負責管理。這個範本本身不會建立任何 Role 或綁定。"
+          mitigation: "檢查目錄裡的 Operator 建立了哪些權限，以及它產生的 Pod。資料庫 Pod 的權杖自動掛載要保持開啟，因為 Operator 需要它。"
         zh-CN:
-          risk: "数据库 Pod 需要一个 Kubernetes API 令牌，由运算符负责管理。这个模板本身不会创建任何 Role 或绑定。"
-          mitigation: "检查目录里的运算符创建了哪些权限，以及它生成的 Pod。数据库 Pod 的令牌自动挂载要保持开启，因为运算符需要它。"
+          risk: "数据库 Pod 需要一个 Kubernetes API 令牌，由 Operator 负责管理。这个模板本身不会创建任何 Role 或绑定。"
+          mitigation: "检查目录里的 Operator 创建了哪些权限，以及它生成的 Pod。数据库 Pod 的令牌自动挂载要保持开启，因为 Operator 需要它。"
     - risk: >-
         The image comes from the CloudNativePG component's image catalog, not
         from this template. Upgrading that component moves every database that

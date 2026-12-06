@@ -1,6 +1,6 @@
 ## 簡介
 
-這個範本跑一個由 CloudNativePG 運算子管理的 PostgreSQL 資料庫。建立時你可以選主版本、成員數、磁碟區大小和資源。
+這個範本跑一個由 CloudNativePG Operator 管理的 PostgreSQL 資料庫。建立時你可以選主版本、成員數、磁碟區大小和資源。
 
 資料庫的映像檔來自 CloudNativePG 元件附的 PostgreSQL 映像檔目錄，不是這個範本。升級 CloudNativePG 元件時，目錄會換成每個主版本最新的小版本，每個用這份目錄的資料庫會一次一個成員，換成新的映像檔。只有一個成員的資料庫會短暫停止。換主版本不會自動進行：請匯出資料，再還原到新的資料庫。
 
@@ -10,7 +10,7 @@
 
 1. 在 Zeabur 開源版的專案裡打開這個資料庫。**概覽**顯示它已就緒，就啟動好了。資料庫沒有網域，也沒有網頁。
 2. 同一個專案裡的應用程式連到以資料庫名稱加上 `-rw` 命名的 Service，例如 `postgresql-rw`，連接埠 `5432`，資料庫用 `app`，使用者用 `app`。在**概覽**的**連線**區塊可以看到**主機**、**連接埠**、**資料庫**和**使用者名稱**，按密碼旁的**顯示**就能讀取密碼。要把這些值當成變數交給應用程式，按同一區塊的**接到服務**。
-3. 運算子還會建立機密變數 `<名稱>-app`，例如 `postgresql-app`。專案裡沒有服務把它當成變數讀取，所以用 kubectl 讀取。密碼在 `password`：
+3. Operator 還會建立機密變數 `<名稱>-app`，例如 `postgresql-app`。專案裡沒有服務把它當成變數讀取，所以用 kubectl 讀取。密碼在 `password`：
 
    ```sh
    kubectl -n <namespace> get secret postgresql-app -o jsonpath='{.data.password}' | base64 -d

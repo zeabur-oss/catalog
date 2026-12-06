@@ -90,9 +90,9 @@ security:
     database port.
   locales:
     zh-TW:
-      summary: "MariaDB 運算子跑一個資料庫 Pod，不用 root 權限，套用受限設定，也沒有 Kubernetes API 權杖。運算子會產生 root 和 app 的密碼，存進機密。資料庫沒有對外的連接埠。"
+      summary: "MariaDB Operator 跑一個資料庫 Pod，不用 root 權限，套用受限設定，也沒有 Kubernetes API 權杖。Operator 會產生 root 和 app 的密碼，存進機密。資料庫沒有對外的連接埠。"
     zh-CN:
-      summary: "MariaDB 运算符运行一个数据库 Pod，不用 root 权限，套用受限设置，也没有 Kubernetes API 令牌。运算符会生成 root 和 app 的密码，存进机密。数据库没有对外的端口。"
+      summary: "MariaDB Operator 运行一个数据库 Pod，不用 root 权限，套用受限设置，也没有 Kubernetes API 令牌。Operator 会生成 root 和 app 的密码，存进机密。数据库没有对外的端口。"
   risks:
     - risk: >-
         The operator creates the database pod and its Services, Secrets and
@@ -104,11 +104,11 @@ security:
         ServiceAccount, whose token is not mounted.
       locales:
         zh-TW:
-          risk: "運算子會建立資料庫 Pod，以及它的 Service、機密和憑證。它執行的內容，是你使用這個目錄時要信任的一部分。"
-          mitigation: "檢查 MariaDB 運算子元件的權限，以及它建立的 Pod。這個 Pod 以受限的 Pod 安全性等級執行，用自己的 ServiceAccount，也不掛載它的權杖。"
+          risk: "Operator 會建立資料庫 Pod，以及它的 Service、機密和憑證。它執行的內容，是你使用這個目錄時要信任的一部分。"
+          mitigation: "檢查 MariaDB Operator 元件的權限，以及它建立的 Pod。這個 Pod 以受限的 Pod 安全性等級執行，用自己的 ServiceAccount，也不掛載它的權杖。"
         zh-CN:
-          risk: "运算符会创建数据库 Pod，以及它的 Service、机密和证书。它运行的内容，是你使用这个目录时要信任的一部分。"
-          mitigation: "检查 MariaDB 运算符组件的权限，以及它创建的 Pod。这个 Pod 以受限的 Pod 安全级别运行，用自己的 ServiceAccount，也不挂载它的令牌。"
+          risk: "Operator 会创建数据库 Pod，以及它的 Service、机密和证书。它运行的内容，是你使用这个目录时要信任的一部分。"
+          mitigation: "检查 MariaDB Operator 组件的权限，以及它创建的 Pod。这个 Pod 以受限的 Pod 安全级别运行，用自己的 ServiceAccount，也不挂载它的令牌。"
     - risk: >-
         A new patch release does not reach an existing database by itself. It
         keeps the image it was created with until you update it, and it then

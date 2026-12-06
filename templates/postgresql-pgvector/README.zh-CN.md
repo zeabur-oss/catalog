@@ -1,6 +1,6 @@
 ## 简介
 
-这个模板运行一个由 CloudNativePG 运算符管理的 PostgreSQL 18 数据库。扩展 [pgvector](https://github.com/pgvector/pgvector) 已经启用，你可以用 SQL 存储向量，并搜索最近的向量。
+这个模板运行一个由 CloudNativePG Operator 管理的 PostgreSQL 18 数据库。扩展 [pgvector](https://github.com/pgvector/pgvector) 已经启用，你可以用 SQL 存储向量，并搜索最近的向量。
 
 数据库名称是 `zeabur`，所有者是用户 `app`。只有一个实例，卷为 10Gi。
 
@@ -8,7 +8,7 @@
 
 1. 在 Zeabur 开源版的项目里打开 `postgresql` 数据库。**概览**显示它已就绪，就启动好了。数据库没有域名，也没有网页。
 2. 同一个项目里的应用连到 Service `postgresql-rw` 的 `5432` 端口，数据库用 `zeabur`，用户用 `app`。在**概览**的**连接**区块可以看到**主机**、**端口**、**数据库**和**用户名**，点密码旁的**显示**就能读取密码。要把这些值当成变量交给应用，点同一区块的**连接到服务**。
-3. 运算符还会创建机密变量 `postgresql-app`。项目里没有服务把它当成变量读取，所以用 kubectl 读取。密码在 `password`：
+3. Operator 还会创建机密变量 `postgresql-app`。项目里没有服务把它当成变量读取，所以用 kubectl 读取。密码在 `password`：
 
    ```sh
    kubectl -n <namespace> get secret postgresql-app -o jsonpath='{.data.password}' | base64 -d
