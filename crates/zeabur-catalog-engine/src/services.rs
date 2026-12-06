@@ -33,51 +33,65 @@ const WORKLOADS: [&str; 2] = ["Deployment", "StatefulSet"];
 
 /// A database custom resource of an operator that the catalog ships: its API group and kind,
 /// the port of the Service that the operator creates for it, and where its spec gives the
-/// resources of the database server. The operators run the pods at the `restricted` level.
+/// resources of each server of one member. The operators run the pods at the `restricted` level.
 struct Database {
     group: &'static str,
     kind: &'static str,
     port: (&'static str, u16),
-    resources: fn(DatabaseSpec) -> Option<ResourceRequirements>,
+    resources: fn(DatabaseSpec) -> Vec<Option<ResourceRequirements>>,
 }
 
-const DATABASES: [Database; 5] = [
+const DATABASES: [Database; 6] = [
     Database {
         group: "postgresql.cnpg.io",
         kind: "Cluster",
         port: ("postgresql", 5432),
-        resources: |spec| spec.resources,
+        resources: |spec| vec![spec.resources],
     },
     Database {
         group: "dragonflydb.io",
         kind: "Dragonfly",
         port: ("redis", 6379),
-        resources: |spec| spec.resources,
+        resources: |spec| vec![spec.resources],
     },
     Database {
         group: "k8s.mariadb.com",
         kind: "MariaDB",
         port: ("database", 3306),
-        resources: |spec| spec.resources,
+        resources: |spec| vec![spec.resources],
     },
     Database {
         group: "moco.cybozu.com",
         kind: "MySQLCluster",
         port: ("mysql", 3306),
         resources: |spec| {
-            spec.pod_template?
-                .spec?
-                .containers
-                .into_iter()
-                .find(|c| c.name == "mysqld")?
-                .resources
+            vec![
+                spec.pod_template
+                    .and_then(|t| t.spec)
+                    .and_then(|t| t.containers.into_iter().find(|c| c.name == "mysqld"))
+                    .and_then(|c| c.resources),
+            ]
         },
     },
     Database {
         group: "psmdb.percona.com",
         kind: "PerconaServerMongoDB",
         port: ("mongodb", 27017),
-        resources: |spec| spec.replsets.into_iter().next()?.resources,
+        resources: |spec| vec![spec.replsets.into_iter().next().and_then(|r| r.resources)],
+    },
+    // Object storage: the S3 gateway is the service, and each server of the cluster counts.
+    // https://github.com/seaweedfs/seaweedfs-operator/blob/1.0.46/internal/controller/controller_s3.go
+    Database {
+        group: "seaweed.seaweedfs.com",
+        kind: "Seaweed",
+        port: ("s3-http", 8333),
+        resources: |spec| {
+            [spec.master, spec.volume, spec.filer, spec.s3]
+                .into_iter()
+                .flatten()
+                .map(Some)
+                .collect()
+        },
     },
 ];
 
@@ -94,6 +108,15 @@ struct DatabaseSpec {
     /// MOCO: the `mysqld` container.
     #[serde(default)]
     pod_template: Option<PodTemplateSpec>,
+    /// SeaweedFS: each component holds its requests and limits inline.
+    #[serde(default)]
+    master: Option<ResourceRequirements>,
+    #[serde(default)]
+    volume: Option<ResourceRequirements>,
+    #[serde(default)]
+    filer: Option<ResourceRequirements>,
+    #[serde(default)]
+    s3: Option<ResourceRequirements>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -295,7 +318,7 @@ fn workloads(objects: &[Value], heads: &[Head], derived: &mut Derived) -> Vec<So
                 at,
                 labels: BTreeMap::new(),
                 container_ports: Vec::new(),
-                resources: vec![(database.resources)(spec)],
+                resources: (database.resources)(spec),
                 pod_security: PodSecurity::Restricted,
                 ports: vec![Port {
                     name: port_name.to_owned(),
@@ -699,6 +722,43 @@ mod tests {
                     host: "other.example.com".to_owned()
                 }
             )]
+        );
+    }
+
+    #[test]
+    fn a_seaweed_is_one_service_with_the_resources_of_its_servers() {
+        let server = json!({"replicas": 1, "requests": {"cpu": "50m", "memory": "128Mi"},
+                            "limits": {"cpu": "500m", "memory": "512Mi"}});
+        let mut volume = server.clone();
+        volume["requests"]["storage"] = json!("10Gi");
+        let objects = [
+            json!({"apiVersion": "seaweed.seaweedfs.com/v1", "kind": "Seaweed",
+            "metadata": {"name": "files"},
+            "spec": {"master": server, "volume": volume, "filer": server, "s3": server}}),
+        ];
+        let derived = derive(&objects);
+        assert_eq!(derived.problems, []);
+        let [service] = derived.services.as_slice() else {
+            panic!("one service: {:?}", derived.services);
+        };
+        assert_eq!(service.name, "files");
+        assert_eq!(
+            service
+                .ports
+                .iter()
+                .map(|p| (p.name.as_str(), p.port))
+                .collect::<Vec<_>>(),
+            [("s3-http", 8333)]
+        );
+        let resources = &service.resources;
+        assert_eq!(
+            (
+                resources.requests.cpu.as_str(),
+                resources.requests.memory.as_str(),
+                resources.limits.cpu.as_str(),
+                resources.limits.memory.as_str()
+            ),
+            ("200m", "512Mi", "2", "2Gi")
         );
     }
 

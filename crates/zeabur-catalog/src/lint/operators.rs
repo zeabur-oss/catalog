@@ -49,7 +49,7 @@ struct KindRule {
 }
 
 /// One entry for each operator kind. A CloudNativePG Cluster has two.
-const RULES: [KindRule; 10] = [
+const RULES: [KindRule; 11] = [
     KindRule {
         api_version: "postgresql.cnpg.io/v1",
         kinds: &["Cluster"],
@@ -105,6 +105,13 @@ const RULES: [KindRule; 10] = [
         provider: "moco",
         missing: LintRule::MocoProvider,
         check: Some(mysql_cluster),
+    },
+    KindRule {
+        api_version: "seaweed.seaweedfs.com/v1",
+        kinds: &["Seaweed"],
+        provider: "seaweedfs-operator",
+        missing: LintRule::SeaweedProvider,
+        check: Some(seaweed),
     },
     KindRule {
         api_version: "traefik.io/v1alpha1",
@@ -210,7 +217,7 @@ type PodContext = Obj<PodSecurityContext, ContextView>;
 type ContainerContext = Obj<SecurityContext, ContextView>;
 
 /// A map of resources, checked like a container's.
-fn resources(resources: &Obj<ResourceRequirements>, at: &str, found: &mut Found) {
+fn resources<V>(resources: &Obj<ResourceRequirements, V>, at: &str, found: &mut Found) {
     match &resources.typed {
         Ok(r) => requirements(Some(r), at, found),
         Err(message) => {
@@ -1127,6 +1134,130 @@ fn mysql_cluster(object: &Object<'_>, found: &mut Found) {
     );
 }
 
+/// The fields of a component of a `Seaweed` (`master`, `volume`, `filer` or `s3`) that the lint
+/// reads. The operator turns each into one container of a StatefulSet or, for `s3`, a Deployment.
+/// <https://github.com/seaweedfs/seaweedfs-operator/blob/1.0.46/api/v1/seaweed_types.go>
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SeaweedComponent {
+    #[serde(default)]
+    pod_security_context: PodContext,
+    #[serde(default)]
+    container_security_context: ContainerContext,
+    #[serde(default)]
+    service_account_name: Loose<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Seaweed {
+    #[serde(default)]
+    image: Loose<String>,
+    #[serde(default)]
+    labels: Labels,
+    #[serde(default)]
+    master: Obj<ResourceRequirements, SeaweedComponent>,
+    #[serde(default)]
+    volume: Obj<ResourceRequirements, SeaweedComponent>,
+    #[serde(default)]
+    filer: Obj<ResourceRequirements, SeaweedComponent>,
+    #[serde(default)]
+    s3: Obj<ResourceRequirements, SeaweedComponent>,
+}
+
+/// The fields of every component of a `Seaweed` that the lint allows. Left out: the `version`
+/// that replaces the image's tag, host networking, sidecars, init containers, extra volumes and
+/// arguments, Services and Ingresses of another type, and scheduling, which `spec` sets for all.
+const SEAWEED_COMPONENT: [&str; 12] = [
+    "replicas",
+    "requests",
+    "limits",
+    "labels",
+    "annotations",
+    "env",
+    "imagePullPolicy",
+    "serviceAccountName",
+    "podSecurityContext",
+    "containerSecurityContext",
+    "readinessProbe",
+    "livenessProbe",
+];
+
+/// Checks a SeaweedFS `Seaweed`: one digest-pinned image for every component, the template label
+/// on its pods, and the resources, security contexts and ServiceAccount of each component.
+fn seaweed(object: &Object<'_>, found: &mut Found) {
+    let at = object.at;
+    if !object.subject.has_risks() {
+        found.push(at, LintRule::SeaweedRisks);
+    }
+    let keys = view::<Spec<Keys>>(object.doc).spec;
+    let allowed = [
+        "image",
+        "imagePullPolicy",
+        "imagePullSecrets",
+        "labels",
+        "annotations",
+        "affinity",
+        "nodeSelector",
+        "tolerations",
+        "volumeServerDiskCount",
+        "master",
+        "volume",
+        "filer",
+        "s3",
+    ];
+    only_keys(&keys, &allowed, "Seaweed", at, found);
+    let spec = view::<Spec<Loose<Seaweed>>>(object.doc).spec.0;
+    if !pinned(&spec.image.0) {
+        found.push(at, LintRule::SeaweedDigest);
+    }
+    if spec.labels.label(TEMPLATE_LABEL) != object.subject.id {
+        found.push(&format!("{at}/labels"), LintRule::TemplateLabel);
+    }
+    let own: [(&str, &[&str]); 4] = [
+        (
+            "master",
+            &[
+                "persistence",
+                "volumeSizeLimitMB",
+                "volumePreallocate",
+                "garbageThreshold",
+                "defaultReplication",
+            ],
+        ),
+        (
+            "volume",
+            &[
+                "maxVolumeCounts",
+                "minFreeSpacePercent",
+                "compactionMBps",
+                "fileSizeLimitMB",
+                "idleTimeout",
+            ],
+        ),
+        ("filer", &["persistence", "maxMB"]),
+        ("s3", &["port", "iam", "configSecret", "domainName"]),
+    ];
+    let components = [&spec.master, &spec.volume, &spec.filer, &spec.s3];
+    for ((name, own), component) in own.into_iter().zip(components) {
+        if !component.present {
+            continue;
+        }
+        let at = format!("{at}/{name}");
+        let allowed = [&SEAWEED_COMPONENT[..], own].concat();
+        only_keys(&component.keys, &allowed, name, &at, found);
+        resources(component, &at, found);
+        let view = &component.view;
+        operand_context(
+            &view.pod_security_context,
+            &view.container_security_context,
+            &at,
+            found,
+        );
+        service_account(object, &view.service_account_name.0, &at, found);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -1342,6 +1473,36 @@ spec:
         )
     }
 
+    fn seaweed() -> String {
+        let component = |name: &str, own: &str| {
+            format!(
+                "  {name}:
+    replicas: 1{own}
+    serviceAccountName: db
+    requests: {{cpu: 10m, memory: 16Mi}}
+    limits: {{cpu: 100m, memory: 32Mi}}
+    podSecurityContext: {{runAsNonRoot: true, runAsUser: 1000, seccompProfile: {{type: RuntimeDefault}}}}
+    containerSecurityContext: {{allowPrivilegeEscalation: false, capabilities: {{drop: [ALL]}}}}
+"
+            )
+        };
+        format!(
+            "{SAFE}{ACCOUNT}---
+apiVersion: seaweed.seaweedfs.com/v1
+kind: Seaweed
+metadata: {{name: files}}
+spec:
+  image: chrislusf/seaweedfs{}
+  labels: {{templates.zeabur.com/template: app}}
+{}{}{}{}",
+            digest(),
+            component("master", "\n    volumeSizeLimitMB: 100"),
+            component("volume", "\n    maxVolumeCounts: 100"),
+            component("filer", ""),
+            component("s3", "\n    port: 8333"),
+        )
+    }
+
     /// The rules `manifest` breaks for a template with a risk that requires `provider`.
     fn database(manifest: &str, provider: &str) -> Vec<LintRule> {
         safety(&with_risk(template(&[], &[provider])), manifest)
@@ -1424,6 +1585,58 @@ spec:
         let sidecar = dragonfly + "  additionalContainers: [{name: x, image: x}]\n";
         assert_breaks!(
             database(&sidecar, provider),
+            LintRule::UnsupportedOverride { .. }
+        );
+    }
+
+    #[test]
+    fn seaweed_stays_in_the_template() {
+        let (seaweed, digest) = (seaweed(), digest());
+        let provider = "seaweedfs-operator";
+        assert_eq!(database(&seaweed, provider), []);
+        assert_breaks!(database(&seaweed, "moco"), LintRule::SeaweedProvider);
+        assert_breaks!(
+            safety(&template(&[], &[provider]), &seaweed),
+            LintRule::SeaweedRisks
+        );
+        let tag = replace(&seaweed, &format!("seaweedfs{digest}"), "seaweedfs:4.55");
+        assert_breaks!(database(&tag, provider), LintRule::SeaweedDigest);
+        let label = replace(
+            &seaweed,
+            "  labels: {templates.zeabur.com/template: app}\n",
+            "",
+        );
+        assert_breaks!(database(&label, provider), LintRule::TemplateLabel);
+        let root = replace(&seaweed, "runAsUser: 1000", "runAsUser: 0");
+        assert_breaks!(database(&root, provider), LintRule::PodSecurity { .. });
+        let unbounded = seaweed.replacen("\n    limits: {cpu: 100m, memory: 32Mi}", "", 1);
+        assert_breaks!(
+            database(&unbounded, provider),
+            LintRule::PositiveResource { .. }
+        );
+        let token = seaweed.replacen("\n    serviceAccountName: db", "", 1);
+        assert_breaks!(database(&token, provider), LintRule::OperandServiceAccount);
+        let version = seaweed.clone() + "  version: \"4.55\"\n";
+        assert_breaks!(
+            database(&version, provider),
+            LintRule::UnsupportedOverride { .. }
+        );
+        let host = replace(
+            &seaweed,
+            "    port: 8333\n",
+            "    port: 8333\n    hostNetwork: true\n",
+        );
+        assert_breaks!(
+            database(&host, provider),
+            LintRule::UnsupportedOverride { .. }
+        );
+        let embedded = replace(
+            &seaweed,
+            "  filer:\n    replicas: 1\n",
+            "  filer:\n    replicas: 1\n    s3: {enabled: true}\n",
+        );
+        assert_breaks!(
+            database(&embedded, provider),
             LintRule::UnsupportedOverride { .. }
         );
     }

@@ -60,7 +60,7 @@ The smoke checks are test data, so they go in `templates/<id>/e2e.yaml` under `s
 `template.yaml` has no list of services. `templates/<id>.json` publishes `services`, which the catalog reads from `manifests.yaml`:
 
 - Each Deployment and StatefulSet is a service with its `metadata.name`.
-- Each database of an operator is a service: a CloudNativePG `Cluster` (port `postgresql`, 5432), a `Dragonfly` (`redis`, 6379), a `MariaDB` (`database`, 3306), a MOCO `MySQLCluster` (`mysql`, 3306) and a `PerconaServerMongoDB` (`mongodb`, 27017). Its resources come from its spec.
+- Each database of an operator is a service: a CloudNativePG `Cluster` (port `postgresql`, 5432), a `Dragonfly` (`redis`, 6379), a `MariaDB` (`database`, 3306), a MOCO `MySQLCluster` (`mysql`, 3306), a `PerconaServerMongoDB` (`mongodb`, 27017) and a SeaweedFS `Seaweed` (`s3-http`, 8333). Its resources come from its spec; those of a `Seaweed` are the sum of its master, volume, filer and S3 servers.
 - The ports of a service are the named ports of the Services that select its pods.
 - The resources of a service are the sum of the requests and limits of its containers and its native sidecars (init containers with `restartPolicy: Always`). A quantity that the schema does not take, such as `1.5Gi` or `100u`, is written as whole bytes (`1536Mi`) or whole millicores (`1m`), rounded up.
 - The domains of a service are the hosts of the Ingresses and HTTPRoutes whose backend is a Service that selects its pods. A template with an HTTPRoute requires `traefik`, which installs the Gateway API.

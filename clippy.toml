@@ -7,7 +7,7 @@ allow-print-in-tests = true
 avoid-breaking-exported-api = false
 
 # Proper nouns that doc_markdown would otherwise ask to wrap in backticks.
-doc-valid-idents = ["ClusterIP", "HelmChart", "HelmChartConfig", "ServiceAccount", "StatefulSet", "DaemonSet", "APIService", "GatewayClass", "IngressClass", "CustomResourceDefinition", "NetworkPolicy", "NetworkPolicies", "PersistentVolumeClaim", "PersistentVolumeClaims", "CloudNativePG", "VictoriaLogs", "VictoriaMetrics", "KubeSolo", "TypeScript", "OpenAPI", "SemVer", ".."]
+doc-valid-idents = ["ClusterIP", "HelmChart", "HelmChartConfig", "ServiceAccount", "StatefulSet", "DaemonSet", "APIService", "GatewayClass", "IngressClass", "CustomResourceDefinition", "NetworkPolicy", "NetworkPolicies", "PersistentVolumeClaim", "PersistentVolumeClaims", "CloudNativePG", "SeaweedFS", "VictoriaLogs", "VictoriaMetrics", "KubeSolo", "TypeScript", "OpenAPI", "SemVer", ".."]
 
 # Read a known shape through a typed struct: a `k8s_openapi` type, or a local struct with
 # `#[derive(Deserialize)]`. Only data of any shape is read through `serde_json::Value`, in the
