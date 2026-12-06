@@ -133,8 +133,8 @@ Helm release 有两层。`values` 是 catalog 这一层：Zeabur 把它写进组
 
 ```yaml
 secrets:
-  - secretRef: {name: velero-credentials, key: cloud, namespace: velero}
-    description: Velero reads the bucket's credentials from this AWS-style credentials file.
+  - secretRef: {name: operator-oauth, key: client_secret, namespace: tailscale}
+    description: The operator authenticates with this OAuth client secret.
     required: true
   - secretRef: {name: velero-backup-key, key: key, namespace: velero}
     description: The S3 server encrypts every backup object with this SSE-C key.

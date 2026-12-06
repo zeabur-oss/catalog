@@ -8,8 +8,8 @@
 values:
   velero:
     configuration:
-      # Helm replaces a list as a whole, so the store location is the whole
-      # item of the release values with the bucket and URL set.
+      # The release has no location; the run sets the whole item, as a
+      # person does in the settings.
       backupStorageLocation:
         - name: default
           annotations: {helm.sh/resource-policy: keep}

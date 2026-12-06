@@ -18,9 +18,12 @@ distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.16.0-0"
 # The Secrets a person gives or Zeabur makes, all in the velero namespace.
 secrets:
+  # Not required: with no location set, Velero starts with this Secret empty.
   - secretRef: {name: velero-credentials, key: cloud, namespace: velero}
-    description: Velero reads the bucket's credentials from this AWS-style credentials file.
-    required: true
+    description: >
+      Velero reads the bucket's credentials for the location in the settings
+      from this AWS-style credentials file. Leave it empty when Zeabur's
+      Backups page sets the location.
   # Not required: Velero fails when caCertRef names a missing Secret, so the
   # Secret always exists, and an empty CA keeps the system CAs.
   - secretRef: {name: velero-ca, key: ca.crt, namespace: velero}
@@ -28,11 +31,6 @@ secrets:
       The CA certificate, in PEM, that signs the S3 endpoint's certificate,
       such as a self-hosted MinIO's own CA. Leave it empty for a store with a
       public certificate.
-  - secretRef: {name: velero-repo-credentials, key: repository-password, namespace: velero}
-    description: >
-      Kopia encrypts file-system backups with this password. Without the
-      Secret, Velero uses its built-in password, which is public.
-    generate: {type: random, bytes: 64, encoding: hex}
   - secretRef: {name: velero-backup-key, key: key, namespace: velero}
     description: >
       The S3 server encrypts every backup object, Secrets included, with this
@@ -78,24 +76,10 @@ releases:
         useSecret: true
         existingSecret: velero-credentials
       configuration:
-        backupStorageLocation:
-          # One S3 location; a person sets its bucket and URL.
-          - name: default
-            # Helm keeps the location when a later chart stops rendering it.
-            annotations: {helm.sh/resource-policy: keep}
-            provider: aws
-            default: true
-            # The Secret velero-ca; Velero checks the store's certificate with it.
-            caCertRef: {name: velero-ca, key: ca.crt}
-            config:
-              region: us-east-1
-              s3ForcePathStyle: "true"
-              # Velero writes Secrets into the backup as they are. The
-              # store encrypts them with the Secret velero-backup-key (SSE-C).
-              customerKeyEncryptionSecret: velero-backup-key/key
-        # Kopia file-system backups work on any storage class, local-path included.
-        uploaderType: kopia
-        # No node agent by default, so no volume copy. Backups opt in with deployNodeAgent.
+        # No location: Zeabur's Backups page writes one after the install, or
+        # a person sets one in the settings.
+        backupStorageLocation: []
+        # No node agent, so no volume copy.
         defaultVolumesToFsBackup: false
       # CSI snapshots need per-driver setup; use file-system backups instead.
       snapshotsEnabled: false
@@ -103,23 +87,23 @@ releases:
         # Idle between backups; chart sets none.
         requests: {cpu: 20m, memory: 64Mi}
         limits: {memory: 512Mi}
-      # No node agent: it runs as root on every node. A person turns it on.
+      # No node agent: it runs as root on every node, mounts host paths and
+      # needs the privileged Pod Security level.
       deployNodeAgent: false
-    # The values a person may change. The store location is a list item, and
-    # Helm replaces a list as a whole, so a person sets the whole item: the
-    # fixed fields are consts, and a partial item fails the settings.
+    # The values a person may change: an optional store location. Helm
+    # replaces a list as a whole, so a person sets the whole item: the fixed
+    # fields are consts, and a partial item fails the settings.
     settings:
       type: object
-      required: [configuration]
       properties:
         configuration:
           type: object
-          required: [backupStorageLocation]
           properties:
             backupStorageLocation:
               type: array
-              description: The S3 store where Velero keeps backups.
-              minItems: 1
+              description: >
+                The S3 store where Velero keeps backups. Leave it empty to
+                pick a destination on Zeabur's Backups page.
               maxItems: 1
               prefixItems:
                 - type: object
@@ -170,15 +154,6 @@ releases:
                           description: >
                             The bucket's region; S3-compatible services that
                             have none accept us-east-1.
-        deployNodeAgent:
-          type: boolean
-          description: >
-            Off by default. Set true to install the node agent on every node,
-            so Velero can copy volume files with Kopia. The agent runs as root,
-            mounts host paths, holds Velero's cluster-admin token, and needs
-            the velero namespace to allow the privileged Pod Security level.
-            Each Backup and Schedule must then set defaultVolumesToFsBackup to
-            true. While it is false, such a backup fails partly.
 
 detection:
   crds: [backups.velero.io, schedules.velero.io]
@@ -189,10 +164,9 @@ detection:
 
 security:
   summary: >
-    Bound to cluster-admin; reads and restores every object. By default no
-    Pod is privileged and the velero namespace needs only the baseline Pod
-    Security level. With deployNodeAgent, a root node agent on every
-    node holds the same token, mounts host paths and needs the privileged level.
+    Bound to cluster-admin; reads and restores every object. No Pod is
+    privileged, and no node agent runs, so backups hold objects but no volume
+    files.
   podSecurity: restricted
 
 # The chart's crds/ directory: Helm never deletes it.
