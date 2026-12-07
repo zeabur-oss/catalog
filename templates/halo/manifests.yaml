@@ -167,7 +167,7 @@ spec:
     labels:
       templates.zeabur.com/template: halo
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:16-minimal-trixie@sha256:fc189febbe8c683dcf7399b93d25af3ad7a4d74c061875db300c41f0ad85f77a
+  imageName: ghcr.io/cloudnative-pg/postgresql:16-minimal-trixie@sha256:7476a580f4d3ba287256d572cef52061d1579d9c2c77f77865f96b0fae080364
   enableSuperuserAccess: false
   enablePDB: true
   postgresUID: 26
