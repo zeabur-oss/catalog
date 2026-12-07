@@ -1,0 +1,43 @@
+{
+  "template": "litellm",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "litellm-db",
+          "kind": "Cluster",
+          "memory": "67Mi",
+          "cpu": "8m"
+        },
+        {
+          "workload": "litellm",
+          "kind": "Deployment",
+          "memory": "573Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "ghcr.io/berriai/litellm-non_root",
+          "version": "v1.106.3",
+          "digest": "sha256:4fe2270c8b66d25654514744ee6629445c255c0303c292fcbd2d973117a04207"
+        }
+      ],
+      "sourceDigest": "h1:hAQlQgPcVODXbXjZKsnl8Ntgn7D+yH5R8gAtaznibGE=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

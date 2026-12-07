@@ -1,0 +1,43 @@
+{
+  "template": "grafana",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "grafana-db",
+          "kind": "Cluster",
+          "memory": "72Mi",
+          "cpu": "25m"
+        },
+        {
+          "workload": "grafana",
+          "kind": "Deployment",
+          "memory": "271Mi",
+          "cpu": "31m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "grafana/grafana",
+          "version": "13.3.2",
+          "digest": "sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101"
+        }
+      ],
+      "sourceDigest": "h1:VItapVaCiDdNSqDuMjOCJUobC2lf2WbO86q+qhiB13I=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

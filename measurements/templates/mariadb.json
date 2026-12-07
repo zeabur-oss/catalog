@@ -1,0 +1,37 @@
+{
+  "template": "mariadb",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "mariadb",
+          "kind": "StatefulSet",
+          "memory": "92Mi",
+          "cpu": "14m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/mariadb",
+          "version": "12.3.3",
+          "digest": "sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3"
+        }
+      ],
+      "sourceDigest": "h1:SmBhgz9GmASCLRRWucjVERUcCfShtfBCLC7Ocrazcpc=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "mariadb-operator": "h1:gUSw4AgYrsHoEBpdRYMEp6UJm91KJsCQKFVc6MJn+EI=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

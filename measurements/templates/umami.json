@@ -1,0 +1,43 @@
+{
+  "template": "umami",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "umami-db",
+          "kind": "Cluster",
+          "memory": "53Mi",
+          "cpu": "6m"
+        },
+        {
+          "workload": "umami",
+          "kind": "Deployment",
+          "memory": "145Mi",
+          "cpu": "3m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "ghcr.io/umami-software/umami",
+          "version": "3.4.1",
+          "digest": "sha256:e69d1a7932e9dab0fc523edc7be1f3a53f3c261f57856fc2167ae74a8fc022e8"
+        }
+      ],
+      "sourceDigest": "h1:0yBa3Hij7d5xgxeJDvxCpumSEM+1oo3F5V/9vufOjIg=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

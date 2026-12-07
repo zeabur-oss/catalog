@@ -1,0 +1,36 @@
+{
+  "template": "openclaw",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "openclaw",
+          "kind": "Deployment",
+          "memory": "927Mi",
+          "cpu": "12m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "ghcr.io/openclaw/openclaw",
+          "version": "2026.10.7",
+          "digest": "sha256:fb26f0841659dc757f23feec9adeab51f11d76779a409db5d22e191b43841afa"
+        }
+      ],
+      "sourceDigest": "h1:kEnYcVl9591BdxkLwpduW3cMbtJStD3XcJtzqdmzVyw=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

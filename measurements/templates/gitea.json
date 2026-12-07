@@ -1,0 +1,43 @@
+{
+  "template": "gitea",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "gitea-db",
+          "kind": "Cluster",
+          "memory": "64Mi",
+          "cpu": "4m"
+        },
+        {
+          "workload": "gitea",
+          "kind": "Deployment",
+          "memory": "86Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.gitea.com/gitea",
+          "version": "28.2.0-rootless",
+          "digest": "sha256:94807314454f6525994a3b76286ba12bc7e7f8cd14f61d9e67431767f8103306"
+        }
+      ],
+      "sourceDigest": "h1:r776JvhyHytOvvoDd9qL/Abv096sSEvFf4/Mvms1B/8=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}
