@@ -283,19 +283,19 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "vlagent-collector",
           "kind": "DaemonSet",
-          "memory": "8Mi",
+          "memory": "7Mi",
           "cpu": "1m"
         },
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "9Mi",
           "cpu": "1m"
         }
       ],
@@ -318,7 +318,7 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
@@ -330,7 +330,7 @@
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "8Mi",
+          "memory": "9Mi",
           "cpu": "1m"
         }
       ],

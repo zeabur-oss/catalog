@@ -471,19 +471,19 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "cnpg-cloudnative-pg",
           "kind": "Deployment",
-          "memory": "20Mi",
-          "cpu": "3m"
+          "memory": "21Mi",
+          "cpu": "2m"
         },
         {
           "workload": "plugin-barman-cloud",
           "kind": "Deployment",
-          "memory": "12Mi",
+          "memory": "11Mi",
           "cpu": "1m"
         }
       ],
@@ -515,20 +515,20 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "cnpg-cloudnative-pg",
           "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "1m"
+          "memory": "20Mi",
+          "cpu": "2m"
         },
         {
           "workload": "plugin-barman-cloud",
           "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "0"
+          "memory": "11Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [

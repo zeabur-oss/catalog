@@ -567,19 +567,19 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "44Mi",
-          "cpu": "0"
+          "memory": "45Mi",
+          "cpu": "1m"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "41Mi",
+          "memory": "42Mi",
           "cpu": "1m"
         }
       ],
@@ -607,19 +607,19 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "46Mi",
+          "memory": "44Mi",
           "cpu": "1m"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "40Mi",
+          "memory": "41Mi",
           "cpu": "1m"
         }
       ],

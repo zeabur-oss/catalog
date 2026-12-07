@@ -300,14 +300,14 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
-          "memory": "9Mi",
-          "cpu": "0"
+          "memory": "10Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -333,13 +333,13 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "9Mi",
           "cpu": "0"
         }
       ],

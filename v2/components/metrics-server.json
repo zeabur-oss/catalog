@@ -304,14 +304,14 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "metrics-server",
           "kind": "Deployment",
           "memory": "17Mi",
-          "cpu": "2m"
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -334,13 +334,13 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "metrics-server",
           "kind": "Deployment",
-          "memory": "17Mi",
+          "memory": "18Mi",
           "cpu": "2m"
         }
       ],

@@ -410,19 +410,19 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "falco",
           "kind": "DaemonSet",
           "memory": "51Mi",
-          "cpu": "4m"
+          "cpu": "3m"
         },
         {
           "workload": "falco-falcosidekick",
           "kind": "Deployment",
-          "memory": "13Mi",
+          "memory": "12Mi",
           "cpu": "0"
         }
       ],
@@ -450,13 +450,13 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "falco",
           "kind": "DaemonSet",
-          "memory": "53Mi",
+          "memory": "54Mi",
           "cpu": "3m"
         },
         {

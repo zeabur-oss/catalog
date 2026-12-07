@@ -506,19 +506,19 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "cert-manager",
           "kind": "Deployment",
-          "memory": "25Mi",
+          "memory": "26Mi",
           "cpu": "0"
         },
         {
           "workload": "cert-manager-cainjector",
           "kind": "Deployment",
-          "memory": "18Mi",
+          "memory": "19Mi",
           "cpu": "0"
         },
         {
@@ -551,20 +551,20 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "cert-manager",
           "kind": "Deployment",
-          "memory": "27Mi",
-          "cpu": "0"
+          "memory": "25Mi",
+          "cpu": "1m"
         },
         {
           "workload": "cert-manager-cainjector",
           "kind": "Deployment",
           "memory": "18Mi",
-          "cpu": "1m"
+          "cpu": "0"
         },
         {
           "workload": "cert-manager-webhook",

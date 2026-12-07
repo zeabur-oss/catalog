@@ -414,7 +414,7 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
@@ -427,7 +427,7 @@
           "workload": "keda-add-ons-http-external-scaler",
           "kind": "Deployment",
           "memory": "11Mi",
-          "cpu": "2m"
+          "cpu": "3m"
         },
         {
           "workload": "keda-add-ons-http-interceptor",
@@ -459,7 +459,7 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
@@ -477,7 +477,7 @@
         {
           "workload": "keda-add-ons-http-interceptor",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "12Mi",
           "cpu": "1m"
         }
       ],

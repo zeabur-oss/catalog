@@ -1170,7 +1170,7 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
@@ -1182,26 +1182,26 @@
         {
           "workload": "vm-kube-state-metrics",
           "kind": "Deployment",
-          "memory": "24Mi",
+          "memory": "23Mi",
           "cpu": "0"
         },
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "61Mi",
-          "cpu": "8m"
+          "memory": "67Mi",
+          "cpu": "7m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "32Mi",
-          "cpu": "5m"
+          "memory": "31Mi",
+          "cpu": "6m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "110Mi",
-          "cpu": "11m"
+          "memory": "102Mi",
+          "cpu": "16m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
@@ -1235,44 +1235,44 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "vm-prometheus-node-exporter",
           "kind": "DaemonSet",
           "memory": "9Mi",
-          "cpu": "0"
+          "cpu": "1m"
         },
         {
           "workload": "vm-kube-state-metrics",
           "kind": "Deployment",
-          "memory": "26Mi",
+          "memory": "25Mi",
           "cpu": "0"
         },
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "66Mi",
-          "cpu": "4m"
+          "memory": "74Mi",
+          "cpu": "3m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
           "memory": "32Mi",
-          "cpu": "6m"
+          "cpu": "3m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "102Mi",
-          "cpu": "13m"
+          "memory": "118Mi",
+          "cpu": "8m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "23Mi",
-          "cpu": "1m"
+          "memory": "25Mi",
+          "cpu": "0"
         }
       ],
       "versions": [

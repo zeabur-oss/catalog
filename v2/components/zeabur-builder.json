@@ -1,6 +1,6 @@
 {
   "id": "zeabur-builder",
-  "sourceDigest": "h1:ocD+PGCJvvE/2CayP6FvaCee//zIQvMTlX1r5ptDNc8=",
+  "sourceDigest": "h1:C6HMsJLg1AmXBRv413V/H6jHpDH+WWm0OBCJLhwqo34=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v2",
     "detection": {
@@ -57,7 +57,7 @@
     },
     "releases": [
       {
-        "manifests": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: zot-builder\n  namespace: zot\nspec:\n  podSelector:\n    matchLabels: {app.kubernetes.io/name: zot}\n  policyTypes: [Ingress]\n  ingress:\n    - from:\n        - namespaceSelector:\n            matchLabels: {kubernetes.io/metadata.name: builder-system}\n          podSelector:\n            matchLabels: {app.kubernetes.io/name: buildkitd}\n        - namespaceSelector:\n            matchLabels: {kubernetes.io/metadata.name: builder-system}\n          podSelector:\n            matchLabels: {app.kubernetes.io/name: zeabur-builder}\n        # Any Pod in a project namespace can set this label.\n        - namespaceSelector:\n            matchLabels: {zeabur.com/project: \"true\"}\n          podSelector:\n            matchExpressions:\n              - {key: builder.zeabur.com/buildrun, operator: Exists}\n      ports:\n        - {port: 5000, protocol: TCP}\n",
+        "manifests": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: zot-builder\n  namespace: zot\nspec:\n  podSelector:\n    matchLabels: {app.kubernetes.io/name: zot}\n  policyTypes: [Ingress]\n  ingress:\n    - from:\n        - namespaceSelector:\n            matchLabels: {kubernetes.io/metadata.name: builder-system}\n          podSelector:\n            matchLabels: {app.kubernetes.io/name: buildkitd}\n        - namespaceSelector:\n            matchLabels: {kubernetes.io/metadata.name: builder-system}\n          podSelector:\n            matchLabels: {app.kubernetes.io/name: zeabur-builder}\n        - namespaceSelector:\n            matchLabels: {kubernetes.io/metadata.name: zeabur}\n          podSelector:\n            matchLabels: {app.kubernetes.io/name: zeabur}\n        # Any Pod in a project namespace can set this label.\n        - namespaceSelector:\n            matchLabels: {zeabur.com/project: \"true\"}\n          podSelector:\n            matchExpressions:\n              - {key: builder.zeabur.com/buildrun, operator: Exists}\n      ports:\n        - {port: 5000, protocol: TCP}\n",
         "name": "network-policies",
         "namespace": "zot",
         "type": "inline"
@@ -795,7 +795,7 @@
           "workload": "zot",
           "kind": "StatefulSet",
           "memory": "47Mi",
-          "cpu": "2m"
+          "cpu": "3m"
         }
       ],
       "versions": [
@@ -808,7 +808,7 @@
           "version": "0.3.3"
         }
       ],
-      "sourceDigest": "h1:ocD+PGCJvvE/2CayP6FvaCee//zIQvMTlX1r5ptDNc8=",
+      "sourceDigest": "h1:C6HMsJLg1AmXBRv413V/H6jHpDH+WWm0OBCJLhwqo34=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
         "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
@@ -841,7 +841,7 @@
         {
           "workload": "zot",
           "kind": "StatefulSet",
-          "memory": "47Mi",
+          "memory": "46Mi",
           "cpu": "2m"
         }
       ],
@@ -855,7 +855,7 @@
           "version": "0.3.3"
         }
       ],
-      "sourceDigest": "h1:ocD+PGCJvvE/2CayP6FvaCee//zIQvMTlX1r5ptDNc8=",
+      "sourceDigest": "h1:C6HMsJLg1AmXBRv413V/H6jHpDH+WWm0OBCJLhwqo34=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
         "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
@@ -901,7 +901,7 @@
           "version": "0.3.3"
         }
       ],
-      "sourceDigest": "h1:ocD+PGCJvvE/2CayP6FvaCee//zIQvMTlX1r5ptDNc8=",
+      "sourceDigest": "h1:C6HMsJLg1AmXBRv413V/H6jHpDH+WWm0OBCJLhwqo34=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
         "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
@@ -933,7 +933,7 @@
         {
           "workload": "zot",
           "kind": "StatefulSet",
-          "memory": "47Mi",
+          "memory": "46Mi",
           "cpu": "2m"
         }
       ],
@@ -947,7 +947,7 @@
           "version": "0.3.3"
         }
       ],
-      "sourceDigest": "h1:ocD+PGCJvvE/2CayP6FvaCee//zIQvMTlX1r5ptDNc8=",
+      "sourceDigest": "h1:C6HMsJLg1AmXBRv413V/H6jHpDH+WWm0OBCJLhwqo34=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
         "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
@@ -993,7 +993,7 @@
           "version": "0.3.3"
         }
       ],
-      "sourceDigest": "h1:ocD+PGCJvvE/2CayP6FvaCee//zIQvMTlX1r5ptDNc8=",
+      "sourceDigest": "h1:C6HMsJLg1AmXBRv413V/H6jHpDH+WWm0OBCJLhwqo34=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
         "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
@@ -1026,7 +1026,7 @@
           "workload": "zot",
           "kind": "StatefulSet",
           "memory": "46Mi",
-          "cpu": "2m"
+          "cpu": "3m"
         }
       ],
       "versions": [
@@ -1039,7 +1039,7 @@
           "version": "0.3.3"
         }
       ],
-      "sourceDigest": "h1:ocD+PGCJvvE/2CayP6FvaCee//zIQvMTlX1r5ptDNc8=",
+      "sourceDigest": "h1:C6HMsJLg1AmXBRv413V/H6jHpDH+WWm0OBCJLhwqo34=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
         "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
@@ -1054,7 +1054,7 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
@@ -1072,8 +1072,8 @@
         {
           "workload": "zot",
           "kind": "StatefulSet",
-          "memory": "47Mi",
-          "cpu": "2m"
+          "memory": "46Mi",
+          "cpu": "3m"
         }
       ],
       "versions": [
@@ -1086,7 +1086,7 @@
           "version": "0.3.3"
         }
       ],
-      "sourceDigest": "h1:ocD+PGCJvvE/2CayP6FvaCee//zIQvMTlX1r5ptDNc8=",
+      "sourceDigest": "h1:C6HMsJLg1AmXBRv413V/H6jHpDH+WWm0OBCJLhwqo34=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
         "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
@@ -1104,7 +1104,7 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
@@ -1122,8 +1122,8 @@
         {
           "workload": "zot",
           "kind": "StatefulSet",
-          "memory": "46Mi",
-          "cpu": "2m"
+          "memory": "47Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -1136,7 +1136,7 @@
           "version": "0.3.3"
         }
       ],
-      "sourceDigest": "h1:ocD+PGCJvvE/2CayP6FvaCee//zIQvMTlX1r5ptDNc8=",
+      "sourceDigest": "h1:C6HMsJLg1AmXBRv413V/H6jHpDH+WWm0OBCJLhwqo34=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
         "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
@@ -1186,7 +1186,7 @@
           "version": "0.3.3"
         }
       ],
-      "sourceDigest": "h1:ocD+PGCJvvE/2CayP6FvaCee//zIQvMTlX1r5ptDNc8=",
+      "sourceDigest": "h1:C6HMsJLg1AmXBRv413V/H6jHpDH+WWm0OBCJLhwqo34=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
         "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
@@ -1236,7 +1236,7 @@
           "version": "0.3.3"
         }
       ],
-      "sourceDigest": "h1:ocD+PGCJvvE/2CayP6FvaCee//zIQvMTlX1r5ptDNc8=",
+      "sourceDigest": "h1:C6HMsJLg1AmXBRv413V/H6jHpDH+WWm0OBCJLhwqo34=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
         "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="

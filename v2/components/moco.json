@@ -313,13 +313,13 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
           "workload": "moco-controller",
           "kind": "Deployment",
-          "memory": "19Mi",
+          "memory": "20Mi",
           "cpu": "1m"
         }
       ],
@@ -347,7 +347,7 @@
         "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
