@@ -55,14 +55,13 @@ curl -s https://oss-catalog.zeabur.com/v2/catalog.json | jq -r .catalog.version
 ```text
 components/<id>/component.yaml            一個上游；用途寫在 provides
 components/<id>/README*.md                元件的 README：README.md、README.zh-TW.md、README.zh-CN.md
-components/<id>/e2e.yaml                  元件的測試資料，不會發布（選用）
 templates/<id>/template.yaml              一個應用程式：輸入、安全性
 templates/<id>/manifests.yaml             範本的 Kubernetes 物件
 schema/v2/                                兩種檔案的 JSON Schema
 config/licenses.yaml                      OSI 核准的 SPDX 識別碼，以及只能選擇啟用的例外
 config/kubernetes.yaml                    Kubernetes 版本，以及 e2e 用的 kind 節點版本
 config/budget.yaml                        單節點的記憶體預算（MiB）
-config/e2e.yaml                           只給測試用的值
+crates/zeabur-catalog-e2e/                  Rust 叢集測試與選用的測試資料
 conformance/                              給安裝工具和範本用戶端測試的案例
 measurements/                             各工作負載 Pod 的閒置記憶體與 CPU，只在版本 tag 上
 tools/                                    `catalog` 指令（Go）

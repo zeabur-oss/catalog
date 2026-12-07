@@ -3,12 +3,12 @@ title: 测试与 CI
 description: 了解各层 CI 的运行时机和检查内容，并配置模板测试输入。
 ---
 
-`check` 在每个 pull request 中运行，`smoke` 在 merge queue 中、对即将合并的 commit 运行。`full` 每天在每日发布前运行一次，只测过期的项目。每日发布只在没有过期项目时才打 tag。各层分工检查，前一层未覆盖的项目会在后续层级运行。你也可以运行与 CI 相同的测试：`check` 用 `scripts/ci/check.sh`，其他层级用 `catalog e2e -tier smoke|full`。
+每个 pull request 都会运行 `check`。Merge queue 会对即将合并的 commit 运行 `smoke`。每日发布用 `full` 检查过期项目。
 
 ## 开始前
 
 - `check` 不需要 Docker。
-- `smoke` 和 `full` 会创建 kind 集群，需要 Linux 和 Docker。加上 `-cluster current`，就会改用 `KUBECONFIG` 指定的集群。
+- 在安装 Docker 的 Linux 主机或虚拟机上运行集群测试。若要让 `full` 使用已有的一次性集群，设置 `KUBECONFIG` 并加上 `-cluster current`。
 - 在 k3s、RKE2 和 KubeSolo 上测试时，发行版会直接装在主机上，所以要用一台没有 Docker、用完即弃的 Linux 主机，并有 root 权限。每项测试前后都会移除发行版，并清理 Pod 在主机上留下的挂载、网络接口、路由和防火墙规则。
 
 每个组件只有一组配置值。每项测试都安装相同的配置值，集群有 1 个或 3 个节点。
@@ -99,17 +99,18 @@ description: 了解各层 CI 的运行时机和检查内容，并配置模板测
 
 ## `smoke`：安装变更影响的项目
 
-`ci.yml` 在 merge queue 中会在 1 个节点的 amd64 kind 集群中安装以下项目，再运行冒烟测试（smoke check）：
+CI 在单节点 kind 集群上运行 Rust 集成测试。每项测试各自安装依赖组件，等待就绪，再运行所需的功能检查并卸载组件。集群中有意外残留的对象时，测试失败。
 
-- 有变更的组件和模板。
-- 变更的项目所需要的组件。
-- 会安装变更组件的组件和模板。
+Merge queue 测试有变更的组件和模板，也测试会安装该组件的项目。修改 `config/kubernetes.yaml` 时测试全部项目。共享代码或 CI 配置有变更时，加测 `zeabur-catalog e2e-list` 中的代表项目。仅修改 README 时跳过集群测试。
 
-进入 merge queue 时，测试的是 pull request 和队列基准 commit 之间的差异，pull request 本身不会启动 `smoke`。没有改动任何组件或模板时，没有东西要测，GitHub 会跳过 `smoke` job。请把 `smoke-ok` 设为必需检查，job 被跳过时这项检查会通过，`smoke` job 失败时会失败。
+要指定测试，在 CI 工作流选择分支并填写 `tests`。测试列表为空时，`smoke-ok` 检查会通过。有测试失败时，这项检查也会失败。
 
-共用依赖组件的测试会共用集群，依赖组件在每个集群中只安装一次。组件完成冒烟测试后就会卸载，除非同一集群后续的测试仍需要这个组件。
+从仓库根目录运行单项测试。
 
-变更 `config/kubernetes.yaml` 时，`smoke` 会测试所有项目。变更 `tools/`、`go.mod`、`go.sum`、flake、`config/` 的其他文件或工作流时，`smoke` 改测 [`config/e2e.yaml`](../../../config/e2e.yaml) 中 `smokeRepresentative` 列出的项目。
+```sh
+nix develop -c scripts/ci/e2e.sh component::velero
+nix develop -c scripts/ci/e2e.sh template::browserless
+```
 
 ## `full`：测试资源用量和清理
 
@@ -120,7 +121,7 @@ description: 了解各层 CI 的运行时机和检查内容，并配置模板测
 输入无法覆盖所有会影响结果的变更。下面这些变更不会改动输入，所以每日发布不会再测一次：
 
 - 上游让某个镜像 tag 或 chart 版本指向新内容。
-- `tools/` 中的测试本身，或 `config/e2e.yaml` 中的测试设置有变。
+- 测试代码或测试输入值有变。
 - GitHub runner 镜像更新。
 
 要在自己的电脑上找出过期的项目，先把最新版本的 `measurements/` 复制到 checkout 中，做法见 [CONTRIBUTING.md](../../../CONTRIBUTING.md#releases)。
@@ -147,27 +148,21 @@ description: 了解各层 CI 的运行时机和检查内容，并配置模板测
 
 <Step>
 
-### 运行健康检查和冒烟测试，再卸载
+### 运行健康检查，再卸载
 
-运行组件的健康检查和冒烟测试，再卸载组件。只要有任何残留项，测试就会失败。
+运行组件的健康检查，然后卸载组件。测试会检查是否留下 `leftovers` 以外的对象。
 
 </Step>
 
 </Steps>
 
-### 组件测试数据
-
-组件的测试数据放在 `components/<id>/e2e.yaml`：按 release 列出用户会设置的值，以及用户会提供的 Secret 值。e2e 会把这些值合并到 release 的配置值和 `contributes` 之上，与 helm-controller 合并用户的 `HelmChartConfig` 一样，并在安装前创建 Secret。[`config/e2e.yaml`](../../../config/e2e.yaml) 的 `overrides` 最后合并，只用来让组件能装在 kind 上。用到 `.S3` 的文本会启动下面说明的 S3 存储服务。详见[组件文件格式](../reference/component-format.mdx#测试数据)。
-
 ### 需要额外凭据的组件
 
-[`config/e2e.yaml`](../../../config/e2e.yaml) 的 `unready` 列出需要 CI 未持有凭据的组件。
-
-`full` 安装这些组件时不等待就绪，接着运行冒烟测试并卸载。
+Tailscale 需要 OAuth 凭据才能就绪。`full` 会安装并移除组件，跳过空闲用量的测量。
 
 ### 模板和资源预算
 
-`full` 会在 1 个节点的 amd64 kind 集群中安装每个模板及其需要的组件，运行冒烟测试，再用相同的采样方式测量模板 Namespace 内 Pod 的空闲内存和 CPU 用量。
+`full` 在单节点 amd64 kind 集群中安装模板和依赖组件，并测量模板命名空间内各 Pod 的空闲内存和 CPU 用量。
 
 组件的测量结果存放在 `measurements/components/<id>.json`，模板的存放在 `measurements/templates/<id>.json`。`environments` 里每个环境各有一条，由 `distribution`、`nodes`、`platform`、`kubernetesVersion` 和 `distributionVersion` 指明是哪个环境。`distribution` 是 `kind`、`k3s`、`rke2` 或 `kubesolo`。`nodes` 是节点数：kind 为 1 或 3，主机上的发行版为 1。`distributionVersion` 是装在主机上的发行版的版本，kind 没有这个字段。`result` 是 `passed` 或 `failed`，读取方遇到其他值一律当作没有通过。`versions` 列出组件每个 release 的版本，或模板每个镜像的 tag 和 digest。
 
@@ -208,52 +203,21 @@ description: 了解各层 CI 的运行时机和检查内容，并配置模板测
 
 每个测量环境都有 `sourceDigest`，记录那次运行安装的组件文件（模板则是 `template.yaml` 和 `manifests.yaml`）的哈希值，`dependencies` 则记录先安装的每个组件的 `sourceDigest`。API 在各组件的测量数据旁发布该组件的 `sourceDigest`。只有在某个发行版和平台上通过测试的记录，其哈希值与组件当前的值相同时，安装工具才算这个组件[通过该环境的测试](../reference/installers.mdx#通过测试的环境)。组件文件一改（包括里面的 release 版本），在新文件通过测试之前，都算未通过测试。在某个平台上测试失败后，该平台也算未通过测试，等下一次在该平台上通过才恢复。
 
-## 配置模板测试输入
+## 设置模板测试输入
 
-模板测试从 [`config/e2e.yaml`](../../../config/e2e.yaml) 获取输入值，不需要仓库 secrets。
+测试 crate 的 `src/templates.rs` 为模板声明的输入提供共享值。额外输入和前置对象写在 `crates/zeabur-catalog-e2e/src/templates/<id>.rs` 中，使用一次性测试数据。
 
-<Steps>
-
-<Step>
-
-### 配置共享和单独输入
-
-在 `config/e2e.yaml` 中配置：
-
-- `templateInputs`：提供给所有声明该输入的模板。
-- `templates.<id>`：提供给单个模板的输入值、测试前要先应用到 `templates-e2e-<id>` 的对象，以及要跳过的冒烟测试和原因。预先应用的对象可以包含输入值指定的 Secret。
-
-所有值都是可丢弃的测试数据。
-
-</Step>
-
-<Step>
-
-### 配置对象存储测试数据
-
-只要输入值使用 `.S3`，测试就会在 `templates-e2e-s3` 启动 SeaweedFS（`seaweedfs-operator`），使用测试 CA，并在 TCP 443 提供 HTTPS。备份和对象存储数据都会发送到这里。
-
-模板 Namespace 内的 `e2e-s3` Secret 会保存访问凭据，以及名为 `ca.crt` 的 CA 证书。
-
-模板使用 `backupCASecret` 这类可选输入接收 CA。无法使用自定义 CA 的模板只会跳过对应的冒烟测试。
-
-要改用其他存储服务，修改 `config/e2e.yaml` 中该模板的输入值。
-
-</Step>
-
-</Steps>
+需要对象存储时，测试会启动支持 HTTPS 的 SeaweedFS。模板命名空间内的 `e2e-s3` Secret 存放访问密钥和 `ca.crt` 证书。
 
 ## 确认结果
 
-`check` 会启动自己的 API server；`smoke` 和 `full` 会创建自己的 kind 集群，各自使用独立的 kubeconfig。
-
-测试结束后，各层级会删除自己创建的测试环境。加上 `-keep` 可保留环境。
+集群测试会创建独立的 kubeconfig，结束时删除集群。要保留 `full` 的测试环境，加上 `-keep`。
 
 ## 遇到问题
 
 | 界面或结果 | 接下来怎么处理 |
 | --- | --- |
 | `check` 因模板 Namespace 的 Pod Security 警告而失败 | 按照警告修正模板。警告会让模板测试失败。 |
-| 组件列在 `unready`，没有资源测量结果 | 检查 `config/e2e.yaml`。这些组件需要 CI 未持有的凭据，测试不测量资源用量。 |
+| Tailscale Operator 没有资源测量结果 | 测试安装时没有使用有效的 OAuth 客户端，因此跳过测量。 |
 | k3s、RKE2 或 KubeSolo 没有测试某个组件 | 检查组件的 `distributions` 是否包含该发行版。 |
 | 需要让节点从镜像站拉取镜像 | 配置 `ZEABUR_REGISTRY_MIRRORS`，值的格式为 `docker.io=http://mirror:5001,ghcr.io=...`。 |

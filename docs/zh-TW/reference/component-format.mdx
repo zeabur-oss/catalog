@@ -5,7 +5,7 @@ description: 按照共用外框與元件欄位撰寫 YAML，並用 digest 固定
 
 元件在整個叢集只安裝一次，所有專案共用。範本則是每個專案各自安裝，同一個範本可以裝很多次。
 
-每個元件放在自己的目錄 `components/<id>/component.yaml`，每個上游各用一個目錄。目錄裡只放 `component.yaml`、元件的 README，以及 CI 需要測試資料時的 `e2e.yaml`。`component.yaml` 使用 YAML，包含共用外框、安裝內容與設定。目錄名稱就是 ID，例如 `components/traefik/component.yaml` 的 ID 是 `traefik`。ID 只用小寫英文字母、數字和單一連字號，也不會和任何範本的 ID 相同。
+每個元件放在自己的目錄 `components/<id>/component.yaml`，每個上游各用一個目錄。目錄裡只放 `component.yaml` 和元件的 README。`component.yaml` 使用 YAML，包含共用外框、安裝內容與設定。目錄名稱就是 ID，例如 `components/traefik/component.yaml` 的 ID 是 `traefik`。ID 只用小寫英文字母、數字和單一連字號，也不會和任何範本的 ID 相同。
 
 ## 共用外框
 
@@ -125,7 +125,7 @@ provides:
 
 Helm release 有兩層。`values` 是 catalog 這一層：Zeabur 把這些值寫進元件的 `HelmChart`。使用者的修改寫進同名的 `HelmChartConfig`，helm-controller 會把修改合併到 catalog 這一層上面。mapping 會合併，list 則整個取代。
 
-`settings` 是一個 JSON Schema（draft 2020-12）物件，描述使用者可以在 release 裡設定哪些值。Zeabur 用這份 schema 產生表單。預設值寫在 `values` 裡並加上註解，不寫在 schema 裡。設了 `required` 的設定，使用者要在安裝前填好。經過 list 的路徑用 `items` 或 `prefixItems`，而且使用者要設定整個 list，因為 Helm 會整個取代 list。`zeabur-catalog check` 會檢查 `settings` 是有效的 schema、每個不再包含其他設定的設定都有 `description`，以及 release 的 `values` 疊上 `e2e.yaml` 的測試值後能通過 `settings`。
+`settings` 是一個 JSON Schema（draft 2020-12）物件，描述使用者可以在 release 裡設定哪些值。Zeabur 用這份 schema 產生表單。預設值寫在 `values` 裡並加上註解，不寫在 schema 裡。設了 `required` 的設定，使用者要在安裝前填好。經過 list 的路徑用 `items` 或 `prefixItems`，而且使用者要設定整個 list，因為 Helm 會整個取代 list。`zeabur-catalog check` 會檢查 `settings` 是有效的 schema、每個不再包含其他設定的設定都有 `description`，並用 `settings` 驗證 Rust 測試時實際使用的值。
 
 `generated` 列出 Zeabur 在第一次安裝時產生一次、寫進使用者那一層 `path` 的值。`path` 是以點分隔的 key。
 
@@ -160,30 +160,7 @@ releases:
 
 ## 測試資料
 
-`components/<id>/e2e.yaml` 存放元件的測試資料：依 release 列出使用者會設定的值，以及依 Secret 名稱和 key 列出使用者會提供的 Secret 值。檔案開頭是 `# Test data for catalog e2e; never published.`，API 不會發布這份檔案。`values` 和 `secrets` 裡的每段文字都是 Go `text/template`，可以用 `.S3`，也就是 e2e 啟動的 S3 儲存服務。`zeabur-catalog render`、`dry-run` 和 `check` 會改用預留值。每個 `required` secret 在這裡都要有值，而且這些值要能通過 `settings`。Helm 會整個取代 list，所以 list 裡的設定，測試值要寫出整個 list 項目。
-
-```yaml
-# Test data for catalog e2e; never published.
-values:
-  velero:                      # release name
-    configuration:
-      backupStorageLocation:
-        - name: default
-          bucket: "{{.S3.Bucket}}"
-          # … the rest of the list item
-secrets:
-  velero-credentials:          # Secret name
-    cloud: "[default]\naws_access_key_id={{.S3.AccessKey}}\n…"
-```
-
-`smoke` 列出 e2e 在 `health` 之後執行的額外檢查。這些檢查可能會套用物件，所以只有 e2e 會執行，API 也不會發布。每項檢查有 `name`、選填的 `manifest`（e2e 會把其中的物件套用到命名空間 `catalog-smoke`）、`wait` 清單，以及每次等待的 `timeout`，沒填時是 180 秒。每個 `wait` 項目用 `resource: <kind>/<name>` 指定物件，或用種類加上 `selector` 或 `all: true` 指定，該種類有命名空間時也要填 `namespace`。每一項要填 `condition`，格式是 `condition=<name>` 或 `jsonpath=<path>=<value>`；`Deployment`、`DaemonSet` 和 `StatefulSet` 不用填，rollout 完成就算就緒。遇到不認得的欄位時，`zeabur-catalog check` 會失敗。
-
-```yaml
-smoke:
-  - name: crds-established
-    wait:
-      - {resource: crd/proxyclasses.tailscale.com, condition: condition=Established}
-```
+當 CI 需要測試值時，建立 `crates/zeabur-catalog-e2e/src/components/<id>.rs`。依 release 填寫使用者會提供的 Helm 值，並依命名空間、名稱和 key 填寫必填的 Secret 值。覆寫 Helm 清單時，請填完整的清單。合併後的值須符合 release 的 `settings`，`check` 會驗證。`render` 等指令會以測試用的替代值取代 S3 連線資訊。
 
 `detection.csiDrivers` 列出元件提供的磁碟區所用的 CSI driver。移除元件前，會等到沒有 PersistentVolume 使用其中任何一個。要找對應的 StorageClass，看 `provisioner`。
 
@@ -205,7 +182,7 @@ resources:
 
 API 原樣發布 `resources.work`。排程器看的是請求量，所以安裝工具要把 `requests` 的記憶體用量加進元件渲染出的物件裡 Pod 的請求量。寫了 `cpu` 和 `memory` 以外的資源，或數量不大於零時，`validate` 會失敗。設定不會改變結果。
 
-`health` 列出唯讀檢查，讓安裝工具檢查已安裝的叢集。`resource` 用 Kubernetes 的方式指定物件：`apiVersion`、`kind`，該種類有命名空間時再加上 `namespace`，並且在下列兩種方式中只能選一種：用 `name` 指定單一物件，或用 `selector` 指定 Kubernetes 標籤選擇器選到的物件，選擇器可以有 `matchLabels` 和 `matchExpressions`。空的 `selector: {}` 會選到該種類的所有物件，和 Kubernetes 相同。[kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) 判定物件為 `Current` 時，物件就算就緒：工作負載已完成 rollout、Pod 已就緒、Job 已完成，其他物件則沒有回報 `Reconciling` 或 `Stalled` 狀況，而且有 `Ready` 狀況時該狀況為 `True`。物件沒有任何 kstatus 認得的狀況時，kstatus 也會判定為 `Current`，所以這類種類的檢查要填 `condition`，改為要求這個狀況是 `True`，不看 kstatus 的結果。`APIService` 和 `GatewayClass` 的檢查一定要填。`Deployment`、`DaemonSet`、`StatefulSet`、`Pod` 和 `Job` 的檢查不能填，因為 kstatus 會判定這些種類。每項檢查最多等待 `timeout`。檢查替 kstatus 會判定的種類填了 `condition`、有命名空間的內建種類缺少 `namespace`，或不分命名空間的種類填了 `namespace` 時，`zeabur-catalog check` 會失敗。自訂資源的 `namespace` 則由 `zeabur-catalog render` 和算繪結果中的 CRD 範圍比對。檢查失敗時，安裝工具會先顯示物件的原因和訊息，再顯示 `advice`，用英文告訴使用者該怎麼處理。健康檢查沒有 manifest，也不會套用任何物件。要建立物件的檢查放在 `e2e.yaml` 的 `smoke` 清單，只有 e2e 會執行，請見[測試資料](#測試資料)。e2e 在安裝完成後、執行 `smoke` 之前，先執行 `health`。
+`health` 列出唯讀檢查，讓安裝工具檢查已安裝的叢集。`resource` 用 Kubernetes 的方式指定物件：`apiVersion`、`kind`，該種類有命名空間時再加上 `namespace`，並且在下列兩種方式中只能選一種：用 `name` 指定單一物件，或用 `selector` 指定 Kubernetes 標籤選擇器選到的物件，選擇器可以有 `matchLabels` 和 `matchExpressions`。空的 `selector: {}` 會選到該種類的所有物件，和 Kubernetes 相同。[kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) 判定物件為 `Current` 時，物件就算就緒：工作負載已完成 rollout、Pod 已就緒、Job 已完成，其他物件則沒有回報 `Reconciling` 或 `Stalled` 狀況，而且有 `Ready` 狀況時該狀況為 `True`。物件沒有任何 kstatus 認得的狀況時，kstatus 也會判定為 `Current`，所以這類種類的檢查要填 `condition`，改為要求這個狀況是 `True`，不看 kstatus 的結果。`APIService` 和 `GatewayClass` 的檢查一定要填。`Deployment`、`DaemonSet`、`StatefulSet`、`Pod` 和 `Job` 的檢查不能填，因為 kstatus 會判定這些種類。每項檢查最多等待 `timeout`。檢查替 kstatus 會判定的種類填了 `condition`、有命名空間的內建種類缺少 `namespace`，或不分命名空間的種類填了 `namespace` 時，`zeabur-catalog check` 會失敗。自訂資源的 `namespace` 則由 `zeabur-catalog render` 和算繪結果中的 CRD 範圍比對。檢查失敗時，安裝工具會先顯示物件的原因和訊息，再顯示 `advice`，用英文告訴使用者該怎麼處理。健康檢查不會套用物件。需要建立物件的檢查放在 [Rust 測試](#測試資料)。
 
 提供 admission webhook（`ValidatingWebhookConfiguration` 或 `MutatingWebhookConfiguration`）的元件至少要有一項 `health` 檢查，這樣需要它的元件才會等 webhook 能回應後再安裝。沒有的話，`zeabur-catalog render` 會失敗。
 

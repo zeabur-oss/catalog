@@ -28,7 +28,9 @@ description: 创建组件文件、通过本地检查，并提交包含 signed-of
 
 参考类似的组件，创建 `components/<id>/component.yaml`，并在同一个目录写好 README。ID 是上游的名称，例如 `traefik`。在 `provides` 写明 capability，例如 `provides: {capability: ingress}`。
 
-在 `values` 中为每个 release 指定一组配置值。1 个节点和 3 个节点的集群都安装相同的配置值。每个配置值都要加一条注释说明原因。用户可以修改的值写在 release 的 `settings`，Secret key 写在 `secrets`，两者的测试值放在 `e2e.yaml`。详见[设置、自动生成的值与 Secret](../reference/component-format.mdx#设置自动生成的值与-secret)。
+在 `values` 中为每个 release 指定一组值。单节点和三节点集群使用同一组值。为每个值添加注释，说明设置原因。用户可修改的值写在 `settings`，Secret key 写在 `secrets`。详见[设置、自动生成的值与 Secret](../reference/component-format.mdx#设置自动生成的值与-secret)。
+
+默认测试会安装组件、运行健康检查，再卸载组件。需要测试值、节点设置或功能检查时，创建 `crates/zeabur-catalog-e2e/src/components/<id>.rs`，并在 `src/components.rs` 中注册。
 
 </Step>
 
@@ -42,8 +44,9 @@ description: 创建组件文件、通过本地检查，并提交包含 signed-of
 cargo run -p zeabur-catalog -- check         # schema, license, references, comments
 cargo run -p zeabur-catalog -- render        # helm template + kubeconform
 scripts/ci/check.sh                          # what every pull request runs
-go run ./tools/cmd/catalog e2e -tier full <id>
 ```
+
+在安装 Docker 的 Linux 主机或虚拟机上运行 `nix develop -c scripts/ci/e2e.sh component::<id>`。
 
 `validate` 检查 schema、许可证、引用和注释。`render` 运行 `helm template` 和 kubeconform。每个 pull request 都会运行 `check` 层。
 

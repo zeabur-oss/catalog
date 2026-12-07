@@ -6,14 +6,14 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use clap::Args;
-use k8s_openapi::jiff::{SignedDuration, Timestamp};
+use k8s_openapi::jiff::SignedDuration;
 use serde::de::DeserializeOwned;
 use tokio::runtime::Runtime;
 use tokio::time::Instant;
 use zeabur_catalog_engine::apply::Applied;
 use zeabur_catalog_engine::inputs::Values;
 use zeabur_catalog_engine::plan::{Action, StepPlan};
-use zeabur_catalog_engine::snapshot::{self, Fetched, Snapshot};
+use zeabur_catalog_engine::snapshot::Snapshot;
 use zeabur_catalog_engine::template;
 use zeabur_catalog_kube::{KubeCluster, Run, apply_template, install, remove};
 
@@ -106,6 +106,7 @@ pub(crate) fn install_command(root: &Path, args: InstallArgs) -> Result<(), Stri
                     &file.template,
                     &file.manifests,
                     options,
+                    &[],
                     deadline(timeout)?,
                 )
                 .await
@@ -229,14 +230,19 @@ fn deadline(timeout: Duration) -> Result<Instant, String> {
 fn read_values<T: DeserializeOwned + Default>(file: Option<&Path>) -> Result<T, String> {
     file.map_or_else(
         || Ok(T::default()),
-        |path| serde_json::from_slice(&read(path)?).map_err(|e| format!("{}: {e}", path.display())),
+        |path| {
+            let result = (|| {
+                Ok::<_, Box<dyn std::error::Error>>(serde_json::from_slice(&fs::read(path)?)?)
+            })();
+            result.map_err(|e| format!("{}: {e}", path.display()))
+        },
     )
 }
 
 fn snapshot(root: &Path, from: Option<&Path>, cache: &render::Cache) -> Result<Snapshot, String> {
     let version_dir = format!("v{}", api::MAJOR);
     if let Some(from) = from {
-        return load(&from.join(version_dir));
+        return zeabur_catalog_kube::load_snapshot(&from.join(version_dir));
     }
     let temp = tempfile::tempdir()
         .map_err(|e| format!("cannot create a directory for the checkout API: {e}"))?;
@@ -248,40 +254,5 @@ fn snapshot(root: &Path, from: Option<&Path>, cache: &render::Cache) -> Result<S
     };
     let dir = temp.path().join(version_dir);
     api::write(root, version.trim(), &api::commit(root)?, &dir, cache)?;
-    load(&dir)
-}
-
-fn load(dir: &Path) -> Result<Snapshot, String> {
-    let index = snapshot::index(&read(&dir.join("catalog.json"))?).map_err(|e| e.to_string())?;
-    let fetched = Fetched {
-        components: index
-            .components
-            .iter()
-            .map(|entry| {
-                let id = &entry.id;
-                let file = dir.join(format!("components/{id}.json"));
-                let decoded = read(&file).and_then(|bytes| {
-                    snapshot::component(&index, id, &bytes).map_err(|e| e.to_string())?
-                });
-                (id.clone(), decoded)
-            })
-            .collect(),
-        templates: index
-            .templates
-            .iter()
-            .map(|entry| {
-                let id = &entry.id;
-                let file = dir.join(format!("templates/{id}.json"));
-                let decoded = read(&file).and_then(|bytes| {
-                    snapshot::template(&index, id, &bytes).map_err(|e| e.to_string())?
-                });
-                (id.clone(), decoded)
-            })
-            .collect(),
-    };
-    Snapshot::assemble(index, fetched, None, Timestamp::now()).map_err(|e| e.to_string())
-}
-
-fn read(path: &Path) -> Result<Vec<u8>, String> {
-    fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
+    zeabur_catalog_kube::load_snapshot(&dir)
 }

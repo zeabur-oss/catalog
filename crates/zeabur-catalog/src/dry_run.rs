@@ -138,7 +138,7 @@ pub(crate) fn dry_run(root: &Path, render: &Path) -> Result<Vec<Problem>, String
     let dir = render.join(version);
     let mut plan = Plan::default();
     components(&catalog, &dir, &mut plan)?;
-    templates(root, &catalog, &dir, &mut plan)?;
+    templates(&catalog, &dir, &mut plan)?;
     prepare(&plan, &server.kubectl)?;
     let problems = send(&plan.sends, &server.kubectl)?;
     if !problems.is_empty() {
@@ -203,13 +203,12 @@ fn components(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), Stri
     Ok(())
 }
 
-/// Adds each template as its e2e run applies it: the objects of its `e2e.yaml` `setup`, its
+/// Adds each template as its e2e run applies it: the objects from its Rust test fixture, its
 /// render under `dir`, and the Secrets of its generated inputs, in a namespace with the Pod
 /// Security level of its services.
-fn templates(root: &Path, catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), String> {
+fn templates(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), String> {
     for (id, template) in &catalog.templates {
-        let run = crate::render::template::e2e(root, id, template)
-            .map_err(|e| format!("templates/{id}: {e}"))?;
+        let run = crate::render::template::e2e(id, template);
         let services = zeabur_catalog_engine::template::services(id, template)
             .map_err(|e| format!("templates/{id}: {e}"))?
             .services;
@@ -231,7 +230,12 @@ fn templates(root: &Path, catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Res
         plan.labelled.insert(run.namespace.clone(), namespace);
         let path = dir.join("templates").join(format!("{id}.yaml"));
         let rendered = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut texts = vec![run.setup.clone(), rendered];
+        let mut texts = vec![
+            run.fixture
+                .setup_yaml()
+                .map_err(|e| format!("templates/{id}: {e}"))?,
+            rendered,
+        ];
         if template
             .template
             .inputs

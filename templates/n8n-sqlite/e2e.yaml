@@ -1,8 +1,0 @@
-# Test data for catalog e2e; never published.
-smoke:
-  - name: workload-ready
-    resource: deployment/n8n
-    timeout: 900s
-  - name: runner-ready
-    resource: deployment/task-runner
-    timeout: 900s

@@ -58,11 +58,8 @@ impl KubeCluster {
     }
 
     /// The dynamic API for a collection in one namespace or across the cluster.
-    pub(crate) fn api(
-        &self,
-        resource: &ApiResource,
-        namespace: Option<&str>,
-    ) -> Api<DynamicObject> {
+    #[must_use]
+    pub fn api(&self, resource: &ApiResource, namespace: Option<&str>) -> Api<DynamicObject> {
         namespace.map_or_else(
             || Api::all_with(self.client.clone(), resource),
             |ns| Api::namespaced_with(self.client.clone(), ns, resource),
@@ -114,7 +111,6 @@ impl KubeCluster {
         resource: &ApiResource,
         object: &DynamicObject,
         manager: &str,
-        force: bool,
         dry_run: bool,
     ) -> Result<Written, ClusterError> {
         let name = object.metadata.name.as_deref().ok_or_else(|| {
@@ -122,7 +118,6 @@ impl KubeCluster {
         })?;
         let api = self.api(resource, object.metadata.namespace.as_deref());
         let params = PatchParams {
-            force,
             dry_run,
             ..PatchParams::apply(manager)
         };
@@ -267,8 +262,7 @@ impl Cluster for KubeCluster {
         object: &DynamicObject,
         dry_run: bool,
     ) -> Result<Written, ClusterError> {
-        self.patch(resource, object, FIELD_MANAGER, false, dry_run)
-            .await
+        self.patch(resource, object, FIELD_MANAGER, dry_run).await
     }
 
     async fn apply_settings(
@@ -277,7 +271,7 @@ impl Cluster for KubeCluster {
         object: &DynamicObject,
         dry_run: bool,
     ) -> Result<Written, ClusterError> {
-        self.patch(resource, object, SETTINGS_FIELD_MANAGER, true, dry_run)
+        self.patch(resource, object, SETTINGS_FIELD_MANAGER, dry_run)
             .await
     }
 

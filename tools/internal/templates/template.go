@@ -32,8 +32,6 @@ type Template struct {
 	Security Security  `yaml:"security" json:"security"`
 
 	Dir string `yaml:"-" json:"-"` // holds template.yaml and manifests.yaml
-	// E2E is the template's e2e.yaml, which holds only test data.
-	E2E E2EValues `yaml:"-" json:"-"`
 }
 
 // Metadata is a template's name, summary, version and docs.
@@ -122,37 +120,6 @@ type InputLocales map[catalog.Locale]struct {
 	Description string `yaml:"description" json:"description"`
 }
 
-// Smoke is an e2e check after install.
-type Smoke struct {
-	Name     string `yaml:"name" json:"name"`
-	Resource string `yaml:"resource" json:"resource"`
-	// What the object reaches, as a kubectl wait --for value. A deployment, statefulset or daemonset
-	// has none: it is ready when its rollout is complete.
-	Condition string `yaml:"condition" json:"condition,omitempty"`
-	Timeout   string `yaml:"timeout" json:"timeout"`
-	// A request through a port-forward to the Service.
-	HTTP *struct {
-		Service string `yaml:"service" json:"service"`
-		Port    int    `yaml:"port" json:"port"`
-		Path    string `yaml:"path" json:"path"`
-		// GET or POST; GET when empty.
-		Method string `yaml:"method" json:"method,omitempty"`
-		// A JSON request body.
-		Body     string `yaml:"body" json:"body,omitempty"`
-		Status   int    `yaml:"status" json:"status"`
-		Contains string `yaml:"contains" json:"contains,omitempty"`
-	} `yaml:"http" json:"http,omitempty"`
-	// One read-only SELECT on the CloudNativePG primary of Cluster, or as root on the
-	// first member of the MariaDB named MariaDB. It names one of the two.
-	SQL *struct {
-		Cluster  string `yaml:"cluster" json:"cluster,omitempty"`
-		MariaDB  string `yaml:"mariadb" json:"mariadb,omitempty"`
-		Database string `yaml:"database" json:"database"`
-		Query    string `yaml:"query" json:"query"`
-		Expect   string `yaml:"expect" json:"expect"`
-	} `yaml:"sql" json:"sql,omitempty"`
-}
-
 // Load reads templates/<id>/template.yaml under root, sorted by ID.
 func Load(root string) ([]*Template, error) {
 	files, err := filepath.Glob(filepath.Join(root, "templates", "*", "template.yaml"))
@@ -169,9 +136,6 @@ func Load(root string) ([]*Template, error) {
 		t := &Template{Dir: filepath.Dir(f), ID: filepath.Base(filepath.Dir(f))}
 		if err := yaml.Unmarshal(data, t); err != nil {
 			return nil, fmt.Errorf("%s: %w", rel, err)
-		}
-		if t.E2E, err = loadE2E(filepath.Join(t.Dir, "e2e.yaml")); err != nil {
-			return nil, err
 		}
 		out = append(out, t)
 	}

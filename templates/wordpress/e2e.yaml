@@ -1,9 +1,0 @@
-# Test data for catalog e2e; never published.
-smoke:
-  - name: workload-ready
-    resource: deployment/wordpress
-    timeout: 900s
-  - name: database-ready
-    resource: mariadbs.k8s.mariadb.com/mariadb
-    condition: condition=Ready
-    timeout: 900s

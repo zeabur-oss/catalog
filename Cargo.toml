@@ -11,17 +11,23 @@ repository = "https://github.com/zeabur-oss/catalog"
 publish = false
 
 [workspace.dependencies]
-clap = { version = "4.6", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+bytes = { version = "1", default-features = false }
+clap = { version = "4.6", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 getrandom = { version = "0.4", default-features = false }
 granit-parser = { version = "2.1", default-features = false, features = ["std", "comments"] }
 http = { version = "1", default-features = false, features = ["std"] }
+http-body-util = { version = "0.1", default-features = false }
+hyper = { version = "1", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
 jsonschema = { version = "0.63.0", default-features = false }
 k8s-openapi = { version = "0.29", default-features = false, features = ["v1_34"] }
 kube = { version = "5.2", default-features = false, features = ["client", "rustls-tls", "aws-lc-rs", "ws", "runtime"] }
 # `DynamicObject`, an object of any kind as the engine reads it, the type Zeabur's kube client lists.
 kube-core = { version = "5.0", default-features = false }
+libtest-mimic = { version = "=0.8.1", default-features = false }
+rcgen = { version = "=0.14.8", default-features = false, features = ["aws_lc_rs", "pem"] }
 regex = { version = "1.13", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
 regex-syntax = { version = "0.8", default-features = false, features = ["std"] }
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"] }
@@ -32,8 +38,10 @@ serde_json = "1"
 sha2 = { version = "0.11", default-features = false }
 tempfile = { version = "3", default-features = false }
 thiserror = "2"
+time = { version = "0.3", default-features = false, features = ["std"] }
 tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "macros", "time", "net", "io-util"] }
 tracing = { version = "0.1", default-features = false }
+zeabur-catalog-e2e = { path = "crates/zeabur-catalog-e2e" }
 zeabur-catalog-engine = { path = "crates/zeabur-catalog-engine" }
 zeabur-catalog-format = { path = "crates/zeabur-catalog-format" }
 zeabur-catalog-kube = { path = "crates/zeabur-catalog-kube" }

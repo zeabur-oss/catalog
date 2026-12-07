@@ -11,7 +11,7 @@ mod check;
 mod compat;
 mod crosscheck;
 mod dry_run;
-mod e2e;
+mod e2e_list;
 mod install;
 mod lint;
 mod policy;
@@ -89,6 +89,14 @@ enum Command {
     /// Prints, as one JSON object by template ID, the services that the manifests of each
     /// template give, as `templates/<id>.json` publishes them.
     Services,
+    /// Prints the cluster test matrix for these IDs or a range of commits.
+    E2eList {
+        /// Select what changed since this commit.
+        #[arg(long, conflicts_with = "ids")]
+        since: Option<String>,
+        /// Component IDs, template IDs or trial names.
+        ids: Vec<String>,
+    },
     /// Installs catalog components or applies templates.
     Install(install::InstallArgs),
     /// Removes catalog components and prints their leftovers.
@@ -137,6 +145,7 @@ fn main() -> ExitCode {
         Command::Digest { dirs } => digest(&dirs),
         Command::Schema => schema(),
         Command::Services => services(root),
+        Command::E2eList { since, ids } => e2e_list::list(root, since.as_deref(), &ids),
         Command::Install(args) => install::install_command(root, args),
         Command::Remove(args) => install::remove_command(root, args),
     };

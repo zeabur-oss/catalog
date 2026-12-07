@@ -1,56 +1,29 @@
 package templates
 
 import (
-	"bytes"
-	"context"
 	"errors"
 	"fmt"
-	"io"
-	"io/fs"
 	"log/slog"
-	"maps"
-	"net"
-	"net/http"
-	"os"
-	"os/exec"
 	"slices"
 	"strings"
 	"text/template"
 	"time"
-
-	"go.yaml.in/yaml/v4"
 
 	"github.com/zeabur-oss/catalog/tools/internal/catalog"
 )
 
 const selfSignedIssuer = "ci-selfsigned"
 
-// E2EValues are the test data for one template: input values, objects to
-// apply first, the smoke checks and the smoke checks to skip with the reason. An input value is
-// a text/template with .ID and .S3 (see S3). S3 says the test runs SeaweedFS;
-// a value that uses .S3 needs it.
+// E2EValues holds a template's full-tier inputs and prerequisites.
 type E2EValues struct {
-	S3        bool              `yaml:"s3"`
-	Inputs    map[string]string `yaml:"inputs"`
-	Setup     string            `yaml:"setup"`
-	SkipSmoke map[string]string `yaml:"skipSmoke"`
-	// e2e checks after install, in the template's namespace.
-	Smoke []Smoke `yaml:"smoke"`
+	S3     bool
+	Inputs map[string]string
+	Setup  string
 }
 
-// E2E installs a template and what it requires with t, runs its smoke checks
-// and uninstalls everything. If measure is set, E2E also returns the idle
-// usage of the pods in the template's namespace after the smoke checks.
-func E2E(t *catalog.Tester, r *Template, values E2EValues, measure bool) (usage []catalog.PodUsage, err error) {
+// E2E installs a template, measures its idle use and removes it.
+func E2E(t *catalog.Tester, r *Template, values E2EValues) (usage []catalog.PodUsage, err error) {
 	ns := Namespace(r)
-	for name := range values.SkipSmoke {
-		if !slices.ContainsFunc(values.Smoke, func(s Smoke) bool { return s.Name == name }) {
-			return nil, fmt.Errorf("skipSmoke: unknown smoke check %q", name)
-		}
-	}
-	if !values.S3 && slices.ContainsFunc(slices.Collect(maps.Values(values.Inputs)), func(v string) bool { return strings.Contains(v, ".S3") }) {
-		return nil, fmt.Errorf("an input uses .S3, so e2e.yaml must set s3: true")
-	}
 	useS3 := values.S3
 	opts := RenderOptions{Namespace: ns, Domain: r.ID + ".example.test", ClusterIssuer: selfSignedIssuer}
 	// Check safety before the cluster work, with a placeholder for the gateway address.
@@ -128,27 +101,10 @@ func E2E(t *catalog.Tester, r *Template, values E2EValues, measure bool) (usage 
 	if _, err := catalog.Kubectl(manifest, "apply", "-n", ns, "-f", "-"); err != nil {
 		return nil, err
 	}
-	for _, s := range values.Smoke {
-		if reason, ok := values.SkipSmoke[s.Name]; ok {
-			slog.Warn("smoke skipped", "template", r.ID, "check", s.Name, "reason", reason)
-			continue
-		}
-		slog.Info("smoke", "template", r.ID, "check", s.Name)
-		get := func(a ...string) (string, error) { return catalog.Kubectl(nil, a...) }
-		if err := s.wait().Run(get, ns, s.Timeout); err != nil {
-			object, _ := s.wait().Describe(ns)
-			return nil, fmt.Errorf("smoke %s: %w%s", s.Name, err, catalog.Diagnose(get, ns, object...))
-		}
-		if s.HTTP != nil {
-			err = httpSmoke(ns, s)
-		}
-		if s.SQL != nil {
-			err = sqlSmoke(ns, s)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("smoke %s: %w", s.Name, err)
-		}
+	if err := catalog.WaitManifest(manifest, ns); err != nil {
+		return nil, err
 	}
+	slog.Info("installed; waiting for idle usage to settle", "template", r.ID)
 	// The NetworkPolicies select pods by TemplateLabel. A pod without it, such as
 	// an operator pod, has no default deny in a shared namespace.
 	if out, err := catalog.Kubectl(nil, "get", "pods", "-n", ns, "-l", TemplateLabel+"!="+r.ID, "-o", "name"); err != nil {
@@ -156,10 +112,6 @@ func E2E(t *catalog.Tester, r *Template, values E2EValues, measure bool) (usage 
 	} else if out != "" {
 		return nil, fmt.Errorf("pods without %s=%s: %s", TemplateLabel, r.ID, strings.Join(strings.Fields(out), " "))
 	}
-	if !measure {
-		return nil, nil
-	}
-	slog.Info("smoke passed; waiting for idle usage to settle", "template", r.ID)
 	start := time.Now()
 	// The namespace is new, so every pod in it belongs to the template.
 	pods, err := catalog.IdleUsage(func(podNS, _ string) bool { return podNS == ns })
@@ -227,132 +179,4 @@ func expand(id string, inputs map[string]string, s3 *S3) (map[string]string, err
 		out[k] = b.String()
 	}
 	return out, nil
-}
-
-func sqlSmoke(ns string, s Smoke) error {
-	query := strings.TrimSuffix(strings.TrimSpace(s.SQL.Query), ";")
-	if strings.Contains(query, ";") || strings.Contains(query, "--") || strings.Contains(query, "/*") {
-		return errors.New("SQL smoke takes one SELECT statement")
-	}
-	if (s.SQL.Cluster == "") == (s.SQL.MariaDB == "") {
-		return errors.New("SQL smoke names either a cluster or a mariadb")
-	}
-	timeout, err := time.ParseDuration(s.Timeout)
-	if err != nil {
-		return err
-	}
-	var got string
-	if s.SQL.MariaDB != "" {
-		got, err = mariadbSelect(ns, s.SQL.MariaDB, s.SQL.Database, query, timeout)
-	} else {
-		got, err = postgresSelect(ns, s.SQL.Cluster, s.SQL.Database, query, timeout)
-	}
-	if err != nil {
-		return err
-	}
-	if got != s.SQL.Expect {
-		return fmt.Errorf("SQL result %q, want %q", got, s.SQL.Expect)
-	}
-	return nil
-}
-
-// postgresSelect runs query in a read-only transaction on the primary of the
-// CloudNativePG cluster in ns.
-func postgresSelect(ns, cluster, database, query string, timeout time.Duration) (string, error) {
-	pods, err := catalog.Kubectl(nil, "get", "pods", "-n", ns, "-l", "cnpg.io/cluster="+cluster+",cnpg.io/instanceRole=primary",
-		"-o", "jsonpath={.items[*].metadata.name}")
-	if err != nil {
-		return "", err
-	}
-	names := strings.Fields(pods)
-	if len(names) != 1 {
-		return "", fmt.Errorf("expected one CloudNativePG primary, found %d", len(names))
-	}
-	return catalog.Kubectl(nil, "exec", "-n", ns, names[0], "-c", "postgres", "--", "psql", "-U", "postgres", "-d", database,
-		"-v", "ON_ERROR_STOP=1", "-qAtc", fmt.Sprintf("SET statement_timeout = %d; BEGIN READ ONLY; %s; COMMIT;", timeout.Milliseconds(), query))
-}
-
-// mariadbSelect runs query in a read-only transaction as root on the first
-// member of the MariaDB name in ns. The operator gives the mariadb container
-// the root password in MARIADB_ROOT_PASSWORD. The client reads it from the
-// environment. The database and the statement are arguments.
-func mariadbSelect(ns, name, database, query string, timeout time.Duration) (string, error) {
-	statement := fmt.Sprintf("SET SESSION max_statement_time = %d; START TRANSACTION READ ONLY; %s; COMMIT;", int(timeout.Seconds()), query)
-	return catalog.Kubectl(nil, "exec", "-n", ns, name+"-0", "-c", "mariadb", "--", "bash", "-c",
-		`MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -u root -D "$1" -N -B -e "$2"`, "select", database, statement)
-}
-
-func httpSmoke(ns string, s Smoke) error {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return err
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-	timeout, err := time.ParseDuration(s.Timeout)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "kubectl", "port-forward", "-n", ns, "service/"+s.HTTP.Service,
-		fmt.Sprintf("%d:%d", port, s.HTTP.Port), "--address=127.0.0.1")
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	defer func() { cancel(); cmd.Wait() }()
-	method := http.MethodGet
-	if s.HTTP.Method != "" {
-		method = s.HTTP.Method
-	}
-	if method != http.MethodGet && method != http.MethodPost {
-		return fmt.Errorf("HTTP method %q is not GET or POST", method)
-	}
-	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	url := fmt.Sprintf("http://127.0.0.1:%d%s", port, s.HTTP.Path)
-	for {
-		req, err := http.NewRequestWithContext(ctx, method, url, strings.NewReader(s.HTTP.Body))
-		if err != nil {
-			return err
-		}
-		if s.HTTP.Body != "" {
-			req.Header.Set("Content-Type", "application/json")
-		}
-		resp, err := client.Do(req)
-		if err == nil {
-			body, readErr := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-			resp.Body.Close()
-			if readErr == nil && resp.StatusCode == s.HTTP.Status && strings.Contains(string(body), s.HTTP.Contains) {
-				return nil
-			}
-			err = fmt.Errorf("HTTP %d does not match the expected status and body", resp.StatusCode)
-		}
-		select {
-		case <-ctx.Done():
-			return err
-		case <-time.After(500 * time.Millisecond):
-		}
-	}
-}
-
-// wait is the Wait of the object of s.
-func (s Smoke) wait() catalog.Wait { return catalog.Wait{Resource: s.Resource, Condition: s.Condition} }
-
-// loadE2E reads a template's e2e.yaml, which is optional, and fails on a key it
-// does not know.
-func loadE2E(path string) (E2EValues, error) {
-	var v E2EValues
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return v, nil
-	}
-	if err != nil {
-		return v, err
-	}
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	dec.KnownFields(true)
-	if err := dec.Decode(&v); err != nil {
-		return E2EValues{}, fmt.Errorf("%s: %w", path, err)
-	}
-	return v, nil
 }

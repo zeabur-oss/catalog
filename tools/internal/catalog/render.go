@@ -150,8 +150,7 @@ func releaseManifest(rel Release) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// Template renders a release with the component's test data, with placeholders for the S3
-// store, and extra values documents layered on top.
+// Template renders a release with any extra values documents layered on top.
 func Template(c *Component, rel Release, kubeVersion string, extra ...map[string]any) ([]byte, error) {
 	if rel.Type != "helm" {
 		return releaseManifest(rel)
@@ -165,13 +164,6 @@ func Template(c *Component, rel Release, kubeVersion string, extra ...map[string
 		return nil, err
 	}
 	docs := []map[string]any{vals}
-	e2e, err := expandE2E(c.E2E, placeholderData{})
-	if err != nil {
-		return nil, fmt.Errorf("components/%s/e2e.yaml: %w", c.ID, err)
-	}
-	if v, ok := e2e.Values[rel.Name]; ok {
-		docs = append(docs, v)
-	}
 	files, cleanup, err := valuesFiles(append(docs, extra...)...)
 	if err != nil {
 		return nil, err
@@ -295,12 +287,3 @@ func strict(s *apiextensionsv1.JSONSchemaProps) {
 
 // PinnedImage is an image reference with a sha256 digest.
 var PinnedImage = regexp.MustCompile(`^[^\s]+@sha256:[a-f0-9]{64}$`)
-
-// placeholderData is what the test data templates see when nothing is installed: an S3 store
-// that nothing connects to.
-type placeholderData struct{}
-
-// S3 returns placeholders.
-func (placeholderData) S3() *S3 {
-	return &S3{Endpoint: "https://s3.example.test", Bucket: "e2e", AccessKey: "e2e", SecretKey: "e2e"}
-}

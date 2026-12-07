@@ -7,47 +7,20 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use serde::Deserialize;
 #[expect(
     clippy::disallowed_types,
     reason = "a template renders objects of any kind, custom resources included"
 )]
 use serde_json::Value;
+pub(crate) use zeabur_catalog_e2e::templates::CLUSTER_ISSUER;
+use zeabur_catalog_e2e::templates::TemplateTest;
+use zeabur_catalog_e2e::{S3, templates};
 use zeabur_catalog_engine::template;
-use zeabur_catalog_format::common::Reference;
+use zeabur_catalog_format::order::OrderError;
 use zeabur_catalog_format::problem::{FieldPath, LintProblem, LintRule, Problem, Problems};
-use zeabur_catalog_format::{Catalog, TemplateDir, order};
+use zeabur_catalog_format::{Catalog, TemplateDir};
 
-use crate::e2e::TemplateSmoke;
 use crate::lint::{self, Subject};
-
-/// The component an e2e run installs for a template whose `e2e.yaml` sets `s3`.
-const S3_COMPONENT: &str = "seaweedfs-operator";
-
-/// The cert-manager `ClusterIssuer` of an e2e run.
-pub(crate) const CLUSTER_ISSUER: &str = "ci-selfsigned";
-
-/// `config/e2e.yaml`: the input values every template gets when it declares the input.
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SharedValues {
-    #[serde(default)]
-    template_inputs: BTreeMap<String, String>,
-}
-
-/// `templates/<id>/e2e.yaml`: whether the run starts an S3 store, the template's own input
-/// values, the objects to apply before the template, and the smoke checks after it.
-#[derive(Debug, Default, Deserialize)]
-struct E2eValues {
-    #[serde(default)]
-    s3: bool,
-    #[serde(default)]
-    inputs: BTreeMap<String, String>,
-    #[serde(default)]
-    setup: String,
-    #[serde(default)]
-    smoke: Vec<TemplateSmoke>,
-}
 
 /// The e2e run of a template, with a placeholder S3 store.
 #[derive(Debug)]
@@ -58,12 +31,8 @@ pub(crate) struct E2e {
     pub(crate) domain: String,
     /// The input values.
     pub(crate) inputs: BTreeMap<String, String>,
-    /// The run starts an S3 store.
-    pub(crate) s3: bool,
-    /// Objects to apply before the template, as YAML.
-    pub(crate) setup: String,
-    /// The checks after install.
-    pub(crate) smoke: Vec<TemplateSmoke>,
+    /// Test objects and additional requirements.
+    pub(crate) fixture: TemplateTest,
 }
 
 impl E2e {
@@ -78,79 +47,33 @@ impl E2e {
     }
 }
 
-/// The e2e run of the template `id`. Its input values are the values of `config/e2e.yaml` that
-/// the template declares, overlaid by its own `e2e.yaml`, with `{{ .ID }}`, `{{ .S3.Endpoint }}`
-/// and `{{ .S3.Bucket }}` expanded against a placeholder store.
-pub(crate) fn e2e(root: &Path, id: &str, dir: &TemplateDir) -> Result<E2e, String> {
-    let read = |path: PathBuf| match fs::read_to_string(&path) {
-        Ok(text) => Ok(Some((path, text))),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("{}: {e}", path.display())),
-    };
-    let shared: SharedValues = match read(root.join("config/e2e.yaml"))? {
-        Some((path, text)) => {
-            serde_saphyr::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?
-        }
-        None => SharedValues::default(),
-    };
-    let own: E2eValues = match read(root.join("templates").join(id).join("e2e.yaml"))? {
-        Some((path, text)) => {
-            serde_saphyr::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?
-        }
-        None => E2eValues::default(),
-    };
-    let mut inputs: BTreeMap<String, String> = dir
-        .template
-        .inputs
-        .iter()
-        .filter_map(|i| Some((i.name.clone(), shared.template_inputs.get(&i.name)?.clone())))
-        .collect();
-    inputs.extend(own.inputs);
-    let field = |name: &str| -> Option<&str> {
-        match name {
-            ".ID" => Some(id),
-            ".S3.Endpoint" => Some("https://s3.example.test"),
-            ".S3.Bucket" => Some("e2e"),
-            _ => None,
-        }
-    };
-    for (name, value) in &mut inputs {
-        *value = crate::e2e::expand(value, &field).map_err(|e| format!("input {name}: {e}"))?;
-    }
-    Ok(E2e {
+/// Template test render options with a placeholder object store.
+pub(crate) fn e2e(id: &str, dir: &TemplateDir) -> E2e {
+    let fixture = templates::test(id, &S3::placeholder());
+    let inputs = fixture.inputs(dir.template.inputs.iter().map(|input| input.name.as_str()));
+    E2e {
         namespace: format!("templates-e2e-{id}"),
         domain: format!("{id}.example.test"),
         inputs,
-        s3: own.s3,
-        setup: own.setup,
-        smoke: own.smoke,
-    })
+        fixture,
+    }
 }
 
-/// The components the e2e run of the template installs, in no order.
+/// Components whose CRDs a template test can use.
 pub(super) fn installs(
     catalog: &Catalog,
     id: &str,
     dir: &TemplateDir,
-    s3: bool,
-) -> Result<BTreeSet<String>, String> {
-    let store = Reference::Component(S3_COMPONENT.to_owned());
-    let mut found = BTreeSet::new();
-    for reference in dir.template.requires.iter().chain(s3.then_some(&store)) {
-        let provider =
-            order::provider(&catalog.components, reference, id).map_err(|e| e.to_string())?;
-        let order =
-            order::install_order(&catalog.components, provider).map_err(|e| e.to_string())?;
-        found.extend(order.into_iter().flatten());
-    }
-    Ok(found)
+) -> Result<BTreeSet<String>, OrderError> {
+    templates::test(id, &S3::placeholder())
+        .install_order(&catalog.components, id, &dir.template.requires)
+        .map(|order| order.into_iter().collect())
 }
 
 /// Renders the template `id`, writes it for each of `versions`, lints it, and when the lint
 /// finds nothing, checks it with kubeconform against the CRDs that `components`, rendered under
 /// `out/<last version>/components`, install. It returns the problems.
 pub(super) fn check(
-    root: &Path,
     catalog: &Catalog,
     id: &str,
     dir: &TemplateDir,
@@ -159,13 +82,7 @@ pub(super) fn check(
     cache: &super::Cache,
 ) -> Result<Vec<Problem>, String> {
     let mut found = Problems::new(&Path::new("templates").join(id).join("manifests.yaml"));
-    let run = match e2e(root, id, dir) {
-        Ok(run) => run,
-        Err(message) => {
-            found.push(FieldPath::root(), whole(LintRule::E2eInputs { message }));
-            return Ok(found.into_vec());
-        }
-    };
+    let run = e2e(id, dir);
     let rendered = template::publish(id, dir)
         .and_then(|published| template::render(id, &published, &dir.manifests, &run.options()));
     let docs = match rendered {
@@ -205,10 +122,13 @@ pub(super) fn check(
         }
         return Ok([found.into_vec(), declared].concat());
     }
-    let components = match installs(catalog, id, dir, run.s3) {
+    let components = match installs(catalog, id, dir) {
         Ok(components) => components,
-        Err(message) => {
-            found.push(FieldPath::root(), whole(LintRule::E2eInputs { message }));
+        Err(error) => {
+            found.push(
+                FieldPath::root(),
+                zeabur_catalog_format::problem::TemplateProblem::Requires { error },
+            );
             return Ok([found.into_vec(), declared].concat());
         }
     };
@@ -307,15 +227,14 @@ mod tests {
     }
 
     #[test]
-    fn e2e_inputs_expand_the_s3_store_and_the_id() {
+    fn e2e_inputs_use_the_placeholder_store() {
         let catalog = Catalog::read(&root()).unwrap();
         let dir = &catalog.templates["dify"];
-        let run = super::e2e(&root(), "dify", dir).unwrap();
-        assert!(run.s3);
+        let run = super::e2e("dify", dir);
         assert_eq!(run.inputs["storageEndpoint"], "https://s3.example.test");
         assert_eq!(run.inputs["storageBucket"], "e2e");
-        let components = super::installs(&catalog, "dify", dir, run.s3).unwrap();
-        assert!(components.contains(super::S3_COMPONENT));
+        let components = super::installs(&catalog, "dify", dir).unwrap();
+        assert!(components.contains("seaweedfs-operator"));
     }
 
     /// A template is checked against the CRDs of what its e2e run installs only, so a custom
@@ -344,24 +263,5 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
         result.unwrap();
         assert!(a && !b, "a: {a}, b: {b}");
-    }
-
-    #[test]
-    fn e2e_inputs_refuse_an_unknown_field() {
-        let dir = std::path::Path::new(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../out/test/template-e2e"
-        ));
-        fs::create_dir_all(dir.join("templates/app")).unwrap();
-        fs::write(
-            dir.join("templates/app/e2e.yaml"),
-            "inputs: {a: '{{ .ID }}-x', b: '{{ .S3.SecretKey }}'}\n",
-        )
-        .unwrap();
-        let catalog = Catalog::read(&root()).unwrap();
-        let template = catalog.templates.values().next().unwrap();
-        let result = super::e2e(dir, "app", template);
-        fs::remove_dir_all(dir).unwrap();
-        assert!(result.unwrap_err().contains(".S3.SecretKey"));
     }
 }

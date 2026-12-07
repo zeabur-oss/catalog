@@ -26,6 +26,8 @@ use serde::Deserialize;
 )]
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use zeabur_catalog_e2e::components::release_values_with_test;
+use zeabur_catalog_engine::inputs::Settings;
 use zeabur_catalog_engine::pod_security;
 use zeabur_catalog_format::Catalog;
 use zeabur_catalog_format::common::{Architecture, PodSecurity};
@@ -36,8 +38,6 @@ use zeabur_catalog_format::contributions::Contributions;
 use zeabur_catalog_format::problem::{
     FieldPath, ObjectName, Problem, Problems, RenderProblem, Rendering,
 };
-
-use crate::e2e::ComponentE2e;
 
 /// `config/kubernetes.yaml`: the versions every component is rendered against.
 #[derive(Deserialize)]
@@ -69,16 +69,7 @@ impl Cache {
 
     /// `catalog` in the user's cache directory, the one Go's `os.UserCacheDir` names.
     pub(crate) fn user() -> Result<Self, String> {
-        let home = || std::env::var_os("HOME").map(PathBuf::from);
-        let base = if cfg!(target_os = "macos") {
-            home().map(|h| h.join("Library/Caches"))
-        } else {
-            std::env::var_os("XDG_CACHE_HOME")
-                .map(PathBuf::from)
-                .or_else(|| home().map(|h| h.join(".cache")))
-        };
-        base.map(|b| Self::at(b.join("catalog"), false))
-            .ok_or_else(|| "no cache directory: set HOME".to_owned())
+        zeabur_catalog_kube::cache_dir().map(|dir| Self::at(dir, false))
     }
 
     /// The entry of `parts`: the SHA-256 of the parts, so different parts never share one.
@@ -175,20 +166,7 @@ impl Cache {
 
     /// The body of `url`, downloaded once.
     pub(crate) fn download(&self, url: &str) -> Result<Vec<u8>, String> {
-        let file = self.entry("manifests", &[url]);
-        if let Ok(data) = fs::read(&file) {
-            return Ok(data);
-        }
-        self.online(url)?;
-        let mut curl = Command::new("curl");
-        // --retry retries a timeout, 429 and 5xx with a growing wait.
-        curl.args(["-fsSL", "--retry", "4", "--", url]);
-        let data = run(&mut curl)?;
-        if let Some(dir) = file.parent() {
-            fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        }
-        fs::write(&file, &data).map_err(|e| format!("{}: {e}", file.display()))?;
-        Ok(data)
+        zeabur_catalog_kube::manifest(&self.dir, self.offline, url)
     }
 
     /// The objects of the URLs of `release`, each checked against its `urlDigests` entry.
@@ -209,7 +187,7 @@ impl Cache {
     /// components contribute and the test values of `e2e`.
     pub(crate) fn render(
         &self,
-        e2e: &ComponentE2e,
+        e2e: &Settings,
         release: &Release,
         kube_version: &str,
         contributions: &Contributions,
@@ -218,7 +196,7 @@ impl Cache {
         match release {
             Release::Helm(helm) => {
                 let chart = self.chart(helm)?;
-                let values = e2e.release_values(helm, contributions.to(id, &helm.name));
+                let values = release_values_with_test(e2e, helm, contributions.to(id, &helm.name));
                 // JSON is YAML that every YAML reader takes the same way. Helm reads `-f -` from
                 // stdin, so concurrent renders share no values file.
                 let json = serde_json::to_vec(&values).map_err(|e| e.to_string())?;
@@ -321,7 +299,7 @@ fn run_with_input(cmd: &mut Command, input: &[u8]) -> Result<Vec<u8>, String> {
 /// kubeconform. It returns the problems.
 pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Problem>, String> {
     let catalog = Catalog::read(root).map_err(|e| e.to_string())?;
-    let (components, templates) = selection(root, &catalog, ids)?;
+    let (components, templates) = selection(&catalog, ids)?;
     let versions = kube_versions(root)?;
     let cache = Cache::user()?;
     let contributions = Contributions::of(
@@ -341,7 +319,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
             continue;
         }
         let mut found = Problems::new(&Path::new("components").join(id).join("component.yaml"));
-        let e2e = component_e2e(root, id)?;
+        let e2e = component_e2e(id);
         let accounts = default_accounts(component);
         let mut webhook = false;
         let mut crds = Vec::new();
@@ -412,9 +390,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         .iter()
         .filter(|(id, _)| templates.contains(*id))
     {
-        problems.extend(template::check(
-            root, &catalog, id, dir, &versions, out, &cache,
-        )?);
+        problems.extend(template::check(&catalog, id, dir, &versions, out, &cache)?);
     }
     Ok(problems)
 }
@@ -459,15 +435,14 @@ pub(crate) fn architecture_problems(
     }
 }
 
-/// The test data of the component `id`, from its `e2e.yaml`.
-pub(crate) fn component_e2e(root: &Path, id: &str) -> Result<ComponentE2e, String> {
-    crate::e2e::read(root, id).map_err(|e| format!("components/{id}/e2e.yaml: {e}"))
+/// The component's Rust test data with a placeholder store.
+pub(crate) fn component_e2e(id: &str) -> Settings {
+    zeabur_catalog_e2e::components::settings(id, &zeabur_catalog_e2e::S3::placeholder())
 }
 
 /// The components and templates that `ids` select: every one when `ids` is empty, and with a
 /// template the components its e2e run installs.
 fn selection(
-    root: &Path,
     catalog: &Catalog,
     ids: &[String],
 ) -> Result<(BTreeSet<String>, BTreeSet<String>), String> {
@@ -478,9 +453,8 @@ fn selection(
             components.insert(id.clone());
         } else if let Some(dir) = catalog.templates.get(id) {
             templates.insert(id.clone());
-            let installs = template::e2e(root, id, dir)
-                .and_then(|run| template::installs(catalog, id, dir, run.s3));
-            // A template whose e2e values or requirements do not resolve reports it below.
+            let installs = template::installs(catalog, id, dir);
+            // A missing requirement is reported by the template check.
             components.extend(installs.unwrap_or_default());
         } else {
             return Err(format!("no component or template {id}"));

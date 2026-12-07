@@ -3,7 +3,7 @@ title: 新增範本
 description: 建立符合標準的範本，完成本機檢查後提交 Pull Request。
 ---
 
-參考類似的範本建立檔案，加入煙霧測試（smoke check）。完成本機檢查後，再提交 Pull Request。
+參考類似的範本建立檔案。完成本機檢查後，再提交 Pull Request。
 
 <Steps>
 
@@ -35,9 +35,9 @@ description: 建立符合標準的範本，完成本機檢查後提交 Pull Requ
 
 <Step>
 
-### 加入煙霧測試
+### 視需要加入測試
 
-在 `templates/<id>/e2e.yaml` 的 `smoke` 底下，加入資源條件檢查，以及 HTTP 或 SQL 檢查，確認應用程式能正常回應。新的 `e2e.yaml` 開頭是 `# Test data for catalog e2e; never published.`。
+預設測試會安裝範本、等待物件就緒，再檢查清理結果。需要補上輸入值、預先套用的物件或功能檢查時，建立 `crates/zeabur-catalog-e2e/src/templates/<id>.rs`，並在 `src/templates.rs` 註冊。
 
 </Step>
 
@@ -45,15 +45,16 @@ description: 建立符合標準的範本，完成本機檢查後提交 Pull Requ
 
 ### 在本機檢查
 
-`zeabur-catalog render <id>` 會用測試值渲染範本：`config/e2e.yaml` 中範本有宣告的輸入，以及 `templates/<id>/e2e.yaml` 的輸入。接著用範本 lint 與 kubeconform 檢查渲染出的物件。如果某個必填輸入在 `config/e2e.yaml` 中沒有值，請在 `templates/<id>/e2e.yaml` 設定。
+`zeabur-catalog render <id>` 會用範本有宣告的共用輸入值，以及 Rust 測試指定的輸入值渲染範本。接著用範本 lint 與 kubeconform 檢查物件。
 
 執行以下指令：
 
 ```sh
 cargo run -p zeabur-catalog -- check
 cargo run -p zeabur-catalog -- render <id>
-go run ./tools/cmd/catalog e2e -tier full <id>
 ```
+
+在有 Docker 的 Linux 主機或虛擬機器上執行 `nix develop -c scripts/ci/e2e.sh template::<id>`。
 
 </Step>
 

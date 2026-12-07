@@ -1,5 +1,0 @@
-# Test data for catalog e2e; never published.
-smoke:
-  - name: vmsingle-operational
-    wait:
-      - {resource: vmsingles.operator.victoriametrics.com, namespace: observability, all: true, condition: "jsonpath={.status.updateStatus}=operational"}

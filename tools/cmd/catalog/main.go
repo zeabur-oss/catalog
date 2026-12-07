@@ -1,7 +1,7 @@
 // Command catalog checks, renders, tests and packages the catalog.
 //
-//	catalog list -tier smoke|full [-distributions <names>] [-ids <ids>|-since <ref>]  e2e CI matrix as JSON; full without IDs lists what is stale
-//	catalog e2e -tier smoke|full [-distribution kind|k3s|rke2|kubesolo] [-nodes 1|3] [-cluster current] [-since <ref>|ids]  run a test tier (see tier.go)
+//	catalog list -tier full [-distributions <names>] [-ids <ids>]  e2e CI matrix as JSON; full without IDs lists what is stale
+//	catalog e2e -tier full [-distribution kind|k3s|rke2|kubesolo] [-nodes 1|3] [-cluster current] [ids]  run a test tier (see tier.go)
 //	catalog budget                      memory budget of config/budget.yaml
 //	catalog merge [-keep <dir>] <dir>   merge measurements uploaded by CI jobs into measurements/
 package main
@@ -24,7 +24,6 @@ import (
 type repo struct {
 	cat       *catalog.Catalog
 	templates []*templates.Template
-	e2e       catalog.E2EConfig
 }
 
 var commands = map[string]func(*flag.FlagSet, *repo) error{
@@ -60,9 +59,6 @@ func main() {
 		err = deriveServices(r.templates)
 	}
 	if err == nil {
-		r.e2e, err = catalog.LoadE2EConfig("config/e2e.yaml")
-	}
-	if err == nil {
 		err = commands[name](fs, r)
 	}
 	if err != nil {
@@ -71,12 +67,9 @@ func main() {
 	}
 }
 
-// list prints the e2e CI matrix of a tier. For smoke: one job per group, with
-// the IDs it tests. For full: each target × architecture × component it
-// tests, and each template on 1-node kind amd64, that is stale or named.
+// list prints the full CI matrix for stale or named subjects.
 func list(fs *flag.FlagSet, r *repo) error {
-	since := fs.String("since", "", "smoke: only what changed since this git commit")
-	tier := fs.String("tier", "full", "smoke or full")
+	tier := fs.String("tier", "full", "full measurement tier")
 	only := fs.String("distributions", "", "full: only these distributions, separated by commas; kind runs with 1 and 3 nodes")
 	idList := fs.String("ids", "", "only these component or template IDs, separated by commas")
 	fs.Parse(os.Args[2:])
@@ -90,64 +83,46 @@ func list(fs *flag.FlagSet, r *repo) error {
 		}
 		targets = slices.DeleteFunc(targets, func(t target) bool { return !slices.Contains(names, t.distribution) })
 	}
-	why := reason{ids: splitIDs(*idList), since: *since}
+	ids := splitIDs(*idList)
 	type job struct {
 		Distribution string `json:"distribution,omitempty"`
 		Nodes        int    `json:"nodes,omitempty"`
 		Arch         string `json:"arch,omitempty"`
 		Component    string `json:"component,omitempty"`
 		Template     string `json:"template,omitempty"`
-		IDs          string `json:"ids,omitempty"`
 	}
 	jobs := []job{}
-	switch *tier {
-	case "smoke":
-		selected, err := choose(r, *tier, why, templateTarget, templateArch)
-		if err != nil {
-			return err
-		}
-		groups, skip, err := smokeGroups(r, selected, templateArch)
-		if err != nil {
-			return err
-		}
-		for _, id := range skip {
-			slog.Info("skipped", "id", id, "arch", templateArch, "status", skipped(templateArch))
-		}
-		for _, g := range groups {
-			jobs = append(jobs, job{IDs: strings.Join(g.IDs, " ")})
-		}
-	case "full":
-		for _, tg := range targets {
-			for _, arch := range []string{"amd64", "arm64"} {
-				selected, err := choose(r, *tier, why, tg, arch)
-				if err != nil {
-					return err
-				}
-				all, err := subjects(r, tg, selected)
-				if err != nil {
-					return err
-				}
-				subs, skip, err := onArch(all, arch)
-				if err != nil {
-					return err
-				}
-				for _, id := range skip {
-					slog.Info("skipped", "id", id, "target", tg.String(), "arch", arch, "status", skipped(arch))
-				}
-				for _, s := range subs {
-					dir, path := s.Measurement(arch)
-					switch {
-					case path == "":
-					case dir == componentsDir:
-						jobs = append(jobs, job{Distribution: tg.distribution, Nodes: tg.nodes, Arch: arch, Component: s.ID()})
-					default:
-						jobs = append(jobs, job{Distribution: tg.distribution, Nodes: tg.nodes, Arch: arch, Template: s.ID()})
-					}
+	if *tier != "full" {
+		return fmt.Errorf("unknown -tier %q; use full", *tier)
+	}
+	for _, tg := range targets {
+		for _, arch := range []string{"amd64", "arm64"} {
+			selected, err := choose(r, ids, tg, arch)
+			if err != nil {
+				return err
+			}
+			all, err := subjects(r, tg, selected)
+			if err != nil {
+				return err
+			}
+			subs, skip, err := onArch(all, arch)
+			if err != nil {
+				return err
+			}
+			for _, id := range skip {
+				slog.Info("skipped", "id", id, "target", tg.String(), "arch", arch, "status", skipped(arch))
+			}
+			for _, s := range subs {
+				dir, path := s.Measurement(arch)
+				switch {
+				case path == "":
+				case dir == componentsDir:
+					jobs = append(jobs, job{Distribution: tg.distribution, Nodes: tg.nodes, Arch: arch, Component: s.ID()})
+				default:
+					jobs = append(jobs, job{Distribution: tg.distribution, Nodes: tg.nodes, Arch: arch, Template: s.ID()})
 				}
 			}
 		}
-	default:
-		return fmt.Errorf("unknown -tier %q; use smoke or full", *tier)
 	}
 	return json.NewEncoder(os.Stdout).Encode(map[string]any{"include": jobs})
 }
@@ -158,9 +133,10 @@ type config struct {
 	E2E      struct {
 		Version string `yaml:"version"` // kindest/node
 	} `yaml:"e2e"`
-	K3s      k3sConfig      `yaml:"k3s"`
-	RKE2     rke2Config     `yaml:"rke2"`
-	Kubesolo kubesoloConfig `yaml:"kubesolo"`
+	K3s            k3sConfig            `yaml:"k3s"`
+	RKE2           rke2Config           `yaml:"rke2"`
+	Kubesolo       kubesoloConfig       `yaml:"kubesolo"`
+	HelmController helmControllerConfig `yaml:"helmController"`
 }
 
 func loadConfig() (config, error) {

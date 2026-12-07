@@ -74,9 +74,8 @@ pub struct Catalog {
 
 impl Catalog {
     /// Reads the checkout at `root` strictly ([`check`]). A component directory holds
-    /// `component.yaml`, its READMEs and an optional `e2e.yaml`; a template directory holds
-    /// `template.yaml`, `manifests.yaml`, its READMEs and an optional `e2e.yaml`. An `e2e.yaml`
-    /// is test data that only CI reads, so it is not read here.
+    /// `component.yaml` and its READMEs. A template directory holds `template.yaml`,
+    /// `manifests.yaml` and its READMEs.
     ///
     /// # Errors
     ///
@@ -86,8 +85,8 @@ impl Catalog {
         for (id, dir) in dirs(&root.join("components"))? {
             check_files(
                 &dir,
-                &["component.yaml", "e2e.yaml"],
-                "a component directory holds component.yaml, e2e.yaml and its READMEs only",
+                &["component.yaml"],
+                "a component directory holds component.yaml and its READMEs only",
             )?;
             catalog
                 .components
@@ -96,8 +95,8 @@ impl Catalog {
         for (id, dir) in dirs(&root.join("templates"))? {
             check_files(
                 &dir,
-                &["template.yaml", "manifests.yaml", "e2e.yaml"],
-                "a template directory holds template.yaml, manifests.yaml, e2e.yaml and its READMEs only",
+                &["template.yaml", "manifests.yaml"],
+                "a template directory holds template.yaml, manifests.yaml and its READMEs only",
             )?;
             let manifests = dir.join("manifests.yaml");
             catalog.templates.insert(

@@ -12,7 +12,7 @@ Every template in Zeabur Catalog must follow these rules. When you add or update
 - Each template has `README.md`, `README.zh-TW.md` and `README.zh-CN.md` for the person who just deployed. They use only these level-2 headings, in this order: `## Introduction`, `## Getting started`, `## Configuration` and `## Troubleshooting` (`簡介`, `開始使用`, `設定`, `疑難排解` in zh-TW; `简介`, `开始使用`, `配置`, `故障排除` in zh-CN). The first two are required. Introduction says what the app is and what the template runs. Getting started is numbered steps: where to open the app, how the first person signs in, and which Secret and key hold each generated value. Configuration and Troubleshooting hold one `###` per task or problem that users commonly hit, each linked to the upstream page it comes from. Write each step for the Zeabur OSS interface, such as the service's **Variables** tab for a generated value, and give a kubectl command only for readers without Zeabur OSS or where Zeabur OSS has no screen for it. Check every step against the upstream docs and the template's manifests. `zeabur-catalog check` checks the files, the headings, and that Getting started names the Secret of every `generate` input.
 - Every container must have resource requests and limits, and every Service port must have a name and reach a container port. The catalog reads the services of a template from its manifests: see [Services](./template-format.mdx#services). The template lint refuses manifests that it cannot read this way.
 - `security` must cover the risks administrators need to know before deployment, each with its mitigation.
-- `smoke` in `templates/<id>/e2e.yaml` must include smoke checks that prove the application works, including resource status conditions and HTTP or SQL checks against the running service.
+- Every template has a default cluster test. Add Rust test code when a template needs inputs, setup or a functional check.
 - `requires` must list the components the template needs as `{capability: <capability>}` or `{component: <id>}`. A capability is what a component offers, which it declares in `provides.capability`.
 
 ## Licenses and images
@@ -92,5 +92,5 @@ Every template in Zeabur Catalog must follow these rules. When you add or update
 
 ## Tests
 
-- Smoke tests run on kind clusters in CI with the components the template requires. In `smoke`, which runs in the merge queue, tests that need the same components share a cluster; weekly runs use fresh clusters. Tests must prove that core functionality works, such as by sending an authenticated request or running a database query. Checking only whether Pods are Ready isn't enough.
-- Tests must use only disposable credentials and storage. Put test input values in [`config/e2e.yaml`](../../config/e2e.yaml). Object storage must use SeaweedFS in the test cluster.
+- Use `crates/zeabur-catalog-e2e/src/templates/<id>.rs` for checks such as HTTP requests or database queries.
+- Use disposable credentials and storage. Tests that need object storage use SeaweedFS in the test cluster.

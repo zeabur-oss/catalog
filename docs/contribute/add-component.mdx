@@ -28,7 +28,9 @@ A license that isn't OSI-approved, such as `SSPL-1.0`, must appear in `optInOnly
 
 Use a similar component as a reference to create `components/<id>/component.yaml`, and its READMEs next to it. The ID is the upstream's name, such as `traefik`. Name the capability in `provides`, such as `provides: {capability: ingress}`.
 
-Specify one set of values for each release in `values`. The same values install on a cluster of 1 node and of 3 nodes. Add a comment to each value that explains the choice. Describe the values a person may change in the release's `settings`, the Secret keys in `secrets`, and put the test values for them in `e2e.yaml`; see [Settings, generated values and Secrets](../reference/component-format.mdx#settings-generated-values-and-secrets).
+Specify one set of values for each release in `values`. The same values install on clusters with one or three nodes. Add a comment that explains each choice. Describe configurable values in `settings` and Secret keys in `secrets`. See [Settings, generated values and Secrets](../reference/component-format.mdx#settings-generated-values-and-secrets).
+
+Add `crates/zeabur-catalog-e2e/src/components/<id>.rs` when the default install, health and removal test needs test values, node setup or a functional check. Register the file in `src/components.rs`.
 
 </Step>
 
@@ -42,8 +44,9 @@ Run the following commands:
 cargo run -p zeabur-catalog -- check         # schema, license, references, comments
 cargo run -p zeabur-catalog -- render        # helm template + kubeconform
 scripts/ci/check.sh                          # what every pull request runs
-go run ./tools/cmd/catalog e2e -tier full <id>
 ```
+
+On a Linux machine or VM with Docker, run `nix develop -c scripts/ci/e2e.sh component::<id>`.
 
 `validate` checks the schema, license, references, and comments. `render` runs `helm template` and kubeconform. Every pull request runs the `check` tier.
 

@@ -36,7 +36,7 @@ pub(crate) fn crosscheck(root: &Path, out: &Path) -> Result<(), String> {
     let catalog = Catalog::read(root).map_err(|e| e.to_string())?;
     let mut all = BTreeMap::new();
     for (id, dir) in &catalog.templates {
-        let run = e2e(root, id, dir).map_err(|e| format!("templates/{id}: {e}"))?;
+        let run = e2e(id, dir);
         let objects = template::publish(id, dir)
             .and_then(|published| template::render(id, &published, &dir.manifests, &run.options()))
             .map_err(|e| format!("templates/{id}: {e}"))?;

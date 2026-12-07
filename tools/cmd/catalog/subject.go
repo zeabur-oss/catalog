@@ -62,10 +62,6 @@ type runSpec struct {
 	target target
 	in     Environment
 	write  bool // record the result
-	// smoke runs the quick test of the smoke tier, which records nothing;
-	// keep leaves it installed for the subjects after it.
-	smoke bool
-	keep  bool
 	// setupErr is why the cluster for the run could not be made.
 	setupErr error
 }
@@ -101,10 +97,6 @@ func (s componentSubject) Measurement(string) (string, string) {
 // Run tests the component. If write is set, it writes the measurement of the
 // target with the source digests of in, or marks the environment failed.
 func (s componentSubject) Run(t *catalog.Tester, o runSpec) (string, error) {
-	if o.smoke {
-		slog.Info("testing", "component", s.c.ID)
-		return "", t.Quick(s.c.ID, o.keep)
-	}
 	fail := func(err error, env *Environment) error {
 		if !o.write {
 			return err
@@ -144,11 +136,7 @@ func (s templateSubject) Source() string          { return s.t.Dir }
 func (s templateSubject) Architectures() []string { return s.t.Architectures }
 
 func (s templateSubject) Order() ([]*catalog.Component, error) {
-	refs, err := templateRefs(s.r, s.t)
-	if err != nil {
-		return nil, err
-	}
-	return s.r.cat.InstallOrder(refs)
+	return s.r.cat.InstallOrder(templateRefs(s.t))
 }
 
 // Measurement is empty off templateArch, where templates are not run.
@@ -165,23 +153,16 @@ func (s templateSubject) Run(t *catalog.Tester, o runSpec) (string, error) {
 	if o.setupErr != nil {
 		return "", o.setupErr
 	}
-	if o.smoke {
-		_, err := runTemplate(s.r, t, s.t.ID, false)
-		return "", err
-	}
 	env, err := currentEnvironment(o.cfg, o.target)
 	if err != nil {
 		return "", err
 	}
-	usage, err := runTemplate(s.r, t, s.t.ID, true)
+	usage, err := runTemplate(s.r, t, s.t.ID)
 	if err != nil {
 		return "", err
 	}
 	if o.write {
-		values, err := e2eValues(s.r, s.t)
-		if err != nil {
-			return "", err
-		}
+		values := e2eValues(s.t)
 		manifest, err := templates.E2EManifest(s.t, values)
 		if err != nil {
 			return "", err

@@ -53,7 +53,7 @@ inputs:
 security: {...}      # summary, risks with mitigations, unauthenticated and baseline services
 ```
 
-The smoke checks are test data, so they go in `templates/<id>/e2e.yaml` under `smoke`, which the API does not publish. See [Template standards](./template-standards.mdx).
+Put extra inputs, setup and functional checks in `crates/zeabur-catalog-e2e/src/templates/<id>.rs`. See [Template standards](./template-standards.mdx).
 
 `architectures` names the CPU architectures, `amd64` or `arm64`, that the template runs on, with the same rules as the [`architectures` of a component](./component-format.mdx). Without it, the template runs on each architecture that the catalog tests. For example, the Mattermost image has no `arm64` image, so `templates/mattermost/template.yaml` has `architectures: [amd64]`, and its Deployment and its Job have `nodeSelector: {kubernetes.io/arch: amd64}`.
 

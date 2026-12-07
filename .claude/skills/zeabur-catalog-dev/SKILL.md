@@ -23,18 +23,23 @@ nix develop -c cargo run -p zeabur-catalog -- render <id>  # one component, or o
 `crates/zeabur-catalog-engine` decides what an install does from them (today, template rendering);
 the `rust` job runs `scripts/ci/rust.sh` (rustfmt, `cargo lint`, docs, nextest with every
 `conformance/select/` and `conformance/template/` case, the check that `schema/v2` matches the Rust types, cargo-deny). Iterate with `nix develop -c cargo nextest run -p zeabur-catalog-format`.
-Cluster tests come in tiers (`docs/contribute/tests.mdx`). `check` starts its own etcd and kube-apiserver and
-needs no Docker. `smoke` and `full` create their own kind clusters; run them on a disposable Linux machine or VM:
+Cluster tests run on a disposable Linux machine or VM with Docker. The pull request check
+uses its own local API server and needs no Docker.
+
 ```sh
-nix develop -c scripts/ci/check.sh                                  # every pull request
-nix develop -c go run ./tools/cmd/catalog e2e -tier smoke <ids>      # merge queue: install, smoke
-nix develop -c go run ./tools/cmd/catalog e2e -tier full <id>        # once a day before the release; without IDs, what is stale
+nix develop -c scripts/ci/check.sh
+nix develop -c scripts/ci/e2e.sh component::<id>
+nix develop -c scripts/ci/e2e.sh template::<id>
+nix develop -c go run ./tools/cmd/catalog e2e -tier full <id>
 ```
-Without IDs, smoke tests everything. With `-since <commit>` it picks from the files changed between
-that commit and `HEAD`, as the merge queue does (`tools/cmd/catalog/selection.go`; uncommitted
-edits do not count): a changed component or template, with what installs it; a change under
-`tools/`, `go.*`, `flake.*`, `config/` or `.github/workflows/`, the `smokeRepresentative` list in
-`config/e2e.yaml`; a change to `config/kubernetes.yaml`, everything.
+
+The default Rust test installs, waits and removes the subject. For test values, prerequisites
+or functional checks, add `crates/zeabur-catalog-e2e/src/components/<id>.rs` or
+`crates/zeabur-catalog-e2e/src/templates/<id>.rs` and register the file in the corresponding module.
+
+`zeabur-catalog e2e-list --since <commit>` prints the merge queue matrix. It selects changed
+subjects and subjects that install a changed component. Changes to shared Rust or CI files
+add representative tests. A change to `config/kubernetes.yaml` selects every test.
 
 ## Values and manifests
 

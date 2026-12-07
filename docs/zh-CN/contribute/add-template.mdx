@@ -3,7 +3,7 @@ title: 添加模板
 description: 创建符合模板标准的模板，完成本地检查并提交 Pull Request。
 ---
 
-参考类似的模板创建文件，添加冒烟测试（smoke check）并完成本地检查，再提交 Pull Request。
+参考类似的模板创建文件。完成本地检查后，再提交 Pull Request。
 
 <Steps>
 
@@ -35,9 +35,9 @@ description: 创建符合模板标准的模板，完成本地检查并提交 Pul
 
 <Step>
 
-### 添加冒烟测试
+### 按需添加测试
 
-在 `templates/<id>/e2e.yaml` 的 `smoke` 下，添加资源条件检查，以及 HTTP 或 SQL 检查，确认应用能响应。新的 `e2e.yaml` 开头是 `# Test data for catalog e2e; never published.`。
+默认测试会安装模板、等待对象就绪，再检查清理结果。需要补充输入值、预先应用的对象或功能检查时，创建 `crates/zeabur-catalog-e2e/src/templates/<id>.rs`，并在 `src/templates.rs` 中注册。
 
 </Step>
 
@@ -45,15 +45,16 @@ description: 创建符合模板标准的模板，完成本地检查并提交 Pul
 
 ### 在本地检查
 
-`zeabur-catalog render <id>` 会用测试值渲染模板：`config/e2e.yaml` 中模板声明的输入，以及 `templates/<id>/e2e.yaml` 中的输入。随后用模板 lint 与 kubeconform 检查渲染出的对象。如果某个必填输入在 `config/e2e.yaml` 中没有值，请在 `templates/<id>/e2e.yaml` 中设置。
+`zeabur-catalog render <id>` 使用模板声明的共享输入值和 Rust 测试指定的输入值渲染模板。随后用模板 lint 和 kubeconform 检查对象。
 
 运行以下命令：
 
 ```sh
 cargo run -p zeabur-catalog -- check
 cargo run -p zeabur-catalog -- render <id>
-go run ./tools/cmd/catalog e2e -tier full <id>
 ```
+
+在安装 Docker 的 Linux 主机或虚拟机上运行 `nix develop -c scripts/ci/e2e.sh template::<id>`。
 
 </Step>
 

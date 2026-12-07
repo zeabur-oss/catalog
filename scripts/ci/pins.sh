@@ -56,7 +56,7 @@ file rancher/local-path-provisioner "$(pinned .rke2.localPath.version)" deploy/l
 kubesolo=$(pinned .kubesolo.version)
 asset portainer/kubesolo "$kubesolo" "kubesolo-$kubesolo-linux-amd64.tar.gz" .kubesolo.sha256.amd64
 asset portainer/kubesolo "$kubesolo" "kubesolo-$kubesolo-linux-arm64.tar.gz" .kubesolo.sha256.arm64
-asset k3s-io/helm-controller "$(pinned .kubesolo.helmController.version)" deploy-cluster-scoped.yaml .kubesolo.helmController.sha256
+asset k3s-io/helm-controller "$(pinned .helmController.version)" deploy-cluster-scoped.yaml .helmController.sha256
 
 # A hash this script does not check would go stale unseen.
 total=$(yq '[.. | select(tag == "!!str" and test("^[0-9a-f]{64}$"))] | length' "$config")

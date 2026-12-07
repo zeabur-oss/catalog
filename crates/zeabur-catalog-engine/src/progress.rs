@@ -126,6 +126,38 @@ pub fn object_progress(
     kstatus(group, kind, object, now).unwrap_or(Progress::Waiting)
 }
 
+/// Progress of a component's applied object. An ACME issuer is configuration for a remote
+/// service. Dependent steps can use the certificate controller before that account registers.
+pub(crate) fn component_object_progress(
+    group: &str,
+    kind: &str,
+    object: &DynamicObject,
+    now: Timestamp,
+) -> Progress {
+    if group == "cert-manager.io"
+        && matches!(kind, "ClusterIssuer" | "Issuer")
+        && object.metadata.deletion_timestamp.is_none()
+        && parsed::<Issuer>(object).is_some_and(|issuer| issuer.spec.acme.is_some())
+    {
+        return Progress::Ready;
+    }
+    object_progress(group, kind, Some(object), now)
+}
+
+/// The spec of a cert-manager issuer.
+#[derive(Deserialize)]
+struct Issuer {
+    /// The configuration that selects the issuer implementation.
+    spec: IssuerSpec,
+}
+
+/// The issuer configuration fields used by the component install.
+#[derive(Deserialize)]
+struct IssuerSpec {
+    /// Present when registration depends on an external ACME server.
+    acme: Option<serde::de::IgnoredAny>,
+}
+
 /// The kstatus answer for `object`; `None` when it does not parse as its kind.
 fn kstatus(group: &str, kind: &str, object: &DynamicObject, now: Timestamp) -> Option<Progress> {
     let name = object.metadata.name.as_deref().unwrap_or_default();
@@ -335,6 +367,35 @@ mod tests {
             {"type": "SuccessCriteriaMet", "status": "True"},
             {"type": "Complete", "status": "True"},
         ])
+    }
+
+    #[test]
+    fn an_acme_issuer_step_finishes_before_external_registration() {
+        let issuer = serde_json::from_value(json!({
+            "apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
+            "metadata": {"name": "offline"},
+            "spec": {"acme": {"server": "https://acme.example.test"}},
+            "status": {"conditions": [{"type": "Ready", "status": "False"}]}
+        }))
+        .unwrap();
+        assert_eq!(
+            component_object_progress(
+                "cert-manager.io",
+                "ClusterIssuer",
+                &issuer,
+                Timestamp::now()
+            ),
+            Progress::Ready,
+        );
+        assert_eq!(
+            object_progress(
+                "cert-manager.io",
+                "ClusterIssuer",
+                Some(&issuer),
+                Timestamp::now()
+            ),
+            Progress::Waiting,
+        );
     }
 
     #[test]

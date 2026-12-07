@@ -5,7 +5,7 @@
 # docs runs the website's check of docs/ (locally: bun scripts/docs-check.ts
 # <this checkout> in the website).
 # smoke runs in the merge queue: it installs and smoke tests what changed since the queue's base,
-# what it needs and what installs it, in groups. A merge group that changes no component or
+# and what installs it, in groups. A merge group that changes no component or
 # template has an empty matrix and skips the job, so require smoke-ok, which fails only when a
 # smoke job failed. CONTRIBUTING.md lists what each tier checks.
 # full is e2e.yml, which release.yml calls once a day.
@@ -19,6 +19,11 @@ on:
   schedule:
     - cron: "30 17 * * *" # every job on main, which also keeps main's caches warm
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Space-separated catalog test names, such as component::velero
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -141,7 +146,7 @@ jobs:
 
 
   smoke-matrix:
-    if: github.event_name == 'merge_group'
+    if: github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.tests != '')
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     outputs:
@@ -152,26 +157,33 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # The catalog command builds zeabur-catalog to read each template's services, which size
-      # the smoke groups, with the dev shell's Rust.
       - name: Set up Nix
         uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
-      - name: List the components to smoke test
+      - name: Select catalog tests
         id: list
         env:
           BASE: ${{ github.event.merge_group.base_sha }}
-        run: echo "matrix=$(nix develop -c go run ./tools/cmd/catalog list -tier smoke -since "$BASE")" >> "$GITHUB_OUTPUT"
+          TESTS: ${{ inputs.tests }}
+        run: |
+          if [[ -n "$TESTS" ]]; then
+            read -ra tests <<< "$TESTS"
+            (( ${#tests[@]} > 0 ))
+            matrix=$(nix develop -c cargo run --locked -p zeabur-catalog -- e2e-list -- "${tests[@]}")
+          else
+            matrix=$(nix develop -c cargo run --locked -p zeabur-catalog -- e2e-list --since "$BASE")
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   smoke:
     needs: [smoke-matrix]
-    if: github.event_name == 'merge_group' && fromJSON(needs.smoke-matrix.outputs.matrix).include[0]
+    if: needs.smoke-matrix.result == 'success' && fromJSON(needs.smoke-matrix.outputs.matrix).include[0]
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.smoke-matrix.outputs.matrix).include }}
-    name: smoke ${{ matrix.ids }}
+    name: smoke ${{ matrix.tests }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -182,17 +194,16 @@ jobs:
       - name: Restore the downloads
         uses: ./.github/actions/downloads
       - name: iSCSI module for Longhorn
-        if: contains(matrix.ids, 'longhorn')
+        if: contains(matrix.tests, 'longhorn')
         run: sudo modprobe iscsi_tcp
       - name: e2e
         env:
-          IDS: ${{ matrix.ids }}
+          TESTS: ${{ matrix.tests }}
         run: |
-          # shellcheck disable=SC2086 # IDS is a list of IDs
-          nix develop -c go run ./tools/cmd/catalog e2e -tier smoke $IDS
+          read -ra tests <<< "$TESTS"
+          nix develop -c scripts/ci/e2e.sh "${tests[@]}"
 
-  # The check to require. A smoke job that is skipped, because the run is not the merge queue's,
-  # or the matrix is empty, counts as passed here.
+  # A skipped smoke job counts as passed here.
   smoke-ok:
     if: always()
     needs: [smoke-matrix, smoke]

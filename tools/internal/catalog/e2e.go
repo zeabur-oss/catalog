@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -17,21 +16,15 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-const smokeNamespace = "catalog-smoke"
-
 // Tester installs components on the current kubectl context one at a time.
 type Tester struct {
 	Catalog   *Catalog
 	Overrides map[string]map[string]string // test-only values per component and release
 	Unready   map[string]bool              // components that cannot become ready without credentials
-	// Test-only text replacements in manifests, per component and release.
-	Replacements map[string]map[string]map[string]string
-	// SkipSmoke maps a component and a smoke check to the reason e2e skips it.
-	SkipSmoke map[string]map[string]string
-	// Timings collects the phases of every Test, Quick and Install call.
+	// Fixtures hold the full tier's Helm values and Secret keys.
+	Fixtures map[string]ComponentE2E
+	// Timings collects the phases of every Test and Install call.
 	Timings Timings
-	// shared is set by Share: Quick and Install keep components installed for later calls.
-	shared *run
 }
 
 // Phase is how long one step of a test took.
@@ -84,7 +77,7 @@ func newRun() *run {
 
 func kubectl(args ...string) (string, error) { return Kubectl(nil, args...) }
 
-// Test installs id with its dependencies, measures and smoke tests it,
+// Test installs id with its dependencies, measures it,
 // uninstalls everything and fails on anything left behind.
 func (t *Tester) Test(id string) (res Result) {
 	res.ID = id
@@ -148,9 +141,6 @@ func (t *Tester) Test(id string) (res Result) {
 		if t.Unready[id] {
 			slog.Info("installed without credentials; not measured", "component", id)
 			res.Unmeasured = true
-			if err := t.smoke(c); err != nil {
-				res.Err = fmt.Errorf("smoke: %w", err)
-			}
 			return res
 		}
 		slog.Info("installed; waiting for idle usage to settle", "component", id)
@@ -168,70 +158,12 @@ func (t *Tester) Test(id string) (res Result) {
 		}
 		t.Timings.Since("settle", start)
 		slog.Info("measured", "component", id, "workloads", len(res.Pods))
-		if err := t.smoke(c); err != nil {
-			res.Err = fmt.Errorf("smoke: %w", err)
+		if err := t.health(c); err != nil {
+			res.Err = err
 			return
 		}
 	}
 	return res
-}
-
-// Share makes later Quick and Install calls keep what they install, so the
-// next call installs only what is missing. The caller deletes the cluster.
-func (t *Tester) Share() { t.shared = newRun() }
-
-// Quick installs id with the dependencies that are missing and smoke tests
-// it. It needs Share. Then it uninstalls id, unless keep is set or id
-// contributes values to another component. It does not measure or check
-// residue.
-func (t *Tester) Quick(id string, keep bool) error {
-	r := t.shared
-	order, err := t.Catalog.InstallOrder(ByID(id))
-	if err != nil {
-		return err
-	}
-	if r.installed[id] { // a dependency of an earlier test
-		c, _ := t.Catalog.Get(id)
-		return t.smoke(c)
-	}
-	phase := time.Now()
-	for _, c := range order {
-		if r.installed[c.ID] {
-			continue
-		}
-		if c.ID != id {
-			if err := t.install(r, c); err != nil {
-				return fmt.Errorf("install %s: %w", c.ID, err)
-			}
-			continue
-		}
-		t.Timings.Since("dependencies", phase)
-		mark := len(r.undo)
-		start := time.Now()
-		if err := t.install(r, c); err != nil {
-			return fmt.Errorf("install %s: %w", c.ID, err)
-		}
-		t.Timings.Since("install", start)
-		if err := t.smoke(c); err != nil {
-			return fmt.Errorf("smoke: %w", err)
-		}
-		if keep || len(c.Contributes) > 0 {
-			return nil
-		}
-		start = time.Now()
-		var errs []error
-		for _, undo := range slices.Backward(r.undo[mark:]) {
-			errs = append(errs, undo())
-		}
-		r.undo = r.undo[:mark]
-		delete(r.installed, id)
-		for _, rel := range c.Releases {
-			delete(r.releases, id+"/"+rel.Name)
-		}
-		t.Timings.Since("uninstall", start)
-		return errors.Join(errs...)
-	}
-	return nil
 }
 
 // Install installs refs and their dependencies, and returns a function that
@@ -240,13 +172,7 @@ func (t *Tester) Install(refs []Ref) (uninstall func() error, err error) {
 	start := time.Now()
 	defer t.Timings.Since("dependencies", start)
 	r := newRun()
-	if t.shared != nil {
-		r = t.shared
-	}
 	uninstall = func() error {
-		if t.shared != nil {
-			return nil
-		}
 		var errs []error
 		for _, undo := range slices.Backward(r.undo) {
 			errs = append(errs, undo())
@@ -271,9 +197,9 @@ func (t *Tester) Install(refs []Ref) (uninstall func() error, err error) {
 // install installs a component's secrets and releases, then re-applies the
 // releases it contributes values to.
 func (t *Tester) install(r *run, c *Component) error {
-	e2e, err := expandE2E(c.E2E, inputData{r})
+	e2e, err := expandE2E(t.Fixtures[c.ID], inputData{r})
 	if err != nil {
-		return fmt.Errorf("components/%s/e2e.yaml: %w", c.ID, err)
+		return fmt.Errorf("test values for %s: %w", c.ID, err)
 	}
 	r.e2e[c.ID] = e2e
 	if err := createSecrets(r, c, e2e); err != nil {
@@ -315,9 +241,6 @@ func (t *Tester) installRelease(r *run, c *Component, rel Release) error {
 		if err != nil {
 			return err
 		}
-		if manifest, err = replace(manifest, t.Replacements[c.ID][rel.Name]); err != nil {
-			return fmt.Errorf("%s: %w", key, err)
-		}
 		slog.Info("applying", "component", c.ID, "release", rel.Name)
 		if err := retry(3*time.Minute, func() error {
 			_, err := Run(manifest, "kubectl", "apply", "--server-side", "--force-conflicts", "-f", "-")
@@ -334,7 +257,7 @@ func (t *Tester) installRelease(r *run, c *Component, rel Release) error {
 				return err
 			})
 		}
-		return waitReady(manifest, rel.Namespace)
+		return WaitManifest(manifest, rel.Namespace)
 	}
 
 	chart, err := pull(rel)
@@ -385,19 +308,6 @@ func (t *Tester) installRelease(r *run, c *Component, rel Release) error {
 		})
 	}
 	return nil
-}
-
-// replace applies test-only replacements to a manifest, in key order. A
-// replacement that matches nothing fails, so it cannot go stale unnoticed.
-func replace(manifest []byte, replacements map[string]string) ([]byte, error) {
-	out := string(manifest)
-	for _, old := range slices.Sorted(maps.Keys(replacements)) {
-		if !strings.Contains(out, old) {
-			return nil, fmt.Errorf("replacement %q matches nothing", old)
-		}
-		out = strings.ReplaceAll(out, old, replacements[old])
-	}
-	return []byte(out), nil
 }
 
 // expandE2E returns e with each text executed as a text/template with data.
@@ -564,16 +474,16 @@ func crdsExist(crds []string) bool {
 // installedKinds are the kinds that an install waits for.
 var installedKinds = append([]string{"CustomResourceDefinition"}, WorkloadKinds...)
 
-// waitReady waits for a manifest's CRDs and workloads.
-func waitReady(manifest []byte, defaultNS string) error {
+// WaitManifest waits for a manifest's CRDs and workloads.
+func WaitManifest(manifest []byte, defaultNS string) error {
 	objs, err := kubeobj.Decode(manifest)
 	if err != nil {
 		return err
 	}
 	var targets []Target
 	for _, o := range objs {
-		// Other objects can depend on the outside, such as an ACME issuer on Let's Encrypt, and a
-		// smoke check waits for what it needs. Helm runs its hooks itself.
+		// Other objects can depend on the outside, such as an ACME issuer on Let's Encrypt.
+		// Helm runs its hooks itself.
 		if _, hook := o.GetAnnotations()["helm.sh/hook"]; hook || !slices.Contains(installedKinds, o.GetKind()) {
 			continue
 		}
@@ -586,29 +496,12 @@ func waitReady(manifest []byte, defaultNS string) error {
 	return nil
 }
 
-// CheckSkipSmoke fails when SkipSmoke names a component or a smoke check that
-// does not exist, so a skip cannot go stale unnoticed.
-func (t *Tester) CheckSkipSmoke() error {
-	for id, checks := range t.SkipSmoke {
-		c, ok := t.Catalog.Get(id)
-		if !ok {
-			return fmt.Errorf("skipSmoke: unknown component %q", id)
-		}
-		for name := range checks {
-			if !slices.ContainsFunc(c.E2E.Smoke, func(s Smoke) bool { return s.Name == name }) {
-				return fmt.Errorf("skipSmoke: %s has no smoke check %q", id, name)
-			}
-		}
-	}
-	return nil
-}
-
-// smoke runs the health checks of c, then its smoke checks.
-func (t *Tester) smoke(c *Component) (err error) {
-	if len(c.Health) == 0 && len(c.E2E.Smoke) == 0 {
+// health runs the component health checks.
+func (t *Tester) health(c *Component) error {
+	if len(c.Health) == 0 {
 		return nil
 	}
-	defer t.Timings.Since("smoke", time.Now())
+	defer t.Timings.Since("health", time.Now())
 	for _, h := range c.Health {
 		slog.Info("health", "component", c.ID, "check", h.Name)
 		// A check describes an installed component at rest. Right after
@@ -619,36 +512,6 @@ func (t *Tester) smoke(c *Component) (err error) {
 		}
 		if err != nil {
 			return fmt.Errorf("health %s: %w", h.Name, err)
-		}
-	}
-	if len(c.E2E.Smoke) == 0 {
-		return nil
-	}
-	if _, err := kubectl("create", "namespace", smokeNamespace); err != nil {
-		return err
-	}
-	var applied [][]byte
-	defer func() { err = errors.Join(err, DeleteNamespace(smokeNamespace, applied...)) }()
-	for _, s := range c.E2E.Smoke {
-		if reason, ok := t.SkipSmoke[c.ID][s.Name]; ok {
-			slog.Warn("smoke skipped", "component", c.ID, "check", s.Name, "reason", reason)
-			continue
-		}
-		slog.Info("smoke", "component", c.ID, "check", s.Name)
-		if s.Manifest != "" {
-			applied = append(applied, []byte(s.Manifest))
-			if err := retry(2*time.Minute, func() error {
-				_, err := Run([]byte(s.Manifest), "kubectl", "apply", "-f", "-")
-				return err
-			}); err != nil {
-				return fmt.Errorf("%s: %w", s.Name, err)
-			}
-		}
-		for _, w := range s.Wait {
-			if err := w.Run(kubectl, "", cmp.Or(s.Timeout, "180s")); err != nil {
-				object, ns := w.Describe("")
-				return fmt.Errorf("%s: %w%s", s.Name, err, Diagnose(kubectl, ns, object...))
-			}
 		}
 	}
 	return nil

@@ -3,7 +3,7 @@ title: 用 zeaburctl 部署範本
 description: 用 zeaburctl 匯出範本的物件，檢查後再用 kubectl 套用。
 ---
 
-`zeaburctl templates export` 會印出把 Zeabur Catalog 範本部署到 Zeabur 開源版專案時寫入的物件，和網頁介面寫入的相同。檢查這些物件，用 `kubectl` 套用，再執行煙霧測試（smoke check）和你自己的測試。指令的說明和給程式碼代理的提示詞見 [Zeabur 開源版文件](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/templates/)。
+`zeaburctl templates export` 會印出把 Zeabur Catalog 範本部署到 Zeabur 開源版專案時寫入的物件，和網頁介面寫入的相同。檢查這些物件，用 `kubectl` 套用，再確認應用程式能正常運作。指令的說明和給程式碼代理的提示詞見 [Zeabur 開源版文件](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/templates/)。
 
 ## 開始前
 
@@ -53,7 +53,7 @@ kubectl apply --server-side -f app.yaml
 kubectl -n app get pods
 ```
 
-幾分鐘內，每個 Pod 的 `STATUS` 會是 `Running`，`READY` 的兩個數字相同，例如 `1/1`。已完成的 Job 的 Pod 會顯示 `Completed`。接著執行範本 `e2e.yaml` 中 `smoke` 列出的檢查，以及你自己的測試。範本有網域時：
+幾分鐘內，每個 Pod 的 `STATUS` 會是 `Running`，`READY` 的兩個數字相同，例如 `1/1`。已完成的 Job 的 Pod 會顯示 `Completed`。接著執行應用程式的檢查。範本有網域時：
 
 ```sh
 curl -sI https://app.example.com | head -n 1

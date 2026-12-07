@@ -65,15 +65,13 @@ a cluster is missing; it never installs components itself.
 ```text
 components/<id>/component.yaml            One upstream; provides names its capability
 components/<id>/README*.md                Its READMEs: README.md, README.zh-TW.md, README.zh-CN.md
-components/<id>/e2e.yaml                  test data of that component, never published (optional)
 templates/<id>/template.yaml              one application: inputs, security
 templates/<id>/manifests.yaml             its Kubernetes objects
-templates/<id>/e2e.yaml                       test-only inputs and smoke checks of that template (optional)
 schema/v2/                                JSON Schemas for both, generated from crates/
 config/licenses.yaml                      OSI-approved SPDX identifiers; opt-in-only exceptions
 config/kubernetes.yaml                    Kubernetes versions; kind node version for e2e
 config/budget.yaml                        memory budget of one node for the listed components (MiB)
-config/e2e.yaml                           test-only values
+crates/zeabur-catalog-e2e/                  Rust cluster tests and optional subject fixtures
 conformance/                              test cases for installers and template clients
 measurements/                             idle memory and CPU, on release tags only
 crates/                                   the format types and the `zeabur-catalog` command (Rust)

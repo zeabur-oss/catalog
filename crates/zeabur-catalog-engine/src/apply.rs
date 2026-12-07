@@ -79,7 +79,7 @@ const fn dry(dry_run: bool) -> &'static str {
 /// `uid`, `resourceVersion` and `generation`.
 ///
 /// It sends each write by its [`Op`]: [`Op::Apply`] as [`Cluster::apply`],
-/// [`Op::ApplySettings`] as [`Cluster::apply_settings`], the one forced write, and
+/// [`Op::ApplySettings`] as [`Cluster::apply_settings`], and
 /// [`Op::Delete`] as [`Cluster::delete`] with its preconditions. A write whose kind the cluster
 /// does not serve, or a delete of an object that is gone, sends nothing.
 ///

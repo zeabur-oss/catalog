@@ -3,7 +3,7 @@ title: Deploy a template with zeaburctl
 description: Export a template's objects with zeaburctl, review them, and apply them with kubectl.
 ---
 
-`zeaburctl templates export` prints the objects that deploying a catalog template into a Zeabur OSS project writes, the same ones the web interface writes. Review them, apply them with `kubectl`, then run the smoke check and your own tests. The [Zeabur OSS docs](https://oss.zeabur.com/docs/zeabur/deploy/templates/) describe the command and a prompt for a coding agent.
+`zeaburctl templates export` prints the objects that deploying a catalog template into a Zeabur OSS project writes, the same ones the web interface writes. Review them, apply them with `kubectl`, then verify that the application works. The [Zeabur OSS docs](https://oss.zeabur.com/docs/zeabur/deploy/templates/) describe the command and a prompt for a coding agent.
 
 ## Before you begin
 
@@ -53,7 +53,7 @@ Check that every pod starts:
 kubectl -n app get pods
 ```
 
-Within a few minutes, each pod shows `Running` in `STATUS`, and both numbers in `READY` match, such as `1/1`. A pod of a finished Job shows `Completed`. Then run the checks listed under `smoke` in the template's `e2e.yaml` and your own tests. For a template with a domain:
+Within a few minutes, each pod shows `Running` in `STATUS`, and both numbers in `READY` match, such as `1/1`. A pod of a finished Job shows `Completed`. Then run your application checks. For a template with a domain:
 
 ```sh
 curl -sI https://app.example.com | head -n 1

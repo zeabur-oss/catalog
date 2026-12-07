@@ -5,7 +5,7 @@ description: Write YAML with the shared envelope and component fields, and pin i
 
 A component is installed once for the whole cluster and used by every project. A template, in contrast, is installed per project and can be installed many times.
 
-Place each component in its own directory, `components/<id>/component.yaml`, with one directory for each upstream. The directory holds only `component.yaml`, the component's READMEs and, when CI needs test data, `e2e.yaml`. The YAML file contains the shared envelope, installation content, and configuration. The directory name is the ID. For example, `components/traefik/component.yaml` has the ID `traefik`. An ID is lowercase letters, digits and single hyphens, and no template has the same ID.
+Place each component in its own directory, `components/<id>/component.yaml`, with one directory for each upstream. The directory holds only `component.yaml` and the component's READMEs. The YAML file contains the shared envelope, installation content, and configuration. The directory name is the ID. For example, `components/traefik/component.yaml` has the ID `traefik`. An ID is lowercase letters, digits and single hyphens, and no template has the same ID.
 
 ## Shared envelope
 
@@ -125,7 +125,7 @@ provides:
 
 A Helm release has two layers. Its `values` are the catalog's layer: Zeabur writes them into the component's `HelmChart`. A person's changes go into a `HelmChartConfig` with the same name, which helm-controller merges over the catalog's layer. Mappings merge, and a list replaces the whole list.
 
-`settings` is a JSON Schema (draft 2020-12) object over the values a person may set in a release. Zeabur draws its form from it. A default goes into `values` with a comment, not into the schema. A `required` setting is one that a person sets before the install. A path through a list uses `items` or `prefixItems`, and a person sets the whole list, because Helm replaces a list. `zeabur-catalog check` makes sure that `settings` is a valid schema, that every setting that holds no other setting has a `description`, and that the release `values` with the test values of `e2e.yaml` over them pass it.
+`settings` is a JSON Schema (draft 2020-12) object over the values a person may set in a release. Zeabur draws its form from it. A default goes into `values` with a comment, not into the schema. A `required` setting is one that a person sets before the install. A path through a list uses `items` or `prefixItems`, and a person sets the whole list, because Helm replaces a list. `zeabur-catalog check` makes sure that `settings` is a valid schema, that every setting that holds no other setting has a `description`, and that the release `values` with the Rust test overrides pass it.
 
 `generated` lists values that Zeabur makes once, at the first install, and writes at `path` into the person's layer. `path` is dotted keys into the values.
 
@@ -160,30 +160,7 @@ releases:
 
 ## Test data
 
-`components/<id>/e2e.yaml` holds the test data of a component: the values a person would set, by release, and the Secret keys a person would give, by Secret name and key. It starts with `# Test data for catalog e2e; never published.` The API does not publish it. Each text in its `values` and `secrets` is a Go `text/template` with `.S3`, the S3 store that e2e starts. `zeabur-catalog render`, `dry-run` and `check` put placeholders in its place. Every `required` secret has a value here, and the values pass `settings`. Because Helm replaces a list, test values for a setting in a list repeat the whole list item.
-
-```yaml
-# Test data for catalog e2e; never published.
-values:
-  velero:                      # release name
-    configuration:
-      backupStorageLocation:
-        - name: default
-          bucket: "{{.S3.Bucket}}"
-          # … the rest of the list item
-secrets:
-  velero-credentials:          # Secret name
-    cloud: "[default]\naws_access_key_id={{.S3.AccessKey}}\n…"
-```
-
-`smoke` lists extra checks that e2e runs after `health`. They may apply objects, so only e2e runs them, and the API does not publish them. Each check has a `name`, an optional `manifest` of objects that e2e applies in the namespace `catalog-smoke`, a `wait` list, and a `timeout` for each wait, 180 seconds when absent. A `wait` entry names its objects as `resource: <kind>/<name>`, or as a kind with `selector` or `all: true`, with a `namespace` when the kind has one. It has a `condition`, either `condition=<name>` or `jsonpath=<path>=<value>`, unless the objects are a `Deployment`, `DaemonSet` or `StatefulSet`, which are ready when their rollout is complete. `zeabur-catalog check` fails on a field that it does not know.
-
-```yaml
-smoke:
-  - name: crds-established
-    wait:
-      - {resource: crd/proxyclasses.tailscale.com, condition: condition=Established}
-```
+When CI needs values, add `crates/zeabur-catalog-e2e/src/components/<id>.rs`. Give the person’s Helm values by release and each required Secret value by namespace, name and key. Include every item in a Helm list you override. `check` validates the merged values against the release’s `settings`. Commands such as `render` use a placeholder for any S3 store the test needs.
 
 `detection.csiDrivers` lists the CSI drivers of the volumes the component provides. Removing the component waits until no PersistentVolume uses one of them. Find the StorageClass by its `provisioner`.
 
@@ -205,7 +182,7 @@ resources:
 
 The API publishes `resources.work` as written. An installer adds the memory of `requests` to the requests of the pods in the component's rendered objects, because the scheduler counts requests. `validate` fails on a resource other than `cpu` and `memory`, or on an amount that is not above zero. Settings don't change the result.
 
-`health` lists read-only checks that an installer runs on an installed cluster. `resource` names the objects as Kubernetes does: `apiVersion`, `kind`, a `namespace` when the kind is namespaced, and exactly one of `name` for one object or `selector` for the objects that a Kubernetes label selector selects, with `matchLabels` and `matchExpressions`. An empty `selector: {}` selects every object of the kind, as in Kubernetes. The objects are ready when [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) finds them `Current`: a workload has rolled out, a Pod is ready, a Job is complete, and any other object reports no `Reconciling` or `Stalled` condition and is `Ready` when it has that condition. kstatus finds an object with none of the conditions it knows `Current`, so a check of such a kind gives a `condition`, which must be `True` in place of the kstatus result. A check of an `APIService` or a `GatewayClass` needs one. A check of a `Deployment`, `DaemonSet`, `StatefulSet`, `Pod` or `Job` has none, because kstatus judges these kinds. Each check waits up to `timeout`. `zeabur-catalog check` fails on a `condition` of a kind that kstatus judges, on a missing `namespace` of a namespaced built-in kind, and on a `namespace` of a cluster-scoped kind. `zeabur-catalog render` compares the `namespace` of a custom resource with the scope of its CRD in the render. When a check fails, the installer shows the reason and message of the object, then its `advice`, which tells the reader in English what to do. A health check has no manifest and applies nothing. Put checks that create objects in the `smoke` list of `e2e.yaml`, which only e2e runs; see [Test data](#test-data). e2e runs `health` after install and before `smoke`.
+`health` lists read-only checks that an installer runs on an installed cluster. `resource` names the objects as Kubernetes does: `apiVersion`, `kind`, a `namespace` when the kind is namespaced, and exactly one of `name` for one object or `selector` for the objects that a Kubernetes label selector selects, with `matchLabels` and `matchExpressions`. An empty `selector: {}` selects every object of the kind, as in Kubernetes. The objects are ready when [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) finds them `Current`: a workload has rolled out, a Pod is ready, a Job is complete, and any other object reports no `Reconciling` or `Stalled` condition and is `Ready` when it has that condition. kstatus finds an object with none of the conditions it knows `Current`, so a check of such a kind gives a `condition`, which must be `True` in place of the kstatus result. A check of an `APIService` or a `GatewayClass` needs one. A check of a `Deployment`, `DaemonSet`, `StatefulSet`, `Pod` or `Job` has none, because kstatus judges these kinds. Each check waits up to `timeout`. `zeabur-catalog check` fails on a `condition` of a kind that kstatus judges, on a missing `namespace` of a namespaced built-in kind, and on a `namespace` of a cluster-scoped kind. `zeabur-catalog render` compares the `namespace` of a custom resource with the scope of its CRD in the render. When a check fails, the installer shows the reason and message of the object, then its `advice`, which tells the reader in English what to do. A health check applies no objects. Put checks that create objects in the [Rust test](#test-data).
 
 A component that serves an admission webhook (a `ValidatingWebhookConfiguration` or `MutatingWebhookConfiguration`) needs at least one `health` check, so that the components that need it install only after the webhook answers. `zeabur-catalog render` fails otherwise.
 

@@ -1,0 +1,212 @@
+//! Test inputs and check registration for templates.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use kube::api::DynamicObject;
+use zeabur_catalog_format::common::Reference;
+use zeabur_catalog_format::component::Component;
+use zeabur_catalog_format::order::{self, OrderError};
+
+use crate::{Check, Result, S3};
+
+/// The issuer used when a test template requests a certificate.
+pub const CLUSTER_ISSUER: &str = "ci-selfsigned";
+
+/// The component that provides the test object store.
+const S3_COMPONENT: &str = "seaweedfs-operator";
+
+/// Input values shared by every template that declares them.
+const INPUTS: [(&str, &str); 3] = [
+    ("adminEmail", "admin@example.test"),
+    ("ownerEmail", "owner@example.test"),
+    ("providerSecret", "e2e-provider"),
+];
+
+/// The test data for a template.
+#[derive(Debug)]
+pub struct TemplateTest {
+    /// Input values specific to the template.
+    pub(crate) inputs: BTreeMap<String, String>,
+    /// Objects to apply before the template.
+    pub(crate) setup: Option<fn() -> Result<Vec<DynamicObject>>>,
+    /// The template needs the HTTPS object store.
+    pub(crate) s3: bool,
+    /// Seconds to wait for the template objects.
+    pub(crate) timeout: u64,
+    /// The functional check after the template is current.
+    pub(crate) check: Option<Check>,
+}
+
+impl Default for TemplateTest {
+    fn default() -> Self {
+        Self {
+            inputs: BTreeMap::new(),
+            setup: None,
+            s3: false,
+            timeout: 900,
+            check: None,
+        }
+    }
+}
+
+impl TemplateTest {
+    /// The test inputs, including shared values for inputs the template declares.
+    #[must_use]
+    pub fn inputs<'a>(&self, names: impl IntoIterator<Item = &'a str>) -> BTreeMap<String, String> {
+        let mut inputs: BTreeMap<_, _> = names
+            .into_iter()
+            .filter_map(|name| INPUTS.iter().find(|(key, _)| *key == name))
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
+        inputs.extend(self.inputs.clone());
+        inputs
+    }
+
+    /// Objects to apply before the template, as a YAML stream.
+    ///
+    /// # Errors
+    ///
+    /// A test object cannot be decoded or encoded.
+    pub fn setup_yaml(&self) -> std::result::Result<String, String> {
+        let Some(setup) = self.setup else {
+            return Ok(String::new());
+        };
+        setup()
+            .map_err(|e| e.to_string())?
+            .iter()
+            .try_fold(String::new(), |mut yaml, object| {
+                yaml.push_str("---\n");
+                yaml.push_str(&serde_json::to_string(object).map_err(|e| e.to_string())?);
+                yaml.push('\n');
+                Ok(yaml)
+            })
+    }
+
+    /// Components the template test installs, in dependency order.
+    ///
+    /// # Errors
+    ///
+    /// A required component is unknown or there is a dependency cycle.
+    pub fn install_order<C: AsRef<Component>>(
+        &self,
+        components: &BTreeMap<String, C>,
+        id: &str,
+        requires: &[Reference],
+    ) -> std::result::Result<Vec<String>, OrderError> {
+        let store = Reference::Component(S3_COMPONENT.to_owned());
+        let mut seen = BTreeSet::new();
+        let mut ordered = Vec::new();
+        for reference in requires.iter().chain(self.s3.then_some(&store)) {
+            let provider = order::provider(components, reference, id)?;
+            for component in order::install_order(components, provider)?
+                .into_iter()
+                .flatten()
+            {
+                if seen.insert(component.clone()) {
+                    ordered.push(component);
+                }
+            }
+        }
+        Ok(ordered)
+    }
+}
+
+mod anythingllm;
+mod browserless;
+mod cliproxyapi;
+mod dify;
+mod dragonfly;
+#[path = "templates/error-pages.rs"]
+mod error_pages;
+mod excalidraw;
+mod ghost;
+mod gitea;
+mod grafana;
+mod halo;
+#[path = "templates/hermes-agent.rs"]
+mod hermes_agent;
+mod librechat;
+mod listmonk;
+mod litellm;
+mod lobechat;
+mod mariadb;
+mod mattermost;
+mod meilisearch;
+mod memos;
+mod metabase;
+mod miniflux;
+mod mongodb;
+mod mysql;
+mod n8n;
+#[path = "templates/n8n-ai-brain.rs"]
+mod n8n_ai_brain;
+#[path = "templates/new-api.rs"]
+mod new_api;
+mod nginx;
+mod ntfy;
+mod ollama;
+#[path = "templates/open-webui.rs"]
+mod open_webui;
+mod openclaw;
+#[path = "templates/paperless-ngx.rs"]
+mod paperless_ngx;
+mod postgresql;
+#[path = "templates/postgresql-pgvector.rs"]
+mod postgresql_pgvector;
+mod qdrant;
+mod searxng;
+mod seaweedfs;
+mod sillytavern;
+mod umami;
+mod vaultwarden;
+mod wordpress;
+
+/// The template test, with default behavior for subjects without a fixture.
+#[must_use]
+pub fn test(id: &str, store: &S3) -> TemplateTest {
+    match id {
+        "anythingllm" => anythingllm::test(store),
+        "browserless" => browserless::test(store),
+        "cliproxyapi" => cliproxyapi::test(store),
+        "dify" => dify::test(store),
+        "dragonfly" => dragonfly::test(store),
+        "error-pages" => error_pages::test(store),
+        "excalidraw" => excalidraw::test(store),
+        "ghost" => ghost::test(store),
+        "gitea" => gitea::test(store),
+        "grafana" => grafana::test(store),
+        "halo" => halo::test(store),
+        "hermes-agent" => hermes_agent::test(store),
+        "librechat" => librechat::test(store),
+        "listmonk" => listmonk::test(store),
+        "litellm" => litellm::test(store),
+        "lobechat" => lobechat::test(store),
+        "mariadb" => mariadb::test(store),
+        "mattermost" => mattermost::test(store),
+        "meilisearch" => meilisearch::test(store),
+        "memos" => memos::test(store),
+        "metabase" => metabase::test(store),
+        "miniflux" => miniflux::test(store),
+        "mongodb" => mongodb::test(store),
+        "mysql" => mysql::test(store),
+        "n8n" => n8n::test(store),
+        "n8n-ai-brain" => n8n_ai_brain::test(store),
+        "new-api" => new_api::test(store),
+        "nginx" => nginx::test(store),
+        "ntfy" => ntfy::test(store),
+        "ollama" => ollama::test(store),
+        "open-webui" => open_webui::test(store),
+        "openclaw" => openclaw::test(store),
+        "paperless-ngx" => paperless_ngx::test(store),
+        "postgresql" => postgresql::test(store),
+        "postgresql-pgvector" => postgresql_pgvector::test(store),
+        "qdrant" => qdrant::test(store),
+        "searxng" => searxng::test(store),
+        "seaweedfs" => seaweedfs::test(store),
+        "sillytavern" => sillytavern::test(store),
+        "umami" => umami::test(store),
+        "vaultwarden" => vaultwarden::test(store),
+        "wordpress" => wordpress::test(store),
+        _ => TemplateTest::default(),
+    }
+}
