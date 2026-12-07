@@ -26,8 +26,8 @@ existing branch: `git rebase --signoff main`, then force-push.
   what it gives the cluster in one plain sentence, in English, zh-TW and zh-CN.
 - A template meets the [template standards](docs/reference/template-standards.mdx).
 - Never copy secrets, account IDs, domains, IP addresses or cloud-specific
-  settings into values. Test data goes in `components/<id>/e2e.yaml`, which is
-  never published.
+  settings into values. When a default test needs more, add a Rust fixture under
+  `crates/zeabur-catalog-e2e/src/components/` or `src/templates/`.
 - Run `cargo run -p zeabur-catalog -- check` and `cargo run -p zeabur-catalog -- render`
   before pushing (inside `nix develop`). The render also runs the template lint;
   `render <id>` renders one component or template.
@@ -37,10 +37,10 @@ existing branch: `git rebase --signoff main`, then force-push.
 - **Every pull request (`check`, about 5 minutes):** Go formatting and tests, schema and license
   checks, rendering, the template lint, and a dry run of every manifest
   against a real API server. Nothing is installed.
-- **The merge queue (`smoke`, about 15 to 20 minutes):**
-  what you changed, what it needs and what installs it is installed on one node and
-  smoke tested. A change to a shared file such as `config/` or `tools/` tests the
-  `smokeRepresentative` list in `config/e2e.yaml` instead of everything. A queued change that touches no component or template skips it.
+- **The merge queue (`smoke`).** Rust tests install, check and remove changed
+  components and templates, and subjects that install a changed component. Changes
+  to shared code or CI configuration add the representative tests in
+  `zeabur-catalog e2e-list`. Changes to `config/kubernetes.yaml` test the whole catalog.
 - **Once a day, before a release (`full`):** what is stale, on one and three nodes,
   amd64 and arm64, with idle memory and CPU, uninstall and leftover checks. A component
   or template is stale when the latest release has no passing run of its current inputs
@@ -49,10 +49,9 @@ existing branch: `git rebase --signoff main`, then force-push.
   runs too. `go run ./tools/cmd/catalog list -tier full` prints that list, with the
   latest release's `measurements/` in the checkout ([Releases](#releases)).
 
-Run `check` with `scripts/ci/check.sh`, and the other tiers with
-`go run ./tools/cmd/catalog e2e -tier smoke <ids>` or `-tier full <id>`. `check` needs no Docker. `smoke` and `full`
-create kind clusters on a Linux machine with Docker.
-`nix develop -c scripts/ci/<job>.sh` runs one job of `.github/workflows/ci.yml` as CI does.
+Run `check` with `nix develop -c scripts/ci/check.sh`. On a Linux machine or VM with
+Docker, run `nix develop -c scripts/ci/e2e.sh component::<id>` or use `template::<id>`.
+Run the measurement tier with `nix develop -c go run ./tools/cmd/catalog e2e -tier full <id>`.
 
 ## Releases
 

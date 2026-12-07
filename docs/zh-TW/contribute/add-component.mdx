@@ -28,7 +28,9 @@ description: 建立元件檔案、完成本機檢查，再提交包含 signed-of
 
 參考相似的元件，建立 `components/<id>/component.yaml`，並在同一個目錄寫好 README。ID 是上游的名稱，例如 `traefik`。在 `provides` 寫出 capability，例如 `provides: {capability: ingress}`。
 
-在 `values` 為每個 release 指定一組設定值。1 個節點和 3 個節點的叢集都安裝相同的設定值。每個設定值都要加一則註解，說明設定原因。使用者可以修改的值寫在 release 的 `settings`，Secret key 寫在 `secrets`，兩者的測試值放在 `e2e.yaml`。詳見[設定、自動產生的值與 Secret](../reference/component-format.mdx#設定自動產生的值與-secret)。
+在 `values` 裡為每個 release 設定一組值。單節點與三節點叢集共用這組值。替每個值加上註解，說明設定原因。使用者能修改的值寫在 `settings`，Secret key 寫在 `secrets`。詳見[設定、自動產生的值與 Secret](../reference/component-format.mdx#設定自動產生的值與-secret)。
+
+預設測試會安裝元件、執行健康檢查，再解除安裝。需要測試值、節點設定或功能檢查時，建立 `crates/zeabur-catalog-e2e/src/components/<id>.rs`，並在 `src/components.rs` 註冊。
 
 </Step>
 
@@ -42,8 +44,9 @@ description: 建立元件檔案、完成本機檢查，再提交包含 signed-of
 cargo run -p zeabur-catalog -- check         # schema, license, references, comments
 cargo run -p zeabur-catalog -- render        # helm template + kubeconform
 scripts/ci/check.sh                          # what every pull request runs
-go run ./tools/cmd/catalog e2e -tier full <id>
 ```
+
+在有 Docker 的 Linux 主機或虛擬機器上執行 `nix develop -c scripts/ci/e2e.sh component::<id>`。
 
 `validate` 檢查 schema、授權、參照和註解。`render` 執行 `helm template` 和 kubeconform。每個 pull request 都會執行 `check` 層。
 

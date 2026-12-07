@@ -32,13 +32,14 @@ rke2:
     version: v0.0.37 # renovate: github-releases rancher/local-path-provisioner
     sha256: 9781b39c24f3f651bd6d6e41b561e04e4904bbdb6d4f8c7a6009df3a702dcd65 # deploy/local-path-storage.yaml
 
-# KubeSolo enforces no NetworkPolicy and has one node. Its helm controller is
-# the standalone k3s-io one.
+# KubeSolo enforces no NetworkPolicy and has one node.
 kubesolo:
   version: v1.3.2 # renovate: github-releases portainer/kubesolo
   sha256:
     amd64: f8fcadfd1f21b81ddd1fec745da935624d53ea735d9336020d98c461f1b8067e # kubesolo-<version>-linux-amd64.tar.gz
     arm64: b1a46d7acd3f7dd6e72f8f1695ae057d3ab7f68b3502d3ab942594e50f8cf13f # kubesolo-<version>-linux-arm64.tar.gz
-  helmController:
-    version: v0.17.11 # renovate: github-releases k3s-io/helm-controller
-    sha256: 16b0dde2221635c80241db3ab7ba48fad591d9be36f6184f12e04d152c7e5883 # deploy-cluster-scoped.yaml
+
+# Standalone controller for the Rust tests on kind and the full tests on KubeSolo.
+helmController:
+  version: v0.17.11 # renovate: github-releases k3s-io/helm-controller
+  sha256: 16b0dde2221635c80241db3ab7ba48fad591d9be36f6184f12e04d152c7e5883 # deploy-cluster-scoped.yaml

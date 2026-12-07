@@ -3,7 +3,7 @@ title: Add a template
 description: Create a template that meets the template standards, run local checks, and submit a pull request.
 ---
 
-Use a similar template as a reference to create the files, add a smoke check, and run local checks before submitting a pull request.
+Use a similar template as a reference. Run local checks before submitting a pull request.
 
 <Steps>
 
@@ -35,9 +35,9 @@ Check the template against the [Template standards](../reference/template-standa
 
 <Step>
 
-### Add a smoke check
+### Add a test when needed
 
-In `templates/<id>/e2e.yaml`, under `smoke`, add resource condition checks and HTTP or SQL checks to confirm that the application responds. A new `e2e.yaml` starts with `# Test data for catalog e2e; never published.`.
+The default test installs the template, waits for its objects and checks cleanup. If the template needs inputs, setup objects or a functional check, add `crates/zeabur-catalog-e2e/src/templates/<id>.rs` and register it in `src/templates.rs`.
 
 </Step>
 
@@ -45,15 +45,16 @@ In `templates/<id>/e2e.yaml`, under `smoke`, add resource condition checks and H
 
 ### Run local checks
 
-`zeabur-catalog render <id>` renders the template with its test values: the inputs in `config/e2e.yaml` that the template declares, and the inputs in `templates/<id>/e2e.yaml`. It then checks the objects with the template lint and kubeconform. If a required input has no value in `config/e2e.yaml`, set one in `templates/<id>/e2e.yaml`.
+`zeabur-catalog render <id>` uses the shared inputs declared by the template and the inputs from its Rust test. It checks the objects with the template lint and kubeconform.
 
 Run the following commands:
 
 ```sh
 cargo run -p zeabur-catalog -- check
 cargo run -p zeabur-catalog -- render <id>
-go run ./tools/cmd/catalog e2e -tier full <id>
 ```
+
+On a Linux machine or VM with Docker, run `nix develop -c scripts/ci/e2e.sh template::<id>`.
 
 </Step>
 

@@ -243,9 +243,9 @@ var distributions = []distribution{
 		name:    kubesoloDistribution,
 		version: func(cfg config) string { return cfg.Kubesolo.Version },
 		addOns: func(cfg config) map[string]string {
-			return map[string]string{"helm-controller": cfg.Kubesolo.HelmController.Version}
+			return map[string]string{"helm-controller": cfg.HelmController.Version}
 		},
-		start: func(c *cluster, cfg config) error { return c.startKubesolo(cfg.Kubesolo) },
+		start: func(c *cluster, cfg config) error { return c.startKubesolo(cfg.Kubesolo, cfg.HelmController) },
 		reset: func() {
 			// KillMode=process leaves the containerd shims in the unit's cgroup,
 			// which keeps the transient unit loaded: kill every process in it.
@@ -315,12 +315,15 @@ type rke2Config struct {
 
 // kubesoloConfig is the kubesolo block of config/kubernetes.yaml.
 type kubesoloConfig struct {
-	Version        string            `yaml:"version"`
-	SHA256         map[string]string `yaml:"sha256"` // by architecture
-	HelmController struct {
-		Version string `yaml:"version"`
-		SHA256  string `yaml:"sha256"`
-	} `yaml:"helmController"`
+	Version string            `yaml:"version"`
+	SHA256  map[string]string `yaml:"sha256"` // by architecture
+
+}
+
+// helmControllerConfig pins the release asset used by KubeSolo and kind.
+type helmControllerConfig struct {
+	Version string `yaml:"version"`
+	SHA256  string `yaml:"sha256"`
 }
 
 // createHost installs distribution p on this host and points KUBECONFIG at
@@ -532,7 +535,7 @@ func helmChartJobs(list []byte) ([]string, error) {
 	return jobs, nil
 }
 
-func (c *cluster) startKubesolo(k kubesoloConfig) error {
+func (c *cluster) startKubesolo(k kubesoloConfig, controller helmControllerConfig) error {
 	arch := runtime.GOARCH
 	archive := filepath.Join(c.dir, "kubesolo.tar.gz")
 	if err := download("https://github.com/portainer/kubesolo/releases/download/"+k.Version+"/kubesolo-"+k.Version+"-linux-"+arch+".tar.gz",
@@ -563,11 +566,11 @@ func (c *cluster) startKubesolo(k kubesoloConfig) error {
 		return err
 	}
 	manifest := filepath.Join(c.dir, "helm-controller.yaml")
-	if err := download("https://github.com/k3s-io/helm-controller/releases/download/"+k.HelmController.Version+"/deploy-cluster-scoped.yaml",
-		k.HelmController.SHA256, manifest); err != nil {
+	if err := download("https://github.com/k3s-io/helm-controller/releases/download/"+controller.Version+"/deploy-cluster-scoped.yaml",
+		controller.SHA256, manifest); err != nil {
 		return err
 	}
-	slog.Info("installing helm-controller", "version", k.HelmController.Version)
+	slog.Info("installing helm-controller", "version", controller.Version)
 	if _, err := catalog.Run(nil, "kubectl", "apply", "--server-side", "-f", manifest); err != nil {
 		return err
 	}

@@ -52,6 +52,9 @@
             "-p"
             "zeabur-catalog"
           ];
+          # kube's rustls uses aws-lc-rs; nixpkgs' cargo hook links aws-lc-sys to the system AWS-LC.
+          nativeBuildInputs = [ pkgs.pkg-config ];
+          buildInputs = [ pkgs.aws-lc ];
           doCheck = false;
         };
         # The commit the static API names. A build from a dirty checkout names its HEAD, as

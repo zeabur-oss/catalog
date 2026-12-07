@@ -53,7 +53,7 @@ inputs:
 security: {...}      # summary, risks with mitigations, unauthenticated and baseline services
 ```
 
-煙霧測試屬於測試資料，所以寫在 `templates/<id>/e2e.yaml` 的 `smoke` 底下，API 不會發布。請見[範本標準](./template-standards.mdx)。
+額外的輸入、前置物件與功能檢查放在 `crates/zeabur-catalog-e2e/src/templates/<id>.rs`。請見[範本標準](./template-standards.mdx)。
 
 `architectures` 列出範本能執行的 CPU 架構：`amd64` 或 `arm64`，規則和[元件的 `architectures`](./component-format.mdx) 相同。沒有這個欄位時，範本能在 catalog 測試的每個架構上執行。例如 Mattermost 的映像檔沒有 `arm64` 映像，所以 `templates/mattermost/template.yaml` 寫了 `architectures: [amd64]`，範本的 Deployment 和 Job 也都有 `nodeSelector: {kubernetes.io/arch: amd64}`。
 

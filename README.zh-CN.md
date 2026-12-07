@@ -45,12 +45,11 @@ components/<id>/component.yaml            一个上游；用途写在 provides
 components/<id>/README*.md                它的 README：README.md、README.zh-TW.md、README.zh-CN.md
 templates/<id>/template.yaml              一个应用：输入、安全
 templates/<id>/manifests.yaml             它的 Kubernetes 对象
-templates/<id>/e2e.yaml                       该模板仅测试使用的输入和冒烟测试（可选）
 schema/v2/                                两种文件的 JSON Schema
 config/licenses.yaml                      OSI 批准的 SPDX 标识符，以及只能手动启用的例外
 config/kubernetes.yaml                    Kubernetes 版本；e2e 使用的 kind 节点版本
 config/budget.yaml                        所列组件在一个节点上的内存预算（MiB）
-config/e2e.yaml                           仅测试使用的值
+crates/zeabur-catalog-e2e/                  Rust 集群测试与可选的测试数据
 conformance/                              安装工具和模板客户端的测试用例
 measurements/                             空闲时的内存与 CPU，只在版本 tag 上
 tools/                                    `catalog` 命令（Go）

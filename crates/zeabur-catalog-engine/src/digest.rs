@@ -1,6 +1,6 @@
 //! The source digest of a component or template directory: Go's
 //! [`dirhash.Hash1`](https://pkg.go.dev/golang.org/x/mod/sumdb/dirhash#Hash1), the `h1:` hash of
-//! `go.sum`, over every file of the directory except `e2e.yaml` and the READMEs.
+//! `go.sum`, over every file of the directory except the READMEs.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -29,7 +29,7 @@ pub fn source_digest(dir: &Path) -> io::Result<String> {
 
 /// A file that does not change what an install does.
 fn skipped(name: &str) -> bool {
-    name == "e2e.yaml" || zeabur_catalog_format::is_readme(name)
+    zeabur_catalog_format::is_readme(name)
 }
 
 /// Every file under `dir`, named by its slash-separated path from `root`, as `DirFiles` does.
@@ -82,7 +82,6 @@ mod tests {
         fs::write(dir.join("files/values.yaml"), "a: 1\n").unwrap();
         fs::write(dir.join("README.md"), "# Web\n").unwrap();
         fs::write(dir.join("README.zh-TW.md"), "# Web\n").unwrap();
-        fs::write(dir.join("e2e.yaml"), "smoke: []\n").unwrap();
         let digest = source_digest(&dir);
         fs::remove_dir_all(&dir).unwrap();
         assert_eq!(

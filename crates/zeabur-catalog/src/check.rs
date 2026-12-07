@@ -2,7 +2,7 @@
 //!
 //! Each component and template file must pass its schema in `schema/v2/`. The components must
 //! then fit together: references, install order, contributions, settings, Secrets and what they
-//! provision, with the test data of each component's `e2e.yaml`.
+//! provision, with the test data of each component's Rust test fixture.
 //! Each template must render, and fit the repository: its ID, services, version and requires. Then
 //! the repository's policy: licences, languages, READMEs and Kubernetes versions.
 #![expect(
@@ -17,6 +17,8 @@ use std::path::{Path, PathBuf};
 use jsonschema::paths::LocationSegment;
 use regex::Regex;
 use serde_json::Value;
+use zeabur_catalog_e2e::components::release_values_with_test;
+use zeabur_catalog_engine::inputs::{Settings, secret_key};
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::check::StrictProblem;
 use zeabur_catalog_format::common::Generate;
@@ -27,11 +29,10 @@ use zeabur_catalog_format::problem::{
 use zeabur_catalog_format::values::{Values, set_path};
 use zeabur_catalog_format::{Catalog, Component, order};
 
-use crate::e2e::{self, ComponentE2e};
 use crate::{policy, templates};
 
 /// The test data of each component by id.
-pub(crate) type Tests = BTreeMap<String, ComponentE2e>;
+pub(crate) type Tests = BTreeMap<String, Settings>;
 
 /// The problems of the checkout at `root`. Schema problems come alone: the other rules read the
 /// files as their types.
@@ -47,17 +48,11 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
     let catalog = Catalog::read(root).map_err(|e| e.to_string())?;
     let config = policy::Config::read(root)?;
     let mut problems = Vec::new();
-    let mut tests = Tests::new();
-    for id in catalog.components.keys() {
-        match e2e::read(root, id) {
-            Ok(test) => drop(tests.insert(id.clone(), test)),
-            Err(message) => {
-                let mut found = Problems::new(&e2e_file(id));
-                found.push(FieldPath::root(), StrictProblem::Decode { message });
-                problems.extend(found.into_vec());
-            }
-        }
-    }
+    let tests = catalog
+        .components
+        .keys()
+        .map(|id| (id.clone(), crate::render::component_e2e(id)))
+        .collect();
     problems.extend(component_problems(&catalog, &tests));
     let null = Value::Null;
     for (id, component) in &catalog.components {
@@ -79,15 +74,6 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
         let text = read(&root.join(&path))?;
         templates::problems(&catalog, id, dir, &text, &mut found);
         problems.extend(found.into_vec());
-        let mut e2e_found = Problems::new(&template_e2e_file(id));
-        match crate::render::template::e2e(root, id, dir) {
-            Ok(run) if run.smoke.is_empty() => {
-                e2e_found.push(FieldPath::root(), TemplateProblem::WithoutSmoke);
-            }
-            Ok(_) => {}
-            Err(message) => e2e_found.push(FieldPath::root(), StrictProblem::Decode { message }),
-        }
-        problems.extend(e2e_found.into_vec());
         let raw = files.get(&path).unwrap_or(&null);
         let template_dir = Path::new("templates").join(id);
         problems.extend(policy::template_problems(
@@ -105,16 +91,12 @@ fn template_file(id: &str) -> PathBuf {
     Path::new("templates").join(id).join("template.yaml")
 }
 
-fn template_e2e_file(id: &str) -> PathBuf {
-    Path::new("templates").join(id).join("e2e.yaml")
-}
-
 fn component_file(id: &str) -> PathBuf {
     Path::new("components").join(id).join("component.yaml")
 }
 
 fn e2e_file(id: &str) -> PathBuf {
-    Path::new("components").join(id).join("e2e.yaml")
+    Path::new("crates/zeabur-catalog-e2e/src/components").join(format!("{id}.rs"))
 }
 
 /// The files of each kind and the schema they pass.
@@ -192,13 +174,13 @@ fn read(path: &Path) -> Result<String, String> {
 /// together.
 pub(crate) fn component_problems(catalog: &Catalog, tests: &Tests) -> Vec<Problem> {
     let mut problems = Vec::new();
-    let none = ComponentE2e::default();
+    let none = Settings::default();
     for (id, component) in &catalog.components {
         let mut found = Problems::new(&component_file(id));
         let mut e2e_found = Problems::new(&e2e_file(id));
         problems_of(catalog, id, component, &mut found);
         let test = tests.get(id).unwrap_or(&none);
-        settings_problems(component, test, &mut found);
+        settings_problems(component, test, &mut found, &mut e2e_found);
         secret_problems(component, test, &mut found, &mut e2e_found);
         problems.extend(found.into_vec());
         problems.extend(e2e_found.into_vec());
@@ -377,14 +359,19 @@ fn provision_problems(component: &Component, found: &mut Problems) {
 
 /// The problems of the `settings` and `generated` of each chart release of `component`, whose
 /// test data is `test`.
-fn settings_problems(component: &Component, test: &ComponentE2e, found: &mut Problems) {
+fn settings_problems(
+    component: &Component,
+    test: &Settings,
+    found: &mut Problems,
+    fixture: &mut Problems,
+) {
     for (i, release) in component.releases.iter().enumerate() {
         let Some(helm) = release.helm() else {
             continue;
         };
         let at = FieldPath::root().key("releases").index(i);
         if !helm.settings.is_empty() {
-            release_settings(helm, test, &at, found);
+            release_settings(helm, test, &at, found, fixture);
         }
         for (j, generated) in helm.generated.iter().enumerate() {
             let mut values = helm.values.clone();
@@ -400,9 +387,10 @@ fn settings_problems(component: &Component, test: &ComponentE2e, found: &mut Pro
 /// setting, and pass the values CI installs with.
 fn release_settings(
     release: &HelmRelease,
-    test: &ComponentE2e,
+    test: &Settings,
     at: &FieldPath,
     found: &mut Problems,
+    fixture: &mut Problems,
 ) {
     let settings = Value::Object(release.settings.clone());
     let at_settings = at.clone().key("settings");
@@ -420,14 +408,14 @@ fn release_settings(
         }
     };
     undescribed(&settings, &at_settings, found);
-    let values = Value::Object(test.release_values(release, Values::new()));
+    let values = Value::Object(release_values_with_test(test, release, Values::new()));
     for error in validator.iter_errors(&values) {
         let message = error.to_string();
         let at = at
             .clone()
             .key("values")
             .join(field_path(error.instance_path()));
-        found.push(at, ComponentProblem::OutsideSettings { message });
+        fixture.push(at, ComponentProblem::OutsideSettings { message });
     }
 }
 
@@ -490,47 +478,41 @@ fn undescribed(schema: &Value, at: &FieldPath, found: &mut Problems) {
 }
 
 /// The problems of the `secrets` of `component` in its file, and of the test Secrets of `test`
-/// in its `e2e.yaml`.
+/// in its Rust fixture.
 fn secret_problems(
     component: &Component,
-    test: &ComponentE2e,
+    test: &Settings,
     found: &mut Problems,
     e2e_found: &mut Problems,
 ) {
     for (i, secret) in component.secrets.iter().enumerate() {
         let at = FieldPath::root().key("secrets").index(i);
         if matches!(secret.generate, Some(g) if !matches!(g, Generate::Random { .. })) {
-            found.push(
-                at.clone().key("generate"),
-                ComponentProblem::SecretNotRandom,
+            found.push(at.key("generate"), ComponentProblem::SecretNotRandom);
+        }
+        let key = secret_key(secret);
+        if secret.required && test.secrets.get(&key).is_none_or(String::is_empty) {
+            e2e_found.push(
+                FieldPath::root().key("secrets").key(key),
+                ComponentProblem::SecretWithoutTestValue,
             );
         }
-        let reference = &secret.secret_ref;
-        if secret.required && test.secret(&reference.name, &reference.key).is_none() {
-            found.push(at, ComponentProblem::SecretWithoutTestValue);
-        }
     }
-    for release in test.values.keys() {
+    for release in test.releases.keys() {
         if component.release(release).and_then(Release::helm).is_none() {
             let at = FieldPath::root().key("values").key(release.as_str());
             let release = release.clone();
             e2e_found.push(at, ComponentProblem::UnknownTestRelease { release });
         }
     }
-    for (name, keys) in &test.secrets {
-        for key in keys.keys() {
-            let declared = component
-                .secrets
-                .iter()
-                .any(|s| s.secret_ref.name == *name && s.secret_ref.key == *key);
-            if !declared {
-                let at = FieldPath::root()
-                    .key("secrets")
-                    .key(name.as_str())
-                    .key(key.as_str());
-                let (name, key) = (name.clone(), key.clone());
-                e2e_found.push(at, ComponentProblem::UnknownTestSecret { name, key });
-            }
+    for key in test.secrets.keys() {
+        if !component
+            .secrets
+            .iter()
+            .any(|secret| secret_key(secret) == *key)
+        {
+            let at = FieldPath::root().key("secrets").key(key.as_str());
+            e2e_found.push(at, ComponentProblem::UnknownTestSecret { key: key.clone() });
         }
     }
 }
@@ -646,7 +628,7 @@ mod tests {
         catalog
             .components
             .keys()
-            .map(|id| (id.clone(), e2e::read(root(), id).unwrap()))
+            .map(|id| (id.clone(), crate::render::component_e2e(id)))
             .collect()
     }
 
@@ -660,7 +642,7 @@ mod tests {
     fn problems_with(
         id: &str,
         edit: impl FnOnce(&mut Component),
-        edit_test: impl FnOnce(&mut ComponentE2e),
+        edit_test: impl FnOnce(&mut Settings),
     ) -> Vec<Problem> {
         let mut catalog = catalog();
         let mut tests = tests(&catalog);
@@ -829,7 +811,7 @@ mod tests {
     }
 
     #[test]
-    fn a_required_setting_takes_its_value_from_e2e_yaml() {
+    fn a_required_setting_takes_its_value_from_the_rust_fixture() {
         // Velero's location is optional; require it, as a component with a required setting does.
         let require = |c: &mut Component| {
             let Release::Helm(helm) = &mut c.releases[0] else {
@@ -842,7 +824,7 @@ mod tests {
             helm.settings["properties"]["configuration"]["properties"]["backupStorageLocation"]["minItems"] =
                 json!(1);
         };
-        let got = problems_with("velero", require, |t| drop(t.values.remove("velero")));
+        let got = problems_with("velero", require, |t| drop(t.releases.remove("velero")));
         assert!(
             got.iter().any(|p| matches!(
                 &p.kind,
@@ -919,11 +901,13 @@ mod tests {
     }
 
     #[test]
-    fn a_required_secret_has_a_value_in_e2e_yaml() {
+    fn a_required_secret_has_a_value_in_the_rust_fixture() {
         let got = problems_with("tailscale-operator", |_| {}, |t| t.secrets.clear());
         let want = problem(
-            component_file("tailscale-operator"),
-            FieldPath::root().key("secrets").index(0),
+            e2e_file("tailscale-operator"),
+            FieldPath::root()
+                .key("secrets")
+                .key("tailscale/operator-oauth/client_id"),
             ComponentProblem::SecretWithoutTestValue,
         );
         assert!(got.contains(&want), "{got:?}");
@@ -935,11 +919,11 @@ mod tests {
             "tailscale-operator",
             |_| {},
             |t| {
-                t.values.insert("operator-typo".to_owned(), Values::new());
-                t.secrets
-                    .get_mut("operator-oauth")
-                    .unwrap()
-                    .insert("client-id".to_owned(), "x".to_owned());
+                t.releases.insert("operator-typo".to_owned(), Values::new());
+                t.secrets.insert(
+                    "tailscale/operator-oauth/client-id".to_owned(),
+                    "x".to_owned(),
+                );
             },
         );
         let file = e2e_file("tailscale-operator");
@@ -955,11 +939,9 @@ mod tests {
                 file,
                 FieldPath::root()
                     .key("secrets")
-                    .key("operator-oauth")
-                    .key("client-id"),
+                    .key("tailscale/operator-oauth/client-id"),
                 ComponentProblem::UnknownTestSecret {
-                    name: "operator-oauth".to_owned(),
-                    key: "client-id".to_owned(),
+                    key: "tailscale/operator-oauth/client-id".to_owned(),
                 },
             ),
         ];
@@ -1233,34 +1215,6 @@ mod tests {
         // The scope of a custom resource comes from its CRD in the render.
         let got = health_problems_of("longhorn", |h| h.resource.namespace = None);
         assert_eq!(got, Vec::new());
-    }
-
-    #[test]
-    fn test_data_holds_smoke_checks_of_known_fields() {
-        let read = |text: &str| serde_saphyr::from_str::<ComponentE2e>(text).map(|e| e.smoke.len());
-        let smoke = "smoke:\n  - name: x\n    wait: [{resource: deployment/web, namespace: x}]\n";
-        assert_eq!(read(smoke).ok(), Some(1));
-        assert!(read(&smoke.replace("namespace:", "namepsace:")).is_err());
-    }
-
-    #[test]
-    fn a_template_has_a_smoke_check() {
-        let dir = std::env::temp_dir().join(format!("template-smoke-{}", std::process::id()));
-        let app = dir.join("templates/app");
-        fs::create_dir_all(&app).unwrap();
-        let template = catalog().templates.into_values().next().unwrap();
-        let smoke = |text: &str| {
-            fs::write(app.join("e2e.yaml"), text).unwrap();
-            crate::render::template::e2e(&dir, "app", &template).map(|run| run.smoke.len())
-        };
-        let one = "smoke:\n  - {name: ready, resource: deployment/app, timeout: 60s}\n";
-        let none = smoke("s3: false\n");
-        let found = smoke(one);
-        let unknown = smoke(&one.replace("timeout", "timout"));
-        fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(none, Ok(0));
-        assert_eq!(found, Ok(1));
-        assert!(unknown.is_err());
     }
 
     #[test]

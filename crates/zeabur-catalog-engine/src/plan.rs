@@ -22,18 +22,19 @@
 //! reverse order, the objects the engine wrote, except namespaces and CRDs: deleting a
 //! `HelmChart` makes helm-controller uninstall its release, and what the catalog lists as
 //! `leftovers` stays. Deleting a CRD deletes every object of its kind, including ones a person or
-//! another component made, so the CRDs the engine wrote are added to the leftovers. It is refused
-//! while an installed component needs this one, while objects of its custom resources exist
-//! outside its namespaces, or while volumes use its CSI drivers [installers].
+//! another component made, so the CRDs the engine wrote are added to the leftovers, along with
+//! the namespaces the plan keeps. The engine refuses removal while an installed component needs
+//! this one, while objects of its custom resources exist outside its namespaces, or while volumes
+//! use its CSI drivers [installers].
 //!
 //! The person's layer of a chart release goes into the `spec.values` of the release's
 //! `HelmChartConfig`, which helm-controller merges over the `HelmChart`'s values
 //! [helm-controller]. The plan writes the layer as [`Op::ApplySettings`]: as
-//! [`SETTINGS_FIELD_MANAGER`], forced, so the person's value replaces one that `kubectl` set at
-//! the same key. Every other write is [`Op::Apply`], as [`crate::objects::FIELD_MANAGER`] and
-//! never forced, and no such write names `spec.values` [ssa]. A later plan reads the layer and
-//! the Secret keys back, so an upgrade keeps them. A removal deletes the layer's
-//! `HelmChartConfig` and leaves the Secrets.
+//! [`SETTINGS_FIELD_MANAGER`]. The caller decides whether the settings write may take
+//! ownership of fields from another manager. Every [`Op::Apply`] write uses
+//! [`crate::objects::FIELD_MANAGER`], sends no `spec.values` and leaves existing field
+//! ownership in place [ssa]. A later plan reads the layer and the Secret keys back, so an
+//! upgrade keeps them. A removal deletes the layer's `HelmChartConfig` and leaves the Secrets.
 //!
 //! The engine makes no rights decision and no HTTP request: the caller checks who may install,
 //! downloads the files of [`World::downloads`] and passes them in.
@@ -76,8 +77,8 @@ use crate::objects::{
 };
 use crate::pod_security::Level;
 use crate::progress::{
-    Progress, chart_progress, check_progress, config_progress, health_resource, object_progress,
-    timeout_seconds,
+    Progress, chart_progress, check_progress, component_object_progress, config_progress,
+    health_resource, timeout_seconds,
 };
 use crate::snapshot::{ComponentFile, Snapshot, needed_by};
 use crate::steps::{Desired, Download, Manifests, Step, downloads, removal_steps_of};
@@ -114,6 +115,7 @@ pub struct World<'a> {
     extra: &'a BTreeMap<String, Vec<Step>>,
     moved: &'a Moved,
     now: Timestamp,
+    health: bool,
     distribution: Option<Distribution>,
     /// The capabilities a running component gives.
     capabilities: BTreeSet<String>,
@@ -232,11 +234,7 @@ pub enum Op {
     /// A server-side apply as [`crate::objects::FIELD_MANAGER`], never forced: [`Cluster::apply`].
     Apply,
     /// The person's layer, a release's `HelmChartConfig`: a server-side apply as
-    /// [`SETTINGS_FIELD_MANAGER`], forced. The person's value replaces one that another field
-    /// manager set at the same key [ssa-conflicts]. This is the one forced write of a plan:
-    /// [`Cluster::apply_settings`].
-    ///
-    /// [ssa-conflicts]: https://kubernetes.io/docs/reference/using-api/server-side-apply/#conflicts
+    /// [`SETTINGS_FIELD_MANAGER`] through [`Cluster::apply_settings`].
     ApplySettings,
     /// A delete with these preconditions [`Cluster::delete`]; `None` when the object is gone or
     /// already being deleted, which needs no delete.
@@ -371,6 +369,7 @@ impl<'a> World<'a> {
             extra,
             moved,
             now,
+            health: true,
             distribution: distribution(&facts.cluster),
             capabilities,
             running,
@@ -378,6 +377,13 @@ impl<'a> World<'a> {
             written: written(&facts.cluster).into_values().collect(),
             packaged,
         }
+    }
+
+    /// Plans steps without reading or waiting for component health checks.
+    #[must_use]
+    pub const fn without_health_checks(mut self) -> Self {
+        self.health = false;
+        self
     }
 
     fn target(&self) -> Target<'_> {
@@ -640,7 +646,8 @@ impl<'a> World<'a> {
             steps.push(planned.step);
             // A target written again after its contributor is not waited for twice.
             let next_other = later.first().is_none_or(|s| s.component != step.component);
-            if next_other
+            if self.health
+                && next_other
                 && install.components.contains(&step.component)
                 && let Some(file) = self.snapshot.components.get(&step.component)
                 && checked.insert(step.component.clone())
@@ -651,7 +658,7 @@ impl<'a> World<'a> {
         }
         self.refuse_releases_elsewhere(&install.steps, &managed)?;
         let ready = steps.iter().all(|s| s.progress == Progress::Ready);
-        for component in &install.components {
+        for component in install.components.iter().filter(|_| self.health) {
             let Some(file) = self.snapshot.components.get(component) else {
                 continue;
             };
@@ -852,6 +859,9 @@ impl<'a> World<'a> {
             let mut progress = Vec::new();
             for desired in step.objects.iter().rev() {
                 if kind(&desired.object) == Namespace::KIND {
+                    if let Some(name) = &desired.object.metadata.name {
+                        leftovers.push(format!("namespaces/{name}"));
+                    }
                     continue;
                 }
                 let Some(place) = self.place(desired) else {
@@ -1209,10 +1219,10 @@ impl<'a> World<'a> {
             return Ok(config_progress(&found.metadata, &chart, job.as_ref()));
         }
         if kind != HelmChart::KIND {
-            return Ok(object_progress(
+            return Ok(component_object_progress(
                 &place.resource.group,
                 kind,
-                Some(found),
+                found,
                 self.now,
             ));
         }

@@ -74,14 +74,10 @@ pub trait Cluster: Send + Sync {
         dry_run: bool,
     ) -> impl Future<Output = Result<Written, ClusterError>> + Send;
 
-    /// A server-side apply of `object` as [`crate::objects::SETTINGS_FIELD_MANAGER`], forced
-    /// (`force=true`): a field that another manager owns becomes this manager's, and the write
-    /// does not fail with `409 Conflict` [k8s-ssa]. It sends the person's layer of a release,
-    /// [`crate::plan::Op::ApplySettings`], so the person's value replaces one that `kubectl` set
-    /// at the same key. This is the only forced write of the engine. With `dry_run`, as
+    /// A server-side apply of `object` as [`crate::objects::SETTINGS_FIELD_MANAGER`]. It sends
+    /// the person's layer of a release, [`crate::plan::Op::ApplySettings`]. The caller decides
+    /// whether it may take ownership of those fields from another manager. With `dry_run`, as
     /// [`Cluster::apply`].
-    ///
-    /// [k8s-ssa]: https://kubernetes.io/docs/reference/using-api/server-side-apply/#conflicts
     fn apply_settings(
         &self,
         resource: &ApiResource,

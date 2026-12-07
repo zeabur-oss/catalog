@@ -431,11 +431,6 @@ pub enum LintRule {
         /// Why.
         message: String,
     },
-    /// The e2e inputs do not read.
-    E2eInputs {
-        /// Why.
-        message: String,
-    },
     /// kubeconform refuses the objects for a Kubernetes version, or does not run.
     Kubeconform {
         /// The version.
@@ -659,7 +654,6 @@ impl fmt::Display for LintRule {
                 "resources.{level}.{resource}: {value:?} is not a quantity"
             ),
             Self::NotRendered { message } => write!(f, "does not render: {message}"),
-            Self::E2eInputs { message } => write!(f, "e2e inputs: {message}"),
             Self::Kubeconform { version, message } => write!(f, "kubeconform {version}: {message}"),
         }
     }
@@ -1061,8 +1055,6 @@ pub enum TemplateProblem {
         /// Why.
         error: OrderError,
     },
-    /// `e2e.yaml` has no smoke check, so e2e does not show that the template works.
-    WithoutSmoke,
 }
 
 impl fmt::Display for TemplateProblem {
@@ -1081,7 +1073,6 @@ impl fmt::Display for TemplateProblem {
                 "must be the tag of {image} in manifests.yaml, pinned with a digest"
             ),
             Self::Requires { error } => error.fmt(f),
-            Self::WithoutSmoke => f.write_str("needs a smoke check that shows the template works"),
         }
     }
 }
@@ -1134,18 +1125,16 @@ pub enum ComponentProblem {
     },
     /// A Secret is generated as something other than random bytes.
     SecretNotRandom,
-    /// A required Secret has no test value in `e2e.yaml`, so CI cannot install the component.
+    /// A required Secret has no test value in its Rust fixture, so CI cannot install the component.
     SecretWithoutTestValue,
-    /// `e2e.yaml` gives values to a release that is no chart release of the component.
+    /// The Rust test fixture gives values to a release that is no chart release of the component.
     UnknownTestRelease {
         /// The release it names.
         release: String,
     },
-    /// `e2e.yaml` gives a value to a Secret key that the component does not declare.
+    /// The Rust test fixture gives a value to a Secret key that the component does not declare.
     UnknownTestSecret {
-        /// The Secret.
-        name: String,
-        /// The key.
+        /// The key as namespace/name/key.
         key: String,
     },
     /// `provides.registry.caSecretRef` is in a namespace the component does not own.
@@ -1218,7 +1207,7 @@ impl fmt::Display for ComponentProblem {
             Self::OutsideSettings { message } => {
                 write!(
                     f,
-                    "the values with the e2e.yaml values do not pass: {message}"
+                    "release values with the test overrides fail the settings schema: {message}"
                 )
             }
             Self::SettingWithoutDescription => {
@@ -1227,13 +1216,13 @@ impl fmt::Display for ComponentProblem {
             Self::GeneratedPath { error } => error.fmt(f),
             Self::SecretNotRandom => f.write_str("a Secret is generated as random bytes only"),
             Self::SecretWithoutTestValue => {
-                f.write_str("required, so e2e.yaml gives a value for CI to install it")
+                f.write_str("CI needs a value for this required Secret key")
             }
             Self::UnknownTestRelease { release } => {
                 write!(f, "{release} is no chart release of the component")
             }
-            Self::UnknownTestSecret { name, key } => {
-                write!(f, "the component declares no Secret key {name}/{key}")
+            Self::UnknownTestSecret { key } => {
+                write!(f, "the component declares no Secret key {key}")
             }
             Self::CaNamespace { namespace } => write!(f, "{namespace} is none of its namespaces"),
             Self::InternalCrd { crd } => write!(f, "{crd} is not in detection.crds"),

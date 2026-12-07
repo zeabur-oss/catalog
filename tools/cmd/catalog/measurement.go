@@ -224,7 +224,12 @@ var rustCLI = sync.OnceValues(func() (string, error) {
 	}
 	// Run in the workspace, so rustup finds rust-toolchain.toml even when the caller runs in a
 	// temporary directory. Cargo names the executable it built, wherever its config puts it.
-	build := exec.Command("cargo", "build", "--locked", "-q", "-p", "zeabur-catalog", "--bin", "zeabur-catalog", "--message-format=json-render-diagnostics")
+	args := []string{"build", "--locked", "-q", "-p", "zeabur-catalog", "--bin", "zeabur-catalog", "--message-format=json-render-diagnostics"}
+	tool := "cargo"
+	if kache, err := exec.LookPath("kache"); err == nil {
+		tool, args = kache, append([]string{"cargo", "--"}, args...)
+	}
+	build := exec.Command(tool, args...)
 	build.Dir = root
 	var stderr strings.Builder
 	build.Stderr = &stderr

@@ -2,14 +2,12 @@
 package catalog
 
 import (
-	"bytes"
 	"cmp"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -41,8 +39,6 @@ type Component struct {
 	Requires []Ref `yaml:"requires"`
 	// Secret keys that a person gives or the installer generates, created before install.
 	Secrets []Secret `yaml:"secrets"`
-	// Test data from components/<id>/e2e.yaml; never published.
-	E2E ComponentE2E `yaml:"-"`
 	// Installed in order.
 	Releases []Release `yaml:"releases"`
 	// What it offers other software in the cluster.
@@ -56,7 +52,7 @@ type Component struct {
 	Detection   Detection      `yaml:"detection"`
 	Security    Security       `yaml:"security"`
 	// Read-only checks that an installer runs on an installed cluster.
-	// Each is one `kubectl wait` and applies nothing. e2e runs them after install, before smoke.
+	// Each is one `kubectl wait` and applies nothing. e2e runs them after install.
 	Health []Health `yaml:"health"`
 	// What the upstream keeps on uninstall: a kind (customresourcedefinitions) or
 	// <resource>/<name>.
@@ -192,16 +188,13 @@ type Secret struct {
 	Generate    *Generate `yaml:"generate"`
 }
 
-// ComponentE2E is the test data of a component, from components/<id>/e2e.yaml. Each text in its
+// ComponentE2E holds the full tier inputs for a component. Each text in its
 // values and secrets is a text/template with .S3.
 type ComponentE2E struct {
 	// Values merged over each chart release's values, by release name, as a person's layer is.
-	Values map[string]map[string]any `yaml:"values"`
+	Values map[string]map[string]any
 	// The value of each Secret key, by Secret name, then key.
-	Secrets map[string]map[string]string `yaml:"secrets"`
-	// Extra e2e checks after install. They may apply objects in catalog-smoke, so only e2e runs
-	// them. Read-only checks go in the component's health.
-	Smoke []Smoke `yaml:"smoke"`
+	Secrets map[string]map[string]string
 }
 
 // SecretRef is a key of a Secret.
@@ -344,16 +337,6 @@ func (h Health) Wait() (Wait, error) {
 	return w, nil
 }
 
-// Smoke is an e2e check after install.
-type Smoke struct {
-	Name string `yaml:"name"`
-	// Objects to apply first, in namespace catalog-smoke.
-	Manifest string `yaml:"manifest"`
-	// What to wait for after the objects are applied.
-	Wait    []Wait `yaml:"wait"`
-	Timeout string `yaml:"timeout"`
-}
-
 // HelmName is the Helm release name.
 func (r Release) HelmName() string { return cmp.Or(r.ReleaseName, r.Name) }
 
@@ -390,8 +373,8 @@ func Load(root string) (*Catalog, error) {
 			return nil, err
 		}
 		for _, f := range files {
-			if f.Name() != "component.yaml" && f.Name() != "e2e.yaml" && !IsReadme(f.Name()) {
-				return nil, fmt.Errorf("%s/%s: a component directory holds component.yaml, e2e.yaml and its READMEs only", dir, f.Name())
+			if f.Name() != "component.yaml" && !IsReadme(f.Name()) {
+				return nil, fmt.Errorf("%s/%s: a component directory holds component.yaml and its READMEs only", dir, f.Name())
 			}
 		}
 		rel := path.Join(dir, "component.yaml")
@@ -404,9 +387,6 @@ func Load(root string) (*Catalog, error) {
 			return nil, fmt.Errorf("%s: %w", rel, err)
 		}
 		c.ID = d.Name()
-		if err := c.readE2E(root); err != nil {
-			return nil, err
-		}
 		c.addDefaultAccounts()
 		cat.Components = append(cat.Components, c)
 	}
@@ -503,24 +483,6 @@ func (cat *Catalog) InstallOrder(refs []Ref) ([]*Component, error) {
 		}
 	}
 	return order, nil
-}
-
-// readE2E reads the component's test data, if it has any.
-func (c *Component) readE2E(root string) error {
-	rel := path.Join("components", c.ID, "e2e.yaml")
-	data, err := os.ReadFile(filepath.Join(root, rel))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	dec.KnownFields(true)
-	if err := dec.Decode(&c.E2E); err != nil && !errors.Is(err, io.EOF) {
-		return fmt.Errorf("%s: %w", rel, err)
-	}
-	return nil
 }
 
 // values returns a chart release's values. Comments are dropped.

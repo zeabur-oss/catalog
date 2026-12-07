@@ -3,12 +3,12 @@ title: 測試與 CI
 description: 了解各層 CI 的執行時機與檢查內容，並設定範本測試輸入。
 ---
 
-`check` 在每個 pull request 執行，`smoke` 在 merge queue 中、對即將合併的 commit 執行。`full` 每天在每日發布前執行一次，只測過期的項目。每日發布只在沒有過期項目時才打 tag。各層分工檢查，後續層級會補上前一層沒涵蓋的項目。你也能執行與 CI 相同的測試：`check` 用 `scripts/ci/check.sh`，其他層級用 `catalog e2e -tier smoke|full`。
+每個 pull request 都會執行 `check`。Merge queue 會對即將合併的 commit 執行 `smoke`。每日發布用 `full` 檢查過期項目。
 
 ## 開始前
 
 - `check` 不需要 Docker。
-- `smoke` 與 `full` 會建立 kind 叢集，需要 Linux 與 Docker。加上 `-cluster current`，就會改用 `KUBECONFIG` 指定的叢集。
+- 在有 Docker 的 Linux 主機或虛擬機器上執行叢集測試。若要讓 `full` 使用既有的拋棄式叢集，設定 `KUBECONFIG` 並加上 `-cluster current`。
 - 在 k3s、RKE2 與 KubeSolo 上測試時，發行版會直接安裝在主機上，所以要用一台沒有 Docker、用完就能丟的 Linux 主機，並有 root 權限。每項測試前後都會移除發行版，並清掉 Pod 在主機上留下的掛載、網路介面、路由與防火牆規則。
 
 每個元件只有一組設定值。每項測試都安裝相同的設定值，叢集有 1 個或 3 個節點。
@@ -99,17 +99,18 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 ## `smoke`：安裝變更影響的項目
 
-`ci.yml` 在 merge queue 中會在 1 個節點的 amd64 kind 叢集安裝下列項目，再執行煙霧測試（smoke check）：
+CI 在單節點的 kind 叢集執行 Rust 整合測試。每項測試各自安裝相依元件，等待就緒，再執行需要的功能檢查並解除安裝。若留下非預期的物件，測試就會失敗。
 
-- 有變更的元件與範本。
-- 變更的項目所需要的元件。
-- 會安裝變更元件的元件與範本。
+Merge queue 會測試有變更的元件和範本，也會測試會安裝該元件的項目。變更 `config/kubernetes.yaml` 時測試全部項目。共用程式碼或 CI 設定有變更時，加測 `zeabur-catalog e2e-list` 裡的代表項目。只改 README 時，略過叢集測試。
 
-排進 merge queue 時，測試的是 pull request 和佇列基準 commit 之間的差異，pull request 本身不會啟動 `smoke`。沒有改到任何元件或範本時，沒有東西要測，GitHub 會略過 `smoke` job。請把 `smoke-ok` 設為必要檢查，job 被略過時這項檢查會通過，`smoke` job 失敗時會失敗。
+要指定測試，可在 CI 工作流程選擇分支並填寫 `tests`。測試清單為空時，`smoke-ok` 會通過。有測試失敗時，這項檢查也會失敗。
 
-如果多個測試需要相同的相依元件，就會共用叢集。相依元件在每個叢集只安裝一次。元件完成煙霧測試後就會解除安裝，除非同一叢集後續的測試仍需要這個元件。
+從儲存庫根目錄執行單項測試。
 
-變更 `config/kubernetes.yaml` 時，`smoke` 會測試所有項目。變更 `tools/`、`go.mod`、`go.sum`、flake、`config/` 的其他檔案或工作流程時，`smoke` 改測 [`config/e2e.yaml`](../../../config/e2e.yaml) 裡 `smokeRepresentative` 列出的項目。
+```sh
+nix develop -c scripts/ci/e2e.sh component::velero
+nix develop -c scripts/ci/e2e.sh template::browserless
+```
 
 ## `full`：測試資源用量與清理
 
@@ -120,7 +121,7 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 輸入沒辦法涵蓋所有會影響結果的變更。下面這些變更不會改到輸入，所以每日發布不會再測一次：
 
 - 上游讓某個映像檔 tag 或 chart 版本指向新內容。
-- `tools/` 裡的測試本身，或 `config/e2e.yaml` 裡的測試設定有變。
+- 測試程式碼或測試輸入值有變。
 - GitHub runner 映像檔更新。
 
 要在自己的電腦上找出過期的項目，先把最新版本的 `measurements/` 複製到 checkout 裡，做法見 [CONTRIBUTING.md](../../../CONTRIBUTING.md#releases)。
@@ -147,27 +148,21 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 <Step>
 
-### 執行健康檢查與煙霧測試，再解除安裝
+### 執行健康檢查，再解除安裝
 
-執行元件的健康檢查與煙霧測試，再解除安裝元件。只要有任何殘留項目，測試就會失敗。
+執行元件的健康檢查，接著解除安裝。測試會檢查是否留下 `leftovers` 之外的物件。
 
 </Step>
 
 </Steps>
 
-### 元件測試資料
-
-元件的測試資料放在 `components/<id>/e2e.yaml`：依 release 列出使用者會設定的值，以及使用者會提供的 Secret 值。e2e 會把這些值合併到 release 的設定值和 `contributes` 之上，和 helm-controller 合併使用者的 `HelmChartConfig` 一樣，並在安裝前建立 Secret。[`config/e2e.yaml`](../../../config/e2e.yaml) 的 `overrides` 最後才合併，只用來讓元件能裝在 kind 上。用到 `.S3` 的文字會啟動下面說明的 S3 儲存服務。詳見[元件檔案格式](../reference/component-format.mdx#測試資料)。
-
 ### 需要額外憑證的元件
 
-有些元件需要額外的認證資訊，但 CI 沒有這些資訊。[`config/e2e.yaml`](../../../config/e2e.yaml) 中的 `unready` 列出了這些元件。
-
-`full` 安裝這些元件後，不等元件就緒就執行煙霧測試並解除安裝。
+Tailscale 要有 OAuth 憑證才會就緒。`full` 會安裝並移除元件，略過閒置用量的量測。
 
 ### 範本與資源預算
 
-`full` 會在 1 個節點的 amd64 kind 叢集安裝每個範本及其所需元件，再執行煙霧測試。接著，`full` 會量測範本 Namespace 內各 Pod 閒置時的記憶體與 CPU 用量，取樣方式與前述相同。
+`full` 在單節點的 amd64 kind 叢集安裝範本和相依元件，並量測範本命名空間內各 Pod 的閒置記憶體與 CPU 用量。
 
 元件的量測結果存放在 `measurements/components/<id>.json`，範本的存放在 `measurements/templates/<id>.json`。`environments` 裡每個環境各有一筆，由 `distribution`、`nodes`、`platform`、`kubernetesVersion` 和 `distributionVersion` 指出是哪個環境。`distribution` 是 `kind`、`k3s`、`rke2` 或 `kubesolo`。`nodes` 是節點數：kind 為 1 或 3，主機上的發行版為 1。`distributionVersion` 是裝在主機上的發行版的版本，kind 沒有這個欄位。`result` 是 `passed` 或 `failed`，讀取端遇到其他值一律當作沒有通過。`versions` 列出元件每個 release 的版本，或範本每個映像檔的 tag 與 digest。
 
@@ -210,50 +205,19 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 ## 設定範本測試輸入
 
-範本測試從 [`config/e2e.yaml`](../../../config/e2e.yaml) 取得輸入值，不需要儲存庫機密。
+測試 crate 的 `src/templates.rs` 會替範本有宣告的輸入提供共用值。額外輸入和前置物件寫在 `crates/zeabur-catalog-e2e/src/templates/<id>.rs`，使用用完即丟的測試資料。
 
-<Steps>
-
-<Step>
-
-### 設定共用與個別輸入
-
-在 `config/e2e.yaml` 設定：
-
-- `templateInputs`：提供輸入值給所有宣告該輸入的範本。
-- `templates.<id>`：設定單一範本的輸入值、測試前要套用到 `templates-e2e-<id>` 的物件，以及要略過哪些煙霧測試和略過的原因。如果輸入值指定了 Secret，也可以在這裡設定，讓測試先套用該 Secret。
-
-所有值都是測試資料，用完即可丟棄。
-
-</Step>
-
-<Step>
-
-### 設定物件儲存測試資料
-
-只要輸入值使用 `.S3`，測試就會在 `templates-e2e-s3` 啟動 SeaweedFS（`seaweedfs-operator`）。SeaweedFS 使用測試 CA，並在 TCP 443 提供 HTTPS。備份與物件儲存資料都會送到這裡。
-
-範本 Namespace 內的 `e2e-s3` Secret 會儲存存取認證資訊，以及名為 `ca.crt` 的 CA 憑證。
-
-範本可用 `backupCASecret` 這類選用輸入接收 CA。如果範本無法使用自訂 CA，測試就只會略過與自訂 CA 相關的煙霧測試。
-
-要改用其他儲存服務，請修改 `config/e2e.yaml` 中該範本的輸入值。
-
-</Step>
-
-</Steps>
+需要物件儲存時，測試會啟動使用 HTTPS 的 SeaweedFS。範本命名空間內的 `e2e-s3` Secret 存放存取金鑰與 `ca.crt` 憑證。
 
 ## 確認結果
 
-`check` 會啟動自己的 API server。`smoke` 與 `full` 會建立自己的 kind 叢集，各自使用獨立的 kubeconfig。
-
-測試結束後，各層級會刪除自己建立的測試環境。加上 `-keep` 可保留環境。
+叢集測試會建立獨立的 kubeconfig，結束時刪除叢集。若要保留 `full` 的測試環境，加上 `-keep`。
 
 ## 遇到問題
 
 | 畫面或結果 | 接著處理 |
 | --- | --- |
 | `check` 因範本 Namespace 的 Pod Security 警告而失敗 | 依照警告修正範本。警告會讓範本測試失敗。 |
-| 元件列在 `unready`，沒有資源量測結果 | 檢查 `config/e2e.yaml`。這些元件需要額外的認證資訊，但 CI 沒有這些資訊，因此測試不量測資源用量。 |
+| Tailscale Operator 沒有資源量測結果 | 測試安裝時沒有使用有效的 OAuth 用戶端，因此略過量測。 |
 | k3s、RKE2 或 KubeSolo 沒有測試某個元件 | 檢查元件的 `distributions` 是否包含該發行版。 |
 | 需要讓節點從映像檔鏡像站拉取映像檔 | 設定 `ZEABUR_REGISTRY_MIRRORS`，值的格式為 `docker.io=http://mirror:5001,ghcr.io=...`。 |

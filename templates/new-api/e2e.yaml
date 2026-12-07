@@ -1,9 +1,0 @@
-# Test data for catalog e2e; never published.
-smoke:
-  - name: workload-ready
-    resource: deployment/new-api
-    timeout: 900s
-  - name: database-ready
-    resource: clusters.postgresql.cnpg.io/newapi-db
-    condition: condition=Ready
-    timeout: 900s

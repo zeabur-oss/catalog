@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -10,11 +9,6 @@ import (
 )
 
 // reason is what a run was asked to test.
-type reason struct {
-	ids   []string // only these
-	since string   // smoke: what changed since this git commit
-}
-
 // pick is what a run tests.
 type pick struct {
 	all   bool            // everything
@@ -34,40 +28,24 @@ func (p pick) has(id string, order []*catalog.Component) bool {
 	return false
 }
 
-// choose returns what a run of tier on tg and arch tests for why. Named IDs
-// are tested alone. Otherwise smoke tests what changed since why.since, or
-// everything without it, and full tests what is stale.
-func choose(r *repo, tier string, why reason, tg target, arch string) (pick, error) {
-	switch {
-	case len(why.ids) > 0 && why.since != "":
-		return pick{}, errors.New("name IDs or use -since, not both")
-	case why.since != "" && tier != "smoke":
-		return pick{}, errors.New("-since is for the smoke tier")
-	case len(why.ids) > 0:
-		p := pick{exact: map[string]bool{}}
-		for _, id := range why.ids {
-			if _, err := installOrder(r, id); err != nil {
-				return pick{}, err
-			}
-			p.exact[id] = true
-		}
-		return p, nil
-	case tier == "full":
+// choose selects named subjects, or the stale subjects when no IDs are given.
+func choose(r *repo, ids []string, tg target, arch string) (pick, error) {
+	if len(ids) == 0 {
 		return stalePick(r, tg, arch)
 	}
-	if why.since == "" || strings.Trim(why.since, "0") == "" {
-		return pick{all: true}, nil
+	p := pick{exact: map[string]bool{}}
+	for _, id := range ids {
+		if _, err := installOrder(r, id); err != nil {
+			return pick{}, err
+		}
+		p.exact[id] = true
 	}
-	out, err := catalog.Run(nil, "git", "diff", "--name-only", why.since, "HEAD")
-	if err != nil {
-		return pick{}, err
-	}
-	return filesPick(r, strings.Fields(out))
+	return p, nil
 }
 
 // stalePick is what a full run on tg and arch tests without IDs: each
 // component and template whose inputs there have no passing run, and what
-// installs it. A component in the unready list of config/e2e.yaml is never
+// installs it. An install without real credentials is never
 // measured, so it is not stale on its own.
 func stalePick(r *repo, tg target, arch string) (pick, error) {
 	cfg, err := loadConfig()
@@ -81,7 +59,7 @@ func stalePick(r *repo, tg target, arch string) (pick, error) {
 	p := pick{deps: map[string]bool{}}
 	for _, s := range subs {
 		_, path := s.Measurement(arch)
-		if path == "" || slices.Contains(r.e2e.Unready, s.ID()) {
+		if path == "" || fullUnready[s.ID()] {
 			continue
 		}
 		// A subject that does not run on arch has no run there, and is not stale.
@@ -140,53 +118,6 @@ func inputs(r *repo, cfg config, id string, tg target, arch string) (Environment
 		e.Dependencies[c.ID] = digest
 	}
 	return e, nil
-}
-
-// filesPick is what a smoke run tests after files changed. A changed
-// component or template is tested with what installs it.
-// config/kubernetes.yaml tests everything. Another shared file (another
-// config/ file, tools/, go.*, flake.* or a workflow) tests the
-// smokeRepresentative list of config/e2e.yaml.
-func filesPick(r *repo, files []string) (pick, error) {
-	p := pick{deps: map[string]bool{}, exact: map[string]bool{}}
-	shared := false
-	for _, f := range files {
-		switch {
-		case f == "config/kubernetes.yaml":
-			p.all = true
-		case strings.HasPrefix(f, "config/"), strings.HasPrefix(f, "tools/"), strings.HasPrefix(f, "go."),
-			strings.HasPrefix(f, "flake."), strings.HasPrefix(f, ".github/workflows/"):
-			shared = true
-		case strings.HasPrefix(f, "components/"), strings.HasPrefix(f, "templates/"):
-			_, rest, _ := strings.Cut(f, "/")
-			id, file, _ := strings.Cut(rest, "/")
-			if _, ok := r.subjectOf(id); ok && !catalog.IsReadme(file) {
-				p.deps[id] = true
-			}
-		}
-	}
-	if !shared || p.all {
-		return p, nil
-	}
-	ids, err := representative(r)
-	if err != nil {
-		return pick{}, err
-	}
-	for _, id := range ids {
-		p.exact[id] = true
-	}
-	return p, nil
-}
-
-// representative returns the smokeRepresentative list of config/e2e.yaml and
-// fails on an ID that is no component or template.
-func representative(r *repo) ([]string, error) {
-	for _, id := range r.e2e.SmokeRepresentative {
-		if _, err := installOrder(r, id); err != nil {
-			return nil, fmt.Errorf("config/e2e.yaml: smokeRepresentative: %w", err)
-		}
-	}
-	return r.e2e.SmokeRepresentative, nil
 }
 
 // splitIDs returns the IDs in list, separated by commas.

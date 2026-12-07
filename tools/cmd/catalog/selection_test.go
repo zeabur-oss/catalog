@@ -10,9 +10,7 @@ import (
 	"github.com/zeabur-oss/catalog/tools/internal/templates"
 )
 
-// scopeRepo is a catalog where metrics-server needs traefik, three
-// templates need different parts of it, and the representative list is
-// traefik, local-storage and beta.
+// scopeRepo has a component dependency and templates with different requirements.
 func scopeRepo(t *testing.T) *repo {
 	t.Helper()
 	dir := t.TempDir()
@@ -39,14 +37,13 @@ func scopeRepo(t *testing.T) *repo {
 			comp("traefik", "ingress"),
 			comp("local-storage", "storage"),
 			comp("metrics-server", "metrics", "traefik"),
-			comp("postgres", "db"),
+			comp("tailscale-operator", "db"),
 		}},
 		templates: []*templates.Template{
-			tmpl("alpha", "postgres"),
+			tmpl("alpha", "tailscale-operator"),
 			tmpl("beta", "traefik", "local-storage"),
 			tmpl("gamma", "traefik", "local-storage"),
 		},
-		e2e: catalog.E2EConfig{SmokeRepresentative: []string{"traefik", "local-storage", "beta"}, Unready: []string{"postgres"}},
 	}
 }
 
@@ -65,85 +62,11 @@ func selected(t *testing.T, r *repo, p pick) []string {
 	return ids
 }
 
-var everything = []string{"alpha", "beta", "gamma", "local-storage", "metrics-server", "postgres", "traefik"}
-
-func TestSharedChange(t *testing.T) {
-	r := scopeRepo(t)
-	representative := []string{"beta", "local-storage", "traefik"}
-	for _, c := range []struct {
-		name  string
-		files []string
-		want  []string
-	}{
-		{"tool", []string{"tools/cmd/catalog/tier.go"}, representative},
-		{"go.sum", []string{"go.sum"}, representative},
-		{"flake", []string{"flake.lock"}, representative},
-		{"other config", []string{"config/e2e.yaml"}, representative},
-		{"workflow", []string{".github/workflows/ci.yml"}, representative},
-		{"kubernetes versions", []string{"config/kubernetes.yaml"}, everything},
-		{"documentation", []string{"README.md"}, nil},
-		{"template documentation", []string{"templates/gamma/README.zh-TW.md"}, nil},
-		{"component documentation", []string{"components/traefik/README.zh-TW.md"}, nil},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			p, err := filesPick(r, c.files)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := selected(t, r, p); !slices.Equal(got, c.want) {
-				t.Errorf("selected %v, want %v", got, c.want)
-			}
-		})
-	}
-}
-
-func TestChangeSelectsWhatInstallsIt(t *testing.T) {
-	r := scopeRepo(t)
-	p, err := filesPick(r, []string{"components/traefik/component.yaml"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"beta", "gamma", "metrics-server", "traefik"}
-	if got := selected(t, r, p); !slices.Equal(got, want) {
-		t.Errorf("selected %v, want the component and what installs it: %v", got, want)
-	}
-}
-
-func TestTemplateChangeSelectsTheTemplate(t *testing.T) {
-	r := scopeRepo(t)
-	p, err := filesPick(r, []string{"templates/gamma/manifests.yaml"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := selected(t, r, p); !slices.Equal(got, []string{"gamma"}) {
-		t.Errorf("selected %v, want only gamma", got)
-	}
-}
-
-func TestSharedChangeKeepsOwnChange(t *testing.T) {
-	r := scopeRepo(t)
-	p, err := filesPick(r, []string{"config/e2e.yaml", "components/postgres/component.yaml"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := selected(t, r, p)
-	for _, id := range []string{"beta", "postgres", "alpha"} {
-		if !slices.Contains(got, id) {
-			t.Errorf("%s is not selected in %v", id, got)
-		}
-	}
-}
-
-func TestFullTierHasNoSince(t *testing.T) {
-	r := scopeRepo(t)
-	if _, err := choose(r, "full", reason{since: "HEAD"}, templateTarget, "amd64"); err == nil {
-		t.Error("the full tier accepts -since")
-	}
-}
+var everything = []string{"alpha", "beta", "gamma", "local-storage", "metrics-server", "tailscale-operator", "traefik"}
 
 func TestIDsSelectOnlyThem(t *testing.T) {
 	r := scopeRepo(t)
-	p, err := choose(r, "full", reason{ids: []string{"traefik", "alpha"}}, templateTarget, "amd64")
+	p, err := choose(r, []string{"traefik", "alpha"}, templateTarget, "amd64")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,36 +75,10 @@ func TestIDsSelectOnlyThem(t *testing.T) {
 	}
 }
 
-func TestSmokeWithoutReasonSelectsEverything(t *testing.T) {
-	r := scopeRepo(t)
-	p, err := choose(r, "smoke", reason{}, templateTarget, "amd64")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := selected(t, r, p); !slices.Equal(got, everything) {
-		t.Errorf("smoke selects %v, want everything", got)
-	}
-}
-
 func TestUnknownIDFails(t *testing.T) {
 	r := scopeRepo(t)
-	if _, err := choose(r, "full", reason{ids: []string{"ingress/nginx"}}, templateTarget, "amd64"); err == nil {
+	if _, err := choose(r, []string{"ingress/nginx"}, templateTarget, "amd64"); err == nil {
 		t.Error("an unknown ID is accepted")
-	}
-}
-
-func TestOneReasonAtATime(t *testing.T) {
-	r := scopeRepo(t)
-	if _, err := choose(r, "smoke", reason{ids: []string{"traefik"}, since: "HEAD"}, templateTarget, "amd64"); err == nil {
-		t.Error("IDs and -since together are accepted")
-	}
-}
-
-func TestRepresentativeUnknownID(t *testing.T) {
-	r := scopeRepo(t)
-	r.e2e.SmokeRepresentative = []string{"nope"}
-	if _, err := representative(r); err == nil {
-		t.Error("representative accepted an unknown ID")
 	}
 }
 
@@ -260,7 +157,7 @@ func pin(t *testing.T, kind, k3s string) {
 
 func staleOn(t *testing.T, r *repo, tg target, arch string) []string {
 	t.Helper()
-	p, err := choose(r, "full", reason{}, tg, arch)
+	p, err := choose(r, nil, tg, arch)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -366,7 +263,7 @@ func TestPinnedAddOnChangeIsStale(t *testing.T) {
 	pinAddOns := func(t *testing.T, localPath, helmController string) {
 		t.Helper()
 		data := "e2e:\n  version: v1.36.4\nrke2:\n  version: v1.36.5+rke2r1\n  localPath:\n    version: " + localPath +
-			"\nkubesolo:\n  version: v1.2.3\n  helmController:\n    version: " + helmController + "\n"
+			"\nkubesolo:\n  version: v1.2.3\nhelmController:\n  version: " + helmController + "\n"
 		if err := os.WriteFile(filepath.Join("config", "kubernetes.yaml"), []byte(data), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -484,7 +381,7 @@ func TestStaleIsPerDistribution(t *testing.T) {
 func TestUnreadyIsNeverStale(t *testing.T) {
 	r := staleRepo(t)
 	recordAll(t, r)
-	if err := os.Remove(measurementPath("postgres")); err != nil {
+	if err := os.Remove(measurementPath("tailscale-operator")); err != nil {
 		t.Fatal(err)
 	}
 	if got := staleOn(t, r, templateTarget, "amd64"); len(got) > 0 {
@@ -493,19 +390,11 @@ func TestUnreadyIsNeverStale(t *testing.T) {
 }
 
 func TestTemplateRefsAddsSeaweedFSWhenS3IsSet(t *testing.T) {
-	r := scopeRepo(t)
-	tpl := r.templates[0]
-	tpl.E2E = templates.E2EValues{S3: true}
-	refs, err := templateRefs(r, tpl)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.ContainsFunc(refs, func(ref catalog.Ref) bool { return ref.Component == templates.S3Component }) {
-		t.Errorf("refs %v lack %s", refs, templates.S3Component)
-	}
-	tpl.E2E = templates.E2EValues{}
-	if refs, _ = templateRefs(r, tpl); slices.ContainsFunc(refs, func(ref catalog.Ref) bool { return ref.Component == templates.S3Component }) {
-		t.Errorf("refs %v have %s without s3", refs, templates.S3Component)
+	withStore := templateRefs(&templates.Template{ID: "dify"})
+	withoutStore := templateRefs(&templates.Template{ID: "ghost"})
+	hasStore := func(ref catalog.Ref) bool { return ref.Component == templates.S3Component }
+	if !slices.ContainsFunc(withStore, hasStore) || slices.ContainsFunc(withoutStore, hasStore) {
+		t.Errorf("S3 must be required only for the template using it: dify %v, ghost %v", withStore, withoutStore)
 	}
 }
 
@@ -548,9 +437,13 @@ func TestRunsOnFollowsTheInstallOrder(t *testing.T) {
 	}
 }
 
-func TestSmokeSkipsWhatDoesNotRunOnTheArchitecture(t *testing.T) {
+func TestFullSkipsWhatDoesNotRunOnTheArchitecture(t *testing.T) {
 	r := archRepo(t, scopeRepo(t))
-	_, skip, err := smokeGroups(r, pick{all: true}, "arm64")
+	subs, err := subjects(r, templateTarget, pick{all: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, skip, err := onArch(subs, "arm64")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -559,7 +452,7 @@ func TestSmokeSkipsWhatDoesNotRunOnTheArchitecture(t *testing.T) {
 	if !slices.Equal(skip, want) {
 		t.Errorf("skipped %v, want %v", skip, want)
 	}
-	_, skip, err = smokeGroups(r, pick{all: true}, "amd64")
+	_, skip, err = onArch(subs, "amd64")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -578,7 +471,7 @@ func TestAnotherArchitectureIsNeverStale(t *testing.T) {
 		t.Errorf("stale on arm64 %v, want no traefik", got)
 	}
 	// The full tier then leaves out what installs traefik.
-	p, err := choose(r, "full", reason{}, templateTarget, "arm64")
+	p, err := choose(r, nil, templateTarget, "arm64")
 	if err != nil {
 		t.Fatal(err)
 	}

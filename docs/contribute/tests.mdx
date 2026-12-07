@@ -3,12 +3,12 @@ title: Tests and CI
 description: Learn when each CI tier runs, what it checks, and how to configure template test inputs.
 ---
 
-`check` runs on every pull request, and `smoke` runs in the merge queue, on the commit about to land. `full` runs once a day on what is stale, before the daily release, which tags a commit only when nothing is stale. Each tier covers different checks, and later tiers run checks that earlier tiers don't cover. You can also run the same tests as CI: `scripts/ci/check.sh` for `check`, and `catalog e2e -tier smoke|full` for the others.
+`check` runs on every pull request. The merge queue runs `smoke` on the commit about to land. The daily release runs `full` on stale subjects.
 
 ## Before you start
 
 - `check` doesn't require Docker.
-- `smoke` and `full` create kind clusters and require Linux and Docker. Add `-cluster current` to use the cluster specified by `KUBECONFIG` instead.
+- Run cluster tests on a Linux machine or VM with Docker. To use an existing disposable cluster for `full`, set `KUBECONFIG` and pass `-cluster current`.
 - Tests on k3s, RKE2 and KubeSolo install the distribution on the host itself. They need root on a disposable Linux host without Docker. Before and after each test, they remove the distribution and clean up the mounts, network links, routes and firewall rules that its pods left on the host.
 
 Each component has one set of values. Every test installs the same values, on a cluster of 1 node or 3 nodes.
@@ -99,17 +99,18 @@ Build `bundle.tar.gz` with `nix build .#release` and the static API with `zeabur
 
 ## `smoke`: Install what a change affects
 
-In the merge queue, `ci.yml` installs the following items in a 1-node amd64 kind cluster, then runs smoke checks:
+CI runs the Rust integration tests in one-node kind clusters. Each test installs its own dependencies, waits for readiness, runs any functional checks, and removes what it installed. Unexpected leftover resources fail the test.
 
-- Changed components and templates.
-- Components and templates that a changed item needs.
-- Components and templates that install a changed component.
+The merge queue tests changed components and templates, plus the subjects that install a changed component. A change to `config/kubernetes.yaml` selects all subjects. Changes to shared code or CI configuration add the representatives in `zeabur-catalog e2e-list`. README changes alone select no tests.
 
-A queued pull request tests what differs from the queue's base commit. A pull request itself doesn't start `smoke`. When the change touches no component or template there is nothing to test, so GitHub skips the `smoke` job. Require the `smoke-ok` check, which passes when the job is skipped and fails when a `smoke` job fails.
+Choose a branch and set the `tests` input in the CI workflow to run named tests. The `smoke-ok` check passes when the matrix is empty and fails when a smoke job fails.
 
-Tests that share dependencies share a cluster. Each dependency is installed only once per cluster. After a component passes its smoke check, the test uninstalls it unless a later test in the same cluster still needs it.
+Run one trial locally from the repository root.
 
-If a change affects `config/kubernetes.yaml`, `smoke` tests everything. If it affects `tools/`, `go.mod`, `go.sum`, the flake, another file in `config/`, or a workflow, `smoke` tests the `smokeRepresentative` list in [`config/e2e.yaml`](../../config/e2e.yaml) instead.
+```sh
+nix develop -c scripts/ci/e2e.sh component::velero
+nix develop -c scripts/ci/e2e.sh template::browserless
+```
 
 ## `full`: Test resource usage and cleanup
 
@@ -120,7 +121,7 @@ Each run records its inputs: the `sourceDigest` of the component or template, th
 The inputs don't cover everything that can change a result. These changes leave the inputs as they are, so the daily release doesn't test them again:
 
 - An image tag or chart version that upstream points to new content.
-- The test itself, in `tools/`, or its settings in `config/e2e.yaml`.
+- A change to the test code or to its input values.
 - The GitHub runner image.
 
 To find what is stale on your machine, copy the latest release's `measurements/` into the checkout first, as [CONTRIBUTING.md](../../CONTRIBUTING.md#releases) shows.
@@ -147,27 +148,21 @@ Sample the idle memory and CPU usage of each pod every 10 seconds until the tota
 
 <Step>
 
-### Run health and smoke checks, then uninstall
+### Run health checks and uninstall
 
-Run the component's health checks and smoke checks, then uninstall the component. Any leftover resources fail the test.
+Run the component’s health checks, then uninstall it. The test checks for resources outside its `leftovers`.
 
 </Step>
 
 </Steps>
 
-### Component test data
-
-A component's test data is in `components/<id>/e2e.yaml`: the values a person would set, by release, and the Secret keys a person would give. e2e merges the values over the release values and the contributions, as helm-controller merges a person's `HelmChartConfig`, and creates the Secrets before the install. The `overrides` of [`config/e2e.yaml`](../../config/e2e.yaml) go last; they only make a component installable on kind. A text that uses `.S3` starts the S3 store described below. See [Component file format](../reference/component-format.mdx#test-data).
-
 ### Components that require additional credentials
 
-The `unready` list in [`config/e2e.yaml`](../../config/e2e.yaml) identifies components that require credentials CI doesn't have.
-
-`full` installs these components without waiting for readiness, then runs smoke checks and uninstalls them.
+Tailscale requires OAuth credentials for readiness. `full` installs and removes it without measuring idle usage.
 
 ### Templates and resource budgets
 
-`full` installs each template and its required components in a 1-node amd64 kind cluster, runs smoke checks, then uses the same sampling method to measure idle memory and CPU usage for Pods in the template's Namespace.
+`full` installs each template and its dependencies in a one-node amd64 kind cluster. It measures the idle memory and CPU use of Pods in the template’s namespace.
 
 Component measurements are stored in `measurements/components/<id>.json`, and template measurements in `measurements/templates/<id>.json`. `environments` has one entry for each environment. `distribution`, `nodes`, `platform`, `kubernetesVersion` and `distributionVersion` name the environment. `distribution` is `kind`, `k3s`, `rke2` or `kubesolo`. `nodes` is the number of nodes: 1 or 3 on kind, 1 on a host distribution. `distributionVersion` is the release of a distribution on the host. kind has none. `result` is `passed` or `failed`, and a reader treats any other value as not passed. `versions` lists the version of each release for a component, and the tag and digest of each image for a template.
 
@@ -208,52 +203,21 @@ Measurements are stored alongside the kind results, with `nodes: 1`, the distrib
 
 Each measured environment carries `sourceDigest`, a digest of the component file, or of `template.yaml` and `manifests.yaml` for a template, that the run installed, and `dependencies`, the `sourceDigest` of each component that the run installed before it. The API publishes each component's `sourceDigest` next to its measurements. An installer counts a component as [tested on](../reference/installers.mdx#tested-on) a distribution and platform only while a passing run there has the component's current digest. Changing the file, including a release version in it, makes the component untested until a run of the new file passes. A failed run makes the platform untested too, and the next passing run on it makes it tested again.
 
-## Configure template test inputs
+## Set template test inputs
 
-Template tests get their input values from [`config/e2e.yaml`](../../config/e2e.yaml) and don't require repository secrets.
+`src/templates.rs` in the test crate supplies shared values for inputs a template declares. Put other inputs and setup objects in `crates/zeabur-catalog-e2e/src/templates/<id>.rs`. Use disposable test data.
 
-<Steps>
-
-<Step>
-
-### Configure shared and per-template inputs
-
-Configure the following in `config/e2e.yaml`:
-
-- `templateInputs`: Values for all templates that declare the input.
-- `templates.<id>`: Input values for a single template, objects to apply to `templates-e2e-<id>` before testing, and smoke checks to skip with reasons. The objects applied before testing can include Secrets specified by the input values.
-
-All values are disposable test data.
-
-</Step>
-
-<Step>
-
-### Configure object storage test data
-
-Whenever an input value uses `.S3`, the tests start SeaweedFS (`seaweedfs-operator`) in `templates-e2e-s3` with a test CA and HTTPS on TCP 443. Backups and object storage data go to this service.
-
-The `e2e-s3` Secret in the template's Namespace stores access credentials and a CA certificate named `ca.crt`.
-
-Templates receive the CA through optional inputs such as `backupCASecret`. For templates that can't use a custom CA, the tests skip only the corresponding smoke checks.
-
-To use a different storage service, change the template's input values in `config/e2e.yaml`.
-
-</Step>
-
-</Steps>
+A test that needs object storage starts SeaweedFS with HTTPS. The `e2e-s3` Secret in the template namespace holds the keys and the `ca.crt` certificate.
 
 ## Check results
 
-`check` starts its own API server. `smoke` and `full` create their own kind clusters, each with a separate kubeconfig.
-
-After testing, each tier deletes the test environment it created. Add `-keep` to retain the environment.
+The cluster tests create a separate kubeconfig and delete the cluster on exit. For `full`, pass `-keep` to retain its environment.
 
 ## Troubleshooting
 
 | Symptom or result | Next step |
 | --- | --- |
 | `check` fails because of Pod Security warnings for a template's Namespace | Fix the template according to the warnings. Warnings fail the template test. |
-| A component appears in `unready` and has no resource measurements | Check `config/e2e.yaml`. These components require credentials CI doesn't have, so the tests don't measure their resource usage. |
+| Tailscale Operator has no resource measurement | The test installs it without a real OAuth client and skips measurement. |
 | k3s, RKE2 or KubeSolo doesn't test a component | Check whether the component's `distributions` includes that distribution. |
 | Nodes need to pull images from registry mirrors | Set `ZEABUR_REGISTRY_MIRRORS` with a value in the format `docker.io=http://mirror:5001,ghcr.io=...`. |

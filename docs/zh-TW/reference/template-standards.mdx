@@ -12,7 +12,7 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 - 每個範本都有 `README.md`、`README.zh-TW.md` 和 `README.zh-CN.md`，寫給剛部署完的人看。二級標題只能用這幾個，順序固定：英文是 `## Introduction`、`## Getting started`、`## Configuration`、`## Troubleshooting`，zh-TW 是 `簡介`、`開始使用`、`設定`、`疑難排解`，zh-CN 是 `简介`、`开始使用`、`配置`、`故障排除`。前兩個必填。簡介說明這是什麼應用、範本跑了什麼。開始使用寫成編號步驟：從哪裡打開、第一個人怎麼登入，以及每個自動產生的值放在哪個 Secret 的哪個 key。設定和疑難排解收錄使用者常遇到的工作或問題，每項一個 `###`，並連到上游出處。步驟以 Zeabur 開源版介面來寫，例如自動產生的值到服務的**環境變數**分頁查看；只有給不用 Zeabur 開源版的讀者，或 Zeabur 開源版沒有對應畫面時，才寫 kubectl 指令。每個步驟都要對照上游文件和範本的 manifests 確認。`zeabur-catalog check` 會檢查檔案、標題，以及開始使用有沒有寫出每個 `generate` 輸入的 Secret。
 - 每個容器都必須有資源請求與上限，每個 Service 連接埠都必須有名稱，並對應到容器連接埠。目錄會從 manifests 讀出範本的服務，請見[服務](./template-format.mdx#服務)。manifests 無法這樣讀出時，範本 lint 會拒絕。
 - `security` 必須列出管理者在部署前需要知道的風險，每個風險都附上降低風險的措施。
-- `templates/<id>/e2e.yaml` 的 `smoke` 必須包含能證明應用程式正常運作的煙霧測試（smoke check），包括資源狀態條件，以及對執行中服務的 HTTP 或 SQL 檢查。
+- 每個範本都有預設叢集測試。需要額外輸入、前置物件或功能檢查時，再加入 Rust 測試程式碼。
 - `requires` 必須以 `{capability: <capability>}` 或 `{component: <id>}` 列出範本需要的元件。capability 是元件提供的用途類別，寫在元件的 `provides.capability`。
 
 ## 授權與映像檔
@@ -92,5 +92,5 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 
 ## 測試
 
-- 煙霧測試會在 CI 的 kind 叢集上執行，並搭配範本需要的元件。在 merge queue 執行的 `smoke` 中，需要相同元件的測試會共用叢集。每週的執行則使用全新的叢集。測試必須證明主要功能正常，例如送出經過驗證的請求或執行資料庫查詢，不能只檢查 Pod 是否為 Ready。
-- 測試只能使用可拋棄的認證資訊與儲存空間。測試輸入值必須放在 [`config/e2e.yaml`](../../../config/e2e.yaml)。物件儲存必須使用測試叢集內的 SeaweedFS。
+- 需要發出 HTTP 請求或執行資料庫查詢時，把檢查寫在 `crates/zeabur-catalog-e2e/src/templates/<id>.rs`。
+- 測試使用拋棄式憑證與儲存空間。需要物件儲存時，使用測試叢集內的 SeaweedFS。

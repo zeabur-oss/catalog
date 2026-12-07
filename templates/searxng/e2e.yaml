@@ -1,6 +1,0 @@
-# Test data for catalog e2e; never published.
-smoke:
-  - name: searxng-ready
-    resource: deployment/searxng
-    timeout: 300s
-    http: {service: searxng, port: 8080, path: /healthz, status: 200}

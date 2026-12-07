@@ -140,7 +140,7 @@ pub(crate) fn write(
     };
     for (id, component) in &catalog.components {
         let entry = entry(root, "components", id)?;
-        let e2e = crate::render::component_e2e(root, id)?;
+        let e2e = crate::render::component_e2e(id);
         let render = rendered(cache, component, &e2e, id, kube_version, &contributions)
             .map_err(|e| format!("{id}: {e}"))?;
         let file = WrittenComponent {
@@ -287,7 +287,7 @@ pub(crate) fn check_as(
 fn rendered(
     cache: &Cache,
     component: &Component,
-    e2e: &crate::e2e::ComponentE2e,
+    e2e: &zeabur_catalog_engine::inputs::Settings,
     id: &str,
     kube_version: &str,
     contributions: &Contributions,

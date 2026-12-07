@@ -49,7 +49,8 @@
       "description": "Container images pinned inside values",
       "customType": "regex",
       "managerFilePatterns": [
-        "/^components/.+\\.yaml$/"
+        "/^components/.+\\.yaml$/",
+        "/^crates/zeabur-catalog-e2e/src/(components/|templates/|s3\\.rs$)/"
       ],
       "matchStrings": [
         "image: (?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>v?[0-9][^\\s\"@]*)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
@@ -57,15 +58,14 @@
       "datasourceTemplate": "docker"
     },
     {
-      "description": "The Dragonfly image that the Dragonfly Operator runs for each Dragonfly without spec.image, the smoke check that waits for it, and the redis-cli Job of the dragonfly template's e2e",
+      "description": "The Dragonfly image default and the Rust assertion that checks it",
       "customType": "regex",
       "managerFilePatterns": [
-        "/^components/dragonfly-operator/(component|e2e)\\.yaml$/",
-        "/^templates/dragonfly/e2e\\.yaml$/"
+        "/^components/dragonfly-operator/component\\.yaml$/",
+        "/^crates/zeabur-catalog-e2e/src/components/dragonfly-operator\\.rs$/"
       ],
       "matchStrings": [
-        "(?:dragonflyImage: |containers\\[0\\]\\.image\\}=)(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>v?[0-9][^\\s\"@]*)@(?<currentDigest>sha256:[a-f0-9]{64})",
-        "image: (?<depName>docker\\.dragonflydb\\.io/dragonflydb/dragonfly):(?<currentValue>v?[0-9][^\\s\"@]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+        "(?:dragonflyImage: |const DEFAULT_IMAGE: &str =\\s*\")(?<depName>docker\\.dragonflydb\\.io/dragonflydb/dragonfly):(?<currentValue>v?[0-9][^\\s\"@]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
     },
@@ -179,9 +179,11 @@
       "pinDigests": true
     },
     {
-      "description": "The smoke check of the Dragonfly Operator names the component's dragonflyImage; both files move in the pull request of component.yaml",
+      "description": "Update Dragonfly defaults and test images together",
       "matchFileNames": [
-        "components/dragonfly-operator/**"
+        "components/dragonfly-operator/**",
+        "crates/zeabur-catalog-e2e/src/components/dragonfly-operator.rs",
+        "crates/zeabur-catalog-e2e/src/templates/dragonfly.rs"
       ],
       "groupName": "components/dragonfly-operator/component.yaml"
     },
@@ -227,16 +229,6 @@
       "pinDigests": true
     },
     {
-      "description": "The redis-cli Job of the dragonfly template's e2e runs the component's dragonflyImage; it moves in the pull request of components/dragonfly-operator/component.yaml",
-      "matchFileNames": [
-        "templates/dragonfly/e2e.yaml"
-      ],
-      "matchPackageNames": [
-        "docker.dragonflydb.io/dragonflydb/dragonfly"
-      ],
-      "groupName": "components/dragonfly-operator/component.yaml"
-    },
-    {
       "description": "metadata.version is a tag alone; its digest is on the image in manifests.yaml",
       "matchFileNames": [
         "templates/*/template.yaml"
@@ -244,9 +236,10 @@
       "pinDigests": false
     },
     {
-      "description": "Keel's smoke test starts on pause 3.9 so that Keel can update it to 3.10",
+      "description": "Keel's Rust test starts on pause 3.9 and checks its update to 3.10",
       "matchFileNames": [
-        "components/keel/component.yaml"
+        "components/keel/component.yaml",
+        "crates/zeabur-catalog-e2e/src/components/keel.rs"
       ],
       "matchPackageNames": [
         "registry.k8s.io/pause"

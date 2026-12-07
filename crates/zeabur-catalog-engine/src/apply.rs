@@ -1,9 +1,9 @@
 //! Writing the next step of a [`Plan`] to the cluster.
 //!
-//! [`apply_next`] writes the first step that is not ready, when the steps before it are ready:
+//! [`apply_next`] writes the first pending step when the steps before it are ready:
 //! a release often needs the one before it, so the caller writes one step, plans again, and
 //! writes the next. It writes nothing while the plan is [`Plan::held`], has a
-//! [`Plan::missing`] value, or its first step that is not ready has failed.
+//! [`Plan::missing`] value, or its first step that is not ready is waiting or failed.
 //!
 //! Each object of the step is dry-run first, and written only when every object of its group
 //! passed its dry run (`dryRun=All`) [k8s-dry-run]. Namespaces are their own group and go
@@ -79,11 +79,11 @@ const fn dry(dry_run: bool) -> &'static str {
 /// `uid`, `resourceVersion` and `generation`.
 ///
 /// It sends each write by its [`Op`]: [`Op::Apply`] as [`Cluster::apply`],
-/// [`Op::ApplySettings`] as [`Cluster::apply_settings`], the one forced write, and
+/// [`Op::ApplySettings`] as [`Cluster::apply_settings`], and
 /// [`Op::Delete`] as [`Cluster::delete`] with its preconditions. A write whose kind the cluster
 /// does not serve, or a delete of an object that is gone, sends nothing.
 ///
-/// The caller plans again to see how far the step has come.
+/// A waiting step sends nothing. The caller plans again after a write or a cluster change.
 ///
 /// # Errors
 ///
@@ -97,7 +97,7 @@ pub async fn apply_next(cluster: &impl Cluster, plan: &Plan) -> Result<Applied, 
     let Some((index, step)) = next else {
         return Ok(Applied::default());
     };
-    if matches!(step.progress, Progress::Failed(_)) || plan.held {
+    if step.progress != Progress::Pending || plan.held {
         return Ok(Applied::default());
     }
     let (namespaces, rest): (Vec<&Write>, Vec<&Write>) = step.writes.iter().partition(|w| {
@@ -158,7 +158,7 @@ pub async fn apply_next(cluster: &impl Cluster, plan: &Plan) -> Result<Applied, 
         }
     }
     Ok(Applied {
-        step: Some(index),
+        step: (!written.is_empty()).then_some(index),
         written,
     })
 }
@@ -449,7 +449,7 @@ mod tests {
     }
 
     /// Given a plan whose first step is ready, the next step is written. Given a held plan, a
-    /// failed step, a missing value or only ready steps, nothing is written.
+    /// waiting or failed step, a missing value or only ready steps, nothing is written.
     #[test]
     fn only_the_next_step_is_written() {
         let steps = || {
@@ -459,7 +459,7 @@ mod tests {
                     vec![write::<Namespace>(None, "first", Op::Apply)],
                 ),
                 step(
-                    Progress::Waiting,
+                    Progress::Pending,
                     vec![write::<Namespace>(None, "second", Op::Apply)],
                 ),
                 step(
@@ -483,9 +483,11 @@ mod tests {
         held.held = true;
         let mut failed = plan(steps());
         failed.steps[1].progress = Progress::Failed("the Job failed".to_owned());
+        let mut waiting = plan(steps());
+        waiting.steps[1].progress = Progress::Waiting;
         let mut done = plan(steps());
         done.steps.truncate(1);
-        for plan in [held, failed, done] {
+        for plan in [held, failed, waiting, done] {
             let cluster = self::cluster();
             assert_eq!(ready(apply_next(&cluster, &plan)), Ok(Applied::default()));
             assert_eq!(sent(&cluster), []);

@@ -1,8 +1,5 @@
 //! The generated inputs of a template as Secrets, which the dry run applies before the template.
 
-use std::collections::BTreeMap;
-
-use regex::Regex;
 #[expect(
     clippy::disallowed_types,
     reason = "a template renders objects of any kind, custom resources included"
@@ -10,9 +7,8 @@ use regex::Regex;
 use serde_json::Value;
 use serde_json::json;
 use zeabur_catalog_engine::dns::is_dns_label;
-use zeabur_catalog_engine::{inputs, template};
+use zeabur_catalog_engine::template;
 use zeabur_catalog_format::TemplateDir;
-use zeabur_catalog_format::common::Generate;
 
 /// A `List` of the Secrets that hold the generated inputs of the template `id` in `namespace`,
 /// with values from `random`, which fills its buffer with random bytes.
@@ -29,49 +25,10 @@ pub(crate) fn inputs(
     if !is_dns_label(namespace) {
         return Err(format!("namespace {namespace:?} is not a DNS label"));
     }
-    template::publish(id, dir)
-        .and_then(|published| template::check(id, &published, &dir.manifests))
+    let published = template::publish(id, dir).map_err(|e| e.to_string())?;
+    template::check(id, &published, &dir.manifests).map_err(|e| e.to_string())?;
+    let items = template::generated_secrets(id, &published, namespace, &mut random)
         .map_err(|e| e.to_string())?;
-    let mut secrets: BTreeMap<&str, BTreeMap<&str, String>> = BTreeMap::new();
-    for input in &dir.template.inputs {
-        let (Some(generate), Some(secret)) = (&input.generate, &input.secret_ref) else {
-            continue;
-        };
-        let value = match generate {
-            Generate::Random { bytes, encoding } => inputs::random(*bytes, *encoding, &mut random)?,
-            Generate::ClusterIp | Generate::Unknown => {
-                return Err(format!(
-                    "input {}: a template generates random values only",
-                    input.name
-                ));
-            }
-        };
-        let pattern = Regex::new(&format!(r"\A(?:{})\z", input.validation.pattern))
-            .map_err(|e| format!("input {}: {e}", input.name))?;
-        if !pattern.is_match(&value) {
-            return Err(format!(
-                "input {}: a generated value does not match its pattern",
-                input.name
-            ));
-        }
-        secrets
-            .entry(secret.name.as_str())
-            .or_default()
-            .insert(secret.key.as_str(), value);
-    }
-    let labels = template::labels(id, &dir.template);
-    let items: Vec<Value> = secrets
-        .into_iter()
-        .map(|(name, data)| {
-            json!({
-                "apiVersion": "v1",
-                "kind": "Secret",
-                "metadata": {"name": name, "namespace": namespace, "labels": labels},
-                "type": "Opaque",
-                "stringData": data,
-            })
-        })
-        .collect();
     Ok(json!({"apiVersion": "v1", "kind": "List", "items": items}))
 }
 
@@ -103,24 +60,22 @@ mod tests {
             Ok(())
         })
         .unwrap();
+        let items: Vec<k8s_openapi::api::core::v1::Secret> =
+            serde_json::from_value(list["items"].clone()).unwrap();
         for input in dir.template.inputs.iter().filter(|i| i.generate.is_some()) {
             let secret = input.secret_ref.as_ref().unwrap();
-            let item = list["items"]
-                .as_array()
-                .unwrap()
+            let item = items
                 .iter()
-                .find(|s| s["metadata"]["name"] == secret.name.as_str())
+                .find(|s| s.metadata.name.as_deref() == Some(&secret.name))
                 .unwrap();
-            assert_eq!(item["metadata"]["namespace"], "app");
+            assert_eq!(item.metadata.namespace.as_deref(), Some("app"));
             assert_eq!(
-                item["metadata"]["labels"]["templates.zeabur.com/template"],
-                id.as_str()
+                item.metadata.labels.as_ref().unwrap()
+                    [zeabur_catalog_engine::template::TEMPLATE_LABEL],
+                *id
             );
-            let value = item["stringData"][&secret.key].as_str().unwrap();
-            assert!(
-                value.starts_with("ab") || value.starts_with("q6"),
-                "{value}"
-            );
+            let value = &item.data.as_ref().unwrap()[&secret.key].0;
+            assert!(value.starts_with(b"ab") || value.starts_with(b"q6"));
         }
     }
 
