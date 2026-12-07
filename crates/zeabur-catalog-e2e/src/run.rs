@@ -102,6 +102,10 @@ pub async fn run(subject: Subject<'_>) -> Result<Option<String>> {
             })
             .map(|(id, _)| id.clone()),
     );
+    // A dependency the cluster already runs is kept; the subject is always installed.
+    if let Subject::Component(id) = subject {
+        existing.remove(id);
+    }
     let before = inventory::read(&cluster).await?;
     let mut test = Trial {
         ctx: Context::new(&cluster),
