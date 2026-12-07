@@ -91,9 +91,8 @@ jobs:
       - name: iSCSI module for Longhorn
         if: matrix.tests == 'component::longhorn'
         run: sudo modprobe iscsi_tcp
-      # Host distributions run without Docker. KubeSolo requires Docker to be stopped.
-      # Stopping Docker leaves
-      # its netfilter rules behind, among them the FORWARD policy DROP: pod
+      # Host distributions run without Docker; KubeSolo needs it stopped.
+      # Stopping Docker leaves its netfilter rules behind, among them the FORWARD policy DROP: pod
       # traffic to the outside is forwarded without a mark that kube-proxy
       # accepts, so CoreDNS cannot reach its upstream and pods resolve no
       # external name. Remove the rules as uninstalling Docker would; the
