@@ -46,12 +46,21 @@ pub async fn until(
 ) -> Result<DynamicObject, RunError> {
     let api = cluster.api(resource, namespace);
     let what = format!("{}/{name}", api.resource_url());
-    let wait = await_condition(api, name, move |object: Option<&DynamicObject>| {
+    let wait = await_condition(api.clone(), name, move |object: Option<&DynamicObject>| {
         object.is_some_and(&condition)
     });
-    timeout_at(deadline, wait)
-        .await
-        .map_err(|_elapsed| RunError::Deadline(format!("waiting for {what}")))?
+    let Ok(result) = timeout_at(deadline, wait).await else {
+        // The last state says why the wait failed.
+        let last = match api.get_opt(name).await {
+            Ok(Some(object)) => object.data.to_string(),
+            Ok(None) => "not found".to_owned(),
+            Err(error) => error.to_string(),
+        };
+        return Err(RunError::Deadline(format!(
+            "waiting for {what}; last seen: {last}"
+        )));
+    };
+    result
         .map_err(|e| RunError::Watch {
             what: what.clone(),
             error: e.to_string(),

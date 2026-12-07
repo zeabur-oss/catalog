@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use futures_util::{StreamExt as _, TryStreamExt as _};
 use k8s_openapi::api::core::v1::{Namespace, PersistentVolumeClaim};
+use k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::CustomResourceDefinition;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use kube::api::{ApiResource, DeleteParams, DynamicObject, PostParams, Preconditions};
 use kube::runtime::{WatchStreamExt as _, wait, watcher};
@@ -233,19 +234,37 @@ impl<'a> Context<'a> {
 
     /// Resolves a kind or plural and its optional exact group.
     async fn place(&self, kind: &str, namespace: Option<&str>, name: &str) -> Result<Place> {
-        let served = self.cluster.served_resources().await?;
         let (kind, group) = kind
             .split_once('.')
             .map_or((kind, None), |(kind, group)| (kind, Some(group)));
-        let served = served
-            .iter()
-            .find(|r| {
+        let find = |served: Vec<ServedResource>| {
+            served.into_iter().find(|r| {
                 (r.kind.eq_ignore_ascii_case(kind) || r.resource == kind)
                     && group.is_none_or(|group| r.group == group)
             })
-            .ok_or_else(|| format!("the cluster does not serve {kind} ({group:?})"))?;
+        };
+        let mut served = find(self.cluster.served_resources().await?);
+        if served.is_none()
+            && let Some(group) = group
+        {
+            // A CRD the install just wrote is served once it is Established.
+            let crds = Api::<CustomResourceDefinition>::all(self.cluster.client().clone());
+            timeout_at(
+                deadline(180),
+                wait::await_condition(
+                    crds,
+                    &format!("{kind}.{group}"),
+                    wait::conditions::is_crd_established(),
+                ),
+            )
+            .await
+            .map_err(|_elapsed| format!("CRD {kind}.{group} was not established"))??;
+            served = find(self.cluster.served_resources().await?);
+        }
+        let served =
+            served.ok_or_else(|| format!("the cluster does not serve {kind} ({group:?})"))?;
         Ok(Place {
-            resource: resource(served),
+            resource: resource(&served),
             namespace: served
                 .namespaced
                 .then(|| namespace.unwrap_or(&self.namespace).to_owned()),

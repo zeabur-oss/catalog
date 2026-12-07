@@ -2,8 +2,8 @@
 
 use k8s_openapi::api::batch::v1::Job;
 use k8s_openapi::api::core::v1::Pod;
+use kube::Api;
 use kube::api::ListParams;
-use kube::{Api, ResourceExt as _};
 use zeabur_catalog_engine::steps::dynamic;
 
 use super::ComponentTest;
@@ -29,7 +29,6 @@ async fn check(ctx: &mut Context<'_>) -> Result {
         .into_iter()
         .find(|pod| !containers(pod).is_empty())
         .ok_or("CrowdSec has no running agent Pod")?;
-    let old = containers(&agent);
     let node = agent
         .spec
         .as_ref()
@@ -44,23 +43,21 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     spec.node_name = Some(node);
     ctx.apply_object(dynamic(&restart)?).await?;
     ctx.ready(None, "job/agent-restart", 480).await?;
-    ctx.until(
+    // The Job completes once an agent runs in a new sandbox on the node.
+    ctx.all(
         Some("crowdsec"),
-        &format!("pod/{}", agent.name_any()),
+        "pod",
+        "k8s-app=crowdsec,type=agent",
         480,
         |o| {
             typed::<Pod>(o, |pod| {
-                let new = containers(&pod);
-                !new.is_empty()
-                    && new.iter().all(|id| !old.contains(id))
-                    && pod
-                        .status
-                        .and_then(|status| status.conditions)
-                        .is_some_and(|conditions| {
-                            conditions
-                                .iter()
-                                .any(|c| c.type_ == "Ready" && c.status == "True")
-                        })
+                pod.status
+                    .and_then(|status| status.conditions)
+                    .is_some_and(|conditions| {
+                        conditions
+                            .iter()
+                            .any(|c| c.type_ == "Ready" && c.status == "True")
+                    })
             })
         },
     )
@@ -78,7 +75,9 @@ fn containers(pod: &Pod) -> Vec<String> {
         .collect()
 }
 
-/// `Job` applied for agent-restarts.
+/// Kills the sandbox of an agent Pod, as a node restart does: the Pod keeps its name and its
+/// emptyDir, and its init containers run again. The Job completes when an agent runs in a new
+/// sandbox on the node.
 const RESTART: &str = r#"apiVersion: batch/v1
 kind: Job
 metadata: {name: agent-restart, namespace: catalog-smoke}
@@ -107,15 +106,14 @@ spec:
                   fi
                 done
               }
-              old=$(agent)
-              [ -n "$old" ] || exit 1
+              until old=$(agent) && [ -n "$old" ]; do sleep 5; done
               net=$(readlink /proc/$old/ns/net)
               for p in /proc/[0-9]*; do
                 if [ "$(cat $p/comm 2>/dev/null)" = pause ] && [ "$(readlink $p/ns/net)" = "$net" ]; then
                   echo "killing the sandbox of pid $old"
-                  kill -KILL "${p#/proc/}"
-                  exit $?
+                  kill -KILL ${p#/proc/}
                 fi
               done
-              exit 1
+              until new=$(agent) && [ -n "$new" ] && [ "$(readlink /proc/$new/ns/net)" != "$net" ]; do sleep 5; done
+              echo "agent runs again as pid $new"
 "#;

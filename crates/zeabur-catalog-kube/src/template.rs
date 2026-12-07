@@ -10,7 +10,7 @@ use kube::runtime::wait::{await_condition, conditions};
 use kube_core::params::{DeleteParams, PostParams, Preconditions};
 use kube_core::{ApiResource, DynamicObject, GroupVersion};
 use tokio::time::{Instant, timeout_at};
-use zeabur_catalog_engine::cluster::{Cluster, ClusterError, Written};
+use zeabur_catalog_engine::cluster::{Cluster, ClusterError};
 use zeabur_catalog_engine::objects::{FIELD_MANAGER, ServedResource};
 use zeabur_catalog_engine::plan::Place;
 use zeabur_catalog_engine::pod_security::Level;
@@ -85,7 +85,7 @@ pub async fn apply_template(
             objects: Vec::new(),
         });
         for (place, object) in objects {
-            let object = apply(cluster, &place, &object).await?;
+            let object = cluster.apply(&place.resource, &object, false).await?;
             let uid = object.uid.ok_or_else(|| missing_uid(&place.name))?;
             written.objects.push((place, uid));
         }
@@ -107,33 +107,6 @@ pub async fn apply_template(
         return Err(error);
     }
     applied.ok_or_else(|| RunError::Template("template namespace was not recorded".to_owned()))
-}
-
-/// Applies one object, retrying while an admission webhook is not answering yet.
-///
-/// A webhook's Deployment can be ready before its server listens (controller-runtime's readyz
-/// does not include the webhook server by default), and kube-apiserver then answers 500 with
-/// "failed calling webhook". The caller's deadline bounds the retries.
-async fn apply(
-    cluster: &KubeCluster,
-    place: &Place,
-    object: &DynamicObject,
-) -> Result<Written, ClusterError> {
-    let mut delay = Duration::from_millis(500);
-    loop {
-        match cluster.apply(&place.resource, object, false).await {
-            Err(error)
-                if error.status().is_some_and(|status| {
-                    status.code == 500 && status.message.contains("failed calling webhook")
-                }) =>
-            {
-                tracing::debug!(%error, name = %place.name, "admission webhook not answering yet");
-                tokio::time::sleep(delay).await;
-                delay = (delay * 2).min(Duration::from_secs(5));
-            }
-            result => return result,
-        }
-    }
 }
 
 /// Waits for each object applied for the template to become current.

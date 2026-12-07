@@ -19,6 +19,11 @@ async fn check(ctx: &Context<'_>) -> Result {
         condition(o, "Ready")
     })
     .await?;
+    // The operator creates the initial database as a Database object after the server is Ready.
+    ctx.all(None, "databases.k8s.mariadb.com", "", 300, |o| {
+        condition(o, "Ready")
+    })
+    .await?;
     // Database-answers.
     ctx.mariadb("mariadb", "app", "SELECT 1", "1", 60).await?;
     Ok(())

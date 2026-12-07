@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::time::Duration;
 
 use http::{HeaderMap, StatusCode};
 use k8s_openapi::Resource as _;
@@ -124,7 +125,24 @@ impl KubeCluster {
         let request = Request::new(api.resource_url())
             .patch(name, &params, &Patch::Apply(object))
             .map_err(|e| ClusterError::Decode(e.to_string()))?;
-        self.send(request).await
+        // A webhook's Deployment can be ready before its server listens: controller-runtime's
+        // readyz leaves the webhook server out by default. kube-apiserver then answers 500
+        // "failed calling webhook" until it does. The caller's deadline bounds the retries.
+        let mut delay = Duration::from_millis(500);
+        loop {
+            match self.send(request.clone()).await {
+                Err(error)
+                    if error.status().is_some_and(|status| {
+                        status.code == 500 && status.message.contains("failed calling webhook")
+                    }) =>
+                {
+                    tracing::debug!(%error, name, "admission webhook not answering yet");
+                    tokio::time::sleep(delay).await;
+                    delay = (delay * 2).min(Duration::from_secs(5));
+                }
+                result => return result,
+            }
+        }
     }
 
     pub(crate) async fn delete_with(
