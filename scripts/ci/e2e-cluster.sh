@@ -188,6 +188,9 @@ host_ready() {
   exec {fd}<&-
   # Read the distribution config as root and write the copy as the runner.
   (umask 077; sudo cat "$config" | tee "$KUBECONFIG" >/dev/null)
+  # The API server can write the admin kubeconfig before it serves; nothing can
+  # be watched until it does.
+  timeout 300 bash -c 'until kubectl get --raw /readyz >/dev/null 2>&1; do sleep 1; done'
   # The node can register after the API server writes the admin kubeconfig.
   kubectl wait --for=create --for=condition=Ready node --all --timeout=5m
 }
