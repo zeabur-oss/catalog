@@ -33,6 +33,22 @@ on:
       ran:
         description: Whether the matrix had a job
         value: ${{ jobs.matrix.outputs.ran }}
+  # Runs the full tier of a branch without a release.
+  workflow_dispatch:
+    inputs:
+      distributions:
+        description: Full tier distributions, separated by commas; kind runs with 1 and 3 nodes
+        type: string
+        required: true
+      measurements:
+        description: The release tag whose measurements/ the run compares with
+        type: string
+        required: true
+
+# release.yml calls this once for kind and once for the host distributions.
+concurrency:
+  group: e2e-${{ github.ref }}-${{ inputs.distributions }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
