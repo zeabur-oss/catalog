@@ -1,0 +1,48 @@
+{
+  "template": "mattermost",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "mattermost-db",
+          "kind": "Cluster",
+          "memory": "76Mi",
+          "cpu": "6m"
+        },
+        {
+          "workload": "mattermost",
+          "kind": "Deployment",
+          "memory": "150Mi",
+          "cpu": "7m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/library/busybox",
+          "version": "1.38.0",
+          "digest": "sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4"
+        },
+        {
+          "image": "docker.io/mattermost/mattermost-team-edition",
+          "version": "12.1.1",
+          "digest": "sha256:f27a03a3a2ef808fb9c82b95ee22a4b9fc6466b423812202f6831307e6336434"
+        }
+      ],
+      "sourceDigest": "h1:u3ezMQV5pAdZhoKov3mXVoa/MndI7/nLjO/K407GbfM=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

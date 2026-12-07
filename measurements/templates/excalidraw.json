@@ -1,0 +1,36 @@
+{
+  "template": "excalidraw",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "excalidraw",
+          "kind": "Deployment",
+          "memory": "2Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "excalidraw/excalidraw",
+          "version": "latest",
+          "digest": "sha256:f7ee194addd607bf831d2af0f0a34463dd4225e426cf35199ef0b12a803398e9"
+        }
+      ],
+      "sourceDigest": "h1:8n2RXhFZ1ZWUm9NJp5B3rkrsv2G2SZuu0eUgUiJG1Qw=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

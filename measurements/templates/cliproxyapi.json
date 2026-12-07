@@ -1,0 +1,36 @@
+{
+  "template": "cliproxyapi",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cliproxyapi",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "eceasy/cli-proxy-api",
+          "version": "v8.1.8",
+          "digest": "sha256:29717a242f16aa12256b36a2d86f5ac7bbfe2dd002f23ce66eeb27fddbc096c0"
+        }
+      ],
+      "sourceDigest": "h1:0AmSaS1wVmr3kyTQ5LXHnkI2iFU2hf+pSmbtRW7jzL4=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

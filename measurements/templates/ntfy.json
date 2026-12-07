@@ -1,0 +1,36 @@
+{
+  "template": "ntfy",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "ntfy",
+          "kind": "StatefulSet",
+          "memory": "14Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "binwiederhier/ntfy",
+          "version": "v2.38.3",
+          "digest": "sha256:874299b207a9815e7a0cf551b3a094241db7604fa2d274bbd86f569154b6ea51"
+        }
+      ],
+      "sourceDigest": "h1:XRapqA4XQGYypVg4S6yDQxqC+p03E1adgn1a4iIMRV4=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

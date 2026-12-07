@@ -1,0 +1,36 @@
+{
+  "template": "openlist",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "openlist",
+          "kind": "StatefulSet",
+          "memory": "17Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "openlistteam/openlist",
+          "version": "latest-aio",
+          "digest": "sha256:8b9f6f2e11ff8ceb682b9107ccb3424290d81738d6c1f79a3f95006588b27477"
+        }
+      ],
+      "sourceDigest": "h1:auORDgNrrElOTKslSg8ZbGj48O9XPGVhEB0erGD2z7A=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

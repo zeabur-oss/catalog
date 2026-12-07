@@ -1,0 +1,47 @@
+{
+  "template": "open-webui",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "open-webui",
+          "kind": "Deployment",
+          "memory": "815Mi",
+          "cpu": "3m"
+        },
+        {
+          "workload": "pipeline",
+          "kind": "Deployment",
+          "memory": "57Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "ghcr.io/open-webui/open-webui",
+          "version": "main",
+          "digest": "sha256:4860ba005ae8f19f08d1e12b0868855b7b339ea0dad9927f196820fc0de04575"
+        },
+        {
+          "image": "ghcr.io/open-webui/pipelines",
+          "version": "main",
+          "digest": "sha256:b48e9bc338ce2be0acfbeff01810db72408a12f07739f9e3879c1f2b00952d6e"
+        }
+      ],
+      "sourceDigest": "h1:RyUvZahh2defUHoF1S4PPwsIkMGXr4W3ZOP6nSPtWY4=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}
