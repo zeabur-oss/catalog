@@ -21,14 +21,20 @@ pub(super) fn test(_store: &S3) -> ComponentTest {
 
 /// Exercises the installed component.
 async fn check(ctx: &mut Context<'_>) -> Result {
+    const AGENTS: &str = "k8s-app=crowdsec,type=agent";
+    // The DaemonSet can still be starting its agents when the install's health checks pass.
+    ctx.all(Some("crowdsec"), "pod", AGENTS, 300, |o| {
+        typed::<Pod>(o, ready)
+    })
+    .await?;
     let agents = Api::<Pod>::namespaced(ctx.cluster.client().clone(), "crowdsec");
     let agent = agents
-        .list(&ListParams::default().labels("k8s-app=crowdsec,type=agent"))
+        .list(&ListParams::default().labels(AGENTS))
         .await?
         .items
         .into_iter()
-        .find(|pod| !containers(pod).is_empty())
-        .ok_or("CrowdSec has no running agent Pod")?;
+        .next()
+        .ok_or("CrowdSec has no agent Pod")?;
     let node = agent
         .spec
         .as_ref()
@@ -44,35 +50,21 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     ctx.apply_object(dynamic(&restart)?).await?;
     ctx.ready(None, "job/agent-restart", 480).await?;
     // The Job completes once an agent runs in a new sandbox on the node.
-    ctx.all(
-        Some("crowdsec"),
-        "pod",
-        "k8s-app=crowdsec,type=agent",
-        480,
-        |o| {
-            typed::<Pod>(o, |pod| {
-                pod.status
-                    .and_then(|status| status.conditions)
-                    .is_some_and(|conditions| {
-                        conditions
-                            .iter()
-                            .any(|c| c.type_ == "Ready" && c.status == "True")
-                    })
-            })
-        },
-    )
+    ctx.all(Some("crowdsec"), "pod", AGENTS, 480, |o| {
+        typed::<Pod>(o, ready)
+    })
     .await
 }
 
-/// Runtime container IDs of the agent Pod.
-fn containers(pod: &Pod) -> Vec<String> {
+/// Whether the Pod reports the Ready condition.
+fn ready(pod: Pod) -> bool {
     pod.status
-        .as_ref()
-        .and_then(|status| status.container_statuses.as_ref())
-        .into_iter()
-        .flatten()
-        .filter_map(|container| container.container_id.clone())
-        .collect()
+        .and_then(|status| status.conditions)
+        .is_some_and(|conditions| {
+            conditions
+                .iter()
+                .any(|c| c.type_ == "Ready" && c.status == "True")
+        })
 }
 
 /// Kills the sandbox of an agent Pod, as a node restart does: the Pod keeps its name and its
