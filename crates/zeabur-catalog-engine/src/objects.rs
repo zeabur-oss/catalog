@@ -1,7 +1,7 @@
 //! What the engine writes on the objects of an install, and the objects of K3s's and RKE2's
 //! helm-controller that it writes and reads [helm-controller-types].
 //!
-//! [helm-controller-types]: https://github.com/k3s-io/helm-controller/blob/v0.16.27/pkg/apis/helm.cattle.io/v1/types.go
+//! [helm-controller-types]: https://github.com/k3s-io/helm-controller/blob/v0.17.11/pkg/apis/helm.cattle.io/v1/types.go
 
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::{Metadata, NamespaceResourceScope, Resource};
@@ -53,7 +53,7 @@ pub struct ServedResource {
 /// A K3s/RKE2 `HelmChart`, with the fields the engine writes and the status readiness reads
 /// [helm-controller-types].
 ///
-/// [helm-controller-types]: https://github.com/k3s-io/helm-controller/blob/v0.16.27/pkg/apis/helm.cattle.io/v1/types.go
+/// [helm-controller-types]: https://github.com/k3s-io/helm-controller/blob/v0.17.11/pkg/apis/helm.cattle.io/v1/types.go
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct HelmChart {
     /// Its metadata; `managedFields` tells when the engine last wrote it.
@@ -120,12 +120,14 @@ pub enum FailurePolicy {
     Reinstall,
     /// Keep the failed release as it is.
     Abort,
+    /// Try again when the chart's configuration changes; K3s sets it on its bundled charts.
+    Retry,
 }
 
 /// A K3s/RKE2 `HelmChartConfig`, which changes the values of the `HelmChart` of the same name
 /// [helm-controller-types].
 ///
-/// [helm-controller-types]: https://github.com/k3s-io/helm-controller/blob/v0.16.27/pkg/apis/helm.cattle.io/v1/types.go
+/// [helm-controller-types]: https://github.com/k3s-io/helm-controller/blob/v0.17.11/pkg/apis/helm.cattle.io/v1/types.go
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct HelmChartConfig {
     /// Its metadata; `managedFields` tells when the engine last wrote it.
@@ -193,4 +195,19 @@ pub struct Condition {
     /// Why, in words.
     #[serde(default)]
     pub message: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_a_k3s_bundled_chart_with_the_retry_policy() {
+        let chart: HelmChart = serde_json::from_str(
+            r#"{"metadata":{"name":"traefik","namespace":"kube-system"},
+                "spec":{"chart":"traefik","failurePolicy":"retry"}}"#,
+        )
+        .unwrap();
+        assert_eq!(chart.spec.failure_policy, Some(FailurePolicy::Retry));
+    }
 }
