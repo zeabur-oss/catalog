@@ -55,7 +55,9 @@ spec:
 ";
 
 /// `Job` applied for rolls-on-native-webhook.
-const ROLLS_ON_NATIVE_WEBHOOK_2: &str = r#"# Keel's NetworkPolicy only allows the webhook Job in its own namespace.
+const ROLLS_ON_NATIVE_WEBHOOK_2: &str = r#"# Retries until Keel has seen the Deployment; a repeated event is a no-op.
+# In Keel's namespace: the NetworkPolicy refuses catalog-smoke. A network
+# plugin such as K3s's kube-router refuses a new pod's first connections.
 apiVersion: batch/v1
 kind: Job
 metadata: {name: webhook, namespace: keel}
@@ -68,5 +70,5 @@ spec:
           image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
           command: [sh, -c]
           args:
-            - curl -sSf --retry 5 --retry-connrefused -d '{"name":"registry.k8s.io/pause","tag":"3.10"}' http://keel.keel.svc:9300/v1/webhooks/native
+            - for i in 1 2 3 4 5 6; do curl -sSf --retry 5 --retry-connrefused -d '{"name":"registry.k8s.io/pause","tag":"3.10"}' http://keel.keel.svc:9300/v1/webhooks/native; sleep 10; done
 "#;

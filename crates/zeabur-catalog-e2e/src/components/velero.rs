@@ -31,7 +31,7 @@ pub(super) fn test(store: &S3) -> ComponentTest {
     });
     let values = Values::from_iter([("configuration".to_owned(), configuration)]);
     let credentials = format!(
-        "[default]\\naws_access_key_id={}\\naws_secret_access_key={}\\n",
+        "[default]\naws_access_key_id={}\naws_secret_access_key={}\n",
         store.access_key, store.secret_key,
     );
     ComponentTest {
@@ -147,3 +147,19 @@ spec:
         - {name: ca, secret: {secretName: velero-ca}}
         - {name: backup-key, secret: {secretName: velero-backup-key}}
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn credentials_are_one_key_per_line() {
+        let test = test(&S3::placeholder());
+        let credentials = &test.settings.secrets["velero/velero-credentials/cloud"];
+        assert!(
+            credentials
+                .lines()
+                .any(|line| line == "aws_access_key_id=e2e")
+        );
+    }
+}
