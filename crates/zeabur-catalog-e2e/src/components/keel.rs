@@ -21,6 +21,7 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     ctx.apply::<Deployment>(ROLLS_ON_NATIVE_WEBHOOK).await?;
     ctx.ready(None, "deployment/smoke", 180).await?;
     ctx.apply::<Job>(ROLLS_ON_NATIVE_WEBHOOK_2).await?;
+    ctx.ready(Some("keel"), "job/webhook", 180).await?;
     ctx.until(Some("catalog-smoke"), "deployment/smoke", 180, |o| {
         typed::<Deployment>(o, |x| {
             x.spec
@@ -65,9 +66,17 @@ spec:
   template:
     spec:
       restartPolicy: Never
+      # Keel's namespace enforces the restricted Pod Security profile.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: curl
           image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
           command: [sh, -c]
           args:
             - for i in 1 2 3 4 5 6; do curl -sSf --retry 5 --retry-connrefused -d '{"name":"registry.k8s.io/pause","tag":"3.10"}' http://keel.keel.svc:9300/v1/webhooks/native; sleep 10; done

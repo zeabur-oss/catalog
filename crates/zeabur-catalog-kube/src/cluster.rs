@@ -13,7 +13,7 @@ use kube::discovery::{self, ApiGroup, Discovery, Scope};
 use kube::{Api, Client, Config};
 use kube_core::params::{DeleteParams, ListParams, Patch, PatchParams, Preconditions};
 use kube_core::response::StatusSummary;
-use kube_core::{ApiResource, DynamicObject, GroupVersion, Request, Status, Version};
+use kube_core::{ApiResource, DynamicObject, Request, Status};
 use serde::Deserialize;
 use zeabur_catalog_engine::cluster::{Cluster, ClusterError, Written};
 use zeabur_catalog_engine::objects::{FIELD_MANAGER, SETTINGS_FIELD_MANAGER, ServedResource};
@@ -67,35 +67,22 @@ impl KubeCluster {
         )
     }
 
-    /// The preferred version of each group that answers discovery.
+    /// Each kind of each group that answers discovery, at its most stable served version.
     ///
-    /// Discovery normally queries all groups. If any query fails, read each preferred version
-    /// separately and log the groups that do not answer. The core API and group list must answer.
+    /// A kind can be served only in a version that is not its group's preferred one, as
+    /// VictoriaMetrics' `VMSingle` in `v1beta1` while the group prefers `v1`. Discovery normally
+    /// queries all groups. If any query fails, query each group on its own and log the groups
+    /// that do not answer. The core API and group list must answer.
     async fn discover(&self) -> Result<Vec<ServedResource>, kube::Error> {
         match Discovery::new(self.client.clone()).run().await {
             Ok(all) => Ok(all.groups().flat_map(served).collect()),
             Err(error) => {
-                tracing::debug!(%error, "retrying discovery by preferred group version");
+                tracing::debug!(%error, "retrying discovery group by group");
                 let groups = self.client.list_api_groups().await?;
                 let mut resources =
                     served(&discovery::group(&self.client, ApiGroup::CORE_GROUP).await?);
                 for group in groups.groups {
-                    let preferred = group.preferred_version.as_ref().or_else(|| {
-                        group
-                            .versions
-                            .iter()
-                            .max_by_key(|v| Version::parse(&v.version).priority())
-                    });
-                    let Some(version) = preferred else {
-                        tracing::warn!(group = %group.name, "API group advertises no versions");
-                        continue;
-                    };
-                    let gv = GroupVersion {
-                        group: group.name.clone(),
-                        version: version.version.clone(),
-                    };
-                    let result = discovery::pinned_group(&self.client, &gv).await;
-                    match result {
+                    match discovery::group(&self.client, &group.name).await {
                         Ok(group) => resources.extend(served(&group)),
                         Err(error) => {
                             tracing::warn!(group = %group.name, %error, "API discovery failed");
@@ -312,7 +299,7 @@ impl Cluster for KubeCluster {
 
 fn served(group: &ApiGroup) -> Vec<ServedResource> {
     group
-        .recommended_resources()
+        .resources_by_stability()
         .into_iter()
         .map(|(resource, caps)| ServedResource {
             group: resource.group,
