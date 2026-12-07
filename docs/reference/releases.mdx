@@ -123,7 +123,7 @@ For deployment instructions, see [Deploy a template](../get-started/deploy-a-tem
 1. It stops when `main` has the files of the latest release tag.
 2. It runs the full e2e tier on kind with 1 and 3 nodes, k3s, RKE2 and KubeSolo, on what is stale: what has no passing measurement of its current inputs in the latest release. When a job fails, it releases nothing and opens or updates the issue "The daily release failed". The next day's run tries again.
 3. zeabur-oss-bot merges the new measurements with those of the latest release, commits them and `VERSION` on top of the tested commit, and tags that commit with the latest version's patch + 1. The commit isn't on `main`, so a tag never points to a component or template that has not passed.
-4. The tag runs the workflow again. It builds the files twice, the second time with only nixpkgs from cache.nixos.org, and stops unless both builds have the same bytes. It then signs and attests `SHA256SUMS`, publishes the release with notes from the titles of the merged pull requests, and publishes the API under `/v2/`.
+4. The tag runs the workflow again. It builds the files with only signed Nix caches, such as cache.nixos.org, and builds the rest from source. It then signs and attests `SHA256SUMS`, publishes the release with notes from the titles of the merged pull requests, and publishes the API under `/v2/`.
 
 A maintainer can also release by hand:
 
