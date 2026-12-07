@@ -73,4 +73,10 @@ if [[ -n ${ZEABUR_CATALOG_CACHE:-} ]]; then
 fi
 "${cargo_command[@]}" run --locked -p zeabur-catalog -- api --version 0.0.0 \
   --out "$ZEABUR_CATALOG_API" "${cache_args[@]}"
-"${cargo_command[@]}" nextest run --locked -p zeabur-catalog-e2e --run-ignored only --no-fail-fast --success-output final -E "$filter"
+if ! "${cargo_command[@]}" nextest run --locked -p zeabur-catalog-e2e --run-ignored only --no-fail-fast --success-output final -E "$filter"; then
+  # The cluster as the failed trials left it.
+  kubectl get helmcharts.helm.cattle.io,jobs,pods -A -o wide || true
+  kubectl get events -A --sort-by=.lastTimestamp | tail -n 80 || true
+  kubectl logs -A -l helmcharts.helm.cattle.io/chart --tail=80 --prefix || true
+  exit 1
+fi
