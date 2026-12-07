@@ -140,6 +140,21 @@ fn changed(catalog: &Catalog, files: &[String]) -> Result<BTreeSet<String>, Stri
     let mut selected = BTreeSet::new();
     let mut components = BTreeSet::new();
     for file in files.iter().filter(|file| !readme(file)) {
+        // A subject's Rust fixture counts as a change to the subject.
+        if let Some(rest) = file.strip_prefix("crates/zeabur-catalog-e2e/src/")
+            && let Some((dir, name)) = rest.split_once('/')
+            && let Some(id) = name.strip_suffix(".rs")
+        {
+            match dir {
+                "components" if catalog.components.contains_key(id) => {
+                    components.insert(id);
+                }
+                "templates" if catalog.templates.contains_key(id) => {
+                    selected.insert(format!("template::{id}"));
+                }
+                _ => {}
+            }
+        }
         if let Some((dir, rest)) = file.split_once('/')
             && let Some((id, _)) = rest.split_once('/')
         {
@@ -279,6 +294,22 @@ mod tests {
         assert!(selected.contains("template::ghost"));
         assert!(!selected.contains("component::longhorn"));
         assert!(!selected.contains("component::moco"));
+    }
+
+    #[test]
+    fn fixture_changes_select_their_subject() {
+        let catalog = checkout();
+        let selected = changed(
+            &catalog,
+            &[
+                "crates/zeabur-catalog-e2e/src/components/cloudnative-pg.rs".to_owned(),
+                "crates/zeabur-catalog-e2e/src/templates/ghost.rs".to_owned(),
+            ],
+        )
+        .unwrap();
+        assert!(selected.contains("component::cloudnative-pg"));
+        assert!(selected.contains("template::dify"));
+        assert!(selected.contains("template::ghost"));
     }
 
     #[test]
