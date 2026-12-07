@@ -77,6 +77,6 @@ if ! "${cargo_command[@]}" nextest run --locked -p zeabur-catalog-e2e --run-igno
   # The cluster as the failed trials left it.
   kubectl get helmcharts.helm.cattle.io,jobs,pods -A -o wide || true
   kubectl get events -A --sort-by=.lastTimestamp | tail -n 80 || true
-  kubectl logs -A -l helmcharts.helm.cattle.io/chart --tail=80 --prefix || true
+  kubectl get helmcharts.helm.cattle.io,jobs -A -o yaml || true
   exit 1
 fi
