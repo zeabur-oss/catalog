@@ -35,10 +35,10 @@ rke2:
 # KubeSolo enforces no NetworkPolicy and has one node. Its helm controller is
 # the standalone k3s-io one.
 kubesolo:
-  version: v1.3.1 # renovate: github-releases portainer/kubesolo
+  version: v1.3.2 # renovate: github-releases portainer/kubesolo
   sha256:
-    amd64: f1f65fa83370cb632ca280bc1354104c8d89342ac8e3cf16b49e9d04c81628a0 # kubesolo-<version>-linux-amd64.tar.gz
-    arm64: ee16438b129c32f53e6198eb9d2b6314cb41aad32d1095e2165b91cc5940ac5d # kubesolo-<version>-linux-arm64.tar.gz
+    amd64: f8fcadfd1f21b81ddd1fec745da935624d53ea735d9336020d98c461f1b8067e # kubesolo-<version>-linux-amd64.tar.gz
+    arm64: b1a46d7acd3f7dd6e72f8f1695ae057d3ab7f68b3502d3ab942594e50f8cf13f # kubesolo-<version>-linux-arm64.tar.gz
   helmController:
     version: v0.17.11 # renovate: github-releases k3s-io/helm-controller
     sha256: 16b0dde2221635c80241db3ab7ba48fad591d9be36f6184f12e04d152c7e5883 # deploy-cluster-scoped.yaml
