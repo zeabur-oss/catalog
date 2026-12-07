@@ -123,7 +123,7 @@ v0.5.1 及之前的版本由 `zeabur-oss/.github` 的 `release.yml` 簽署，驗
 1. `main` 的檔案和最新版本 tag 相同時就停止。
 2. 對過時的元件和範本跑完整的 e2e：kind 1 節點和 3 節點、k3s、RKE2、KubeSolo。過時指的是最新版本裡沒有對應目前輸入的通過測量。有 job 失敗時，不發布任何東西，並開啟或更新「The daily release failed」issue。隔天會再試一次。
 3. zeabur-oss-bot 把新的測量和最新版本的測量合併，連同 `VERSION` 提交到測過的 commit 上，再用最新版本的 patch + 1 為這個 commit 打 tag。這個 commit 不在 `main` 上，所以 tag 不會指向還沒通過測試的元件或範本。
-4. tag 會再執行一次這個工作流程：建置兩次檔案，第二次只從 cache.nixos.org 取得 nixpkgs，兩次的位元組不同就停止。接著簽署並證明 `SHA256SUMS`，用已合併 pull request 的標題作為說明發布版本，再把 API 發布到 `/v2/`。
+4. tag 會再執行一次這個工作流程：只從有簽章的 Nix 快取（例如 cache.nixos.org）取得套件，其餘從原始碼建置。接著簽署並證明 `SHA256SUMS`，用已合併 pull request 的標題作為說明發布版本，再把 API 發布到 `/v2/`。
 
 維護者也可以手動發布：
 
