@@ -9,10 +9,11 @@ use kube::runtime::wait::{await_condition, conditions};
 use kube::{Api, ResourceExt as _};
 use tokio::time::timeout_at;
 use zeabur_catalog_engine::cluster::Cluster as _;
+use zeabur_catalog_engine::plan::Place;
 use zeabur_catalog_kube::KubeCluster;
 
 use crate::Result;
-use crate::checks::{deadline, resource};
+use crate::checks::{deadline, delete, resource};
 
 /// Resources that churn or are owned by another tracked object.
 const IGNORED: &[&str] = &[
@@ -52,11 +53,7 @@ pub(crate) async fn read(cluster: &KubeCluster) -> Result<BTreeSet<Object>> {
             .iter()
             .filter(|r| r.verbs.iter().any(|verb| verb == "list"))
             .filter_map(|r| {
-                let name = if r.group.is_empty() {
-                    r.resource.clone()
-                } else {
-                    format!("{}.{}", r.resource, r.group)
-                };
+                let name = qualified(&r.resource, &r.group);
                 (!IGNORED.contains(&name.as_str())).then_some((r, name))
             })
             .map(|(r, name)| {
@@ -214,7 +211,57 @@ async fn wait_for_volume(
     Ok(true)
 }
 
-/// Interprets resource names, named leftovers and retained input Secrets.
+/// Deletes what the test left behind, so the next test starts from the cluster it found.
+pub(crate) async fn clear(cluster: &KubeCluster, before: &BTreeSet<Object>) -> Result {
+    let added: Vec<_> = read(cluster).await?.difference(before).cloned().collect();
+    let namespaces: BTreeSet<_> = added
+        .iter()
+        .filter(|object| object.resource == "namespaces")
+        .map(|object| object.name.as_str())
+        .collect();
+    let served = cluster.served_resources().await?;
+    // Objects in a deleted namespace go with it.
+    for object in added
+        .iter()
+        .filter(|object| !namespaces.contains(object.namespace.as_str()))
+    {
+        let Some(served) = served
+            .iter()
+            .find(|r| qualified(&r.resource, &r.group) == object.resource)
+        else {
+            continue;
+        };
+        let place = Place {
+            resource: resource(served),
+            namespace: (!object.namespace.is_empty()).then(|| object.namespace.clone()),
+            name: object.name.clone(),
+        };
+        let api = cluster.api(&place.resource, place.namespace.as_deref());
+        let Some(found) = api.get_metadata_opt(&place.name).await? else {
+            continue;
+        };
+        let uid = found.uid().ok_or("listed object has no UID")?;
+        delete(cluster, &place, &uid).await.map_err(|error| {
+            format!(
+                "deleting leftover {} {}: {error}",
+                object.resource, object.name
+            )
+        })?;
+    }
+    Ok(())
+}
+
+/// A resource name qualified by its API group, as the inventory names it.
+fn qualified(resource: &str, group: &str) -> String {
+    if group.is_empty() {
+        resource.to_owned()
+    } else {
+        format!("{resource}.{group}")
+    }
+}
+
+/// Interprets resource names, named leftovers, retained input Secrets and leftover namespaces.
+/// A kept namespace keeps what is in it, as a kept CRD keeps its objects.
 fn declared(object: &Object, allowed: &BTreeSet<String>) -> bool {
     let short = object
         .resource
@@ -223,4 +270,6 @@ fn declared(object: &Object, allowed: &BTreeSet<String>) -> bool {
     allowed.contains(short)
         || allowed.contains(&format!("{short}/{}", object.name))
         || short == "secrets" && allowed.contains(&format!("{}/{}", object.namespace, object.name))
+        || !object.namespace.is_empty()
+            && allowed.contains(&format!("namespaces/{}", object.namespace))
 }

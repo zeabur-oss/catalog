@@ -340,8 +340,8 @@ pub(crate) fn condition(object: &DynamicObject, kind: &str) -> bool {
     })
 }
 
-/// Deletes a fixture in the foreground and waits for its UID to disappear.
-async fn delete(cluster: &KubeCluster, place: &Place, uid: &str) -> Result {
+/// Deletes an object in the foreground and waits for its UID to disappear.
+pub(crate) async fn delete(cluster: &KubeCluster, place: &Place, uid: &str) -> Result {
     let api = cluster.api(&place.resource, place.namespace.as_deref());
     let params = DeleteParams {
         preconditions: Some(Preconditions {

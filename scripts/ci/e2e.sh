@@ -93,4 +93,4 @@ if [[ -n ${ZEABUR_CATALOG_CACHE:-} ]]; then
 fi
 "${cargo_command[@]}" run --locked -p zeabur-catalog -- api --version 0.0.0 \
   --out "$ZEABUR_CATALOG_API" "${cache_args[@]}"
-"${cargo_command[@]}" nextest run --locked -p zeabur-catalog-e2e --run-ignored only --success-output final -E "$filter"
+"${cargo_command[@]}" nextest run --locked -p zeabur-catalog-e2e --run-ignored only --no-fail-fast --success-output final -E "$filter"

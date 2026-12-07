@@ -120,6 +120,9 @@ pub async fn run(subject: Subject<'_>) -> Result<Option<String>> {
     if let Err(error) = Box::pin(inventory::check(&cluster, &before, &leftovers)).await {
         errors.push(error.to_string());
     }
+    if let Err(error) = Box::pin(inventory::clear(&cluster, &before)).await {
+        errors.push(error.to_string());
+    }
     if errors.is_empty() {
         Ok(None)
     } else {
