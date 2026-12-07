@@ -246,7 +246,7 @@ spec:
     labels:
       templates.zeabur.com/template: n8n-ai-brain
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:17-minimal-trixie@sha256:87f97b9a922e469b91faaaa36ced7c2092cf890efd3622f29095d252b70b9718
+  imageName: ghcr.io/cloudnative-pg/postgresql:17-minimal-trixie@sha256:46ba69bb6b160e48bb5faaffa172d3025200e65737cf5c9196750206eaa4be1b
   enableSuperuserAccess: false
   enablePDB: true
   postgresUID: 26
