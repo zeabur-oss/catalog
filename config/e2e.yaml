@@ -11,8 +11,9 @@ overrides:
   traefik:
     traefik: |
       service:
-        # kind has no load balancer; helm --wait would wait for an external IP forever.
-        type: NodePort
+        spec:
+          # kind has no load balancer; helm --wait would wait for an external IP forever.
+          type: NodePort
   longhorn:
     longhorn: |
       defaultSettings:
