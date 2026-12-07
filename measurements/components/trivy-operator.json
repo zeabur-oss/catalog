@@ -1,0 +1,331 @@
+{
+  "component": "trivy-operator",
+  "environments": [
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "162Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator",
+          "version": "0.38.1"
+        }
+      ],
+      "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "117Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator",
+          "version": "0.38.1"
+        }
+      ],
+      "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "123Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "scan-vulnerabilityreport-67847677bc",
+          "kind": "Job",
+          "memory": "0",
+          "cpu": "0"
+        },
+        {
+          "workload": "scan-vulnerabilityreport-67b4ccd95c",
+          "kind": "Job",
+          "memory": "0",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator",
+          "version": "0.38.1"
+        }
+      ],
+      "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "120Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator",
+          "version": "0.38.1"
+        }
+      ],
+      "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "118Mi",
+          "cpu": "4m"
+        },
+        {
+          "workload": "scan-vulnerabilityreport-5c99b776bb",
+          "kind": "Job",
+          "memory": "49Mi",
+          "cpu": "245m"
+        },
+        {
+          "workload": "scan-vulnerabilityreport-67847677bc",
+          "kind": "Job",
+          "memory": "0",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator",
+          "version": "0.38.1"
+        }
+      ],
+      "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "122Mi",
+          "cpu": "3m"
+        },
+        {
+          "workload": "scan-vulnerabilityreport-67847677bc",
+          "kind": "Job",
+          "memory": "0",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator",
+          "version": "0.38.1"
+        }
+      ],
+      "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "120Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator",
+          "version": "0.38.1"
+        }
+      ],
+      "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "117Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator",
+          "version": "0.38.1"
+        }
+      ],
+      "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "121Mi",
+          "cpu": "5m"
+        },
+        {
+          "workload": "scan-vulnerabilityreport-5c6db5b8fd",
+          "kind": "Job",
+          "memory": "47Mi",
+          "cpu": "285m"
+        },
+        {
+          "workload": "scan-vulnerabilityreport-746fb445f4",
+          "kind": "Job",
+          "memory": "45Mi",
+          "cpu": "294m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator",
+          "version": "0.38.1"
+        }
+      ],
+      "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "144Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "scan-vulnerabilityreport-5c6db5b8fd",
+          "kind": "Job",
+          "memory": "0",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator",
+          "version": "0.38.1"
+        }
+      ],
+      "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}
