@@ -42,7 +42,7 @@ file() { # <repo> <tag> <path in the repository> <yq path of its hash>
   compare "$1 $2 $3" "$(pinned "$4")" "$found"
 }
 
-# The files e2e downloads (tools/cmd/catalog/cluster.go).
+# The files e2e downloads (scripts/ci/e2e-cluster.sh).
 k3s=$(pinned .k3s.version)
 asset k3s-io/k3s "$k3s" k3s .k3s.sha256.amd64
 asset k3s-io/k3s "$k3s" k3s-arm64 .k3s.sha256.arm64

@@ -443,7 +443,7 @@ pub enum LintRule {
 impl fmt::Display for LintRule {
     #[expect(
         clippy::too_many_lines,
-        reason = "one arm for each rule, with the text of the Go lint"
+        reason = "one arm prints the message for each lint rule"
     )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

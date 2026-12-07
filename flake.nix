@@ -112,29 +112,47 @@
               zeabur-catalog api --version ${version} --commit ${commit} \
                 --cache $TMPDIR/cache --offline --out $out
             '';
-        # The check tier runs this API server with etcd and no nodes. Keep the version equal to the RKE2
-        # release in config/kubernetes.yaml.
-        kube-apiserver = pkgs.buildGoModule rec {
-          pname = "kube-apiserver";
-          version = "1.37.2";
-          src = pkgs.fetchFromGitHub {
-            owner = "kubernetes";
-            repo = "kubernetes";
-            rev = "v${version}";
-            hash = "sha256-Bbyu5hMQTSrvr/kDFHlRnfz5RIR7ecBfTFOGTCffn5c=";
-          };
-          vendorHash = null;
-          subPackages = [ "cmd/kube-apiserver" ];
-          ldflags = [
-            "-s"
-            "-w"
-            "-X k8s.io/component-base/version.gitVersion=v${version}"
-            "-X k8s.io/component-base/version.gitMajor=1"
-            "-X k8s.io/component-base/version.gitMinor=37"
-            "-X k8s.io/client-go/pkg/version.gitVersion=v${version}"
-          ];
-          doCheck = false;
-        };
+        # The check tier runs this API server with etcd and no nodes. Keep its minor
+        # equal to the RKE2 release in config/kubernetes.yaml.
+        kube-apiserver =
+          let
+            arch = if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "amd64";
+            darwin = pkgs.stdenv.hostPlatform.isDarwin;
+            version = if darwin then "1.37.0" else "1.37.2";
+            # Kubernetes publishes server binaries for Linux. Kubebuilder's
+            # envtest release provides a native binary on macOS.
+            src = pkgs.fetchurl (
+              if darwin then
+                {
+                  url = "https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v${version}/envtest-v${version}-darwin-${arch}.tar.gz";
+                  sha256 =
+                    {
+                      amd64 = "76d90e9f2596194175ebc8e389a3bd8ed7416a51f397fc775f927892b4b89fa6";
+                      arm64 = "23cb186d265b8c7d6cd9934f03731b4981e2c06f0fbaccc6d4803958d030fba0";
+                    }
+                    .${arch};
+                }
+              else
+                {
+                  url = "https://dl.k8s.io/release/v${version}/bin/linux/${arch}/kube-apiserver";
+                  sha256 =
+                    {
+                      amd64 = "b87e5a91107cf994bfa38c6c1b28eb39f01fc040734ec9942c22738bc8b8f34b";
+                      arm64 = "2047937c4733260d4c3998eb8316bd93686bd13ecfe6b77f8836c6aace6f4011";
+                    }
+                    .${arch};
+                }
+            );
+          in
+          pkgs.runCommand "kube-apiserver-${version}" { } (
+            if darwin then
+              ''
+                tar -xf ${src}
+                install -D -m 0755 controller-tools/envtest/kube-apiserver $out/bin/kube-apiserver
+              ''
+            else
+              "install -D -m 0755 ${src} $out/bin/kube-apiserver"
+          );
       in
       {
         packages = {
@@ -162,24 +180,25 @@
 
         devShells.default = pkgs.mkShell {
           inputsFrom = [ oss.devShells.${system}.base ];
-          packages = with pkgs; [
-            go
-            gopls
-            rustToolchain
-            cargo-deny
-            cargo-nextest
-            kubectl
-            kubeconform
-            kind
-            kube-apiserver
-            etcd
-            # The check tier's API server signs ServiceAccount tokens with a key it makes.
-            openssl
-            victoriametrics
-            yq-go
-            # Pattern rules (scripts/ci/patterns.sh)
-            ripgrep
-          ];
+          packages =
+            with pkgs;
+            [
+              rustToolchain
+              cargo-deny
+              cargo-nextest
+              kubectl
+              kubeconform
+              kind
+              kube-apiserver
+              etcd
+              # The check tier's API server signs ServiceAccount tokens with a key it makes.
+              openssl
+              victoriametrics
+              yq-go
+              # Pattern rules (scripts/ci/patterns.sh)
+              ripgrep
+            ]
+            ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.inotify-tools ];
           RUST_SRC_PATH = "${rustToolchain}/lib/rustlib/src/rust/library";
           # The pre-commit hook checks formatting (scripts/hooks/pre-commit).
           shellHook = ''

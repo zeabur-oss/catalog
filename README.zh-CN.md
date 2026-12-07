@@ -52,7 +52,6 @@ config/budget.yaml                        所列组件在一个节点上的内�
 crates/zeabur-catalog-e2e/                  Rust 集群测试与可选的测试数据
 conformance/                              安装工具和模板客户端的测试用例
 measurements/                             空闲时的内存与 CPU，只在版本 tag 上
-tools/                                    `catalog` 命令（Go）
 docs/                                     文档
 ```
 

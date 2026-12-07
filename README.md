@@ -75,7 +75,6 @@ crates/zeabur-catalog-e2e/                  Rust cluster tests and optional subj
 conformance/                              test cases for installers and template clients
 measurements/                             idle memory and CPU, on release tags only
 crates/                                   the format types and the `zeabur-catalog` command (Rust)
-tools/                                    the `catalog` command (Go)
 docs/                                     the documentation
 ```
 

@@ -284,7 +284,7 @@ pub(crate) fn check_as(
 }
 
 /// The objects of each release of `component`, with the test values of `e2e`.
-fn rendered(
+pub(crate) fn rendered(
     cache: &Cache,
     component: &Component,
     e2e: &zeabur_catalog_engine::inputs::Settings,

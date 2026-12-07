@@ -8,7 +8,7 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 ## 開始前
 
 - `check` 不需要 Docker。
-- 在有 Docker 的 Linux 主機或虛擬機器上執行叢集測試。若要讓 `full` 使用既有的拋棄式叢集，設定 `KUBECONFIG` 並加上 `-cluster current`。
+- kind 測試需要有 Docker 的 Linux 主機或虛擬機器。
 - 在 k3s、RKE2 與 KubeSolo 上測試時，發行版會直接安裝在主機上，所以要用一台沒有 Docker、用完就能丟的 Linux 主機，並有 root 權限。每項測試前後都會移除發行版，並清掉 Pod 在主機上留下的掛載、網路介面、路由與防火牆規則。
 
 每個元件只有一組設定值。每項測試都安裝相同的設定值，叢集有 1 個或 3 個節點。
@@ -21,9 +21,9 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 <Step>
 
-### 執行 Go 測試與 lint
+### 檢查格式與 lint
 
-執行 Go 測試、`gofmt`、ShellCheck 與 actionlint。
+執行 rustfmt、nixfmt、ShellCheck 和 actionlint。
 
 開發環境會安裝 pre-commit hook，在提交前執行格式檢查（`scripts/ci/lint.sh fmt`）。
 
@@ -71,7 +71,7 @@ description: 了解各層 CI 的執行時機與檢查內容，並設定範本測
 
 ### 交給 API server 驗證
 
-從 [`flake.nix`](../../../flake.nix) 啟動 etcd 與 kube-apiserver，使用與 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 裡 RKE2 版本相符的 Kubernetes 版本，並只載入渲染出的 CRD。
+從 [`flake.nix`](../../../flake.nix) 啟動 etcd 與 kube-apiserver，使用與 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 裡 RKE2 版本相符的 Kubernetes 次版本，並只載入渲染出的 CRD。
 
 接著，用 `kubectl apply --dry-run=server` 將所有元件與所有範本的渲染結果送到 API server。API server 會檢查欄位、預設值、CEL 規則與 Pod Security，不會執行工作負載。
 
@@ -116,7 +116,7 @@ nix develop -c scripts/ci/e2e.sh template::browserless
 
 每日發布的 `release.yml` 會呼叫 `e2e.yml`，以最新版本 tag 為準，對過期的項目和會安裝它的項目執行 `full`。執行步驟見[版本與 API](../reference/releases.mdx#版本如何發布)。
 
-每次執行都會記下輸入：元件或範本的 `sourceDigest`、先裝的每個元件的 `sourceDigest`（`dependencies`）、主機發行版裝的每個附加元件的版本（`addOns`），以及 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 固定的版本，也就是 kind 節點的 `kubernetesVersion` 或主機發行版的 `distributionVersion`。元件或範本在某個發行版、節點數和架構上，如果還沒測過、上次測試失敗，或那次執行的輸入和現在不同，就算過期。`catalog list -tier full` 會列出執行時要測的項目，不帶 ID 的 `catalog e2e -tier full` 則會測這些項目。
+每次執行都會記下輸入：元件或範本的 `sourceDigest`、先裝的每個元件的 `sourceDigest`（`dependencies`）、主機發行版裝的每個附加元件的版本（`addOns`），以及 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 固定的版本，也就是 kind 節點的 `kubernetesVersion` 或主機發行版的 `distributionVersion`。元件或範本在某個發行版、節點數和架構上，如果還沒測過、上次測試失敗，或那次執行的輸入和現在不同，就算過期。執行 `zeabur-catalog e2e-list --tier full --measurements measurements` 可列出測試矩陣。
 
 輸入沒辦法涵蓋所有會影響結果的變更。下面這些變更不會改到輸入，所以每日發布不會再測一次：
 
@@ -126,7 +126,14 @@ nix develop -c scripts/ci/e2e.sh template::browserless
 
 要在自己的電腦上找出過期的項目，先把最新版本的 `measurements/` 複製到 checkout 裡，做法見 [CONTRIBUTING.md](../../../CONTRIBUTING.md#releases)。
 
-`full` 會在 amd64 與 arm64 上，為每個元件各建立兩次新的 kind 叢集，一次 1 個節點、一次 3 個節點（`-nodes 1` 或 `-nodes 3`）。兩者安裝相同的設定值。
+`full` 會在 amd64 與 arm64 上，為每個元件各建立兩次新的 kind 叢集，一次 1 個節點、一次 3 個節點（`ZEABUR_CATALOG_NODES=1` 或 `ZEABUR_CATALOG_NODES=3`）。兩者安裝相同的設定值。
+
+完整測試沿用 smoke 測試。待測項目就緒後，測試會量測閒置用量。設定 `ZEABUR_CATALOG_OBSERVATIONS` 後，每筆觀測結果會寫到個別檔案。
+
+```sh
+ZEABUR_CATALOG_DISTRIBUTION=kind ZEABUR_CATALOG_NODES=3 \
+  nix develop -c scripts/ci/e2e.sh component::traefik
+```
 
 <Steps>
 
@@ -148,9 +155,9 @@ nix develop -c scripts/ci/e2e.sh template::browserless
 
 <Step>
 
-### 執行健康檢查，再解除安裝
+### 解除安裝並檢查留下的物件
 
-執行元件的健康檢查，接著解除安裝。測試會檢查是否留下 `leftovers` 之外的物件。
+測試會執行適用的功能檢查，再解除安裝。留下 `leftovers` 之外的物件時，測試會失敗。
 
 </Step>
 
@@ -158,7 +165,7 @@ nix develop -c scripts/ci/e2e.sh template::browserless
 
 ### 需要額外憑證的元件
 
-Tailscale 要有 OAuth 憑證才會就緒。`full` 會安裝並移除元件，略過閒置用量的量測。
+Tailscale 要有 OAuth 憑證才會就緒。只有指定這個元件或入選的測試需要它時，完整測試才會安裝 Tailscale。
 
 ### 範本與資源預算
 
@@ -191,7 +198,7 @@ Tailscale 要有 OAuth 憑證才會就緒。`full` 會安裝並移除元件，�
 
 ### 在 k3s、RKE2 與 KubeSolo 上測試
 
-使用 `-distribution k3s`、`-distribution rke2` 或 `-distribution kubesolo` 時，測試會在 Linux 主機上安裝該發行版，只有 1 個節點，版本固定為 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 指定的版本，並核對每個下載檔的校驗碼。各發行版和預設安裝有這些不同：
+使用 `ZEABUR_CATALOG_DISTRIBUTION=k3s`、`ZEABUR_CATALOG_DISTRIBUTION=rke2` 或 `ZEABUR_CATALOG_DISTRIBUTION=kubesolo` 時，測試會在 Linux 主機上安裝該發行版，只有 1 個節點，版本固定為 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 指定的版本，並核對每個下載檔的校驗碼。各發行版和預設安裝有這些不同：
 
 - k3s 不啟用內建的 Traefik 與 metrics-server。
 - RKE2 不啟用內建的 ingress controller 與 metrics-server，並加裝 local-path-provisioner 當作預設 StorageClass。
@@ -199,7 +206,7 @@ Tailscale 要有 OAuth 憑證才會就緒。`full` 會安裝並移除元件，�
 
 接著，測試會用和 kind 相同的設定值，對每個元件執行 `full`。元件的 `distributions` 沒有列出這個發行版時，就不會在上面測試。範本不在這些發行版上測試。
 
-量測結果與 kind 的結果放在一起，`nodes` 為 `1`，`distribution` 是發行版，`distributionVersion` 是發行版的版本，例如 `v1.37.2+k3s1`。測試失敗時，該環境會改成 `result: failed`。如果叢集一直沒有回應，這筆就沒有 `kubernetesVersion`。
+量測結果與 kind 的結果放在一起，`nodes` 為 `1`，`distribution` 是發行版，`distributionVersion` 是發行版的版本，例如 `v1.37.2+k3s1`。測試失敗時，該環境會改成 `result: failed`。叢集啟動失敗時，不會產生觀測結果。
 
 每個測量環境都有 `sourceDigest`，記錄那次執行裝的元件檔案（範本則是 `template.yaml` 和 `manifests.yaml`）的雜湊值，`dependencies` 則記錄先裝的每個元件的 `sourceDigest`。API 在各元件的量測資料旁發布該元件的 `sourceDigest`。只有在某個發行版和平台上通過測試的紀錄，其雜湊值與元件目前的值相同時，安裝工具才算這個元件[通過該環境的測試](../reference/installers.mdx#通過測試的環境)。元件檔案一改（包括裡面的 release 版本），在新檔案通過測試之前，都算未通過測試。在某個平台上測試失敗後，該平台也算未通過測試，等下一次在該平台上通過才恢復。
 
@@ -211,7 +218,7 @@ Tailscale 要有 OAuth 憑證才會就緒。`full` 會安裝並移除元件，�
 
 ## 確認結果
 
-叢集測試會建立獨立的 kubeconfig，結束時刪除叢集。若要保留 `full` 的測試環境，加上 `-keep`。
+叢集測試會建立獨立的 kubeconfig，並在結束時刪除 kind 叢集。
 
 ## 遇到問題
 

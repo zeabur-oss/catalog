@@ -8,7 +8,7 @@ description: Learn when each CI tier runs, what it checks, and how to configure 
 ## Before you start
 
 - `check` doesn't require Docker.
-- Run cluster tests on a Linux machine or VM with Docker. To use an existing disposable cluster for `full`, set `KUBECONFIG` and pass `-cluster current`.
+- Run kind trials on a Linux machine or VM with Docker.
 - Tests on k3s, RKE2 and KubeSolo install the distribution on the host itself. They need root on a disposable Linux host without Docker. Before and after each test, they remove the distribution and clean up the mounts, network links, routes and firewall rules that its pods left on the host.
 
 Each component has one set of values. Every test installs the same values, on a cluster of 1 node or 3 nodes.
@@ -21,9 +21,9 @@ Each component has one set of values. Every test installs the same values, on a 
 
 <Step>
 
-### Run Go tests and lint
+### Check formatting and lint
 
-Run the Go tests, `gofmt`, ShellCheck and actionlint.
+Run rustfmt, nixfmt, ShellCheck, and actionlint.
 
 The dev shell installs a pre-commit hook that runs the format checks (`scripts/ci/lint.sh fmt`).
 
@@ -71,7 +71,7 @@ Render each template with test inputs, then check security rules, upstream Pod S
 
 ### Validate with the API server
 
-Start etcd and kube-apiserver from [`flake.nix`](../../flake.nix), use the Kubernetes version that matches the RKE2 release in [`config/kubernetes.yaml`](../../config/kubernetes.yaml), and load only the rendered CRDs.
+Start etcd and kube-apiserver from [`flake.nix`](../../flake.nix), use the Kubernetes minor version that matches the RKE2 release in [`config/kubernetes.yaml`](../../config/kubernetes.yaml), and load only the rendered CRDs.
 
 Then use `kubectl apply --dry-run=server` to send the rendered output for all components and all templates to the API server. The API server checks fields, defaults, CEL rules, and Pod Security without running workloads.
 
@@ -116,7 +116,7 @@ nix develop -c scripts/ci/e2e.sh template::browserless
 
 The daily release, `release.yml`, calls `e2e.yml` to run `full` on what is stale against the latest release tag, and on what installs it. [Releases](../reference/releases.mdx#how-a-release-is-made) describes the run.
 
-Each run records its inputs: the `sourceDigest` of the component or template, the `sourceDigest` of each component installed before it (`dependencies`), the release of each add-on that a host distribution installs (`addOns`), and the release that [`config/kubernetes.yaml`](../../config/kubernetes.yaml) pins, the kind node's `kubernetesVersion` or the host distribution's `distributionVersion`. A component or template is stale on a distribution, node count and architecture when it has no run there, its run there failed, or the inputs of that run differ from the current ones. `catalog list -tier full` prints what a run would test, and `catalog e2e -tier full` without IDs tests it.
+Each run records its inputs: the `sourceDigest` of the component or template, the `sourceDigest` of each component installed before it (`dependencies`), the release of each add-on that a host distribution installs (`addOns`), and the release that [`config/kubernetes.yaml`](../../config/kubernetes.yaml) pins, the kind node's `kubernetesVersion` or the host distribution's `distributionVersion`. A component or template is stale on a distribution, node count and architecture when it has no run there, its run there failed, or the inputs of that run differ from the current ones. `zeabur-catalog e2e-list --tier full --measurements measurements` prints the test matrix.
 
 The inputs don't cover everything that can change a result. These changes leave the inputs as they are, so the daily release doesn't test them again:
 
@@ -126,7 +126,14 @@ The inputs don't cover everything that can change a result. These changes leave 
 
 To find what is stale on your machine, copy the latest release's `measurements/` into the checkout first, as [CONTRIBUTING.md](../../CONTRIBUTING.md#releases) shows.
 
-`full` creates a fresh kind cluster for each component on amd64 and arm64, once with 1 node and once with 3 nodes (`-nodes 1` or `-nodes 3`). Both install the same values.
+`full` creates a fresh kind cluster for each component on amd64 and arm64, once with 1 node and once with 3 nodes (`ZEABUR_CATALOG_NODES=1` or `ZEABUR_CATALOG_NODES=3`). Both install the same values.
+
+The full tier uses the smoke trials. After the subject reaches readiness, it measures idle usage. Set `ZEABUR_CATALOG_OBSERVATIONS` to save each observation in its own file.
+
+```sh
+ZEABUR_CATALOG_DISTRIBUTION=kind ZEABUR_CATALOG_NODES=3 \
+  nix develop -c scripts/ci/e2e.sh component::traefik
+```
 
 <Steps>
 
@@ -148,9 +155,9 @@ Sample the idle memory and CPU usage of each pod every 10 seconds until the tota
 
 <Step>
 
-### Run health checks and uninstall
+### Uninstall and check leftover resources
 
-Run the component’s health checks, then uninstall it. The test checks for resources outside its `leftovers`.
+Run any functional checks and uninstall the subject. Leftover resources outside `leftovers` fail the test.
 
 </Step>
 
@@ -158,7 +165,7 @@ Run the component’s health checks, then uninstall it. The test checks for reso
 
 ### Components that require additional credentials
 
-Tailscale requires OAuth credentials for readiness. `full` installs and removes it without measuring idle usage.
+Tailscale requires OAuth credentials for readiness. The full matrix only runs it when you name it explicitly or a selected trial needs it.
 
 ### Templates and resource budgets
 
@@ -191,7 +198,7 @@ The daily release commits `measurements/` to the release tag only. A run keeps t
 
 ### Tests on k3s, RKE2 and KubeSolo
 
-With `-distribution k3s`, `-distribution rke2` or `-distribution kubesolo`, the tests install that distribution on the Linux host, as 1 node, at the version pinned in [`config/kubernetes.yaml`](../../config/kubernetes.yaml), and verify the checksum of every download. They change these defaults:
+With `ZEABUR_CATALOG_DISTRIBUTION=k3s`, `ZEABUR_CATALOG_DISTRIBUTION=rke2` or `ZEABUR_CATALOG_DISTRIBUTION=kubesolo`, the tests install that distribution on the Linux host, as 1 node, at the version pinned in [`config/kubernetes.yaml`](../../config/kubernetes.yaml), and verify the checksum of every download. They change these defaults:
 
 - k3s runs without its own Traefik and metrics-server.
 - RKE2 runs without its ingress controller and metrics-server, and gets local-path-provisioner as its default StorageClass.
@@ -199,7 +206,7 @@ With `-distribution k3s`, `-distribution rke2` or `-distribution kubesolo`, the 
 
 The tests then run `full` for every component, with the same values as on kind. A component whose `distributions` leaves out the distribution isn't tested on it. Templates aren't tested on these distributions.
 
-Measurements are stored alongside the kind results, with `nodes: 1`, the distribution in `distribution` and its release in `distributionVersion`, for example `v1.37.2+k3s1`. A failed run sets `result: failed` on its environment instead. When the cluster never answered, the entry has no `kubernetesVersion`.
+Measurements are stored alongside the kind results, with `nodes: 1`, the distribution in `distribution` and its release in `distributionVersion`, for example `v1.37.2+k3s1`. A failed run sets `result: failed` on its environment instead. A cluster that fails to start produces no observation.
 
 Each measured environment carries `sourceDigest`, a digest of the component file, or of `template.yaml` and `manifests.yaml` for a template, that the run installed, and `dependencies`, the `sourceDigest` of each component that the run installed before it. The API publishes each component's `sourceDigest` next to its measurements. An installer counts a component as [tested on](../reference/installers.mdx#tested-on) a distribution and platform only while a passing run there has the component's current digest. Changing the file, including a release version in it, makes the component untested until a run of the new file passes. A failed run makes the platform untested too, and the next passing run on it makes it tested again.
 
@@ -211,7 +218,7 @@ A test that needs object storage starts SeaweedFS with HTTPS. The `e2e-s3` Secre
 
 ## Check results
 
-The cluster tests create a separate kubeconfig and delete the cluster on exit. For `full`, pass `-keep` to retain its environment.
+Cluster tests create a separate kubeconfig and delete the kind cluster on exit.
 
 ## Troubleshooting
 

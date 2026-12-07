@@ -90,6 +90,12 @@ mod victoria_metrics;
 #[path = "components/zeabur-builder.rs"]
 mod zeabur_builder;
 
+/// Whether the test can reach health and produce an idle measurement.
+#[must_use]
+pub fn measurable(id: &str) -> bool {
+    test(id, &S3::placeholder()).health
+}
+
 /// The component test, with default behavior for subjects without a fixture.
 #[must_use]
 pub(crate) fn test(id: &str, store: &S3) -> ComponentTest {

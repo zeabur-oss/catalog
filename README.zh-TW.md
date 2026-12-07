@@ -52,7 +52,6 @@ config/budget.yaml                        所列元件在一個節點上的記�
 crates/zeabur-catalog-e2e/                  Rust 叢集測試與選用的測試資料
 conformance/                              安裝工具和範本用戶端的測試案例
 measurements/                             閒置時的記憶體與 CPU，只在版本 tag 上
-tools/                                    `catalog` 指令（Go）
 docs/                                     文件
 ```
 
