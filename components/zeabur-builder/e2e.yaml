@@ -23,7 +23,7 @@ smoke:
       - {resource: certificate/zot-tls, namespace: zot, condition: condition=Ready}
       - {resource: statefulset/zot, namespace: zot}
   # In zot's namespace: the CA it checks against is the zot-tls Secret there.
-  # The zot-builder NetworkPolicy admits only builds, the builder and nodes,
+  # The zot-builder NetworkPolicy admits only builds, the builder, Zeabur and nodes,
   # so a second policy, for this test only, admits the probe. K3s's
   # kube-router admits a new pod only after it has seen the pod's address and
   # refuses the first connections, so curl retries a refused connection.

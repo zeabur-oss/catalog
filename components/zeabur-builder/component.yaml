@@ -38,8 +38,9 @@ provides:
     caSecretRef: {name: registry-ca, key: ca.crt, namespace: builder-system}
 
 releases:
-  # Only builds, installers and nodes reach zot, so an app can't pull other
-  # projects' images.
+  # Only builds, installers, Zeabur and nodes reach zot, so an app can't pull
+  # other projects' images. Zeabur pushes uploaded folders and reads built
+  # images.
   - name: network-policies
     type: inline
     namespace: zot
@@ -63,6 +64,10 @@ releases:
                   matchLabels: {kubernetes.io/metadata.name: builder-system}
                 podSelector:
                   matchLabels: {app.kubernetes.io/name: zeabur-builder}
+              - namespaceSelector:
+                  matchLabels: {kubernetes.io/metadata.name: zeabur}
+                podSelector:
+                  matchLabels: {app.kubernetes.io/name: zeabur}
               # Any Pod in a project namespace can set this label.
               - namespaceSelector:
                   matchLabels: {zeabur.com/project: "true"}
