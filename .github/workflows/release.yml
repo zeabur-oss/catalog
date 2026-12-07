@@ -200,6 +200,10 @@ jobs:
     # toolchain parts that cache.nixos.org lacks, such as cargo-auditable and the rustc that
     # builds it, from source.
     timeout-minutes: 180
+    # The installer's own configuration adds install.determinate.systems. Nix reads NIX_CONFIG
+    # after its configuration files, so this list replaces that one for every step.
+    env:
+      NIX_CONFIG: substituters = https://cache.nixos.org/
     defaults:
       run:
         shell: nix develop --command bash -eo pipefail {0}
