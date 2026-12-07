@@ -13,8 +13,9 @@ var fullOverrides = map[string]map[string]string{
   - --kubelet-insecure-tls
 `},
 	"traefik": {"traefik": `service:
-  # kind has no load balancer; helm --wait would wait for an external IP forever.
-  type: NodePort
+  spec:
+    # kind has no load balancer; helm --wait would wait for an external IP forever.
+    type: NodePort
 `},
 	"longhorn": {"longhorn": `defaultSettings:
   # e2e uninstalls after every test; the chart refuses to without it.

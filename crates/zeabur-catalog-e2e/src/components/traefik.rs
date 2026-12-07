@@ -14,7 +14,7 @@ pub(super) fn test(_store: &S3) -> ComponentTest {
                 // kind has no external load balancer.
                 (
                     "traefik".to_owned(),
-                    json!({"service": {"type": "NodePort"}})
+                    json!({"service": {"spec": {"type": "NodePort"}}})
                         .as_object()
                         .cloned()
                         .unwrap_or_default(),
