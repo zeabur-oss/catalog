@@ -1,6 +1,6 @@
 {
   "id": "qdrant",
-  "sourceDigest": "h1:bkq94Q1U53LciypMDTXSedoYfBdxsketn1HRiTGsS8E=",
+  "sourceDigest": "h1:t4/sLPLDKjrsZrSN3XIyMOa8kpQU+GrbUgKdEktFzVA=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "inputs": [
@@ -157,12 +157,12 @@
           "digest": "sha256:f60765106f26981dabc593d88fe4d0c8138893442c7c59d62257390891b65277"
         }
       ],
-      "sourceDigest": "h1:bkq94Q1U53LciypMDTXSedoYfBdxsketn1HRiTGsS8E=",
+      "sourceDigest": "h1:t4/sLPLDKjrsZrSN3XIyMOa8kpQU+GrbUgKdEktFzVA=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

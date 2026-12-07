@@ -1,6 +1,6 @@
 {
   "id": "cliproxyapi",
-  "sourceDigest": "h1:hAxj0Obczbw+jWZKph6lb1OdUUwQmXJTauxB1Ry0/+o=",
+  "sourceDigest": "h1:0AmSaS1wVmr3kyTQ5LXHnkI2iFU2hf+pSmbtRW7jzL4=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "inputs": [
@@ -155,12 +155,12 @@
           "digest": "sha256:29717a242f16aa12256b36a2d86f5ac7bbfe2dd002f23ce66eeb27fddbc096c0"
         }
       ],
-      "sourceDigest": "h1:hAxj0Obczbw+jWZKph6lb1OdUUwQmXJTauxB1Ry0/+o=",
+      "sourceDigest": "h1:0AmSaS1wVmr3kyTQ5LXHnkI2iFU2hf+pSmbtRW7jzL4=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

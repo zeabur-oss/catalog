@@ -1,6 +1,6 @@
 {
   "id": "metabase",
-  "sourceDigest": "h1:K0j4uzAZTqf+BrpneWZJNTmhh811dWFnKii+tGS3nIU=",
+  "sourceDigest": "h1:XBuMYm86kFsw3v7rNEP+HWxyLc1jppcsFwm4HZZ2+sw=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "inputs": [
@@ -200,14 +200,14 @@
         {
           "workload": "metabase-db",
           "kind": "Cluster",
-          "memory": "114Mi",
-          "cpu": "6m"
+          "memory": "120Mi",
+          "cpu": "7m"
         },
         {
           "workload": "metabase",
           "kind": "Deployment",
-          "memory": "1358Mi",
-          "cpu": "8m"
+          "memory": "1312Mi",
+          "cpu": "12m"
         }
       ],
       "versions": [
@@ -217,13 +217,13 @@
           "digest": "sha256:f8dbde1aa67b525ed64637f1903a79c9320319360a9d7a3b995d68b8c0f3c2bb"
         }
       ],
-      "sourceDigest": "h1:K0j4uzAZTqf+BrpneWZJNTmhh811dWFnKii+tGS3nIU=",
+      "sourceDigest": "h1:XBuMYm86kFsw3v7rNEP+HWxyLc1jppcsFwm4HZZ2+sw=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

@@ -1,6 +1,6 @@
 {
   "id": "browserless",
-  "sourceDigest": "h1:AytpzNaGsbi0dGYIwm89Qen2onx/r/19RoC2C8XyzfU=",
+  "sourceDigest": "h1:CyaY68TbLsDWj2rMeyXE8VTOWYpN4g0bDSq6CA/zj7I=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "inputs": [
@@ -159,8 +159,8 @@
         {
           "workload": "browserless",
           "kind": "Deployment",
-          "memory": "304Mi",
-          "cpu": "13m"
+          "memory": "300Mi",
+          "cpu": "11m"
         }
       ],
       "versions": [
@@ -170,12 +170,12 @@
           "digest": "sha256:3231c6747363e1214b7d674e2945606bb68b629a10ae59a489dc44d99572a022"
         }
       ],
-      "sourceDigest": "h1:AytpzNaGsbi0dGYIwm89Qen2onx/r/19RoC2C8XyzfU=",
+      "sourceDigest": "h1:CyaY68TbLsDWj2rMeyXE8VTOWYpN4g0bDSq6CA/zj7I=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

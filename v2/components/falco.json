@@ -1,6 +1,6 @@
 {
   "id": "falco",
-  "sourceDigest": "h1:EG+uWxquE8ACRSxY41dA1hlWTBM2fWtCDMsUjsB0/Kw=",
+  "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v2",
     "detection": {
@@ -191,8 +191,81 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+k3s1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "falco",
+          "kind": "DaemonSet",
+          "memory": "54Mi",
+          "cpu": "3m"
+        },
+        {
+          "workload": "falco-falcosidekick",
+          "kind": "Deployment",
+          "memory": "12Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "policy-report-crds",
+          "version": "ed0ca5a1c7788055074c7500915b76fc4518ed33"
+        },
+        {
+          "release": "falco",
+          "version": "9.2.1"
+        }
+      ],
+      "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "falco",
+          "kind": "DaemonSet",
+          "memory": "57Mi",
+          "cpu": "3m"
+        },
+        {
+          "workload": "falco-falcosidekick",
+          "kind": "Deployment",
+          "memory": "12Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "policy-report-crds",
+          "version": "ed0ca5a1c7788055074c7500915b76fc4518ed33"
+        },
+        {
+          "release": "falco",
+          "version": "9.2.1"
+        }
+      ],
+      "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
       "result": "passed",
       "pods": [
         {
@@ -218,81 +291,8 @@
           "version": "9.2.1"
         }
       ],
-      "sourceDigest": "h1:EG+uWxquE8ACRSxY41dA1hlWTBM2fWtCDMsUjsB0/Kw=",
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "k3s",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+k3s1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "falco",
-          "kind": "DaemonSet",
-          "memory": "58Mi",
-          "cpu": "3m"
-        },
-        {
-          "workload": "falco-falcosidekick",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "policy-report-crds",
-          "version": "ed0ca5a1c7788055074c7500915b76fc4518ed33"
-        },
-        {
-          "release": "falco",
-          "version": "9.2.1"
-        }
-      ],
-      "sourceDigest": "h1:EG+uWxquE8ACRSxY41dA1hlWTBM2fWtCDMsUjsB0/Kw=",
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "falco",
-          "kind": "DaemonSet",
-          "memory": "55Mi",
-          "cpu": "3m"
-        },
-        {
-          "workload": "falco-falcosidekick",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "policy-report-crds",
-          "version": "ed0ca5a1c7788055074c7500915b76fc4518ed33"
-        },
-        {
-          "release": "falco",
-          "version": "9.2.1"
-        }
-      ],
-      "sourceDigest": "h1:EG+uWxquE8ACRSxY41dA1hlWTBM2fWtCDMsUjsB0/Kw=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -327,8 +327,8 @@
           "version": "9.2.1"
         }
       ],
-      "sourceDigest": "h1:EG+uWxquE8ACRSxY41dA1hlWTBM2fWtCDMsUjsB0/Kw=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -343,44 +343,8 @@
         {
           "workload": "falco",
           "kind": "DaemonSet",
-          "memory": "51Mi",
-          "cpu": "11m"
-        },
-        {
-          "workload": "falco-falcosidekick",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "policy-report-crds",
-          "version": "ed0ca5a1c7788055074c7500915b76fc4518ed33"
-        },
-        {
-          "release": "falco",
-          "version": "9.2.1"
-        }
-      ],
-      "sourceDigest": "h1:EG+uWxquE8ACRSxY41dA1hlWTBM2fWtCDMsUjsB0/Kw=",
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "falco",
-          "kind": "DaemonSet",
           "memory": "53Mi",
-          "cpu": "8m"
+          "cpu": "10m"
         },
         {
           "workload": "falco-falcosidekick",
@@ -399,8 +363,44 @@
           "version": "9.2.1"
         }
       ],
-      "sourceDigest": "h1:EG+uWxquE8ACRSxY41dA1hlWTBM2fWtCDMsUjsB0/Kw=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "falco",
+          "kind": "DaemonSet",
+          "memory": "53Mi",
+          "cpu": "9m"
+        },
+        {
+          "workload": "falco-falcosidekick",
+          "kind": "Deployment",
+          "memory": "12Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "policy-report-crds",
+          "version": "ed0ca5a1c7788055074c7500915b76fc4518ed33"
+        },
+        {
+          "release": "falco",
+          "version": "9.2.1"
+        }
+      ],
+      "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kubesolo",
@@ -417,6 +417,46 @@
           "workload": "falco",
           "kind": "DaemonSet",
           "memory": "51Mi",
+          "cpu": "4m"
+        },
+        {
+          "workload": "falco-falcosidekick",
+          "kind": "Deployment",
+          "memory": "13Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "policy-report-crds",
+          "version": "ed0ca5a1c7788055074c7500915b76fc4518ed33"
+        },
+        {
+          "release": "falco",
+          "version": "9.2.1"
+        }
+      ],
+      "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "falco",
+          "kind": "DaemonSet",
+          "memory": "53Mi",
           "cpu": "3m"
         },
         {
@@ -436,51 +476,11 @@
           "version": "9.2.1"
         }
       ],
-      "sourceDigest": "h1:EG+uWxquE8ACRSxY41dA1hlWTBM2fWtCDMsUjsB0/Kw=",
+      "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "falco",
-          "kind": "DaemonSet",
-          "memory": "55Mi",
-          "cpu": "2m"
-        },
-        {
-          "workload": "falco-falcosidekick",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "policy-report-crds",
-          "version": "ed0ca5a1c7788055074c7500915b76fc4518ed33"
-        },
-        {
-          "release": "falco",
-          "version": "9.2.1"
-        }
-      ],
-      "sourceDigest": "h1:EG+uWxquE8ACRSxY41dA1hlWTBM2fWtCDMsUjsB0/Kw=",
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "rke2",
@@ -489,54 +489,14 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
       "result": "passed",
       "pods": [
         {
           "workload": "falco",
           "kind": "DaemonSet",
-          "memory": "60Mi",
-          "cpu": "6m"
-        },
-        {
-          "workload": "falco-falcosidekick",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "policy-report-crds",
-          "version": "ed0ca5a1c7788055074c7500915b76fc4518ed33"
-        },
-        {
-          "release": "falco",
-          "version": "9.2.1"
-        }
-      ],
-      "sourceDigest": "h1:EG+uWxquE8ACRSxY41dA1hlWTBM2fWtCDMsUjsB0/Kw=",
-      "addOns": {
-        "local-path-provisioner": "v0.0.37"
-      },
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "falco",
-          "kind": "DaemonSet",
-          "memory": "62Mi",
+          "memory": "61Mi",
           "cpu": "7m"
         },
         {
@@ -556,11 +516,51 @@
           "version": "9.2.1"
         }
       ],
-      "sourceDigest": "h1:EG+uWxquE8ACRSxY41dA1hlWTBM2fWtCDMsUjsB0/Kw=",
+      "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "falco",
+          "kind": "DaemonSet",
+          "memory": "63Mi",
+          "cpu": "6m"
+        },
+        {
+          "workload": "falco-falcosidekick",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "policy-report-crds",
+          "version": "ed0ca5a1c7788055074c7500915b76fc4518ed33"
+        },
+        {
+          "release": "falco",
+          "version": "9.2.1"
+        }
+      ],
+      "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

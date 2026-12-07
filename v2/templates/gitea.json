@@ -1,6 +1,6 @@
 {
   "id": "gitea",
-  "sourceDigest": "h1:WF0e2iKNS4DeNX7wXpb1InSCL6PzX9nB6FwoToLKxqs=",
+  "sourceDigest": "h1:r776JvhyHytOvvoDd9qL/Abv096sSEvFf4/Mvms1B/8=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "inputs": [
@@ -271,13 +271,13 @@
         {
           "workload": "gitea-db",
           "kind": "Cluster",
-          "memory": "63Mi",
+          "memory": "64Mi",
           "cpu": "4m"
         },
         {
           "workload": "gitea",
           "kind": "Deployment",
-          "memory": "94Mi",
+          "memory": "86Mi",
           "cpu": "1m"
         }
       ],
@@ -288,13 +288,13 @@
           "digest": "sha256:94807314454f6525994a3b76286ba12bc7e7f8cd14f61d9e67431767f8103306"
         }
       ],
-      "sourceDigest": "h1:WF0e2iKNS4DeNX7wXpb1InSCL6PzX9nB6FwoToLKxqs=",
+      "sourceDigest": "h1:r776JvhyHytOvvoDd9qL/Abv096sSEvFf4/Mvms1B/8=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

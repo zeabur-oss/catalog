@@ -1,6 +1,6 @@
 {
   "id": "crowdsec",
-  "sourceDigest": "h1:l47BLKrACA2dfVl9oD5Bt+95vYIBxO15n47Df8S6aJg=",
+  "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v2",
     "contributes": [
@@ -145,7 +145,12 @@
             }
           },
           "config": {
-            "config.yaml.local": "db_config:\n  flush:\n    agents_autodelete:\n      # Deletes the machine a restarted agent leaves behind.\n      cert: 7d\n"
+            "config.yaml.local": "db_config:\n  flush:\n    agents_autodelete:\n      # Deletes the machine a restarted agent leaves behind.\n      cert: 7d\n",
+            "parsers": {
+              "s02-enrich": {
+                "shared-address-space.yaml": "name: zeabur/shared-address-space\ndescription: Never ban RFC 6598 shared address space (100.64.0.0/10).\nwhitelist:\n  reason: node, tailnet or source-NAT address\n  cidr: [\"100.64.0.0/10\"]\n"
+              }
+            }
           },
           "container_runtime": "containerd",
           "image": {
@@ -343,20 +348,20 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+k3s1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
       "result": "passed",
       "pods": [
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "47Mi",
+          "memory": "43Mi",
           "cpu": "1m"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "35Mi",
+          "memory": "32Mi",
           "cpu": "1m"
         }
       ],
@@ -366,12 +371,12 @@
           "version": "0.24.2"
         }
       ],
-      "sourceDigest": "h1:l47BLKrACA2dfVl9oD5Bt+95vYIBxO15n47Df8S6aJg=",
+      "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "k3s",
@@ -380,20 +385,20 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+k3s1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
       "result": "passed",
       "pods": [
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "42Mi",
-          "cpu": "1m"
+          "memory": "44Mi",
+          "cpu": "0"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "35Mi",
+          "memory": "36Mi",
           "cpu": "1m"
         }
       ],
@@ -403,12 +408,12 @@
           "version": "0.24.2"
         }
       ],
-      "sourceDigest": "h1:l47BLKrACA2dfVl9oD5Bt+95vYIBxO15n47Df8S6aJg=",
+      "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -423,8 +428,80 @@
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "42Mi",
+          "memory": "43Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "39Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.2"
+        }
+      ],
+      "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "41Mi",
           "cpu": "1m"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "37Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.2"
+        }
+      ],
+      "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "44Mi",
+          "cpu": "0"
         },
         {
           "workload": "crowdsec-lapi",
@@ -439,84 +516,12 @@
           "version": "0.24.2"
         }
       ],
-      "sourceDigest": "h1:l47BLKrACA2dfVl9oD5Bt+95vYIBxO15n47Df8S6aJg=",
+      "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "crowdsec-agent",
-          "kind": "DaemonSet",
-          "memory": "41Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "crowdsec-lapi",
-          "kind": "Deployment",
-          "memory": "42Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "crowdsec",
-          "version": "0.24.2"
-        }
-      ],
-      "sourceDigest": "h1:l47BLKrACA2dfVl9oD5Bt+95vYIBxO15n47Df8S6aJg=",
-      "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
-      },
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "crowdsec-agent",
-          "kind": "DaemonSet",
-          "memory": "45Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "crowdsec-lapi",
-          "kind": "Deployment",
-          "memory": "43Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "crowdsec",
-          "version": "0.24.2"
-        }
-      ],
-      "sourceDigest": "h1:l47BLKrACA2dfVl9oD5Bt+95vYIBxO15n47Df8S6aJg=",
-      "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
-      },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -531,13 +536,13 @@
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "42Mi",
+          "memory": "46Mi",
           "cpu": "1m"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "41Mi",
+          "memory": "40Mi",
           "cpu": "1m"
         }
       ],
@@ -547,12 +552,12 @@
           "version": "0.24.2"
         }
       ],
-      "sourceDigest": "h1:l47BLKrACA2dfVl9oD5Bt+95vYIBxO15n47Df8S6aJg=",
+      "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kubesolo",
@@ -560,6 +565,46 @@
       "platform": {
         "os": "linux",
         "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "44Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "41Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.2"
+        }
+      ],
+      "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
       "distributionVersion": "v1.3.1",
@@ -569,12 +614,12 @@
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
           "memory": "46Mi",
-          "cpu": "0"
+          "cpu": "1m"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "39Mi",
+          "memory": "40Mi",
           "cpu": "1m"
         }
       ],
@@ -584,55 +629,15 @@
           "version": "0.24.2"
         }
       ],
-      "sourceDigest": "h1:l47BLKrACA2dfVl9oD5Bt+95vYIBxO15n47Df8S6aJg=",
+      "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "crowdsec-agent",
-          "kind": "DaemonSet",
-          "memory": "45Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "crowdsec-lapi",
-          "kind": "Deployment",
-          "memory": "39Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "crowdsec",
-          "version": "0.24.2"
-        }
-      ],
-      "sourceDigest": "h1:l47BLKrACA2dfVl9oD5Bt+95vYIBxO15n47Df8S6aJg=",
-      "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "rke2",
@@ -641,20 +646,20 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
       "result": "passed",
       "pods": [
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "43Mi",
+          "memory": "46Mi",
           "cpu": "1m"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "39Mi",
+          "memory": "41Mi",
           "cpu": "1m"
         }
       ],
@@ -664,15 +669,15 @@
           "version": "0.24.2"
         }
       ],
-      "sourceDigest": "h1:l47BLKrACA2dfVl9oD5Bt+95vYIBxO15n47Df8S6aJg=",
+      "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "rke2",
@@ -681,20 +686,20 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
       "result": "passed",
       "pods": [
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "43Mi",
-          "cpu": "1m"
+          "memory": "42Mi",
+          "cpu": "0"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "38Mi",
+          "memory": "37Mi",
           "cpu": "1m"
         }
       ],
@@ -704,15 +709,15 @@
           "version": "0.24.2"
         }
       ],
-      "sourceDigest": "h1:l47BLKrACA2dfVl9oD5Bt+95vYIBxO15n47Df8S6aJg=",
+      "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

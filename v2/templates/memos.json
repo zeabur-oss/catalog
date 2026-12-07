@@ -1,6 +1,6 @@
 {
   "id": "memos",
-  "sourceDigest": "h1:sR5qpbqKiG6J7aKSs87td1QdTZyRwsg7XMboI8nObp4=",
+  "sourceDigest": "h1:L8E4FgWCWKTQ0rrk5kfqH6J9bK/GLo1H8Fs2m5m6hEc=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "inputs": [
@@ -142,7 +142,7 @@
         {
           "workload": "memos",
           "kind": "StatefulSet",
-          "memory": "18Mi",
+          "memory": "17Mi",
           "cpu": "0"
         }
       ],
@@ -153,12 +153,12 @@
           "digest": "sha256:544d36b5f2a0747addb16e320bd601fddf626e29d71ddcbd371c3443c2636274"
         }
       ],
-      "sourceDigest": "h1:sR5qpbqKiG6J7aKSs87td1QdTZyRwsg7XMboI8nObp4=",
+      "sourceDigest": "h1:L8E4FgWCWKTQ0rrk5kfqH6J9bK/GLo1H8Fs2m5m6hEc=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

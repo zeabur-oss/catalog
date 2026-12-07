@@ -1,6 +1,6 @@
 {
   "id": "wordpress",
-  "sourceDigest": "h1:0vLYGe40UupZRdltKd2A8ORPXdVcRMvDFUDOgwsIITY=",
+  "sourceDigest": "h1:sPPX8YTg9HywmsSV6MjQOzxsoyQaWePUDgdO2POGzbU=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "inputs": [
@@ -231,10 +231,10 @@
     "security": {
       "locales": {
         "zh-CN": {
-          "summary": "WordPress 和 MariaDB 的 Pod 都不用 root 权限运行，并应用严格限制。数据库一律要用 TLS 连接，SQL 账号密码是自动生成的。运算符的辅助镜像，是你使用这个目录时必须信任的一部分。"
+          "summary": "WordPress 和 MariaDB 的 Pod 都不用 root 权限运行，并应用严格限制。数据库一律要用 TLS 连接，SQL 账号密码是自动生成的。Operator 的辅助镜像，是你使用这个目录时必须信任的一部分。"
         },
         "zh-TW": {
-          "summary": "WordPress 和 MariaDB 的 Pod 都不用 root 權限執行，並套用嚴格限制。資料庫一律要用 TLS 連線，SQL 帳密是自動產生的。運算子的輔助映像檔，是你使用這個目錄時必須信任的一部分。"
+          "summary": "WordPress 和 MariaDB 的 Pod 都不用 root 權限執行，並套用嚴格限制。資料庫一律要用 TLS 連線，SQL 帳密是自動產生的。Operator 的輔助映像檔，是你使用這個目錄時必須信任的一部分。"
         }
       },
       "risks": [
@@ -358,14 +358,14 @@
         {
           "workload": "wordpress",
           "kind": "Deployment",
-          "memory": "61Mi",
+          "memory": "58Mi",
           "cpu": "2m"
         },
         {
           "workload": "mariadb",
           "kind": "StatefulSet",
           "memory": "98Mi",
-          "cpu": "9m"
+          "cpu": "12m"
         }
       ],
       "versions": [
@@ -390,13 +390,13 @@
           "digest": "sha256:82d93a279778e5307902813c402b9118521e8104459a0e350ed719f6d6c4d1ab"
         }
       ],
-      "sourceDigest": "h1:0vLYGe40UupZRdltKd2A8ORPXdVcRMvDFUDOgwsIITY=",
+      "sourceDigest": "h1:sPPX8YTg9HywmsSV6MjQOzxsoyQaWePUDgdO2POGzbU=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "mariadb-operator": "h1:Y4JfOY5lwJPnK3JATc12ffwiPJfu990FiqRESbCzjo0=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "mariadb-operator": "h1:gUSw4AgYrsHoEBpdRYMEp6UJm91KJsCQKFVc6MJn+EI=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

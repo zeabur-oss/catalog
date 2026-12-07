@@ -1,6 +1,6 @@
 {
   "id": "ntfy",
-  "sourceDigest": "h1:qZILSGi6UgMvxR5geAj+mcHqvq/BBcviNTw/WLKpBOE=",
+  "sourceDigest": "h1:XRapqA4XQGYypVg4S6yDQxqC+p03E1adgn1a4iIMRV4=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "inputs": [
@@ -142,7 +142,7 @@
         {
           "workload": "ntfy",
           "kind": "StatefulSet",
-          "memory": "15Mi",
+          "memory": "14Mi",
           "cpu": "1m"
         }
       ],
@@ -153,12 +153,12 @@
           "digest": "sha256:874299b207a9815e7a0cf551b3a094241db7604fa2d274bbd86f569154b6ea51"
         }
       ],
-      "sourceDigest": "h1:qZILSGi6UgMvxR5geAj+mcHqvq/BBcviNTw/WLKpBOE=",
+      "sourceDigest": "h1:XRapqA4XQGYypVg4S6yDQxqC+p03E1adgn1a4iIMRV4=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

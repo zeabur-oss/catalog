@@ -1,6 +1,6 @@
 {
   "id": "listmonk",
-  "sourceDigest": "h1:K0v3ALjUcDKaaOnWE7olEhrULXl9/hY8QsCL5Wr0WwM=",
+  "sourceDigest": "h1:tjjBDzKkGA4g7EgSixiuMtCu0yqdK7UdIHVhr0dlqXM=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "inputs": [
@@ -180,7 +180,7 @@
           "workload": "listmonk-db",
           "kind": "Cluster",
           "memory": "54Mi",
-          "cpu": "7m"
+          "cpu": "9m"
         },
         {
           "workload": "listmonk",
@@ -196,13 +196,13 @@
           "digest": "sha256:f535d59e14991337a9f2d570273685378ae86b0d7698c3e00da444e3bc205286"
         }
       ],
-      "sourceDigest": "h1:K0v3ALjUcDKaaOnWE7olEhrULXl9/hY8QsCL5Wr0WwM=",
+      "sourceDigest": "h1:tjjBDzKkGA4g7EgSixiuMtCu0yqdK7UdIHVhr0dlqXM=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

@@ -1,6 +1,6 @@
 {
   "id": "error-pages",
-  "sourceDigest": "h1:NUGv3l/A4RykImXx+NafDlipjPWwB5EEsZKuQpwrYYA=",
+  "sourceDigest": "h1:vyxJkesQ43NyuXfcwXTZmpwF3qoSM6XzwuRdemveE4E=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "kind": "Template",
@@ -105,11 +105,11 @@
           "digest": "sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7"
         }
       ],
-      "sourceDigest": "h1:NUGv3l/A4RykImXx+NafDlipjPWwB5EEsZKuQpwrYYA=",
+      "sourceDigest": "h1:vyxJkesQ43NyuXfcwXTZmpwF3qoSM6XzwuRdemveE4E=",
       "dependencies": {
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

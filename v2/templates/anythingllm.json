@@ -1,6 +1,6 @@
 {
   "id": "anythingllm",
-  "sourceDigest": "h1:gWOojtp0ZZXku8HywEQNX2EfAWkFGQA8tVNgqgJZ4cM=",
+  "sourceDigest": "h1:kGhpBGDppBtsi+F4uY7djQTlMk40CghPqYpDu6fGhEQ=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "inputs": [
@@ -176,7 +176,7 @@
         {
           "workload": "anythingllm",
           "kind": "Deployment",
-          "memory": "408Mi",
+          "memory": "304Mi",
           "cpu": "0"
         }
       ],
@@ -187,12 +187,12 @@
           "digest": "sha256:3e2b7bc8eb0f73a130fc575f1372bd4e7189e399a63c037497fc183c141fc0ae"
         }
       ],
-      "sourceDigest": "h1:gWOojtp0ZZXku8HywEQNX2EfAWkFGQA8tVNgqgJZ4cM=",
+      "sourceDigest": "h1:kGhpBGDppBtsi+F4uY7djQTlMk40CghPqYpDu6fGhEQ=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

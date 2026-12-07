@@ -1,6 +1,6 @@
 {
   "id": "postgresql-pgvector",
-  "sourceDigest": "h1:6kYfAb115U6lz8WONsuhq+rnzGrtIwRV3SlRtUaionk=",
+  "sourceDigest": "h1:d8d/WOEr9M8gOo+2KYH6/v4xCKgBeF88g2T5+ShKrPQ=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "kind": "Template",
@@ -28,22 +28,22 @@
     "security": {
       "locales": {
         "zh-CN": {
-          "summary": "CloudNativePG 运算符（CNPG）让数据库 Pod 不用 root 权限运行，并为每个集群设好权限。数据库没有对外的端口，也不能用超级用户登录。SQL 扩展只在数据库第一次创建时安装。"
+          "summary": "CloudNativePG Operator（CNPG）让数据库 Pod 不用 root 权限运行，并为每个集群设好权限。数据库没有对外的端口，也不能用超级用户登录。SQL 扩展只在数据库第一次创建时安装。"
         },
         "zh-TW": {
-          "summary": "CloudNativePG 運算子（CNPG）讓資料庫 Pod 不用 root 權限執行，並替每個叢集設好權限。資料庫沒有對外的連接埠，也不能用超級使用者登入。SQL 擴充套件只在資料庫第一次建立時安裝。"
+          "summary": "CloudNativePG Operator（CNPG）讓資料庫 Pod 不用 root 權限執行，並替每個叢集設好權限。資料庫沒有對外的連接埠，也不能用超級使用者登入。SQL 擴充套件只在資料庫第一次建立時安裝。"
         }
       },
       "risks": [
         {
           "locales": {
             "zh-CN": {
-              "mitigation": "检查目录里的运算符创建了哪些权限，以及它生成的 Pod。数据库 Pod 的令牌自动挂载要保持开启，因为运算符需要它。",
-              "risk": "数据库 Pod 需要一个 Kubernetes API 令牌，由运算符负责管理。这个模板本身不会创建任何 Role 或绑定。"
+              "mitigation": "检查目录里的 Operator 创建了哪些权限，以及它生成的 Pod。数据库 Pod 的令牌自动挂载要保持开启，因为 Operator 需要它。",
+              "risk": "数据库 Pod 需要一个 Kubernetes API 令牌，由 Operator 负责管理。这个模板本身不会创建任何 Role 或绑定。"
             },
             "zh-TW": {
-              "mitigation": "檢查目錄裡的運算子建立了哪些權限，以及它產生的 Pod。資料庫 Pod 的權杖自動掛載要保持開啟，因為運算子需要它。",
-              "risk": "資料庫 Pod 需要一個 Kubernetes API 權杖，由運算子負責管理。這個範本本身不會建立任何 Role 或綁定。"
+              "mitigation": "檢查目錄裡的 Operator 建立了哪些權限，以及它產生的 Pod。資料庫 Pod 的權杖自動掛載要保持開啟，因為 Operator 需要它。",
+              "risk": "資料庫 Pod 需要一個 Kubernetes API 權杖，由 Operator 負責管理。這個範本本身不會建立任何 Role 或綁定。"
             }
           },
           "mitigation": "Check the permissions the catalog operator creates and the pods it generates. Leave token automount on for the database pods, because the operator needs it.",
@@ -52,11 +52,11 @@
         {
           "locales": {
             "zh-CN": {
-              "mitigation": "检查运算符的版本、数据库镜像的 digest 和备份。正式上线前和升级前，都要用 pgvector 实际测试恢复。",
+              "mitigation": "检查 Operator 的版本、数据库镜像的 digest 和备份。正式上线前和升级前，都要用 pgvector 实际测试恢复。",
               "risk": "Local-path 存储没有快照，也不能跨节点保持可用。扩展和插件的镜像是额外要信任的软件。"
             },
             "zh-TW": {
-              "mitigation": "檢查運算子的版本、資料庫映像檔的 digest 和備份。正式上線前和升級前，都要用 pgvector 實際測試還原。",
+              "mitigation": "檢查 Operator 的版本、資料庫映像檔的 digest 和備份。正式上線前和升級前，都要用 pgvector 實際測試還原。",
               "risk": "Local-path 儲存沒有快照，也不能跨節點維持可用。擴充套件和外掛的映像檔是額外要信任的軟體。"
             }
           },
@@ -122,13 +122,13 @@
           "cpu": "5m"
         }
       ],
-      "sourceDigest": "h1:6kYfAb115U6lz8WONsuhq+rnzGrtIwRV3SlRtUaionk=",
+      "sourceDigest": "h1:d8d/WOEr9M8gOo+2KYH6/v4xCKgBeF88g2T5+ShKrPQ=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

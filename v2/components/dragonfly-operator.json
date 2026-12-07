@@ -1,6 +1,6 @@
 {
   "id": "dragonfly-operator",
-  "sourceDigest": "h1:PKPGiTXkHSF7xzOBiiSVEINqOPPmGQGvjiHQDR1Nw28=",
+  "sourceDigest": "h1:KRMkVHEL+JrzJZ+VbC1V4DDDJQNShDQnjA8aBr60aYc=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v2",
     "detection": {
@@ -57,6 +57,7 @@
           "crds": {
             "keep": true
           },
+          "dragonflyImage": "docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0@sha256:94891bb22ce2fb0f7a5a3ff1bb3b2fbbc5830e2523293e47723d87fa3e5b1184",
           "manager": {
             "image": {
               "repository": "docker.dragonflydb.io/dragonflydb/operator",
@@ -146,14 +147,14 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+k3s1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
       "result": "passed",
       "pods": [
         {
           "workload": "dragonfly-operator",
           "kind": "Deployment",
-          "memory": "20Mi",
+          "memory": "19Mi",
           "cpu": "1m"
         }
       ],
@@ -163,8 +164,8 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:PKPGiTXkHSF7xzOBiiSVEINqOPPmGQGvjiHQDR1Nw28=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:KRMkVHEL+JrzJZ+VbC1V4DDDJQNShDQnjA8aBr60aYc=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "k3s",
@@ -173,8 +174,8 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+k3s1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
       "result": "passed",
       "pods": [
         {
@@ -190,8 +191,8 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:PKPGiTXkHSF7xzOBiiSVEINqOPPmGQGvjiHQDR1Nw28=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:KRMkVHEL+JrzJZ+VbC1V4DDDJQNShDQnjA8aBr60aYc=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -206,7 +207,7 @@
         {
           "workload": "dragonfly-operator",
           "kind": "Deployment",
-          "memory": "19Mi",
+          "memory": "20Mi",
           "cpu": "1m"
         }
       ],
@@ -216,8 +217,8 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:PKPGiTXkHSF7xzOBiiSVEINqOPPmGQGvjiHQDR1Nw28=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:KRMkVHEL+JrzJZ+VbC1V4DDDJQNShDQnjA8aBr60aYc=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -232,7 +233,7 @@
         {
           "workload": "dragonfly-operator",
           "kind": "Deployment",
-          "memory": "21Mi",
+          "memory": "20Mi",
           "cpu": "1m"
         }
       ],
@@ -242,8 +243,8 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:PKPGiTXkHSF7xzOBiiSVEINqOPPmGQGvjiHQDR1Nw28=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:KRMkVHEL+JrzJZ+VbC1V4DDDJQNShDQnjA8aBr60aYc=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -268,8 +269,8 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:PKPGiTXkHSF7xzOBiiSVEINqOPPmGQGvjiHQDR1Nw28=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:KRMkVHEL+JrzJZ+VbC1V4DDDJQNShDQnjA8aBr60aYc=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -294,8 +295,8 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:PKPGiTXkHSF7xzOBiiSVEINqOPPmGQGvjiHQDR1Nw28=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:KRMkVHEL+JrzJZ+VbC1V4DDDJQNShDQnjA8aBr60aYc=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kubesolo",
@@ -321,11 +322,11 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:PKPGiTXkHSF7xzOBiiSVEINqOPPmGQGvjiHQDR1Nw28=",
+      "sourceDigest": "h1:KRMkVHEL+JrzJZ+VbC1V4DDDJQNShDQnjA8aBr60aYc=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kubesolo",
@@ -341,7 +342,7 @@
         {
           "workload": "dragonfly-operator",
           "kind": "Deployment",
-          "memory": "20Mi",
+          "memory": "19Mi",
           "cpu": "1m"
         }
       ],
@@ -351,11 +352,11 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:PKPGiTXkHSF7xzOBiiSVEINqOPPmGQGvjiHQDR1Nw28=",
+      "sourceDigest": "h1:KRMkVHEL+JrzJZ+VbC1V4DDDJQNShDQnjA8aBr60aYc=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "rke2",
@@ -364,14 +365,14 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
       "result": "passed",
       "pods": [
         {
           "workload": "dragonfly-operator",
           "kind": "Deployment",
-          "memory": "22Mi",
+          "memory": "23Mi",
           "cpu": "1m"
         }
       ],
@@ -381,11 +382,11 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:PKPGiTXkHSF7xzOBiiSVEINqOPPmGQGvjiHQDR1Nw28=",
+      "sourceDigest": "h1:KRMkVHEL+JrzJZ+VbC1V4DDDJQNShDQnjA8aBr60aYc=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "rke2",
@@ -394,8 +395,8 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -411,11 +412,11 @@
           "version": "v1.7.1"
         }
       ],
-      "sourceDigest": "h1:PKPGiTXkHSF7xzOBiiSVEINqOPPmGQGvjiHQDR1Nw28=",
+      "sourceDigest": "h1:KRMkVHEL+JrzJZ+VbC1V4DDDJQNShDQnjA8aBr60aYc=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

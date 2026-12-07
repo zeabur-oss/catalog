@@ -1,6 +1,6 @@
 {
   "id": "reloader",
-  "sourceDigest": "h1:4p66puK24C0pB94+zGaXKt293b7hU4zGAzRp7wglPY4=",
+  "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v2",
     "detection": {
@@ -124,8 +124,8 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+k3s1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
       "result": "passed",
       "pods": [
         {
@@ -141,8 +141,8 @@
           "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:4p66puK24C0pB94+zGaXKt293b7hU4zGAzRp7wglPY4=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "k3s",
@@ -151,14 +151,14 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+k3s1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
       "result": "passed",
       "pods": [
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "14Mi",
+          "memory": "15Mi",
           "cpu": "0"
         }
       ],
@@ -168,8 +168,8 @@
           "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:4p66puK24C0pB94+zGaXKt293b7hU4zGAzRp7wglPY4=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -194,8 +194,8 @@
           "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:4p66puK24C0pB94+zGaXKt293b7hU4zGAzRp7wglPY4=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -220,8 +220,8 @@
           "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:4p66puK24C0pB94+zGaXKt293b7hU4zGAzRp7wglPY4=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -246,8 +246,8 @@
           "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:4p66puK24C0pB94+zGaXKt293b7hU4zGAzRp7wglPY4=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -272,8 +272,8 @@
           "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:4p66puK24C0pB94+zGaXKt293b7hU4zGAzRp7wglPY4=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kubesolo",
@@ -299,11 +299,11 @@
           "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:4p66puK24C0pB94+zGaXKt293b7hU4zGAzRp7wglPY4=",
+      "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kubesolo",
@@ -329,11 +329,11 @@
           "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:4p66puK24C0pB94+zGaXKt293b7hU4zGAzRp7wglPY4=",
+      "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "rke2",
@@ -342,38 +342,8 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "reloader-reloader",
-          "kind": "Deployment",
-          "memory": "17Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "reloader",
-          "version": "2.2.21"
-        }
-      ],
-      "sourceDigest": "h1:4p66puK24C0pB94+zGaXKt293b7hU4zGAzRp7wglPY4=",
-      "addOns": {
-        "local-path-provisioner": "v0.0.37"
-      },
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -389,11 +359,41 @@
           "version": "2.2.21"
         }
       ],
-      "sourceDigest": "h1:4p66puK24C0pB94+zGaXKt293b7hU4zGAzRp7wglPY4=",
+      "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "reloader-reloader",
+          "kind": "Deployment",
+          "memory": "17Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "reloader",
+          "version": "2.2.21"
+        }
+      ],
+      "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

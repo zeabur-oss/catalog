@@ -1,6 +1,6 @@
 {
   "id": "velero",
-  "sourceDigest": "h1:Ql0CAiOObOshaaiKauqxG3X4JrqfNRwDTUe+KVN4hq0=",
+  "sourceDigest": "h1:pIg1RxLIK86nvHCk7+fPvvPC4Mis3T9OTdTKU1ACNdA=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v2",
     "detection": {
@@ -59,9 +59,8 @@
             "configuration": {
               "properties": {
                 "backupStorageLocation": {
-                  "description": "The S3 store where Velero keeps backups.",
+                  "description": "The S3 store where Velero keeps backups. Leave it empty to pick a destination on Zeabur's Backups page.\n",
                   "maxItems": 1,
-                  "minItems": 1,
                   "prefixItems": [
                     {
                       "properties": {
@@ -141,45 +140,16 @@
                   "type": "array"
                 }
               },
-              "required": [
-                "backupStorageLocation"
-              ],
               "type": "object"
-            },
-            "deployNodeAgent": {
-              "description": "Off by default. Set true to install the node agent on every node, so Velero can copy volume files with Kopia. The agent runs as root, mounts host paths, holds Velero's cluster-admin token, and needs the velero namespace to allow the privileged Pod Security level. Each Backup and Schedule must then set defaultVolumesToFsBackup to true. While it is false, such a backup fails partly.\n",
-              "type": "boolean"
             }
           },
-          "required": [
-            "configuration"
-          ],
           "type": "object"
         },
         "type": "helm",
         "values": {
           "configuration": {
-            "backupStorageLocation": [
-              {
-                "annotations": {
-                  "helm.sh/resource-policy": "keep"
-                },
-                "caCertRef": {
-                  "key": "ca.crt",
-                  "name": "velero-ca"
-                },
-                "config": {
-                  "customerKeyEncryptionSecret": "velero-backup-key/key",
-                  "region": "us-east-1",
-                  "s3ForcePathStyle": "true"
-                },
-                "default": true,
-                "name": "default",
-                "provider": "aws"
-              }
-            ],
-            "defaultVolumesToFsBackup": false,
-            "uploaderType": "kopia"
+            "backupStorageLocation": [],
+            "defaultVolumesToFsBackup": false
           },
           "containerSecurityContext": {
             "allowPrivilegeEscalation": false,
@@ -196,11 +166,11 @@
           "deployNodeAgent": false,
           "image": {
             "repository": "docker.io/velero/velero",
-            "tag": "v1.18.4@sha256:c89fb5b6d1fd6afd368e0f483e6f5555fd62851a1eada8ac5c72482e674ca17b"
+            "tag": "v1.19.0@sha256:da94e0de154f837db0ada37ea0c168428943dab2c872efc10481189925de395f"
           },
           "initContainers": [
             {
-              "image": "velero/velero-plugin-for-aws:v1.14.4@sha256:c85a7fa803569e3128c33e4f5766f84ab156c8d171c9f1dd2715581d45ce98fa",
+              "image": "velero/velero-plugin-for-aws:v1.15.0@sha256:cb8fdbefc54e2d99b124f6611bc8cad31a1e546689dfb2a32c9307339c492750",
               "name": "velero-plugin-for-aws",
               "securityContext": {
                 "allowPrivilegeEscalation": false,
@@ -242,8 +212,7 @@
     ],
     "secrets": [
       {
-        "description": "Velero reads the bucket's credentials from this AWS-style credentials file.",
-        "required": true,
+        "description": "Velero reads the bucket's credentials for the location in the settings from this AWS-style credentials file. Leave it empty when Zeabur's Backups page sets the location.\n",
         "secretRef": {
           "key": "cloud",
           "name": "velero-credentials",
@@ -255,19 +224,6 @@
         "secretRef": {
           "key": "ca.crt",
           "name": "velero-ca",
-          "namespace": "velero"
-        }
-      },
-      {
-        "description": "Kopia encrypts file-system backups with this password. Without the Secret, Velero uses its built-in password, which is public.\n",
-        "generate": {
-          "bytes": 64,
-          "encoding": "hex",
-          "type": "random"
-        },
-        "secretRef": {
-          "key": "repository-password",
-          "name": "velero-repo-credentials",
           "namespace": "velero"
         }
       },
@@ -287,7 +243,7 @@
     ],
     "security": {
       "podSecurity": "restricted",
-      "summary": "Bound to cluster-admin; reads and restores every object. By default no Pod is privileged and the velero namespace needs only the baseline Pod Security level. With deployNodeAgent, a root node agent on every node holds the same token, mounts host paths and needs the privileged level.\n"
+      "summary": "Bound to cluster-admin; reads and restores every object. No Pod is privileged, and no node agent runs, so backups hold objects but no volume files.\n"
     }
   },
   "render": {
@@ -328,14 +284,14 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+k3s1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
       "result": "passed",
       "pods": [
         {
           "workload": "velero",
           "kind": "Deployment",
-          "memory": "24Mi",
+          "memory": "26Mi",
           "cpu": "1m"
         }
       ],
@@ -345,8 +301,8 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:Ql0CAiOObOshaaiKauqxG3X4JrqfNRwDTUe+KVN4hq0=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:pIg1RxLIK86nvHCk7+fPvvPC4Mis3T9OTdTKU1ACNdA=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "k3s",
@@ -355,8 +311,8 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+k3s1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
       "result": "passed",
       "pods": [
         {
@@ -372,64 +328,12 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:Ql0CAiOObOshaaiKauqxG3X4JrqfNRwDTUe+KVN4hq0=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:pIg1RxLIK86nvHCk7+fPvvPC4Mis3T9OTdTKU1ACNdA=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
       "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "velero",
-          "kind": "Deployment",
-          "memory": "23Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "velero",
-          "version": "12.2.5"
-        }
-      ],
-      "sourceDigest": "h1:Ql0CAiOObOshaaiKauqxG3X4JrqfNRwDTUe+KVN4hq0=",
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "velero",
-          "kind": "Deployment",
-          "memory": "23Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "velero",
-          "version": "12.2.5"
-        }
-      ],
-      "sourceDigest": "h1:Ql0CAiOObOshaaiKauqxG3X4JrqfNRwDTUe+KVN4hq0=",
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
@@ -450,15 +354,41 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:Ql0CAiOObOshaaiKauqxG3X4JrqfNRwDTUe+KVN4hq0=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:pIg1RxLIK86nvHCk7+fPvvPC4Mis3T9OTdTKU1ACNdA=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "velero",
+          "kind": "Deployment",
+          "memory": "24Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "velero",
+          "version": "12.2.5"
+        }
+      ],
+      "sourceDigest": "h1:pIg1RxLIK86nvHCk7+fPvvPC4Mis3T9OTdTKU1ACNdA=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
       "nodes": 3,
       "platform": {
         "os": "linux",
-        "architecture": "arm64"
+        "architecture": "amd64"
       },
       "kubernetesVersion": "v1.37.0",
       "result": "passed",
@@ -476,8 +406,34 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:Ql0CAiOObOshaaiKauqxG3X4JrqfNRwDTUe+KVN4hq0=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:pIg1RxLIK86nvHCk7+fPvvPC4Mis3T9OTdTKU1ACNdA=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "velero",
+          "kind": "Deployment",
+          "memory": "24Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "velero",
+          "version": "12.2.5"
+        }
+      ],
+      "sourceDigest": "h1:pIg1RxLIK86nvHCk7+fPvvPC4Mis3T9OTdTKU1ACNdA=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kubesolo",
@@ -503,11 +459,11 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:Ql0CAiOObOshaaiKauqxG3X4JrqfNRwDTUe+KVN4hq0=",
+      "sourceDigest": "h1:pIg1RxLIK86nvHCk7+fPvvPC4Mis3T9OTdTKU1ACNdA=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kubesolo",
@@ -533,11 +489,11 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:Ql0CAiOObOshaaiKauqxG3X4JrqfNRwDTUe+KVN4hq0=",
+      "sourceDigest": "h1:pIg1RxLIK86nvHCk7+fPvvPC4Mis3T9OTdTKU1ACNdA=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "rke2",
@@ -546,8 +502,38 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "velero",
+          "kind": "Deployment",
+          "memory": "26Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "velero",
+          "version": "12.2.5"
+        }
+      ],
+      "sourceDigest": "h1:pIg1RxLIK86nvHCk7+fPvvPC4Mis3T9OTdTKU1ACNdA=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -563,41 +549,11 @@
           "version": "12.2.5"
         }
       ],
-      "sourceDigest": "h1:Ql0CAiOObOshaaiKauqxG3X4JrqfNRwDTUe+KVN4hq0=",
+      "sourceDigest": "h1:pIg1RxLIK86nvHCk7+fPvvPC4Mis3T9OTdTKU1ACNdA=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "velero",
-          "kind": "Deployment",
-          "memory": "24Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "velero",
-          "version": "12.2.5"
-        }
-      ],
-      "sourceDigest": "h1:Ql0CAiOObOshaaiKauqxG3X4JrqfNRwDTUe+KVN4hq0=",
-      "addOns": {
-        "local-path-provisioner": "v0.0.37"
-      },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

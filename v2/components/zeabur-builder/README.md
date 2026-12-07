@@ -48,6 +48,10 @@ tokenExchange:
 
 The ClusterBuilder is not a Secret, so put no secret in `form`. The page linked above lists the fields of each type and how to register the cluster with the provider.
 
+### Choose the build cache's storage class
+
+Each namespace's buildkitd keeps its cache in a 10Gi volume of the cluster's default storage class. To use another class, set `extraArgs` in the settings of the `builder` release to `[--buildkitd-cache-size=10Gi, --buildkitd-storage-class=<class>]`. On a cluster with Longhorn, `longhorn-local` suits the cache: it keeps one copy on the build node, so cache writes do not cross the network, and a lost cache is built again. A running buildkitd keeps its cache until it scales to zero when idle. Its next build then starts with a new, empty cache in the new class.
+
 ## Remove it
 
 Removing Zeabur Builder stops all builds. The `zot` volume stays with every image in it, and so do the CRDs with every Build.

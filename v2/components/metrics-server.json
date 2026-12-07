@@ -1,6 +1,6 @@
 {
   "id": "metrics-server",
-  "sourceDigest": "h1:dZZ29ruRmBRy/A6obRy8L1e7QqgMqbF588aT4bmQTC0=",
+  "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v2",
     "detection": {
@@ -145,8 +145,8 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+k3s1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
       "result": "passed",
       "pods": [
         {
@@ -162,8 +162,8 @@
           "version": "3.14.0"
         }
       ],
-      "sourceDigest": "h1:dZZ29ruRmBRy/A6obRy8L1e7QqgMqbF588aT4bmQTC0=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "k3s",
@@ -172,8 +172,8 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+k3s1",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
       "result": "passed",
       "pods": [
         {
@@ -189,8 +189,8 @@
           "version": "3.14.0"
         }
       ],
-      "sourceDigest": "h1:dZZ29ruRmBRy/A6obRy8L1e7QqgMqbF588aT4bmQTC0=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -215,8 +215,8 @@
           "version": "3.14.0"
         }
       ],
-      "sourceDigest": "h1:dZZ29ruRmBRy/A6obRy8L1e7QqgMqbF588aT4bmQTC0=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kind",
@@ -231,7 +231,59 @@
         {
           "workload": "metrics-server",
           "kind": "Deployment",
-          "memory": "16Mi",
+          "memory": "17Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "metrics-server",
+          "version": "3.14.0"
+        }
+      ],
+      "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "metrics-server",
+          "kind": "Deployment",
+          "memory": "17Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "metrics-server",
+          "version": "3.14.0"
+        }
+      ],
+      "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8=",
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "metrics-server",
+          "kind": "Deployment",
+          "memory": "17Mi",
           "cpu": "1m"
         }
       ],
@@ -241,60 +293,8 @@
           "version": "3.14.0"
         }
       ],
-      "sourceDigest": "h1:dZZ29ruRmBRy/A6obRy8L1e7QqgMqbF588aT4bmQTC0=",
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "metrics-server",
-          "kind": "Deployment",
-          "memory": "17Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "metrics-server",
-          "version": "3.14.0"
-        }
-      ],
-      "sourceDigest": "h1:dZZ29ruRmBRy/A6obRy8L1e7QqgMqbF588aT4bmQTC0=",
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "metrics-server",
-          "kind": "Deployment",
-          "memory": "16Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "metrics-server",
-          "version": "3.14.0"
-        }
-      ],
-      "sourceDigest": "h1:dZZ29ruRmBRy/A6obRy8L1e7QqgMqbF588aT4bmQTC0=",
-      "measuredOn": "2026-12-05"
+      "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8=",
+      "measuredOn": "2026-12-07"
     },
     {
       "distribution": "kubesolo",
@@ -305,6 +305,96 @@
       },
       "kubernetesVersion": "v1.36.6",
       "distributionVersion": "v1.3.1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "metrics-server",
+          "kind": "Deployment",
+          "memory": "17Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "metrics-server",
+          "version": "3.14.0"
+        }
+      ],
+      "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "metrics-server",
+          "kind": "Deployment",
+          "memory": "17Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "metrics-server",
+          "version": "3.14.0"
+        }
+      ],
+      "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "metrics-server",
+          "kind": "Deployment",
+          "memory": "17Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "metrics-server",
+          "version": "3.14.0"
+        }
+      ],
+      "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredOn": "2026-12-07"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -320,101 +410,11 @@
           "version": "3.14.0"
         }
       ],
-      "sourceDigest": "h1:dZZ29ruRmBRy/A6obRy8L1e7QqgMqbF588aT4bmQTC0=",
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "metrics-server",
-          "kind": "Deployment",
-          "memory": "17Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "metrics-server",
-          "version": "3.14.0"
-        }
-      ],
-      "sourceDigest": "h1:dZZ29ruRmBRy/A6obRy8L1e7QqgMqbF588aT4bmQTC0=",
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "metrics-server",
-          "kind": "Deployment",
-          "memory": "16Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "metrics-server",
-          "version": "3.14.0"
-        }
-      ],
-      "sourceDigest": "h1:dZZ29ruRmBRy/A6obRy8L1e7QqgMqbF588aT4bmQTC0=",
+      "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-05"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.2",
-      "distributionVersion": "v1.37.2+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "metrics-server",
-          "kind": "Deployment",
-          "memory": "17Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "metrics-server",
-          "version": "3.14.0"
-        }
-      ],
-      "sourceDigest": "h1:dZZ29ruRmBRy/A6obRy8L1e7QqgMqbF588aT4bmQTC0=",
-      "addOns": {
-        "local-path-provisioner": "v0.0.37"
-      },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

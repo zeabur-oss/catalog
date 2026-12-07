@@ -1,6 +1,6 @@
 {
   "id": "grafana",
-  "sourceDigest": "h1:5o3QT+l0okpng6GQBM3UJOQSodSt/XjtY/7vgn9j9K8=",
+  "sourceDigest": "h1:VItapVaCiDdNSqDuMjOCJUobC2lf2WbO86q+qhiB13I=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "inputs": [
@@ -195,14 +195,14 @@
         {
           "workload": "grafana-db",
           "kind": "Cluster",
-          "memory": "70Mi",
-          "cpu": "34m"
+          "memory": "72Mi",
+          "cpu": "25m"
         },
         {
           "workload": "grafana",
           "kind": "Deployment",
-          "memory": "258Mi",
-          "cpu": "48m"
+          "memory": "271Mi",
+          "cpu": "31m"
         }
       ],
       "versions": [
@@ -212,13 +212,13 @@
           "digest": "sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101"
         }
       ],
-      "sourceDigest": "h1:5o3QT+l0okpng6GQBM3UJOQSodSt/XjtY/7vgn9j9K8=",
+      "sourceDigest": "h1:VItapVaCiDdNSqDuMjOCJUobC2lf2WbO86q+qhiB13I=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "cloudnative-pg": "h1:R6bt+5iRQFqs/68NE4wwgHmE7VIppI4WWJKvYPM9Q20=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [

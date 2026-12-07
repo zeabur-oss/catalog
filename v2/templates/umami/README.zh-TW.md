@@ -2,7 +2,7 @@
 
 [Umami](https://umami.is/) 是網站流量分析的儀表板。你在網頁上加一小段追蹤指令碼，就能在儀表板看到造訪數據。
 
-這個範本在你的網域後面跑一個 Umami，並附帶它自己的 PostgreSQL 資料庫（Service `umami-db-rw`，連接埠 `5432`），由 CloudNativePG 運算子管理。它在專案裡顯示為資料庫 `umami-db`。
+這個範本在你的網域後面跑一個 Umami，並附帶它自己的 PostgreSQL 資料庫（Service `umami-db-rw`，連接埠 `5432`），由 CloudNativePG Operator 管理。它在專案裡顯示為資料庫 `umami-db`。
 
 ## 開始使用
 

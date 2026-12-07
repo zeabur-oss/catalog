@@ -1,6 +1,6 @@
 {
   "id": "meilisearch",
-  "sourceDigest": "h1:jRyTI1yXK0HlK4t14prIwRSrkv7e9ekde9YHIKN2F94=",
+  "sourceDigest": "h1:c2RPq9iKtwRta5YWt1utqawafArHp9etYzW/pzLSToE=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v2",
     "inputs": [
@@ -36,7 +36,7 @@
       },
       "name": "Meilisearch",
       "summary": "A fast search engine with a master key and indexes on a volume.",
-      "version": "v1.57.0"
+      "version": "v1.58.0"
     },
     "requires": [
       {
@@ -127,7 +127,7 @@
       }
     ]
   },
-  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: meilisearch-data\n  namespace: '{{ .Namespace }}'\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 20Gi\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: meilisearch\n  namespace: '{{ .Namespace }}'\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/meilisearch/\nspec:\n  serviceName: meilisearch\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: meilisearch\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: meilisearch\n        app.kubernetes.io/name: meilisearch\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: meilisearch\n        image: getmeili/meilisearch:v1.57.0@sha256:91bf09897482c17205c8faeca8daa8d57999fb9de20d862763cdfa92ba4ec790\n        ports:\n        - name: http\n          containerPort: 7700\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 200m\n            memory: 512Mi\n          limits:\n            cpu: '2'\n            memory: 2Gi\n        env:\n        - name: MEILI_ENV\n          value: production\n        - name: MEILI_MASTER_KEY\n          valueFrom:\n            secretKeyRef:\n              name: meilisearch-secrets\n              key: master-key\n        - name: MEILI_NO_ANALYTICS\n          value: 'true'\n        - name: MEILI_DB_PATH\n          value: /meili_data/data.ms\n        - name: MEILI_DUMP_DIR\n          value: /meili_data/dumps\n        - name: MEILI_SNAPSHOT_DIR\n          value: /meili_data/snapshots\n        - name: MEILI_MAX_INDEXING_MEMORY\n          value: '1073741824'\n        volumeMounts:\n        - name: data\n          mountPath: /meili_data\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /health\n            port: http\n          periodSeconds: 5\n          failureThreshold: 120\n        readinessProbe:\n          httpGet:\n            path: /health\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /health\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: meilisearch-data\n      - name: tmp\n        emptyDir:\n          sizeLimit: 2Gi\n      terminationGracePeriodSeconds: 60\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: meilisearch\n  namespace: '{{ .Namespace }}'\nspec:\n  selector:\n    app.kubernetes.io/name: meilisearch\n  ports:\n  - name: http\n    port: 7700\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: meilisearch\n  namespace: '{{ .Namespace }}'\n  annotations:\n    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts: ['{{ .Domain }}']\n    secretName: meilisearch-tls\n  rules:\n  - host: '{{ .Domain }}'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: meilisearch\n            port:\n              number: 7700\n",
+  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: meilisearch-data\n  namespace: '{{ .Namespace }}'\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 20Gi\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: meilisearch\n  namespace: '{{ .Namespace }}'\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/meilisearch/\nspec:\n  serviceName: meilisearch\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: meilisearch\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: meilisearch\n        app.kubernetes.io/name: meilisearch\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: meilisearch\n        image: getmeili/meilisearch:v1.58.0@sha256:cee0d2e31191594ff8e1651eb144aabd95b389a0bc3532327ecfb9ed91dffe7e\n        ports:\n        - name: http\n          containerPort: 7700\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 200m\n            memory: 512Mi\n          limits:\n            cpu: '2'\n            memory: 2Gi\n        env:\n        - name: MEILI_ENV\n          value: production\n        - name: MEILI_MASTER_KEY\n          valueFrom:\n            secretKeyRef:\n              name: meilisearch-secrets\n              key: master-key\n        - name: MEILI_NO_ANALYTICS\n          value: 'true'\n        - name: MEILI_DB_PATH\n          value: /meili_data/data.ms\n        - name: MEILI_DUMP_DIR\n          value: /meili_data/dumps\n        - name: MEILI_SNAPSHOT_DIR\n          value: /meili_data/snapshots\n        - name: MEILI_MAX_INDEXING_MEMORY\n          value: '1073741824'\n        volumeMounts:\n        - name: data\n          mountPath: /meili_data\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /health\n            port: http\n          periodSeconds: 5\n          failureThreshold: 120\n        readinessProbe:\n          httpGet:\n            path: /health\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /health\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: meilisearch-data\n      - name: tmp\n        emptyDir:\n          sizeLimit: 2Gi\n      terminationGracePeriodSeconds: 60\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: meilisearch\n  namespace: '{{ .Namespace }}'\nspec:\n  selector:\n    app.kubernetes.io/name: meilisearch\n  ports:\n  - name: http\n    port: 7700\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: meilisearch\n  namespace: '{{ .Namespace }}'\n  annotations:\n    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts: ['{{ .Domain }}']\n    secretName: meilisearch-tls\n  rules:\n  - host: '{{ .Domain }}'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: meilisearch\n            port:\n              number: 7700\n",
   "measurements": [
     {
       "distribution": "kind",
@@ -149,16 +149,16 @@
       "versions": [
         {
           "image": "getmeili/meilisearch",
-          "version": "v1.57.0",
-          "digest": "sha256:91bf09897482c17205c8faeca8daa8d57999fb9de20d862763cdfa92ba4ec790"
+          "version": "v1.58.0",
+          "digest": "sha256:cee0d2e31191594ff8e1651eb144aabd95b389a0bc3532327ecfb9ed91dffe7e"
         }
       ],
-      "sourceDigest": "h1:jRyTI1yXK0HlK4t14prIwRSrkv7e9ekde9YHIKN2F94=",
+      "sourceDigest": "h1:c2RPq9iKtwRta5YWt1utqawafArHp9etYzW/pzLSToE=",
       "dependencies": {
-        "cert-manager": "h1:RkCnoeQfNlTySj71Fz1lUtFeUcYnR7XCArO/u/qGC4Y=",
-        "traefik": "h1:zDFEhWkswFlUsjIXNbrMShnAmn7tQAS/L7vlVeY6BHU="
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
       },
-      "measuredOn": "2026-12-05"
+      "measuredOn": "2026-12-07"
     }
   ],
   "readmes": [
