@@ -1,0 +1,36 @@
+{
+  "template": "qdrant",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "qdrant",
+          "kind": "StatefulSet",
+          "memory": "16Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "qdrant/qdrant",
+          "version": "v1.20.2-unprivileged",
+          "digest": "sha256:f60765106f26981dabc593d88fe4d0c8138893442c7c59d62257390891b65277"
+        }
+      ],
+      "sourceDigest": "h1:t4/sLPLDKjrsZrSN3XIyMOa8kpQU+GrbUgKdEktFzVA=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

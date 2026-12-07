@@ -1,0 +1,54 @@
+{
+  "template": "n8n-ai-brain",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "n8n-db",
+          "kind": "Cluster",
+          "memory": "84Mi",
+          "cpu": "7m"
+        },
+        {
+          "workload": "n8n",
+          "kind": "Deployment",
+          "memory": "330Mi",
+          "cpu": "4m"
+        },
+        {
+          "workload": "n8n-runners",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "n8nio/n8n",
+          "version": "3.4.1",
+          "digest": "sha256:95f4fabd308669b35761ccf5b0d0a63526da06135e7e44d19d14694dbfd340be"
+        },
+        {
+          "image": "n8nio/runners",
+          "version": "3.4.1",
+          "digest": "sha256:af4968cc88a80f7d243afe2ac135b0caa02e84b8f5512f3bbc5e143247fbb544"
+        }
+      ],
+      "sourceDigest": "h1:MD3wGuY+R/ysD4Km7sEkpzJQQARTSxgUEQ2Z7hExsIw=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

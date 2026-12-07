@@ -1,0 +1,40 @@
+{
+  "template": "mongodb",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "mongodb-rs0",
+          "kind": "StatefulSet",
+          "memory": "120Mi",
+          "cpu": "24m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/percona/percona-backup-mongodb",
+          "version": "2.15.0",
+          "digest": "sha256:12dcba7f1b55e00eb1b49dac51427d942c221b826d621d6bfad926a9d959a7c5"
+        },
+        {
+          "image": "docker.io/percona/percona-server-mongodb",
+          "version": "8.0.32-14",
+          "digest": "sha256:5ba5f240d2dc98bc6236ab1d79c0862c4b62dba9d98cd0ffdf716c30473d2d11"
+        }
+      ],
+      "sourceDigest": "h1:0FiXSJnvosPOg/ja7UF3L9Xff/YuDRmAdVWyfeqVX+w=",
+      "dependencies": {
+        "percona-mongodb": "h1:aRMN1YKVz2pCUA7DnIkh8VLCSUGTXZQcOw7j8fUVD08="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

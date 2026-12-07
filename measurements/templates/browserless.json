@@ -1,0 +1,36 @@
+{
+  "template": "browserless",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "browserless",
+          "kind": "Deployment",
+          "memory": "300Mi",
+          "cpu": "11m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "ghcr.io/browserless/chromium",
+          "version": "latest",
+          "digest": "sha256:3231c6747363e1214b7d674e2945606bb68b629a10ae59a489dc44d99572a022"
+        }
+      ],
+      "sourceDigest": "h1:CyaY68TbLsDWj2rMeyXE8VTOWYpN4g0bDSq6CA/zj7I=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

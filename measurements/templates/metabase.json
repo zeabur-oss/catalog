@@ -1,0 +1,43 @@
+{
+  "template": "metabase",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "metabase-db",
+          "kind": "Cluster",
+          "memory": "120Mi",
+          "cpu": "7m"
+        },
+        {
+          "workload": "metabase",
+          "kind": "Deployment",
+          "memory": "1312Mi",
+          "cpu": "12m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "metabase/metabase",
+          "version": "v0.65.7",
+          "digest": "sha256:f8dbde1aa67b525ed64637f1903a79c9320319360a9d7a3b995d68b8c0f3c2bb"
+        }
+      ],
+      "sourceDigest": "h1:XBuMYm86kFsw3v7rNEP+HWxyLc1jppcsFwm4HZZ2+sw=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

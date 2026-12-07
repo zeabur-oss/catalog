@@ -1,0 +1,36 @@
+{
+  "template": "sillytavern",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "sillytavern",
+          "kind": "Deployment",
+          "memory": "138Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "ghcr.io/sillytavern/sillytavern",
+          "version": "1.19.0",
+          "digest": "sha256:eef27ff0c7961f1a2f488400f581f48ff38f8b910c5d3b8d389138d71791bb14"
+        }
+      ],
+      "sourceDigest": "h1:qxppFjrPKoFpnaADFz5mG3hWgnA/tzHpQPNC7mxyvGM=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "template": "seaweedfs",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "files-s3",
+          "kind": "Deployment",
+          "memory": "29Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "files-filer",
+          "kind": "StatefulSet",
+          "memory": "35Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "files-master",
+          "kind": "StatefulSet",
+          "memory": "27Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "files-volume",
+          "kind": "StatefulSet",
+          "memory": "26Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "chrislusf/seaweedfs",
+          "version": "4.55",
+          "digest": "sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9"
+        }
+      ],
+      "sourceDigest": "h1:C+63lLxSaBDtcr8iQkGDmFtxbdMn45py959/3FIGZ6o=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "seaweedfs-operator": "h1:mu86F4TWDUdwUp45Pe9jYx9DoJH+Px/dgkYuNGSD7jo=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

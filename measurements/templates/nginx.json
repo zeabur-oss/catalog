@@ -1,0 +1,36 @@
+{
+  "template": "nginx",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "nginx",
+          "kind": "Deployment",
+          "memory": "5Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "nginxinc/nginx-unprivileged",
+          "version": "1.31-alpine",
+          "digest": "sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e"
+        }
+      ],
+      "sourceDigest": "h1:CG1hbxRjhKXWOtN+GRPrrEfidpPvKSIMHT701YeMNuM=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}

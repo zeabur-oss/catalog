@@ -1,0 +1,28 @@
+{
+  "template": "dragonfly",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly",
+          "kind": "StatefulSet",
+          "memory": "20Mi",
+          "cpu": "10m"
+        }
+      ],
+      "sourceDigest": "h1:/1QH4W0onSxCPpsRYVjhlxOsunpqyGuTluYlYSjyOnA=",
+      "dependencies": {
+        "dragonfly-operator": "h1:KRMkVHEL+JrzJZ+VbC1V4DDDJQNShDQnjA8aBr60aYc="
+      },
+      "measuredOn": "2026-12-07"
+    }
+  ]
+}
