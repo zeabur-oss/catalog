@@ -12,11 +12,11 @@
   "distributions": [
     {
       "name": "k3s",
-      "version": "v1.37.2+k3s1"
+      "version": "v1.37.3+k3s1"
     },
     {
       "name": "rke2",
-      "version": "v1.37.2+rke2r1"
+      "version": "v1.37.3+rke2r1"
     },
     {
       "name": "kubesolo",
