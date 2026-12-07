@@ -25,13 +25,13 @@ releases:
     namespace: observability
     releaseName: victoria-metrics-operator
     chart: oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-operator
-    version: 0.68.1
-    chartDigest: sha256:1817be5446c975a306e404d6b605eafc45dbe6512a64d25b80d72f458fa4664a
+    version: 0.69.0
+    chartDigest: sha256:d5a14921a8ecb46bc593b1101cc539b0d09dc29405f9560937d4a56cdf960cff
     values:
       # Pinned by digest; a tag alone can move.
       image:
         repository: victoriametrics/operator
-        tag: v0.75.2@sha256:237fac68b608c7ed7bc4c47ad25ebcb1cbe973c9a789661d2b6cfaa83093f87a
+        tag: v0.76.0@sha256:c0655485e33b4bcac00839f4842778fa807a9344d33729684a14f26e5a1e2755
       # The operator and the cleanup Job share this container context, which lacks a seccomp profile and runAsNonRoot; Pod Security restricted requires both.
       securityContext:
         runAsNonRoot: true
