@@ -20,25 +20,25 @@ releases:
   - name: gateway-api-crds
     type: manifest
     namespace: kube-system
-    # Traefik chart 42.1 needs Gateway API v1.6.3; the chart lacks these CRDs.
+    # Traefik 3.8 needs Gateway API v1.7.0; the chart lacks these CRDs.
     skipIfPresent: [httproutes.gateway.networking.k8s.io]
     urls:
       - https://github.com/kubernetes-sigs/gateway-api/releases/download/{version}/standard-install.yaml
-    version: v1.6.3
+    version: v1.7.0
     urlDigests:
-      - sha256:356c2b8e286a964dc20995435659ad1095386329974793af10bbfe3eff977fe5
+      - sha256:4e2602c4cbe1afbc394d86f4ac6522e1a5263b01133bba1e40a6d1a549e753a1
 
   - name: traefik
     type: helm
     namespace: traefik
     chart: oci://ghcr.io/traefik/helm/traefik
-    version: 42.1.3
-    chartDigest: sha256:49458ccd9673cd828ee0b091030f5747f5d95f205bbd0cf0b6c3bf757398cae1
+    version: 43.0.0
+    chartDigest: sha256:304dd81e4a9b6a942ad64ea0171579f4caff61d93cf91a722a248291777be8d7
     values:
       # Pinned by digest; a tag alone can move.
       image:
         repository: traefik
-        tag: v3.7.19@sha256:a6c0194dda77bcb804824580f36fa7edc56e315b1acfe933366c8b52844a78a4
+        tag: v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
       providers:
         kubernetesGateway:
           # Route web services with HTTPRoute.
