@@ -174,7 +174,7 @@ impl Cache {
     }
 
     /// The body of `url`, downloaded once.
-    fn download(&self, url: &str) -> Result<Vec<u8>, String> {
+    pub(crate) fn download(&self, url: &str) -> Result<Vec<u8>, String> {
         let file = self.entry("manifests", &[url]);
         if let Ok(data) = fs::read(&file) {
             return Ok(data);
@@ -182,7 +182,7 @@ impl Cache {
         self.online(url)?;
         let mut curl = Command::new("curl");
         // --retry retries a timeout, 429 and 5xx with a growing wait.
-        curl.args(["-fsSL", "--retry", "4", url]);
+        curl.args(["-fsSL", "--retry", "4", "--", url]);
         let data = run(&mut curl)?;
         if let Some(dir) = file.parent() {
             fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;

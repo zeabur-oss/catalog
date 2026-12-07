@@ -114,6 +114,7 @@ pub struct World<'a> {
     extra: &'a BTreeMap<String, Vec<Step>>,
     moved: &'a Moved,
     now: Timestamp,
+    health: bool,
     distribution: Option<Distribution>,
     /// The capabilities a running component gives.
     capabilities: BTreeSet<String>,
@@ -371,6 +372,7 @@ impl<'a> World<'a> {
             extra,
             moved,
             now,
+            health: true,
             distribution: distribution(&facts.cluster),
             capabilities,
             running,
@@ -378,6 +380,13 @@ impl<'a> World<'a> {
             written: written(&facts.cluster).into_values().collect(),
             packaged,
         }
+    }
+
+    /// Plans steps without reading or waiting for component health checks.
+    #[must_use]
+    pub const fn without_health_checks(mut self) -> Self {
+        self.health = false;
+        self
     }
 
     fn target(&self) -> Target<'_> {
@@ -640,7 +649,8 @@ impl<'a> World<'a> {
             steps.push(planned.step);
             // A target written again after its contributor is not waited for twice.
             let next_other = later.first().is_none_or(|s| s.component != step.component);
-            if next_other
+            if self.health
+                && next_other
                 && install.components.contains(&step.component)
                 && let Some(file) = self.snapshot.components.get(&step.component)
                 && checked.insert(step.component.clone())
@@ -651,7 +661,7 @@ impl<'a> World<'a> {
         }
         self.refuse_releases_elsewhere(&install.steps, &managed)?;
         let ready = steps.iter().all(|s| s.progress == Progress::Ready);
-        for component in &install.components {
+        for component in install.components.iter().filter(|_| self.health) {
             let Some(file) = self.snapshot.components.get(component) else {
                 continue;
             };

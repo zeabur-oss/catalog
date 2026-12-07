@@ -8,6 +8,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::IpAddr;
 
+use k8s_openapi::ByteString;
+use k8s_openapi::api::core::v1::Secret;
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use regex::Regex;
 use regex_syntax::ast::{
     self, AssertionKind, Ast, ClassSet, ClassSetItem, GroupKind, Literal, LiteralKind,
@@ -286,6 +289,60 @@ pub fn render(
         }
     }
     Ok(objects)
+}
+
+/// Makes the Secrets for generated template inputs. The manifest render never holds these values.
+///
+/// # Errors
+///
+/// An input has no Secret reference, its generator or validation fails, or `fill` fails.
+pub fn generated_secrets(
+    id: &str,
+    published: &Published,
+    namespace: &str,
+    fill: &mut impl FnMut(&mut [u8]) -> Result<(), String>,
+) -> Result<Vec<Secret>, RenderError> {
+    let mut grouped = BTreeMap::<_, BTreeMap<_, _>>::new();
+    for input in &published.template.inputs {
+        let Some(generate) = input.generate else {
+            continue;
+        };
+        let broken = |detail: String| RenderError::Broken {
+            template: id.to_owned(),
+            detail: format!("input {}: {detail}", input.name),
+        };
+        let Generate::Random { bytes, encoding } = generate else {
+            return Err(broken("a template generates random values only".to_owned()));
+        };
+        let secret = input
+            .secret_ref
+            .as_ref()
+            .ok_or_else(|| broken("no Secret reference".to_owned()))?;
+        let pattern = whole_match(&input.validation.pattern).map_err(|e| broken(e.to_string()))?;
+        let value = crate::inputs::random(bytes, encoding, &mut *fill).map_err(broken)?;
+        if !pattern.is_match(&value) {
+            return Err(RenderError::Pattern(input.name.clone()));
+        }
+        grouped
+            .entry(secret.name.clone())
+            .or_default()
+            .insert(secret.key.clone(), ByteString(value.into_bytes()));
+    }
+    let labels = labels(id, &published.template);
+    Ok(grouped
+        .into_iter()
+        .map(|(name, data)| Secret {
+            metadata: ObjectMeta {
+                name: Some(name),
+                namespace: Some(namespace.to_owned()),
+                labels: Some(labels.clone()),
+                ..ObjectMeta::default()
+            },
+            data: Some(data),
+            type_: Some("Opaque".to_owned()),
+            ..Secret::default()
+        })
+        .collect())
 }
 
 /// The services that the manifests of the template `id` give, as `templates/<id>.json` publishes

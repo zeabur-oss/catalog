@@ -24,3 +24,6 @@ serde_json.workspace = true
 serde-saphyr.workspace = true
 sha2.workspace = true
 zeabur-catalog-format = { workspace = true, features = ["schema"] }
+tempfile.workspace = true
+tokio.workspace = true
+zeabur-catalog-kube.workspace = true

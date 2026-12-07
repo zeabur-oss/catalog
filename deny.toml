@@ -1,6 +1,15 @@
 # cargo-deny policy: OSI licences, crates.io only, no second crypto backend.
 
 [graph]
+# Check the native CLI targets. The TLS verifier uses system roots on these targets.
+targets = [
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-musl",
+  "x86_64-unknown-linux-musl",
+]
 all-features = true
 
 [advisories]
