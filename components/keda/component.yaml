@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Scales workloads on events, down to zero, with scaling configured per
 # namespace. Optional on a single node: there it costs more memory than scaling
 # saves.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: KEDA

@@ -2,7 +2,7 @@
   "id": "victoria-metrics",
   "sourceDigest": "h1:4tmImMMXxNq9P9iXsOl3g9rwhLNvKEOyhyRJW+FFxDY=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "contributes": [
       {
         "target": {

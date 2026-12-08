@@ -1,18 +1,18 @@
 ---
 title: 模板文件格式
-description: 了解 template.yaml 的字段和 manifests.yaml 的替换规则，编写模板文件。
+description: 了解 template.yaml 的字段、输入如何修补 manifests.yaml，以及两者的规则，编写模板文件。
 ---
 
 模板是每个项目各自安装，同一个模板可以装很多次。组件则在整个集群只安装一次，所有项目共用。
 
-模板由 `template.yaml` 和 `manifests.yaml` 组成。你在 `template.yaml` 中定义模板信息，并在 `manifests.yaml` 中使用允许的字段替换。
+模板由 `template.yaml` 和 `manifests.yaml` 组成。`manifests.yaml` 是普通的 Kubernetes YAML，`kubectl apply` 可以直接应用。`template.yaml` 定义模板信息和输入，每个输入都有描述值的 JSON Schema，以及把值写进对象的 JSON Patch 操作。
 
 ## template.yaml
 
-以下是精简示例。完整字段请查阅[模板 schema](../../../schema/v2/template.schema.json)，模板要求请参考[模板标准](./template-standards.mdx)。
+以下是精简示例。完整字段请查阅[模板 schema](../../../schema/v3/template.schema.json)，模板要求请参考[模板标准](./template-standards.mdx)。
 
 ```yaml
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: PostgreSQL
@@ -34,21 +34,25 @@ metadata:
 requires: [{component: cloudnative-pg}]
 
 inputs:
-  - name: databaseName            # the person installing gives it
-    label: Database name
-    description: Name of the database to create.
+  - name: version                 # the person installing gives it
+    label: PostgreSQL version
+    description: The major version.
     locales:
-      zh-TW: {label: 資料庫名稱, description: "要建立的資料庫名稱。"}
-      zh-CN: {label: 数据库名称, description: "要创建的数据库名称。"}
-    required: true
-    validation: {pattern: '^[a-z][a-z0-9_]{0,62}$'}
+      zh-TW: {label: PostgreSQL 版本, description: "主版本。"}
+      zh-CN: {label: PostgreSQL 版本, description: "主版本。"}
+    required: false
+    schema: {type: integer, enum: [16, 17, 18, 19], default: 18}
+    patches:
+      - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
+        patch:
+          - {op: replace, path: /spec/imageCatalogRef/major, value: $value}
   # From n8n: the installer generates this value into a Secret in the
   # template's namespace, so secretRef names no namespace.
   # - name: encryptionKey
   #   description: Deploy-time random secret; preserve it across upgrades.
   #   generate: {type: random, bytes: 32, encoding: base64url}
   #   secretRef: {name: n8n-secrets, key: encryption-key}
-  #   validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+  #   schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security: {...}      # summary, risks with mitigations, unauthenticated and baseline services
 ```
@@ -65,10 +69,9 @@ security: {...}      # summary, risks with mitigations, unauthenticated and base
 - operator 的每个数据库也是一个服务：CloudNativePG `Cluster`（端口 `postgresql`，5432）、`Dragonfly`（`redis`，6379）、`MariaDB`（`database`，3306）、MOCO `MySQLCluster`（`mysql`，3306）、`PerconaServerMongoDB`（`mongodb`，27017）和 SeaweedFS `Seaweed`（`s3-http`，8333）。服务的资源取自数据库对象的 spec，`Seaweed` 则是 master、volume、filer 和 S3 服务器四部分的总和。
 - 服务的端口，是选中这个服务的 Pod 的 Service 上的命名端口。
 - 服务的资源，是所有容器和原生 sidecar（`restartPolicy: Always` 的 init 容器）的请求与上限之和。schema 不接受的数量（例如 `1.5Gi` 或 `100u`）会向上取整，写成整数字节（`1536Mi`）或整数毫核（`1m`）。
-- 服务的域名，是 Ingress 和 HTTPRoute 的主机名，前提是后端 Service 选中了这个服务的 Pod。有 HTTPRoute 的模板要依赖 `traefik`，由 `traefik` 安装 Gateway API。
 - 服务的 `podSecurity`，是 Pod 能通过的最严格 Pod Security 级别。
 
-如果无法这样从 manifests 读出服务，模板 lint 会拒绝：Service 没有选中任何 Deployment 或 StatefulSet、Service 端口没有名称或对应不到容器端口、主机名对应不到任何服务，或两个服务同名。
+如果无法这样从 manifests 读出服务，模板 lint 会拒绝：Service 没有选中任何 Deployment 或 StatefulSet、Service 端口没有名称或对应不到容器端口、Ingress 或 HTTPRoute 的主机名对应不到任何服务，或两个服务同名。
 
 Pod 以 `restricted` 级别运行。如果服务需要 `baseline`，请把这个服务的 Deployment 或 StatefulSet 的 `metadata.name` 加入 `security.baseline`，并添加一项风险说明原因：
 
@@ -79,12 +82,27 @@ security:
 
 ## manifests.yaml
 
-`manifests.yaml` 只允许字段替换，规则如下：
+`manifests.yaml` 写的是 `kubectl apply` 能直接应用的对象：
 
-- 可用的替换字段只有 `{{ .Namespace }}`、`{{ .Domain }}`、`{{ .ClusterIssuer }}`，以及非自动生成输入值的 `{{ .Inputs.<name> }}`。
-- 不允许条件、函数、管道或空白裁剪标记。
-- 未提供的输入值使用 `default`；没有 `default` 时，值为空。
-- 模板需要选项时，使用设有 `default` 的输入字段。
-- 渲染后的对象必须引用 Secret，不得包含自动生成的值。
+- 每个值都是能运行的值，例如域名写 `example.com`，卷写 `5Gi`。文件里没有 `{{ }}` 字段。
+- 对象都不写 `metadata.namespace`，由安装工具设置每个对象的命名空间。
+- 对象之间用固定名称互相引用，例如 Service `postgresql-rw`。
+- 字符串里要用到输入值时，从容器的环境变量读取，写成 `$(NAME)`。Kubernetes 会展开 `command`、`args` 和 `env` 值里的 `$(NAME)`。例如 Ghost 写了 `env: [{name: DOMAIN, value: example.com}, {name: url, value: https://$(DOMAIN)}]`，输入 `domain` 会替换 `DOMAIN` 的值。容器需要命名空间时，用 `fieldRef: {fieldPath: metadata.namespace}` 获取。
+- 渲染后的对象要引用 Secret 获取自动生成的值，不能直接包含这些值。
+
+## 输入
+
+输入用 `schema` 描述它的值，用 `patches` 把值写进对象。自动生成的输入改用 `generate` 和 `secretRef`，不修补任何对象。
+
+`schema` 是 JSON Schema，只能用这些关键字：`type`（`string`、`integer` 或 `boolean`）、`enum`、`pattern`、`maxLength`、`minimum`、`maximum` 和 `default`。`pattern` 以 `^` 开头、`$` 结尾，语法限于[客户端如何渲染模板](template-clients.mdx)列出的部分。有 `enum` 的输入，表单会显示成选项列表。
+
+每个修补有 `target` 和 `patch`。`target` 用 `group`（核心组不写）、`version`（不限版本时不写）、`kind` 和 `metadata.name` 指定 `manifests.yaml` 里的一个对象；`patch` 是一组 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 操作。操作的 `value` 写 `$value`，代表输入的值，而且必须是整个值：`https://$value` 不算。字符串里要用到值时，按上面的方式从环境变量读取。
+
+- 没有提供的输入，或提供空字符串的输入，不应用任何修补，对象保留 `manifests.yaml` 写的内容。
+- 输入的 `default` 就是对象在它替换的每个路径上原本的值，`zeabur-catalog check` 会检查这一点。没有可用默认值的选填输入（例如 `storageClass`）不写 `default`，用 `add` 加上字段。
+- 每个 target 都指向 `manifests.yaml` 里恰好一个对象，以文件原本的写法为准，不受其他修补影响。某个输入改了对象名称，其他输入的 target 仍用原来的名称找到它。
+- 名为 `domain` 的输入是应用的域名，名为 `clusterIssuer` 的输入是 cert-manager `ClusterIssuer` 的名称。客户端可以替用户预先填好。
+
+[组件](component-format.mdx)的 inline release 也能写 `inputs`，规则相同。
 
 渲染前的检查和每个对象都会加上的 label，见[客户端如何渲染模板](template-clients.mdx)。

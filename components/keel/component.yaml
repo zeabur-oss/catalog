@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Rolls workloads annotated keel.sh/policy to a new image tag when Zeabur
 # Builder calls its webhook after a push, or when polling finds one. Optional:
 # only annotated workloads change.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: Keel

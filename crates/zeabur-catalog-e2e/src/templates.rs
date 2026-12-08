@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use kube::api::DynamicObject;
 use zeabur_catalog_format::common::Reference;
 use zeabur_catalog_format::component::Component;
+use zeabur_catalog_format::input::{Input, Scalar};
 use zeabur_catalog_format::order::{self, OrderError};
 
 use crate::{Check, Result, S3};
@@ -51,15 +52,37 @@ impl Default for TemplateTest {
 
 impl TemplateTest {
     /// The test inputs, including shared values for inputs the template declares.
-    #[must_use]
-    pub fn inputs<'a>(&self, names: impl IntoIterator<Item = &'a str>) -> BTreeMap<String, String> {
-        let mut inputs: BTreeMap<_, _> = names
-            .into_iter()
-            .filter_map(|name| INPUTS.iter().find(|(key, _)| *key == name))
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-            .collect();
-        inputs.extend(self.inputs.clone());
-        inputs
+    ///
+    /// # Errors
+    ///
+    /// A test value does not fit the input's schema.
+    pub fn inputs(
+        &self,
+        declared: &[Input],
+        domain: &str,
+        issuer: Option<&str>,
+    ) -> std::result::Result<BTreeMap<String, Scalar>, String> {
+        let shared = [("domain", Some(domain)), ("clusterIssuer", issuer)];
+        declared
+            .iter()
+            .filter_map(|input| {
+                let name = input.name.as_str();
+                let text = self.inputs.get(name).map(String::as_str).or_else(|| {
+                    INPUTS
+                        .iter()
+                        .map(|&(key, value)| (key, Some(value)))
+                        .chain(shared)
+                        .find_map(|(key, value)| (key == name).then_some(value).flatten())
+                })?;
+                Some(
+                    input
+                        .schema
+                        .parse(text)
+                        .map(|value| (input.name.clone(), value))
+                        .map_err(|problem| format!("{name}: {problem}")),
+                )
+            })
+            .collect()
     }
 
     /// Objects to apply before the template, as a YAML stream.

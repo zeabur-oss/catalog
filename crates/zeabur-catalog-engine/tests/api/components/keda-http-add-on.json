@@ -2,7 +2,7 @@
   "id": "keda-http-add-on",
   "sourceDigest": "h1:s1tOyEj7XxgGr00aUMCjSl2RohBsBodBNzwVgiik1fE=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "httpscaledobjects.http.keda.sh"

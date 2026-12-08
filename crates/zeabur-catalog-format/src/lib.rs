@@ -5,6 +5,7 @@ pub mod check;
 pub mod common;
 pub mod component;
 pub mod contributions;
+pub mod input;
 pub mod order;
 pub mod placement;
 pub mod problem;

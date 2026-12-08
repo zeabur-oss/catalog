@@ -8,9 +8,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::common::{
-    ApiVersion, Architecture, Generate, LicenseUrls, Locales, PodSecurity, Reference, SecretRef,
-    Summary,
+    ApiVersion, Architecture, Generate, LicenseUrls, Locales, PodSecurity, Reference, Summary,
 };
+pub use crate::input::{Input, InputLocale};
 
 /// The `kind` of a template file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,7 +25,7 @@ pub enum TemplateKind {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Template {
-    /// `catalog.zeabur.com/v2`.
+    /// `catalog.zeabur.com/v3`.
     pub api_version: ApiVersion,
     /// `Template`.
     pub kind: TemplateKind,
@@ -65,8 +65,7 @@ pub struct Published {
 
 impl Published {
     /// Whether this reader can install it: the pod security level of every service and the
-    /// `generate` type of every required input without a default are known. One it cannot
-    /// install is not offered.
+    /// `generate` type of every input are known. One it cannot install is not offered.
     #[must_use]
     pub fn known(&self) -> bool {
         !self
@@ -77,13 +76,7 @@ impl Published {
                 .template
                 .inputs
                 .iter()
-                .any(|i| i.required && i.default.is_none() && i.generate == Some(Generate::Unknown))
-    }
-
-    /// Whether a service routes a domain, so a render needs a domain and a `ClusterIssuer`.
-    #[must_use]
-    pub fn routes_domain(&self) -> bool {
-        self.services.iter().any(|s| !s.domains.is_empty())
+                .any(|i| i.generate == Some(Generate::Unknown))
     }
 }
 
@@ -142,12 +135,6 @@ pub struct Service {
     pub ports: Vec<Port>,
     /// The requests and limits of its containers, summed.
     pub resources: ServiceResources,
-    /// The hosts of the Ingresses and `HTTPRoute` objects that route to its Services, with
-    /// template fields such as `{{ .Domain }}`; rendering then needs a domain and a
-    /// `ClusterIssuer`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(inner(length(min = 1))))]
-    pub domains: Vec<String>,
 }
 
 /// A named port of a service.
@@ -185,67 +172,6 @@ pub struct CpuMemory {
     /// Memory, such as `64Mi`.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::MEMORY)))]
     pub memory: String,
-}
-
-/// A value the person installing gives, or the installer generates into a Secret.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(feature = "schema", schemars(rename = "TemplateInput"))]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"not": {"anyOf": [{"required": ["required"]}, {"required": ["default"]}]}, "required": ["generate", "secretRef"]}, {"not": {"anyOf": [{"required": ["generate"]}, {"required": ["secretRef"]}]}, "required": ["required", "label", "locales"]}])))]
-pub struct Input {
-    /// Its name, camelCase.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::INPUT)))]
-    pub name: String,
-    /// What it is, in English.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub description: String,
-    /// A short name for the field, in English.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(length(max = 40)))]
-    pub label: Option<String>,
-    /// The label and description in other languages.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(extend("propertyNames" = {"type": "string", "pattern": crate::schema::pattern::LOCALE})))]
-    pub locales: Locales<InputLocale>,
-    /// How the installer makes it.
-    #[serde(default)]
-    pub generate: Option<Generate>,
-    /// A deploy needs a value.
-    #[serde(default)]
-    pub required: bool,
-    /// The value when a deploy does not give it.
-    #[serde(default)]
-    pub default: Option<String>,
-    /// The Secret key in the template's namespace that a generated value is stored in.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(extend("not" = {"required": ["namespace"]})))]
-    pub secret_ref: Option<SecretRef>,
-    /// What the value must match.
-    pub validation: Validation,
-}
-
-/// An input's label and description in one language.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct InputLocale {
-    /// A short name for the field.
-    #[cfg_attr(feature = "schema", schemars(length(max = 40)))]
-    pub label: String,
-    /// What it is.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub description: String,
-}
-
-/// What an input's value must match.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct Validation {
-    /// A regular expression the whole value matches.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub pattern: String,
 }
 
 /// What a template exposes and how its risks are mitigated.

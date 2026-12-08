@@ -26,7 +26,7 @@ pub(crate) fn inputs(
         return Err(format!("namespace {namespace:?} is not a DNS label"));
     }
     let published = template::publish(id, dir).map_err(|e| e.to_string())?;
-    template::check(id, &published, &dir.manifests).map_err(|e| e.to_string())?;
+    template::check(id, &published.template, &dir.manifests).map_err(|e| e.to_string())?;
     let items = template::generated_secrets(id, &published, namespace, &mut random)
         .map_err(|e| e.to_string())?;
     Ok(json!({"apiVersion": "v1", "kind": "List", "items": items}))

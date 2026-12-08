@@ -77,7 +77,6 @@ mod tests {
         );
         assert_eq!(app.resources.requests.cpu, "10m");
         assert_eq!(app.resources.limits.memory, "32Mi");
-        assert_eq!(app.domains, Vec::<String>::new());
     }
 
     #[test]
@@ -165,7 +164,7 @@ mod tests {
     }
 
     #[test]
-    fn a_route_host_is_a_domain_of_the_workload_behind_its_service() {
+    fn a_route_host_reaches_a_service_of_a_workload() {
         let ingress = |backend: &str| {
             format!(
                 "---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata: {{name: app}}\n\
@@ -180,7 +179,7 @@ mod tests {
                 "[{name: http, port: 80, targetPort: http}]",
             );
         let routed = base.clone() + &ingress("app");
-        assert_eq!(services(&routed)[0].domains, ["app.example.test"]);
+        assert_eq!(rules(&routed), []);
         let unrouted = base + &ingress("web");
         assert_breaks!(
             derive(&docs(&unrouted)).problems.into_iter().map(|p| p.rule).collect::<Vec<_>>(),

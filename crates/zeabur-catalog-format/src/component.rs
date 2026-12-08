@@ -27,7 +27,7 @@ pub enum ComponentKind {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Component {
-    /// `catalog.zeabur.com/v2`.
+    /// `catalog.zeabur.com/v3`.
     pub api_version: ApiVersion,
     /// `Component`.
     pub kind: ComponentKind,
@@ -392,6 +392,9 @@ pub struct InlineRelease {
     /// Skip it when these CRDs exist.
     #[serde(default)]
     pub skip_if_present: Vec<String>,
+    /// Values a person may give, which patch the objects.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inputs: Vec<crate::input::Input>,
     /// The objects, as YAML.
     pub manifests: String,
 }
@@ -686,6 +689,7 @@ pub fn default_accounts(component: &Component) -> Vec<Release> {
                 name: format!("{DEFAULT_ACCOUNT_PREFIX}{namespace}"),
                 namespace: namespace.to_owned(),
                 skip_if_present: Vec::new(),
+                inputs: Vec::new(),
                 manifests: default_account(namespace),
             })
         })

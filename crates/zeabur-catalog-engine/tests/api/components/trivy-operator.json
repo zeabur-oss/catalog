@@ -2,7 +2,7 @@
   "id": "trivy-operator",
   "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "vulnerabilityreports.aquasecurity.github.io"

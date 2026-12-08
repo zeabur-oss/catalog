@@ -1,25 +1,44 @@
-description: Each field takes its value, and every object gets the labels of the template.
+description: Each given value takes the place of $value in its input's patches, and every object gets the namespace and the labels of the template.
 id: app
 template:            # the template of templates/<id>.json, with only the fields rendering reads
   metadata: {version: "1.2.0"}
-  services: [{name: app, domains: ["{{ .Domain }}"]}]
+  services: [{name: app}]
   inputs:
-    - {name: adminEmail, required: true, validation: {pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'}}
+    - name: domain
+      required: true
+      schema: {type: string, pattern: '^[a-z0-9.-]+$'}
+      patches:
+        - target: {kind: ConfigMap, name: app}
+          patch: [{op: replace, path: /data/host, value: $value}]
+        - target: {group: networking.k8s.io, kind: Ingress, name: app}
+          patch:
+            - {op: replace, path: /spec/rules/0/host, value: $value}
+            - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+    - name: adminEmail
+      required: true
+      schema: {type: string, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$'}
+      patches:
+        - target: {kind: ConfigMap, name: app}
+          patch: [{op: replace, path: /data/admin, value: $value}]
 manifests: |
   apiVersion: v1
   kind: ConfigMap
   metadata:
     name: app
-    namespace: {{ .Namespace }}
   data:
-    host: {{ .Domain }}
-    issuer: {{ .ClusterIssuer }}
-    admin: {{ .Inputs.adminEmail }}
+    host: example.com
+    admin: admin@example.com
+  ---
+  apiVersion: networking.k8s.io/v1
+  kind: Ingress
+  metadata:
+    name: app
+  spec:
+    rules: [{host: example.com}]
+    tls: [{hosts: [example.com], secretName: app-tls}]
 options:
   namespace: shop
-  domain: app.example.com
-  clusterIssuer: letsencrypt
-  inputs: {adminEmail: me@example.com}
+  inputs: {domain: app.example.com, adminEmail: me@example.com}
 want:
   objects:           # in the order of manifests.yaml
     - apiVersion: v1
@@ -33,6 +52,17 @@ want:
           templates.zeabur.com/template: app
       data:
         host: app.example.com
-        issuer: letsencrypt
         admin: me@example.com
+    - apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: app
+        namespace: shop
+        labels:
+          app.kubernetes.io/instance: app
+          app.kubernetes.io/version: "1.2.0"
+          templates.zeabur.com/template: app
+      spec:
+        rules: [{host: app.example.com}]
+        tls: [{hosts: [app.example.com], secretName: app-tls}]
   # error: {code: missing-input, input: adminEmail}, in place of objects

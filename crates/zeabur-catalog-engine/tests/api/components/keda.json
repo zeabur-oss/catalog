@@ -2,7 +2,7 @@
   "id": "keda",
   "sourceDigest": "h1:nOvc7blA73VLFbCGxMA2mxdgZO8uSpreGfeLYiKh60U=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "apiServices": [
         "v1beta1.external.metrics.k8s.io"

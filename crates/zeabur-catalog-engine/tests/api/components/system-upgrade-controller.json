@@ -2,7 +2,7 @@
   "id": "system-upgrade-controller",
   "sourceDigest": "h1:lGilXi2t8g4uDt8d6CZviVhxcoApWZdt5DaJ5ZqscdQ=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "plans.upgrade.cattle.io"

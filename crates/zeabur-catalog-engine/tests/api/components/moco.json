@@ -2,7 +2,7 @@
   "id": "moco",
   "sourceDigest": "h1:0BqW37/no1hfulo+h1n8aGJGOix3cTdcYoqv+4BfjGA=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "mysqlclusters.moco.cybozu.com"

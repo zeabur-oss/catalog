@@ -2,7 +2,7 @@
   "id": "mariadb-operator",
   "sourceDigest": "h1:gUSw4AgYrsHoEBpdRYMEp6UJm91KJsCQKFVc6MJn+EI=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "mariadbs.k8s.mariadb.com"

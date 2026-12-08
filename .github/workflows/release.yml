@@ -253,7 +253,7 @@ jobs:
             assets/*
 
   # Publishes the release's api-v<N>.tar.gz to GitHub Pages under /v<N>/
-  # (https://oss-catalog.zeabur.com/v2/). The gh-pages branch keeps every major: a release replaces
+  # (https://oss-catalog.zeabur.com/v3/). The gh-pages branch keeps every major: a release replaces
   # only its own v<N>/, so the last release of an older major stays there. Pages takes the run's
   # commit as the build version and keeps the live site when it is the live one's, so it runs on
   # the tag. A tag from before the daily release has no release.yml that does this; run its

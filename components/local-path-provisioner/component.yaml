@@ -1,11 +1,11 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Volumes on the disk of the node that runs the pod: a hostPath directory per
 # claim, with no network hop and no replication. Light enough for a single-node
 # cluster, where it fits a database that replicates itself or is backed up
 # elsewhere. k3s and KubeSolo already ship it as `local-path`; this component
 # is for clusters that do not (RKE2, or k3s started with `--disable=local-storage`)
 # or that want the storage class chosen and tuned from the catalog.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: Local Path Provisioner

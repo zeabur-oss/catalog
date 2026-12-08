@@ -1,18 +1,18 @@
 ---
 title: Template file format
-description: Learn the fields in template.yaml and the substitution rules for manifests.yaml to write template files.
+description: Learn the fields in template.yaml, how inputs patch manifests.yaml, and the rules for both, to write template files.
 ---
 
 A template is installed per project and can be installed many times. A component, in contrast, is installed once for the whole cluster and used by every project.
 
-A template consists of `template.yaml` and `manifests.yaml`. Define template information in `template.yaml`, and use the permitted field substitutions in `manifests.yaml`.
+A template consists of `template.yaml` and `manifests.yaml`. `manifests.yaml` is plain Kubernetes YAML that `kubectl apply` takes as it is. `template.yaml` gives the template information and the inputs, each with a JSON Schema for its value and the JSON Patch operations that put the value into the objects.
 
 ## template.yaml
 
-The following is a minimal example. For the complete list of fields, see the [template schema](../../schema/v2/template.schema.json). For template requirements, see [Template standards](./template-standards.mdx).
+The following is a minimal example. For the complete list of fields, see the [template schema](../../schema/v3/template.schema.json). For template requirements, see [Template standards](./template-standards.mdx).
 
 ```yaml
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: PostgreSQL
@@ -34,21 +34,25 @@ metadata:
 requires: [{component: cloudnative-pg}]
 
 inputs:
-  - name: databaseName            # the person installing gives it
-    label: Database name
-    description: Name of the database to create.
+  - name: version                 # the person installing gives it
+    label: PostgreSQL version
+    description: The major version.
     locales:
-      zh-TW: {label: 資料庫名稱, description: "要建立的資料庫名稱。"}
-      zh-CN: {label: 数据库名称, description: "要创建的数据库名称。"}
-    required: true
-    validation: {pattern: '^[a-z][a-z0-9_]{0,62}$'}
+      zh-TW: {label: PostgreSQL 版本, description: "主版本。"}
+      zh-CN: {label: PostgreSQL 版本, description: "主版本。"}
+    required: false
+    schema: {type: integer, enum: [16, 17, 18, 19], default: 18}
+    patches:
+      - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
+        patch:
+          - {op: replace, path: /spec/imageCatalogRef/major, value: $value}
   # From n8n: the installer generates this value into a Secret in the
   # template's namespace, so secretRef names no namespace.
   # - name: encryptionKey
   #   description: Deploy-time random secret; preserve it across upgrades.
   #   generate: {type: random, bytes: 32, encoding: base64url}
   #   secretRef: {name: n8n-secrets, key: encryption-key}
-  #   validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+  #   schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security: {...}      # summary, risks with mitigations, unauthenticated and baseline services
 ```
@@ -65,10 +69,9 @@ Put extra inputs, setup and functional checks in `crates/zeabur-catalog-e2e/src/
 - Each database of an operator is a service: a CloudNativePG `Cluster` (port `postgresql`, 5432), a `Dragonfly` (`redis`, 6379), a `MariaDB` (`database`, 3306), a MOCO `MySQLCluster` (`mysql`, 3306), a `PerconaServerMongoDB` (`mongodb`, 27017) and a SeaweedFS `Seaweed` (`s3-http`, 8333). Its resources come from its spec; those of a `Seaweed` are the sum of its master, volume, filer and S3 servers.
 - The ports of a service are the named ports of the Services that select its pods.
 - The resources of a service are the sum of the requests and limits of its containers and its native sidecars (init containers with `restartPolicy: Always`). A quantity that the schema does not take, such as `1.5Gi` or `100u`, is written as whole bytes (`1536Mi`) or whole millicores (`1m`), rounded up.
-- The domains of a service are the hosts of the Ingresses and HTTPRoutes whose backend is a Service that selects its pods. A template with an HTTPRoute requires `traefik`, which installs the Gateway API.
 - The `podSecurity` of a service is the most restrictive Pod Security level that its pods pass.
 
-The template lint refuses manifests that it cannot read this way: a Service that selects no Deployment or StatefulSet, a Service port without a name or that reaches no container port, a host that reaches no service, and two services with the same name.
+The template lint refuses manifests that it cannot read this way: a Service that selects no Deployment or StatefulSet, a Service port without a name or that reaches no container port, a host of an Ingress or HTTPRoute that reaches no service, and two services with the same name.
 
 Pods run at the `restricted` level. If a service needs `baseline`, add the `metadata.name` of its Deployment or StatefulSet to `security.baseline`, and add a risk that tells why:
 
@@ -79,12 +82,27 @@ security:
 
 ## manifests.yaml
 
-`manifests.yaml` supports only field substitution, with the following rules:
+`manifests.yaml` holds the objects as `kubectl apply` takes them:
 
-- The only permitted substitution fields are `{{ .Namespace }}`, `{{ .Domain }}`, `{{ .ClusterIssuer }}`, and `{{ .Inputs.<name> }}` for input values that aren't automatically generated.
-- Conditions, functions, pipelines, and whitespace-trimming markers aren't permitted.
-- Missing input values use `default`; without a `default`, the value is empty.
-- When a template needs options, use input fields with a `default`.
-- Rendered objects must reference a Secret and must not contain automatically generated values.
+- Every value is a working value, such as `example.com` for a domain or `5Gi` for a volume. The file has no `{{ }}` fields.
+- No object has a `metadata.namespace`. The installer sets the namespace of each object.
+- Objects reach each other by fixed names, such as the Service `postgresql-rw`.
+- A string that holds a value of an input reads it from an environment variable of the container, written as `$(NAME)`. Kubernetes expands `$(NAME)` in `command`, `args` and `env` values. For example, Ghost has `env: [{name: DOMAIN, value: example.com}, {name: url, value: https://$(DOMAIN)}]`, and the input `domain` replaces the value of `DOMAIN`. A container that reads the namespace gets it from `fieldRef: {fieldPath: metadata.namespace}`.
+- Rendered objects reference a Secret for a generated value and never hold it.
+
+## Inputs
+
+An input has a `schema` for its value and `patches` that put the value into the objects. A generated input has `generate` and `secretRef` in their place, and patches nothing.
+
+`schema` is a JSON Schema with only these keywords: `type` (`string`, `integer` or `boolean`), `enum`, `pattern`, `maxLength`, `minimum`, `maximum` and `default`. A `pattern` starts with `^` and ends with `$`, and uses only the syntax that [How clients render templates](template-clients.mdx) lists. A form shows an input with `enum` as a list of choices.
+
+Each patch has a `target`, an object of `manifests.yaml` by its `group` (left out for the core group), `version` (left out for any), `kind` and `metadata.name`, and `patch`, a list of [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) operations. `$value` in the `value` of an operation stands for the value of the input. It is the whole value: `https://$value` is not a value. A string that holds the value reads it from an environment variable, as above.
+
+- An input that isn't given, or is given an empty string, applies no patch, so the objects keep what `manifests.yaml` says.
+- The `default` of an input is the value that the objects hold at each path that it replaces, and `zeabur-catalog check` checks this. An optional input without a working value, such as `storageClass`, has no default and adds its field with `add`.
+- Each target names one object of `manifests.yaml` as the file writes it, before any patch applies. An input may rename an object, and the targets of other inputs still find it by its first name.
+- An input named `domain` holds the domain of the app, and one named `clusterIssuer` holds the name of a cert-manager `ClusterIssuer`. A client may fill them in for the person.
+
+The inline releases of a [component](component-format.mdx) take `inputs` with the same rules.
 
 [How clients render templates](template-clients.mdx) gives the checks before rendering and the labels every object gets.

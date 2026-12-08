@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Runs Dragonfly, a Redis-compatible in-memory store, from a Dragonfly object in
 # the tenant's namespace: a primary with replicas, failover, and snapshots to a
 # volume or S3. Dragonfly is source-available, so it is never on by default.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: Dragonfly Operator

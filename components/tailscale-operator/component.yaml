@@ -1,10 +1,10 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Puts a Service or Ingress on the tailnet with no port open to the internet. An
 # Ingress gets a MagicDNS name with a Let's Encrypt certificate, so a host
 # without a domain still serves trusted HTTPS; a Service is proxied as it is,
 # without TLS. Optional: it needs a Tailscale account, and an Ingress needs
 # HTTPS and MagicDNS enabled on the tailnet.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: Tailscale Kubernetes operator

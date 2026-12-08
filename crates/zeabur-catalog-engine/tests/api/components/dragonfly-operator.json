@@ -2,7 +2,7 @@
   "id": "dragonfly-operator",
   "sourceDigest": "h1:PBCpMQ2tfnoZwfvSsVOeSVf66/fA1DW/CcyhBw/zljc=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "dragonflies.dragonflydb.io"

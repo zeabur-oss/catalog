@@ -32,7 +32,7 @@ use crate::check::field_path;
 use crate::render::{Cache, documents, kube_versions};
 
 /// The N of the `/vN/` path. It changes only on an incompatible change.
-pub(crate) const MAJOR: u32 = 2;
+pub(crate) const MAJOR: u32 = 3;
 
 /// The schemas the API publishes under `schema/`.
 const SCHEMAS: [&str; 5] = [
@@ -178,7 +178,7 @@ pub(crate) fn write(
     let schemas = dir.join("schema");
     fs::create_dir_all(&schemas).map_err(|e| format!("{}: {e}", schemas.display()))?;
     for name in SCHEMAS {
-        let from = root.join("schema/v2").join(name);
+        let from = root.join("schema/v3").join(name);
         fs::copy(&from, schemas.join(name)).map_err(|e| format!("{}: {e}", from.display()))?;
     }
     Ok(())
@@ -515,7 +515,7 @@ pub(crate) mod tests {
 
     use super::*;
 
-    const WEB: &str = r#"apiVersion: catalog.zeabur.com/v2
+    const WEB: &str = r#"apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: Web
@@ -568,7 +568,7 @@ detection: {crds: [webs.example.com]}
 security: {summary: Reads nothing., podSecurity: restricted}
 "#;
 
-    const BLOG: &str = r#"apiVersion: catalog.zeabur.com/v2
+    const BLOG: &str = r#"apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: Blog
@@ -626,7 +626,7 @@ kubesolo: {version: v1.3.0}
         "cpu": "1m"}], "measuredOn": "2026-11-21"}]}"#;
 
     /// A catalog with the component `web`, the template `blog`, a run and READMEs of each, and its
-    /// API in `out/v2`.
+    /// API in `out/v3`.
     pub(crate) struct Api(pub(crate) PathBuf);
 
     impl Api {
@@ -634,7 +634,7 @@ kubesolo: {version: v1.3.0}
             let root = std::env::temp_dir()
                 .join(format!("zeabur-catalog-api-{}-{name}", std::process::id()));
             fs::remove_dir_all(&root).unwrap_or_default();
-            let schemas = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../schema/v2"));
+            let schemas = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../schema/v3"));
             for (path, text) in [
                 ("components/web/component.yaml", WEB),
                 ("templates/blog/template.yaml", BLOG),
@@ -650,16 +650,16 @@ kubesolo: {version: v1.3.0}
                 fs::create_dir_all(path.parent().unwrap()).unwrap();
                 fs::write(path, text).unwrap();
             }
-            fs::create_dir_all(root.join("schema/v2")).unwrap();
+            fs::create_dir_all(root.join("schema/v3")).unwrap();
             for name in SCHEMAS {
-                fs::copy(schemas.join(name), root.join("schema/v2").join(name)).unwrap();
+                fs::copy(schemas.join(name), root.join("schema/v3").join(name)).unwrap();
             }
             let cache = Cache::at(root.join("cache"), true);
             write(
                 &root,
                 "0.5.0",
                 &"a".repeat(40),
-                &root.join("out/v2"),
+                &root.join("out/v3"),
                 &cache,
             )
             .unwrap();
@@ -667,7 +667,7 @@ kubesolo: {version: v1.3.0}
         }
 
         pub(crate) fn dir(&self) -> PathBuf {
-            self.0.join("out/v2")
+            self.0.join("out/v3")
         }
 
         pub(crate) fn problems(&self) -> Vec<Problem> {

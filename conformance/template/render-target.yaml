@@ -1,0 +1,36 @@
+description: A target names the object as the file writes it, so a patch that renames an object does not move the targets of other inputs.
+id: app
+template:
+  metadata: {version: "1.0.0"}
+  services: [{name: app}]
+  inputs:
+    - name: name
+      required: false
+      schema: {type: string, pattern: '^[a-z]+$', default: app}
+      patches:
+        - target: {kind: ConfigMap, name: app}
+          patch: [{op: replace, path: /metadata/name, value: $value}]
+    - name: motd
+      required: false
+      schema: {type: string, default: hello}
+      patches:
+        - target: {kind: ConfigMap, name: app}
+          patch: [{op: replace, path: /data/motd, value: $value}]
+manifests: |
+  apiVersion: v1
+  kind: ConfigMap
+  metadata: {name: app}
+  data:
+    motd: hello
+options:
+  namespace: shop
+  inputs: {name: web, motd: hi}
+want:
+  objects:
+    - apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: web
+        namespace: shop
+        labels: {app.kubernetes.io/instance: app, app.kubernetes.io/version: "1.0.0", templates.zeabur.com/template: app}
+      data: {motd: hi}

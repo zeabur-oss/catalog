@@ -2,7 +2,7 @@
   "id": "metrics-server",
   "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "addons": [
         {

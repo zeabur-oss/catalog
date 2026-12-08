@@ -16,6 +16,7 @@ pub(crate) use zeabur_catalog_e2e::templates::CLUSTER_ISSUER;
 use zeabur_catalog_e2e::templates::TemplateTest;
 use zeabur_catalog_e2e::{S3, templates};
 use zeabur_catalog_engine::template;
+use zeabur_catalog_format::input::Scalar;
 use zeabur_catalog_format::order::OrderError;
 use zeabur_catalog_format::problem::{FieldPath, LintProblem, LintRule, Problem, Problems};
 use zeabur_catalog_format::{Catalog, TemplateDir};
@@ -27,10 +28,8 @@ use crate::lint::{self, Subject};
 pub(crate) struct E2e {
     /// The namespace it installs into.
     pub(crate) namespace: String,
-    /// The hostname of its services with domains.
-    pub(crate) domain: String,
     /// The input values.
-    pub(crate) inputs: BTreeMap<String, String>,
+    pub(crate) inputs: BTreeMap<String, Scalar>,
     /// Test objects and additional requirements.
     pub(crate) fixture: TemplateTest,
 }
@@ -40,23 +39,28 @@ impl E2e {
     pub(crate) fn options(&self) -> template::Options<'_> {
         template::Options {
             namespace: &self.namespace,
-            domain: Some(&self.domain),
-            cluster_issuer: Some(CLUSTER_ISSUER),
             inputs: &self.inputs,
         }
     }
 }
 
 /// Template test render options with a placeholder object store.
-pub(crate) fn e2e(id: &str, dir: &TemplateDir) -> E2e {
+///
+/// # Errors
+///
+/// A test value does not fit its input.
+pub(crate) fn e2e(id: &str, dir: &TemplateDir) -> Result<E2e, String> {
     let fixture = templates::test(id, &S3::placeholder());
-    let inputs = fixture.inputs(dir.template.inputs.iter().map(|input| input.name.as_str()));
-    E2e {
+    let inputs = fixture.inputs(
+        &dir.template.inputs,
+        &format!("{id}.example.test"),
+        Some(CLUSTER_ISSUER),
+    )?;
+    Ok(E2e {
         namespace: format!("templates-e2e-{id}"),
-        domain: format!("{id}.example.test"),
         inputs,
         fixture,
-    }
+    })
 }
 
 /// Components whose CRDs a template test can use.
@@ -82,7 +86,7 @@ pub(super) fn check(
     cache: &super::Cache,
 ) -> Result<Vec<Problem>, String> {
     let mut found = Problems::new(&Path::new("templates").join(id).join("manifests.yaml"));
-    let run = e2e(id, dir);
+    let run = e2e(id, dir)?;
     let rendered = template::publish(id, dir)
         .and_then(|published| template::render(id, &published, &dir.manifests, &run.options()));
     let docs = match rendered {
@@ -230,9 +234,12 @@ mod tests {
     fn e2e_inputs_use_the_placeholder_store() {
         let catalog = Catalog::read(&root()).unwrap();
         let dir = &catalog.templates["dify"];
-        let run = super::e2e("dify", dir);
-        assert_eq!(run.inputs["storageEndpoint"], "https://s3.example.test");
-        assert_eq!(run.inputs["storageBucket"], "e2e");
+        let run = super::e2e("dify", dir).unwrap();
+        assert_eq!(
+            run.inputs["storageEndpoint"].to_string(),
+            "https://s3.example.test"
+        );
+        assert_eq!(run.inputs["storageBucket"].to_string(), "e2e");
         let components = super::installs(&catalog, "dify", dir).unwrap();
         assert!(components.contains("seaweedfs-operator"));
     }

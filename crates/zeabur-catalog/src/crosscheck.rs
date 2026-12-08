@@ -13,17 +13,16 @@ use serde::Serialize;
 use serde_json::Value;
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::Catalog;
+use zeabur_catalog_format::input::Scalar;
 
-use crate::render::template::{CLUSTER_ISSUER, e2e};
+use crate::render::template::e2e;
 
 /// The render of one template.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Entry {
     namespace: String,
-    domain: String,
-    cluster_issuer: &'static str,
-    inputs: BTreeMap<String, String>,
+    inputs: BTreeMap<String, Scalar>,
     #[expect(
         clippy::disallowed_types,
         reason = "a template renders objects of any kind, custom resources included"
@@ -36,14 +35,12 @@ pub(crate) fn crosscheck(root: &Path, out: &Path) -> Result<(), String> {
     let catalog = Catalog::read(root).map_err(|e| e.to_string())?;
     let mut all = BTreeMap::new();
     for (id, dir) in &catalog.templates {
-        let run = e2e(id, dir);
+        let run = e2e(id, dir).map_err(|e| format!("templates/{id}: {e}"))?;
         let objects = template::publish(id, dir)
             .and_then(|published| template::render(id, &published, &dir.manifests, &run.options()))
             .map_err(|e| format!("templates/{id}: {e}"))?;
         let entry = Entry {
             namespace: run.namespace,
-            domain: run.domain,
-            cluster_issuer: CLUSTER_ISSUER,
             inputs: run.inputs,
             objects,
         };
@@ -72,8 +69,8 @@ mod tests {
         let all: serde_json::Value = serde_json::from_str(&text).unwrap();
         let ghost = &all["ghost"];
         assert_eq!(ghost["namespace"], "templates-e2e-ghost");
-        assert_eq!(ghost["domain"], "ghost.example.test");
-        assert_eq!(ghost["clusterIssuer"], "ci-selfsigned");
+        assert_eq!(ghost["inputs"]["domain"], "ghost.example.test");
+        assert_eq!(ghost["inputs"]["clusterIssuer"], "ci-selfsigned");
         assert!(ghost["objects"].as_array().is_some_and(|o| o.len() > 1));
     }
 }

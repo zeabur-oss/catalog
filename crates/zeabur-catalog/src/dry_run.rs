@@ -208,7 +208,7 @@ fn components(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), Stri
 /// Security level of its services.
 fn templates(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), String> {
     for (id, template) in &catalog.templates {
-        let run = crate::render::template::e2e(id, template);
+        let run = crate::render::template::e2e(id, template)?;
         let services = zeabur_catalog_engine::template::services(id, template)
             .map_err(|e| format!("templates/{id}: {e}"))?
             .services;

@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Rolls Deployments, StatefulSets and DaemonSets when a ConfigMap or Secret they
 # use changes, whoever changed it. Optional: only workloads that opt in with an
 # annotation restart.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: Stakater Reloader

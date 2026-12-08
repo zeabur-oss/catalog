@@ -2,7 +2,7 @@
   "id": "traefik",
   "sourceDigest": "h1:m7DCLwyLg3k2E1ARvMa8PFhOpxH0SKGXu6S+III8ynw=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "addons": [
         {

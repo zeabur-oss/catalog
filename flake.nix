@@ -170,8 +170,8 @@
             cd src
             zeabur-catalog crosscheck --out crosscheck.json
             tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u+w,go-w,a+rX \
-              -c crosscheck.json conformance schema/v2/select-case.schema.json \
-              schema/v2/template-case.schema.json LICENSE README.md |
+              -c crosscheck.json conformance schema/v3/select-case.schema.json \
+              schema/v3/template-case.schema.json LICENSE README.md |
               gzip -9n > bundle.tar.gz
             mkdir $out
             cp bundle.tar.gz $out/

@@ -2,7 +2,7 @@
   "id": "longhorn",
   "sourceDigest": "h1:DZQJFJ7Y2ote8hpFDwiB3u5ceZM167zA9U7OqWkir2c=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "volumes.longhorn.io",

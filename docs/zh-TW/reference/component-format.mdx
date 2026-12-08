@@ -12,7 +12,7 @@ description: 按照共用外框與元件欄位撰寫 YAML，並用 digest 固定
 元件與範本共用 `apiVersion`、`kind`、`metadata` 與 `requires` 這組外框。`kind` 用來區分元件與範本，`requires` 的每一項是 `{capability: <capability>}` 或 `{component: <id>}`。
 
 ```yaml
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component                   # or Template
 metadata:
   name: Traefik Proxy
@@ -50,7 +50,7 @@ metadata:
 以下是精簡範例。`releases` 按安裝順序列出內容。
 
 ```yaml
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: Traefik Proxy
@@ -84,7 +84,7 @@ releases:                         # installed in order
     urls: [https://github.com/…/releases/download/{version}/standard-install.yaml]
     version: v1.6.3
     urlDigests: [sha256:…]                      # one per URL, in order
-  # or type: inline with manifests: |  objects applied as written
+  # or type: inline with manifests: |  objects applied as written, and inputs: [] that patch them
 
 secrets: []       # Secret keys a person gives or Zeabur generates, created before install
 resources: {...}  # memory it needs while working, on top of idle
@@ -128,6 +128,8 @@ Helm release 有兩層。`values` 是 catalog 這一層：Zeabur 把這些值寫
 `settings` 是一個 JSON Schema（draft 2020-12）物件，描述使用者可以在 release 裡設定哪些值。Zeabur 用這份 schema 產生表單。預設值寫在 `values` 裡並加上註解，不寫在 schema 裡。設了 `required` 的設定，使用者要在安裝前填好。經過 list 的路徑用 `items` 或 `prefixItems`，而且使用者要設定整個 list，因為 Helm 會整個取代 list。`zeabur-catalog check` 會檢查 `settings` 是有效的 schema、每個不再包含其他設定的設定都有 `description`，並用 `settings` 驗證 Rust 測試時實際使用的值。
 
 `generated` 列出 Zeabur 在第一次安裝時產生一次、寫進使用者那一層 `path` 的值。`path` 是以點分隔的 key。
+
+`inline` release 可以寫 `inputs`，格式和[範本輸入](template-format.mdx#輸入)的 `schema`、`patches` 相同。它的 `manifests` 照原樣就能運作，使用者提供的值會修補裡面的物件。VictoriaLogs 就是這樣讓使用者指定磁碟區的 `storageClass`。inline 的輸入不會自動產生。
 
 `secrets` 列出元件的 Secret key。Zeabur 會在安裝前建立每個 Secret。`secretRef` 寫出 Secret、key 和 `namespace`。設了 `required` 的 secret 由使用者提供。設成 `generate: {type: random, bytes: 64, encoding: hex}` 的 secret 會產生 `bytes` 個隨機位元組（12 到 64），再用 `encoding` 編碼：小寫 `hex`，或不含填補字元的 `base64url`。這兩個欄位都必填，安裝工具不用猜長度。一個 secret 只能是 `required` 或自動產生，不能兩者都是。其他 secret 會以空值建立，使用者可以再填。遇到不認得的 `generate.type`，安裝工具不會替它填值。
 
@@ -262,4 +264,4 @@ Renovate 會一起更新映像檔和 chart 的版本與 digest，但無法讀取
 
 每次安裝的結果必須一致。chart 不得產生密鑰或憑證。需要產生的值要放在 `secrets` 或 `generated`。憑證由 cert-manager 提供。如果兩次渲染的結果不同，`zeabur-catalog render` 會失敗。
 
-完整欄位定義請見[元件 JSON Schema](../../../schema/v2/component.schema.json)。
+完整欄位定義請見[元件 JSON Schema](../../../schema/v3/component.schema.json)。

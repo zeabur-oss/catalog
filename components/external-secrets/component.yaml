@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Copies values from an external secret store, such as OpenBao, Vault, 1Password
 # or AWS Secrets Manager, into Kubernetes Secrets and keeps them in sync.
 # Optional: it does nothing until you add a SecretStore.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: External Secrets Operator

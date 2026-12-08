@@ -47,7 +47,7 @@ pub async fn run(subject: Subject<'_>) -> Result<Option<String>> {
         .ok_or("set KUBECONFIG to the disposable cluster's kubeconfig")?;
     let api = std::env::var_os("ZEABUR_CATALOG_API")
         .ok_or("set ZEABUR_CATALOG_API to the built catalog API directory")?;
-    let api = Path::new(&api).join("v2");
+    let api = Path::new(&api).join("v3");
     let cache = std::env::var_os("ZEABUR_CATALOG_CACHE")
         .map(PathBuf::from)
         .map_or_else(cache_dir, Ok)?;
@@ -267,11 +267,14 @@ spec: {selfSigned: {}}
             setup.push(self.ctx.store.credential_secret()?);
         }
         self.ctx.namespace = format!("templates-e2e-{id}");
+        let inputs = fixture.inputs(
+            &declaration.inputs,
+            &format!("{id}.example.test"),
+            needs_certificates.then_some(templates::CLUSTER_ISSUER),
+        )?;
         let options = Options {
             namespace: &self.ctx.namespace,
-            domain: Some(&format!("{id}.example.test")),
-            cluster_issuer: needs_certificates.then_some(templates::CLUSTER_ISSUER),
-            inputs: &fixture.inputs(declaration.inputs.iter().map(|input| input.name.as_str())),
+            inputs: &inputs,
         };
         if let Some(observation) = &mut self.observation {
             observation.versions = crate::observation::template_versions(id, file, &options)?;
