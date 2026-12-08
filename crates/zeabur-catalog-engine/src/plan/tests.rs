@@ -511,3 +511,41 @@ fn the_plan_shows_what_a_namespace_change_warns_about() {
     assert_eq!(write.warnings, [BREAKS_RESTRICTED]);
     assert_eq!(enforce(&write), None);
 }
+
+/// Given Gateway API's `HTTPRoute` CRD from another installation at `version`, the plan of
+/// Traefik's install.
+fn traefik_with_gateway_api(version: &str) -> Result<Plan, PlanError> {
+    let cluster = k3s(true);
+    cluster.put(
+        &erase::<CustomResourceDefinition>(),
+        object(json!({
+            "apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition",
+            "metadata": {"name": "httproutes.gateway.networking.k8s.io",
+                         "annotations": {"gateway.networking.k8s.io/bundle-version": version}},
+        })),
+    );
+    plan(&cluster, Action::Install, "traefik", &Values::new())
+}
+
+/// Given Gateway API CRDs from another installation, older than the ones Traefik's release
+/// brings, when Traefik's install is planned, then it is refused with the CRD and both versions.
+/// The same or a newer version leaves the CRD release out.
+#[test]
+fn a_skipped_release_with_older_crds_is_refused() {
+    assert_eq!(
+        traefik_with_gateway_api("v1.5.1"),
+        Err(PlanError::OlderCrd {
+            component: "traefik".to_owned(),
+            crd: "httproutes.gateway.networking.k8s.io".to_owned(),
+            found: "v1.5.1".to_owned(),
+            needed: "v1.6.3".to_owned(),
+        })
+    );
+    for version in ["v1.6.3", "v1.7.0"] {
+        let plan = traefik_with_gateway_api(version).unwrap();
+        assert!(
+            plan.steps.iter().all(|s| s.release != "gateway-api-crds"),
+            "{version}"
+        );
+    }
+}
