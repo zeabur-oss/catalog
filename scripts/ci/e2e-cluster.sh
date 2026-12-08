@@ -169,6 +169,15 @@ start_kubesolo() {
   host_ready "$config"
   rollout kube-system coredns
   rollout local-path-storage local-path-provisioner
+  # KubeSolo's webhook adds kubernetes.io/hostname to the nodeSelector of each new Job.
+  # helm-controller then finds its install Job changed and replaces it again and again, so no
+  # chart installs. The webhook also sets a Pod's nodeName, so Jobs need no rule. KubeSolo
+  # writes its rules again when it starts. zeabur-installer does the same after each start.
+  kubectl wait --for=create mutatingwebhookconfiguration/webhook.kubesolo.io --timeout=5m
+  kubectl patch mutatingwebhookconfiguration webhook.kubesolo.io --type=json -p '[
+    {"op": "test", "path": "/webhooks/0/rules/0/resources", "value": ["pods", "persistentvolumeclaims", "jobs"]},
+    {"op": "replace", "path": "/webhooks/0/rules/0/resources", "value": ["pods", "persistentvolumeclaims"]}
+  ]'
   helm_controller
 }
 

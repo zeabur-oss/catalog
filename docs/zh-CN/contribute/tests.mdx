@@ -202,7 +202,7 @@ Tailscale 需要 OAuth 凭据才能就绪。只有明确指定 Tailscale 或选�
 
 - k3s 不启用自带的 Traefik 和 metrics-server。
 - RKE2 不启用自带的 ingress controller 和 metrics-server，并加装 local-path-provisioner 作为默认 StorageClass。
-- KubeSolo 会另外安装独立的 helm-controller。KubeSolo 还没有支持最新 Kubernetes 次版本的版本，所以会比其他发行版低一个次版本。
+- KubeSolo 会另外安装独立的 helm-controller，并从 KubeSolo webhook 的规则中移除 `jobs`，原因见[各 Kubernetes 发行版的差异](../reference/distributions.mdx)。KubeSolo 还没有支持最新 Kubernetes 次版本的版本，所以会比其他发行版低一个次版本。
 
 接着，测试会使用和 kind 相同的配置值，对每个组件运行 `full`。组件的 `distributions` 没有列出这个发行版时，就不会在上面测试。模板不在这些发行版上测试。
 
