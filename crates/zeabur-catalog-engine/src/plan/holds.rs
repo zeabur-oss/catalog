@@ -41,13 +41,15 @@ pub fn holds(desired: &DynamicObject, found: &DynamicObject) -> bool {
     covers(
         found.data.get(field).unwrap_or(&empty),
         desired.data.get(field).unwrap_or(&empty),
+        Null::MatchesAny,
     )
 }
 
 /// Whether the cluster's `spec.values` holds the person's layer: every key of the layer, with its
-/// value, and no other key that [`SETTINGS_FIELD_MANAGER`] owns. A key that another field manager
-/// set (`kubectl`) stays after an apply that leaves it out [ssa], so it does not count. An object
-/// without field managers holds only the same values.
+/// value, and no other key that [`SETTINGS_FIELD_MANAGER`] owns. A `null` in the layer is a value
+/// that removes the chart's default, so only a `null` in the cluster holds it. A key that another
+/// field manager set (`kubectl`) stays after an apply that leaves it out [ssa], so it does not
+/// count. An object without field managers holds only the same values.
 ///
 /// [ssa]: https://kubernetes.io/docs/reference/using-api/server-side-apply/#field-management
 fn layer_holds(desired: &DynamicObject, found: &DynamicObject) -> bool {
@@ -62,7 +64,7 @@ fn layer_holds(desired: &DynamicObject, found: &DynamicObject) -> bool {
     let Some(entries) = found.metadata.managed_fields.as_ref() else {
         return found_values == desired_values;
     };
-    if !covers(&found_values, &desired_values) {
+    if !covers(&found_values, &desired_values, Null::IsAValue) {
         return false;
     }
     let mut owned = Vec::new();
@@ -111,13 +113,23 @@ fn source_digest(object: &DynamicObject) -> Option<&String> {
     object.metadata.annotations.as_ref()?.get(SOURCE_DIGEST)
 }
 
+/// What a `null` in `desired` means to [`covers`].
+#[derive(Clone, Copy)]
+enum Null {
+    /// An unset field: any value holds it.
+    MatchesAny,
+    /// A value: only a `null` holds it. The API server keeps a `null` that an apply sets, so a
+    /// missing field was never set to `null`.
+    IsAValue,
+}
+
 /// Whether every field of `desired` is in `found` with the same value.
-fn covers(found: &Value, desired: &Value) -> bool {
+fn covers(found: &Value, desired: &Value, null: Null) -> bool {
     match (found, desired) {
         (Value::Object(found), Value::Object(desired)) => desired
             .iter()
-            .all(|(k, v)| found.get(k).is_some_and(|f| covers(f, v))),
-        (_, Value::Null) => true,
+            .all(|(k, v)| found.get(k).is_some_and(|f| covers(f, v, null))),
+        (_, Value::Null) => matches!((found, null), (_, Null::MatchesAny) | (Value::Null, _)),
         _ => found == desired,
     }
 }
@@ -210,5 +222,47 @@ mod tests {
             &namespace(digest("h1:a")),
             &namespace(digest("h1:b"))
         ));
+    }
+
+    /// Given a person who changes a setting to `null`, when the plan compares the layer with the
+    /// cluster, then the old value and a missing key do not hold it, and a `null` does.
+    #[test]
+    fn a_setting_changed_to_null_is_written() {
+        let config = |values: Value| {
+            object(json!({
+                "apiVersion": "helm.cattle.io/v1", "kind": "HelmChartConfig",
+                "metadata": {"name": "velero", "namespace": "kube-system"},
+                "spec": {"values": values},
+            }))
+        };
+        let owned = |mut found: DynamicObject| {
+            found.metadata.managed_fields = Some(vec![ManagedFieldsEntry {
+                manager: Some(SETTINGS_FIELD_MANAGER.to_owned()),
+                operation: Some("Apply".to_owned()),
+                fields_v1: Some(FieldsV1(
+                    json!({"f:spec": {"f:values": {"f:a": {"f:foo": {}}}}}),
+                )),
+                ..ManagedFieldsEntry::default()
+            }]);
+            found
+        };
+        let desired = config(json!({"a": {"foo": null}}));
+        assert!(!holds(
+            &desired,
+            &owned(config(json!({"a": {"foo": "old"}})))
+        ));
+        assert!(!holds(&desired, &config(json!({"a": {"foo": "old"}}))));
+        assert!(holds(&desired, &owned(config(json!({"a": {"foo": null}})))));
+        assert!(!holds(&desired, &owned(config(json!({"a": {}})))));
+
+        // A chart's own null still leaves the field to the cluster.
+        let chart = object(json!({
+            "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+            "metadata": {"name": "velero", "namespace": "kube-system"},
+            "spec": {"chart": "velero", "valuesContent": null},
+        }));
+        let mut found = chart.clone();
+        found.data["spec"]["valuesContent"] = json!("a: 1\n");
+        assert!(holds(&chart, &found));
     }
 }
