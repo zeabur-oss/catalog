@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use futures_util::{TryStreamExt as _, stream};
 use k8s_openapi::api::core::v1::{Container, Node, Pod, PodSpec, SecurityContext};
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
-use kube::api::ListParams;
+use kube::api::{ListParams, LogParams};
 use kube::runtime::wait::await_condition;
 use kube::{Api, ResourceExt};
 use tokio::time::timeout_at;
@@ -123,6 +123,7 @@ pub async fn run(subject: Subject<'_>) -> Result<Option<String>> {
         Ok(Err(error)) => vec![error.to_string()],
         Err(error) => vec![format!("test deadline: {error}")],
     };
+    errors.extend(failure_logs(&cluster, &snapshot, subject, &errors).await);
     let leftovers = test.cleanup(&before, &mut errors).await;
     if let Err(error) = Box::pin(inventory::check(&cluster, &before, &leftovers)).await {
         errors.push(error.to_string());
@@ -429,6 +430,60 @@ async fn node_setup(ctx: &mut Context<'_>, script: &str) -> Result {
     .try_buffer_unordered(8)
     .try_for_each(|()| async { Ok(()) })
     .await
+}
+
+/// How many lines of each container's log a failed trial prints.
+const LOG_LINES: i64 = 50;
+
+/// When a component's trial failed, the last lines of each container's log in its namespaces,
+/// init containers first, so that the failure shows what the component did.
+async fn failure_logs(
+    cluster: &KubeCluster,
+    snapshot: &Snapshot,
+    subject: Subject<'_>,
+    errors: &[String],
+) -> Option<String> {
+    let Subject::Component(id) = subject else {
+        return None;
+    };
+    let file = snapshot.components.get(id).filter(|_| !errors.is_empty())?;
+    let namespaces: BTreeSet<&str> = (file.declaration.releases.iter())
+        .filter_map(|release| release.namespace())
+        .collect();
+    let mut out = Vec::new();
+    for namespace in namespaces {
+        let api = Api::<Pod>::namespaced(cluster.client().clone(), namespace);
+        let pods = match api.list(&ListParams::default()).await {
+            Ok(pods) => pods,
+            Err(error) => {
+                out.push(format!("listing the Pods in {namespace}: {error}"));
+                continue;
+            }
+        };
+        for pod in pods {
+            let name = pod.name_any();
+            let containers = pod
+                .spec
+                .iter()
+                .flat_map(|spec| (spec.init_containers.iter().flatten()).chain(&spec.containers));
+            for container in containers {
+                let params = LogParams {
+                    container: Some(container.name.clone()),
+                    tail_lines: Some(LOG_LINES),
+                    ..LogParams::default()
+                };
+                let logs = match api.logs(&name, &params).await {
+                    Ok(text) => text.trim_end().to_owned(),
+                    Err(error) => error.to_string(),
+                };
+                out.push(format!(
+                    "logs of {namespace}/{name} {}:\n{logs}",
+                    container.name
+                ));
+            }
+        }
+    }
+    Some(out.join("\n"))
 }
 
 /// The phase of a node setup Pod.
