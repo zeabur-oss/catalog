@@ -143,9 +143,10 @@ jobs:
           git fetch --depth=1 origin "refs/tags/$LATEST"
           git archive FETCH_HEAD measurements | tar -x
           nix develop -c cargo run --locked -p zeabur-catalog -- measurements merge --into measurements downloaded
+      # The distributions that e2e-kind and e2e-hosts test (KubeSolo waits for #765).
       - name: Nothing is stale
         run: |
-          matrix=$(nix develop -c cargo run --locked --quiet -p zeabur-catalog -- e2e-list --tier full --measurements measurements)
+          matrix=$(nix develop -c cargo run --locked --quiet -p zeabur-catalog -- e2e-list --tier full --distributions kind,k3s,rke2 --measurements measurements)
           stale=$(jq -r '.include[] | "\(.distribution) \(.nodes) \(.arch) \(.tests)"' <<< "$matrix")
           if [[ -n $stale ]]; then
             echo "::error::these have no passing measurement of their current inputs (distribution, nodes, architecture, ID):"
