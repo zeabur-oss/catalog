@@ -1,6 +1,6 @@
 ---
 name: zeabur-catalog-dev
-description: Development loop for the Zeabur Catalog repository — the checks CI runs, the cluster test tiers, and the rules for value comments and for manifests at scale. Use before changing any component, template, Go tool, Nix or CI file in this repo.
+description: Development loop for the Zeabur Catalog repository — the checks CI runs, the cluster test tiers, and the rules for value comments and for manifests at scale. Use before changing any component, template, Rust, Nix or CI file in this repo.
 ---
 
 # Zeabur Catalog development loop
@@ -12,7 +12,6 @@ Data format and how to add a component or template: `docs/contribute/add-compone
 Each pull request job is `nix develop -c scripts/ci/<job>.sh` (the jobs of `.github/workflows/ci.yml`).
 The Release workflow builds its files with `scripts/ci/release.sh <version> <dir>`. Underneath:
 ```sh
-nix develop -c go test ./...
 nix develop -c cargo run -p zeabur-catalog -- check  # schema, licences, references, value comments, template rules
 nix develop -c cargo run -p zeabur-catalog -- schema # writes schema/v2 from the Rust types; edit those, not the output
 nix build .#api  # the static API into result/v2, checked against the schemas; after a pin changes, scripts/update-charts-hash.sh
@@ -30,7 +29,7 @@ uses its own local API server and needs no Docker.
 nix develop -c scripts/ci/check.sh
 nix develop -c scripts/ci/e2e.sh component::<id>
 nix develop -c scripts/ci/e2e.sh template::<id>
-nix develop -c go run ./tools/cmd/catalog e2e -tier full <id>
+ZEABUR_CATALOG_DISTRIBUTION=kind nix develop -c scripts/ci/e2e.sh component::<id>
 ```
 
 The default Rust test installs, waits and removes the subject. For test values, prerequisites
@@ -39,7 +38,11 @@ or functional checks, add `crates/zeabur-catalog-e2e/src/components/<id>.rs` or
 
 `zeabur-catalog e2e-list --since <commit>` prints the merge queue matrix. It selects changed
 subjects and subjects that install a changed component. Changes to shared Rust or CI files
-add representative tests. A change to `config/kubernetes.yaml` selects every test.
+add representative tests. A change to `config/kubernetes.yaml` selects every test. For the full-tier matrix, use
+`zeabur-catalog e2e-list --tier full --measurements measurements`. Use
+`--distributions kind,k3s` to limit the matrix. To save observations, set
+`ZEABUR_CATALOG_OBSERVATIONS` when running the trials. Merge them with
+`zeabur-catalog measurements merge --into measurements <observation-dir>`.
 
 ## Values and manifests
 

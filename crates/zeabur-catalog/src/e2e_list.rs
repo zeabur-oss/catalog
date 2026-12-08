@@ -119,7 +119,7 @@ fn all(catalog: &Catalog) -> BTreeSet<String> {
 }
 
 /// Resolves an ID or an explicit test name.
-fn name(catalog: &Catalog, value: &str) -> Result<String, String> {
+pub(crate) fn name(catalog: &Catalog, value: &str) -> Result<String, String> {
     let (kind, id) = value
         .split_once("::")
         .map_or((None, value), |(kind, id)| (Some(kind), id));

@@ -1,15 +1,13 @@
-# The chart and manifest downloads and the Go caches.
+# The chart and manifest cache.
 name: downloads
-description: Restores and saves the chart, manifest and Go caches
+description: Restores and saves the chart and manifest cache
 runs:
   using: composite
   steps:
-    - name: Restore and save the chart, manifest and Go caches
+    - name: Restore and save the chart and manifest cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.cache/catalog
-          ~/.cache/go-build
-          ~/go/pkg/mod
-        key: downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum', 'components/*/component.yaml') }}
+        key: downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('components/*/component.yaml') }}
         restore-keys: downloads-${{ runner.os }}-${{ runner.arch }}-

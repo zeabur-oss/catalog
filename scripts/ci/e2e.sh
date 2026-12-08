@@ -2,6 +2,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+# shellcheck source=scripts/ci/e2e-cluster.sh
+source scripts/ci/e2e-cluster.sh
+
+distribution=${ZEABUR_CATALOG_DISTRIBUTION:-kind}
+nodes=${ZEABUR_CATALOG_NODES:-1}
+case "$distribution/$nodes" in
+  kind/1|kind/3|k3s/1|rke2/1|kubesolo/1) ;;
+  *) echo "Unsupported cluster profile: $distribution with $nodes nodes" >&2; exit 2 ;;
+esac
+if [[ $distribution != kind || $nodes != 1 ]]; then
+  export ZEABUR_CATALOG_DISTRIBUTION="$distribution"
+fi
+
 if (( $# == 0 )); then
   echo "usage: scripts/ci/e2e.sh component::<id>|template::<id> ..." >&2
   exit 2
@@ -16,16 +29,25 @@ for test in "$@"; do
   filter+="${filter:+ | }test(=$test)"
 done
 
+if [[ -n ${ZEABUR_CATALOG_OBSERVATIONS:-} ]]; then
+  mkdir -p "$ZEABUR_CATALOG_OBSERVATIONS"
+  export ZEABUR_CATALOG_OBSERVATIONS
+  ZEABUR_CATALOG_OBSERVATIONS=$(cd "$ZEABUR_CATALOG_OBSERVATIONS" && pwd)
+fi
+
 work=$(mktemp -d)
 suffix=${work##*.}
 cluster="catalog-${suffix,,}"
 export KUBECONFIG="$work/kubeconfig"
+host_started=false
 cleanup() {
   local status=$?
   trap - EXIT
-  echo "Deleting kind cluster $cluster"
-  if ! kind delete cluster --name "$cluster" --kubeconfig "$KUBECONFIG" && (( status == 0 )); then
-    status=1
+  if [[ $distribution == kind ]]; then
+    echo "Deleting kind cluster $cluster"
+    kind delete cluster --name "$cluster" --kubeconfig "$KUBECONFIG" || status=1
+  elif [[ $host_started == true ]]; then
+    reset_host "$distribution" || status=1
   fi
   rm -rf "$work"
   exit "$status"
@@ -34,53 +56,11 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-config="$work/kind.yaml"
-cat > "$config" <<'YAML'
-apiVersion: kind.x-k8s.io/v1alpha4
-kind: Cluster
-nodes:
-  - role: control-plane
-YAML
-
-if [[ -n ${ZEABUR_REGISTRY_MIRRORS:-} ]]; then
-  IFS=, read -ra mirrors <<< "$ZEABUR_REGISTRY_MIRRORS"
-  for entry in "${mirrors[@]}"; do
-    entry="${entry#"${entry%%[![:space:]]*}"}"
-    entry="${entry%"${entry##*[![:space:]]}"}"
-    registry=${entry%%=*}
-    endpoint=${entry#*=}
-    if [[ $entry != *=* || ! $registry =~ ^[a-zA-Z0-9][a-zA-Z0-9.:-]*$ || -z $endpoint ]]; then
-      echo "ZEABUR_REGISTRY_MIRRORS expects registry=endpoint" >&2
-      exit 2
-    fi
-    mkdir -p "$work/certs.d/$registry"
-    endpoint_toml=$(jq -n --arg endpoint "$endpoint" '$endpoint')
-    printf 'server = "https://%s"\n\n[host.%s]\n  capabilities = ["pull", "resolve"]\n' \
-      "$registry" "$endpoint_toml" > "$work/certs.d/$registry/hosts.toml"
-  done
-  cat >> "$config" <<YAML
-    extraMounts:
-      - hostPath: $work/certs.d
-        containerPath: /etc/containerd/certs.d
-        readOnly: true
-containerdConfigPatches:
-  - |
-    [plugins."io.containerd.grpc.v1.cri".registry]
-      config_path = "/etc/containerd/certs.d"
-YAML
+if [[ $distribution == kind ]]; then
+  start_kind "$nodes"
+else
+  start_host "$distribution"
 fi
-
-pins=config/kubernetes.yaml
-kind create cluster --name "$cluster" --image "kindest/node:$(yq -r '.e2e.version' "$pins")" \
-  --kubeconfig "$KUBECONFIG" --config "$config" --wait 5m
-
-controller_version=$(yq -r '.helmController.version' "$pins")
-controller_sha=$(yq -r '.helmController.sha256' "$pins")
-curl -fsSL --retry 4 -o "$work/helm-controller.yaml" \
-  "https://github.com/k3s-io/helm-controller/releases/download/$controller_version/deploy-cluster-scoped.yaml"
-printf '%s  %s\n' "$controller_sha" "$work/helm-controller.yaml" | sha256sum --check
-kubectl apply --server-side -f "$work/helm-controller.yaml"
-kubectl -n helm-controller rollout status deployment/helm-controller --timeout=5m
 
 cargo_command=(cargo)
 if command -v kache >/dev/null; then
@@ -93,4 +73,10 @@ if [[ -n ${ZEABUR_CATALOG_CACHE:-} ]]; then
 fi
 "${cargo_command[@]}" run --locked -p zeabur-catalog -- api --version 0.0.0 \
   --out "$ZEABUR_CATALOG_API" "${cache_args[@]}"
-"${cargo_command[@]}" nextest run --locked -p zeabur-catalog-e2e --run-ignored only --no-fail-fast --success-output final -E "$filter"
+if ! "${cargo_command[@]}" nextest run --locked -p zeabur-catalog-e2e --run-ignored only --no-fail-fast --success-output final -E "$filter"; then
+  # The cluster as the failed trials left it.
+  kubectl get helmcharts.helm.cattle.io,jobs,pods -A -o wide || true
+  kubectl get events -A --sort-by=.lastTimestamp | tail -n 80 || true
+  kubectl get helmcharts.helm.cattle.io,jobs -A -o yaml || true
+  exit 1
+fi

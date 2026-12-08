@@ -1,7 +1,7 @@
 # full: installs each component in a fresh cluster, on amd64 and arm64:
 # dependencies first, idle memory and CPU once they are stable, health and
 # smoke checks, uninstall and residue check. It tests what is stale against the
-# measurements of the release tag in measurements (catalog list -tier full).
+# measurements of the release tag in measurements (zeabur-catalog e2e-list --tier full).
 # distributions picks the distributions of one call; a matrix holds at most 256
 # jobs, so release.yml calls it once for kind and once for the host distributions.
 # Every run installs the same values.
@@ -12,8 +12,7 @@
 #   node, test the components that their distributions allow, and record a
 #   measurement for each.
 # - The matrix leaves out a component or template on an architecture that it,
-#   or a component that it requires, does not list in architectures; list logs
-#   each as skipped.
+#   or a component it requires, does not support.
 # - The jobs restore only the downloads that they check on every read
 #   (.github/actions/e2e-downloads): release.yml commits their measurements to
 #   a release tag.
@@ -34,6 +33,22 @@ on:
       ran:
         description: Whether the matrix had a job
         value: ${{ jobs.matrix.outputs.ran }}
+  # Runs the full tier of a branch without a release.
+  workflow_dispatch:
+    inputs:
+      distributions:
+        description: Full tier distributions, separated by commas; kind runs with 1 and 3 nodes
+        type: string
+        required: true
+      measurements:
+        description: The release tag whose measurements/ the run compares with
+        type: string
+        required: true
+
+# release.yml calls this once for kind and once for the host distributions.
+concurrency:
+  group: e2e-${{ github.ref }}-${{ inputs.distributions }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -50,7 +65,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The catalog command builds zeabur-catalog to work out sourceDigest, with the dev shell's Rust.
       - name: Set up Nix
         uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
       - name: Read the measurements of the release tag
@@ -60,11 +74,13 @@ jobs:
         run: |
           git fetch --depth=1 origin "refs/tags/$TAG"
           git archive FETCH_HEAD measurements | tar -x
-      - name: List the components to test
+      - name: List the trials to run
         id: list
         env:
           DISTRIBUTIONS: ${{ inputs.distributions }}
-        run: echo "matrix=$(nix develop -c go run ./tools/cmd/catalog list -tier full -distributions "$DISTRIBUTIONS")" >> "$GITHUB_OUTPUT"
+        run: |
+          matrix=$(nix develop -c cargo run --locked --quiet -p zeabur-catalog -- e2e-list --tier full --distributions "$DISTRIBUTIONS" --measurements measurements)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   e2e:
     needs: matrix
@@ -78,7 +94,7 @@ jobs:
       max-parallel: 6
       matrix:
         include: ${{ fromJSON(needs.matrix.outputs.matrix).include }}
-    name: ${{ matrix.distribution }} ${{ matrix.nodes }}-node ${{ matrix.arch }} ${{ matrix.component || matrix.template }}
+    name: ${{ matrix.distribution }} ${{ matrix.nodes }}-node ${{ matrix.arch }} ${{ matrix.tests }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,11 +105,10 @@ jobs:
       - name: Restore the checked downloads
         uses: ./.github/actions/e2e-downloads
       - name: iSCSI module for Longhorn
-        if: matrix.component == 'longhorn'
+        if: matrix.tests == 'component::longhorn'
         run: sudo modprobe iscsi_tcp
-      # A distribution on the host runs without Docker, as on a server;
-      # KubeSolo requires it. Stopping Docker leaves
-      # its netfilter rules behind, among them the FORWARD policy DROP: pod
+      # Host distributions run without Docker; KubeSolo needs it stopped.
+      # Stopping Docker leaves its netfilter rules behind, among them the FORWARD policy DROP: pod
       # traffic to the outside is forwarded without a mark that kube-proxy
       # accepts, so CoreDNS cannot reach its upstream and pods resolve no
       # external name. Remove the rules as uninstalling Docker would; the
@@ -111,27 +126,23 @@ jobs:
           done
       - name: e2e
         env:
-          DISTRIBUTION: ${{ matrix.distribution }}
-          NODES: ${{ matrix.nodes }}
-          ID: ${{ matrix.component || matrix.template }}
-        run: nix develop -c go run ./tools/cmd/catalog e2e -tier full -distribution "$DISTRIBUTION" -nodes "$NODES" -write "$ID"
-      - name: Keep only this job's measurement
-        if: always()
-        env:
-          FILE: measurements/${{ matrix.component && format('components/{0}', matrix.component) || format('templates/{0}', matrix.template) }}.json
-        run: mkdir -p measurements && find measurements -type f ! -path "$FILE" -delete
+          ZEABUR_CATALOG_DISTRIBUTION: ${{ matrix.distribution }}
+          ZEABUR_CATALOG_NODES: ${{ matrix.nodes }}
+          ZEABUR_CATALOG_OBSERVATIONS: observations
+          TEST: ${{ matrix.tests }}
+        run: nix develop -c scripts/ci/e2e.sh "$TEST"
       - name: Name the measurement artifact
         id: name
         if: always()
         env:
-          NAME: ${{ matrix.distribution }}-${{ matrix.nodes }}-${{ matrix.arch }}-${{ matrix.component || format('template-{0}', matrix.template) }}
-        run: echo "name=${NAME//\//-}" >> "$GITHUB_OUTPUT"
-      - name: Upload the measurement
+          NAME: ${{ matrix.distribution }}-${{ matrix.nodes }}-${{ matrix.arch }}-${{ matrix.tests }}
+        run: echo "name=${NAME//::/-}" >> "$GITHUB_OUTPUT"
+      - name: Upload the observation
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: measurements-${{ steps.name.outputs.name }}
-          path: measurements/
+          path: observations/
           if-no-files-found: ignore
 
   budget:
@@ -157,12 +168,13 @@ jobs:
         run: |
           git fetch --depth=1 origin "refs/tags/$TAG"
           git archive FETCH_HEAD measurements | tar -x
-      - name: Download the 1-node kind amd64 measurements
+      - name: Download the 1-node kind amd64 observations
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: measurements-kind-1-amd64-*
-          path: measurements/
-          merge-multiple: true
-      # Budget renders each component to read its replicas, which needs helm.
+          path: observations/
       - name: Check the budget
-        run: nix develop -c go run ./tools/cmd/catalog budget
+        run: |
+          mkdir -p observations
+          nix develop -c cargo run --locked -p zeabur-catalog -- measurements merge --into measurements observations
+          nix develop -c cargo run --locked -p zeabur-catalog -- measurements budget

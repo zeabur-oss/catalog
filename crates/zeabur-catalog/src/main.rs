@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 
 mod api;
+mod budget;
 mod check;
 mod compat;
 mod crosscheck;
@@ -14,6 +15,7 @@ mod dry_run;
 mod e2e_list;
 mod install;
 mod lint;
+mod measurements;
 mod policy;
 mod render;
 mod secrets;
@@ -91,16 +93,57 @@ enum Command {
     Services,
     /// Prints the cluster test matrix for these IDs or a range of commits.
     E2eList {
+        /// Cluster test tier.
+        #[arg(long, value_enum, default_value = "smoke")]
+        tier: Tier,
+        /// Full-tier distributions, separated by commas.
+        #[arg(long, value_delimiter = ',', requires = "tier")]
+        distributions: Vec<String>,
+        /// Measurements to compare against for the full tier.
+        #[arg(long, requires = "tier")]
+        measurements: Option<PathBuf>,
         /// Select what changed since this commit.
         #[arg(long, conflicts_with = "ids")]
         since: Option<String>,
         /// Component IDs, template IDs or trial names.
         ids: Vec<String>,
     },
+    /// Merge and check full-tier measurements.
+    Measurements {
+        #[command(subcommand)]
+        command: MeasurementCommand,
+    },
     /// Installs catalog components or applies templates.
     Install(install::InstallArgs),
     /// Removes catalog components and prints their leftovers.
     Remove(install::ClusterArgs),
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum Tier {
+    Smoke,
+    Full,
+}
+
+#[derive(Subcommand)]
+enum MeasurementCommand {
+    /// Replace observed environments and remove measurements with outdated inputs.
+    Merge {
+        /// Destination measurement directory.
+        #[arg(long)]
+        into: PathBuf,
+        /// Observation files or directories.
+        #[arg(required = true)]
+        observations: Vec<PathBuf>,
+    },
+    /// Check the one-node idle memory budget.
+    Budget {
+        /// Measurement directory.
+        #[arg(long, default_value = "measurements")]
+        measurements: PathBuf,
+        #[command(flatten)]
+        cache: CacheArgs,
+    },
 }
 
 #[derive(clap::Args)]
@@ -145,7 +188,39 @@ fn main() -> ExitCode {
         Command::Digest { dirs } => digest(&dirs),
         Command::Schema => schema(),
         Command::Services => services(root),
-        Command::E2eList { since, ids } => e2e_list::list(root, since.as_deref(), &ids),
+        Command::E2eList {
+            tier,
+            distributions,
+            measurements,
+            since,
+            ids,
+        } => match tier {
+            Tier::Full if since.is_some() => Err("--since applies to the smoke tier".to_owned()),
+            Tier::Full => measurements::list(
+                root,
+                measurements
+                    .as_deref()
+                    .unwrap_or_else(|| Path::new("measurements")),
+                &distributions,
+                &ids,
+            )
+            .map_err(|e| e.to_string()),
+            Tier::Smoke if !distributions.is_empty() || measurements.is_some() => {
+                Err("--distributions and --measurements apply to the full tier".to_owned())
+            }
+            Tier::Smoke => e2e_list::list(root, since.as_deref(), &ids),
+        },
+        Command::Measurements { command } => match command {
+            MeasurementCommand::Merge { into, observations } => {
+                measurements::merge(root, &into, &observations).map_err(|e| e.to_string())
+            }
+            MeasurementCommand::Budget {
+                measurements,
+                cache,
+            } => cache
+                .open(false)
+                .and_then(|cache| budget::check(root, &measurements, &cache)),
+        },
         Command::Install(args) => install::install_command(root, args),
         Command::Remove(args) => install::remove_command(root, args),
     };

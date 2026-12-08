@@ -67,7 +67,7 @@ impl Cache {
         Self { dir, offline }
     }
 
-    /// `catalog` in the user's cache directory, the one Go's `os.UserCacheDir` names.
+    /// `catalog` in the user's cache directory.
     pub(crate) fn user() -> Result<Self, String> {
         zeabur_catalog_kube::cache_dir().map(|dir| Self::at(dir, false))
     }
@@ -930,7 +930,7 @@ mod tests {
         assert_eq!(got.get("additionalProperties"), None);
     }
 
-    /// The answers of `catalog.PinnedImage`, `^[^\s]+@sha256:[a-f0-9]{64}$` in Go's RE2.
+    /// Examples of accepted and rejected digest-pinned image references.
     #[test]
     fn a_pinned_image_is_what_the_go_pattern_matches() {
         let digest = "a".repeat(64);

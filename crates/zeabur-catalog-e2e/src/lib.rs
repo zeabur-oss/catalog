@@ -1,11 +1,14 @@
 #![doc = include_str!("../README.md")]
 
 mod checks;
+mod idle;
 mod inventory;
+mod observation;
 mod run;
 mod s3;
 
 pub mod components;
+pub mod measurements;
 pub mod templates;
 
 use std::future::Future;

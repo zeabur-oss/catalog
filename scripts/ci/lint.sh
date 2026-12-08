@@ -4,14 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 fmt() {
-  local unformatted
-  unformatted=$(gofmt -l .)
-  if [[ -n "$unformatted" ]]; then
-    echo "gofmt -w these files:" >&2
-    echo "$unformatted" >&2
-    exit 1
+  if command -v kache >/dev/null; then
+    kache cargo -- fmt --all --check
+  else
+    cargo fmt --all --check
   fi
-  cargo fmt --all --check
   nixfmt --check flake.nix
 }
 
@@ -19,7 +16,11 @@ case "${1:-all}" in
   fmt) fmt ;;
   all)
     fmt
-    shellcheck scripts/*.sh scripts/ci/*.sh scripts/hooks/pre-commit
+    if [[ -e go.mod || -e go.sum || -e tools || -e config/e2e.yaml ]]; then
+      echo "Remove the retired catalog tools and their test configuration." >&2
+      exit 1
+    fi
+    shellcheck -x scripts/*.sh scripts/ci/*.sh scripts/hooks/pre-commit
     scripts/ci/patterns.sh
     jactionlint
     ;;

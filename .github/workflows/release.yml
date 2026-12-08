@@ -96,7 +96,8 @@ jobs:
     if: needs.plan.outputs.release == 'true'
     uses: ./.github/workflows/e2e.yml
     with:
-      distributions: k3s,rke2,kubesolo
+      # KubeSolo is left out until HelmChart installs finish on it (#765).
+      distributions: k3s,rke2
       measurements: ${{ needs.plan.outputs.latest }}
 
   tag:
@@ -122,12 +123,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The catalog command builds zeabur-catalog to work out sourceDigest, with the dev shell's Rust.
       - name: Set up Nix
         uses: zeabur-oss/.github/actions/ci-setup@4638a6867e8093b785c41be5a1a734728cc9c1b3 # main
         with:
           nix-cache: false
-      - name: Download the measurements
+      - name: Download the observations
         if: needs.e2e-kind.outputs.ran == 'true' || needs.e2e-hosts.outputs.ran == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -139,14 +139,15 @@ jobs:
         env:
           LATEST: ${{ needs.plan.outputs.latest }}
         run: |
-          mkdir -p downloaded kept
+          mkdir -p downloaded
           git fetch --depth=1 origin "refs/tags/$LATEST"
-          git archive FETCH_HEAD measurements | tar -x --strip-components=1 -C kept
-          nix develop -c go run ./tools/cmd/catalog merge -keep kept downloaded
+          git archive FETCH_HEAD measurements | tar -x
+          nix develop -c cargo run --locked -p zeabur-catalog -- measurements merge --into measurements downloaded
+      # The distributions that e2e-kind and e2e-hosts test (KubeSolo waits for #765).
       - name: Nothing is stale
         run: |
-          matrix=$(nix develop -c go run ./tools/cmd/catalog list -tier full)
-          stale=$(jq -r '.include[] | "\(.distribution) \(.nodes) \(.arch) \(.component // .template)"' <<< "$matrix")
+          matrix=$(nix develop -c cargo run --locked --quiet -p zeabur-catalog -- e2e-list --tier full --distributions kind,k3s,rke2 --measurements measurements)
+          stale=$(jq -r '.include[] | "\(.distribution) \(.nodes) \(.arch) \(.tests)"' <<< "$matrix")
           if [[ -n $stale ]]; then
             echo "::error::these have no passing measurement of their current inputs (distribution, nodes, architecture, ID):"
             echo "$stale"

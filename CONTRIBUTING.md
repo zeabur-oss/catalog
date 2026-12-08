@@ -34,7 +34,7 @@ existing branch: `git rebase --signoff main`, then force-push.
 
 ## When tests run
 
-- **Every pull request (`check`, about 5 minutes):** Go formatting and tests, schema and license
+- **Every pull request (`check`, about 5 minutes):** Rust formatting and tests, schema and license
   checks, rendering, the template lint, and a dry run of every manifest
   against a real API server. Nothing is installed.
 - **The merge queue (`smoke`).** Rust tests install, check and remove changed
@@ -46,12 +46,14 @@ existing branch: `git rebase --signoff main`, then force-push.
   or template is stale when the latest release has no passing run of its current inputs
   on a node count and architecture: its file, the files of what it installs first, and
   the Kubernetes or distribution release in `config/kubernetes.yaml`. What installs it
-  runs too. `go run ./tools/cmd/catalog list -tier full` prints that list, with the
+  runs too. `zeabur-catalog e2e-list --tier full --measurements measurements` prints that list, with the
   latest release's `measurements/` in the checkout ([Releases](#releases)).
 
 Run `check` with `nix develop -c scripts/ci/check.sh`. On a Linux machine or VM with
 Docker, run `nix develop -c scripts/ci/e2e.sh component::<id>` or use `template::<id>`.
-Run the measurement tier with `nix develop -c go run ./tools/cmd/catalog e2e -tier full <id>`.
+Run the same trial with idle measurements by setting `ZEABUR_CATALOG_DISTRIBUTION=kind`.
+Set `ZEABUR_CATALOG_NODES=3` for a three-node cluster and `ZEABUR_CATALOG_OBSERVATIONS`
+to save the result.
 
 ## Releases
 
@@ -63,7 +65,7 @@ Run the measurement tier with `nix develop -c go run ./tools/cmd/catalog e2e -ti
    release failed" with the failed jobs and the run. The next day's run tries again; fix or revert
    the change to unblock it.
 3. zeabur-oss-bot merges the new measurements with the latest tag's
-   (`catalog merge -keep`), commits them and `VERSION` on top of the tested commit and tags that
+   (`zeabur-catalog measurements merge --into measurements`), commits them and `VERSION` on top of the tested commit and tags that
    commit with the latest patch + 1. The commit is not on `main`.
 4. The tag runs the workflow again. It builds `bundle.tar.gz` and `api-v<N>.tar.gz` with
    `scripts/ci/release.sh` twice, the second time with only nixpkgs from cache.nixos.org,
@@ -81,7 +83,7 @@ say how to migrate in the pull request body.
 - **A rollback.** Run the Release workflow on the release tag to publish its API again:
   `gh workflow run release.yml --ref vX.Y.Z`. A tag from before the daily release has no such
   workflow; run its `pages.yml` instead: `gh workflow run pages --ref vX.Y.Z`.
-- **Stale on a laptop.** `catalog list -tier full` compares with `measurements/` in the checkout,
+- **Stale on a laptop.** `zeabur-catalog e2e-list --tier full` compares with `measurements/` in the checkout,
   which Git ignores on `main`. Copy in the latest release's first:
 
   ```sh

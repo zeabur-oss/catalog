@@ -1,5 +1,5 @@
 # Each check job runs scripts/ci/<job>.sh in the Nix dev shell, the same as locally. The check
-# job runs Go tests and lint, then zeabur-catalog check, render (with the template lint) and a
+# job runs zeabur-catalog check, render (with the template lint) and a
 # server-side dry run on a local API server. The dry run also covers an upgrade from the pull
 # request's base. Then it runs nix build .#release. Rulesets require check / ok.
 # docs runs the website's check of docs/ (locally: bun scripts/docs-check.ts
@@ -46,19 +46,6 @@ jobs:
         uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
       - name: Lint
         run: nix develop -c scripts/ci/lint.sh
-
-  test:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
-      - name: Test
-        run: nix develop -c scripts/ci/test.sh
 
   rust:
     runs-on: ubuntu-26.04
@@ -136,7 +123,7 @@ jobs:
   ok:
     name: check / ok
     if: always()
-    needs: [lint, test, rust, check, release, pins, docs]
+    needs: [lint, rust, check, release, pins, docs]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:

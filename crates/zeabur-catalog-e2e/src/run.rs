@@ -25,7 +25,8 @@ use zeabur_catalog_kube::{
 };
 
 use crate::checks::{Context, SMOKE, condition, deadline};
-use crate::{Result, S3, components, inventory, s3, templates};
+use crate::observation::Observation;
+use crate::{Result, S3, components, idle, inventory, s3, templates};
 
 /// A catalog subject to run in the disposable cluster.
 #[derive(Debug, Clone, Copy)]
@@ -92,6 +93,7 @@ pub async fn run(subject: Subject<'_>) -> Result<Option<String>> {
         }
     }
 
+    let observation = Observation::start(subject, &snapshot, &cluster, &ordered).await?;
     let mut existing: BTreeSet<_> = written(&facts.cluster).into_values().collect();
     existing.extend(
         snapshot
@@ -113,6 +115,7 @@ pub async fn run(subject: Subject<'_>) -> Result<Option<String>> {
         cache: &cache,
         installed: Vec::new(),
         template: None,
+        observation,
     };
     let work = timeout_at(deadline(3600), test.check(subject, &ordered, &existing)).await;
     let mut errors = match work {
@@ -126,6 +129,12 @@ pub async fn run(subject: Subject<'_>) -> Result<Option<String>> {
     }
     if let Err(error) = Box::pin(inventory::clear(&cluster, &before)).await {
         errors.push(error.to_string());
+    }
+    let passed = errors.is_empty();
+    if let Some(observation) = test.observation
+        && let Err(error) = observation.finish(subject, passed)
+    {
+        errors.push(format!("writing observation: {error}"));
     }
     if errors.is_empty() {
         Ok(None)
@@ -146,6 +155,8 @@ struct Trial<'a> {
     installed: Vec<String>,
     /// The template, if it was applied.
     template: Option<AppliedTemplate>,
+    /// The full-tier environment and its sampled usage.
+    observation: Option<Observation>,
 }
 
 impl Trial<'_> {
@@ -166,6 +177,13 @@ impl Trial<'_> {
             }
             let fixture = components::test(id, &self.ctx.store);
             let values = Values::from([(id.clone(), fixture.settings)]);
+            let measure = self.observation.is_some()
+                && matches!(subject, Subject::Component(subject) if subject == id);
+            let before = if measure {
+                idle::names(self.ctx.cluster.client()).await?
+            } else {
+                BTreeSet::new()
+            };
             self.installed.push(id.clone());
             install(
                 self.ctx.cluster,
@@ -181,6 +199,21 @@ impl Trial<'_> {
             )
             .await
             .map_err(|error| format!("installing {id}: {error}"))?;
+            if measure && let Some(observation) = &mut self.observation {
+                let component = &self
+                    .snapshot
+                    .components
+                    .get(id)
+                    .ok_or("missing measured component")?
+                    .declaration;
+                let namespaces = component
+                    .releases
+                    .iter()
+                    .filter_map(|release| release.namespace())
+                    .collect();
+                observation.pods =
+                    idle::measure(self.ctx.cluster.client(), &namespaces, &before).await?;
+            }
         }
         match subject {
             Subject::Component(id) => {
@@ -239,6 +272,9 @@ spec: {selfSigned: {}}
             cluster_issuer: needs_certificates.then_some(templates::CLUSTER_ISSUER),
             inputs: &fixture.inputs(declaration.inputs.iter().map(|input| input.name.as_str())),
         };
+        if let Some(observation) = &mut self.observation {
+            observation.versions = crate::observation::template_versions(id, file, &options)?;
+        }
         let end = deadline(fixture.timeout);
         let applied = apply_template(
             self.ctx.cluster,
@@ -264,6 +300,14 @@ spec: {selfSigned: {}}
         if !unlabelled.items.is_empty() {
             let names: Vec<_> = unlabelled.items.iter().map(ResourceExt::name_any).collect();
             return Err(format!("pods without {TEMPLATE_LABEL}={id}: {}", names.join(", ")).into());
+        }
+        if let Some(observation) = &mut self.observation {
+            observation.pods = idle::measure(
+                self.ctx.cluster.client(),
+                &[self.ctx.namespace.as_str()].into(),
+                &BTreeSet::new(),
+            )
+            .await?;
         }
         Ok(())
     }
