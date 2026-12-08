@@ -57,7 +57,7 @@
     },
     "releases": [
       {
-        "manifests": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: zot-builder\n  namespace: zot\nspec:\n  podSelector:\n    matchLabels: {app.kubernetes.io/name: zot}\n  policyTypes: [Ingress]\n  ingress:\n    - from:\n        - namespaceSelector:\n            matchLabels: {kubernetes.io/metadata.name: builder-system}\n          podSelector:\n            matchLabels: {app.kubernetes.io/name: buildkitd}\n        - namespaceSelector:\n            matchLabels: {kubernetes.io/metadata.name: builder-system}\n          podSelector:\n            matchLabels: {app.kubernetes.io/name: zeabur-builder}\n        - namespaceSelector:\n            matchLabels: {kubernetes.io/metadata.name: zeabur}\n          podSelector:\n            matchLabels: {app.kubernetes.io/name: zeabur}\n        # Any Pod in a project namespace can set this label.\n        - namespaceSelector:\n            matchLabels: {zeabur.com/project: \"true\"}\n          podSelector:\n            matchExpressions:\n              - {key: builder.zeabur.com/buildrun, operator: Exists}\n      ports:\n        - {port: 5000, protocol: TCP}\n",
+        "manifests": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: zot-builder\n  namespace: zot\nspec:\n  podSelector:\n    matchLabels: {app.kubernetes.io/name: zot}\n  policyTypes: [Ingress]\n  ingress:\n    - ports:\n        - {port: 5000, protocol: TCP}\n",
         "name": "network-policies",
         "namespace": "zot",
         "type": "inline"

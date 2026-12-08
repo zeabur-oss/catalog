@@ -38,9 +38,9 @@ provides:
     caSecretRef: {name: registry-ca, key: ca.crt, namespace: builder-system}
 
 releases:
-  # Only builds, installers, Zeabur and nodes reach zot, so an app can't pull
-  # other projects' images. Zeabur pushes uploaded folders and reads built
-  # images.
+  # Nodes pull from zot over the host network, so the policy can't select
+  # them by Pod. It only limits zot to its registry port; pushes and source
+  # reads need a token.
   - name: network-policies
     type: inline
     namespace: zot
@@ -55,26 +55,7 @@ releases:
           matchLabels: {app.kubernetes.io/name: zot}
         policyTypes: [Ingress]
         ingress:
-          - from:
-              - namespaceSelector:
-                  matchLabels: {kubernetes.io/metadata.name: builder-system}
-                podSelector:
-                  matchLabels: {app.kubernetes.io/name: buildkitd}
-              - namespaceSelector:
-                  matchLabels: {kubernetes.io/metadata.name: builder-system}
-                podSelector:
-                  matchLabels: {app.kubernetes.io/name: zeabur-builder}
-              - namespaceSelector:
-                  matchLabels: {kubernetes.io/metadata.name: zeabur}
-                podSelector:
-                  matchLabels: {app.kubernetes.io/name: zeabur}
-              # Any Pod in a project namespace can set this label.
-              - namespaceSelector:
-                  matchLabels: {zeabur.com/project: "true"}
-                podSelector:
-                  matchExpressions:
-                    - {key: builder.zeabur.com/buildrun, operator: Exists}
-            ports:
+          - ports:
               - {port: 5000, protocol: TCP}
   # Before the chart: the CA that signs zot-tls, and the key that signs push
   # tokens.
