@@ -436,7 +436,7 @@ async fn node_setup(ctx: &mut Context<'_>, script: &str) -> Result {
 const LOG_LINES: i64 = 50;
 
 /// When a component's trial failed, the last lines of each container's log in its namespaces,
-/// so that the failure shows what the component did.
+/// init containers first, so that the failure shows what the component did.
 async fn failure_logs(
     cluster: &KubeCluster,
     snapshot: &Snapshot,
@@ -462,7 +462,11 @@ async fn failure_logs(
         };
         for pod in pods {
             let name = pod.name_any();
-            for container in pod.spec.iter().flat_map(|spec| &spec.containers) {
+            let containers = pod
+                .spec
+                .iter()
+                .flat_map(|spec| (spec.init_containers.iter().flatten()).chain(&spec.containers));
+            for container in containers {
                 let params = LogParams {
                     container: Some(container.name.clone()),
                     tail_lines: Some(LOG_LINES),
