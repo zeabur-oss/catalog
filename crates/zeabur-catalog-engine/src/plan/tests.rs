@@ -417,3 +417,33 @@ fn the_downloads_are_the_files_of_the_manifest_releases() {
     );
     assert_eq!(urls(Action::Install, "keda"), Vec::<String>::new());
 }
+
+/// Given `cloudnative-pg` with its operator release written by the engine and its Barman Cloud
+/// plugin installed with `helm`, when the install is planned again, then it is refused: the
+/// engine's `HelmChart` would take over the release, and a removal would uninstall it.
+#[test]
+fn a_release_installed_elsewhere_is_refused_when_another_release_is_ours() {
+    let cluster = k3s(true);
+    let id = "cloudnative-pg";
+    let mut install = plan(&cluster, Action::Install, id, &Values::new()).unwrap();
+    install
+        .steps
+        .retain(|s| s.component != id || s.release != "plugin-barman-cloud");
+    let components: Vec<&str> = install.components.iter().map(String::as_str).collect();
+    write(&cluster, &install, &components);
+    assert!(plan(&cluster, Action::Install, id, &Values::new()).is_ok());
+
+    cluster.put(
+        &erase::<Secret>(),
+        object(json!({
+            "apiVersion": "v1", "kind": "Secret",
+            "metadata": {"name": "sh.helm.release.v1.plugin-barman-cloud.v1",
+                         "namespace": "cnpg-system",
+                         "labels": {"owner": "helm", "name": "plugin-barman-cloud"}},
+        })),
+    );
+    assert_eq!(
+        plan(&cluster, Action::Install, id, &Values::new()),
+        Err(PlanError::ReleaseElsewhere(id.to_owned()))
+    );
+}
