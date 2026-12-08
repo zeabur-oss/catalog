@@ -321,6 +321,8 @@ struct Planned {
     step: StepPlan,
     /// The engine wrote an object of the step.
     ours: bool,
+    /// The engine wrote the step's `HelmChart`: the Helm release is the engine's.
+    chart_ours: bool,
     /// An object of the step that exists and that the engine did not write.
     foreign: Option<String>,
 }
@@ -606,7 +608,8 @@ impl<'a> World<'a> {
         self.refuse_without_config_values(&install)?;
         let missing = install.missing();
         let mut steps: Vec<StepPlan> = Vec::new();
-        let mut managed = BTreeSet::new();
+        let mut ours = false;
+        let mut charts = BTreeSet::new();
         let mut warnings = install.warnings;
         let mut checks: Vec<Check> = Vec::new();
         let mut checked = BTreeSet::new();
@@ -640,8 +643,9 @@ impl<'a> World<'a> {
                     object,
                 });
             }
-            if planned.ours {
-                managed.insert(step.component.clone());
+            ours |= planned.ours;
+            if planned.chart_ours {
+                charts.insert((step.component.clone(), step.release.clone()));
             }
             steps.push(planned.step);
             // A target written again after its contributor is not waited for twice.
@@ -656,7 +660,7 @@ impl<'a> World<'a> {
                 checks.extend(self.checks(cluster, file, ready).await?);
             }
         }
-        self.refuse_releases_elsewhere(&install.steps, &managed)?;
+        self.refuse_releases_elsewhere(&install.steps, &charts)?;
         let ready = steps.iter().all(|s| s.progress == Progress::Ready);
         for component in install.components.iter().filter(|_| self.health) {
             let Some(file) = self.snapshot.components.get(component) else {
@@ -679,23 +683,25 @@ impl<'a> World<'a> {
             done,
             held,
             missing,
-            ours: !managed.is_empty(),
+            ours,
         })
     }
 
     /// Refuses a Helm release of the same name that no `HelmChart` of the engine made: removing
-    /// the chart would uninstall someone else's release.
+    /// the chart would uninstall someone else's release. `charts` are the steps, as
+    /// `(component, release)`, whose `HelmChart` the engine wrote: each release is checked on its
+    /// own, as a component can have one release from the engine and another from `helm`.
     fn refuse_releases_elsewhere(
         &self,
         steps: &[Step],
-        managed: &BTreeSet<String>,
+        charts: &BTreeSet<(String, String)>,
     ) -> Result<(), PlanError> {
         let elsewhere = steps.iter().find(|step| {
             let Some(file) = self.snapshot.components.get(&step.component) else {
                 return false;
             };
             config_values(step).is_none()
-                && !managed.contains(&step.component)
+                && !charts.contains(&(step.component.clone(), step.release.clone()))
                 && file
                     .declaration
                     .releases
@@ -733,6 +739,7 @@ impl<'a> World<'a> {
         let mut progress = Vec::new();
         let mut writes = Vec::new();
         let mut ours_found = false;
+        let mut chart_ours = false;
         let mut foreign = None;
         let moved = unmigrated.contains(&format!("{}/{}", step.component, step.release));
         for desired in &step.objects {
@@ -778,6 +785,7 @@ impl<'a> World<'a> {
                     keep_looser_level(&mut body.metadata, &found.metadata);
                 } else if ours(&found.metadata, &step.component) {
                     ours_found = true;
+                    chart_ours |= kind == HelmChart::KIND;
                 } else {
                     foreign.get_or_insert_with(|| format!("{kind} {}", place.name));
                 }
@@ -819,6 +827,7 @@ impl<'a> World<'a> {
                 writes,
             },
             ours: ours_found,
+            chart_ours,
             foreign,
         })
     }
