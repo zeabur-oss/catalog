@@ -47,9 +47,9 @@ pub fn holds(desired: &DynamicObject, found: &DynamicObject) -> bool {
 
 /// Whether the cluster's `spec.values` holds the person's layer: every key of the layer, with its
 /// value, and no other key that [`SETTINGS_FIELD_MANAGER`] owns. A `null` in the layer is a value
-/// that removes the chart's default, so it holds only where the cluster has no other value. A key
-/// that another field manager set (`kubectl`) stays after an apply that leaves it out [ssa], so it
-/// does not count. An object without field managers holds only the same values.
+/// that removes the chart's default, so only a `null` in the cluster holds it. A key that another
+/// field manager set (`kubectl`) stays after an apply that leaves it out [ssa], so it does not
+/// count. An object without field managers holds only the same values.
 ///
 /// [ssa]: https://kubernetes.io/docs/reference/using-api/server-side-apply/#field-management
 fn layer_holds(desired: &DynamicObject, found: &DynamicObject) -> bool {
@@ -118,20 +118,17 @@ fn source_digest(object: &DynamicObject) -> Option<&String> {
 enum Null {
     /// An unset field: any value holds it.
     MatchesAny,
-    /// A value: only a `null` or a missing field holds it.
+    /// A value: only a `null` holds it. The API server keeps a `null` that an apply sets, so a
+    /// missing field was never set to `null`.
     IsAValue,
 }
 
 /// Whether every field of `desired` is in `found` with the same value.
 fn covers(found: &Value, desired: &Value, null: Null) -> bool {
     match (found, desired) {
-        (Value::Object(found), Value::Object(desired)) => desired.iter().all(|(k, v)| {
-            found
-                .get(k)
-                .map_or(matches!((v, null), (Value::Null, Null::IsAValue)), |f| {
-                    covers(f, v, null)
-                })
-        }),
+        (Value::Object(found), Value::Object(desired)) => desired
+            .iter()
+            .all(|(k, v)| found.get(k).is_some_and(|f| covers(f, v, null))),
         (_, Value::Null) => matches!((found, null), (_, Null::MatchesAny) | (Value::Null, _)),
         _ => found == desired,
     }
@@ -228,7 +225,7 @@ mod tests {
     }
 
     /// Given a person who changes a setting to `null`, when the plan compares the layer with the
-    /// cluster, then the old value does not hold it, and a `null` or a missing key does.
+    /// cluster, then the old value and a missing key do not hold it, and a `null` does.
     #[test]
     fn a_setting_changed_to_null_is_written() {
         let config = |values: Value| {
@@ -256,7 +253,7 @@ mod tests {
         ));
         assert!(!holds(&desired, &config(json!({"a": {"foo": "old"}}))));
         assert!(holds(&desired, &owned(config(json!({"a": {"foo": null}})))));
-        assert!(holds(&desired, &owned(config(json!({"a": {}})))));
+        assert!(!holds(&desired, &owned(config(json!({"a": {}})))));
 
         // A chart's own null still leaves the field to the cluster.
         let chart = object(json!({
