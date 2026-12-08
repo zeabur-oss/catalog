@@ -1,0 +1,37 @@
+{
+  "template": "mysql",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-mysql",
+          "kind": "StatefulSet",
+          "memory": "506Mi",
+          "cpu": "4m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "ghcr.io/cybozu-go/moco/mysql",
+          "version": "8.4.13.1",
+          "digest": "sha256:74df7179c47a7c34711adc35dc288214c52a8b80c3ed1905a7481f8c1cce2dd1"
+        }
+      ],
+      "sourceDigest": "h1:q4gxI4Le/fHUm7Tv6AXPXQ9OddQ+NlWtN1D3m27I/IM=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "moco": "h1:YgfNuQmL8LGXZAHiBGivbizybxD8Ci+WQ6JXhhdcgtI=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
+      },
+      "measuredOn": "2026-12-08"
+    }
+  ]
+}

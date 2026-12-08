@@ -1,0 +1,35 @@
+{
+  "template": "error-pages",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "error-pages",
+          "kind": "Deployment",
+          "memory": "2Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/nginxinc/nginx-unprivileged",
+          "version": "1.31.7-alpine-slim",
+          "digest": "sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7"
+        }
+      ],
+      "sourceDigest": "h1:vyxJkesQ43NyuXfcwXTZmpwF3qoSM6XzwuRdemveE4E=",
+      "dependencies": {
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
+      },
+      "measuredOn": "2026-12-08"
+    }
+  ]
+}

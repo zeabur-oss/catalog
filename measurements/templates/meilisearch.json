@@ -1,0 +1,36 @@
+{
+  "template": "meilisearch",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "meilisearch",
+          "kind": "StatefulSet",
+          "memory": "9Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "getmeili/meilisearch",
+          "version": "v1.58.0",
+          "digest": "sha256:cee0d2e31191594ff8e1651eb144aabd95b389a0bc3532327ecfb9ed91dffe7e"
+        }
+      ],
+      "sourceDigest": "h1:c2RPq9iKtwRta5YWt1utqawafArHp9etYzW/pzLSToE=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
+      },
+      "measuredOn": "2026-12-08"
+    }
+  ]
+}

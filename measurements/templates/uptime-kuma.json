@@ -1,0 +1,36 @@
+{
+  "template": "uptime-kuma",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "uptime-kuma",
+          "kind": "StatefulSet",
+          "memory": "118Mi",
+          "cpu": "4m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "louislam/uptime-kuma",
+          "version": "2.5.12-rootless",
+          "digest": "sha256:e37da4d06fc3ac2c9f2a8a73304cca5d8efd2c539dad16e17b211646a15556c0"
+        }
+      ],
+      "sourceDigest": "h1:Bd5SyIp5vQ/WxAKDNAAzG99GSNEhb5junAtYmyPrrDE=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
+      },
+      "measuredOn": "2026-12-08"
+    }
+  ]
+}
