@@ -1,5 +1,5 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
-apiVersion: catalog.zeabur.com/v2
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: PostgreSQL
@@ -26,63 +26,97 @@ inputs:
     locales:
       zh-TW: {label: 資料庫名稱, description: "資料庫在專案裡的名稱。應用程式連到以它命名、後面加上 -rw 的 Service。"}
       zh-CN: {label: 数据库名称, description: "数据库在项目里的名称。应用程序连到以它命名、后面加上 -rw 的 Service。"}
-    default: postgresql
     required: false
-    validation: {pattern: '^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$'}
+    schema: {type: string, pattern: '^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$', default: postgresql}
+    patches:
+      - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value}
   - name: version
     label: PostgreSQL version
     description: The major version. A new patch release of it arrives when the CloudNativePG component is upgraded. Moving to another major version needs a dump and restore.
     locales:
       zh-TW: {label: PostgreSQL 版本, description: "主版本。升級 CloudNativePG 元件時，會一起換成這個主版本的新小版本。要換主版本，得先匯出再還原。"}
       zh-CN: {label: PostgreSQL 版本, description: "主版本。升级 CloudNativePG 组件时，会一起换成这个主版本的新小版本。要换主版本，得先导出再恢复。"}
-    default: "18"
     required: false
-    validation: {pattern: '^(16|17|18|19)$'}
+    schema: {type: integer, enum: [16, 17, 18, 19], default: 18}
+    patches:
+      - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
+        patch:
+          - {op: replace, path: /spec/imageCatalogRef/major, value: $value}
   - name: members
     label: Members
     description: How many PostgreSQL instances run. One is the primary; the others follow it and take over when it fails.
     locales:
       zh-TW: {label: 成員數, description: "要跑幾個 PostgreSQL 執行個體。其中一個是主要，其他的跟著它，主要故障時接手。"}
       zh-CN: {label: 成员数, description: "要运行几个 PostgreSQL 实例。其中一个是主要，其他的跟着它，主要故障时接手。"}
-    default: "1"
     required: false
-    validation: {pattern: '^[1-5]$'}
+    schema: {type: integer, minimum: 1, maximum: 5, default: 1}
+    patches:
+      - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
+        patch:
+          - {op: replace, path: /spec/instances, value: $value}
   - name: storage
     label: Storage per member
     description: Size of each member's volume, such as 5Gi.
     locales:
       zh-TW: {label: 每個成員的儲存空間, description: "每個成員磁碟區的大小，例如 5Gi。"}
       zh-CN: {label: 每个成员的存储空间, description: "每个成员卷的大小，例如 5Gi。"}
-    default: 5Gi
     required: false
-    validation: {pattern: '^[1-9][0-9]{0,5}(Mi|Gi|Ti)$'}
+    schema: {type: string, pattern: '^[1-9][0-9]{0,5}(Mi|Gi|Ti)$', default: 5Gi}
+    patches:
+      - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
+        patch:
+          - {op: replace, path: /spec/storage/size, value: $value}
+  - name: storageClass
+    label: Storage class
+    description: The StorageClass of the database volume. Leave it empty for the cluster's default.
+    locales:
+      zh-TW: {label: 儲存類別, description: "資料庫磁碟區用的 StorageClass。留空就用叢集的預設值。"}
+      zh-CN: {label: 存储类, description: "数据库卷用的 StorageClass。留空就用集群的默认值。"}
+    required: false
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
+        patch:
+          - {op: add, path: /spec/storage/storageClass, value: $value}
   - name: cpuRequest
     label: CPU reserved per member
     description: The CPU each member is promised, in cores or millicores, such as 100m.
     locales:
       zh-TW: {label: 每個成員保留的 CPU, description: "每個成員確定拿得到的 CPU，單位是核心或毫核，例如 100m。"}
       zh-CN: {label: 每个成员保留的 CPU, description: "每个成员确定拿得到的 CPU，单位是核心或毫核，例如 100m。"}
-    default: 100m
     required: false
-    validation: {pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$'}
+    schema: {type: string, pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$', default: 100m}
+    patches:
+      - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
+        patch:
+          - {op: replace, path: /spec/resources/requests/cpu, value: $value}
   - name: cpuLimit
     label: CPU limit per member
     description: The most CPU each member can use, in cores or millicores, such as 1.
     locales:
       zh-TW: {label: 每個成員的 CPU 上限, description: "每個成員最多能用的 CPU，單位是核心或毫核，例如 1。"}
       zh-CN: {label: 每个成员的 CPU 上限, description: "每个成员最多能用的 CPU，单位是核心或毫核，例如 1。"}
-    default: "1"
     required: false
-    validation: {pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$'}
+    schema: {type: string, pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$', default: "1"}
+    patches:
+      - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
+        patch:
+          - {op: replace, path: /spec/resources/limits/cpu, value: $value}
   - name: memory
     label: Memory per member
     description: The memory each member is promised and may use, such as 512Mi or 2Gi.
     locales:
       zh-TW: {label: 每個成員的記憶體, description: "每個成員確定拿得到、也最多能用的記憶體，例如 512Mi 或 2Gi。"}
       zh-CN: {label: 每个成员的内存, description: "每个成员确定拿得到、也最多能用的内存，例如 512Mi 或 2Gi。"}
-    default: 512Mi
     required: false
-    validation: {pattern: '^[1-9][0-9]{0,4}(Mi|Gi)$'}
+    schema: {type: string, pattern: '^[1-9][0-9]{0,4}(Mi|Gi)$', default: 512Mi}
+    patches:
+      - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
+        patch:
+          - {op: replace, path: /spec/resources/limits/memory, value: $value}
+          - {op: replace, path: /spec/resources/requests/memory, value: $value}
 
 security:
   summary: >-

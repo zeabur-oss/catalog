@@ -1,10 +1,10 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
 # The source tree of Mattermost also holds the directory server/enterprise under
 # a commercial licence (https://github.com/mattermost/mattermost/blob/v12.1.1/server/enterprise/LICENSE).
 # This template runs the Team Edition image, which Mattermost, Inc. releases
 # under the MIT licence (https://github.com/mattermost/mattermost/blob/v12.1.1/server/build/MIT-COMPILED-LICENSE.md).
 # The template sets no licence key.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: Mattermost
@@ -30,6 +30,34 @@ requires:
   - {component: cloudnative-pg}
 
 inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: mattermost}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: networking.k8s.io, kind: Ingress, name: mattermost}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: mattermost}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
   - name: adminEmail
     label: Administrator email
     locales:
@@ -43,14 +71,18 @@ inputs:
       Email of the administrator account admin, created at deploy time. The
       password is generated in mattermost-secrets/admin-password.
     required: true
-    validation: {pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: mattermost}
+        patch:
+          - {op: replace, path: /spec/template/spec/initContainers/0/env/0/value, value: $value}
   - name: adminPassword
     description: >-
       Password of the administrator account admin, set at the first start.
       Change it in Mattermost after you sign in; the Secret is not applied again.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: mattermost-secrets, key: admin-password}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security:
   summary: >-

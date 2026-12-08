@@ -2,7 +2,6 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: hermes-bootstrap
-  namespace: '{{ .Namespace }}'
 data:
   provider-config.py: |
     import os
@@ -24,7 +23,6 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: hermes-data
-  namespace: '{{ .Namespace }}'
 spec:
   accessModes:
   - ReadWriteOnce
@@ -36,7 +34,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: hermes-agent
-  namespace: '{{ .Namespace }}'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/hermes-agent/
 spec:
@@ -74,14 +71,14 @@ spec:
         - name: HERMES_HOME
           value: /opt/data
         - name: LLM_MODEL
-          value: '{{ .Inputs.model }}'
+          value: 'model'
         - name: LLM_API_KEY
           valueFrom:
             secretKeyRef:
-              name: '{{ .Inputs.providerSecret }}'
+              name: 'provider'
               key: api-key
         - name: LLM_BASE_URL
-          value: '{{ .Inputs.providerEndpoint }}'
+          value: 'https://openrouter.ai/api/v1'
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -131,14 +128,14 @@ spec:
               name: hermes-secrets
               key: api-key
         - name: LLM_MODEL
-          value: '{{ .Inputs.model }}'
+          value: 'model'
         - name: LLM_API_KEY
           valueFrom:
             secretKeyRef:
-              name: '{{ .Inputs.providerSecret }}'
+              name: 'provider'
               key: api-key
         - name: LLM_BASE_URL
-          value: '{{ .Inputs.providerEndpoint }}'
+          value: 'https://openrouter.ai/api/v1'
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -262,7 +259,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: hermes-agent
-  namespace: '{{ .Namespace }}'
 spec:
   selector:
     app.kubernetes.io/name: hermes-agent
@@ -278,17 +274,16 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: hermes-dashboard
-  namespace: '{{ .Namespace }}'
   annotations:
-    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+    cert-manager.io/cluster-issuer: 'letsencrypt'
 spec:
   ingressClassName: traefik
   tls:
   - hosts:
-    - '{{ .Inputs.adminDomain }}'
+    - 'admin.example.com'
     secretName: hermes-dashboard-tls
   rules:
-  - host: '{{ .Inputs.adminDomain }}'
+  - host: 'admin.example.com'
     http:
       paths:
       - path: /
@@ -303,17 +298,16 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: hermes-api
-  namespace: '{{ .Namespace }}'
   annotations:
-    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+    cert-manager.io/cluster-issuer: 'letsencrypt'
 spec:
   ingressClassName: traefik
   tls:
   - hosts:
-    - '{{ .Domain }}'
+    - 'example.com'
     secretName: hermes-api-tls
   rules:
-  - host: '{{ .Domain }}'
+  - host: 'example.com'
     http:
       paths:
       - path: /

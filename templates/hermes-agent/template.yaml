@@ -1,5 +1,5 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
-apiVersion: catalog.zeabur.com/v2
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: Hermes Agent
@@ -18,6 +18,34 @@ metadata:
 requires: [{component: traefik}, {component: cert-manager}]
 
 inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: hermes-api}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: hermes-dashboard}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+      - target: {group: networking.k8s.io, kind: Ingress, name: hermes-api}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
   - name: providerSecret
     label: Provider API key secret
     locales:
@@ -31,7 +59,12 @@ inputs:
       Existing namespaced Secret with key api-key that holds the provider API
       key, an OpenRouter key when providerEndpoint is empty.
     required: true
-    validation: {pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'}
+    schema: {type: string, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: hermes-agent}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/10/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/0/env/3/valueFrom/secretKeyRef/name, value: $value}
   - name: model
     label: Model
     locales:
@@ -43,14 +76,19 @@ inputs:
         description: "模型服务上的模型名称，需要时包含所有者或路径。"
     description: Provider model identifier including owner/path where required.
     required: true
-    validation: {pattern: '^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: hermes-agent}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/9/value, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/0/env/2/value, value: $value}
   - name: apiKey
     description: >-
       Generated API bearer key; retrieve hermes-secrets/api-key through
       authorized Kubernetes access.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: hermes-secrets, key: api-key}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: providerEndpoint
     label: API endpoint
     locales:
@@ -65,8 +103,12 @@ inputs:
       suffix if required. If it is empty, the template uses OpenRouter
       (https://openrouter.ai/api/v1).
     required: false
-    default: https://openrouter.ai/api/v1
-    validation: {pattern: '^https://[A-Za-z0-9.-]+(:443)?(/[A-Za-z0-9._~/-]*)?$'}
+    schema: {type: string, pattern: '^https://[A-Za-z0-9.-]+(:443)?(/[A-Za-z0-9._~/-]*)?$', default: https://openrouter.ai/api/v1}
+    patches:
+      - target: {group: apps, kind: Deployment, name: hermes-agent}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/11/value, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/0/env/4/value, value: $value}
   - name: adminDomain
     label: Dashboard domain
     locales:
@@ -78,17 +120,22 @@ inputs:
         description: "管理界面单独使用的 HTTPS 域名。"
     description: Separate HTTPS dashboard hostname.
     required: true
-    validation: {pattern: '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'}
+    schema: {type: string, pattern: '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: hermes-dashboard}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
   - name: dashboardPassword
     description: Independent generated dashboard password for user admin.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: hermes-secrets, key: dashboard-password}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: dashboardSessionKey
     description: Independent generated dashboard session-signing key.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: hermes-secrets, key: dashboard-session-key}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security:
   summary: "The pod runs as UID 10000 with no extra capabilities, no privilege escalation and a read-only root filesystem. Only a few paths are writable, and they have size limits. The API needs authentication, and messaging platforms are denied by default. Outbound traffic is not limited."

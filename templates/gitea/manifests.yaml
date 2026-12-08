@@ -2,7 +2,6 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: gitea-data
-  namespace: '{{ .Namespace }}'
 spec:
   accessModes: [ReadWriteOnce]
   resources:
@@ -13,7 +12,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: gitea
-  namespace: '{{ .Namespace }}'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/gitea/
 spec:
@@ -51,7 +49,7 @@ spec:
           gitea migrate
           if ! gitea admin user list --admin | awk '{print $2}' | grep -qx gitea_admin; then
             gitea admin user create --admin --username gitea_admin \
-              --email "gitea_admin@{{ .Domain }}" --password "$ADMIN_PASSWORD" \
+              --email "gitea_admin@$(DOMAIN)" --password "$ADMIN_PASSWORD" \
               --must-change-password=false
           fi
         securityContext:
@@ -68,15 +66,17 @@ spec:
             cpu: '1'
             memory: 512Mi
         env: &env
+        - name: DOMAIN
+          value: 'example.com'
         - name: ADMIN_PASSWORD
           valueFrom:
             secretKeyRef:
               name: gitea-secrets
               key: admin-password
         - name: GITEA__server__DOMAIN
-          value: '{{ .Domain }}'
+          value: 'example.com'
         - name: GITEA__server__ROOT_URL
-          value: https://{{ .Domain }}/
+          value: https://$(DOMAIN)/
         - name: GITEA__server__DISABLE_SSH
           value: 'true'
         - name: GITEA__server__START_SSH_SERVER
@@ -194,7 +194,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: gitea
-  namespace: '{{ .Namespace }}'
 spec:
   selector:
     app.kubernetes.io/name: gitea
@@ -207,16 +206,15 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: gitea
-  namespace: '{{ .Namespace }}'
   annotations:
-    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+    cert-manager.io/cluster-issuer: 'letsencrypt'
 spec:
   ingressClassName: traefik
   tls:
-  - hosts: ['{{ .Domain }}']
+  - hosts: ['example.com']
     secretName: gitea-tls
   rules:
-  - host: '{{ .Domain }}'
+  - host: 'example.com'
     http:
       paths:
       - path: /
@@ -231,7 +229,6 @@ apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: gitea-db
-  namespace: '{{ .Namespace }}'
 spec:
   inheritedMetadata:
     labels:

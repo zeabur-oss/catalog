@@ -2,7 +2,6 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: sillytavern-data
-  namespace: {{ .Namespace }}
 spec:
   accessModes: [ReadWriteOnce]
   resources:
@@ -12,7 +11,6 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: sillytavern
-  namespace: {{ .Namespace }}
 data:
   config.yaml: |
     dataRoot: ./data
@@ -37,7 +35,6 @@ data:
       allowedRanges: []
     hostWhitelist:
       enabled: true
-      hosts: ['{{ .Domain }}']
     extensions:
       enabled: true
       autoUpdate: false
@@ -50,7 +47,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: sillytavern
-  namespace: {{ .Namespace }}
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/sillytavern/
 spec:
@@ -93,6 +89,9 @@ spec:
         - name: sillytavern
           image: ghcr.io/sillytavern/sillytavern:1.19.0@sha256:eef27ff0c7961f1a2f488400f581f48ff38f8b910c5d3b8d389138d71791bb14
           env:
+            - {name: DOMAIN, value: 'example.com'}
+            # Overrides hostWhitelist.hosts of config.yaml.
+            - {name: SILLYTAVERN_HOSTWHITELIST_HOSTS, value: '["$(DOMAIN)"]'}
             - name: SILLYTAVERN_BASICAUTHUSER_PASSWORD
               valueFrom:
                 secretKeyRef: {name: app-secrets, key: basic-password}
@@ -138,7 +137,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: sillytavern
-  namespace: {{ .Namespace }}
 spec:
   selector: {app.kubernetes.io/name: sillytavern}
   ports: [{name: http, port: 8000, targetPort: http}]
@@ -147,16 +145,15 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: sillytavern
-  namespace: {{ .Namespace }}
   annotations:
-    cert-manager.io/cluster-issuer: {{ .ClusterIssuer }}
+    cert-manager.io/cluster-issuer: letsencrypt
 spec:
   ingressClassName: traefik
   tls:
-    - hosts: [{{ .Domain }}]
+    - hosts: [example.com]
       secretName: sillytavern-tls
   rules:
-    - host: {{ .Domain }}
+    - host: example.com
       http:
         paths:
           - path: /

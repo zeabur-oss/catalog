@@ -2,7 +2,6 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: umami-setup
-  namespace: '{{ .Namespace }}'
 data:
   # The first migration creates the user admin with the public password
   # "umami". The script replaces it only while that hash is still set, so it
@@ -25,7 +24,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: umami
-  namespace: '{{ .Namespace }}'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/umami/
 spec:
@@ -174,7 +172,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: umami
-  namespace: '{{ .Namespace }}'
 spec:
   selector:
     app.kubernetes.io/name: umami
@@ -187,16 +184,15 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: umami
-  namespace: '{{ .Namespace }}'
   annotations:
-    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+    cert-manager.io/cluster-issuer: 'letsencrypt'
 spec:
   ingressClassName: traefik
   tls:
-  - hosts: ['{{ .Domain }}']
+  - hosts: ['example.com']
     secretName: umami-tls
   rules:
-  - host: '{{ .Domain }}'
+  - host: 'example.com'
     http:
       paths:
       - path: /
@@ -211,7 +207,6 @@ apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: umami-db
-  namespace: '{{ .Namespace }}'
 spec:
   inheritedMetadata:
     labels:

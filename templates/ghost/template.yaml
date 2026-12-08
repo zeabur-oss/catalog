@@ -1,5 +1,5 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
-apiVersion: catalog.zeabur.com/v2
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: Ghost
@@ -19,6 +19,35 @@ metadata:
 requires: [{component: traefik}, {component: cert-manager}, {component: moco}]
 
 inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: StatefulSet, name: ghost}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/0/env/0/value, value: $value}
+      - target: {group: networking.k8s.io, kind: Ingress, name: ghost}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: ghost}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
   - name: ownerEmail
     label: Owner email
     locales:
@@ -32,19 +61,23 @@ inputs:
       Email of the site owner, created at deploy time. The password is
       generated in ghost-secrets/admin-password.
     required: true
-    validation: {pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    patches:
+      - target: {group: apps, kind: StatefulSet, name: ghost}
+        patch:
+          - {op: replace, path: /spec/template/spec/initContainers/0/env/1/value, value: $value}
   - name: adminPassword
     description: Generated password of the Ghost site owner.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: ghost-secrets, key: admin-password}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   # Zeabur OSS reads the user's password from the key password of the Secret
   # that the MySQLCluster's zeabur.com/app-secret annotation names.
   - name: databasePassword
     description: Password for the least-privilege ghost MySQL application user.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: ghost-mysql-app, key: password}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: smtpHost
     label: SMTP host
     locales:
@@ -56,7 +89,11 @@ inputs:
         description: "发送系统邮件用的外部 SMTP 主机名。"
     description: External SMTP hostname for transactional email.
     required: true
-    validation: {pattern: '^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: StatefulSet, name: ghost}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/10/value, value: $value}
   - name: smtpPort
     label: SMTP port
     locales:
@@ -68,7 +105,11 @@ inputs:
         description: "465（直接 TLS）或 587（STARTTLS）。"
     description: 'SMTP TLS port: 465 for implicit TLS or 587 for STARTTLS.'
     required: true
-    validation: {pattern: ^(465|587)$}
+    schema: {type: string, enum: ["465", "587"]}
+    patches:
+      - target: {group: apps, kind: StatefulSet, name: ghost}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/11/value, value: $value}
   - name: smtpSecure
     label: SMTP encryption
     locales:
@@ -80,8 +121,11 @@ inputs:
         description: "端口 465 填 true（直接 TLS），587 不用填（STARTTLS）。"
     description: 'true for implicit TLS on port 465. Leave empty for STARTTLS on port 587.'
     required: false
-    default: "false"
-    validation: {pattern: ^(true|false)$}
+    schema: {type: string, enum: ["true", "false"], default: "false"}
+    patches:
+      - target: {group: apps, kind: StatefulSet, name: ghost}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/12/value, value: $value}
   - name: smtpFrom
     label: Sender address
     locales:
@@ -93,7 +137,11 @@ inputs:
         description: "系统邮件的发件人邮箱。"
     description: Transactional mail From address.
     required: true
-    validation: {pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    patches:
+      - target: {group: apps, kind: StatefulSet, name: ghost}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/9/value, value: $value}
   - name: smtpSecret
     label: SMTP credentials secret
     locales:
@@ -107,7 +155,12 @@ inputs:
       Existing namespace Secret containing username and password for your SMTP
       provider. Create it before deploying.
     required: true
-    validation: {pattern: '^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$'}
+    schema: {type: string, pattern: '^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: StatefulSet, name: ghost}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/14/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/15/valueFrom/secretKeyRef/name, value: $value}
 
 security:
   summary: "Ghost's workloads run in their own namespace, pinned by image digest, as non-root with a read-only root filesystem, no API token and extra capabilities dropped. Outbound traffic is not limited."

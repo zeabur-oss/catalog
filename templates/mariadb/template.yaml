@@ -1,5 +1,5 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
-apiVersion: catalog.zeabur.com/v2
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: MariaDB
@@ -20,15 +20,6 @@ metadata:
 requires: [{component: mariadb-operator}]
 
 inputs:
-  - name: name
-    label: Database name
-    description: Name of the database in the project. Apps connect to the Service named after it.
-    locales:
-      zh-TW: {label: 資料庫名稱, description: "資料庫在專案裡的名稱。應用程式連到以它命名的 Service。"}
-      zh-CN: {label: 数据库名称, description: "数据库在项目里的名称。应用程序连到以它命名的 Service。"}
-    default: mariadb
-    required: false
-    validation: {pattern: '^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$'}
   # The default is the newest patch release of the 12.3 long-term support series, pinned by
   # digest. Renovate moves the default and metadata.version together.
   - name: version
@@ -37,45 +28,61 @@ inputs:
     locales:
       zh-TW: {label: MariaDB 版本, description: "MariaDB 的映像檔，以 digest 固定。新的資料庫會拿到預設值。現有的資料庫會保留原本的映像檔，直到你更新它。"}
       zh-CN: {label: MariaDB 版本, description: "MariaDB 的镜像，以 digest 固定。新的数据库会拿到默认值。现有的数据库会保留原本的镜像，直到你更新它。"}
-    default: docker.io/mariadb:12.3.3@sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3
     required: false
-    validation: {pattern: '^docker\.io/mariadb:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$'}
+    schema: {type: string, pattern: '^docker\.io/mariadb:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$', default: docker.io/mariadb:12.3.3@sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3}
+    patches:
+      - target: {group: k8s.mariadb.com, kind: MariaDB, name: mariadb}
+        patch:
+          - {op: replace, path: /spec/image, value: $value}
   - name: storage
     label: Storage
     description: Size of the database volume, such as 10Gi.
     locales:
       zh-TW: {label: 儲存空間, description: "資料庫磁碟區的大小，例如 10Gi。"}
       zh-CN: {label: 存储空间, description: "数据库卷的大小，例如 10Gi。"}
-    default: 10Gi
     required: false
-    validation: {pattern: '^[1-9][0-9]{0,5}(Mi|Gi|Ti)$'}
+    schema: {type: string, pattern: '^[1-9][0-9]{0,5}(Mi|Gi|Ti)$', default: 10Gi}
+    patches:
+      - target: {group: k8s.mariadb.com, kind: MariaDB, name: mariadb}
+        patch:
+          - {op: replace, path: /spec/storage/size, value: $value}
   - name: cpuRequest
     label: CPU reserved
     description: The CPU the database is promised, in cores or millicores, such as 100m.
     locales:
       zh-TW: {label: 保留的 CPU, description: "資料庫確定拿得到的 CPU，單位是核心或毫核，例如 100m。"}
       zh-CN: {label: 保留的 CPU, description: "数据库确定拿得到的 CPU，单位是核心或毫核，例如 100m。"}
-    default: 100m
     required: false
-    validation: {pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$'}
+    schema: {type: string, pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$', default: 100m}
+    patches:
+      - target: {group: k8s.mariadb.com, kind: MariaDB, name: mariadb}
+        patch:
+          - {op: replace, path: /spec/resources/requests/cpu, value: $value}
   - name: cpuLimit
     label: CPU limit
     description: The most CPU the database can use, in cores or millicores, such as 1.
     locales:
       zh-TW: {label: CPU 上限, description: "資料庫最多能用的 CPU，單位是核心或毫核，例如 1。"}
       zh-CN: {label: CPU 上限, description: "数据库最多能用的 CPU，单位是核心或毫核，例如 1。"}
-    default: "1"
     required: false
-    validation: {pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$'}
+    schema: {type: string, pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$', default: "1"}
+    patches:
+      - target: {group: k8s.mariadb.com, kind: MariaDB, name: mariadb}
+        patch:
+          - {op: replace, path: /spec/resources/limits/cpu, value: $value}
   - name: memory
     label: Memory
     description: The memory the database is promised and may use, such as 512Mi or 2Gi.
     locales:
       zh-TW: {label: 記憶體, description: "資料庫確定拿得到、也最多能用的記憶體，例如 512Mi 或 2Gi。"}
       zh-CN: {label: 内存, description: "数据库确定拿得到、也最多能用的内存，例如 512Mi 或 2Gi。"}
-    default: 512Mi
     required: false
-    validation: {pattern: '^[1-9][0-9]{0,4}(Mi|Gi)$'}
+    schema: {type: string, pattern: '^[1-9][0-9]{0,4}(Mi|Gi)$', default: 512Mi}
+    patches:
+      - target: {group: k8s.mariadb.com, kind: MariaDB, name: mariadb}
+        patch:
+          - {op: replace, path: /spec/resources/limits/memory, value: $value}
+          - {op: replace, path: /spec/resources/requests/memory, value: $value}
 
 security:
   summary: >-

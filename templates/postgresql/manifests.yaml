@@ -1,21 +1,20 @@
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
-  name: '{{ .Inputs.name }}'
-  namespace: '{{ .Namespace }}'
+  name: 'postgresql'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/postgresql/
 spec:
   inheritedMetadata:
     labels:
       templates.zeabur.com/template: postgresql
-  instances: {{ .Inputs.members }}
+  instances: 1
   # The CloudNativePG component's catalog pins each major version by digest.
   imageCatalogRef:
     apiGroup: postgresql.cnpg.io
     kind: ClusterImageCatalog
     name: postgresql-standard-trixie
-    major: {{ .Inputs.version }}
+    major: 18
   enableSuperuserAccess: false
   enablePDB: true
   postgresUID: 26
@@ -23,11 +22,11 @@ spec:
   seccompProfile:
     type: RuntimeDefault
   storage:
-    size: '{{ .Inputs.storage }}'
+    size: '5Gi'
   resources:
     requests:
-      cpu: '{{ .Inputs.cpuRequest }}'
-      memory: '{{ .Inputs.memory }}'
+      cpu: '100m'
+      memory: '512Mi'
     limits:
-      cpu: '{{ .Inputs.cpuLimit }}'
-      memory: '{{ .Inputs.memory }}'
+      cpu: '1'
+      memory: '512Mi'

@@ -1,7 +1,7 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
 # Serves the pages (404, 502, 503, 504) from HTML in a ConfigMap, for Traefik
 # errors middlewares and Ingress or HTTPRoute backends in the same namespace.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: Error pages

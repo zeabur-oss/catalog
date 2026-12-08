@@ -1,10 +1,10 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
 # Runs in client-storage mode; a generated access code protects the server's
 # model key. The LobeHub Community License
 # (https://github.com/lobehub/lobe-chat/blob/d718de7e1af2dd7281c4eaca70f627e4b9deddb1/LICENSE)
 # allows unmodified commercial use; developing or distributing derivative works
 # needs a commercial license.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: LobeChat
@@ -25,13 +25,41 @@ metadata:
 requires: [{component: traefik}, {component: cert-manager}]
 
 inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: lobechat}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: networking.k8s.io, kind: Ingress, name: lobechat}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: lobechat}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
   - name: accessCode
     description: >-
       Generated access-code; retrieve from Secret lobechat-secrets, never from a
       public URL.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: lobechat-secrets, key: access-code}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: providerSecret
     label: OpenAI API key secret
     locales:
@@ -43,7 +71,11 @@ inputs:
         description: "这个项目里现有的机密，键 api-key 放 OpenAI 的 API 密钥。"
     description: Pre-existing Secret with key api-key for the OpenAI provider.
     required: true
-    validation: {pattern: '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'}
+    schema: {type: string, pattern: '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: lobechat}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/2/valueFrom/secretKeyRef/name, value: $value}
 security:
   summary: "LobeChat runs as non-root with a read-only root filesystem and the restricted Pod Security level. It has no Kubernetes token, and ingress uses TLS. Outbound traffic is not limited."
   locales:

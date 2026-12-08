@@ -2,7 +2,6 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: nginx
-  namespace: {{ .Namespace }}
 data:
   nginx.conf: |
     worker_processes auto;
@@ -30,7 +29,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: nginx
-  namespace: {{ .Namespace }}
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/nginx/
 spec:
@@ -89,7 +87,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: nginx
-  namespace: {{ .Namespace }}
 spec:
   selector: {app.kubernetes.io/name: nginx}
   ports: [{name: http, port: 8080, targetPort: http}]
@@ -98,16 +95,15 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: nginx
-  namespace: {{ .Namespace }}
   annotations:
-    cert-manager.io/cluster-issuer: {{ .ClusterIssuer }}
+    cert-manager.io/cluster-issuer: letsencrypt
 spec:
   ingressClassName: traefik
   tls:
-    - hosts: [{{ .Domain }}]
+    - hosts: [example.com]
       secretName: nginx-tls
   rules:
-    - host: {{ .Domain }}
+    - host: example.com
       http:
         paths:
           - path: /
@@ -121,7 +117,6 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: nginx
-  namespace: {{ .Namespace }}
 spec:
   minAvailable: 1
   selector:
