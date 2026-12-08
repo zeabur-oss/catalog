@@ -447,3 +447,67 @@ fn a_release_installed_elsewhere_is_refused_when_another_release_is_ours() {
         Err(PlanError::ReleaseElsewhere(id.to_owned()))
     );
 }
+
+const BREAKS_RESTRICTED: &str = "existing pods in namespace \"cert-manager\" violate the new \
+                                 PodSecurity enforce level \"restricted:latest\"";
+
+/// The plan of cert-manager's install on a cluster whose `cert-manager` namespace has `labels`,
+/// and whose dry run of that namespace warns with `warnings`: the namespace's write.
+fn cert_manager_namespace(labels: &Value, warnings: &[&str]) -> Write {
+    let cluster = k3s(true);
+    cluster.put(
+        &erase::<Namespace>(),
+        object(json!({"apiVersion": "v1", "kind": "Namespace",
+                      "metadata": {"name": "cert-manager", "labels": labels}})),
+    );
+    cluster.warn_apply(
+        &erase::<Namespace>(),
+        None,
+        "cert-manager",
+        warnings.iter().map(|w| (*w).to_owned()).collect(),
+    );
+    let plan = plan(&cluster, Action::Install, "cert-manager", &Values::new()).unwrap();
+    plan.steps
+        .iter()
+        .flat_map(|s| &s.writes)
+        .find(|w| {
+            kind(&w.object) == Namespace::KIND
+                && w.object.metadata.name.as_deref() == Some("cert-manager")
+        })
+        .unwrap()
+        .clone()
+}
+
+fn enforce(write: &Write) -> Option<&str> {
+    let labels = write.object.metadata.labels.as_ref()?;
+    labels.get(Level::ENFORCE).map(String::as_str)
+}
+
+/// Given a `privileged` namespace whose Pods break `restricted`, when cert-manager's install is
+/// planned, then the namespace keeps `privileged` and its write shows the warnings.
+#[test]
+fn a_namespace_whose_pods_break_the_declared_level_keeps_its_level() {
+    let warnings = [BREAKS_RESTRICTED, "agent-x2k: hostPath volumes"];
+    let write = cert_manager_namespace(&json!({Level::ENFORCE: "privileged"}), &warnings);
+    assert_eq!(write.warnings, warnings);
+    assert_eq!(enforce(&write), Some("privileged"));
+}
+
+/// Given a `privileged` namespace whose Pods meet `restricted`, when cert-manager's install is
+/// planned, then the namespace gets `restricted`, the level cert-manager declares.
+#[test]
+fn a_namespace_whose_pods_meet_the_declared_level_gets_it() {
+    let write = cert_manager_namespace(&json!({Level::ENFORCE: "privileged"}), &[]);
+    assert_eq!(write.warnings, Vec::<String>::new());
+    assert_eq!(enforce(&write), Some("restricted"));
+}
+
+/// Given a namespace with no `enforce` label whose Pods break `restricted`, when cert-manager's
+/// install is planned, then the namespace's write shows the warning and sets no `enforce` level,
+/// and no other write has a warning.
+#[test]
+fn the_plan_shows_what_a_namespace_change_warns_about() {
+    let write = cert_manager_namespace(&json!({}), &[BREAKS_RESTRICTED]);
+    assert_eq!(write.warnings, [BREAKS_RESTRICTED]);
+    assert_eq!(enforce(&write), None);
+}

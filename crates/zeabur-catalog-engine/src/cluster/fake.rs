@@ -68,6 +68,8 @@ struct State {
     /// `(group, plural)` of the resources that answer `403`.
     refused: BTreeSet<(String, String)>,
     failing: BTreeMap<Key, Status>,
+    /// The `Warning` headers of each apply of an object.
+    warning: BTreeMap<Key, Vec<String>>,
     writes: Vec<Write>,
     /// The last `resourceVersion` and `uid` given out.
     counter: u64,
@@ -177,6 +179,20 @@ impl FakeCluster {
             .insert(key(resource, namespace, name), status);
     }
 
+    /// Every apply of the object, a dry run too, answers with `warnings`, as Pod Security
+    /// admission warns about the Pods of a namespace whose level changes.
+    pub(crate) fn warn_apply(
+        &self,
+        resource: &ApiResource,
+        namespace: Option<&str>,
+        name: &str,
+        warnings: Vec<String>,
+    ) {
+        self.state()
+            .warning
+            .insert(key(resource, namespace, name), warnings);
+    }
+
     /// The writes sent so far, in order.
     pub(crate) fn writes(&self) -> Vec<Write> {
         self.state().writes.clone()
@@ -254,15 +270,20 @@ impl FakeCluster {
                 return Err(not_found(&namespaces, namespace));
             }
         }
+        let warnings = state.warning.get(&at).cloned().unwrap_or_default();
         if dry_run {
             let found = state.objects.get(&at);
             return Ok(Written {
                 uid: found.and_then(|f| f.metadata.uid.clone()),
+                warnings,
                 ..Written::default()
             });
         }
         let stored = state.store(resource, object.clone());
-        Ok(written(&stored))
+        Ok(Written {
+            warnings,
+            ..written(&stored)
+        })
     }
 
     #[expect(
