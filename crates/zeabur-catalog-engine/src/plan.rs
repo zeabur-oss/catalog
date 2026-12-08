@@ -70,7 +70,7 @@ use crate::inputs::{
     Inputs, ServiceAddresses, Settings, Values, input_secrets, lookup, secret_key,
 };
 use crate::install::{self, Install, PackagedChart, Refusal, Target, Warning};
-use crate::installed::{InstallSource, written};
+use crate::installed::{InstallSource, semver, written};
 use crate::objects::{
     CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, HelmChart, HelmChartConfig, MANAGED_BY,
     MANAGED_BY_ZEABUR, SETTINGS_FIELD_MANAGER, ServedResource,
@@ -286,6 +286,21 @@ pub enum PlanError {
     /// it: removing the chart would uninstall someone else's release.
     #[error("{0} is already installed, and not by the engine")]
     ReleaseElsewhere(String),
+    /// A release is left out because another installation has its CRDs, and one of those CRDs
+    /// is older than the release's.
+    #[error(
+        "the cluster has CustomResourceDefinition {crd} at {found} from another installation, and {component} needs {needed} or later"
+    )]
+    OlderCrd {
+        /// The component.
+        component: String,
+        /// The CRD, as `plural.group`.
+        crd: String,
+        /// The version the cluster has.
+        found: String,
+        /// The version of the release.
+        needed: String,
+    },
     /// The install writes a person's layer, and the cluster's `HelmChartConfig` has no
     /// `spec.values`.
     #[error(
@@ -988,6 +1003,7 @@ impl<'a> World<'a> {
         )?;
         for step in &mut install.steps {
             if skipped(cluster, step).await? {
+                refuse_older_crds(cluster, step).await?;
                 step.objects.retain(|d| kind(&d.object) == Namespace::KIND);
             }
         }
@@ -1442,6 +1458,55 @@ async fn skipped(cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError>
         }
     }
     Ok(true)
+}
+
+/// The annotations that hold the version of a CRD's project. Gateway API puts its release on
+/// each of its CRDs [gateway-api-versioning].
+///
+/// [gateway-api-versioning]: https://gateway-api.sigs.k8s.io/concepts/versioning/#version-indicator
+const CRD_VERSIONS: &[&str] = &["gateway.networking.k8s.io/bundle-version"];
+
+/// Refuses a skipped step when a CRD of its `skipIfPresent` that another installation wrote is
+/// older than the step's own CRD of that name: the component needs the newer one. A CRD whose
+/// version either side does not give is not compared.
+async fn refuse_older_crds(cluster: &impl Cluster, step: &Step) -> Result<(), PlanError> {
+    for name in &step.skip_if_present {
+        let Some(needed) = step
+            .objects
+            .iter()
+            .map(|d| &d.object)
+            .find(|o| {
+                kind(o) == CustomResourceDefinition::KIND && o.metadata.name.as_ref() == Some(name)
+            })
+            .and_then(|o| crd_version(&o.metadata))
+        else {
+            continue;
+        };
+        let found = cluster
+            .get(&erase::<CustomResourceDefinition>(), None, name)
+            .await
+            .map_err(read_error(format!("CustomResourceDefinition {name}")))?;
+        let Some(have) = found.as_ref().and_then(|o| crd_version(&o.metadata)) else {
+            continue;
+        };
+        if let (Some(h), Some(n)) = (semver(have), semver(needed))
+            && h < n
+        {
+            return Err(PlanError::OlderCrd {
+                component: step.component.clone(),
+                crd: name.clone(),
+                found: have.clone(),
+                needed: needed.clone(),
+            });
+        }
+    }
+    Ok(())
+}
+
+/// The version of a CRD's project, from one of [`CRD_VERSIONS`].
+fn crd_version(metadata: &ObjectMeta) -> Option<&String> {
+    let annotations = metadata.annotations.as_ref()?;
+    CRD_VERSIONS.iter().find_map(|key| annotations.get(*key))
 }
 
 /// What kube-apiserver warns about applying `body` at `place`, from a dry run; none when it

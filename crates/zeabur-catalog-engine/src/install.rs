@@ -910,7 +910,10 @@ pub(crate) mod fixture {
         [
             (
                 "https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml".to_owned(),
-                crd("httproutes.gateway.networking.k8s.io"),
+                format!(
+                    "{}  annotations:\n    gateway.networking.k8s.io/bundle-version: v1.6.3\n",
+                    crd("httproutes.gateway.networking.k8s.io")
+                ),
             ),
             (format!("{SUC}/crd.yaml"), crd("plans.upgrade.cattle.io")),
             (
