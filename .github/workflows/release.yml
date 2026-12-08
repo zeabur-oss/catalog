@@ -96,7 +96,8 @@ jobs:
     if: needs.plan.outputs.release == 'true'
     uses: ./.github/workflows/e2e.yml
     with:
-      distributions: k3s,rke2,kubesolo
+      # KubeSolo is left out until HelmChart installs finish on it (#765).
+      distributions: k3s,rke2
       measurements: ${{ needs.plan.outputs.latest }}
 
   tag:
