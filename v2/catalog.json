@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.7.4",
-    "commit": "26f8416cdec9f339ab929439e694665b8d71e399"
+    "version": "0.7.5",
+    "commit": "6f90ae5d11ad3bc1004f61ee206be25f2d51a729"
   },
   "kubernetes": [
     "1.34.0",
@@ -34,7 +34,7 @@
     },
     {
       "id": "cloudnative-pg",
-      "sourceDigest": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98="
+      "sourceDigest": "h1:3+r6F124S3klBMh09QSjybJz6Yr5qFYiUi3I53FxM/8="
     },
     {
       "id": "crowdsec",
@@ -110,7 +110,7 @@
     },
     {
       "id": "traefik",
-      "sourceDigest": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+      "sourceDigest": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
     },
     {
       "id": "trivy-operator",
@@ -134,7 +134,7 @@
     },
     {
       "id": "victoria-metrics-operator",
-      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+      "sourceDigest": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
     },
     {
       "id": "zeabur-builder",
@@ -148,7 +148,7 @@
     },
     {
       "id": "browserless",
-      "sourceDigest": "h1:CyaY68TbLsDWj2rMeyXE8VTOWYpN4g0bDSq6CA/zj7I="
+      "sourceDigest": "h1:AMLGbdQc2pxXUOHt4Il84bUTNg+ICE+VB0tqOAg7J0E="
     },
     {
       "id": "cliproxyapi",
@@ -180,11 +180,11 @@
     },
     {
       "id": "grafana",
-      "sourceDigest": "h1:VItapVaCiDdNSqDuMjOCJUobC2lf2WbO86q+qhiB13I="
+      "sourceDigest": "h1:8v3FpOCfkoMF3RuacFItnAzQFhdDiNR9ua7bu/jotp0="
     },
     {
       "id": "halo",
-      "sourceDigest": "h1:Lz2iWd6m2ol7xtsoFR5zl9buQBMdWyxQCpF9RVHoFfQ="
+      "sourceDigest": "h1:BC2X8mO2T8yY8IQMKkGsnLrSJi5kpKlh4osrZblQvYg="
     },
     {
       "id": "hermes-agent",
@@ -196,7 +196,7 @@
     },
     {
       "id": "listmonk",
-      "sourceDigest": "h1:tjjBDzKkGA4g7EgSixiuMtCu0yqdK7UdIHVhr0dlqXM="
+      "sourceDigest": "h1:bB1XE9dJhv8ISLQRUdUN8mYA9hKhApv2PMbt1dJVCq0="
     },
     {
       "id": "litellm",
@@ -212,7 +212,7 @@
     },
     {
       "id": "mattermost",
-      "sourceDigest": "h1:u3ezMQV5pAdZhoKov3mXVoa/MndI7/nLjO/K407GbfM="
+      "sourceDigest": "h1:7PU24jTCdS96jLoxIQDlru7c6LN/GBzpB+AdypAjPiI="
     },
     {
       "id": "meilisearch",
@@ -244,7 +244,7 @@
     },
     {
       "id": "n8n-ai-brain",
-      "sourceDigest": "h1:MD3wGuY+R/ysD4Km7sEkpzJQQARTSxgUEQ2Z7hExsIw="
+      "sourceDigest": "h1:lNbGBODY8fmDb3sB9q5yInGfW53C88HNA23of9ZIbiI="
     },
     {
       "id": "n8n-sqlite",

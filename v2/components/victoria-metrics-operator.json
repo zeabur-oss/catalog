@@ -1,6 +1,6 @@
 {
   "id": "victoria-metrics-operator",
-  "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
+  "sourceDigest": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v2",
     "detection": {
@@ -65,7 +65,7 @@
     "releases": [
       {
         "chart": "oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-operator",
-        "chartDigest": "sha256:1817be5446c975a306e404d6b605eafc45dbe6512a64d25b80d72f458fa4664a",
+        "chartDigest": "sha256:d5a14921a8ecb46bc593b1101cc539b0d09dc29405f9560937d4a56cdf960cff",
         "name": "operator",
         "namespace": "observability",
         "releaseName": "victoria-metrics-operator",
@@ -93,7 +93,7 @@
           ],
           "image": {
             "repository": "victoriametrics/operator",
-            "tag": "v0.75.2@sha256:237fac68b608c7ed7bc4c47ad25ebcb1cbe973c9a789661d2b6cfaa83093f87a"
+            "tag": "v0.76.0@sha256:c0655485e33b4bcac00839f4842778fa807a9344d33729684a14f26e5a1e2755"
           },
           "resources": {
             "limits": {
@@ -112,7 +112,7 @@
             }
           }
         },
-        "version": "0.68.1"
+        "version": "0.69.0"
       }
     ],
     "requires": [
@@ -165,22 +165,22 @@
         {
           "workload": "victoria-metrics-operator",
           "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "1m"
+          "memory": "20Mi",
+          "cpu": "2m"
         }
       ],
       "versions": [
         {
           "release": "operator",
-          "version": "0.68.1"
+          "version": "0.69.0"
         }
       ],
-      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
+      "sourceDigest": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "k3s",
@@ -197,21 +197,21 @@
           "workload": "victoria-metrics-operator",
           "kind": "Deployment",
           "memory": "21Mi",
-          "cpu": "1m"
+          "cpu": "2m"
         }
       ],
       "versions": [
         {
           "release": "operator",
-          "version": "0.68.1"
+          "version": "0.69.0"
         }
       ],
-      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
+      "sourceDigest": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "kind",
@@ -221,229 +221,6 @@
         "architecture": "amd64"
       },
       "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "victoria-metrics-operator",
-          "kind": "Deployment",
-          "memory": "20Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "operator",
-          "version": "0.68.1"
-        }
-      ],
-      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
-      "dependencies": {
-        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
-      },
-      "measuredOn": "2026-12-07"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "victoria-metrics-operator",
-          "kind": "Deployment",
-          "memory": "20Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "operator",
-          "version": "0.68.1"
-        }
-      ],
-      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
-      "dependencies": {
-        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
-      },
-      "measuredOn": "2026-12-07"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "victoria-metrics-operator",
-          "kind": "Deployment",
-          "memory": "20Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "operator",
-          "version": "0.68.1"
-        }
-      ],
-      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
-      "dependencies": {
-        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
-      },
-      "measuredOn": "2026-12-07"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "victoria-metrics-operator",
-          "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "operator",
-          "version": "0.68.1"
-        }
-      ],
-      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
-      "dependencies": {
-        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
-      },
-      "measuredOn": "2026-12-07"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "victoria-metrics-operator",
-          "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "operator",
-          "version": "0.68.1"
-        }
-      ],
-      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
-      "dependencies": {
-        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-07"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "victoria-metrics-operator",
-          "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "operator",
-          "version": "0.68.1"
-        }
-      ],
-      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
-      "dependencies": {
-        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-07"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "victoria-metrics-operator",
-          "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "2m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "operator",
-          "version": "0.68.1"
-        }
-      ],
-      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
-      "dependencies": {
-        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
-      },
-      "addOns": {
-        "local-path-provisioner": "v0.0.37"
-      },
-      "measuredOn": "2026-12-07"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -456,18 +233,241 @@
       "versions": [
         {
           "release": "operator",
-          "version": "0.68.1"
+          "version": "0.69.0"
         }
       ],
-      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
+      "sourceDigest": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
+      },
+      "measuredOn": "2026-12-08"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "victoria-metrics-operator",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "operator",
+          "version": "0.69.0"
+        }
+      ],
+      "sourceDigest": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
+      },
+      "measuredOn": "2026-12-08"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "victoria-metrics-operator",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "operator",
+          "version": "0.69.0"
+        }
+      ],
+      "sourceDigest": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
+      },
+      "measuredOn": "2026-12-08"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "victoria-metrics-operator",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "operator",
+          "version": "0.69.0"
+        }
+      ],
+      "sourceDigest": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
+      },
+      "measuredOn": "2026-12-08"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "victoria-metrics-operator",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "operator",
+          "version": "0.69.0"
+        }
+      ],
+      "sourceDigest": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-08"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "victoria-metrics-operator",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "operator",
+          "version": "0.69.0"
+        }
+      ],
+      "sourceDigest": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-08"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "victoria-metrics-operator",
+          "kind": "Deployment",
+          "memory": "22Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "operator",
+          "version": "0.69.0"
+        }
+      ],
+      "sourceDigest": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "victoria-metrics-operator",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "operator",
+          "version": "0.69.0"
+        }
+      ],
+      "sourceDigest": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredOn": "2026-12-08"
     }
   ],
   "readmes": [

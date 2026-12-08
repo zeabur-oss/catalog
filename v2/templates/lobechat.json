@@ -164,9 +164,9 @@
       "sourceDigest": "h1:Ru1Cb81HrDMHy/LwFYM4IqBxU563ivmLSx3m/VmdzKU=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     }
   ],
   "readmes": [

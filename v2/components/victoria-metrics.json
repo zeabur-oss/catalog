@@ -809,7 +809,7 @@
           "workload": "vm-prometheus-node-exporter",
           "kind": "DaemonSet",
           "memory": "8Mi",
-          "cpu": "1m"
+          "cpu": "0"
         },
         {
           "workload": "vm-kube-state-metrics",
@@ -820,20 +820,20 @@
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "80Mi",
-          "cpu": "17m"
+          "memory": "85Mi",
+          "cpu": "21m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "33Mi",
+          "memory": "31Mi",
           "cpu": "5m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "107Mi",
-          "cpu": "13m"
+          "memory": "112Mi",
+          "cpu": "12m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
@@ -851,10 +851,10 @@
       "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "k3s",
@@ -871,36 +871,36 @@
           "workload": "vm-prometheus-node-exporter",
           "kind": "DaemonSet",
           "memory": "9Mi",
-          "cpu": "0"
+          "cpu": "1m"
         },
         {
           "workload": "vm-kube-state-metrics",
           "kind": "Deployment",
-          "memory": "25Mi",
+          "memory": "26Mi",
           "cpu": "0"
         },
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "55Mi",
-          "cpu": "9m"
+          "memory": "82Mi",
+          "cpu": "4m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "33Mi",
-          "cpu": "7m"
+          "memory": "32Mi",
+          "cpu": "4m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "101Mi",
-          "cpu": "13m"
+          "memory": "108Mi",
+          "cpu": "9m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "25Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
@@ -913,10 +913,10 @@
       "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "kind",
@@ -937,31 +937,31 @@
         {
           "workload": "vm-kube-state-metrics",
           "kind": "Deployment",
-          "memory": "24Mi",
+          "memory": "25Mi",
           "cpu": "0"
         },
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "53Mi",
-          "cpu": "5m"
+          "memory": "51Mi",
+          "cpu": "7m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "32Mi",
-          "cpu": "6m"
+          "memory": "30Mi",
+          "cpu": "7m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "100Mi",
+          "memory": "106Mi",
           "cpu": "16m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "25Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
@@ -974,10 +974,10 @@
       "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "kind",
@@ -998,31 +998,31 @@
         {
           "workload": "vm-kube-state-metrics",
           "kind": "Deployment",
-          "memory": "24Mi",
+          "memory": "26Mi",
           "cpu": "0"
         },
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "47Mi",
+          "memory": "50Mi",
           "cpu": "5m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "32Mi",
-          "cpu": "3m"
+          "memory": "33Mi",
+          "cpu": "6m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "103Mi",
-          "cpu": "10m"
+          "memory": "112Mi",
+          "cpu": "14m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "25Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
@@ -1035,10 +1035,10 @@
       "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "kind",
@@ -1054,7 +1054,7 @@
           "workload": "vm-prometheus-node-exporter",
           "kind": "DaemonSet",
           "memory": "7Mi",
-          "cpu": "0"
+          "cpu": "1m"
         },
         {
           "workload": "vm-kube-state-metrics",
@@ -1065,25 +1065,25 @@
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "52Mi",
-          "cpu": "5m"
+          "memory": "51Mi",
+          "cpu": "9m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "33Mi",
-          "cpu": "5m"
+          "memory": "30Mi",
+          "cpu": "7m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "111Mi",
-          "cpu": "13m"
+          "memory": "123Mi",
+          "cpu": "18m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "22Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
@@ -1096,10 +1096,10 @@
       "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "kind",
@@ -1114,82 +1114,20 @@
         {
           "workload": "vm-prometheus-node-exporter",
           "kind": "DaemonSet",
-          "memory": "7Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "vm-kube-state-metrics",
-          "kind": "Deployment",
-          "memory": "24Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "vmagent-vm-victoria-metrics-k8s-stack",
-          "kind": "Deployment",
-          "memory": "47Mi",
-          "cpu": "7m"
-        },
-        {
-          "workload": "vmalert-vm-victoria-metrics-k8s-stack",
-          "kind": "Deployment",
-          "memory": "33Mi",
-          "cpu": "5m"
-        },
-        {
-          "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
-          "kind": "Deployment",
-          "memory": "117Mi",
-          "cpu": "15m"
-        },
-        {
-          "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
-          "kind": "StatefulSet",
-          "memory": "24Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "k8s-stack",
-          "version": "0.96.0"
-        }
-      ],
-      "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-      "dependencies": {
-        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
-      },
-      "measuredOn": "2026-12-07"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "vm-prometheus-node-exporter",
-          "kind": "DaemonSet",
           "memory": "8Mi",
           "cpu": "0"
         },
         {
           "workload": "vm-kube-state-metrics",
           "kind": "Deployment",
-          "memory": "23Mi",
+          "memory": "25Mi",
           "cpu": "0"
         },
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "67Mi",
-          "cpu": "7m"
+          "memory": "50Mi",
+          "cpu": "9m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
@@ -1200,137 +1138,7 @@
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "102Mi",
-          "cpu": "16m"
-        },
-        {
-          "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
-          "kind": "StatefulSet",
-          "memory": "24Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "k8s-stack",
-          "version": "0.96.0"
-        }
-      ],
-      "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-      "dependencies": {
-        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-07"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "vm-prometheus-node-exporter",
-          "kind": "DaemonSet",
-          "memory": "9Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "vm-kube-state-metrics",
-          "kind": "Deployment",
-          "memory": "25Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "vmagent-vm-victoria-metrics-k8s-stack",
-          "kind": "Deployment",
-          "memory": "74Mi",
-          "cpu": "3m"
-        },
-        {
-          "workload": "vmalert-vm-victoria-metrics-k8s-stack",
-          "kind": "Deployment",
-          "memory": "32Mi",
-          "cpu": "3m"
-        },
-        {
-          "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
-          "kind": "Deployment",
-          "memory": "118Mi",
-          "cpu": "8m"
-        },
-        {
-          "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
-          "kind": "StatefulSet",
-          "memory": "25Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "k8s-stack",
-          "version": "0.96.0"
-        }
-      ],
-      "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-      "dependencies": {
-        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-07"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "vm-prometheus-node-exporter",
-          "kind": "DaemonSet",
-          "memory": "9Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "vm-kube-state-metrics",
-          "kind": "Deployment",
-          "memory": "27Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "vmagent-vm-victoria-metrics-k8s-stack",
-          "kind": "Deployment",
-          "memory": "63Mi",
-          "cpu": "6m"
-        },
-        {
-          "workload": "vmalert-vm-victoria-metrics-k8s-stack",
-          "kind": "Deployment",
-          "memory": "33Mi",
-          "cpu": "5m"
-        },
-        {
-          "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
-          "kind": "Deployment",
-          "memory": "104Mi",
+          "memory": "114Mi",
           "cpu": "15m"
         },
         {
@@ -1349,13 +1157,205 @@
       "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
+      },
+      "measuredOn": "2026-12-08"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vm-prometheus-node-exporter",
+          "kind": "DaemonSet",
+          "memory": "9Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "vm-kube-state-metrics",
+          "kind": "Deployment",
+          "memory": "25Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "vmagent-vm-victoria-metrics-k8s-stack",
+          "kind": "Deployment",
+          "memory": "67Mi",
+          "cpu": "12m"
+        },
+        {
+          "workload": "vmalert-vm-victoria-metrics-k8s-stack",
+          "kind": "Deployment",
+          "memory": "30Mi",
+          "cpu": "6m"
+        },
+        {
+          "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
+          "kind": "Deployment",
+          "memory": "104Mi",
+          "cpu": "11m"
+        },
+        {
+          "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
+          "kind": "StatefulSet",
+          "memory": "25Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "k8s-stack",
+          "version": "0.96.0"
+        }
+      ],
+      "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-08"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vm-prometheus-node-exporter",
+          "kind": "DaemonSet",
+          "memory": "8Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "vm-kube-state-metrics",
+          "kind": "Deployment",
+          "memory": "24Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "vmagent-vm-victoria-metrics-k8s-stack",
+          "kind": "Deployment",
+          "memory": "64Mi",
+          "cpu": "14m"
+        },
+        {
+          "workload": "vmalert-vm-victoria-metrics-k8s-stack",
+          "kind": "Deployment",
+          "memory": "32Mi",
+          "cpu": "6m"
+        },
+        {
+          "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
+          "kind": "Deployment",
+          "memory": "101Mi",
+          "cpu": "13m"
+        },
+        {
+          "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
+          "kind": "StatefulSet",
+          "memory": "23Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "k8s-stack",
+          "version": "0.96.0"
+        }
+      ],
+      "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-08"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vm-prometheus-node-exporter",
+          "kind": "DaemonSet",
+          "memory": "8Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "vm-kube-state-metrics",
+          "kind": "Deployment",
+          "memory": "28Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "vmagent-vm-victoria-metrics-k8s-stack",
+          "kind": "Deployment",
+          "memory": "56Mi",
+          "cpu": "3m"
+        },
+        {
+          "workload": "vmalert-vm-victoria-metrics-k8s-stack",
+          "kind": "Deployment",
+          "memory": "32Mi",
+          "cpu": "5m"
+        },
+        {
+          "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
+          "kind": "Deployment",
+          "memory": "132Mi",
+          "cpu": "14m"
+        },
+        {
+          "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
+          "kind": "StatefulSet",
+          "memory": "25Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "k8s-stack",
+          "version": "0.96.0"
+        }
+      ],
+      "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
+      "dependencies": {
+        "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "rke2",
@@ -1383,19 +1383,19 @@
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "61Mi",
-          "cpu": "7m"
+          "memory": "56Mi",
+          "cpu": "5m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "33Mi",
+          "memory": "29Mi",
           "cpu": "6m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "119Mi",
+          "memory": "118Mi",
           "cpu": "16m"
         },
         {
@@ -1414,13 +1414,13 @@
       "sourceDigest": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     }
   ],
   "readmes": [

@@ -184,13 +184,13 @@
         {
           "workload": "litellm-db",
           "kind": "Cluster",
-          "memory": "67Mi",
-          "cpu": "8m"
+          "memory": "66Mi",
+          "cpu": "6m"
         },
         {
           "workload": "litellm",
           "kind": "Deployment",
-          "memory": "573Mi",
+          "memory": "572Mi",
           "cpu": "2m"
         }
       ],
@@ -204,10 +204,10 @@
       "sourceDigest": "h1:hAQlQgPcVODXbXjZKsnl8Ntgn7D+yH5R8gAtaznibGE=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "cloudnative-pg": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8="
+        "cloudnative-pg": "h1:3+r6F124S3klBMh09QSjybJz6Yr5qFYiUi3I53FxM/8=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     }
   ],
   "readmes": [

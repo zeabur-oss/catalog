@@ -155,11 +155,11 @@
       "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
         "victoria-metrics": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "k3s",
@@ -188,11 +188,11 @@
       "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
         "victoria-metrics": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "kind",
@@ -220,11 +220,11 @@
       "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
         "victoria-metrics": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "kind",
@@ -252,11 +252,11 @@
       "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
         "victoria-metrics": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "kind",
@@ -284,11 +284,11 @@
       "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
         "victoria-metrics": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "kind",
@@ -316,11 +316,11 @@
       "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
         "victoria-metrics": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "kubesolo",
@@ -349,14 +349,14 @@
       "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
         "victoria-metrics": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "kubesolo",
@@ -385,14 +385,14 @@
       "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
         "victoria-metrics": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "rke2",
@@ -421,14 +421,14 @@
       "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
         "victoria-metrics": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     },
     {
       "distribution": "rke2",
@@ -457,14 +457,14 @@
       "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
       "dependencies": {
         "cert-manager": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
-        "traefik": "h1:bkedRtZprBc4RZ178cMcs5TAfLe6ZFHQDh82vhFzbf8=",
+        "traefik": "h1:/FjsTm6PE3hKtzC7hz+ZZ2vl2sfePjdLZLM8QGZ9naQ=",
         "victoria-metrics": "h1:HEyLU5wZ5dfshrCSG4kT5jMYy8QLZSgQ59MZJv5OeNM=",
-        "victoria-metrics-operator": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+        "victoria-metrics-operator": "h1:wR9fpoZ45JHR2y5yPgNKtc4gt/3G+yr8zcNQSG6KZnE="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-07"
+      "measuredOn": "2026-12-08"
     }
   ],
   "readmes": [
