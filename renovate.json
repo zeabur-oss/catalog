@@ -300,6 +300,17 @@
       "allowedVersions": "/^8\\./"
     },
     {
+      "description": "RSSHub tags are <year>-<month>-<day>; ignore commit SHA and chromium-bundled tags",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "/^(docker\\.io/)?diygod/rsshub$/"
+      ],
+      "allowedVersions": "/^\\d{4}-\\d{2}-\\d{2}$/",
+      "versioning": "regex:^(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})$"
+    },
+    {
       "description": "SearXNG tags are <year>.<month>.<day>-<commit>",
       "matchDatasources": [
         "docker"

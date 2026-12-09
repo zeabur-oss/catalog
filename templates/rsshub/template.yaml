@@ -1,0 +1,123 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+# Generates its access key, turns off public debug route stats, and caches feeds in memory.
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: RSSHub
+  # renovate: depName=diygod/rsshub
+  version: "2026-12-09"
+  summary: An RSS feed generator for websites and APIs, protected by an access key.
+  locales:
+    zh-TW:
+      summary: "替網站與 API 產生 RSS 訂閱源的服務，以存取金鑰保護。"
+    zh-CN:
+      summary: "为网站与 API 生成 RSS 订阅源的服务，以访问密钥保护。"
+  license: AGPL-3.0-only
+  homepage: https://github.com/DIYgod/RSSHub
+  docs: https://docs.rsshub.app/deploy/config
+
+requires: [{component: traefik}, {component: cert-manager}]
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: rsshub}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: rsshub}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: accessKey
+    description: Access key required to read feeds; generated at installation.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: rsshub-secrets, key: access-key}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    RSSHub runs as UID 1000 without root rights, with a read-only root
+    filesystem, no Kubernetes service-account token and no extra Linux
+    capabilities. Feed routes require a generated access key over HTTPS, and
+    public debug route statistics are turned off. Outbound traffic is not
+    limited.
+  locales:
+    zh-TW:
+      summary: "RSSHub 以 UID 1000 非 root 身分執行，根檔案系統唯讀，沒有 Kubernetes 服務帳號權杖，也沒有額外的 Linux 權限。訂閱源路由需要透過 HTTPS 提供自動產生的存取金鑰，首頁的除錯路由統計也已關閉。往外的網路流量沒有限制。"
+    zh-CN:
+      summary: "RSSHub 以 UID 1000 非 root 身份运行，根文件系统只读，没有 Kubernetes 服务账号令牌，也没有额外的 Linux 权限。订阅源路由需要通过 HTTPS 提供自动生成的访问密钥，首页的调试路由统计也已关闭。向外的网络流量没有限制。"
+  risks:
+    - risk: >-
+        RSSHub fetches pages and APIs from external websites, and callers with
+        the access key can trigger outbound requests or consume any upstream
+        cookies and tokens you configure.
+      mitigation: >-
+        Feed routes require the generated access key, unsafe user-supplied
+        domains stay disabled by default, and debug path statistics on the home
+        page are turned off. Share the master key only with your own feed
+        reader, or derive a per-route MD5 code. Add an egress NetworkPolicy
+        blocking private address ranges before sharing feeds with people you do
+        not trust.
+      locales:
+        zh-TW:
+          risk: "RSSHub 會向外部網站抓取網頁與 API，持有存取金鑰的人可以觸發對外請求，也會用掉你設定的上游 Cookie 與權杖。"
+          mitigation: "訂閱源路由需要自動產生的存取金鑰，不安全的自訂網域預設維持關閉，首頁的除錯路徑統計也已關閉。主金鑰只填在自己的閱讀器，或改用單一路由的 MD5 code。要把訂閱源分享給不信任的人之前，請先加上阻擋私有位址範圍的 egress NetworkPolicy。"
+        zh-CN:
+          risk: "RSSHub 会向外部网站抓取网页与 API，持有访问密钥的人可以触发对外请求，也会消耗你配置的上游 Cookie 与令牌。"
+          mitigation: "订阅源路由需要自动生成的访问密钥，不安全的自定义域名默认保持关闭，首页的调试路径统计也已关闭。主密钥只填在自己的阅读器，或改用单条路由的 MD5 code。要把订阅源分享给不信任的人之前，请先添加拦截私有地址范围的 egress NetworkPolicy。"
+    - risk: >-
+        Feed readers pass key or code in the feed URL query string, which can
+        appear in reader exports, OPML files and proxy access logs.
+      mitigation: >-
+        Use the per-route code parameter (the MD5 hash of the route path plus
+        the access key) instead of the raw key when possible. Strip query
+        strings in external proxy logs, and rotate Secret rsshub-secrets if the
+        key leaks.
+      locales:
+        zh-TW:
+          risk: "閱讀器會在訂閱網址的查詢字串帶上 key 或 code，可能出現在匯出的 OPML 檔案與代理伺服器的存取紀錄裡。"
+          mitigation: "盡量改用單一路由的 code 參數（路由路徑加上存取金鑰後的 MD5 雜湊），不要直接帶原始 key。外部代理伺服器的紀錄要去掉查詢字串，金鑰外洩時請更換機密變數 rsshub-secrets。"
+        zh-CN:
+          risk: "阅读器会在订阅地址的查询字符串中带上 key 或 code，可能出现在导出的 OPML 文件与代理服务器的访问日志里。"
+          mitigation: "尽量改用单条路由的 code 参数（路由路径加上访问密钥后的 MD5 哈希），不要直接带原始 key。外部代理服务器的日志要去掉查询字符串，密钥泄露时请更换机密变量 rsshub-secrets。"
+    - risk: >-
+        This template uses the slim RSSHub image without bundled Chromium, so
+        routes that render pages in a headless browser fail out of the box.
+      mitigation: >-
+        Most routes use plain HTTP requests and work as installed. If you need
+        browser-rendered routes, deploy the browserless template in the same
+        namespace and point PUPPETEER_WS_ENDPOINT at it.
+      locales:
+        zh-TW:
+          risk: "這個範本使用不含內建 Chromium 的精簡版 RSSHub 映像檔，需要無頭瀏覽器渲染頁面的路由預設無法執行。"
+          mitigation: "大多數路由只用一般 HTTP 請求，安裝好就能直接用。如果需要瀏覽器渲染路由，可在同一個命名空間部署 browserless 範本，再把 PUPPETEER_WS_ENDPOINT 指向它。"
+        zh-CN:
+          risk: "这个模板使用不含内置 Chromium 的精简版 RSSHub 镜像，需要无头浏览器渲染页面的路由默认无法运行。"
+          mitigation: "大多数路由只用普通 HTTP 请求，安装好就能直接用。如果需要浏览器渲染路由，可在同一个命名空间部署 browserless 模板，再把 PUPPETEER_WS_ENDPOINT 指向它。"
+    - risk: RSSHub uses the AGPL-3.0-only license.
+      mitigation: >-
+        If you change the code or offer it to other users over a network,
+        publish the matching source code as the license requires.
+      locales:
+        zh-TW:
+          risk: "RSSHub 採用 AGPL-3.0-only 授權。"
+          mitigation: "如果你改過程式碼，或是透過網路提供給其他人使用，依授權要求公開對應的原始碼。"
+        zh-CN:
+          risk: "RSSHub 采用 AGPL-3.0-only 许可。"
+          mitigation: "如果你改过代码，或者通过网络提供给其他人使用，按许可要求公开对应的源代码。"

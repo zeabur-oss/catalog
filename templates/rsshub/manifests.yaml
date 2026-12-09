@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rsshub
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/rsshub/
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: rsshub}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: rsshub, templates.zeabur.com/template: rsshub}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: rsshub
+          image: diygod/rsshub:2026-12-09@sha256:3c6e55184f8f973626d7d1d0ef6fed6fb96bd0e8ff6382be72b7b7e3cf9476bc
+          env:
+            - {name: NODE_ENV, value: production}
+            - {name: PORT, value: '1200'}
+            - {name: LISTEN_INADDR_ANY, value: '1'}
+            - {name: DISABLE_IPV6, value: 'true'}
+            - {name: CACHE_TYPE, value: memory}
+            - {name: NO_LOGFILES, value: 'true'}
+            - {name: DEBUG_INFO, value: 'false'}
+            - {name: DISALLOW_ROBOT, value: 'true'}
+            - {name: NPM_CONFIG_CACHE, value: /tmp/npm}
+            - {name: NPM_CONFIG_UPDATE_NOTIFIER, value: 'false'}
+            - name: ACCESS_KEY
+              valueFrom:
+                secretKeyRef: {name: rsshub-secrets, key: access-key}
+          ports: [{name: http, containerPort: 1200}]
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 1000m, memory: 1Gi}
+          startupProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rsshub
+spec:
+  selector: {app.kubernetes.io/name: rsshub}
+  ports: [{name: http, port: 1200, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rsshub
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [example.com]
+      secretName: rsshub-tls
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rsshub
+                port: {name: http}
