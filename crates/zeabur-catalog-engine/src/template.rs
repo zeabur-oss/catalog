@@ -246,10 +246,10 @@ pub fn check_groups(groups: &[Group], inputs: &[Input]) -> Result<(), String> {
         }
         used.insert(group.as_str());
     }
-    match names.difference(&used).next() {
-        Some(unused) => Err(format!("the group {unused} has no input")),
-        None => Ok(()),
+    if let Some(unused) = names.difference(&used).next() {
+        return Err(format!("the group {unused} has no input"));
     }
+    Ok(())
 }
 
 /// Checks the inputs of a template or an inline release against its `objects`: what
