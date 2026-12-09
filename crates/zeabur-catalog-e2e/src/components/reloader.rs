@@ -64,11 +64,12 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     Ok(())
 }
 
-/// How many ConfigMap changes to try, and how long to wait for each.
+/// How many `ConfigMap` changes to try.
 const ATTEMPTS: u32 = 5;
+/// How long to wait for a reload after each change.
 const ATTEMPT_SECONDS: u64 = 40;
 
-/// The ConfigMap with the given revision.
+/// The `ConfigMap` with the given revision.
 fn config_map(revision: u32) -> String {
     format!(
         "apiVersion: v1\nkind: ConfigMap\nmetadata: {{name: smoke, namespace: catalog-smoke}}\ndata: {{revision: \"{revision}\"}}\n"
