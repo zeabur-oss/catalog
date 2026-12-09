@@ -1,0 +1,36 @@
+{
+  "template": "searxng",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "searxng",
+          "kind": "Deployment",
+          "memory": "99Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "searxng/searxng",
+          "version": "2026.10.24-ef0ec03da",
+          "digest": "sha256:7c7cbe509429e82755104b2a95f52085a98633c95d53f44e4e905fa3a59f08c8"
+        }
+      ],
+      "sourceDigest": "h1:0snjMy1Z6ZVFA34KZtUZDY0z/cx/6FS+rmvNWo1/E20=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ]
+}

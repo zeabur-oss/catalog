@@ -1,0 +1,36 @@
+{
+  "template": "rsshub",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "rsshub",
+          "kind": "Deployment",
+          "memory": "134Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "diygod/rsshub",
+          "version": "2026-12-09",
+          "digest": "sha256:3c6e55184f8f973626d7d1d0ef6fed6fb96bd0e8ff6382be72b7b7e3cf9476bc"
+        }
+      ],
+      "sourceDigest": "h1:PT6MGP2cI9pLMtOWPc86hti5lWnBYIYmOu8vRNJmK5A=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ]
+}
