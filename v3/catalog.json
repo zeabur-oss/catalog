@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.7.6",
-    "commit": "deb1a7fbb28ee4996de1ba34d24ab26c4984a173"
+    "version": "0.7.7",
+    "commit": "ed7b2812ac6dcf1f2e334d7acb2dcd7e04fbcbc9"
   },
   "kubernetes": [
     "1.34.0",
@@ -148,7 +148,7 @@
     },
     {
       "id": "browserless",
-      "sourceDigest": "h1:XdITBe2QBKBy3ktL5HnYUPdURYzaNA6mUDqiUj/RmXQ="
+      "sourceDigest": "h1:BAAl/5YTfyLgGvYtdp3yuiUh3QzQKOkjKp/rNZ6WAcY="
     },
     {
       "id": "cliproxyapi",
@@ -156,11 +156,11 @@
     },
     {
       "id": "dify",
-      "sourceDigest": "h1:wL+FAjFQaZs9H+M+wWrwq4fBWXLbnYHzQ2Hw5OqoBY0="
+      "sourceDigest": "h1:U/ie8/feiATv+NZeX4y3i26gWkzCT3McPp4R6BdIk7w="
     },
     {
       "id": "dragonfly",
-      "sourceDigest": "h1:wiMiNVoZyTV4W7qEvuplBjzxkZRFT+wT9u+zw1isTEA="
+      "sourceDigest": "h1:K9WYkXqyU3bTuIeWhPJldNr3VRV4lft3it70mhNTeEY="
     },
     {
       "id": "error-pages",
@@ -172,7 +172,7 @@
     },
     {
       "id": "ghost",
-      "sourceDigest": "h1:Ceg66Q+KExz4hUGBsVx84t9HxQJGpkV8stlaru3BQTQ="
+      "sourceDigest": "h1:JnJ80RPr55fRN3b6Q8m4PN18UhbAqDwBjVL+cx6FrWA="
     },
     {
       "id": "gitea",
@@ -188,7 +188,7 @@
     },
     {
       "id": "hermes-agent",
-      "sourceDigest": "h1:k6T7cJ9Qh9XNTuh4+kXua67gvVSsISuBj2D/9Te+VSc="
+      "sourceDigest": "h1:qoSPID0X4r5W8HD4FEGD9XjyzBxbbya/DJTIbDfEUqQ="
     },
     {
       "id": "librechat",
@@ -208,7 +208,7 @@
     },
     {
       "id": "mariadb",
-      "sourceDigest": "h1:PK8+6CcnpL5FlA0a1RjnYhUUIZC6NKoPsNL3wYPjs2g="
+      "sourceDigest": "h1:5luyd9IY05WAt+mQEUCjpUkoYdNKOj9FKxSBevFhtQg="
     },
     {
       "id": "mattermost",
@@ -232,11 +232,11 @@
     },
     {
       "id": "mongodb",
-      "sourceDigest": "h1:/ts5d1rRLGNzMwptWKp8JlPhxrTQ8HuntIgwY9KqEUI="
+      "sourceDigest": "h1:jxKsJSRWjRea6Iu/ZWDlkdYLCbD42NnHiAAoKLrTLHg="
     },
     {
       "id": "mysql",
-      "sourceDigest": "h1:konTCym3u8r/XIQ9ayqGeHqM7K5FNLBtxenbehYE9YE="
+      "sourceDigest": "h1:u5h3GaOg0hk9BnAXR489XEcw3Vcisx610HjWH21J21A="
     },
     {
       "id": "n8n",
@@ -268,11 +268,11 @@
     },
     {
       "id": "open-webui",
-      "sourceDigest": "h1:+Y59zjl25hcftLDRujR7jbuSRFoRPgdah6cHWxNPWig="
+      "sourceDigest": "h1:mr1hfpFN9ITxZaa1rgNHahFI63SIkjW3lQV/CheV9KI="
     },
     {
       "id": "openclaw",
-      "sourceDigest": "h1:gwBFcw90OLD1Zg7zFMQwrsPZRHnROln2tfQSetfT7j0="
+      "sourceDigest": "h1:m8hu9jCHElPrlc0TXf+FMxz7X7Hb50S3NtB2YblH3/Y="
     },
     {
       "id": "openclaw-browser-sandbox",
@@ -288,15 +288,19 @@
     },
     {
       "id": "postgresql",
-      "sourceDigest": "h1:yN8PDZ8gRuiiOs0UPWNb70li9ypwyQ0I73e+OJJgxuU="
+      "sourceDigest": "h1:CRCZbkfwuC5XQ4EDN34oCR2lXgFHsIxKEuC62cV+9t0="
     },
     {
       "id": "postgresql-pgvector",
-      "sourceDigest": "h1:3GHwbvbFJ3QWUcWY4tM79vuCQv+mmOUcRprPa/5LVAs="
+      "sourceDigest": "h1:ANuGyPbidMyfo2FAw277w+XaYIikqkMIlQNycAtyLvc="
     },
     {
       "id": "qdrant",
       "sourceDigest": "h1:Byk3aAvuEJ6qP+CM+o9XpUGfE3UPjIF64BrcbLD0fCE="
+    },
+    {
+      "id": "rsshub",
+      "sourceDigest": "h1:PT6MGP2cI9pLMtOWPc86hti5lWnBYIYmOu8vRNJmK5A="
     },
     {
       "id": "searxng",

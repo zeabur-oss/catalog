@@ -1,8 +1,25 @@
 {
   "id": "mariadb",
-  "sourceDigest": "h1:PK8+6CcnpL5FlA0a1RjnYhUUIZC6NKoPsNL3wYPjs2g=",
+  "sourceDigest": "h1:5luyd9IY05WAt+mQEUCjpUkoYdNKOj9FKxSBevFhtQg=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
+    "groups": [
+      {
+        "description": "The storage, CPU and memory of the database.",
+        "label": "Resources",
+        "locales": {
+          "zh-CN": {
+            "description": "数据库的存储空间、CPU 和内存。",
+            "label": "资源"
+          },
+          "zh-TW": {
+            "description": "資料庫的儲存空間、CPU 和記憶體。",
+            "label": "資源"
+          }
+        },
+        "name": "resources"
+      }
+    ],
     "inputs": [
       {
         "description": "The MariaDB image, pinned by digest. A new database gets the default. An existing database keeps its image until you update it.",
@@ -43,6 +60,7 @@
       },
       {
         "description": "Size of the database volume, such as 10Gi.",
+        "group": "resources",
         "label": "Storage",
         "locales": {
           "zh-CN": {
@@ -80,6 +98,7 @@
       },
       {
         "description": "The CPU the database is promised, in cores or millicores, such as 100m.",
+        "group": "resources",
         "label": "CPU reserved",
         "locales": {
           "zh-CN": {
@@ -117,6 +136,7 @@
       },
       {
         "description": "The most CPU the database can use, in cores or millicores, such as 1.",
+        "group": "resources",
         "label": "CPU limit",
         "locales": {
           "zh-CN": {
@@ -154,6 +174,7 @@
       },
       {
         "description": "The memory the database is promised and may use, such as 512Mi or 2Gi.",
+        "group": "resources",
         "label": "Memory",
         "locales": {
           "zh-CN": {
@@ -311,7 +332,7 @@
           "workload": "mariadb",
           "kind": "StatefulSet",
           "memory": "92Mi",
-          "cpu": "6m"
+          "cpu": "9m"
         }
       ],
       "versions": [
@@ -321,7 +342,7 @@
           "digest": "sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3"
         }
       ],
-      "sourceDigest": "h1:PK8+6CcnpL5FlA0a1RjnYhUUIZC6NKoPsNL3wYPjs2g=",
+      "sourceDigest": "h1:5luyd9IY05WAt+mQEUCjpUkoYdNKOj9FKxSBevFhtQg=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "mariadb-operator": "h1:MWHZVeHNFNjFBpLEc7uFmD/cD5eNN/4MKsI++BZ/x+w=",

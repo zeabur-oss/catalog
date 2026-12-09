@@ -1,8 +1,25 @@
 {
   "id": "postgresql",
-  "sourceDigest": "h1:yN8PDZ8gRuiiOs0UPWNb70li9ypwyQ0I73e+OJJgxuU=",
+  "sourceDigest": "h1:CRCZbkfwuC5XQ4EDN34oCR2lXgFHsIxKEuC62cV+9t0=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
+    "groups": [
+      {
+        "description": "The storage, CPU and memory of each member.",
+        "label": "Resources",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员的存储空间、CPU 和内存。",
+            "label": "资源"
+          },
+          "zh-TW": {
+            "description": "每個成員的儲存空間、CPU 和記憶體。",
+            "label": "資源"
+          }
+        },
+        "name": "resources"
+      }
+    ],
     "inputs": [
       {
         "description": "Name of the database in the project. Apps connect to the Service named after it, with -rw added.",
@@ -123,6 +140,7 @@
       },
       {
         "description": "Size of each member's volume, such as 5Gi.",
+        "group": "resources",
         "label": "Storage per member",
         "locales": {
           "zh-CN": {
@@ -160,6 +178,7 @@
       },
       {
         "description": "The StorageClass of the database volume. Leave it empty for the cluster's default.",
+        "group": "resources",
         "label": "Storage class",
         "locales": {
           "zh-CN": {
@@ -197,6 +216,7 @@
       },
       {
         "description": "The CPU each member is promised, in cores or millicores, such as 100m.",
+        "group": "resources",
         "label": "CPU reserved per member",
         "locales": {
           "zh-CN": {
@@ -234,6 +254,7 @@
       },
       {
         "description": "The most CPU each member can use, in cores or millicores, such as 1.",
+        "group": "resources",
         "label": "CPU limit per member",
         "locales": {
           "zh-CN": {
@@ -271,6 +292,7 @@
       },
       {
         "description": "The memory each member is promised and may use, such as 512Mi or 2Gi.",
+        "group": "resources",
         "label": "Memory per member",
         "locales": {
           "zh-CN": {
@@ -427,11 +449,11 @@
         {
           "workload": "postgresql",
           "kind": "Cluster",
-          "memory": "49Mi",
-          "cpu": "5m"
+          "memory": "48Mi",
+          "cpu": "6m"
         }
       ],
-      "sourceDigest": "h1:yN8PDZ8gRuiiOs0UPWNb70li9ypwyQ0I73e+OJJgxuU=",
+      "sourceDigest": "h1:CRCZbkfwuC5XQ4EDN34oCR2lXgFHsIxKEuC62cV+9t0=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "cloudnative-pg": "h1:r3u7TzQgChu/cw4B2E1AQEH+LfpFQfOYVmJvQXEV0Mc=",

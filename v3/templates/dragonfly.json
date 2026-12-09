@@ -1,8 +1,25 @@
 {
   "id": "dragonfly",
-  "sourceDigest": "h1:wiMiNVoZyTV4W7qEvuplBjzxkZRFT+wT9u+zw1isTEA=",
+  "sourceDigest": "h1:K9WYkXqyU3bTuIeWhPJldNr3VRV4lft3it70mhNTeEY=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
+    "groups": [
+      {
+        "description": "The storage, CPU and memory of each member.",
+        "label": "Resources",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员的存储空间、CPU 和内存。",
+            "label": "资源"
+          },
+          "zh-TW": {
+            "description": "每個成員的儲存空間、CPU 和記憶體。",
+            "label": "資源"
+          }
+        },
+        "name": "resources"
+      }
+    ],
     "inputs": [
       {
         "description": "Name of the database in the project. Apps connect to the Service with this name.",
@@ -123,6 +140,7 @@
       },
       {
         "description": "Size of the volume that keeps each member's snapshots, such as 2Gi.",
+        "group": "resources",
         "label": "Snapshot storage per member",
         "locales": {
           "zh-CN": {
@@ -160,6 +178,7 @@
       },
       {
         "description": "The CPU each member is promised, in cores or millicores, such as 100m.",
+        "group": "resources",
         "label": "CPU reserved per member",
         "locales": {
           "zh-CN": {
@@ -197,6 +216,7 @@
       },
       {
         "description": "The most CPU each member can use, in whole cores. Dragonfly runs one thread per core.",
+        "group": "resources",
         "label": "CPUs per member",
         "locales": {
           "zh-CN": {
@@ -234,6 +254,7 @@
       },
       {
         "description": "The memory each member is promised and may use, such as 384Mi. Keep it above the data limit.",
+        "group": "resources",
         "label": "Memory per member",
         "locales": {
           "zh-CN": {
@@ -276,6 +297,7 @@
       },
       {
         "description": "The most data each member keeps, in megabytes, such as 256mb. Dragonfly needs at least 256mb for each CPU.",
+        "group": "resources",
         "label": "Data limit per member",
         "locales": {
           "zh-CN": {
@@ -459,10 +481,10 @@
           "workload": "dragonfly",
           "kind": "StatefulSet",
           "memory": "20Mi",
-          "cpu": "8m"
+          "cpu": "6m"
         }
       ],
-      "sourceDigest": "h1:wiMiNVoZyTV4W7qEvuplBjzxkZRFT+wT9u+zw1isTEA=",
+      "sourceDigest": "h1:K9WYkXqyU3bTuIeWhPJldNr3VRV4lft3it70mhNTeEY=",
       "dependencies": {
         "dragonfly-operator": "h1:Sch1Pf5VwHtk73+Vcw4miDMS9S3eU+qdmQ2XI6446No="
       },

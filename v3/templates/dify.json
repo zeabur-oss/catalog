@@ -1,8 +1,25 @@
 {
   "id": "dify",
-  "sourceDigest": "h1:wL+FAjFQaZs9H+M+wWrwq4fBWXLbnYHzQ2Hw5OqoBY0=",
+  "sourceDigest": "h1:U/ie8/feiATv+NZeX4y3i26gWkzCT3McPp4R6BdIk7w=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
+    "groups": [
+      {
+        "description": "The S3-compatible bucket that Dify keeps its files in.",
+        "label": "Object storage",
+        "locales": {
+          "zh-CN": {
+            "description": "Dify 存放文件用的 S3 兼容存储桶。",
+            "label": "对象存储"
+          },
+          "zh-TW": {
+            "description": "Dify 存放檔案用的 S3 相容儲存桶。",
+            "label": "物件儲存"
+          }
+        },
+        "name": "storage"
+      }
+    ],
     "inputs": [
       {
         "description": "The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.",
@@ -209,6 +226,7 @@
       },
       {
         "description": "Existing HTTPS S3-compatible object storage endpoint on TCP 443 for documents, model encryption keys and uploaded files.",
+        "group": "storage",
         "label": "Storage endpoint",
         "locales": {
           "zh-CN": {
@@ -273,6 +291,7 @@
       },
       {
         "description": "Region for the S3-compatible storage bucket.",
+        "group": "storage",
         "label": "Storage region",
         "locales": {
           "zh-CN": {
@@ -337,6 +356,7 @@
       },
       {
         "description": "Existing private S3 bucket dedicated to this application.",
+        "group": "storage",
         "label": "Storage bucket",
         "locales": {
           "zh-CN": {
@@ -401,6 +421,7 @@
       },
       {
         "description": "Existing namespaced S3 application credentials Secret with keys access-key and secret-key.",
+        "group": "storage",
         "label": "Storage credentials secret",
         "locales": {
           "zh-CN": {
@@ -480,6 +501,7 @@
       },
       {
         "description": "Optional existing namespaced Secret with key ca.crt, the PEM CA that signed the storage endpoint certificate. Set it for a private CA, with storageCAFile set to /storage-ca/ca.crt. Leave it empty for a publicly trusted certificate.",
+        "group": "storage",
         "label": "Storage CA secret",
         "locales": {
           "zh-CN": {
@@ -545,6 +567,7 @@
       },
       {
         "description": "Path of the PEM CA file the storage client trusts. Set it to /storage-ca/ca.crt for a private CA from storageCASecret. Leave it empty for a publicly trusted certificate, which uses the system CA bundle.",
+        "group": "storage",
         "label": "Storage CA file",
         "locales": {
           "zh-CN": {
@@ -1009,8 +1032,8 @@
         {
           "workload": "dify-db",
           "kind": "Cluster",
-          "memory": "74Mi",
-          "cpu": "4m"
+          "memory": "110Mi",
+          "cpu": "3m"
         },
         {
           "workload": "dify",
@@ -1021,19 +1044,19 @@
         {
           "workload": "dify-api",
           "kind": "Deployment",
-          "memory": "537Mi",
+          "memory": "536Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-beat",
           "kind": "Deployment",
-          "memory": "511Mi",
-          "cpu": "4m"
+          "memory": "502Mi",
+          "cpu": "7m"
         },
         {
           "workload": "dify-plugin",
           "kind": "Deployment",
-          "memory": "13Mi",
+          "memory": "14Mi",
           "cpu": "1m"
         },
         {
@@ -1045,26 +1068,26 @@
         {
           "workload": "dify-sandbox",
           "kind": "Deployment",
-          "memory": "36Mi",
+          "memory": "35Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-web",
           "kind": "Deployment",
-          "memory": "67Mi",
+          "memory": "69Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-worker",
           "kind": "Deployment",
           "memory": "516Mi",
-          "cpu": "7m"
+          "cpu": "8m"
         },
         {
           "workload": "dify-dragonfly",
           "kind": "StatefulSet",
-          "memory": "13Mi",
-          "cpu": "10m"
+          "memory": "14Mi",
+          "cpu": "11m"
         }
       ],
       "versions": [
@@ -1104,7 +1127,7 @@
           "digest": "sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029"
         }
       ],
-      "sourceDigest": "h1:wL+FAjFQaZs9H+M+wWrwq4fBWXLbnYHzQ2Hw5OqoBY0=",
+      "sourceDigest": "h1:U/ie8/feiATv+NZeX4y3i26gWkzCT3McPp4R6BdIk7w=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "cloudnative-pg": "h1:r3u7TzQgChu/cw4B2E1AQEH+LfpFQfOYVmJvQXEV0Mc=",

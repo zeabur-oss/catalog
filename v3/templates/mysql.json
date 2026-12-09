@@ -1,8 +1,25 @@
 {
   "id": "mysql",
-  "sourceDigest": "h1:konTCym3u8r/XIQ9ayqGeHqM7K5FNLBtxenbehYE9YE=",
+  "sourceDigest": "h1:u5h3GaOg0hk9BnAXR489XEcw3Vcisx610HjWH21J21A=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
+    "groups": [
+      {
+        "description": "The storage, CPU and memory of each member.",
+        "label": "Resources",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员的存储空间、CPU 和内存。",
+            "label": "资源"
+          },
+          "zh-TW": {
+            "description": "每個成員的儲存空間、CPU 和記憶體。",
+            "label": "資源"
+          }
+        },
+        "name": "resources"
+      }
+    ],
     "inputs": [
       {
         "description": "How many MySQL instances run, 1, 3 or 5. One is the primary; the others copy it and take over when it fails.",
@@ -47,6 +64,7 @@
       },
       {
         "description": "Size of each member's volume, such as 10Gi.",
+        "group": "resources",
         "label": "Storage per member",
         "locales": {
           "zh-CN": {
@@ -84,6 +102,7 @@
       },
       {
         "description": "The CPU each member is promised, in cores or millicores, such as 100m.",
+        "group": "resources",
         "label": "CPU reserved per member",
         "locales": {
           "zh-CN": {
@@ -121,6 +140,7 @@
       },
       {
         "description": "The most CPU each member can use, in cores or millicores, such as 1.",
+        "group": "resources",
         "label": "CPU limit per member",
         "locales": {
           "zh-CN": {
@@ -158,6 +178,7 @@
       },
       {
         "description": "The memory each member is promised, such as 512Mi.",
+        "group": "resources",
         "label": "Memory reserved per member",
         "locales": {
           "zh-CN": {
@@ -195,6 +216,7 @@
       },
       {
         "description": "The most memory each member can use, such as 1Gi. Keep it at least as large as the reserved memory.",
+        "group": "resources",
         "label": "Memory limit per member",
         "locales": {
           "zh-CN": {
@@ -374,7 +396,7 @@
           "digest": "sha256:74df7179c47a7c34711adc35dc288214c52a8b80c3ed1905a7481f8c1cce2dd1"
         }
       ],
-      "sourceDigest": "h1:konTCym3u8r/XIQ9ayqGeHqM7K5FNLBtxenbehYE9YE=",
+      "sourceDigest": "h1:u5h3GaOg0hk9BnAXR489XEcw3Vcisx610HjWH21J21A=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "moco": "h1:RI2NIpm/eaKSyVgMkit+8GmSom4ol9Za2aGBOmSnRp0=",

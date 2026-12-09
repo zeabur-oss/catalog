@@ -1,8 +1,25 @@
 {
   "id": "mongodb",
-  "sourceDigest": "h1:/ts5d1rRLGNzMwptWKp8JlPhxrTQ8HuntIgwY9KqEUI=",
+  "sourceDigest": "h1:jxKsJSRWjRea6Iu/ZWDlkdYLCbD42NnHiAAoKLrTLHg=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
+    "groups": [
+      {
+        "description": "The storage, CPU and memory of each member.",
+        "label": "Resources",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员的存储空间、CPU 和内存。",
+            "label": "资源"
+          },
+          "zh-TW": {
+            "description": "每個成員的儲存空間、CPU 和記憶體。",
+            "label": "資源"
+          }
+        },
+        "name": "resources"
+      }
+    ],
     "inputs": [
       {
         "description": "The MongoDB major version. Choose the automatic updates for the same version.",
@@ -125,6 +142,7 @@
       },
       {
         "description": "Size of each member's volume, such as 10Gi.",
+        "group": "resources",
         "label": "Storage per member",
         "locales": {
           "zh-CN": {
@@ -162,6 +180,7 @@
       },
       {
         "description": "The CPU each member is promised, in cores or millicores, such as 100m.",
+        "group": "resources",
         "label": "CPU reserved per member",
         "locales": {
           "zh-CN": {
@@ -199,6 +218,7 @@
       },
       {
         "description": "The most CPU each member can use, in cores or millicores, such as 1.",
+        "group": "resources",
         "label": "CPU limit per member",
         "locales": {
           "zh-CN": {
@@ -236,6 +256,7 @@
       },
       {
         "description": "The memory each member is promised and may use, such as 1Gi or 2Gi.",
+        "group": "resources",
         "label": "Memory per member",
         "locales": {
           "zh-CN": {
@@ -420,8 +441,8 @@
         {
           "workload": "mongodb-rs0",
           "kind": "StatefulSet",
-          "memory": "120Mi",
-          "cpu": "35m"
+          "memory": "119Mi",
+          "cpu": "31m"
         }
       ],
       "versions": [
@@ -436,7 +457,7 @@
           "digest": "sha256:5ba5f240d2dc98bc6236ab1d79c0862c4b62dba9d98cd0ffdf716c30473d2d11"
         }
       ],
-      "sourceDigest": "h1:/ts5d1rRLGNzMwptWKp8JlPhxrTQ8HuntIgwY9KqEUI=",
+      "sourceDigest": "h1:jxKsJSRWjRea6Iu/ZWDlkdYLCbD42NnHiAAoKLrTLHg=",
       "dependencies": {
         "percona-mongodb": "h1:W6zUhqzHPjs5hoqabJ8zoKQ17n2uWTERggRcGaKQ3ag="
       },

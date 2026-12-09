@@ -1,8 +1,25 @@
 {
   "id": "ghost",
-  "sourceDigest": "h1:Ceg66Q+KExz4hUGBsVx84t9HxQJGpkV8stlaru3BQTQ=",
+  "sourceDigest": "h1:JnJ80RPr55fRN3b6Q8m4PN18UhbAqDwBjVL+cx6FrWA=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
+    "groups": [
+      {
+        "description": "The SMTP server that Ghost sends mail through.",
+        "label": "Email",
+        "locales": {
+          "zh-CN": {
+            "description": "Ghost 发信用的 SMTP 服务器。",
+            "label": "发信"
+          },
+          "zh-TW": {
+            "description": "Ghost 寄信用的 SMTP 伺服器。",
+            "label": "寄信"
+          }
+        },
+        "name": "email"
+      }
+    ],
     "inputs": [
       {
         "description": "The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.",
@@ -174,6 +191,7 @@
       },
       {
         "description": "External SMTP hostname for transactional email.",
+        "group": "email",
         "label": "SMTP host",
         "locales": {
           "zh-CN": {
@@ -210,6 +228,7 @@
       },
       {
         "description": "SMTP TLS port: 465 for implicit TLS or 587 for STARTTLS.",
+        "group": "email",
         "label": "SMTP port",
         "locales": {
           "zh-CN": {
@@ -249,6 +268,7 @@
       },
       {
         "description": "true for implicit TLS on port 465. Leave empty for STARTTLS on port 587.",
+        "group": "email",
         "label": "SMTP encryption",
         "locales": {
           "zh-CN": {
@@ -289,6 +309,7 @@
       },
       {
         "description": "Transactional mail From address.",
+        "group": "email",
         "label": "Sender address",
         "locales": {
           "zh-CN": {
@@ -325,6 +346,7 @@
       },
       {
         "description": "Existing namespace Secret containing username and password for your SMTP provider. Create it before deploying.",
+        "group": "email",
         "label": "SMTP credentials secret",
         "locales": {
           "zh-CN": {
@@ -506,14 +528,14 @@
         {
           "workload": "ghost",
           "kind": "StatefulSet",
-          "memory": "174Mi",
+          "memory": "175Mi",
           "cpu": "7m"
         },
         {
           "workload": "moco-ghost-mysql",
           "kind": "StatefulSet",
-          "memory": "534Mi",
-          "cpu": "4m"
+          "memory": "537Mi",
+          "cpu": "5m"
         }
       ],
       "versions": [
@@ -528,7 +550,7 @@
           "digest": "sha256:4195f6c405e40230cd10c0770425cf500c1f542a96e9f6584c11649c150e5a89"
         }
       ],
-      "sourceDigest": "h1:Ceg66Q+KExz4hUGBsVx84t9HxQJGpkV8stlaru3BQTQ=",
+      "sourceDigest": "h1:JnJ80RPr55fRN3b6Q8m4PN18UhbAqDwBjVL+cx6FrWA=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "moco": "h1:RI2NIpm/eaKSyVgMkit+8GmSom4ol9Za2aGBOmSnRp0=",
