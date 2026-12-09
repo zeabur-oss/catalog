@@ -87,15 +87,16 @@ security:
       mitigation: >-
         Use the per-route code parameter (the MD5 hash of the route path plus
         the access key) instead of the raw key when possible. Strip query
-        strings in external proxy logs, and rotate Secret rsshub-secrets if the
-        key leaks.
+        strings in external proxy logs. If the key leaks, replace access-key in
+        Secret rsshub-secrets, then restart rsshub: the Pod reads the key only
+        when it starts.
       locales:
         zh-TW:
           risk: "閱讀器會在訂閱網址的查詢字串帶上 key 或 code，可能出現在匯出的 OPML 檔案與代理伺服器的存取紀錄裡。"
-          mitigation: "盡量改用單一路由的 code 參數（路由路徑加上存取金鑰後的 MD5 雜湊），不要直接帶原始 key。外部代理伺服器的紀錄要去掉查詢字串，金鑰外洩時請更換機密變數 rsshub-secrets。"
+          mitigation: "盡量改用單一路由的 code 參數（路由路徑加上存取金鑰後的 MD5 雜湊），不要直接帶原始 key。外部代理伺服器的紀錄要去掉查詢字串，金鑰外洩時，請更換機密變數 rsshub-secrets 裡的 access-key，再重新啟動 rsshub：Pod 只在啟動時讀取金鑰。"
         zh-CN:
           risk: "阅读器会在订阅地址的查询字符串中带上 key 或 code，可能出现在导出的 OPML 文件与代理服务器的访问日志里。"
-          mitigation: "尽量改用单条路由的 code 参数（路由路径加上访问密钥后的 MD5 哈希），不要直接带原始 key。外部代理服务器的日志要去掉查询字符串，密钥泄露时请更换机密变量 rsshub-secrets。"
+          mitigation: "尽量改用单条路由的 code 参数（路由路径加上访问密钥后的 MD5 哈希），不要直接带原始 key。外部代理服务器的日志要去掉查询字符串，密钥泄露时，请更换机密变量 rsshub-secrets 里的 access-key，再重新启动 rsshub：Pod 只在启动时读取密钥。"
     - risk: >-
         This template uses the slim RSSHub image without bundled Chromium, so
         routes that render pages in a headless browser fail out of the box.
