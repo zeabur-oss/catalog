@@ -1,0 +1,289 @@
+{
+  "id": "seaweedfs",
+  "sourceDigest": "h1:j4LP6+cQbyor5vGSNYdp9StJm7R8P4Hdy+q6GIM0YlM=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "Size of the volume that holds the objects, such as 10Gi.",
+        "label": "Storage",
+        "locales": {
+          "zh-CN": {
+            "description": "存放对象的卷大小，例如 10Gi。",
+            "label": "存储空间"
+          },
+          "zh-TW": {
+            "description": "存放物件的磁碟區大小，例如 10Gi。",
+            "label": "儲存空間"
+          }
+        },
+        "name": "storage",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/volume/requests/storage",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "seaweed.seaweedfs.com",
+              "kind": "Seaweed",
+              "name": "files"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "10Gi",
+          "pattern": "^[1-9][0-9]{0,2}Gi$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "How many files of 100 MB the server keeps objects in. Set ten for each GiB of storage, such as 100 for 10Gi.",
+        "label": "Volume files",
+        "locales": {
+          "zh-CN": {
+            "description": "服务器存放对象用的 100 MB 文件数量。每 GiB 存储空间设 10 个，例如 10Gi 设 100。",
+            "label": "数据文件数量"
+          },
+          "zh-TW": {
+            "description": "伺服器存放物件用的 100 MB 檔案數量。每 GiB 儲存空間設 10 個，例如 10Gi 設 100。",
+            "label": "資料檔數量"
+          }
+        },
+        "name": "volumes",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/volume/maxVolumeCounts",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "seaweed.seaweedfs.com",
+              "kind": "Seaweed",
+              "name": "files"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": 100,
+          "maximum": 9999,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      {
+        "description": "Generated access key of the S3 administrator.",
+        "generate": {
+          "bytes": 16,
+          "encoding": "hex",
+          "type": "random"
+        },
+        "name": "accessKey",
+        "schema": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "access-key",
+          "name": "seaweedfs-secrets"
+        }
+      },
+      {
+        "description": "Generated secret key of the S3 administrator.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "secretKey",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "secret-key",
+          "name": "seaweedfs-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API",
+      "homepage": "https://github.com/seaweedfs/seaweedfs",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "兼容 S3 的对象存储，由 SeaweedFS Operator 运行。"
+        },
+        "zh-TW": {
+          "summary": "相容 S3 的物件儲存，由 SeaweedFS Operator 執行。"
+        }
+      },
+      "name": "SeaweedFS",
+      "summary": "S3-compatible object storage that the SeaweedFS operator runs.",
+      "version": "4.55"
+    },
+    "requires": [
+      {
+        "component": "seaweedfs-operator"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "SeaweedFS Operator 让存储服务器不用 root 权限运行。S3 网关从第一次启动就要求密钥，也没有对外公开的端口。"
+        },
+        "zh-TW": {
+          "summary": "SeaweedFS Operator 讓儲存伺服器不用 root 權限執行。S3 閘道從第一次啟動就要求金鑰，也沒有對外公開的連接埠。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "Zeabur OSS 会把各项目彼此隔开。存储所在的项目只运行你信任的服务，应用程序一律通过 S3 网关连接。",
+              "risk": "只有 S3 网关会检查密钥。master、volume 和 filer 服务器不用密码就会响应同一个项目里的任何 Pod，所以这样的 Pod 能读取、修改每个对象。"
+            },
+            "zh-TW": {
+              "mitigation": "Zeabur OSS 會把各專案彼此隔開。儲存所在的專案只跑你信任的服務，應用程式一律透過 S3 閘道連線。",
+              "risk": "只有 S3 閘道會檢查金鑰。master、volume 和 filer 伺服器不用密碼就會回應同一個專案裡的任何 Pod，所以這樣的 Pod 能讀取、修改每個物件。"
+            }
+          },
+          "mitigation": "Zeabur OSS keeps projects apart from each other. Run only services you trust in the project of the storage, and connect apps through the S3 gateway.",
+          "risk": "Only the S3 gateway checks keys. The master, volume and filer servers answer any Pod in the same project without a password, so such a Pod can read and change every object."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "为每个应用程序各建一把只能用它自己存储桶的密钥，管理员密钥留给自己用。",
+              "risk": "seaweedfs-secrets 里的管理员密钥什么都能做，所有存储桶都能动。"
+            },
+            "zh-TW": {
+              "mitigation": "替每個應用程式各建一把只能用它自己儲存桶的金鑰，管理員金鑰留給自己用。",
+              "risk": "seaweedfs-secrets 裡的管理員金鑰什麼都能做，所有儲存桶都能動。"
+            }
+          },
+          "mitigation": "Give each app a key of its own, limited to its buckets, and keep the administrator key for yourself.",
+          "risk": "The administrator key in seaweedfs-secrets can do everything, on every bucket."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "更新前先保留存储桶的近期副本，并挑短暂停止也没关系的时候更新。",
+              "risk": "每个服务器只运行一个 Pod。换镜像时，每个服务器会一次一个 Pod 重新启动，S3 会短暂停止。SeaweedFS 新版可能改动数据，所以换回旧镜像可能需要恢复。"
+            },
+            "zh-TW": {
+              "mitigation": "更新前先保留儲存桶的近期副本，並挑短暫停止也沒關係的時候更新。",
+              "risk": "每個伺服器只跑一個 Pod。換映像檔時，每個伺服器會一次一個 Pod 重新啟動，S3 會短暫停止。SeaweedFS 新版可能改動資料，所以換回舊映像檔可能需要還原。"
+            }
+          },
+          "mitigation": "Keep a recent copy of the buckets before you update, and update when a short stop is acceptable.",
+          "risk": "Each server runs one Pod. When the image changes, each server restarts, one Pod at a time, and S3 stops for a short time. SeaweedFS may change its data on a new release, so going back to an older image can need a restore."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "检查你的 StorageClass 和备份。正式上线前和升级前，都要实际测试恢复。",
+              "risk": "Local-path 存储没有快照，也不能跨节点保持可用。"
+            },
+            "zh-TW": {
+              "mitigation": "檢查你的 StorageClass 和備份。正式上線前和升級前，都要實際測試還原。",
+              "risk": "Local-path 儲存沒有快照，也不能跨節點維持可用。"
+            }
+          },
+          "mitigation": "Check your StorageClass and your backups. Test a restore before you go to production and before upgrades.",
+          "risk": "Local-path storage has no snapshots and no availability across nodes."
+        }
+      ],
+      "summary": "The SeaweedFS operator runs the storage servers without root rights. The S3 gateway asks for a key from the first start, and no port is public."
+    },
+    "services": [
+      {
+        "name": "files",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "s3-http",
+            "port": 8333
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "4",
+            "memory": "2Gi"
+          },
+          "requests": {
+            "cpu": "200m",
+            "memory": "512Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "# The SeaweedFS servers need no Kubernetes API token.\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: 'files-seaweedfs'\nautomountServiceAccountToken: false\n---\n# The operator runs each server as a StatefulSet (master, volume, filer) or a\n# Deployment (s3). It gives each StatefulSet a rolling update with partition 0,\n# so a new image replaces one Pod at a time; the CR has no field for it.\n# https://github.com/seaweedfs/seaweedfs-operator/blob/1.0.46/internal/controller/controller_volume_statefulset.go\napiVersion: seaweed.seaweedfs.com/v1\nkind: Seaweed\nmetadata:\n  name: 'files'\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/seaweedfs/\nspec:\n  # Pinned by digest. The operator has no default image, and spec.version would\n  # only replace the tag.\n  image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9\n  labels:\n    templates.zeabur.com/template: seaweedfs\n  volumeServerDiskCount: 1\n  master:\n    replicas: 1\n    # Keeps the cluster's identity and raft log across restarts.\n    persistence:\n      enabled: true\n      resources: {requests: {storage: 1Gi}}\n    # SeaweedFS writes each bucket to volumes of its own and grows 7 at a\n    # time. Small volumes leave free slots for more buckets on a small disk.\n    volumeSizeLimitMB: 100\n    serviceAccountName: 'files-seaweedfs'\n    requests: {cpu: 50m, memory: 128Mi}\n    limits: {cpu: \"1\", memory: 512Mi}\n    podSecurityContext: &pod\n      runAsNonRoot: true\n      runAsUser: 1000\n      runAsGroup: 1000\n      fsGroup: 1000\n      seccompProfile: {type: RuntimeDefault}\n    containerSecurityContext: &container\n      allowPrivilegeEscalation: false\n      capabilities: {drop: [ALL]}\n  volume:\n    replicas: 1\n    maxVolumeCounts: 100\n    serviceAccountName: 'files-seaweedfs'\n    requests: {cpu: 50m, memory: 128Mi, storage: '10Gi'}\n    limits: {cpu: \"1\", memory: 512Mi}\n    podSecurityContext: *pod\n    containerSecurityContext: *container\n  filer:\n    replicas: 1\n    # Holds the bucket and object metadata.\n    persistence:\n      enabled: true\n      resources: {requests: {storage: 1Gi}}\n    serviceAccountName: 'files-seaweedfs'\n    requests: {cpu: 50m, memory: 128Mi}\n    limits: {cpu: \"1\", memory: 512Mi}\n    podSecurityContext: *pod\n    containerSecurityContext: *container\n  s3:\n    replicas: 1\n    serviceAccountName: 'files-seaweedfs'\n    # Without an identity, the gateway lets anyone in. This one turns\n    # authentication on from the first start.\n    env:\n      - name: AWS_ACCESS_KEY_ID\n        valueFrom: {secretKeyRef: {name: seaweedfs-secrets, key: access-key}}\n      - name: AWS_SECRET_ACCESS_KEY\n        valueFrom: {secretKeyRef: {name: seaweedfs-secrets, key: secret-key}}\n    requests: {cpu: 50m, memory: 128Mi}\n    limits: {cpu: \"1\", memory: 512Mi}\n    podSecurityContext: *pod\n    containerSecurityContext: *container\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "files-s3",
+          "kind": "Deployment",
+          "memory": "28Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "files-filer",
+          "kind": "StatefulSet",
+          "memory": "28Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "files-master",
+          "kind": "StatefulSet",
+          "memory": "27Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "files-volume",
+          "kind": "StatefulSet",
+          "memory": "29Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "chrislusf/seaweedfs",
+          "version": "4.55",
+          "digest": "sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9"
+        }
+      ],
+      "sourceDigest": "h1:j4LP6+cQbyor5vGSNYdp9StJm7R8P4Hdy+q6GIM0YlM=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "seaweedfs-operator": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

@@ -1,0 +1,574 @@
+{
+  "id": "traefik",
+  "sourceDigest": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "detection": {
+      "addons": [
+        {
+          "distribution": "k3s",
+          "name": "traefik"
+        },
+        {
+          "distribution": "rke2",
+          "name": "rke2-traefik"
+        }
+      ],
+      "crds": [
+        "ingressroutes.traefik.io",
+        "middlewares.traefik.io"
+      ],
+      "gatewayControllers": [
+        "traefik.io/gateway-controller"
+      ],
+      "helmCharts": [
+        "traefik"
+      ],
+      "ingressControllers": [
+        "traefik.io/ingress-controller"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/name": "traefik"
+          }
+        },
+        {
+          "kind": "DaemonSet",
+          "labels": {
+            "app.kubernetes.io/name": "traefik"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "health": [
+      {
+        "advice": "No route is served until Traefik runs. Check its pods with kubectl -n traefik get pods.",
+        "name": "controller",
+        "resource": {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "namespace": "traefik",
+          "selector": {
+            "matchLabels": {
+              "app.kubernetes.io/name": "traefik"
+            }
+          }
+        },
+        "timeout": "60s"
+      },
+      {
+        "advice": "Traefik hasn't accepted its GatewayClass. Read the reason with kubectl describe gatewayclass traefik.",
+        "condition": "Accepted",
+        "name": "gateway-class-accepted",
+        "resource": {
+          "apiVersion": "gateway.networking.k8s.io/v1",
+          "kind": "GatewayClass",
+          "name": "traefik"
+        },
+        "timeout": "60s"
+      }
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.30.0-0",
+    "leftovers": [
+      "customresourcedefinitions"
+    ],
+    "metadata": {
+      "homepage": "https://traefik.io/traefik/",
+      "license": "MIT",
+      "locales": {
+        "zh-CN": {
+          "summary": "把域名的流量转发到你的服务。"
+        },
+        "zh-TW": {
+          "summary": "把網域的流量導向你的服務。"
+        }
+      },
+      "name": "Traefik Proxy",
+      "summary": "Routes traffic from your domains to your services."
+    },
+    "provides": {
+      "capability": "ingress"
+    },
+    "releases": [
+      {
+        "name": "gateway-api-crds",
+        "namespace": "kube-system",
+        "skipIfPresent": [
+          "httproutes.gateway.networking.k8s.io"
+        ],
+        "type": "manifest",
+        "urlDigests": [
+          "sha256:4e2602c4cbe1afbc394d86f4ac6522e1a5263b01133bba1e40a6d1a549e753a1"
+        ],
+        "urls": [
+          "https://github.com/kubernetes-sigs/gateway-api/releases/download/{version}/standard-install.yaml"
+        ],
+        "version": "v1.7.0"
+      },
+      {
+        "chart": "oci://ghcr.io/traefik/helm/traefik",
+        "chartDigest": "sha256:304dd81e4a9b6a942ad64ea0171579f4caff61d93cf91a722a248291777be8d7",
+        "name": "traefik",
+        "namespace": "traefik",
+        "settings": {
+          "properties": {
+            "deployment": {
+              "properties": {
+                "kind": {
+                  "description": "DaemonSet runs Traefik on every node. With externalTrafficPolicy Local, only nodes that run Traefik serve traffic, so a load balancer in front of every node needs it.\n",
+                  "enum": [
+                    "Deployment",
+                    "DaemonSet"
+                  ]
+                },
+                "replicas": {
+                  "description": "Pods of Traefik when it runs as a Deployment.",
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "type": "helm",
+        "values": {
+          "accessLog": {
+            "enabled": true,
+            "fields": {
+              "defaultMode": "drop",
+              "headers": {
+                "defaultMode": "drop"
+              },
+              "names": {
+                "ClientHost": "keep",
+                "DownstreamContentSize": "keep",
+                "DownstreamStatus": "keep",
+                "Duration": "keep",
+                "RequestContentSize": "keep",
+                "RequestHost": "keep",
+                "RequestMethod": "keep",
+                "RequestPath": "keep",
+                "RequestProtocol": "keep",
+                "RouterName": "keep",
+                "StartUTC": "keep"
+              },
+              "queryParameters": {
+                "defaultMode": "drop"
+              }
+            },
+            "format": "json"
+          },
+          "api": {
+            "dashboard": false
+          },
+          "deployment": {
+            "replicas": 1
+          },
+          "gateway": {
+            "enabled": false
+          },
+          "gatewayClass": {
+            "enabled": true,
+            "name": "traefik"
+          },
+          "image": {
+            "repository": "traefik",
+            "tag": "v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17"
+          },
+          "providers": {
+            "kubernetesCRD": {
+              "allowCrossNamespace": false,
+              "defaultTLSResourcesNamespace": "traefik",
+              "enabled": true
+            },
+            "kubernetesGateway": {
+              "enabled": true
+            },
+            "kubernetesIngress": {
+              "enabled": true
+            }
+          },
+          "resources": {
+            "limits": {
+              "memory": "256Mi"
+            },
+            "requests": {
+              "cpu": "50m",
+              "memory": "64Mi"
+            }
+          },
+          "service": {
+            "spec": {
+              "externalTrafficPolicy": "Local"
+            }
+          }
+        },
+        "version": "43.0.0"
+      }
+    ],
+    "security": {
+      "podSecurity": "restricted",
+      "summary": "Reads Services, Secrets and routes cluster-wide; writes route status."
+    }
+  },
+  "render": {
+    "kubernetesVersion": "1.37.0",
+    "workloads": [
+      {
+        "release": "traefik",
+        "namespace": "traefik",
+        "name": "traefik",
+        "kind": "Deployment",
+        "replicas": 1,
+        "containers": [
+          {
+            "name": "traefik",
+            "requests": {
+              "cpu": "50m",
+              "memory": "64Mi"
+            },
+            "limits": {
+              "memory": "256Mi"
+            }
+          }
+        ]
+      }
+    ],
+    "persistentVolumeClaims": []
+  },
+  "measurements": [
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "traefik",
+          "kind": "Deployment",
+          "memory": "27Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "gateway-api-crds",
+          "version": "v1.7.0"
+        },
+        {
+          "release": "traefik",
+          "version": "43.0.0"
+        }
+      ],
+      "sourceDigest": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "traefik",
+          "kind": "Deployment",
+          "memory": "26Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "gateway-api-crds",
+          "version": "v1.7.0"
+        },
+        {
+          "release": "traefik",
+          "version": "43.0.0"
+        }
+      ],
+      "sourceDigest": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "traefik",
+          "kind": "Deployment",
+          "memory": "27Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "gateway-api-crds",
+          "version": "v1.7.0"
+        },
+        {
+          "release": "traefik",
+          "version": "43.0.0"
+        }
+      ],
+      "sourceDigest": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "traefik",
+          "kind": "Deployment",
+          "memory": "25Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "gateway-api-crds",
+          "version": "v1.7.0"
+        },
+        {
+          "release": "traefik",
+          "version": "43.0.0"
+        }
+      ],
+      "sourceDigest": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "traefik",
+          "kind": "Deployment",
+          "memory": "29Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "gateway-api-crds",
+          "version": "v1.7.0"
+        },
+        {
+          "release": "traefik",
+          "version": "43.0.0"
+        }
+      ],
+      "sourceDigest": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "traefik",
+          "kind": "Deployment",
+          "memory": "28Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "gateway-api-crds",
+          "version": "v1.7.0"
+        },
+        {
+          "release": "traefik",
+          "version": "43.0.0"
+        }
+      ],
+      "sourceDigest": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "traefik",
+          "kind": "Deployment",
+          "memory": "26Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "gateway-api-crds",
+          "version": "v1.7.0"
+        },
+        {
+          "release": "traefik",
+          "version": "43.0.0"
+        }
+      ],
+      "sourceDigest": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "traefik",
+          "kind": "Deployment",
+          "memory": "25Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "gateway-api-crds",
+          "version": "v1.7.0"
+        },
+        {
+          "release": "traefik",
+          "version": "43.0.0"
+        }
+      ],
+      "sourceDigest": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "traefik",
+          "kind": "Deployment",
+          "memory": "29Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "gateway-api-crds",
+          "version": "v1.7.0"
+        },
+        {
+          "release": "traefik",
+          "version": "43.0.0"
+        }
+      ],
+      "sourceDigest": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "traefik",
+          "kind": "Deployment",
+          "memory": "30Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "gateway-api-crds",
+          "version": "v1.7.0"
+        },
+        {
+          "release": "traefik",
+          "version": "43.0.0"
+        }
+      ],
+      "sourceDigest": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

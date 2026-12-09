@@ -1,0 +1,338 @@
+{
+  "id": "mariadb",
+  "sourceDigest": "h1:PK8+6CcnpL5FlA0a1RjnYhUUIZC6NKoPsNL3wYPjs2g=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "The MariaDB image, pinned by digest. A new database gets the default. An existing database keeps its image until you update it.",
+        "label": "MariaDB version",
+        "locales": {
+          "zh-CN": {
+            "description": "MariaDB 的镜像，以 digest 固定。新的数据库会拿到默认值。现有的数据库会保留原本的镜像，直到你更新它。",
+            "label": "MariaDB 版本"
+          },
+          "zh-TW": {
+            "description": "MariaDB 的映像檔，以 digest 固定。新的資料庫會拿到預設值。現有的資料庫會保留原本的映像檔，直到你更新它。",
+            "label": "MariaDB 版本"
+          }
+        },
+        "name": "version",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/image",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "k8s.mariadb.com",
+              "kind": "MariaDB",
+              "name": "mariadb"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "docker.io/mariadb:12.3.3@sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3",
+          "pattern": "^docker\\.io/mariadb:[0-9]+\\.[0-9]+\\.[0-9]+@sha256:[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Size of the database volume, such as 10Gi.",
+        "label": "Storage",
+        "locales": {
+          "zh-CN": {
+            "description": "数据库卷的大小，例如 10Gi。",
+            "label": "存储空间"
+          },
+          "zh-TW": {
+            "description": "資料庫磁碟區的大小，例如 10Gi。",
+            "label": "儲存空間"
+          }
+        },
+        "name": "storage",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/storage/size",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "k8s.mariadb.com",
+              "kind": "MariaDB",
+              "name": "mariadb"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "10Gi",
+          "pattern": "^[1-9][0-9]{0,5}(Mi|Gi|Ti)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The CPU the database is promised, in cores or millicores, such as 100m.",
+        "label": "CPU reserved",
+        "locales": {
+          "zh-CN": {
+            "description": "数据库确定拿得到的 CPU，单位是核心或毫核，例如 100m。",
+            "label": "保留的 CPU"
+          },
+          "zh-TW": {
+            "description": "資料庫確定拿得到的 CPU，單位是核心或毫核，例如 100m。",
+            "label": "保留的 CPU"
+          }
+        },
+        "name": "cpuRequest",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/resources/requests/cpu",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "k8s.mariadb.com",
+              "kind": "MariaDB",
+              "name": "mariadb"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "100m",
+          "pattern": "^([1-9][0-9]{0,3}m|[1-9][0-9]?)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The most CPU the database can use, in cores or millicores, such as 1.",
+        "label": "CPU limit",
+        "locales": {
+          "zh-CN": {
+            "description": "数据库最多能用的 CPU，单位是核心或毫核，例如 1。",
+            "label": "CPU 上限"
+          },
+          "zh-TW": {
+            "description": "資料庫最多能用的 CPU，單位是核心或毫核，例如 1。",
+            "label": "CPU 上限"
+          }
+        },
+        "name": "cpuLimit",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/resources/limits/cpu",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "k8s.mariadb.com",
+              "kind": "MariaDB",
+              "name": "mariadb"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "1",
+          "pattern": "^([1-9][0-9]{0,3}m|[1-9][0-9]?)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The memory the database is promised and may use, such as 512Mi or 2Gi.",
+        "label": "Memory",
+        "locales": {
+          "zh-CN": {
+            "description": "数据库确定拿得到、也最多能用的内存，例如 512Mi 或 2Gi。",
+            "label": "内存"
+          },
+          "zh-TW": {
+            "description": "資料庫確定拿得到、也最多能用的記憶體，例如 512Mi 或 2Gi。",
+            "label": "記憶體"
+          }
+        },
+        "name": "memory",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/resources/limits/memory",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/resources/requests/memory",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "k8s.mariadb.com",
+              "kind": "MariaDB",
+              "name": "mariadb"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "512Mi",
+          "pattern": "^[1-9][0-9]{0,4}(Mi|Gi)$",
+          "type": "string"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://mariadb.com/docs/server/",
+      "homepage": "https://mariadb.org/",
+      "license": "GPL-2.0-only AND MIT",
+      "locales": {
+        "zh-CN": {
+          "summary": "MariaDB 数据库，镜像以 digest 固定。"
+        },
+        "zh-TW": {
+          "summary": "MariaDB 資料庫，映像檔以 digest 固定。"
+        }
+      },
+      "name": "MariaDB",
+      "summary": "A MariaDB database, on an image pinned by digest.",
+      "version": "12.3.3"
+    },
+    "requires": [
+      {
+        "component": "mariadb-operator"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "MariaDB Operator 运行一个数据库 Pod，不用 root 权限，套用受限设置，也没有 Kubernetes API 令牌。Operator 会生成 root 和 app 的密码，存进机密。数据库没有对外的端口。"
+        },
+        "zh-TW": {
+          "summary": "MariaDB Operator 跑一個資料庫 Pod，不用 root 權限，套用受限設定，也沒有 Kubernetes API 權杖。Operator 會產生 root 和 app 的密碼，存進機密。資料庫沒有對外的連接埠。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "检查 MariaDB Operator 组件的权限，以及它创建的 Pod。这个 Pod 以受限的 Pod 安全级别运行，用自己的 ServiceAccount，也不挂载它的令牌。",
+              "risk": "Operator 会创建数据库 Pod，以及它的 Service、机密和证书。它运行的内容，是你使用这个目录时要信任的一部分。"
+            },
+            "zh-TW": {
+              "mitigation": "檢查 MariaDB Operator 元件的權限，以及它建立的 Pod。這個 Pod 以受限的 Pod 安全性等級執行，用自己的 ServiceAccount，也不掛載它的權杖。",
+              "risk": "Operator 會建立資料庫 Pod，以及它的 Service、機密和憑證。它執行的內容，是你使用這個目錄時要信任的一部分。"
+            }
+          },
+          "mitigation": "Check the permissions of the MariaDB operator component and the pod it creates. The pod runs at the restricted Pod Security level with its own ServiceAccount, whose token is not mounted.",
+          "risk": "The operator creates the database pod and its Services, Secrets and certificates. What it runs is part of what you trust when you use this catalog."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "在 Zeabur 开源版，有新的小版本可用时，在短暂停止可以接受的时段，从数据库的设置更新它。并保留近期的备份。",
+              "risk": "新的小版本不会自己进到现有的数据库。它会保留创建时的镜像，直到你更新它，更新时会重新启动。只有一个成员的数据库会短暂停止。"
+            },
+            "zh-TW": {
+              "mitigation": "在 Zeabur 開源版，有新的小版本可用時，在短暫停止可以接受的時段，從資料庫的設定更新它。並保留近期的備份。",
+              "risk": "新的小版本不會自己進到現有的資料庫。它會保留建立時的映像檔，直到你更新它，更新時會重新啟動。只有一個成員的資料庫會短暫停止。"
+            }
+          },
+          "mitigation": "In Zeabur OSS, update the database from its settings when a new patch release is offered, at a time when a short stop is acceptable. Keep a recent backup.",
+          "risk": "A new patch release does not reach an existing database by itself. It keeps the image it was created with until you update it, and it then restarts. A database with one member stops for a short time."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "检查你的 StorageClass 和备份。正式上线前和升级前，都要实际测试恢复。",
+              "risk": "Local-path 存储没有快照，也不能跨节点保持可用。"
+            },
+            "zh-TW": {
+              "mitigation": "檢查你的 StorageClass 和備份。正式上線前和升級前，都要實際測試還原。",
+              "risk": "Local-path 儲存沒有快照，也不能跨節點維持可用。"
+            }
+          },
+          "mitigation": "Check your StorageClass and your backups. Test a restore before you go to production and before upgrades.",
+          "risk": "Local-path storage has no snapshots and no availability across nodes."
+        }
+      ],
+      "summary": "The MariaDB operator runs one database pod without root rights, under restricted settings and without a Kubernetes API token. The operator generates the root and app passwords into Secrets. There is no public database port."
+    },
+    "services": [
+      {
+        "name": "mariadb",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "database",
+            "port": 3306
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "512Mi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "512Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "# The database pod needs no Kubernetes API, so its token is not mounted.\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: 'mariadb-workload'\nautomountServiceAccountToken: false\n---\n# The operator generates both passwords into the Secrets <name>-root and\n# <name>-app, key password. The image runs as 999.\napiVersion: k8s.mariadb.com/v1alpha1\nkind: MariaDB\nmetadata:\n  name: 'mariadb'\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mariadb/\nspec:\n  podMetadata:\n    labels:\n      templates.zeabur.com/template: mariadb\n  # The input version: an image pinned by digest.\n  image: 'docker.io/mariadb:12.3.3@sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3'\n  # The webhook refuses more than one replica without spec.replication, and\n  # replication with one, and a template has no conditions. More members are an\n  # edit of both fields after install.\n  replicas: 1\n  # updateStrategy stays at the operator's default, ReplicasFirstPrimaryLast: when\n  # the image changes, the replicas restart one at a time and the primary last.\n  rootPasswordSecretKeyRef:\n    name: 'mariadb-root'\n    key: password\n    generate: true\n  database: app\n  username: app\n  passwordSecretKeyRef:\n    name: 'mariadb-app'\n    key: password\n    generate: true\n  serviceAccountName: 'mariadb-workload'\n  storage:\n    size: '10Gi'\n  podSecurityContext:\n    runAsNonRoot: true\n    runAsUser: 999\n    runAsGroup: 999\n    fsGroup: 999\n    fsGroupChangePolicy: OnRootMismatch\n    seccompProfile:\n      type: RuntimeDefault\n  securityContext:\n    allowPrivilegeEscalation: false\n    capabilities:\n      drop: [ALL]\n  resources:\n    requests:\n      cpu: '100m'\n      memory: '512Mi'\n    limits:\n      cpu: '1'\n      memory: '512Mi'\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "mariadb",
+          "kind": "StatefulSet",
+          "memory": "92Mi",
+          "cpu": "6m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/mariadb",
+          "version": "12.3.3",
+          "digest": "sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3"
+        }
+      ],
+      "sourceDigest": "h1:PK8+6CcnpL5FlA0a1RjnYhUUIZC6NKoPsNL3wYPjs2g=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "mariadb-operator": "h1:MWHZVeHNFNjFBpLEc7uFmD/cD5eNN/4MKsI++BZ/x+w=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

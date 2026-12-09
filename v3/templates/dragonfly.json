@@ -1,0 +1,477 @@
+{
+  "id": "dragonfly",
+  "sourceDigest": "h1:wiMiNVoZyTV4W7qEvuplBjzxkZRFT+wT9u+zw1isTEA=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "Name of the database in the project. Apps connect to the Service with this name.",
+        "label": "Database name",
+        "locales": {
+          "zh-CN": {
+            "description": "数据库在项目里的名称。应用程序连到同名的 Service。",
+            "label": "数据库名称"
+          },
+          "zh-TW": {
+            "description": "資料庫在專案裡的名稱。應用程式連到同名的 Service。",
+            "label": "資料庫名稱"
+          }
+        },
+        "name": "name",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/name",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "kind": "ServiceAccount",
+              "name": "dragonfly"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/name",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/serviceAccountName",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "dragonflydb.io",
+              "kind": "Dragonfly",
+              "name": "dragonfly"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/name",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/ingress/1/from/1/podSelector/matchLabels/app",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/podSelector/matchLabels/app",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "NetworkPolicy",
+              "name": "dragonfly"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "dragonfly",
+          "pattern": "^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "How many Dragonfly instances run. One is the master; the others copy it and take over when it fails.",
+        "label": "Members",
+        "locales": {
+          "zh-CN": {
+            "description": "要运行几个 Dragonfly 实例。其中一个是主要，其他的复制它，主要故障时接手。",
+            "label": "成员数"
+          },
+          "zh-TW": {
+            "description": "要跑幾個 Dragonfly 執行個體。其中一個是主要，其他的複製它，主要故障時接手。",
+            "label": "成員數"
+          }
+        },
+        "name": "members",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/replicas",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "dragonflydb.io",
+              "kind": "Dragonfly",
+              "name": "dragonfly"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": 1,
+          "maximum": 3,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      {
+        "description": "Size of the volume that keeps each member's snapshots, such as 2Gi.",
+        "label": "Snapshot storage per member",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员存放快照的卷大小，例如 2Gi。",
+            "label": "每个成员的快照空间"
+          },
+          "zh-TW": {
+            "description": "每個成員存放快照的磁碟區大小，例如 2Gi。",
+            "label": "每個成員的快照空間"
+          }
+        },
+        "name": "storage",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/snapshot/persistentVolumeClaimSpec/resources/requests/storage",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "dragonflydb.io",
+              "kind": "Dragonfly",
+              "name": "dragonfly"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "2Gi",
+          "pattern": "^[1-9][0-9]{0,5}(Mi|Gi|Ti)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The CPU each member is promised, in cores or millicores, such as 100m.",
+        "label": "CPU reserved per member",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员确定拿得到的 CPU，单位是核心或毫核，例如 100m。",
+            "label": "每个成员保留的 CPU"
+          },
+          "zh-TW": {
+            "description": "每個成員確定拿得到的 CPU，單位是核心或毫核，例如 100m。",
+            "label": "每個成員保留的 CPU"
+          }
+        },
+        "name": "cpuRequest",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/resources/requests/cpu",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "dragonflydb.io",
+              "kind": "Dragonfly",
+              "name": "dragonfly"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "100m",
+          "pattern": "^([1-9][0-9]{0,3}m|[1-9][0-9]?)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The most CPU each member can use, in whole cores. Dragonfly runs one thread per core.",
+        "label": "CPUs per member",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员最多能用的 CPU，单位是整数核心。Dragonfly 每个核心运行一个线程。",
+            "label": "每个成员的 CPU 数"
+          },
+          "zh-TW": {
+            "description": "每個成員最多能用的 CPU，單位是整數核心。Dragonfly 每個核心跑一個執行緒。",
+            "label": "每個成員的 CPU 數"
+          }
+        },
+        "name": "cpuLimit",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/resources/limits/cpu",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "dragonflydb.io",
+              "kind": "Dragonfly",
+              "name": "dragonfly"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "1",
+          "pattern": "^([1-9]|1[0-6])$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The memory each member is promised and may use, such as 384Mi. Keep it above the data limit.",
+        "label": "Memory per member",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员确定拿得到、也最多能用的内存，例如 384Mi。要比数据上限大。",
+            "label": "每个成员的内存"
+          },
+          "zh-TW": {
+            "description": "每個成員確定拿得到、也最多能用的記憶體，例如 384Mi。要比資料上限大。",
+            "label": "每個成員的記憶體"
+          }
+        },
+        "name": "memory",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/resources/limits/memory",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/resources/requests/memory",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "dragonflydb.io",
+              "kind": "Dragonfly",
+              "name": "dragonfly"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "384Mi",
+          "pattern": "^[1-9][0-9]{0,4}(Mi|Gi)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The most data each member keeps, in megabytes, such as 256mb. Dragonfly needs at least 256mb for each CPU.",
+        "label": "Data limit per member",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员最多保存的数据量，单位是 MB，例如 256mb。每个 CPU 至少要 256mb。",
+            "label": "每个成员的数据上限"
+          },
+          "zh-TW": {
+            "description": "每個成員最多保存的資料量，單位是 MB，例如 256mb。每個 CPU 至少要 256mb。",
+            "label": "每個成員的資料上限"
+          }
+        },
+        "name": "maxMemory",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/env/1/value",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "dragonflydb.io",
+              "kind": "Dragonfly",
+              "name": "dragonfly"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "256mb",
+          "pattern": "^[1-9][0-9]{2,6}mb$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Password of the Dragonfly database.",
+        "generate": {
+          "bytes": 24,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "password",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{32}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "dragonfly-auth"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://www.dragonflydb.io/docs",
+      "homepage": "https://www.dragonflydb.io/",
+      "license": "BUSL-1.1 AND Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "与 Redis 兼容的 Dragonfly 存储，镜像跟着 Dragonfly Operator 组件走，但不是开源许可。"
+        },
+        "zh-TW": {
+          "summary": "與 Redis 相容的 Dragonfly 儲存，映像檔跟著 Dragonfly Operator 元件走，但不是開放原始碼授權。"
+        }
+      },
+      "name": "Dragonfly",
+      "summary": "A Redis-compatible Dragonfly store whose image follows the Dragonfly Operator component, under a licence that is not open source.",
+      "version": "2"
+    },
+    "requires": [
+      {
+        "component": "dragonfly-operator"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "Dragonfly Operator 让每个成员不用 root 权限运行，根文件系统只读，也没有 Kubernetes 令牌。客户端需要生成的密码才能连接。NetworkPolicy 只让 operator 和成员连接管理端口。没有对外的端口。"
+        },
+        "zh-TW": {
+          "summary": "Dragonfly Operator 讓每個成員不用 root 權限執行，根檔案系統唯讀，也沒有 Kubernetes 權杖。用戶端需要產生的密碼才能連線。NetworkPolicy 只讓 operator 和成員連到管理連接埠。沒有對外的連接埠。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "模板说明里有写明许可证。请只在授权范围内使用，或另外获得授权。Apache-2.0 的 operator 并不会改变引擎的许可。",
+              "risk": "Dragonfly 引擎采用 BUSL-1.1 许可，源码可看但不算开源。它的附加使用授权不允许你把 Dragonfly 作为托管服务或内存数据库产品提供给第三方。"
+            },
+            "zh-TW": {
+              "mitigation": "範本說明裡有寫明授權。請只在授權範圍內使用，或另外取得授權。Apache-2.0 的 operator 並不會改變引擎的授權。",
+              "risk": "Dragonfly 引擎採用 BUSL-1.1 授權，原始碼可看但不算開源。它的額外使用授權不允許你把 Dragonfly 當成託管服務或記憶體資料庫產品提供給第三方。"
+            }
+          },
+          "mitigation": "The template description names the license. Use it only within the license grant, or get a separate license. The Apache-2.0 operator does not change the engine's license.",
+          "risk": "The Dragonfly engine uses the BUSL-1.1 license, which is source-available. Its Additional Use Grant excludes offering Dragonfly to third parties as a hosted or managed service or as an in-memory data store product."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "升级 Dragonfly Operator 前先看计划。必须持续响应的数据库，要运行不止一个成员。",
+              "risk": "镜像来自 Dragonfly Operator 组件，不是这个模板。把那个组件升级到新的 Dragonfly 镜像时，数据库的每个成员都会重新启动：先是副本，最后是主要。只有一个成员的数据库会短暂停止，再加载最新的快照。"
+            },
+            "zh-TW": {
+              "mitigation": "升級 Dragonfly Operator 前先看計畫。必須持續回應的資料庫，要跑不只一個成員。",
+              "risk": "映像檔來自 Dragonfly Operator 元件，不是這個範本。把那個元件升級到新的 Dragonfly 映像檔時，資料庫的每個成員都會重新啟動：先是副本，最後是主要。只有一個成員的資料庫會短暫停止，再載入最新的快照。"
+            }
+          },
+          "mitigation": "Read the plan of the Dragonfly Operator upgrade before you apply it. Run more than one member for a database that must keep answering.",
+          "risk": "The image comes from the Dragonfly Operator component, not from this template. Upgrading that component to a new Dragonfly image restarts every member of the database: the replicas first, the master last. A database with one member stops for a short time and loads its newest snapshot."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "用 Dragonfly 存应用程序能重建的数据，例如缓存、会话和队列，或在别的地方另外保留一份数据。",
+              "risk": "Dragonfly 把数据放在内存，每小时和停止时各存一份快照。只有一个成员的数据库崩溃时，上一次快照之后写入的数据会丢失。快照在它自己的卷上，所以不算备份。"
+            },
+            "zh-TW": {
+              "mitigation": "拿 Dragonfly 存應用程式能重建的資料，例如快取、工作階段和佇列，或在別的地方另外保留一份資料。",
+              "risk": "Dragonfly 把資料放在記憶體，每小時和停止時各存一份快照。只有一個成員的資料庫當機時，上一次快照之後寫入的資料會不見。快照在它自己的磁碟區上，所以不算備份。"
+            }
+          },
+          "mitigation": "Use Dragonfly for data that apps can rebuild, such as caches, sessions and queues, or keep a copy of the data elsewhere.",
+          "risk": "Dragonfly keeps its data in memory and saves a snapshot each hour and when it stops. A database with one member that crashes loses the writes since its last snapshot. The snapshots are on its own volume, so they are not a backup."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "请在网络插件会执行 NetworkPolicy 的集群上使用这个模板。在 KubeSolo 上，同一个集群只运行你信任的工作负载。",
+              "risk": "每个成员还会在管理端口 9999 上监听，这个端口不需要密码：Dragonfly Operator 通过它设置主要和副本，副本也通过它复制主要。NetworkPolicy 只让 operator 和同一个数据库的成员连接 9999。KubeSolo 不执行 NetworkPolicy，所以在 KubeSolo 上，任何能连到成员的 Pod 都能不用密码在 9999 上执行任何命令。"
+            },
+            "zh-TW": {
+              "mitigation": "請在網路外掛會執行 NetworkPolicy 的叢集上使用這個範本。在 KubeSolo 上，同一個叢集只執行你信任的工作負載。",
+              "risk": "每個成員還會在管理連接埠 9999 上監聽，這個連接埠不需要密碼：Dragonfly Operator 透過它設定主要和副本，副本也透過它複製主要。NetworkPolicy 只讓 operator 和同一個資料庫的成員連到 9999。KubeSolo 不執行 NetworkPolicy，所以在 KubeSolo 上，任何連得到成員的 Pod 都能不用密碼在 9999 上執行任何指令。"
+            }
+          },
+          "mitigation": "Run this template on a cluster whose network plugin enforces NetworkPolicy. On KubeSolo, run only workloads you trust in the same cluster.",
+          "risk": "Each member also listens on admin port 9999, which needs no password: the Dragonfly Operator uses it to set the master and the replicas, and the replicas copy the master through it. A NetworkPolicy lets only the operator and the members of the same database reach port 9999. KubeSolo enforces no NetworkPolicy, so there every pod that can reach a member can run any command on port 9999 without the password."
+        }
+      ],
+      "summary": "The Dragonfly Operator runs each member without root rights, with a read-only root filesystem and no Kubernetes token. Clients need the generated password. A NetworkPolicy keeps the admin port to the operator and the members. There is no public port."
+    },
+    "services": [
+      {
+        "name": "dragonfly",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "redis",
+            "port": 6379
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "384Mi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "384Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: 'dragonfly'\nautomountServiceAccountToken: false\n---\napiVersion: dragonflydb.io/v1alpha1\nkind: Dragonfly\nmetadata:\n  name: 'dragonfly'\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/dragonfly/\nspec:\n  podMetadata:\n    labels:\n      templates.zeabur.com/template: dragonfly\n  replicas: 1\n  # Without spec.image, the operator runs the dragonflyImage of the Dragonfly\n  # Operator component, which pins it by digest.\n  serviceAccountName: 'dragonfly'\n  env:\n  - name: CPU_LIMIT\n    valueFrom:\n      resourceFieldRef:\n        resource: limits.cpu\n  - name: MAX_MEMORY\n    value: '256mb'\n  args:\n  # Dragonfly runs one thread per CPU, and each thread needs 256 MiB of\n  # maxmemory.\n  - --proactor_threads=$(CPU_LIMIT)\n  - --maxmemory=$(MAX_MEMORY)\n  - --version_check=false\n  authentication:\n    passwordFromSecret:\n      name: dragonfly-auth\n      key: password\n  # A snapshot on the volume each hour; Dragonfly also saves one when it stops\n  # and loads the newest when it starts.\n  snapshot:\n    cron: '0 * * * *'\n    persistentVolumeClaimSpec:\n      accessModes: [ReadWriteOnce]\n      resources:\n        requests:\n          storage: '2Gi'\n  podSecurityContext:\n    runAsNonRoot: true\n    runAsUser: 999\n    runAsGroup: 999\n    fsGroup: 999\n    fsGroupChangePolicy: OnRootMismatch\n    seccompProfile:\n      type: RuntimeDefault\n  containerSecurityContext:\n    runAsNonRoot: true\n    allowPrivilegeEscalation: false\n    readOnlyRootFilesystem: true\n    capabilities:\n      drop: [ALL]\n  resources:\n    requests:\n      cpu: '100m'\n      memory: '384Mi'\n    limits:\n      cpu: '1'\n      memory: '384Mi'\n---\n# Dragonfly also listens on admin port 9999 without a password: the operator\n# connects there to set the master and the replicas, and each replica copies\n# the master there. Only the operator and the members of this database reach\n# it; every pod of the namespace reaches 6379, which needs the password.\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: 'dragonfly'\nspec:\n  podSelector:\n    matchLabels:\n      templates.zeabur.com/template: dragonfly\n      app: 'dragonfly'\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector: {}\n    ports:\n    - {port: 6379, protocol: TCP}\n  - from:\n    - namespaceSelector:\n        matchLabels:\n          kubernetes.io/metadata.name: dragonfly-operator-system\n    - podSelector:\n        matchLabels:\n          templates.zeabur.com/template: dragonfly\n          app: 'dragonfly'\n    ports:\n    - {port: 9999, protocol: TCP}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly",
+          "kind": "StatefulSet",
+          "memory": "20Mi",
+          "cpu": "8m"
+        }
+      ],
+      "sourceDigest": "h1:wiMiNVoZyTV4W7qEvuplBjzxkZRFT+wT9u+zw1isTEA=",
+      "dependencies": {
+        "dragonfly-operator": "h1:Sch1Pf5VwHtk73+Vcw4miDMS9S3eU+qdmQ2XI6446No="
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

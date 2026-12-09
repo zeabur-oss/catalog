@@ -1,0 +1,391 @@
+{
+  "id": "mysql",
+  "sourceDigest": "h1:konTCym3u8r/XIQ9ayqGeHqM7K5FNLBtxenbehYE9YE=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "How many MySQL instances run, 1, 3 or 5. One is the primary; the others copy it and take over when it fails.",
+        "label": "Members",
+        "locales": {
+          "zh-CN": {
+            "description": "要运行几个 MySQL 实例：1、3 或 5。其中一个是主要，其他的复制它，主要故障时接手。",
+            "label": "成员数"
+          },
+          "zh-TW": {
+            "description": "要跑幾個 MySQL 執行個體：1、3 或 5。其中一個是主要，其他的複製它，主要故障時接手。",
+            "label": "成員數"
+          }
+        },
+        "name": "members",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/replicas",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "moco.cybozu.com",
+              "kind": "MySQLCluster",
+              "name": "mysql"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": 1,
+          "enum": [
+            1,
+            3,
+            5
+          ],
+          "type": "integer"
+        }
+      },
+      {
+        "description": "Size of each member's volume, such as 10Gi.",
+        "label": "Storage per member",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员卷的大小，例如 10Gi。",
+            "label": "每个成员的存储空间"
+          },
+          "zh-TW": {
+            "description": "每個成員磁碟區的大小，例如 10Gi。",
+            "label": "每個成員的儲存空間"
+          }
+        },
+        "name": "storage",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/volumeClaimTemplates/0/spec/resources/requests/storage",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "moco.cybozu.com",
+              "kind": "MySQLCluster",
+              "name": "mysql"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "10Gi",
+          "pattern": "^[1-9][0-9]{0,5}(Mi|Gi|Ti)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The CPU each member is promised, in cores or millicores, such as 100m.",
+        "label": "CPU reserved per member",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员确定拿得到的 CPU，单位是核心或毫核，例如 100m。",
+            "label": "每个成员保留的 CPU"
+          },
+          "zh-TW": {
+            "description": "每個成員確定拿得到的 CPU，單位是核心或毫核，例如 100m。",
+            "label": "每個成員保留的 CPU"
+          }
+        },
+        "name": "cpuRequest",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/podTemplate/spec/containers/0/resources/requests/cpu",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "moco.cybozu.com",
+              "kind": "MySQLCluster",
+              "name": "mysql"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "100m",
+          "pattern": "^([1-9][0-9]{0,3}m|[1-9][0-9]?)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The most CPU each member can use, in cores or millicores, such as 1.",
+        "label": "CPU limit per member",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员最多能用的 CPU，单位是核心或毫核，例如 1。",
+            "label": "每个成员的 CPU 上限"
+          },
+          "zh-TW": {
+            "description": "每個成員最多能用的 CPU，單位是核心或毫核，例如 1。",
+            "label": "每個成員的 CPU 上限"
+          }
+        },
+        "name": "cpuLimit",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/podTemplate/spec/containers/0/resources/limits/cpu",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "moco.cybozu.com",
+              "kind": "MySQLCluster",
+              "name": "mysql"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "1",
+          "pattern": "^([1-9][0-9]{0,3}m|[1-9][0-9]?)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The memory each member is promised, such as 512Mi.",
+        "label": "Memory reserved per member",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员确定拿得到的内存，例如 512Mi。",
+            "label": "每个成员保留的内存"
+          },
+          "zh-TW": {
+            "description": "每個成員確定拿得到的記憶體，例如 512Mi。",
+            "label": "每個成員保留的記憶體"
+          }
+        },
+        "name": "memoryRequest",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/podTemplate/spec/containers/0/resources/requests/memory",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "moco.cybozu.com",
+              "kind": "MySQLCluster",
+              "name": "mysql"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "512Mi",
+          "pattern": "^[1-9][0-9]{0,4}(Mi|Gi)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The most memory each member can use, such as 1Gi. Keep it at least as large as the reserved memory.",
+        "label": "Memory limit per member",
+        "locales": {
+          "zh-CN": {
+            "description": "每个成员最多能用的内存，例如 1Gi。不能比保留的内存小。",
+            "label": "每个成员的内存上限"
+          },
+          "zh-TW": {
+            "description": "每個成員最多能用的記憶體，例如 1Gi。不能比保留的記憶體小。",
+            "label": "每個成員的記憶體上限"
+          }
+        },
+        "name": "memoryLimit",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/podTemplate/spec/containers/0/resources/limits/memory",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "moco.cybozu.com",
+              "kind": "MySQLCluster",
+              "name": "mysql"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "1Gi",
+          "pattern": "^[1-9][0-9]{0,4}(Mi|Gi)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Password of the MySQL user app, which owns the database app.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "appPassword",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "mysql-app"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://dev.mysql.com/doc/refman/8.4/en/",
+      "homepage": "https://www.mysql.com/",
+      "license": "GPL-2.0-only AND Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "由 MOCO 运行的 MySQL 8.4 数据库，一个主节点，可加副本。"
+        },
+        "zh-TW": {
+          "summary": "由 MOCO 執行的 MySQL 8.4 資料庫，一個主要節點，可加副本。"
+        }
+      },
+      "name": "MySQL",
+      "summary": "A MySQL 8.4 database that MOCO runs, with one primary and optional replicas.",
+      "version": "8.4.13.1"
+    },
+    "requires": [
+      {
+        "component": "moco"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "MOCO 让数据库 Pod 不用 root 权限运行，模板的设置 Job 也没有 API 令牌。数据库没有对外的端口。应用程序以 app 用户连接，这个用户只有 app 数据库的权限。"
+        },
+        "zh-TW": {
+          "summary": "MOCO 讓資料庫 Pod 不用 root 權限執行，範本的設定 Job 也沒有 API 權杖。資料庫沒有對外的連接埠。應用程式以 app 使用者連線，這個使用者只有 app 資料庫的權限。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "moco 组件会为每个集群创建权限。给应用程序用 app 用户和机密 mysql-app，不要给管理员密码。",
+              "risk": "数据库 Pod 会运行 MOCO 的 agent，由 moco 组件配置。MOCO 把 MySQL 管理员密码放在机密 moco-<名称>。"
+            },
+            "zh-TW": {
+              "mitigation": "moco 元件會替每個叢集建立權限。給應用程式用 app 使用者和機密 mysql-app，不要給管理員密碼。",
+              "risk": "資料庫 Pod 會執行 MOCO 的 agent，由 moco 元件設定。MOCO 把 MySQL 管理員密碼放在機密 moco-<名稱>。"
+            }
+          },
+          "mitigation": "The moco component creates the permissions for each cluster. Give apps the user app and the Secret mysql-app, not the administrator passwords.",
+          "risk": "The database pods run MOCO's agent, which the moco component configures, and MOCO keeps the MySQL administrator passwords in the Secret moco-<name>."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "MOCO 要等集群恢复正常，才会重新启动下一个成员，而且重新启动前会先把主节点移到别的成员。必须持续响应的数据库要运行三个成员，换镜像前先做备份。",
+              "risk": "换新的 MySQL 镜像时，每个成员都会逐一重新启动。只有一个成员的数据库会短暂停止。MySQL 用新镜像启动之后，就不能换回旧的镜像。"
+            },
+            "zh-TW": {
+              "mitigation": "MOCO 要等叢集恢復正常，才會重新啟動下一個成員，而且重新啟動前會先把主要節點移到別的成員。必須持續回應的資料庫要跑三個成員，換映像檔前先做備份。",
+              "risk": "換新的 MySQL 映像檔時，每個成員都會逐一重新啟動。只有一個成員的資料庫會短暫停止。MySQL 用新映像檔啟動之後，就不能換回舊的映像檔。"
+            }
+          },
+          "mitigation": "MOCO restarts the next member only when the cluster is healthy again, and moves the primary away from a member before it restarts it. Run three members for a database that must keep answering, and take a backup before you change the image.",
+          "risk": "A new MySQL image restarts every member, one at a time. A database with one member stops for a short time. MySQL cannot go back to an older image once it has started on a newer one."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "在 Zeabur OSS 设置备份到 S3，检查你的 StorageClass，正式上线前实际测试恢复。",
+              "risk": "删除 MySQLCluster 会一并删除它的卷和上面的数据。Local-path 存储没有快照，也不能跨节点保持可用。"
+            },
+            "zh-TW": {
+              "mitigation": "在 Zeabur OSS 設定備份到 S3，檢查你的 StorageClass，正式上線前實際測試還原。",
+              "risk": "刪除 MySQLCluster 會一併刪除它的磁碟區和上面的資料。Local-path 儲存沒有快照，也不能跨節點維持可用。"
+            }
+          },
+          "mitigation": "Set up backups to S3 in Zeabur OSS, check your StorageClass, and test a restore before you go to production.",
+          "risk": "Deleting the MySQLCluster deletes its volumes and the data on them. Local-path storage has no snapshots and no availability across nodes."
+        }
+      ],
+      "summary": "MOCO runs the database pods without root rights, and the template's setup Job has no API token. There is no public database port. Apps connect as the user app, which has rights on the database app only."
+    },
+    "services": [
+      {
+        "name": "mysql",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "mysql",
+            "port": 3306
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "1Gi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "512Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "# The annotations name the database and the Secret of its user, so Zeabur OSS\n# connects services as that user. MOCO's pods run as 10000.\napiVersion: moco.cybozu.com/v1beta2\nkind: MySQLCluster\nmetadata:\n  name: 'mysql'\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mysql/\n    zeabur.com/app-database: app\n    zeabur.com/app-secret: mysql-app\nspec:\n  replicas: 1\n  podTemplate:\n    metadata:\n      labels:\n        templates.zeabur.com/template: mysql\n    spec:\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 10000\n        runAsGroup: 10000\n        fsGroup: 10000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: mysqld\n        # MOCO has no default image. A new image rolls out one Pod at a time:\n        # MOCO moves the StatefulSet partition to the next Pod only when the\n        # cluster is Healthy again, and switches the primary away from a Pod\n        # before it restarts. MySQL cannot go back to an older image.\n        image: ghcr.io/cybozu-go/moco/mysql:8.4.13.1@sha256:74df7179c47a7c34711adc35dc288214c52a8b80c3ed1905a7481f8c1cce2dd1\n        resources:\n          requests:\n            cpu: '100m'\n            memory: '512Mi'\n          limits:\n            cpu: '1'\n            memory: '1Gi'\n        securityContext: &system\n          allowPrivilegeEscalation: false\n          capabilities:\n            drop:\n            - ALL\n    overwriteContainers:\n    - name: agent\n      securityContext: *system\n    - name: moco-init\n      securityContext: *system\n    - name: copy-moco-init\n      securityContext: *system\n    - name: slow-log\n      securityContext: *system\n  volumeClaimTemplates:\n  - metadata:\n      name: mysql-data\n    spec:\n      accessModes:\n      - ReadWriteOnce\n      resources:\n        requests:\n          storage: '10Gi'\n---\n# MOCO makes no database. This Job waits for the primary, then makes the app\n# database and user as moco-writable. The passwords go in through a file\n# descriptor and standard input, so no process's arguments hold them.\napiVersion: batch/v1\nkind: Job\nmetadata:\n  name: 'mysql-app-setup'\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mysql/\nspec:\n  backoffLimit: 6\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: mysql\n    spec:\n      automountServiceAccountToken: false\n      restartPolicy: OnFailure\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 10000\n        runAsGroup: 10000\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: setup\n        image: ghcr.io/cybozu-go/moco/mysql:8.4.13.1@sha256:74df7179c47a7c34711adc35dc288214c52a8b80c3ed1905a7481f8c1cce2dd1\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop:\n            - ALL\n        resources:\n          requests:\n            cpu: 10m\n            memory: 32Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n        env:\n        - name: HOST\n          value: 'moco-mysql-primary'\n        - name: WRITABLE_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: 'moco-mysql'\n              key: WRITABLE_PASSWORD\n        - name: APP_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: mysql-app\n              key: password\n        command:\n        - bash\n        - -c\n        - |\n          set -eu\n          sql() { mysql --defaults-extra-file=<(printf '[client]\\npassword=%s\\n' \"$WRITABLE_PASSWORD\") -h \"$HOST\" -u moco-writable \"$@\"; }\n          for _ in $(seq 120); do sql -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 5; done\n          sql <<SQL\n          CREATE DATABASE IF NOT EXISTS app;\n          CREATE USER IF NOT EXISTS 'app'@'%' IDENTIFIED BY '$APP_PASSWORD';\n          GRANT ALL ON app.* TO 'app'@'%';\n          SQL\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-mysql",
+          "kind": "StatefulSet",
+          "memory": "506Mi",
+          "cpu": "4m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "ghcr.io/cybozu-go/moco/mysql",
+          "version": "8.4.13.1",
+          "digest": "sha256:74df7179c47a7c34711adc35dc288214c52a8b80c3ed1905a7481f8c1cce2dd1"
+        }
+      ],
+      "sourceDigest": "h1:konTCym3u8r/XIQ9ayqGeHqM7K5FNLBtxenbehYE9YE=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "moco": "h1:RI2NIpm/eaKSyVgMkit+8GmSom4ol9Za2aGBOmSnRp0=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}
