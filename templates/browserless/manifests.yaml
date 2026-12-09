@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: browserless
-          image: ghcr.io/browserless/chromium:latest@sha256:a01d4abb08bcced462ea0e068384e85d18003c173df91615e989bb5414e36a2e
+          image: ghcr.io/browserless/chromium:latest@sha256:6dfd077a8768bec74a62e6be89178e38972b02a7f2c1c76dac20c664289555d3
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
