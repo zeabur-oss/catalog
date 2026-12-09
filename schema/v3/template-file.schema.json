@@ -220,6 +220,11 @@
                 "required": [
                   "patches"
                 ]
+              },
+              {
+                "required": [
+                  "group"
+                ]
               }
             ]
           },
@@ -261,6 +266,11 @@
           "$ref": "#/$defs/Generate",
           "default": null,
           "description": "How the installer makes it."
+        },
+        "group": {
+          "description": "The `name` of the template's group that a form shows it in. Absent puts it in the first\nblock, before the groups.",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "type": "string"
         },
         "label": {
           "default": null,
@@ -316,6 +326,46 @@
         "name",
         "description",
         "schema"
+      ],
+      "type": "object"
+    },
+    "InputGroup": {
+      "additionalProperties": false,
+      "description": "A block of a template's form: the inputs whose `group` names it.",
+      "properties": {
+        "description": {
+          "description": "What the inputs of the block set, in English.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "label": {
+          "description": "A short title for the block, in English.",
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputLocale"
+          },
+          "description": "The label and description in other languages.",
+          "propertyNames": {
+            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "name": {
+          "description": "Its name, camelCase, as an input's `group` gives it.",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "description",
+        "locales"
       ],
       "type": "object"
     },
@@ -659,6 +709,13 @@
           "minItems": 1,
           "type": "array",
           "uniqueItems": true
+        },
+        "groups": {
+          "description": "The blocks a form shows inputs in, in order, after the inputs without a `group`.",
+          "items": {
+            "$ref": "#/$defs/InputGroup"
+          },
+          "type": "array"
         },
         "inputs": {
           "default": [],

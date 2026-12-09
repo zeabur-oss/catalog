@@ -419,6 +419,11 @@
                 "required": [
                   "patches"
                 ]
+              },
+              {
+                "required": [
+                  "group"
+                ]
               }
             ]
           },
@@ -460,6 +465,11 @@
           "$ref": "#/$defs/Generate",
           "default": null,
           "description": "How the installer makes it."
+        },
+        "group": {
+          "description": "The `name` of the template's group that a form shows it in. Absent puts it in the first\nblock, before the groups.",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "type": "string"
         },
         "label": {
           "default": null,

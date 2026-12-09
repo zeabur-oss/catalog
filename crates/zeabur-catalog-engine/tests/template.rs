@@ -435,4 +435,56 @@ mod tests {
             .clone();
         assert!(check(patches).is_err());
     }
+
+    #[test]
+    fn a_group_has_inputs_and_an_input_names_a_listed_group() {
+        let group =
+            |name: &str| json!({"name": name, "label": "L", "description": "d", "locales": {}});
+        let input = |name: &str, group: Option<&str>| {
+            let mut input = port(
+                json!({"type": "string"}),
+                json!({"op": "replace", "path": "/data/port", "value": "$value"}),
+            );
+            input["name"] = json!(name);
+            input["required"] = json!(false);
+            if let Some(group) = group {
+                input["group"] = json!(group);
+            }
+            input
+        };
+        let check = |groups: Vec<Value>, inputs: Vec<Value>| {
+            let file = json!({"groups": groups, "inputs": inputs});
+            template::check("t", &complete(file).template, CONFIG_MAP)
+        };
+        assert!(check(vec![], vec![input("a", None)]).is_ok());
+        assert!(
+            check(
+                vec![group("mail")],
+                vec![input("a", None), input("b", Some("mail"))]
+            )
+            .is_ok()
+        );
+        // An unknown group.
+        assert!(check(vec![], vec![input("a", Some("mail"))]).is_err());
+        // An unused group.
+        assert!(check(vec![group("mail")], vec![input("a", None)]).is_err());
+        // Two groups of one name.
+        let both = vec![group("mail"), group("mail")];
+        assert!(check(both, vec![input("a", Some("mail"))]).is_err());
+        // A generated input.
+        let generated = json!({
+            "name": "g",
+            "group": "mail",
+            "generate": {"type": "random", "bytes": 32, "encoding": "base64url"},
+            "secretRef": {"name": "s", "key": "k"},
+            "schema": {"type": "string"},
+        });
+        assert!(
+            check(
+                vec![group("mail")],
+                vec![input("a", Some("mail")), generated]
+            )
+            .is_err()
+        );
+    }
 }
