@@ -129,7 +129,7 @@ A Helm release has two layers. Its `values` are the catalog's layer: Zeabur writ
 
 `generated` lists values that Zeabur makes once, at the first install, and writes at `path` into the person's layer. `path` is dotted keys into the values.
 
-An `inline` release may have `inputs`, with the `schema` and `patches` of [template inputs](template-format.mdx#inputs). Its `manifests` work as written, and the values a person gives patch its objects. VictoriaLogs takes a `storageClass` for its volume this way. An inline input is never generated.
+An `inline` release may have `inputs`, with the `schema` and `patches` of [template inputs](template-format.mdx#inputs). Its `manifests` work as written, and the values a person gives patch its objects. VictoriaLogs takes a `storageClass` for its volume this way. An inline input is never generated. An installer keeps the values in the `catalog.zeabur.com/inputs` annotation of each object, a JSON object of input names to values, so a later install that gives none keeps them.
 
 `secrets` lists the Secret keys of the component. Zeabur creates each Secret before the install. `secretRef` names the Secret, its key and its `namespace`. A `required` secret is one that a person gives. A secret with `generate: {type: random, bytes: 64, encoding: hex}` gets `bytes` random bytes, from 12 to 64, in `encoding`: lowercase `hex` or `base64url` without padding. Both fields are required, so an installer never guesses a length. A secret is `required` or generated, not both. Any other secret is created with an empty value, which a person may fill. An installer doesn't fill in a value whose `generate.type` it doesn't know.
 

@@ -72,7 +72,7 @@ use crate::inputs::{
 use crate::install::{self, Install, PackagedChart, Refusal, Target, Warning};
 use crate::installed::{InstallSource, semver, written};
 use crate::objects::{
-    CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, HelmChart, HelmChartConfig, MANAGED_BY,
+    CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, HelmChart, HelmChartConfig, INPUTS, MANAGED_BY,
     MANAGED_BY_ZEABUR, SETTINGS_FIELD_MANAGER, ServedResource,
 };
 use crate::pod_security::Level;
@@ -81,7 +81,9 @@ use crate::progress::{
     health_resource, timeout_seconds,
 };
 use crate::snapshot::{ComponentFile, Snapshot, needed_by};
-use crate::steps::{Desired, Download, Manifests, Step, downloads, removal_steps_of};
+use crate::steps::{
+    Desired, Download, Manifests, Step, downloads, input_holders, removal_steps_of,
+};
 
 mod holds;
 #[cfg(test)]
@@ -487,9 +489,9 @@ impl<'a> World<'a> {
     }
 
     /// What earlier installs of `components` wrote: the `spec.values` of the `HelmChartConfig`
-    /// of each chart release, and the keys of each Secret, where the engine wrote them for the
-    /// component. A release whose layer the caller's [`Moved`] changes goes into the second set,
-    /// as `component/release`.
+    /// of each chart release, the [`INPUTS`] of each inline release, and the keys of each Secret,
+    /// where the engine wrote them for the component. A release whose layer the caller's [`Moved`]
+    /// changes goes into the second set, as `component/release`.
     async fn kept(
         &self,
         cluster: &impl Cluster,
@@ -517,6 +519,23 @@ impl<'a> World<'a> {
                 }
                 if !layer.is_empty() {
                     settings.releases.insert(release.name.clone(), layer);
+                }
+            }
+            for (release, holder) in input_holders(file) {
+                let Some(place) = self.place(&holder) else {
+                    continue;
+                };
+                let what = format!("{} {}", place.resource.kind, place.name);
+                let layer = cluster
+                    .get(&place.resource, place.namespace.as_deref(), &place.name)
+                    .await
+                    .map_err(read_error(what))?
+                    .filter(|o| ours(&o.metadata, id))
+                    .and_then(|o| o.metadata.annotations?.remove(INPUTS))
+                    .and_then(|a| serde_json::from_str::<Map<String, Value>>(&a).ok())
+                    .unwrap_or_default();
+                if !layer.is_empty() {
+                    settings.releases.insert(release, layer);
                 }
             }
             let mut secrets = BTreeMap::new();

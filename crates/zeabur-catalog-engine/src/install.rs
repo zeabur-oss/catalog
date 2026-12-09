@@ -34,7 +34,7 @@ use zeabur_catalog_format::values::merge as merge_values;
 
 use crate::inputs::{
     InputError, InputState, Inputs, ReleaseSettings, Resolved, SecretValue, fixed_addresses,
-    resolve, secret_key,
+    inline_settings, resolve, secret_key,
 };
 use crate::installed::semver;
 use crate::objects::{
@@ -571,12 +571,20 @@ fn some_nodes(
     (!others.is_empty()).then(|| Warning::SomeNodes {
         component: component.to_owned(),
         others,
-        selected: !own.releases.is_empty()
-            && own.releases.iter().all(|r| {
+        selected: own.releases.iter().any(|r| helm(file, r))
+            && own.releases.iter().filter(|r| helm(file, r)).all(|r| {
                 selects_architecture(&Value::Object(r.catalog.clone()))
                     || selects_architecture(&Value::Object(r.layer.clone()))
             }),
     })
+}
+
+/// Whether `settings` are those of a chart release of `file`.
+fn helm(file: &ComponentFile, settings: &ReleaseSettings) -> bool {
+    file.declaration
+        .release(&settings.release)
+        .and_then(Release::helm)
+        .is_some()
 }
 
 /// Whether every pod spec in `value` selects nodes by `kubernetes.io/arch`.
@@ -779,12 +787,16 @@ fn rewrite(
             .iter()
             .take_while(|r| r.name() != Some(release))
             .filter(|r| matches!(r, Release::Manifest(_) | Release::Inline(_)));
+        let kept = Resolved {
+            releases: inline_settings(file, inputs),
+            secrets: Vec::new(),
+        };
         release_steps(
             file,
             version,
             prerequisites,
             manifests,
-            &Resolved::default(),
+            &kept,
             target.namespace_labels,
             |_| Ok(Vec::new()),
         )?
@@ -976,7 +988,7 @@ mod tests {
     use super::fixture::{fixed_bytes, manifests, snapshot};
     use super::*;
     use crate::inputs::{ServiceAddresses, Settings, Values};
-    use crate::objects::{COMPONENT, HelmChart, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE};
+    use crate::objects::{COMPONENT, HelmChart, INPUTS, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE};
     use crate::steps::{removal_steps_of, steps_of};
 
     static NO_VALUES: Values = BTreeMap::new();
@@ -1307,6 +1319,68 @@ mod tests {
             state(&install, "velero/velero-backup-key/key"),
             InputState::Generated
         );
+    }
+
+    #[test]
+    fn an_inline_release_input_patches_its_object_and_is_kept_in_an_annotation() {
+        let (capabilities, components) = (BTreeSet::new(), set(&["victoria-metrics-operator"]));
+        let (written, packaged) = (BTreeSet::new(), BTreeMap::new());
+        let target = Target {
+            components: &components,
+            capabilities: &capabilities,
+            written: &written,
+            ..bare(&capabilities, &packaged)
+        };
+        let plan = |given: &Values, kept: &Values| {
+            let inputs = Inputs {
+                given,
+                kept,
+                ..none()
+            };
+            install(&snapshot(), "victoria-logs", &target, &manifests(), inputs).unwrap()
+        };
+        let single = |install: &Install| {
+            install
+                .steps
+                .iter()
+                .flat_map(|s| &s.objects)
+                .find(|d| kind(&d.object) == "VLSingle")
+                .map(|d| d.object.clone())
+                .unwrap()
+        };
+        let logs = |layer: Value| settings_of("victoria-logs", &[("logs", layer)], &[]);
+
+        let given = logs(json!({"storageClass": "fast"}));
+        let install = plan(&given, &NO_VALUES);
+        assert_eq!(install.missing(), None);
+        let object = single(&install);
+        assert_eq!(object.data["spec"]["storage"]["storageClassName"], "fast");
+        let annotations = object.metadata.annotations.unwrap_or_default();
+        assert_eq!(annotations[INPUTS], r#"{"storageClass":"fast"}"#);
+
+        // A later install without the input keeps the one given before.
+        let install = plan(&NO_VALUES, &given);
+        assert_eq!(
+            single(&install).data["spec"]["storage"]["storageClassName"],
+            "fast"
+        );
+
+        let install = plan(&NO_VALUES, &NO_VALUES);
+        assert_eq!(
+            single(&install).data["spec"]["storage"].get("storageClassName"),
+            None
+        );
+
+        for wrong in [
+            json!({"storageClass": "Fast!"}),
+            json!({"storageClas": "fast"}),
+        ] {
+            let install = plan(&logs(wrong), &NO_VALUES);
+            assert!(matches!(
+                install.missing(),
+                Some(Refusal::Invalid { release, .. }) if release == "logs"
+            ));
+        }
     }
 
     #[test]

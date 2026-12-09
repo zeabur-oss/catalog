@@ -23,16 +23,17 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 use zeabur_catalog_format::Contributions;
-use zeabur_catalog_format::component::{HelmRelease, Release};
+use zeabur_catalog_format::component::{HelmRelease, InlineRelease, Release};
+use zeabur_catalog_format::input::{self, Scalar};
 use zeabur_catalog_format::values::merge as merge_values;
 
-use crate::inputs::{Resolved, SecretValue};
+use crate::inputs::{Resolved, SecretValue, inline_with_inputs};
 use crate::install::{Refusal, broken};
 use crate::namespace::is_system_namespace;
 use crate::objects::{
     CATALOG_VERSION, CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, FailurePolicy, HelmChart,
-    HelmChartConfig, HelmChartConfigSpec, HelmChartSpec, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE,
-    SETTINGS_FIELD_MANAGER, SOURCE_DIGEST,
+    HelmChartConfig, HelmChartConfigSpec, HelmChartSpec, INPUTS, MANAGED_BY, MANAGED_BY_ZEABUR,
+    RELEASE, SETTINGS_FIELD_MANAGER, SOURCE_DIGEST,
 };
 use crate::pod_security::Level;
 use crate::snapshot::ComponentFile;
@@ -273,7 +274,7 @@ pub(crate) fn release_steps<'a>(
         match release {
             Release::Helm(chart) => made.extend(chart_objects(chart).map_err(broken)?),
             Release::Inline(inline) => made.extend(
-                objects_of(&inline.manifests)
+                inline_objects(file, inline, inputs)
                     .map_err(broken)?
                     .into_iter()
                     .map(|o| (o, FIELD_MANAGER)),
@@ -511,6 +512,69 @@ fn helm_chart(release: &HelmRelease, values: &Map<String, Value>) -> Result<Helm
         },
         values,
     )
+}
+
+/// The objects of an inline release, patched by the values `inputs` holds for it and annotated
+/// with them as [`INPUTS`]. Without its values in `inputs`, as for a removal, or with values that
+/// have problems, which [`crate::install::Install::missing`] refuses, the objects as the file
+/// writes them.
+fn inline_objects(
+    file: &ComponentFile,
+    release: &InlineRelease,
+    inputs: &Resolved,
+) -> Result<Vec<DynamicObject>, String> {
+    let objects = objects_of(&release.manifests)?;
+    let Some(own) = inputs
+        .releases
+        .iter()
+        .find(|r| r.component == file.id && r.release == release.name)
+        .filter(|r| r.problems.is_empty())
+    else {
+        return Ok(objects);
+    };
+    let values: BTreeMap<String, Scalar> =
+        serde_json::from_value(Value::Object(own.layer.clone())).map_err(|e| e.to_string())?;
+    let mut documents = objects
+        .iter()
+        .map(serde_json::to_value)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    input::apply(&mut documents, &release.inputs, &values).map_err(|e| e.to_string())?;
+    let annotation = Value::Object(own.layer.clone()).to_string();
+    documents
+        .into_iter()
+        .map(|document| {
+            let mut object: DynamicObject =
+                serde_json::from_value(document).map_err(|e| e.to_string())?;
+            object
+                .metadata
+                .annotations
+                .get_or_insert_default()
+                .insert(INPUTS.to_owned(), annotation.clone());
+            Ok(object)
+        })
+        .collect()
+}
+
+/// The first object of each inline release of `file` that has inputs, by release name: the object
+/// whose [`INPUTS`] annotation a later install reads back.
+pub(crate) fn input_holders(file: &ComponentFile) -> Vec<(String, Desired)> {
+    file.declaration
+        .releases
+        .iter()
+        .filter_map(inline_with_inputs)
+        .filter_map(|release| {
+            let object = objects_of(&release.manifests).ok()?.into_iter().next()?;
+            Some((
+                release.name.clone(),
+                Desired {
+                    object,
+                    namespace: release.namespace.clone(),
+                    field_manager: FIELD_MANAGER,
+                },
+            ))
+        })
+        .collect()
 }
 
 /// The objects of a YAML stream: a manifest release's files, which hold any kind. The documents
