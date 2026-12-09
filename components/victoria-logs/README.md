@@ -4,7 +4,7 @@ VictoriaLogs keeps and searches container logs. A collector on each node reads t
 
 Install it when you want **History** in a service's logs, which shows logs of replicas that no longer exist. It needs Kubernetes 1.34 or later and the VictoriaMetrics operator.
 
-The collector skips the `kube-system`, `kube-public`, `kube-node-lease` and `observability` namespaces. It stores namespace, Pod and container names, but not Pod labels. On control-plane nodes of K3s and RKE2 it also reads the kube-apiserver audit log. The collector runs privileged, with read access to pod metadata and node log files. Only the collector, the metrics agent and Zeabur Proxy can reach the store.
+The collector skips the `kube-system`, `kube-public`, `kube-node-lease` and `observability` namespaces. It stores namespace, Pod and container names, but not Pod labels. On control-plane nodes of K3s and RKE2 it also reads the kube-apiserver audit log. The collector runs privileged, with read access to pod metadata and node log files. Any replica in the cluster can reach the store until a cluster administrator applies the NetworkPolicy that Zeabur OSS suggests on its cluster page. That policy lets in only the collector, the metrics agent, Zeabur OSS and Zeabur Proxy.
 
 ## Use it
 

@@ -4,7 +4,7 @@ VictoriaLogs 保存並搜尋容器日誌。每個節點上的收集器讀取容�
 
 想在服務的日誌看到**歷史紀錄**（已經不存在的副本的日誌）時，就裝它。需要 Kubernetes 1.34 以上，以及 VictoriaMetrics operator。
 
-收集器不收 `kube-system`、`kube-public`、`kube-node-lease` 和 `observability` 這四個 Namespace，只存 Namespace、Pod 和容器名稱，不存 Pod 標籤。在 K3s 和 RKE2 的控制平面節點上，也會讀 kube-apiserver 的稽核日誌。收集器以特權模式執行，能讀取 Pod 的中繼資料和節點上的日誌檔。只有收集器、指標代理程式和 Zeabur Proxy 連得到儲存服務。
+收集器不收 `kube-system`、`kube-public`、`kube-node-lease` 和 `observability` 這四個 Namespace，只存 Namespace、Pod 和容器名稱，不存 Pod 標籤。在 K3s 和 RKE2 的控制平面節點上，也會讀 kube-apiserver 的稽核日誌。收集器以特權模式執行，能讀取 Pod 的中繼資料和節點上的日誌檔。叢集管理員套用 Zeabur 開源版在叢集頁面建議的 NetworkPolicy 之前，叢集裡任何副本都連得到儲存服務。套用後，只有收集器、指標代理程式、Zeabur 開源版和 Zeabur Proxy 連得到。
 
 ## 使用方式
 
