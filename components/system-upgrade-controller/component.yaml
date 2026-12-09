@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Upgrades k3s or RKE2 and node packages one node at a time from declarative
 # Plans, with cordon, drain and concurrency limits. The catalog installs it from
 # upstream manifests because the Rancher chart lags behind releases.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: System Upgrade Controller

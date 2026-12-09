@@ -2,7 +2,7 @@
   "id": "seaweedfs-operator",
   "sourceDigest": "h1:vfHrvJx6DuOAidccjtLp1FntWOPnsB1WYz0u65T+Q4A=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "seaweeds.seaweed.seaweedfs.com"

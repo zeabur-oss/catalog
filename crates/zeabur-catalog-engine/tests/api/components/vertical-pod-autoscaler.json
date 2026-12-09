@@ -2,7 +2,7 @@
   "id": "vertical-pod-autoscaler",
   "sourceDigest": "h1:A+zzOSsXKjGZaoqU2YNwMOGR5JzBDaMqoiLfv/XqzAw=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "verticalpodautoscalers.autoscaling.k8s.io"

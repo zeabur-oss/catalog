@@ -2,7 +2,7 @@
   "id": "velero",
   "sourceDigest": "h1:wX3cackj9Yn9FTMPeBRNUSrJ+2QHvpaDIF96/28vGiw=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "backups.velero.io",

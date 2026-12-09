@@ -2,7 +2,7 @@
   "id": "local-path-provisioner",
   "sourceDigest": "h1:xbYXniQc0UNyD2E0XlTaWSBhsptnh3kx2YWn0k2+Vvo=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "helmCharts": [
         "local-path-provisioner"

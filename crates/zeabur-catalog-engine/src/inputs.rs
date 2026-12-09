@@ -1,7 +1,8 @@
 //! The values an install starts from: what the person gives, what is on the cluster, and what the
 //! engine generates.
 //!
-//! A chart release's person's layer is the given one, else the kept one. Each `generated` value
+//! A release's person's layer is the given one, else the kept one: a chart release's Helm values,
+//! or an inline release's input values. Each `generated` value
 //! that the layer does not hold is the kept one, else the engine makes it. A Secret key is given,
 //! else kept, else generated. The engine does no I/O: the caller reads what is kept and the
 //! cluster's Service addresses, and passes the source of random bytes.
@@ -14,20 +15,22 @@ use std::net::IpAddr;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use zeabur_catalog_format::common::{Encoding, Generate};
-use zeabur_catalog_format::component::{Release, Secret as CatalogSecret};
+use zeabur_catalog_format::component::{InlineRelease, Release, Secret as CatalogSecret};
+use zeabur_catalog_format::input::{Input, Scalar, ValueProblem};
 use zeabur_catalog_format::values::{merge as merge_values, set_path};
 
-use crate::settings::{self, SettingsProblem};
+use crate::settings::{self, SettingsProblem, Unmet};
 use crate::snapshot::{ComponentFile, Snapshot};
 
-/// What a person sets for one component: the person's layer of each chart release, and the value
-/// of each Secret key.
+/// What a person sets for one component: the person's layer of each chart release and of each
+/// inline release with inputs, and the value of each Secret key.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
-    /// The person's layer of each chart release, by release name: Helm values that
-    /// helm-controller merges over the catalog's. A release given here replaces the layer on the
-    /// cluster; a release left out keeps it.
+    /// The person's layer of each release, by release name: for a chart release, Helm values that
+    /// helm-controller merges over the catalog's; for an inline release, the value of each input
+    /// by name. A release given here replaces the layer on the cluster; a release left out keeps
+    /// it.
     #[serde(default)]
     pub releases: BTreeMap<String, Map<String, Value>>,
     /// The value of each Secret key, by `namespace/name/key`. An empty text is no value.
@@ -43,8 +46,9 @@ pub type Values = BTreeMap<String, Settings>;
 pub struct Inputs<'a> {
     /// What the person gives.
     pub given: &'a Values,
-    /// What is on the cluster: the `HelmChartConfig` of each release the engine wrote, and the
-    /// keys of the Secrets of each component.
+    /// What is on the cluster: the `HelmChartConfig` of each release the engine wrote, the
+    /// [`crate::objects::INPUTS`] of each inline release, and the keys of the Secrets of each
+    /// component.
     pub kept: &'a Values,
     /// The cluster's Service addresses, for a value that `generate: {type: clusterIP}`; `None`
     /// leaves such a value empty.
@@ -134,16 +138,17 @@ pub fn secret_key(secret: &CatalogSecret) -> String {
     )
 }
 
-/// The person's layer of one chart release, as the plan writes it.
+/// The person's layer of one chart release or inline release with inputs, as the plan writes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReleaseSettings {
     /// The component.
     pub component: String,
     /// The release.
     pub release: String,
-    /// The release's `settings`: the JSON Schema of the values a person may set.
+    /// The release's `settings`: the JSON Schema of the values a person may set; empty for an
+    /// inline release, whose `inputs` say what a person may set.
     pub schema: Map<String, Value>,
-    /// The catalog's layer: the release's values.
+    /// The catalog's layer: the release's values; empty for an inline release.
     pub catalog: Map<String, Value>,
     /// The person's layer the plan writes.
     pub layer: Map<String, Value>,
@@ -172,7 +177,7 @@ pub struct SecretValue {
 /// What a component's install writes from the person's settings.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Resolved {
-    /// The person's layer of each chart release.
+    /// The person's layer of each chart release and inline release with inputs.
     pub releases: Vec<ReleaseSettings>,
     /// The Secret keys.
     pub secrets: Vec<SecretValue>,
@@ -287,6 +292,7 @@ pub fn resolve(
             generated: made,
         });
     }
+    resolved.releases.extend(inline_settings(file, inputs));
     for secret in &file.declaration.secrets {
         let key = secret_key(secret);
         let of = |settings: Option<&Settings>| {
@@ -317,6 +323,76 @@ pub fn resolve(
         });
     }
     Ok(resolved)
+}
+
+/// The person's layer of each inline release of `file` with inputs: the given one, else the kept
+/// one. The plan writes a given layer; a kept one is what the objects already hold.
+#[must_use]
+pub fn inline_settings(file: &ComponentFile, inputs: Inputs<'_>) -> Vec<ReleaseSettings> {
+    let layer_of = |values: &Values, release: &str| {
+        values
+            .get(&file.id)
+            .and_then(|s| s.releases.get(release))
+            .cloned()
+    };
+    file.declaration
+        .releases
+        .iter()
+        .filter_map(inline_with_inputs)
+        .map(|release| {
+            let given = layer_of(inputs.given, &release.name);
+            let write = given.is_some();
+            let layer = given
+                .or_else(|| layer_of(inputs.kept, &release.name))
+                .unwrap_or_default();
+            ReleaseSettings {
+                component: file.id.clone(),
+                release: release.name.clone(),
+                schema: Map::new(),
+                catalog: Map::new(),
+                problems: input_problems(&release.inputs, &layer),
+                write,
+                layer,
+                generated: Vec::new(),
+            }
+        })
+        .collect()
+}
+
+/// An inline release that has inputs.
+#[must_use]
+pub const fn inline_with_inputs(release: &Release) -> Option<&InlineRelease> {
+    match release {
+        Release::Inline(inline) if !inline.inputs.is_empty() => Some(inline),
+        Release::Helm(_) | Release::Inline(_) | Release::Manifest(_) | Release::Unknown => None,
+    }
+}
+
+/// Where `layer` does not fit `inputs`: a name no input has, a required input without a value, or
+/// a value its schema refuses. An empty string is no value.
+fn input_problems(inputs: &[Input], layer: &Map<String, Value>) -> Vec<SettingsProblem> {
+    let problem = |at: &str, unmet| SettingsProblem {
+        at: at.to_owned(),
+        unmet,
+    };
+    let unknown = layer
+        .keys()
+        .filter(|name| !inputs.iter().any(|i| &i.name == *name))
+        .map(|name| problem(name, Unmet::NoInput));
+    let wrong = inputs.iter().filter_map(|i| {
+        let given = layer
+            .get(&i.name)
+            .map(|value| Scalar::deserialize(value).ok())
+            .filter(|scalar| !scalar.as_ref().is_some_and(Scalar::is_empty));
+        let Some(scalar) = given else {
+            return i.required.then(|| problem(&i.name, Unmet::Required));
+        };
+        let refused = scalar.map_or(Some(ValueProblem::Type(i.schema.kind)), |s| {
+            i.schema.problem(&s)
+        });
+        refused.map(|p| problem(&i.name, Unmet::Input(p)))
+    });
+    unknown.chain(wrong).collect()
 }
 
 /// The value the engine makes, if it makes one: random bytes, or a free Service address that goes

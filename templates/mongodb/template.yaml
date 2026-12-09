@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
 # The Percona Server for MongoDB image is SSPL-1.0
 # (https://www.mongodb.com/legal/licensing/server-side-public-license); read
 # section 13 on service-offering obligations before you offer this to others.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: MongoDB
@@ -23,15 +23,6 @@ metadata:
 requires: [{component: percona-mongodb}]
 
 inputs:
-  - name: name
-    label: Database name
-    description: Name of the database in the project. Apps connect to the Service named after it, with -rs0 added.
-    locales:
-      zh-TW: {label: 資料庫名稱, description: "資料庫在專案裡的名稱。應用程式連到以它命名、後面加上 -rs0 的 Service。"}
-      zh-CN: {label: 数据库名称, description: "数据库在项目里的名称。应用程序连到以它命名、后面加上 -rs0 的 Service。"}
-    default: mongodb
-    required: false
-    validation: {pattern: '^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$'}
   # The default is the version that Percona's version service recommends for
   # operator 1.23.1, pinned by digest. Renovate does not move this image
   # (renovate.json): it moves by hand when the operator moves.
@@ -41,9 +32,12 @@ inputs:
     locales:
       zh-TW: {label: MongoDB 版本, description: "MongoDB 的主版本。自動更新也要選同一個版本。"}
       zh-CN: {label: MongoDB 版本, description: "MongoDB 的主版本。自动更新也要选同一个版本。"}
-    default: docker.io/percona/percona-server-mongodb:8.0.32-14@sha256:5ba5f240d2dc98bc6236ab1d79c0862c4b62dba9d98cd0ffdf716c30473d2d11
     required: false
-    validation: {pattern: '^docker\.io/percona/percona-server-mongodb:(8\.0|7\.0)\.[0-9]+-[0-9]+@sha256:[0-9a-f]{64}$'}
+    schema: {type: string, pattern: '^docker\.io/percona/percona-server-mongodb:(8\.0|7\.0)\.[0-9]+-[0-9]+@sha256:[0-9a-f]{64}$', default: docker.io/percona/percona-server-mongodb:8.0.32-14@sha256:5ba5f240d2dc98bc6236ab1d79c0862c4b62dba9d98cd0ffdf716c30473d2d11}
+    patches:
+      - target: {group: psmdb.percona.com, kind: PerconaServerMongoDB, name: mongodb}
+        patch:
+          - {op: replace, path: /spec/image, value: $value}
   # The value is spec.upgradeOptions.apply. The operator reads the major version
   # from it: with a bare "recommended", a new database would get the newest
   # recommended major, whatever the input version says.
@@ -61,45 +55,60 @@ inputs:
       zh-CN:
         label: 自动更新
         description: "开启时，Operator 每天 UTC 02:00 向 Percona 的版本服务（check.percona.com）查询这个主版本推荐的小版本，并把数据库换过去。查询会发送数据库的 ID、Kubernetes 版本、平台、集群大小和开启了哪些功能。关闭时，数据库会保留原本的镜像，直到你更新它。"
-    default: 8.0-recommended
     required: false
-    validation: {pattern: '^(disabled|8\.0-recommended|7\.0-recommended)$'}
+    schema: {type: string, enum: [8.0-recommended, 7.0-recommended, disabled], default: 8.0-recommended}
+    patches:
+      - target: {group: psmdb.percona.com, kind: PerconaServerMongoDB, name: mongodb}
+        patch:
+          - {op: replace, path: /spec/upgradeOptions/apply, value: $value}
   - name: members
     label: Members
     description: How many members the replica set has. One is the primary; the others copy it and elect a new primary when it fails. Each member needs its own node.
     locales:
       zh-TW: {label: 成員數, description: "副本集有幾個成員。其中一個是主要，其他的複製它，主要故障時選出新的主要。每個成員需要自己的節點。"}
       zh-CN: {label: 成员数, description: "副本集有几个成员。其中一个是主要，其他的复制它，主要故障时选出新的主要。每个成员需要自己的节点。"}
-    default: "1"
     required: false
-    validation: {pattern: '^[135]$'}
+    schema: {type: integer, enum: [1, 3, 5], default: 1}
+    patches:
+      - target: {group: psmdb.percona.com, kind: PerconaServerMongoDB, name: mongodb}
+        patch:
+          - {op: replace, path: /spec/replsets/0/size, value: $value}
   - name: storage
     label: Storage per member
     description: Size of each member's volume, such as 10Gi.
     locales:
       zh-TW: {label: 每個成員的儲存空間, description: "每個成員磁碟區的大小，例如 10Gi。"}
       zh-CN: {label: 每个成员的存储空间, description: "每个成员卷的大小，例如 10Gi。"}
-    default: 10Gi
     required: false
-    validation: {pattern: '^[1-9][0-9]{0,5}(Mi|Gi|Ti)$'}
+    schema: {type: string, pattern: '^[1-9][0-9]{0,5}(Mi|Gi|Ti)$', default: 10Gi}
+    patches:
+      - target: {group: psmdb.percona.com, kind: PerconaServerMongoDB, name: mongodb}
+        patch:
+          - {op: replace, path: /spec/replsets/0/volumeSpec/persistentVolumeClaim/resources/requests/storage, value: $value}
   - name: cpuRequest
     label: CPU reserved per member
     description: The CPU each member is promised, in cores or millicores, such as 100m.
     locales:
       zh-TW: {label: 每個成員保留的 CPU, description: "每個成員確定拿得到的 CPU，單位是核心或毫核，例如 100m。"}
       zh-CN: {label: 每个成员保留的 CPU, description: "每个成员确定拿得到的 CPU，单位是核心或毫核，例如 100m。"}
-    default: 100m
     required: false
-    validation: {pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$'}
+    schema: {type: string, pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$', default: 100m}
+    patches:
+      - target: {group: psmdb.percona.com, kind: PerconaServerMongoDB, name: mongodb}
+        patch:
+          - {op: replace, path: /spec/replsets/0/resources/requests/cpu, value: $value}
   - name: cpuLimit
     label: CPU limit per member
     description: The most CPU each member can use, in cores or millicores, such as 1.
     locales:
       zh-TW: {label: 每個成員的 CPU 上限, description: "每個成員最多能用的 CPU，單位是核心或毫核，例如 1。"}
       zh-CN: {label: 每个成员的 CPU 上限, description: "每个成员最多能用的 CPU，单位是核心或毫核，例如 1。"}
-    default: "1"
     required: false
-    validation: {pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$'}
+    schema: {type: string, pattern: '^([1-9][0-9]{0,3}m|[1-9][0-9]?)$', default: "1"}
+    patches:
+      - target: {group: psmdb.percona.com, kind: PerconaServerMongoDB, name: mongodb}
+        patch:
+          - {op: replace, path: /spec/replsets/0/resources/limits/cpu, value: $value}
   # MongoDB's cache takes half of the memory limit less 1 GiB, at least 256 MiB.
   - name: memory
     label: Memory per member
@@ -107,9 +116,13 @@ inputs:
     locales:
       zh-TW: {label: 每個成員的記憶體, description: "每個成員確定拿得到、也最多能用的記憶體，例如 1Gi 或 2Gi。"}
       zh-CN: {label: 每个成员的内存, description: "每个成员确定拿得到、也最多能用的内存，例如 1Gi 或 2Gi。"}
-    default: 1Gi
     required: false
-    validation: {pattern: '^[1-9][0-9]{0,4}(Mi|Gi)$'}
+    schema: {type: string, pattern: '^[1-9][0-9]{0,4}(Mi|Gi)$', default: 1Gi}
+    patches:
+      - target: {group: psmdb.percona.com, kind: PerconaServerMongoDB, name: mongodb}
+        patch:
+          - {op: replace, path: /spec/replsets/0/resources/limits/memory, value: $value}
+          - {op: replace, path: /spec/replsets/0/resources/requests/memory, value: $value}
 
 security:
   summary: >-

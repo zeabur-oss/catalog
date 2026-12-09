@@ -12,7 +12,7 @@ Place each component in its own directory, `components/<id>/component.yaml`, wit
 Components and templates share an envelope of `apiVersion`, `kind`, `metadata`, and `requires`. `kind` distinguishes components from templates. Each entry of `requires` is `{capability: <capability>}` or `{component: <id>}`.
 
 ```yaml
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component                   # or Template
 metadata:
   name: Traefik Proxy
@@ -50,7 +50,7 @@ Each component has `README.md`, `README.zh-TW.md` and `README.zh-CN.md` in its d
 The following example shows a minimal component. `releases` lists the content to install in order.
 
 ```yaml
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: Traefik Proxy
@@ -84,7 +84,7 @@ releases:                         # installed in order
     urls: [https://github.com/…/releases/download/{version}/standard-install.yaml]
     version: v1.6.3
     urlDigests: [sha256:…]                      # one per URL, in order
-  # or type: inline with manifests: |  objects applied as written
+  # or type: inline with manifests: |  objects applied as written, and inputs: [] that patch them
 
 secrets: []       # Secret keys a person gives or Zeabur generates, created before install
 resources: {...}  # memory it needs while working, on top of idle
@@ -128,6 +128,8 @@ A Helm release has two layers. Its `values` are the catalog's layer: Zeabur writ
 `settings` is a JSON Schema (draft 2020-12) object over the values a person may set in a release. Zeabur draws its form from it. A default goes into `values` with a comment, not into the schema. A `required` setting is one that a person sets before the install. A path through a list uses `items` or `prefixItems`, and a person sets the whole list, because Helm replaces a list. `zeabur-catalog check` makes sure that `settings` is a valid schema, that every setting that holds no other setting has a `description`, and that the release `values` with the Rust test overrides pass it.
 
 `generated` lists values that Zeabur makes once, at the first install, and writes at `path` into the person's layer. `path` is dotted keys into the values.
+
+An `inline` release may have `inputs`, with the `schema` and `patches` of [template inputs](template-format.mdx#inputs). Its `manifests` work as written, and the values a person gives patch its objects. VictoriaLogs takes a `storageClass` for its volume this way. An inline input is never generated. An installer keeps the values in the `catalog.zeabur.com/inputs` annotation of each object, a JSON object of input names to values, so a later install that gives none keeps them.
 
 `secrets` lists the Secret keys of the component. Zeabur creates each Secret before the install. `secretRef` names the Secret, its key and its `namespace`. A `required` secret is one that a person gives. A secret with `generate: {type: random, bytes: 64, encoding: hex}` gets `bytes` random bytes, from 12 to 64, in `encoding`: lowercase `hex` or `base64url` without padding. Both fields are required, so an installer never guesses a length. A secret is `required` or generated, not both. Any other secret is created with an empty value, which a person may fill. An installer doesn't fill in a value whose `generate.type` it doesn't know.
 
@@ -262,4 +264,4 @@ Renovate updates image and chart versions together with their digests. It can't 
 
 Installation results must be consistent: charts must not generate keys or certificates. Put values that need generation in `secrets` or `generated`; cert-manager supplies certificates. If two renders produce different results, `zeabur-catalog render` fails.
 
-For the complete field definitions, see the [component JSON Schema](../../schema/v2/component.schema.json).
+For the complete field definitions, see the [component JSON Schema](../../schema/v3/component.schema.json).

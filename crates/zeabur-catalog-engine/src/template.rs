@@ -1,27 +1,30 @@
 //! The objects of a template for one namespace.
 //!
-//! Rendering follows [the catalog's rules for clients][template-clients]. `manifests.yaml` allows
-//! field substitution only: this module reads `{{ <field> }}` and refuses every other action.
+//! Rendering follows [the catalog's rules for clients][template-clients]. `manifests.yaml` is
+//! plain Kubernetes YAML without namespaces. Rendering puts every object in the namespace, then
+//! applies the patches of the [inputs](zeabur_catalog_format::input) that have a value.
 //!
 //! [template-clients]: https://github.com/zeabur-oss/catalog/blob/main/docs/reference/template-clients.mdx
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::net::IpAddr;
 
 use k8s_openapi::ByteString;
 use k8s_openapi::api::core::v1::Secret;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
-use regex::Regex;
 use regex_syntax::ast::{
     self, AssertionKind, Ast, ClassSet, ClassSetItem, GroupKind, Literal, LiteralKind,
     RepetitionKind, RepetitionRange, Span,
 };
+use serde::Deserialize;
 use serde_json::{Map, Value};
 use zeabur_catalog_format::common::Generate;
+use zeabur_catalog_format::input::{
+    self, ApplyError, Input, Operation, Scalar, VALUE, ValueProblem, ValueSchema, ValueType,
+};
 use zeabur_catalog_format::template::Published;
 use zeabur_catalog_format::{Template, TemplateDir};
 
-use crate::dns::{is_dns_label, is_hostname};
+use crate::dns::is_dns_label;
 use crate::services::{self, Derived};
 
 /// The label that names the instance of a template; `kubectl delete -l` finds every object.
@@ -36,12 +39,8 @@ pub const VERSION_LABEL: &str = "app.kubernetes.io/version";
 pub struct Options<'a> {
     /// The namespace the objects go in.
     pub namespace: &'a str,
-    /// The domain, for a template that routes one.
-    pub domain: Option<&'a str>,
-    /// The cert-manager `ClusterIssuer`, for a template that asks for certificates.
-    pub cluster_issuer: Option<&'a str>,
     /// The values of the inputs that are not generated.
-    pub inputs: &'a BTreeMap<String, String>,
+    pub inputs: &'a BTreeMap<String, Scalar>,
 }
 
 /// Why a template does not render.
@@ -50,31 +49,24 @@ pub enum RenderError {
     /// The namespace is not a DNS label.
     #[error("The namespace {0} is not a DNS label.")]
     Namespace(String),
-    /// The template routes a domain and none was given.
-    #[error("This template needs a domain.")]
-    NoDomain,
-    /// The domain is not a DNS name, or it is an IP address.
-    #[error("{0} is not a domain name.")]
-    Domain(String),
-    /// The template asks for certificates and no issuer was given.
-    #[error("This template asks cert-manager for certificates, and no ClusterIssuer was given.")]
-    NoClusterIssuer,
-    /// The issuer name is not a DNS subdomain.
-    #[error("{0} is not a ClusterIssuer name.")]
-    ClusterIssuer(String),
     /// A generated input was given.
     #[error("The input {0} is generated into a Secret; do not give it.")]
     Generated(String),
     /// A required input is missing.
     #[error("The input {0} is required.")]
     Missing(String),
-    /// A value does not match its pattern.
-    #[error("The value of {0} does not match its pattern.")]
-    Pattern(String),
+    /// A value does not fit its input's schema.
+    #[error("The value of {input} is wrong: {problem}.")]
+    Value {
+        /// The input.
+        input: String,
+        /// What is wrong.
+        problem: ValueProblem,
+    },
     /// The template has no such input.
     #[error("The template has no input {0}.")]
     UnknownInput(String),
-    /// The template has an action that is not field substitution, or does not read.
+    /// The template does not read, or its patches do not apply.
     #[error("The template {template} does not read: {detail}")]
     Broken {
         /// The template.
@@ -90,13 +82,9 @@ impl RenderError {
     pub const fn code(&self) -> &'static str {
         match self {
             Self::Namespace(_) => "invalid-namespace",
-            Self::NoDomain => "needs-domain",
-            Self::Domain(_) => "invalid-domain",
-            Self::NoClusterIssuer => "needs-cluster-issuer",
-            Self::ClusterIssuer(_) => "invalid-cluster-issuer",
             Self::Generated(_) => "generated-input",
             Self::Missing(_) => "missing-input",
-            Self::Pattern(_) => "pattern",
+            Self::Value { .. } => "invalid-value",
             Self::UnknownInput(_) => "unknown-input",
             Self::Broken { .. } => "broken",
         }
@@ -108,14 +96,9 @@ impl RenderError {
         match self {
             Self::Generated(input)
             | Self::Missing(input)
-            | Self::Pattern(input)
+            | Self::Value { input, .. }
             | Self::UnknownInput(input) => Some(input),
-            Self::Namespace(_)
-            | Self::NoDomain
-            | Self::Domain(_)
-            | Self::NoClusterIssuer
-            | Self::ClusterIssuer(_)
-            | Self::Broken { .. } => None,
+            Self::Namespace(_) | Self::Broken { .. } => None,
         }
     }
 
@@ -123,6 +106,19 @@ impl RenderError {
     #[must_use]
     pub const fn is_internal(&self) -> bool {
         matches!(self, Self::Broken { .. })
+    }
+
+    fn from_apply(id: &str, error: ApplyError) -> Self {
+        match error {
+            ApplyError::Missing(input) => Self::Missing(input),
+            ApplyError::Generated(input) => Self::Generated(input),
+            ApplyError::Unknown(input) => Self::UnknownInput(input),
+            ApplyError::Value { input, problem } => Self::Value { input, problem },
+            e @ (ApplyError::Target { .. } | ApplyError::Patch { .. }) => Self::Broken {
+                template: id.to_owned(),
+                detail: e.to_string(),
+            },
+        }
     }
 }
 
@@ -139,32 +135,62 @@ pub fn labels(id: &str, template: &Template) -> BTreeMap<String, String> {
     .collect()
 }
 
-/// Checks what rendering needs of the template `id` itself: `template` as `templates/<id>.json`
-/// publishes it, and the text of its `manifests`.
+/// The `metadata.namespace` of an object.
+#[derive(Debug, Deserialize)]
+struct Namespaced {
+    #[serde(default)]
+    metadata: NamespacedMetadata,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct NamespacedMetadata {
+    #[serde(default)]
+    namespace: Option<String>,
+}
+
+/// The objects of `manifests.yaml`, in its order.
 ///
-/// `manifests.yaml` has only field substitution of the inputs it gives, and a domain only when a
-/// service routes one. Each input has a unique name and Secret key, a random generator if any, and
-/// a pattern its default matches.
+/// # Errors
+///
+/// The text is no YAML.
+#[expect(
+    clippy::disallowed_types,
+    reason = "a template holds Kubernetes objects of any kind, custom resources included"
+)]
+pub fn objects(manifests: &str) -> Result<Vec<Value>, String> {
+    let documents: Vec<Value> =
+        serde_saphyr::from_multiple(manifests).map_err(|e| e.to_string())?;
+    Ok(documents.into_iter().filter(|o| !o.is_null()).collect())
+}
+
+/// Checks what rendering needs of the template `id` itself: `template.yaml` and the text of its
+/// `manifests.yaml`.
+///
+/// The objects have no namespace. Each input has a unique name and Secret key, and a schema
+/// whose pattern every client reads the same way and whose default and choices fit it. A
+/// generated input makes random strings into a Secret and patches nothing. Every other input
+/// patches: each target names one object, and the default is what the object holds at each path
+/// the input replaces.
 ///
 /// # Errors
 ///
 /// [`RenderError::Broken`] with what is wrong.
-pub fn check(id: &str, template: &Published, manifests: &str) -> Result<(), RenderError> {
+pub fn check(id: &str, template: &Template, manifests: &str) -> Result<(), RenderError> {
     let broken = |detail: String| RenderError::Broken {
         template: id.to_owned(),
         detail,
     };
-    let routes_domain = template.routes_domain();
-    let template = &template.template;
-    let mut names = BTreeSet::new();
+    let objects = objects(manifests).map_err(broken)?;
+    for object in &objects {
+        if Namespaced::deserialize(object).is_ok_and(|o| o.metadata.namespace.is_some()) {
+            return Err(broken(
+                "an object has a namespace; the installer sets it".to_owned(),
+            ));
+        }
+    }
+    check_inputs(&template.inputs, &objects).map_err(broken)?;
     let mut secrets = BTreeSet::new();
     for input in &template.inputs {
-        if !names.insert(input.name.as_str()) {
-            return Err(broken(format!("duplicate input {}", input.name)));
-        }
-        if let Some(problem) = pattern_problem(&input.validation.pattern) {
-            return Err(broken(format!("the pattern of {}: {problem}", input.name)));
-        }
         if let Some(secret) = &input.secret_ref
             && !secrets.insert((secret.name.as_str(), secret.key.as_str()))
         {
@@ -173,54 +199,124 @@ pub fn check(id: &str, template: &Published, manifests: &str) -> Result<(), Rend
                 secret.name, secret.key
             )));
         }
-        if input
-            .generate
-            .as_ref()
-            .is_some_and(|g| !matches!(g, Generate::Random { .. }))
-        {
-            return Err(broken(format!(
-                "input {}: a template generates random values only",
-                input.name
-            )));
-        }
-        let pattern = Regex::new(&format!(r"\A(?:{})\z", input.validation.pattern))
-            .map_err(|e| broken(format!("input {}: {e}", input.name)))?;
-        if input
-            .default
-            .as_deref()
-            .is_some_and(|d| !d.is_empty() && !pattern.is_match(d))
-        {
-            return Err(broken(format!(
-                "input {}: default does not match its pattern",
-                input.name
-            )));
-        }
-    }
-    for node in parse(manifests).map_err(broken)? {
-        match node {
-            Node::Field(Field::Input(name))
-                if !template
-                    .inputs
-                    .iter()
-                    .any(|i| i.name == name && i.generate.is_none()) =>
-            {
+        match (&input.generate, &input.secret_ref) {
+            (None, None) => {}
+            (Some(Generate::Random { .. }), Some(_))
+                if input.patches.is_empty() && input.schema.kind == ValueType::String => {}
+            _ => {
                 return Err(broken(format!(
-                    "{{{{ .Inputs.{name} }}}} names no input the template is given"
+                    "input {}: a generated input makes a random string into a Secret and patches nothing",
+                    input.name
                 )));
             }
-            Node::Field(Field::Domain) if !routes_domain => {
-                return Err(broken(
-                    "{{ .Domain }} is used but no service declares domains".to_owned(),
-                ));
-            }
-            Node::Field(_) | Node::Text(_) => {}
         }
     }
     Ok(())
 }
 
-/// The objects of the template `id` for `options`, in the order of `manifests.yaml`, each with
-/// the template's [`labels`].
+/// Checks the inputs of a template or an inline release against its `objects`: what
+/// [`check`] says of inputs that are not generated.
+///
+/// # Errors
+///
+/// What is wrong.
+#[expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    reason = "the objects are of any kind, custom resources included"
+)]
+pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
+    let mut names = BTreeSet::new();
+    for input in inputs {
+        let name = &input.name;
+        if !names.insert(name.as_str()) {
+            return Err(format!("duplicate input {name}"));
+        }
+        check_schema(&input.schema).map_err(|e| format!("input {name}: {e}"))?;
+        if input.generate.is_some() {
+            continue;
+        }
+        if input.patches.is_empty() {
+            return Err(format!("input {name} patches nothing"));
+        }
+        for patch in &input.patches {
+            let index = input::target(objects, &patch.target).ok_or_else(|| {
+                format!(
+                    "input {name} patches {}, which the objects do not hold once",
+                    patch.target
+                )
+            })?;
+            let object = objects.get(index).cloned().unwrap_or_default();
+            for operation in &patch.patch {
+                match operation {
+                    Operation::Replace { path, value } if value == VALUE => {
+                        let held = object.pointer(path).ok_or_else(|| {
+                            format!(
+                                "input {name} replaces {path} of {}, which it does not hold",
+                                patch.target
+                            )
+                        })?;
+                        if let Some(default) = &input.schema.default
+                            && serde_json::to_value(default).ok().as_ref() != Some(held)
+                        {
+                            return Err(format!(
+                                "input {name}: its default is not what {} holds at {path}",
+                                patch.target
+                            ));
+                        }
+                    }
+                    Operation::Add { value, .. }
+                    | Operation::Replace { value, .. }
+                    | Operation::Test { value, .. } => {
+                        if value != VALUE && contains_value(value) {
+                            return Err(format!(
+                                "input {name}: {VALUE} stands only for a whole value"
+                            ));
+                        }
+                    }
+                    Operation::Remove { .. } | Operation::Move { .. } | Operation::Copy { .. } => {}
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether `$value` is inside `value`.
+#[expect(clippy::disallowed_types, reason = "an operation's value is any JSON")]
+fn contains_value(value: &Value) -> bool {
+    match value {
+        Value::String(s) => s.contains(VALUE),
+        Value::Array(items) => items.iter().any(contains_value),
+        Value::Object(members) => members.values().any(contains_value),
+        Value::Null | Value::Bool(_) | Value::Number(_) => false,
+    }
+}
+
+/// Checks that the pattern of `schema` is read the same way by every client and matches whole
+/// values, and that its default and choices fit it.
+fn check_schema(schema: &ValueSchema) -> Result<(), String> {
+    if let Some(pattern) = &schema.pattern {
+        if schema.kind != ValueType::String {
+            return Err("a pattern is for strings".to_owned());
+        }
+        if let Some(problem) = pattern_problem(pattern) {
+            return Err(format!("the pattern: {problem}"));
+        }
+        if !pattern.starts_with('^') || !pattern.ends_with('$') {
+            return Err("the pattern does not start with ^ and end with $".to_owned());
+        }
+    }
+    for value in schema.choices.iter().flatten().chain(&schema.default) {
+        if let Some(problem) = schema.problem(value) {
+            return Err(format!("{value}: {problem}"));
+        }
+    }
+    Ok(())
+}
+
+/// The objects of the template `id` for `options`, in the order of `manifests.yaml`, each in the
+/// namespace and with the template's [`labels`].
 ///
 /// `template` is the template as `templates/<id>.json` publishes it, and `manifests` the text of
 /// its `manifests.yaml`.
@@ -243,46 +339,27 @@ pub fn render(
         template: id.to_owned(),
         detail,
     };
-    check(id, template, manifests)?;
-    check_options(id, template, options)?;
-    let mut inputs: BTreeMap<&str, &str> = options
-        .inputs
-        .iter()
-        .map(|(k, v)| (k.as_str(), v.as_str()))
-        .collect();
-    // An input that is not generated and not given takes its default, or is empty.
-    for input in template
-        .template
-        .inputs
-        .iter()
-        .filter(|i| i.generate.is_none())
-    {
-        inputs
-            .entry(input.name.as_str())
-            .or_insert_with(|| input.default.as_deref().unwrap_or_default());
+    check(id, &template.template, manifests)?;
+    if !is_dns_label(options.namespace) {
+        return Err(RenderError::Namespace(options.namespace.to_owned()));
     }
-    let values = Values {
-        namespace: options.namespace,
-        domain: options.domain.unwrap_or_default(),
-        cluster_issuer: options.cluster_issuer.unwrap_or_default(),
-        inputs,
-    };
-    let nodes = parse(manifests).map_err(broken)?;
-    let mut text = String::with_capacity(manifests.len());
-    execute(&nodes, &values, &mut text).map_err(broken)?;
-    let documents: Vec<Value> =
-        serde_saphyr::from_multiple(&text).map_err(|e| broken(e.to_string()))?;
+    let mut objects = objects(manifests).map_err(broken)?;
+    input::apply(&mut objects, &template.template.inputs, options.inputs)
+        .map_err(|e| RenderError::from_apply(id, e))?;
     let labels = labels(id, &template.template);
-    let mut objects: Vec<Value> = documents.into_iter().filter(|o| !o.is_null()).collect();
     for object in &mut objects {
-        let Some(object_labels) = object
+        let Some(metadata) = object
             .as_object_mut()
             .map(|o| child(o, "metadata"))
             .and_then(Value::as_object_mut)
-            .map(|m| child(m, "labels"))
-            .and_then(Value::as_object_mut)
         else {
-            return Err(broken("an object without metadata labels".to_owned()));
+            return Err(broken("an object that is not a mapping".to_owned()));
+        };
+        metadata.insert("namespace".to_owned(), Value::from(options.namespace));
+        let Some(object_labels) = child(metadata, "labels").as_object_mut() else {
+            return Err(broken(
+                "an object whose labels are not a mapping".to_owned(),
+            ));
         };
         for (k, v) in &labels {
             object_labels.insert(k.clone(), Value::from(v.as_str()));
@@ -295,7 +372,7 @@ pub fn render(
 ///
 /// # Errors
 ///
-/// An input has no Secret reference, its generator or validation fails, or `fill` fails.
+/// An input has no Secret reference, its generator or schema fails, or `fill` fails.
 pub fn generated_secrets(
     id: &str,
     published: &Published,
@@ -318,10 +395,12 @@ pub fn generated_secrets(
             .secret_ref
             .as_ref()
             .ok_or_else(|| broken("no Secret reference".to_owned()))?;
-        let pattern = whole_match(&input.validation.pattern).map_err(|e| broken(e.to_string()))?;
         let value = crate::inputs::random(bytes, encoding, &mut *fill).map_err(broken)?;
-        if !pattern.is_match(&value) {
-            return Err(RenderError::Pattern(input.name.clone()));
+        if let Some(problem) = input.schema.problem(&Scalar::String(value.clone())) {
+            return Err(RenderError::Value {
+                input: input.name.clone(),
+                problem,
+            });
         }
         grouped
             .entry(secret.name.clone())
@@ -348,68 +427,15 @@ pub fn generated_secrets(
 /// The services that the manifests of the template `id` give, as `templates/<id>.json` publishes
 /// them.
 ///
-/// Each field of `manifests.yaml` reads as itself, so a domain is `{{ .Domain }}`, and an input
-/// with a default takes its default.
-///
 /// # Errors
 ///
 /// The template is [broken](RenderError::Broken).
-#[expect(
-    clippy::disallowed_types,
-    reason = "a template renders Kubernetes objects of any kind, custom resources included"
-)]
 pub fn services(id: &str, dir: &TemplateDir) -> Result<Derived, RenderError> {
-    let broken = |detail: String| RenderError::Broken {
+    let objects = objects(&dir.manifests).map_err(|detail| RenderError::Broken {
         template: id.to_owned(),
         detail,
-    };
-    let mut fields: Vec<String> = Vec::new();
-    let mut text = String::with_capacity(dir.manifests.len());
-    for node in parse(&dir.manifests).map_err(broken)? {
-        let field = match node {
-            Node::Text(t) => {
-                text.push_str(&t);
-                continue;
-            }
-            Node::Field(field) => field,
-        };
-        let default = match &field {
-            Field::Input(name) => dir
-                .template
-                .inputs
-                .iter()
-                .find(|i| i.name == *name && i.generate.is_none())
-                .and_then(|i| i.default.as_deref()),
-            Field::Namespace | Field::Domain | Field::ClusterIssuer => None,
-        };
-        if let Some(default) = default {
-            text.push_str(default);
-            continue;
-        }
-        let source = field.source();
-        let index = fields.iter().position(|f| *f == source).unwrap_or_else(|| {
-            fields.push(source);
-            fields.len() - 1
-        });
-        text.push_str(&placeholder(index));
-    }
-    let documents: Vec<Value> =
-        serde_saphyr::from_multiple(&text).map_err(|e| broken(e.to_string()))?;
-    let objects: Vec<Value> = documents.into_iter().filter(|o| !o.is_null()).collect();
-    let mut derived = services::derive(&objects);
-    let back = |text: &mut String| {
-        for (i, source) in fields.iter().enumerate() {
-            *text = text.replace(&placeholder(i), source);
-        }
-    };
-    for service in &mut derived.services {
-        back(&mut service.name);
-        service.domains.iter_mut().for_each(back);
-    }
-    for problem in &mut derived.problems {
-        back(&mut problem.at);
-    }
-    Ok(derived)
+    })?;
+    Ok(services::derive(&objects))
 }
 
 /// The template `id` as `templates/<id>.json` publishes it: `template.yaml` with the
@@ -425,11 +451,6 @@ pub fn publish(id: &str, dir: &TemplateDir) -> Result<Published, RenderError> {
     })
 }
 
-/// The text that stands for the field `index` while the services are read.
-fn placeholder(index: usize) -> String {
-    format!("__field{index}__")
-}
-
 /// The value of `key`, an empty object when `object` lacks it.
 #[expect(
     clippy::disallowed_types,
@@ -439,64 +460,6 @@ fn child<'a>(object: &'a mut Map<String, Value>, key: &str) -> &'a mut Value {
     object
         .entry(key)
         .or_insert_with(|| Value::Object(Map::new()))
-}
-
-fn check_options(id: &str, template: &Published, options: &Options<'_>) -> Result<(), RenderError> {
-    if !is_dns_label(options.namespace) {
-        return Err(RenderError::Namespace(options.namespace.to_owned()));
-    }
-    let routes_domain = template.routes_domain();
-    let template = &template.template;
-    match options.domain.filter(|d| !d.is_empty()) {
-        Some(domain) if !is_hostname(domain) || domain.parse::<IpAddr>().is_ok() => {
-            return Err(RenderError::Domain(domain.to_owned()));
-        }
-        None if routes_domain => return Err(RenderError::NoDomain),
-        Some(_) | None => {}
-    }
-    match options.cluster_issuer.filter(|i| !i.is_empty()) {
-        Some(issuer) if !is_hostname(issuer) => {
-            return Err(RenderError::ClusterIssuer(issuer.to_owned()));
-        }
-        None if routes_domain => return Err(RenderError::NoClusterIssuer),
-        Some(_) | None => {}
-    }
-    for input in &template.inputs {
-        let value = options.inputs.get(&input.name);
-        if input.generate.is_some() {
-            if value.is_some() {
-                return Err(RenderError::Generated(input.name.clone()));
-            }
-            continue;
-        }
-        match value {
-            None if input.required => return Err(RenderError::Missing(input.name.clone())),
-            None => {}
-            Some(value) => {
-                let pattern =
-                    whole_match(&input.validation.pattern).map_err(|e| RenderError::Broken {
-                        template: id.to_owned(),
-                        detail: format!("the pattern of {}: {e}", input.name),
-                    })?;
-                if !pattern.is_match(value) {
-                    return Err(RenderError::Pattern(input.name.clone()));
-                }
-            }
-        }
-    }
-    if let Some(unknown) = options
-        .inputs
-        .keys()
-        .find(|k| !template.inputs.iter().any(|i| &i.name == *k))
-    {
-        return Err(RenderError::UnknownInput(unknown.clone()));
-    }
-    Ok(())
-}
-
-/// `pattern` matching a whole value.
-fn whole_match(pattern: &str) -> Result<Regex, regex::Error> {
-    Regex::new(&format!(r"\A(?:{pattern})\z"))
 }
 
 /// Why `pattern` is outside [the syntax every client reads the same way][template-clients]:
@@ -607,110 +570,6 @@ const fn portable_literal(literal: &Literal) -> Result<(), Span> {
     }
 }
 
-/// A field of the data a template reads.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Field {
-    Namespace,
-    Domain,
-    ClusterIssuer,
-    Input(String),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Node {
-    Text(String),
-    Field(Field),
-}
-
-fn parse(text: &str) -> Result<Vec<Node>, String> {
-    let mut nodes = Vec::new();
-    let mut rest = text;
-    while let Some((before, after)) = rest.split_once("{{") {
-        let (inner, next) = after
-            .split_once("}}")
-            .ok_or_else(|| "an action has no closing }}".to_owned())?;
-        if !before.is_empty() {
-            nodes.push(Node::Text(before.to_owned()));
-        }
-        nodes.push(Node::Field(field(inner.trim_matches(is_go_space))?));
-        rest = next;
-    }
-    if !rest.is_empty() {
-        nodes.push(Node::Text(rest.to_owned()));
-    }
-    Ok(nodes)
-}
-
-/// The white space that Go's `text/template` skips around an action.
-const fn is_go_space(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
-}
-
-impl Field {
-    /// The action that reads it, as `manifests.yaml` writes it: `{{ .Domain }}`.
-    fn source(&self) -> String {
-        match self {
-            Self::Namespace => "{{ .Namespace }}".to_owned(),
-            Self::Domain => "{{ .Domain }}".to_owned(),
-            Self::ClusterIssuer => "{{ .ClusterIssuer }}".to_owned(),
-            Self::Input(name) => format!("{{{{ .Inputs.{name} }}}}"),
-        }
-    }
-}
-
-fn field(name: &str) -> Result<Field, String> {
-    match name {
-        ".Namespace" => Ok(Field::Namespace),
-        ".Domain" => Ok(Field::Domain),
-        ".ClusterIssuer" => Ok(Field::ClusterIssuer),
-        _ => name
-            .strip_prefix(".Inputs.")
-            .filter(|n| is_input_name(n))
-            .map(|n| Field::Input(n.to_owned()))
-            .ok_or_else(|| format!("a template does not run the action {{{{ {name} }}}}")),
-    }
-}
-
-/// An input name: `^[A-Za-z][A-Za-z0-9_]*$`.
-fn is_input_name(name: &str) -> bool {
-    let mut bytes = name.bytes();
-    bytes.next().is_some_and(|b| b.is_ascii_alphabetic())
-        && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
-}
-
-struct Values<'a> {
-    namespace: &'a str,
-    domain: &'a str,
-    cluster_issuer: &'a str,
-    inputs: BTreeMap<&'a str, &'a str>,
-}
-
-impl Values<'_> {
-    fn get(&self, field: &Field) -> Result<&str, String> {
-        match field {
-            Field::Namespace => Ok(self.namespace),
-            Field::Domain => Ok(self.domain),
-            Field::ClusterIssuer => Ok(self.cluster_issuer),
-            // Go's `missingkey=error`: an input the template does not declare, or a generated one.
-            Field::Input(name) => self
-                .inputs
-                .get(name.as_str())
-                .copied()
-                .ok_or_else(|| format!("it reads the input {name}, which has no value")),
-        }
-    }
-}
-
-fn execute(nodes: &[Node], values: &Values<'_>, out: &mut String) -> Result<(), String> {
-    for node in nodes {
-        match node {
-            Node::Text(text) => out.push_str(text),
-            Node::Field(field) => out.push_str(values.get(field)?),
-        }
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -762,68 +621,6 @@ mod tests {
         }
         for unread in ["a{", "a{,3}", r"\141", r"\1"] {
             assert!(pattern_problem(unread).is_some(), "{unread}");
-        }
-    }
-
-    fn run(text: &str, inputs: &[(&str, &str)]) -> Result<String, String> {
-        let values = Values {
-            namespace: "shop",
-            domain: "app.example.com",
-            cluster_issuer: "letsencrypt",
-            inputs: inputs.iter().copied().collect(),
-        };
-        let mut out = String::new();
-        execute(&parse(text)?, &values, &mut out)?;
-        Ok(out)
-    }
-
-    /// A name, a template, its inputs and what it renders to.
-    type Case<'a> = (&'a str, &'a str, &'a [(&'a str, &'a str)], &'a str);
-
-    #[test]
-    fn substitutes_fields() {
-        let cases: &[Case<'_>] = &[
-            (
-                "fields",
-                "ns: {{ .Namespace }} host: {{ .Domain }} by: {{ .ClusterIssuer }}",
-                &[],
-                "ns: shop host: app.example.com by: letsencrypt",
-            ),
-            (
-                "input",
-                "port: '{{ .Inputs.port }}'",
-                &[("port", "465")],
-                "port: '465'",
-            ),
-            (
-                "input with an underscore",
-                "{{.Inputs.smtp_port}}",
-                &[("smtp_port", "587")],
-                "587",
-            ),
-            ("text", "a -}} b {x}", &[], "a -}} b {x}"),
-        ];
-        for (name, text, inputs, expected) in cases {
-            assert_eq!(run(text, inputs).as_deref(), Ok(*expected), "{name}");
-        }
-    }
-
-    #[test]
-    fn refuses_what_it_does_not_run() {
-        for text in [
-            "{{ .Values.x }}",
-            "{{ printf \"%s\" .Namespace }}",
-            "{{ range .Inputs }}x{{ end }}",
-            "{{ if .Inputs.a }}x{{ end }}",
-            "{{ eq .Inputs.a \"a\" }}",
-            "{{ dnsEgress }}",
-            "{{- .Namespace }}",
-            "{{ .Namespace -}}",
-            "{{ .Namespace | printf }}",
-            "{{ .Namespace",
-            "{{ .Inputs.unset }}",
-        ] {
-            assert!(run(text, &[]).is_err(), "{text}");
         }
     }
 }

@@ -2,21 +2,30 @@ description: The namespace is a DNS label.
 id: app
 template:
   metadata: {version: "1.0.0"}
-  services: [{name: app, domains: ["{{ .Domain }}"]}]
+  services: [{name: app}]
   inputs:
-    - {name: adminEmail, required: true, validation: {pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'}}
-    - {name: password, generate: {type: random, bytes: 32, encoding: base64url}, secretRef: {name: app-secrets, key: password}, validation: {pattern: '[A-Za-z0-9_-]{43}'}}
+    - name: adminEmail
+      required: true
+      schema: {type: string, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$'}
+      patches:
+        - target: {kind: ConfigMap, name: app}
+          patch: [{op: replace, path: /data/admin, value: $value}]
+    - name: members
+      required: false
+      schema: {type: integer, enum: [1, 3], default: 1}
+      patches:
+        - target: {kind: ConfigMap, name: app}
+          patch: [{op: replace, path: /data/members, value: $value}]
+    - {name: password, generate: {type: random, bytes: 32, encoding: base64url}, secretRef: {name: app-secrets, key: password}, schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}}
 manifests: |
   apiVersion: v1
   kind: ConfigMap
-  metadata: {name: app, namespace: {{ .Namespace }}}
+  metadata: {name: app}
   data:
-    host: {{ .Domain }}
-    admin: {{ .Inputs.adminEmail }}
+    admin: admin@example.com
+    members: 1
 options:
-  namespace: Shop
-  domain: app.example.com
-  clusterIssuer: letsencrypt
+  namespace: Shop_1
   inputs: {adminEmail: me@example.com}
 want:
   error: {code: invalid-namespace}

@@ -2,7 +2,7 @@
   "id": "tailscale-operator",
   "sourceDigest": "h1:iogRBvOIbYO2vPLPqi//9USVnW1WU8bl7aTuCMKnf7Q=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "proxyclasses.tailscale.com",

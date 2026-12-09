@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum ApiVersion {
-    /// `catalog.zeabur.com/v2`.
-    #[serde(rename = "catalog.zeabur.com/v2")]
-    V1,
+    /// `catalog.zeabur.com/v3`.
+    #[serde(rename = "catalog.zeabur.com/v3")]
+    V3,
 }
 
 /// A CPU architecture, as the node label `kubernetes.io/arch` names it.

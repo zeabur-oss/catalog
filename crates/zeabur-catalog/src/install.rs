@@ -15,6 +15,7 @@ use zeabur_catalog_engine::inputs::Values;
 use zeabur_catalog_engine::plan::{Action, StepPlan};
 use zeabur_catalog_engine::snapshot::Snapshot;
 use zeabur_catalog_engine::template;
+use zeabur_catalog_format::input::Scalar;
 use zeabur_catalog_kube::{KubeCluster, Run, apply_template, install, remove};
 
 use crate::{CacheArgs, api, output, render};
@@ -53,12 +54,6 @@ pub(crate) struct InstallArgs {
     /// The namespace of a single template. Defaults to the template ID.
     #[arg(long, requires = "template")]
     namespace: Option<String>,
-    /// The domain for a template that routes one.
-    #[arg(long, requires = "template")]
-    domain: Option<String>,
-    /// The cert-manager `ClusterIssuer` for a template that requests certificates.
-    #[arg(long, requires = "template")]
-    cluster_issuer: Option<String>,
 }
 
 pub(crate) fn install_command(root: &Path, args: InstallArgs) -> Result<(), String> {
@@ -67,8 +62,6 @@ pub(crate) fn install_command(root: &Path, args: InstallArgs) -> Result<(), Stri
         timeout,
         template,
         namespace,
-        domain,
-        cluster_issuer,
         values: file,
     } = args;
     if namespace.is_some() && cluster.ids.len() != 1 {
@@ -79,7 +72,7 @@ pub(crate) fn install_command(root: &Path, args: InstallArgs) -> Result<(), Stri
     } else {
         read_values(file.as_deref())?
     };
-    let inputs: BTreeMap<String, String> = if template {
+    let inputs: BTreeMap<String, Scalar> = if template {
         read_values(file.as_deref())?
     } else {
         BTreeMap::new()
@@ -96,8 +89,6 @@ pub(crate) fn install_command(root: &Path, args: InstallArgs) -> Result<(), Stri
                 })?;
                 let options = template::Options {
                     namespace: namespace.as_deref().unwrap_or(&id),
-                    domain: domain.as_deref(),
-                    cluster_issuer: cluster_issuer.as_deref(),
                     inputs: &inputs,
                 };
                 apply_template(

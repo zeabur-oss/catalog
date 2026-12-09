@@ -65,7 +65,7 @@ Every template in Zeabur Catalog must follow these rules. When you add or update
 
 ## Labels
 
-- `metadata.version` must match the tag of the application's main image, pinned with a digest in `manifests.yaml`, or in the default of an input that the manifests substitute. The line above it names that image as `# renovate: depName=<image>`, so Renovate moves the version and the image in one pull request. The renderer adds `app.kubernetes.io/instance: <id>`, `app.kubernetes.io/version: <version>`, and `templates.zeabur.com/template: <id>` to every rendered object and to Secrets for automatically generated input values. This lets `kubectl delete <kinds> -l app.kubernetes.io/instance=<id>` remove a single installation's resources from the Namespace.
+- `metadata.version` must match the tag of the application's main image, pinned with a digest in `manifests.yaml`, or in the default of an input that patches the image. The line above it names that image as `# renovate: depName=<image>`, so Renovate moves the version and the image in one pull request. The renderer adds `app.kubernetes.io/instance: <id>`, `app.kubernetes.io/version: <version>`, and `templates.zeabur.com/template: <id>` to every rendered object and to Secrets for automatically generated input values. This lets `kubectl delete <kinds> -l app.kubernetes.io/instance=<id>` remove a single installation's resources from the Namespace.
 - Every workload (Deployment, StatefulSet, DaemonSet, ReplicaSet, Job, CronJob or Pod) has the annotation `org.opencontainers.image.documentation` set to an https URL of the template's documentation, usually `https://oss.zeabur.com/catalog/templates/<id>/`. The key is the one the [OCI image annotations](https://github.com/opencontainers/image-spec/blob/main/annotations.md) define for documentation.
 
 ## Data and backups
@@ -75,9 +75,9 @@ Every template in Zeabur Catalog must follow these rules. When you add or update
 - Don't enable database backups in templates. Backups are disabled by default for newly installed databases. Users can enable them later from the **Backups** tab of their Zeabur OSS database.
 - If a template configures backups, it must send them to S3 over HTTPS, enable TLS verification, and store credentials in Secrets.
 - You must explain what remains and what gets deleted when users delete the application.
-- Don't set a storage class. Volumes use the cluster's default StorageClass, and the template lint rejects `storageClassName`.
+- Don't set a storage class in `manifests.yaml`. Volumes use the cluster's default StorageClass, and the template lint rejects `storageClassName`. An optional `storageClass` input without a default may add one.
 - For each S3 endpoint, if the client supports a custom CA, you must provide an optional CA input. Use a Secret containing `ca.crt` to support storage services that use a private CA. End-to-end tests use this input. Manifests must not contain conditionals: set `optional: true` when mounting the Secret, and provide a separate input with a `default` for the CA file path.
-- `manifests.yaml` must use only field substitution. When users need a choice, use inputs with a `default`, not conditionals.
+- `manifests.yaml` is plain Kubernetes YAML. When users need a choice, use an input that patches the objects, with `enum` when the choices are fixed.
 
 ## Scaling and resources
 

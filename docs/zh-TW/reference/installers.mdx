@@ -92,7 +92,7 @@ kubectl wait --for=condition=Ready node.v1beta2.longhorn.io --all -n longhorn-sy
 
 ## 測試案例
 
-上面每條規則在 `conformance/select/` 都有一個案例。這個目錄在儲存庫裡，也包含在 `bundle.tar.gz` 中，所以固定某個 catalog commit 或版本的安裝工具，讀到的就是那個版本的案例。格式定義在 [`schema/v2/select-case.schema.json`](../../../schema/v2/select-case.schema.json)。
+上面每條規則在 `conformance/select/` 都有一個案例。這個目錄在儲存庫裡，也包含在 `bundle.tar.gz` 中，所以固定某個 catalog commit 或版本的安裝工具，讀到的就是那個版本的案例。格式定義在 [`schema/v3/select-case.schema.json`](../../../schema/v3/select-case.schema.json)。
 
 ```yaml
 description: A component the installer adds and that is not tested on the distribution is installed with a warning.

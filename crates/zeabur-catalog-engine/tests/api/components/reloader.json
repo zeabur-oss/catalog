@@ -2,7 +2,7 @@
   "id": "reloader",
   "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "helmCharts": [
         "reloader"

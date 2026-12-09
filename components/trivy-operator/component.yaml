@@ -1,7 +1,7 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Scans running images and workload configs and writes namespaced reports next
 # to each workload. Optional: scan jobs cost noticeable CPU and memory.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: Trivy Operator

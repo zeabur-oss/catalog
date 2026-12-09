@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Runs MariaDB from a MariaDB object in the tenant's namespace, standalone or
 # replicated, with users, grants and databases as objects and backups to S3. A
 # MySQL-compatible database under an OSI licence.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: MariaDB Operator

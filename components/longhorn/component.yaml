@@ -1,11 +1,11 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Block storage replicated across nodes: a volume survives losing its node,
 # follows its pod to another node, and can be expanded in place. The values keep
 # one replica and leave local-path the default class; on more nodes, raise
 # defaultSettings.defaultReplicaCount. On one node it still gives expandable
 # volumes and snapshots. The class longhorn-local keeps one replica on the
 # node that runs the pod, for data that needs no copy on another node.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: Longhorn

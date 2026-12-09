@@ -2,7 +2,7 @@
   "id": "zeabur-builder",
   "sourceDigest": "h1:Vc2Mx2T/lYn48+7cFS+6kR+OB+VjtnjCdqzHrdAcnOA=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "builds.builder.zeabur.com"

@@ -36,12 +36,12 @@ Zeabur 开源版已经内置 catalog，不用另外安装。在项目中选择**
 
 ### 用自己的工具读取 catalog
 
-读取 `https://oss-catalog.zeabur.com/v2/` 的[静态 API](reference/releases.mdx#api)，或固定一个版本并验证签名。详情见[版本与 API](reference/releases.mdx)，文件格式见[组件文件格式](reference/component-format.mdx)与[模板文件格式](reference/template-format.mdx)。
+读取 `https://oss-catalog.zeabur.com/v3/` 的[静态 API](reference/releases.mdx#api)，或固定一个版本并验证签名。详情见[版本与 API](reference/releases.mdx)，文件格式见[组件文件格式](reference/component-format.mdx)与[模板文件格式](reference/template-format.mdx)。
 
 确认 API 有响应，输出当前的版本：
 
 ```sh
-curl -s https://oss-catalog.zeabur.com/v2/catalog.json | jq -r .catalog.version
+curl -s https://oss-catalog.zeabur.com/v3/catalog.json | jq -r .catalog.version
 ```
 
 输出是一个版本号，例如 `0.5.3`。
@@ -57,7 +57,7 @@ components/<id>/component.yaml            一个上游；用途写在 provides
 components/<id>/README*.md                组件的 README：README.md、README.zh-TW.md、README.zh-CN.md
 templates/<id>/template.yaml              一个应用：输入、安全
 templates/<id>/manifests.yaml             模板的 Kubernetes 对象
-schema/v2/                                两种文件的 JSON Schema
+schema/v3/                                两种文件的 JSON Schema
 config/licenses.yaml                      OSI 批准的 SPDX 标识符，以及只能选择启用的例外
 config/kubernetes.yaml                    Kubernetes 版本，以及 e2e 用的 kind 节点版本
 config/budget.yaml                        单节点的内存预算（MiB）

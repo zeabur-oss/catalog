@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
 # Dify uses a modified Apache license
 # (https://github.com/langgenius/dify/blob/main/LICENSE): one workspace only
 # without written permission, and keep the frontend logo and copyright. The
@@ -6,7 +6,7 @@
 # (https://github.com/dragonflydb/dragonfly/blob/main/LICENSE.md): offering it
 # to third parties as a hosted service or in-memory data store product needs a
 # separate license.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: Dify
@@ -32,32 +32,69 @@ requires:
   - {component: cert-manager}
 
 inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: dify}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-api}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-worker}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-beat}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-web}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: dify}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
   - name: initPassword
     description: >-
       Generated password that Dify asks for before it creates the first
       administrator; retrieve it from Secret dify-secrets, key init-password.
     generate: {type: random, bytes: 14, encoding: hex}
     secretRef: {name: dify-secrets, key: init-password}
-    validation: {pattern: '^[0-9a-f]{28}$'}
+    schema: {type: string, pattern: '^[0-9a-f]{28}$'}
   - name: appKey
     description: Generated app-key; retrieve from Secret dify-secrets, never from a public URL.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: dify-secrets, key: app-key}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: redisPassword
     description: >-
       Generated redis-password; retrieve from Secret dify-secrets, never from a
       public URL.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: dify-secrets, key: redis-password}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: sandboxKey
     description: >-
       Generated sandbox-key; retrieve from Secret dify-secrets, never from a
       public URL.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: dify-secrets, key: sandbox-key}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: storageEndpoint
     label: Storage endpoint
     locales:
@@ -71,7 +108,17 @@ inputs:
       Existing HTTPS S3-compatible object storage endpoint on TCP 443 for
       documents, model encryption keys and uploaded files.
     required: true
-    validation: {pattern: '^https://[A-Za-z0-9.-]+(:443)?$'}
+    schema: {type: string, pattern: '^https://[A-Za-z0-9.-]+(:443)?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: dify-api}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/17/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-worker}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/17/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-beat}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/17/value, value: $value}
   - name: storageRegion
     label: Storage region
     locales:
@@ -83,7 +130,17 @@ inputs:
         description: "S3 存储桶所在的区域。"
     description: Region for the S3-compatible storage bucket.
     required: true
-    validation: {pattern: '^[A-Za-z0-9-]+$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9-]+$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: dify-api}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/18/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-worker}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/18/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-beat}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/18/value, value: $value}
   - name: storageBucket
     label: Storage bucket
     locales:
@@ -95,7 +152,17 @@ inputs:
         description: "现有的私有 S3 存储桶，只给这个应用使用。"
     description: Existing private S3 bucket dedicated to this application.
     required: true
-    validation: {pattern: '^[a-z0-9][a-z0-9.-]+$'}
+    schema: {type: string, pattern: '^[a-z0-9][a-z0-9.-]+$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: dify-api}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/19/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-worker}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/19/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-beat}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/19/value, value: $value}
   - name: storageSecret
     label: Storage credentials secret
     locales:
@@ -109,7 +176,20 @@ inputs:
       Existing namespaced S3 application credentials Secret with keys access-key
       and secret-key.
     required: true
-    validation: {pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'}
+    schema: {type: string, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: dify-api}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/58/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/59/valueFrom/secretKeyRef/name, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-worker}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/57/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/58/valueFrom/secretKeyRef/name, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-beat}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/57/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/58/valueFrom/secretKeyRef/name, value: $value}
   - name: storageCASecret
     label: Storage CA secret
     locales:
@@ -125,8 +205,17 @@ inputs:
       storageCAFile set to /storage-ca/ca.crt. Leave it empty for a publicly
       trusted certificate.
     required: false
-    default: dify-storage-ca
-    validation: {pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'}
+    schema: {type: string, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$', default: dify-storage-ca}
+    patches:
+      - target: {group: apps, kind: Deployment, name: dify-api}
+        patch:
+          - {op: replace, path: /spec/template/spec/volumes/2/secret/secretName, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-worker}
+        patch:
+          - {op: replace, path: /spec/template/spec/volumes/2/secret/secretName, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-beat}
+        patch:
+          - {op: replace, path: /spec/template/spec/volumes/2/secret/secretName, value: $value}
   - name: storageCAFile
     label: Storage CA file
     locales:
@@ -141,8 +230,17 @@ inputs:
       /storage-ca/ca.crt for a private CA from storageCASecret. Leave it empty
       for a publicly trusted certificate, which uses the system CA bundle.
     required: false
-    default: /etc/ssl/certs/ca-certificates.crt
-    validation: {pattern: '^/[A-Za-z0-9._/-]+$'}
+    schema: {type: string, pattern: '^/[A-Za-z0-9._/-]+$', default: /etc/ssl/certs/ca-certificates.crt}
+    patches:
+      - target: {group: apps, kind: Deployment, name: dify-api}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/60/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-worker}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/59/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: dify-beat}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/59/value, value: $value}
 
 security:
   summary: "The application, Dragonfly, gateway and proxy pods are restricted. The sandbox gets a narrow, justified exception to the baseline policy. The sandbox and the proxy have no sign-in, so NetworkPolicies limit who can call them: the sandbox can reach only the proxy and DNS. Other outbound traffic is not limited. Secrets are generated, ingress uses TLS, and PostgreSQL/pgvector and Dragonfly are run by operators."

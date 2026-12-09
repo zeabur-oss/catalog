@@ -2,7 +2,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: metabase
-  namespace: '{{ .Namespace }}'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/metabase/
 spec:
@@ -43,6 +42,8 @@ spec:
             cpu: '2'
             memory: 1536Mi
         env:
+        - name: DOMAIN
+          value: 'example.com'
         - name: DB_PASSWORD
           valueFrom:
             secretKeyRef:
@@ -58,7 +59,7 @@ spec:
               name: metabase-secrets
               key: encryption-key
         - name: MB_SITE_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: MB_ANON_TRACKING_ENABLED
           value: 'false'
         - name: MB_CHECK_FOR_UPDATES
@@ -116,7 +117,6 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: metabase-setup
-  namespace: '{{ .Namespace }}'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/metabase/
 spec:
@@ -153,7 +153,7 @@ spec:
             memory: 128Mi
         env:
         - name: ADMIN_EMAIL
-          value: '{{ .Inputs.adminEmail }}'
+          value: 'admin@example.com'
         - name: ADMIN_PASSWORD
           valueFrom:
             secretKeyRef:
@@ -179,7 +179,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: metabase
-  namespace: '{{ .Namespace }}'
 spec:
   selector:
     app.kubernetes.io/name: metabase
@@ -192,16 +191,15 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: metabase
-  namespace: '{{ .Namespace }}'
   annotations:
-    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+    cert-manager.io/cluster-issuer: 'letsencrypt'
 spec:
   ingressClassName: traefik
   tls:
-  - hosts: ['{{ .Domain }}']
+  - hosts: ['example.com']
     secretName: metabase-tls
   rules:
-  - host: '{{ .Domain }}'
+  - host: 'example.com'
     http:
       paths:
       - path: /
@@ -216,7 +214,6 @@ apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: metabase-db
-  namespace: '{{ .Namespace }}'
 spec:
   inheritedMetadata:
     labels:

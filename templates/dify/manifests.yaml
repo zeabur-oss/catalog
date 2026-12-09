@@ -2,7 +2,6 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: dify-api-storage
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-api-storage
 spec:
@@ -16,7 +15,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: dify-api
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-api
 spec:
@@ -31,7 +29,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: dify-web
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-web
 spec:
@@ -46,7 +43,6 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: dify-plugin-storage
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-plugin-storage
 spec:
@@ -60,7 +56,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: dify-plugin
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-plugin
 spec:
@@ -75,7 +70,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: dify-sandbox
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-sandbox
 spec:
@@ -90,7 +84,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: dify-sandbox-connections
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-sandbox-connections
 spec:
@@ -141,7 +134,6 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: dify-proxy-config
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-proxy-config
 data:
@@ -194,7 +186,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: dify-proxy
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-proxy
 spec:
@@ -209,7 +200,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: dify-proxy-connections
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-proxy-connections
 spec:
@@ -256,7 +246,6 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: dify-gateway-config
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-gateway-config
 data:
@@ -275,7 +264,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: dify
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify
   annotations:
@@ -363,7 +351,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: dify
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify
 spec:
@@ -378,20 +365,19 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: dify
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify
   annotations:
-    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+    cert-manager.io/cluster-issuer: 'letsencrypt'
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
 spec:
   ingressClassName: traefik
   tls:
   - hosts:
-    - '{{ .Domain }}'
+    - 'example.com'
     secretName: dify-tls
   rules:
-  - host: '{{ .Domain }}'
+  - host: 'example.com'
     http:
       paths:
       - path: /
@@ -406,14 +392,12 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: dify-dragonfly
-  namespace: '{{ .Namespace }}'
 automountServiceAccountToken: false
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: dify-api
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-api
   annotations:
@@ -449,6 +433,8 @@ spec:
         - name: http
           containerPort: 5001
         env:
+        - name: DOMAIN
+          value: 'example.com'
         - name: DB_TYPE
           value: postgresql
         - name: DB_HOST
@@ -482,11 +468,11 @@ spec:
         - name: STORAGE_TYPE
           value: s3
         - name: S3_ENDPOINT
-          value: '{{ .Inputs.storageEndpoint }}'
+          value: 'https://s3.example.com'
         - name: S3_REGION
-          value: '{{ .Inputs.storageRegion }}'
+          value: 'us-east-1'
         - name: S3_BUCKET_NAME
-          value: '{{ .Inputs.storageBucket }}'
+          value: 'bucket'
         - name: S3_USE_AWS_MANAGED_IAM
           value: 'false'
         - name: PLUGIN_DAEMON_URL
@@ -510,7 +496,7 @@ spec:
         - name: INNER_API
           value: 'true'
         - name: ENDPOINT_URL_TEMPLATE
-          value: https://{{ .Domain }}/e/{hook_id}
+          value: https://$(DOMAIN)/e/{hook_id}
         - name: LANG
           value: C.UTF-8
         - name: LC_ALL
@@ -532,19 +518,19 @@ spec:
         - name: ENABLE_COLLABORATION_MODE
           value: 'false'
         - name: APP_WEB_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: APP_API_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: CONSOLE_API_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: CONSOLE_WEB_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: FILES_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: SERVICE_API_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: TRIGGER_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: DB_PASSWORD
           valueFrom:
             secretKeyRef:
@@ -593,15 +579,15 @@ spec:
         - name: S3_ACCESS_KEY
           valueFrom:
             secretKeyRef:
-              name: '{{ .Inputs.storageSecret }}'
+              name: 's3'
               key: access-key
         - name: S3_SECRET_KEY
           valueFrom:
             secretKeyRef:
-              name: '{{ .Inputs.storageSecret }}'
+              name: 's3'
               key: secret-key
         - name: AWS_CA_BUNDLE
-          value: '{{ .Inputs.storageCAFile }}'
+          value: '/etc/ssl/certs/ca-certificates.crt'
         - name: CELERY_BROKER_URL
           value: redis://:$(REDIS_PASSWORD)@dify-dragonfly:6379/1
         - name: MODE
@@ -656,7 +642,7 @@ spec:
           claimName: dify-api-storage
       - name: storage-ca
         secret:
-          secretName: '{{ .Inputs.storageCASecret }}'
+          secretName: 'dify-storage-ca'
           optional: true
           items: [{key: ca.crt, path: ca.crt}]
 ---
@@ -664,7 +650,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: dify-worker
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-worker
   annotations:
@@ -696,6 +681,8 @@ spec:
       - name: dify-worker
         image: docker.io/langgenius/dify-api:1.20.0@sha256:9acb839cd797532ee2fd7a357c9bca0c15710ace99ceca3702ea990239d5c8b7
         env:
+        - name: DOMAIN
+          value: 'example.com'
         - name: DB_TYPE
           value: postgresql
         - name: DB_HOST
@@ -729,11 +716,11 @@ spec:
         - name: STORAGE_TYPE
           value: s3
         - name: S3_ENDPOINT
-          value: '{{ .Inputs.storageEndpoint }}'
+          value: 'https://s3.example.com'
         - name: S3_REGION
-          value: '{{ .Inputs.storageRegion }}'
+          value: 'us-east-1'
         - name: S3_BUCKET_NAME
-          value: '{{ .Inputs.storageBucket }}'
+          value: 'bucket'
         - name: S3_USE_AWS_MANAGED_IAM
           value: 'false'
         - name: PLUGIN_DAEMON_URL
@@ -757,7 +744,7 @@ spec:
         - name: INNER_API
           value: 'true'
         - name: ENDPOINT_URL_TEMPLATE
-          value: https://{{ .Domain }}/e/{hook_id}
+          value: https://$(DOMAIN)/e/{hook_id}
         - name: LANG
           value: C.UTF-8
         - name: LC_ALL
@@ -779,19 +766,19 @@ spec:
         - name: ENABLE_COLLABORATION_MODE
           value: 'false'
         - name: APP_WEB_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: APP_API_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: CONSOLE_API_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: CONSOLE_WEB_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: FILES_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: SERVICE_API_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: TRIGGER_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: DB_PASSWORD
           valueFrom:
             secretKeyRef:
@@ -835,15 +822,15 @@ spec:
         - name: S3_ACCESS_KEY
           valueFrom:
             secretKeyRef:
-              name: '{{ .Inputs.storageSecret }}'
+              name: 's3'
               key: access-key
         - name: S3_SECRET_KEY
           valueFrom:
             secretKeyRef:
-              name: '{{ .Inputs.storageSecret }}'
+              name: 's3'
               key: secret-key
         - name: AWS_CA_BUNDLE
-          value: '{{ .Inputs.storageCAFile }}'
+          value: '/etc/ssl/certs/ca-certificates.crt'
         - name: CELERY_BROKER_URL
           value: redis://:$(REDIS_PASSWORD)@dify-dragonfly:6379/1
         - name: MODE
@@ -907,7 +894,7 @@ spec:
           sizeLimit: 1Gi
       - name: storage-ca
         secret:
-          secretName: '{{ .Inputs.storageCASecret }}'
+          secretName: 'dify-storage-ca'
           optional: true
           items: [{key: ca.crt, path: ca.crt}]
 ---
@@ -915,7 +902,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: dify-beat
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-beat
   annotations:
@@ -947,6 +933,8 @@ spec:
       - name: dify-beat
         image: docker.io/langgenius/dify-api:1.20.0@sha256:9acb839cd797532ee2fd7a357c9bca0c15710ace99ceca3702ea990239d5c8b7
         env:
+        - name: DOMAIN
+          value: 'example.com'
         - name: DB_TYPE
           value: postgresql
         - name: DB_HOST
@@ -980,11 +968,11 @@ spec:
         - name: STORAGE_TYPE
           value: s3
         - name: S3_ENDPOINT
-          value: '{{ .Inputs.storageEndpoint }}'
+          value: 'https://s3.example.com'
         - name: S3_REGION
-          value: '{{ .Inputs.storageRegion }}'
+          value: 'us-east-1'
         - name: S3_BUCKET_NAME
-          value: '{{ .Inputs.storageBucket }}'
+          value: 'bucket'
         - name: S3_USE_AWS_MANAGED_IAM
           value: 'false'
         - name: PLUGIN_DAEMON_URL
@@ -1008,7 +996,7 @@ spec:
         - name: INNER_API
           value: 'true'
         - name: ENDPOINT_URL_TEMPLATE
-          value: https://{{ .Domain }}/e/{hook_id}
+          value: https://$(DOMAIN)/e/{hook_id}
         - name: LANG
           value: C.UTF-8
         - name: LC_ALL
@@ -1030,19 +1018,19 @@ spec:
         - name: ENABLE_COLLABORATION_MODE
           value: 'false'
         - name: APP_WEB_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: APP_API_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: CONSOLE_API_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: CONSOLE_WEB_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: FILES_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: SERVICE_API_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: TRIGGER_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: DB_PASSWORD
           valueFrom:
             secretKeyRef:
@@ -1086,15 +1074,15 @@ spec:
         - name: S3_ACCESS_KEY
           valueFrom:
             secretKeyRef:
-              name: '{{ .Inputs.storageSecret }}'
+              name: 's3'
               key: access-key
         - name: S3_SECRET_KEY
           valueFrom:
             secretKeyRef:
-              name: '{{ .Inputs.storageSecret }}'
+              name: 's3'
               key: secret-key
         - name: AWS_CA_BUNDLE
-          value: '{{ .Inputs.storageCAFile }}'
+          value: '/etc/ssl/certs/ca-certificates.crt'
         - name: CELERY_BROKER_URL
           value: redis://:$(REDIS_PASSWORD)@dify-dragonfly:6379/1
         - name: MODE
@@ -1163,7 +1151,7 @@ spec:
           sizeLimit: 1Gi
       - name: storage-ca
         secret:
-          secretName: '{{ .Inputs.storageCASecret }}'
+          secretName: 'dify-storage-ca'
           optional: true
           items: [{key: ca.crt, path: ca.crt}]
 ---
@@ -1171,7 +1159,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: dify-web
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-web
   annotations:
@@ -1205,10 +1192,12 @@ spec:
         - name: http
           containerPort: 3000
         env:
+        - name: DOMAIN
+          value: 'example.com'
         - name: APP_API_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: CONSOLE_API_URL
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         # Server-side rendering calls the API in the cluster.
         - name: SERVER_CONSOLE_API_URL
           value: http://dify-api:5001
@@ -1270,7 +1259,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: dify-plugin
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-plugin
   annotations:
@@ -1415,7 +1403,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: dify-sandbox
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-sandbox
   annotations:
@@ -1579,7 +1566,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: dify-proxy
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-proxy
   annotations:
@@ -1666,7 +1652,6 @@ apiVersion: dragonflydb.io/v1alpha1
 kind: Dragonfly
 metadata:
   name: dify-dragonfly
-  namespace: '{{ .Namespace }}'
 spec:
   podMetadata:
     labels:
@@ -1713,7 +1698,6 @@ apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: dify-db
-  namespace: '{{ .Namespace }}'
   labels:
     app.kubernetes.io/name: dify-db
 spec:

@@ -139,7 +139,7 @@ spec:
     /// components `requires`.
     pub(super) fn template(baseline: &[&str], requires: &[&str]) -> Template {
         let mut template: Template = serde_saphyr::from_str(
-            "apiVersion: catalog.zeabur.com/v2
+            "apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: App

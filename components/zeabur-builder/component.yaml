@@ -1,11 +1,11 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Builds container images from Git in the cluster, with a Dockerfile or
 # Railpack, and keeps them in zot, an OCI registry installed with it, so builds
 # need no external registry account. Zeabur OSS needs it to deploy services from
 # Git. Optional: without it, services deploy from images only. Nodes pull from
 # zot at a fixed ClusterIP that Zeabur picks at first install; the zot-node DaemonSet points
 # each node there and gives it zot's CA.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: Zeabur Builder

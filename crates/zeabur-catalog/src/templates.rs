@@ -46,9 +46,9 @@ pub(crate) fn problems(
 fn pinned_text(dir: &TemplateDir) -> String {
     let mut text = dir.manifests.clone();
     for input in &dir.template.inputs {
-        if let Some(default) = &input.default {
+        if let Some(default) = &input.schema.default {
             text.push('\n');
-            text.push_str(default);
+            text.push_str(&default.to_string());
         }
     }
     text
@@ -88,7 +88,11 @@ fn version(text: &str, manifests: &str, version: &str) -> Result<(), TemplatePro
 fn names_default_of_catalog_version(dir: &TemplateDir) -> bool {
     dir.manifests.contains("imageCatalogRef:")
         && dir.template.inputs.iter().any(|i| {
-            i.name == "version" && i.default.as_deref() == Some(&dir.template.metadata.version)
+            i.name == "version"
+                && i.schema
+                    .default
+                    .as_ref()
+                    .is_some_and(|d| d.to_string() == dir.template.metadata.version)
         })
 }
 

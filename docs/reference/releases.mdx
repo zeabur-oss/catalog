@@ -3,7 +3,7 @@ title: Releases and the API
 description: Read the catalog from its static API, pin a Zeabur Catalog version and verify its Sigstore signature, or build the release files from a specific commit.
 ---
 
-Once a day, the Release workflow releases `main` when its files differ from the latest release, after the e2e of what changed passes. Each release has `bundle.tar.gz`, `api-v2.tar.gz`, and `SHA256SUMS` with its Sigstore signature bundle, and publishes its API at `https://oss-catalog.zeabur.com/v2/`. [How a release is made](#how-a-release-is-made) gives the steps. The Zeabur Catalog version numbers the releases of this repository and only goes up. A release can change `bundle.tar.gz` and the files in this repository, but the API on `v2/` changes only as [The API](#the-api) describes, so a reader of `v2` reads every release on it. `v1/` keeps the last release of API major version 1, v0.6.x.
+Once a day, the Release workflow releases `main` when its files differ from the latest release, after the e2e of what changed passes. Each release has `bundle.tar.gz`, `api-v3.tar.gz`, and `SHA256SUMS` with its Sigstore signature bundle, and publishes its API at `https://oss-catalog.zeabur.com/v3/`. [How a release is made](#how-a-release-is-made) gives the steps. The Zeabur Catalog version numbers the releases of this repository and only goes up. A release can change `bundle.tar.gz` and the files in this repository, but the API on `v3/` changes only as [The API](#the-api) describes, so a reader of `v3` reads every release on it. `v2/` keeps the last release of API major version 2, v0.7.x, and `v1/` the last of version 1, v0.6.x.
 
 ## Release files
 
@@ -11,10 +11,10 @@ Each archive has one job:
 
 | File | Job | Contents |
 | --- | --- | --- |
-| `api-v2.tar.gz` | The catalog. A tool reads it. | The [API](#the-api) of this release, under `v2/`. |
+| `api-v3.tar.gz` | The catalog. A tool reads it. | The [API](#the-api) of this release, under `v3/`. |
 | `bundle.tar.gz` | The test kit. A tool tests its reader with it. | `conformance/`, the [installer cases](installers.mdx) and [template client cases](template-clients.mdx), and `crosscheck.json`, the catalog's own renders of each template, with their schemas under `schema/`. |
 
-Read components, templates and measurements from `api-v2.tar.gz` only. Then run the cases and the renders of `bundle.tar.gz` of the same release against your reader. `bundle.tar.gz` holds no component, template or measurement file.
+Read components, templates and measurements from `api-v3.tar.gz` only. Then run the cases and the renders of `bundle.tar.gz` of the same release against your reader. `bundle.tar.gz` holds no component, template or measurement file.
 
 `SHA256SUMS` lists the checksum of every other file and has a cosign keyless Sigstore signature bundle, `SHA256SUMS.sigstore.json`. Every file also has a GitHub build provenance attestation.
 
@@ -26,11 +26,11 @@ The API is static JSON files. It holds facts: what each component declares, what
 
 | Path | Contents | Schema |
 | --- | --- | --- |
-| `v2/catalog.json` | The release's `version` and `commit`, the Kubernetes versions, the pinned `distributions` and the `id` and `sourceDigest` of each component and each template. | [`catalog.schema.json`](../../schema/v2/catalog.schema.json) |
-| `v2/components/<id>.json` | One component: its `id` and `sourceDigest`, its `declaration`, its `render`, its `measurements` and the locales of its `readmes`. | [`component-file.schema.json`](../../schema/v2/component-file.schema.json) |
-| `v2/templates/<id>.json` | One template: its `id` and `sourceDigest`, its `template`, its `manifests`, its `measurements` and the locales of its `readmes`. | [`template-file.schema.json`](../../schema/v2/template-file.schema.json) |
-| `v2/components/<id>/README.md`, `v2/templates/<id>/README.md` | The README of a component or template, with the same name as in the repository: `README.md` for `en`, `README.<locale>.md` for another locale in `readmes`. | |
-| `v2/schema/` | The schemas above, `component.schema.json`, the schema of a declaration, and `template.schema.json`, the schema of `template`. | |
+| `v3/catalog.json` | The release's `version` and `commit`, the Kubernetes versions, the pinned `distributions` and the `id` and `sourceDigest` of each component and each template. | [`catalog.schema.json`](../../schema/v3/catalog.schema.json) |
+| `v3/components/<id>.json` | One component: its `id` and `sourceDigest`, its `declaration`, its `render`, its `measurements` and the locales of its `readmes`. | [`component-file.schema.json`](../../schema/v3/component-file.schema.json) |
+| `v3/templates/<id>.json` | One template: its `id` and `sourceDigest`, its `template`, its `manifests`, its `measurements` and the locales of its `readmes`. | [`template-file.schema.json`](../../schema/v3/template-file.schema.json) |
+| `v3/components/<id>/README.md`, `v3/templates/<id>/README.md` | The README of a component or template, with the same name as in the repository: `README.md` for `en`, `README.<locale>.md` for another locale in `readmes`. | |
+| `v3/schema/` | The schemas above, `component.schema.json`, the schema of a declaration, and `template.schema.json`, the schema of `template`. | |
 
 The schemas are the contract, and the Rust types of `crates/zeabur-catalog-format` generate them. Each file of a release passes its schema.
 
@@ -39,10 +39,10 @@ The schemas are the contract, and the Rust types of `crates/zeabur-catalog-forma
 - `render` is what `helm template` renders at `kubernetesVersion`, the newest Kubernetes version the catalog tests, with each component's Rust test data and every contribution. `workloads` lists each Deployment, StatefulSet and DaemonSet with its `release`, `namespace`, `name`, `kind`, `replicas`, and the `requests` and `limits` of its `containers` and `initContainers`. A StatefulSet also has the `storage` of its `volumeClaimTemplates`. A DaemonSet has no `replicas`; it runs one pod on each node. `persistentVolumeClaims` lists the claims the component renders with their `storage`.
 - `measurements` lists each environment where e2e ran the component.
 - `template` is `template.yaml` as written, as JSON. See [Template format](template-format.mdx).
-- `manifests` is the text of `manifests.yaml` as written, as one string. It has `{{ .Namespace }}` fields, so it isn't YAML until the installer expands it, and a JSON object couldn't keep its comments or those fields.
+- `manifests` is the text of `manifests.yaml` as written, as one string, so it keeps its comments. It is plain Kubernetes YAML, and the inputs of `template` patch its objects.
 - A template's `sourceDigest` is the digest of its directory, `template.yaml` and `manifests.yaml` together. The digest excludes the READMEs, so editing a README keeps the digest.
 
-`https://oss-catalog.zeabur.com/v2/` always holds the latest release of API major version 2, whatever the Zeabur Catalog version. A change inside `v2` only adds, such as a field, a value or a file. It never removes a field, changes a field's type or makes a field required. A change that would do so comes with `v3`, at its own path, and `v2` then keeps the last release that had it. CI checks every file of a new release against the schemas of the latest published release, and against its own, and fails when one does not pass. A new field or value passes the published schemas, because a reader ignores a field it doesn't know and handles a value it doesn't know. A reader depends on the data, so the data is what must keep passing; the text of a schema may change. The first release whose schemas come from the Rust types is the new baseline: its schemas rename their `$defs`, write enums as `oneOf` and take a quantity only as a string, and every component and template of the catalog passes both them and the schemas before them. A reader ignores a field it doesn't know, and handles a value it doesn't know as follows:
+`https://oss-catalog.zeabur.com/v3/` always holds the latest release of API major version 3, whatever the Zeabur Catalog version. A change inside `v3` only adds, such as a field, a value or a file. It never removes a field, changes a field's type or makes a field required. A change that would do so comes with `v4`, at its own path, and `v3` then keeps the last release that had it. CI checks every file of a new release against the schemas of the latest published release, and against its own, and fails when one does not pass. A new field or value passes the published schemas, because a reader ignores a field it doesn't know and handles a value it doesn't know. A reader depends on the data, so the data is what must keep passing; the text of a schema may change. The first release whose schemas come from the Rust types is the new baseline: its schemas rename their `$defs`, write enums as `oneOf` and take a quantity only as a string, and every component and template of the catalog passes both them and the schemas before them. A reader ignores a field it doesn't know, and handles a value it doesn't know as follows:
 
 | Field | A value the reader doesn't know |
 | --- | --- |
@@ -74,7 +74,7 @@ A passing run has `pods`, one row for each workload: its `workload` name, its `k
 
 ## What a reader trusts
 
-A reader that reads the API trusts the HTTPS origin, `oss-catalog.zeabur.com`. The files aren't signed one by one. A mirror is a different origin, so a reader trusts it only when its configuration says so. To trust a release instead of an origin, verify `SHA256SUMS`, which covers `api-v2.tar.gz`, as [below](#verify-and-read-a-release) describes.
+A reader that reads the API trusts the HTTPS origin, `oss-catalog.zeabur.com`. The files aren't signed one by one. A mirror is a different origin, so a reader trusts it only when its configuration says so. To trust a release instead of an origin, verify `SHA256SUMS`, which covers `api-v3.tar.gz`, as [below](#verify-and-read-a-release) describes.
 
 ## Verify and read a release
 
@@ -94,7 +94,7 @@ cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-To check the attestation instead, run `gh attestation verify api-v2.tar.gz --repo zeabur-oss/catalog --signer-workflow zeabur-oss/catalog/.github/workflows/release.yml`.
+To check the attestation instead, run `gh attestation verify api-v3.tar.gz --repo zeabur-oss/catalog --signer-workflow zeabur-oss/catalog/.github/workflows/release.yml`.
 
 Releases up to v0.5.1 were signed by `release.yml` of `zeabur-oss/.github`; for those, use `--certificate-identity-regexp '^https://github\.com/zeabur-oss/\.github/\.github/workflows/release\.yml@'` with `--certificate-github-workflow-repository zeabur-oss/catalog` and `--certificate-github-workflow-ref "refs/tags/$tag"`, and `--signer-workflow zeabur-oss/.github/.github/workflows/release.yml`.
 
@@ -104,11 +104,11 @@ Releases up to v0.5.1 were signed by `release.yml` of `zeabur-oss/.github`; for 
 
 ### Read the release and generate installation content
 
-After verification, the tool unpacks `api-v2.tar.gz` and reads it as [the API](#the-api).
+After verification, the tool unpacks `api-v3.tar.gz` and reads it as [the API](#the-api).
 
 When installing components, the tool runs `detection`, offers the components, and asks the user for each component's `settings` and `required` secrets. It then generates installation content according to the [install order](installers.mdx#install-order) and merges `contributes` into the corresponding targets. [How installers choose and install components](installers.mdx) gives the rules for choosing them.
 
-When deploying a template, the tool checks that the cluster meets all requirements listed in `requires`, collects template inputs from the user, and writes the remaining automatically generated values to a Secret. It then renders and applies `manifests.yaml` for the project's Namespace.
+When deploying a template, the tool checks that the cluster meets all requirements listed in `requires`, collects template inputs from the user, and writes the remaining automatically generated values to a Secret. It then patches the objects of `manifests.yaml` with the inputs and applies them in the project's Namespace.
 
 For deployment instructions, see [Deploy a template](../get-started/deploy-a-template.mdx).
 
@@ -123,12 +123,12 @@ For deployment instructions, see [Deploy a template](../get-started/deploy-a-tem
 1. It stops when `main` has the files of the latest release tag.
 2. It runs the full e2e tier on kind with 1 and 3 nodes, k3s, RKE2 and KubeSolo, on what is stale: what has no passing measurement of its current inputs in the latest release. When a job fails, it releases nothing and opens or updates the issue "The daily release failed". The next day's run tries again.
 3. zeabur-oss-bot merges the new measurements with those of the latest release, commits them and `VERSION` on top of the tested commit, and tags that commit with the latest version's patch + 1. The commit isn't on `main`, so a tag never points to a component or template that has not passed.
-4. The tag runs the workflow again. It builds the files with only signed Nix caches, such as cache.nixos.org, and builds the rest from source. It then signs and attests `SHA256SUMS`, publishes the release with notes from the titles of the merged pull requests, and publishes the API under `/v2/`.
+4. The tag runs the workflow again. It builds the files with only signed Nix caches, such as cache.nixos.org, and builds the rest from source. It then signs and attests `SHA256SUMS`, publishes the release with notes from the titles of the merged pull requests, and publishes the API under `/v3/`.
 
 A maintainer can also release by hand:
 
 - **Minor release.** Run the Release workflow on `main` with a `version`, such as `v0.8.0`. It must come after the latest release.
-- **Rollback.** Run the Release workflow on the tag of an earlier release: `gh workflow run release.yml --ref vX.Y.Z`. It publishes that release's API under `/v2/` again. A release from before v0.7.1 has no such step in its `release.yml`; run `gh workflow run pages --ref vX.Y.Z` instead.
+- **Rollback.** Run the Release workflow on the tag of an earlier release: `gh workflow run release.yml --ref vX.Y.Z`. It publishes that release's API under `/v3/` again. A release from before v0.7.1 has no such step in its `release.yml`; run `gh workflow run pages --ref vX.Y.Z` instead.
 
 ## Build the release files from a commit
 
@@ -143,12 +143,12 @@ nix build .#api
 
 - `crosscheck.json`
 - `conformance/`
-- `schema/v2/select-case.schema.json` and `schema/v2/template-case.schema.json`
+- `schema/v3/select-case.schema.json` and `schema/v3/template-case.schema.json`
 - `LICENSE`
 - `README.md`
 
 `scripts/ci/release.sh` fails when the bundle holds any other file.
 
-`nix build .#api` builds the API in `result/v2/` and checks each file against its schema. It renders the charts and manifests that the components pin (`chartDigest`, `urlDigests`) from `.#charts`, a fixed-output derivation, with no network. When a pin changes, `scripts/update-charts-hash.sh` writes the new hash of the charts to `nix/charts.hash`. Renovate's chart updates get this commit from zeabur-oss-bot automatically. `scripts/ci/release.sh <version> <dir>` packs the API into `api-v2.tar.gz` the same way a release does.
+`nix build .#api` builds the API in `result/v3/` and checks each file against its schema. It renders the charts and manifests that the components pin (`chartDigest`, `urlDigests`) from `.#charts`, a fixed-output derivation, with no network. When a pin changes, `scripts/update-charts-hash.sh` writes the new hash of the charts to `nix/charts.hash`. Renovate's chart updates get this commit from zeabur-oss-bot automatically. `scripts/ci/release.sh <version> <dir>` packs the API into `api-v3.tar.gz` the same way a release does.
 
 At the tag, these commands build files that are byte-for-byte identical to the release files. The commit of a release tag adds `measurements/` and `VERSION` to a commit of `main`. At a commit of `main`, the same commands build version 0.0.0 without measurements.

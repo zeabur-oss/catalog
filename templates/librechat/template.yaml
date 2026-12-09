@@ -1,9 +1,9 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
 # Document search uses PostgreSQL with pgvector, through CloudNativePG. The
 # Percona MongoDB server is SSPL-1.0
 # (https://www.mongodb.com/legal/licensing/server-side-public-license); read
 # section 13 on service-offering obligations before you offer this to others.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: LibreChat
@@ -27,6 +27,35 @@ requires:
   - {component: cert-manager}
 
 inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: librechat}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/1/env/0/value, value: $value}
+      - target: {group: networking.k8s.io, kind: Ingress, name: librechat}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: librechat}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
   - name: adminEmail
     label: Administrator email
     locales:
@@ -41,7 +70,11 @@ inputs:
       app-secrets/admin-password. Public registration is disabled. Changing the
       Secret later does not reset an existing password.
     required: true
-    validation: {pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: librechat}
+        patch:
+          - {op: replace, path: /spec/template/spec/initContainers/1/env/24/value, value: $value}
   - name: providerSecret
     label: OpenAI API key secret
     locales:
@@ -53,42 +86,50 @@ inputs:
         description: "这个项目里现有的机密，含真实的 OPENAI_API_KEY，聊天和 RAG 嵌入都会用到。"
     description: Existing Secret with real OPENAI_API_KEY used by chat and RAG embeddings.
     required: true
-    validation: {pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'}
+    schema: {type: string, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: librechat}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/22/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/1/env/22/valueFrom/secretKeyRef/name, value: $value}
+      - target: {group: apps, kind: Deployment, name: rag-api}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/11/valueFrom/secretKeyRef/name, value: $value}
   - name: adminPassword
     description: adminPassword generated credential; retain during upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: app-secrets, key: admin-password}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: mongoPassword
     description: mongoPassword generated credential; retain during upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: app-secrets, key: mongo-password}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: jwtSecret
     description: jwtSecret generated credential; retain during upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: app-secrets, key: jwt-secret}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: jwtRefreshSecret
     description: jwtRefreshSecret generated credential; retain during upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: app-secrets, key: jwt-refresh-secret}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: credsKey
     description: credsKey generated credential; retain during upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: app-secrets, key: creds-key}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: credsIv
     description: credsIv generated credential; retain during upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: app-secrets, key: creds-iv}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: meiliKey
     description: meiliKey generated credential; retain during upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: app-secrets, key: meili-key}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security:
   summary: "The app pods run as non-root with read-only images and no API token. The Percona MongoDB pods use TLS and authentication and stay restricted, with one exception: a writable root filesystem for TLS files that are hardcoded to /tmp. CloudNativePG uses limited tokens that the operator manages. MongoDB requires client certificates. LibreChat presents a 90-day client certificate from the cluster CA, cert-manager renews it, and LibreChat restarts when it changes."

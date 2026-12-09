@@ -81,7 +81,7 @@
       "type": "object"
     }
   },
-  "$id": "https://oss-catalog.zeabur.com/v2/schema/catalog.schema.json",
+  "$id": "https://oss-catalog.zeabur.com/v3/schema/catalog.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "`catalog.json`: the release, its test environments, its components and its templates.",

@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
 # For one trusted owner and caller only: Chromium runs with --no-sandbox and CDP
 # has no application authentication, so it gives no isolation from hostile pages
 # or other users.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: OpenClaw Browser Sandbox

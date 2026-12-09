@@ -13,6 +13,7 @@
 )]
 
 use serde_json::{Map, Value};
+use zeabur_catalog_format::input::ValueProblem;
 
 /// Where the values a person sets fail a release's `settings`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +35,10 @@ pub enum Unmet {
     Type(Value),
     /// `required`: the key needs a value that is not null.
     Required,
+    /// An inline release's input refuses the value.
+    Input(ValueProblem),
+    /// An inline release has no input of this name.
+    NoInput,
 }
 
 impl std::fmt::Display for SettingsProblem {
@@ -55,6 +60,8 @@ impl std::fmt::Display for SettingsProblem {
             }
             Unmet::Type(kind) => write!(f, "{name}: must be of type {kind}"),
             Unmet::Required => write!(f, "{name}: needs a value"),
+            Unmet::Input(problem) => write!(f, "{name}: {problem}"),
+            Unmet::NoInput => write!(f, "{name}: is not an input"),
         }
     }
 }

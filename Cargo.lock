@@ -2964,6 +2964,8 @@ dependencies = [
 name = "zeabur-catalog-format"
 version = "0.5.6"
 dependencies = [
+ "json-patch",
+ "regex",
  "schemars",
  "serde",
  "serde-saphyr",

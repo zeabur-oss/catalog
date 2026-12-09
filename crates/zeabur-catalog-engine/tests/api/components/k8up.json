@@ -2,7 +2,7 @@
   "id": "k8up",
   "sourceDigest": "h1:kyfMRfo8rm3Gpz65L5fb4X8wVofYJn0cXJ2taU+8L/A=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "schedules.k8up.io",

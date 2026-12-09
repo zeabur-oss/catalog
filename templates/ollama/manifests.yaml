@@ -2,7 +2,6 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: ollama-data
-  namespace: '{{ .Namespace }}'
 spec:
   accessModes:
   - ReadWriteOnce
@@ -14,7 +13,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: ollama
-  namespace: '{{ .Namespace }}'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/ollama/
 spec:
@@ -110,7 +108,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: ollama
-  namespace: '{{ .Namespace }}'
 spec:
   selector:
     app.kubernetes.io/name: ollama
@@ -123,7 +120,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: ollama-access
-  namespace: '{{ .Namespace }}'
 spec:
   podSelector:
     matchLabels:

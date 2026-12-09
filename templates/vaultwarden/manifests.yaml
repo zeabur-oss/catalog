@@ -2,7 +2,6 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: vaultwarden-data
-  namespace: '{{ .Namespace }}'
 spec:
   accessModes: [ReadWriteOnce]
   resources:
@@ -13,7 +12,6 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: vaultwarden
-  namespace: '{{ .Namespace }}'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/vaultwarden/
 spec:
@@ -57,10 +55,12 @@ spec:
             cpu: '1'
             memory: 512Mi
         env:
+        - name: APP_HOST
+          value: 'example.com'
         - name: ROCKET_PORT
           value: '8080'
         - name: DOMAIN
-          value: https://{{ .Domain }}
+          value: https://$(APP_HOST)
         - name: DATA_FOLDER
           value: /data
         - name: SIGNUPS_ALLOWED
@@ -111,7 +111,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: vaultwarden
-  namespace: '{{ .Namespace }}'
 spec:
   selector:
     app.kubernetes.io/name: vaultwarden
@@ -124,16 +123,15 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: vaultwarden
-  namespace: '{{ .Namespace }}'
   annotations:
-    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+    cert-manager.io/cluster-issuer: 'letsencrypt'
 spec:
   ingressClassName: traefik
   tls:
-  - hosts: ['{{ .Domain }}']
+  - hosts: ['example.com']
     secretName: vaultwarden-tls
   rules:
-  - host: '{{ .Domain }}'
+  - host: 'example.com'
     http:
       paths:
       - path: /

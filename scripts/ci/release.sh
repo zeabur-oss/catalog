@@ -33,7 +33,7 @@ fi
 nix build .#release
 install -m 644 result/bundle.tar.gz "$dir/bundle.tar.gz"
 # The bundle is the test kit only; readers take components, templates and measurements from the API.
-kit='^(crosscheck\.json|conformance/.*|schema/v2/(select|template)-case\.schema\.json|LICENSE|README\.md)$'
+kit='^(crosscheck\.json|conformance/.*|schema/v3/(select|template)-case\.schema\.json|LICENSE|README\.md)$'
 extra=0
 while read -r entry; do
   if [[ ! $entry =~ $kit ]]; then

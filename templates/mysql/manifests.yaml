@@ -3,14 +3,13 @@
 apiVersion: moco.cybozu.com/v1beta2
 kind: MySQLCluster
 metadata:
-  name: '{{ .Inputs.name }}'
-  namespace: '{{ .Namespace }}'
+  name: 'mysql'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mysql/
     zeabur.com/app-database: app
     zeabur.com/app-secret: mysql-app
 spec:
-  replicas: {{ .Inputs.members }}
+  replicas: 1
   podTemplate:
     metadata:
       labels:
@@ -33,11 +32,11 @@ spec:
         image: ghcr.io/cybozu-go/moco/mysql:8.4.13.1@sha256:74df7179c47a7c34711adc35dc288214c52a8b80c3ed1905a7481f8c1cce2dd1
         resources:
           requests:
-            cpu: '{{ .Inputs.cpuRequest }}'
-            memory: '{{ .Inputs.memoryRequest }}'
+            cpu: '100m'
+            memory: '512Mi'
           limits:
-            cpu: '{{ .Inputs.cpuLimit }}'
-            memory: '{{ .Inputs.memoryLimit }}'
+            cpu: '1'
+            memory: '1Gi'
         securityContext: &system
           allowPrivilegeEscalation: false
           capabilities:
@@ -60,7 +59,7 @@ spec:
       - ReadWriteOnce
       resources:
         requests:
-          storage: '{{ .Inputs.storage }}'
+          storage: '10Gi'
 ---
 # MOCO makes no database. This Job waits for the primary, then makes the app
 # database and user as moco-writable. The passwords go in through a file
@@ -68,8 +67,7 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: '{{ .Inputs.name }}-app-setup'
-  namespace: '{{ .Namespace }}'
+  name: 'mysql-app-setup'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mysql/
 spec:
@@ -106,11 +104,11 @@ spec:
             memory: 128Mi
         env:
         - name: HOST
-          value: 'moco-{{ .Inputs.name }}-primary'
+          value: 'moco-mysql-primary'
         - name: WRITABLE_PASSWORD
           valueFrom:
             secretKeyRef:
-              name: 'moco-{{ .Inputs.name }}'
+              name: 'moco-mysql'
               key: WRITABLE_PASSWORD
         - name: APP_PASSWORD
           valueFrom:

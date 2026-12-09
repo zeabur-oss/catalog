@@ -2,7 +2,7 @@
   "id": "blackbox-exporter",
   "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "helmCharts": [
         "prometheus-blackbox-exporter"

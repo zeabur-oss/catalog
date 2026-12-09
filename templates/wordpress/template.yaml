@@ -1,6 +1,6 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
 # Connects to MariaDB over TLS.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: WordPress
@@ -23,6 +23,36 @@ requires:
   - {component: mariadb-operator}
 
 inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: wordpress}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/0/env/0/value, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/1/env/0/value, value: $value}
+      - target: {group: networking.k8s.io, kind: Ingress, name: wordpress}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: wordpress}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
   - name: adminEmail
     label: Administrator email
     locales:
@@ -34,62 +64,66 @@ inputs:
         description: "WordPress 管理员的邮箱。"
     description: WordPress administrator email.
     required: true
-    validation: {pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: wordpress}
+        patch:
+          - {op: replace, path: /spec/template/spec/initContainers/1/env/16/value, value: $value}
   - name: databasePassword
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: wordpress-secrets, key: database-password}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: databaseRootPassword
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: wordpress-secrets, key: database-root-password}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: adminPassword
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: wordpress-secrets, key: admin-password}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: wordpressAuthKey
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: wordpress-secrets, key: auth-key}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: wordpressSecureAuthKey
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: wordpress-secrets, key: secure-auth-key}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: wordpressLoggedInKey
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: wordpress-secrets, key: logged-in-key}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: wordpressNonceKey
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: wordpress-secrets, key: nonce-key}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: wordpressAuthSalt
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: wordpress-secrets, key: auth-salt}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: wordpressSecureAuthSalt
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: wordpress-secrets, key: secure-auth-salt}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: wordpressLoggedInSalt
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: wordpress-secrets, key: logged-in-salt}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: wordpressNonceSalt
     description: Deploy-time random secret; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: wordpress-secrets, key: nonce-salt}
-    validation: {pattern: '^[A-Za-z0-9_-]{43}$'}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
 
 security:
   summary: >-

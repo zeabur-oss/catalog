@@ -39,7 +39,7 @@ pub enum ProblemKind {
     Strict(StrictProblem),
     /// A `LicenseRef-` id and its link.
     LicenseUrl(LicenseUrlProblem),
-    /// The file does not pass its schema in `schema/v2/`.
+    /// The file does not pass its schema in `schema/v3/`.
     Schema(SchemaProblem),
     /// A component, alone or with the others.
     Component(ComponentProblem),
@@ -1110,6 +1110,11 @@ pub enum ComponentProblem {
         /// The validator's message.
         message: String,
     },
+    /// The inputs of an inline release do not fit its objects.
+    Inputs {
+        /// What is wrong.
+        message: String,
+    },
     /// The release's values, with its test values, do not pass its `settings`.
     OutsideSettings {
         /// The validator's message.
@@ -1204,6 +1209,7 @@ impl fmt::Display for ComponentProblem {
                 write!(f, "needs one digest for each of the {urls} urls")
             }
             Self::Settings { message } => write!(f, "no JSON Schema 2020-12: {message}"),
+            Self::Inputs { message } => write!(f, "the inputs do not fit the objects: {message}"),
             Self::OutsideSettings { message } => {
                 write!(
                     f,

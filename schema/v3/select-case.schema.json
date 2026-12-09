@@ -421,7 +421,7 @@
       ]
     }
   },
-  "$id": "https://oss-catalog.zeabur.com/v2/schema/select-case.schema.json",
+  "$id": "https://oss-catalog.zeabur.com/v3/schema/select-case.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "A case of `conformance/select/`: a small catalog, a configuration and what an installer\nchooses.",

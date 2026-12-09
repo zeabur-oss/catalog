@@ -67,7 +67,7 @@ components/<id>/component.yaml            One upstream; provides names its capab
 components/<id>/README*.md                Its READMEs: README.md, README.zh-TW.md, README.zh-CN.md
 templates/<id>/template.yaml              one application: inputs, security
 templates/<id>/manifests.yaml             its Kubernetes objects
-schema/v2/                                JSON Schemas for both, generated from crates/
+schema/v3/                                JSON Schemas for both, generated from crates/
 config/licenses.yaml                      OSI-approved SPDX identifiers; opt-in-only exceptions
 config/kubernetes.yaml                    Kubernetes versions; kind node version for e2e
 config/budget.yaml                        memory budget of one node for the listed components (MiB)
@@ -81,7 +81,7 @@ docs/                                     the documentation
 Both kinds of file share one envelope:
 
 ```yaml
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component                   # or Template
 metadata:
   name: Traefik Proxy

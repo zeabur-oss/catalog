@@ -1,7 +1,7 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Keeps and searches log history with low memory and disk use. It is Apache-2.0,
 # unlike Loki, and runs on the VictoriaMetrics operator.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: VictoriaLogs
@@ -30,6 +30,19 @@ releases:
   - name: logs
     type: inline
     namespace: observability
+    inputs:
+      - name: storageClass
+        label: Storage class
+        description: The StorageClass of the log volume. Leave it empty for the cluster's default.
+        locales:
+          zh-TW: {label: 儲存類別, description: "日誌磁碟區用的 StorageClass。留空就用叢集的預設值。"}
+          zh-CN: {label: 存储类, description: "日志卷用的 StorageClass。留空就用集群的默认值。"}
+        required: false
+        schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+        patches:
+          - target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
+            patch:
+              - {op: add, path: /spec/storage/storageClassName, value: $value}
     manifests: |
       # The log store.
       apiVersion: operator.victoriametrics.com/v1

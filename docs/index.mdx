@@ -36,12 +36,12 @@ The [component list](reference/components.mdx) shows each component's default st
 
 ### Read the catalog from your own tools
 
-Read the [static API](reference/releases.mdx#the-api) at `https://oss-catalog.zeabur.com/v2/`, or pin a release and verify its signature. See [releases and the API](reference/releases.mdx) for details, and [component file format](reference/component-format.mdx) and [template file format](reference/template-format.mdx) for the file formats.
+Read the [static API](reference/releases.mdx#the-api) at `https://oss-catalog.zeabur.com/v3/`, or pin a release and verify its signature. See [releases and the API](reference/releases.mdx) for details, and [component file format](reference/component-format.mdx) and [template file format](reference/template-format.mdx) for the file formats.
 
 To check that the API answers, print the release it holds:
 
 ```sh
-curl -s https://oss-catalog.zeabur.com/v2/catalog.json | jq -r .catalog.version
+curl -s https://oss-catalog.zeabur.com/v3/catalog.json | jq -r .catalog.version
 ```
 
 The output is a version number, such as `0.5.3`.
@@ -57,7 +57,7 @@ components/<id>/component.yaml            One upstream; provides names its capab
 components/<id>/README*.md                Its READMEs: README.md, README.zh-TW.md, README.zh-CN.md
 templates/<id>/template.yaml              One application: inputs, security
 templates/<id>/manifests.yaml             Its Kubernetes objects
-schema/v2/                                JSON Schema for both file types
+schema/v3/                                JSON Schema for both file types
 config/licenses.yaml                      OSI-approved SPDX identifiers and opt-in exceptions
 config/kubernetes.yaml                    Kubernetes versions and kind node versions for e2e
 config/budget.yaml                        Single-node memory budget (MiB)

@@ -3,14 +3,13 @@ title: 用戶端如何渲染範本
 description: 用戶端渲染範本前要做的檢查、怎麼判斷範本需要的元件裝好了沒，以及要顯示哪種語言，還有用來測試用戶端的案例。
 ---
 
-用戶端把[範本](template-format.mdx)安裝到一個命名空間時，會先檢查選項，再渲染 `manifests.yaml`，最後套用產生的物件。這一頁列出要遵守的規則。`crates/zeabur-catalog-engine/src/template.rs` 照這些規則渲染，Zeabur 開源版也遵守同樣的規則。每條規則在 `conformance/template/` 都有一個測試案例，用法見本頁最後一節。
+用戶端把[範本](template-format.mdx)安裝到一個命名空間時，會先檢查選項，再把提供的輸入的修補套用到 `manifests.yaml` 的物件上，最後套用這些物件。這一頁列出要遵守的規則。`crates/zeabur-catalog-engine/src/template.rs` 照這些規則渲染，Zeabur 開源版也遵守同樣的規則。每條規則在 `conformance/template/` 都有一個測試案例，用法見本頁最後一節。
 
 ## 渲染需要的資料
 
 - 範本的 `template.yaml` 和 `manifests.yaml`，以及範本 ID，也就是範本所在資料夾的名稱。
 - 命名空間。
-- 網域和 cluster issuer。cluster issuer 是 cert-manager `ClusterIssuer` 的名稱。值是空字串時，視為沒有提供。
-- 各個輸入欄位的值，以名稱對應。值是空字串時，仍算有提供。
+- 各個輸入欄位的值，以名稱對應，可以是字串、整數或布林值。值是空字串時，視為沒有提供。表單或命令列給的是文字，用戶端依輸入 `schema` 的 `type` 讀取。
 
 ## 渲染前的檢查
 
@@ -22,28 +21,29 @@ description: 用戶端渲染範本前要做的檢查、怎麼判斷範本需要�
 | 檢查 | 代碼 | 欄位 |
 | --- | --- | --- |
 | 命名空間是 DNS label：最多 63 個字元，只有小寫字母、數字和連字號，開頭和結尾是字母或數字 | `invalid-namespace` | |
-| 有提供網域時，網域是由這種 label 以點相連組成的 DNS 名稱，最多 253 個字元，而且不是 IP 位址 | `invalid-domain` | |
-| 有提供 cluster issuer 時，名稱是 DNS 名稱 | `invalid-cluster-issuer` | |
-| 有服務設了 `domains` 時，要提供網域 | `needs-domain` | |
-| 有服務設了 `domains` 時，要提供 cluster issuer | `needs-cluster-issuer` | |
 | 不提供 `generate` 的輸入欄位 | `generated-input` | `input` |
 | 要提供 `required` 的輸入欄位 | `missing-input` | `input` |
-| 每個提供的值都要完整符合這個輸入欄位的 `validation.pattern`，只有一部分符合不算 | `pattern` | `input` |
+| 每個提供的值都要符合這個輸入欄位的 `schema`：`type`、`enum`、`maxLength`、`minimum`、`maximum` 和 `pattern` | `invalid-value` | `input` |
 | 提供的每個名稱都是範本裡的輸入欄位 | `unknown-input` | `input` |
 
 {/* vale ZeaburZhTW.Terms = YES */}
 
-pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 讀法都一樣的語法：ASCII 字元、由字元和範圍組成的方括號字元類別（例如 `[a-z0-9_-]`）、群組 `( )` 和 `(?: )`、`|`、重複 `?`、`*`、`+`、`{n}`、`{n,}` 和 `{n,m}`（次數最多 1000），以及 `^` 和 `$`。特殊字元要用 `\` 跳脫，字元類別裡的 `]` 一律要跳脫。其他寫法，例如 `.`、否定字元類別 `[^...]`、重複再重複（例如 `a++`）、`\d`、`\s`、`\w`、`\b`、`\p{...}`、旗標和具名群組，這幾種引擎的讀法不同，目錄的檢查會拒絕。要比對整個值，請把 pattern 包成 `^(?:<pattern>)$`。
+pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 讀法都一樣的語法：ASCII 字元、由字元和範圍組成的方括號字元類別（例如 `[a-z0-9_-]`）、群組 `( )` 和 `(?: )`、`|`、重複 `?`、`*`、`+`、`{n}`、`{n,}` 和 `{n,m}`（次數最多 1000），以及 `^` 和 `$`。每個 pattern 都以 `^` 開頭、`$` 結尾，比對整個值。特殊字元要用 `\` 跳脫，字元類別裡的 `]` 一律要跳脫。其他寫法，例如 `.`、否定字元類別 `[^...]`、重複再重複（例如 `a++`）、`\d`、`\s`、`\w`、`\b`、`\p{...}`、旗標和具名群組，這幾種引擎的讀法不同，目錄的檢查會拒絕。
 
 有好幾項檢查沒過時，用戶端回報其中一項即可。每個測試案例只違反一條規則，所以檢查順序不影響結果。
 
 ## 渲染
 
-依[範本檔案格式](template-format.mdx)的說明代入 `manifests.yaml` 的欄位。沒有提供的輸入欄位用 `default`，沒有 `default` 就是空字串。自動產生的值不會出現在物件裡，物件要從 Secret 讀取。
+1. 讀出 `manifests.yaml` 的物件。空的 YAML 文件不算物件。
+2. 依 `inputs` 的順序，替每個有值的輸入找出每個修補 `target` 指向的物件。比對的是檔案原本寫的物件：`kind` 和 `metadata.name` 相同，`apiVersion` 的群組等於 `group`（核心群組沒有群組），有寫 `version` 時版本也要相同。
+3. 依同樣的順序，以 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 套用修補，每個值是字串 `$value` 的 `value` 換成輸入的值。沒有值的輸入不套用任何修補，物件保留 `manifests.yaml` 寫的內容。
+4. 把每個物件的 `metadata.namespace` 設成命名空間。
+
+target 找不到物件或找到不只一個，或某個操作套用不上，代表範本壞了。目錄的檢查會拒絕這種範本，所以用戶端只會在其他來源的範本遇到。自動產生的值不會出現在物件裡，物件要從 Secret 讀取。
 
 ## 自動產生的值
 
-渲染之前，用戶端把每個 `generate` 輸入欄位的值寫進 `secretRef` 指定的 Secret 和 key（位於範本的命名空間），值依 `generate` 的設定產生。用戶端也可以讓使用者自己提供這個值，例如從其他伺服器搬來資料時，沿用原本的加密金鑰。使用者提供的值一樣要符合 `validation.pattern`，而且只寫進 Secret，不會當成渲染的輸入，所以 `generated-input` 仍然適用。如果範本的自動產生欄位要能沿用既有的值，就把 pattern 放寬到能接受這些值。
+渲染之前，用戶端把每個 `generate` 輸入欄位的值寫進 `secretRef` 指定的 Secret 和 key（位於範本的命名空間），值依 `generate` 的設定產生。用戶端也可以讓使用者自己提供這個值，例如從其他伺服器搬來資料時，沿用原本的加密金鑰。使用者提供的值一樣要符合輸入的 `schema`，而且只寫進 Secret，不會當成渲染的輸入，所以 `generated-input` 仍然適用。如果範本的自動產生欄位要能沿用既有的值，就把 pattern 放寬到能接受這些值。
 
 接著在每個物件的 metadata 加上這些 label：
 
@@ -53,9 +53,9 @@ pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 讀法都一樣的語
 | `templates.zeabur.com/template` | 範本 ID |
 | `app.kubernetes.io/version` | `metadata.version` |
 
-物件依 `manifests.yaml` 裡的順序排列。空的 YAML 文件不算物件。
+物件依 `manifests.yaml` 裡的順序排列。
 
-`bundle.tar.gz` 裡的 `crosscheck.json` 記錄了實際範本的完整渲染結果。每個範本 ID 底下各有一組選項（`namespace`、`domain`、`clusterIssuer`、`inputs`），以及 `crates/zeabur-catalog-engine/src/template.rs` 渲染出的 `objects`。用戶端用這些選項渲染每個範本，再比對物件。Zeabur 開源版的測試就是這樣做。
+`bundle.tar.gz` 裡的 `crosscheck.json` 記錄了實際範本的完整渲染結果。每個範本 ID 底下各有一組選項（`namespace`、`inputs`），以及 `crates/zeabur-catalog-engine/src/template.rs` 渲染出的 `objects`。用戶端用這些選項渲染每個範本，再比對物件。Zeabur 開源版的測試就是這樣做。
 
 ## 範本需要的元件
 
@@ -82,26 +82,29 @@ CRD 名稱的格式是 `<plural>.<group>`，例如 `clusters.postgresql.cnpg.io`
 
 ## 測試案例
 
-上面每條規則在 `conformance/template/` 都有一個案例。這個目錄在儲存庫裡，也包含在 `bundle.tar.gz` 中，所以固定某個 catalog commit 或版本的用戶端，讀到的就是那個版本的案例。格式定義在 [`schema/v2/template-case.schema.json`](../../../schema/v2/template-case.schema.json)。案例分成三種。
+上面每條規則在 `conformance/template/` 都有一個案例。這個目錄在儲存庫裡，也包含在 `bundle.tar.gz` 中，所以固定某個 catalog commit 或版本的用戶端，讀到的就是那個版本的案例。格式定義在 [`schema/v3/template-case.schema.json`](../../../schema/v3/template-case.schema.json)。案例分成三種。
 
 渲染案例有 `manifests`：
 
 ```yaml
-description: Each field takes its value, and every object gets the labels of the template.
+description: Each given value takes the place of $value in its input's patches, …
 id: app
 template:            # the template of templates/<id>.json, with only the fields rendering reads
   metadata: {version: "1.2.0"}
-  services: [{name: app, domains: ["{{ .Domain }}"]}]
+  services: [{name: app}]
   inputs:
-    - {name: adminEmail, required: true, validation: {pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'}}
+    - name: adminEmail
+      required: true
+      schema: {type: string, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$'}
+      patches:
+        - target: {kind: ConfigMap, name: app}
+          patch: [{op: replace, path: /data/admin, value: $value}]
 manifests: |
   apiVersion: v1
   kind: ConfigMap
   …
 options:
   namespace: shop
-  domain: app.example.com
-  clusterIssuer: letsencrypt
   inputs: {adminEmail: me@example.com}
 want:
   objects:           # in the order of manifests.yaml

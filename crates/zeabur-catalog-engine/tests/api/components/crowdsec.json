@@ -2,7 +2,7 @@
   "id": "crowdsec",
   "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "contributes": [
       {
         "target": {

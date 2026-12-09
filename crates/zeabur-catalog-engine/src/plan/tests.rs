@@ -40,9 +40,14 @@ fn served(
 /// A k3s cluster with one node and helm-controller's `HelmChartConfig` CRD, with
 /// `spec.values` when `config_values`.
 fn k3s(config_values: bool) -> FakeCluster {
+    k3s_serving(config_values, Vec::new())
+}
+
+/// [`k3s`], which serves `extra` too.
+fn k3s_serving(config_values: bool, extra: Vec<ServedResource>) -> FakeCluster {
     let cluster = FakeCluster::new(
         "v1.36.5+k3s1",
-        vec![
+        [
             served("", "v1", "namespaces", "Namespace", false),
             served("", "v1", "secrets", "Secret", true),
             served("", "v1", "nodes", "Node", false),
@@ -63,7 +68,10 @@ fn k3s(config_values: bool) -> FakeCluster {
                 "CustomResourceDefinition",
                 false,
             ),
-        ],
+        ]
+        .into_iter()
+        .chain(extra)
+        .collect(),
     );
     cluster.put(
         &erase::<Namespace>(),
@@ -387,6 +395,38 @@ fn the_layer_is_the_one_forced_write() {
         plan(&k3s(false), Action::Install, "velero", &velero_given()),
         Err(PlanError::NoConfigValues)
     );
+}
+
+/// Given VictoriaLogs written with a storage class, when its install is planned again without
+/// one, then the plan reads the value back from the object's annotation and writes no new layer.
+#[test]
+fn an_inline_release_keeps_its_inputs_from_the_annotation() {
+    let vlsingle = served(
+        "operator.victoriametrics.com",
+        "v1",
+        "vlsingles",
+        "VLSingle",
+        true,
+    );
+    let cluster = k3s_serving(true, vec![vlsingle]);
+    let mut given = Values::new();
+    given
+        .entry("victoria-logs".to_owned())
+        .or_default()
+        .releases
+        .insert(
+            "logs".to_owned(),
+            Map::from_iter([("storageClass".to_owned(), json!("fast"))]),
+        );
+    let first = plan(&cluster, Action::Install, "victoria-logs", &given).unwrap();
+    write(&cluster, &first, &["victoria-logs"]);
+
+    let again = plan(&cluster, Action::Install, "victoria-logs", &Values::new()).unwrap();
+    let logs = (again.settings.iter())
+        .find(|r| r.component == "victoria-logs" && r.release == "logs")
+        .unwrap();
+    assert_eq!(logs.layer["storageClass"], "fast");
+    assert!(!logs.write);
 }
 
 /// Given an install, when its files are listed, then they are the manifest releases of the

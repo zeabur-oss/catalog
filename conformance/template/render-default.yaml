@@ -1,20 +1,30 @@
-description: An input that is not given takes its default, or is empty when it has none.
+description: An input that is not given, or is given an empty string, applies no patch, so the objects keep what the file holds.
 id: app
 template:
   metadata: {version: "1.0.0"}
   services: [{name: app}]
   inputs:
-    - {name: port, required: false, default: "8080", validation: {pattern: '[0-9]+'}}
-    - {name: motd, required: false, validation: {pattern: '[A-Za-z ]*'}}
+    - name: port
+      required: false
+      schema: {type: string, pattern: '^[0-9]+$', default: "8080"}
+      patches:
+        - target: {kind: ConfigMap, name: app}
+          patch: [{op: replace, path: /data/port, value: $value}]
+    - name: storageClass
+      required: false
+      schema: {type: string}
+      patches:
+        - target: {kind: ConfigMap, name: app}
+          patch: [{op: add, path: /data/storageClass, value: $value}]
 manifests: |
   apiVersion: v1
   kind: ConfigMap
-  metadata: {name: app, namespace: {{ .Namespace }}}
+  metadata: {name: app}
   data:
-    port: "{{ .Inputs.port }}"
-    motd: "{{ .Inputs.motd }}"
+    port: "8080"
 options:
   namespace: shop
+  inputs: {storageClass: ""}
 want:
   objects:
     - apiVersion: v1
@@ -23,4 +33,4 @@ want:
         name: app
         namespace: shop
         labels: {app.kubernetes.io/instance: app, app.kubernetes.io/version: "1.0.0", templates.zeabur.com/template: app}
-      data: {port: "8080", motd: ""}
+      data: {port: "8080"}

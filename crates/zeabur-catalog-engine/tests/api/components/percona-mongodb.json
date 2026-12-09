@@ -2,7 +2,7 @@
   "id": "percona-mongodb",
   "sourceDigest": "h1:aRMN1YKVz2pCUA7DnIkh8VLCSUGTXZQcOw7j8fUVD08=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v2",
+    "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
       "crds": [
         "perconaservermongodbs.psmdb.percona.com"

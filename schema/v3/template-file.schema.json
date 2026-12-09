@@ -4,8 +4,8 @@
       "description": "The `apiVersion` of every component and template file.",
       "oneOf": [
         {
-          "const": "catalog.zeabur.com/v2",
-          "description": "`catalog.zeabur.com/v2`.",
+          "const": "catalog.zeabur.com/v3",
+          "description": "`catalog.zeabur.com/v3`.",
           "type": "string"
         }
       ]
@@ -204,6 +204,121 @@
         }
       ]
     },
+    "Input": {
+      "additionalProperties": false,
+      "description": "A value the person installing gives, or the installer generates into a Secret.",
+      "oneOf": [
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "required"
+                ]
+              },
+              {
+                "required": [
+                  "patches"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "generate",
+            "secretRef"
+          ]
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "generate"
+                ]
+              },
+              {
+                "required": [
+                  "secretRef"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "required",
+            "label",
+            "locales",
+            "patches"
+          ]
+        }
+      ],
+      "properties": {
+        "description": {
+          "description": "What it is, in English.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "generate": {
+          "$ref": "#/$defs/Generate",
+          "default": null,
+          "description": "How the installer makes it."
+        },
+        "label": {
+          "default": null,
+          "description": "A short name for the field, in English.",
+          "maxLength": 40,
+          "type": "string"
+        },
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputLocale"
+          },
+          "default": {},
+          "description": "The label and description in other languages.",
+          "propertyNames": {
+            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "name": {
+          "description": "Its name, camelCase.",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "patches": {
+          "description": "What a value changes in the objects.",
+          "items": {
+            "$ref": "#/$defs/Patch"
+          },
+          "type": "array"
+        },
+        "required": {
+          "default": false,
+          "description": "A deploy needs a value.",
+          "type": "boolean"
+        },
+        "schema": {
+          "$ref": "#/$defs/ValueSchema",
+          "description": "What a value is."
+        },
+        "secretRef": {
+          "$ref": "#/$defs/SecretRef",
+          "default": null,
+          "description": "The Secret key in the template's namespace that a generated value is stored in.",
+          "not": {
+            "required": [
+              "namespace"
+            ]
+          }
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "schema"
+      ],
+      "type": "object"
+    },
     "InputLocale": {
       "additionalProperties": false,
       "description": "An input's label and description in one language.",
@@ -269,6 +384,170 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "Operation": {
+      "description": "A JSON Patch operation, as [RFC 6902][rfc6902] writes it.\n\n[rfc6902]: https://www.rfc-editor.org/rfc/rfc6902#section-4",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Adds `value` at `path`, or sets the member there.",
+          "properties": {
+            "op": {
+              "const": "add",
+              "type": "string"
+            },
+            "path": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value."
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes what is at `path`.",
+          "properties": {
+            "op": {
+              "const": "remove",
+              "type": "string"
+            },
+            "path": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Replaces what is at `path` with `value`.",
+          "properties": {
+            "op": {
+              "const": "replace",
+              "type": "string"
+            },
+            "path": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value."
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Moves what is at `from` to `path`.",
+          "properties": {
+            "from": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            },
+            "op": {
+              "const": "move",
+              "type": "string"
+            },
+            "path": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Copies what is at `from` to `path`.",
+          "properties": {
+            "from": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            },
+            "op": {
+              "const": "copy",
+              "type": "string"
+            },
+            "path": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Holds only when `path` holds `value`.",
+          "properties": {
+            "op": {
+              "const": "test",
+              "type": "string"
+            },
+            "path": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value."
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Patch": {
+      "additionalProperties": false,
+      "description": "JSON Patch operations on one object.",
+      "properties": {
+        "patch": {
+          "description": "The operations. A `value` of `$value` stands for the input's value.",
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "target": {
+          "$ref": "#/$defs/Target",
+          "description": "The object, as the file writes it."
+        }
+      },
+      "required": [
+        "target",
+        "patch"
+      ],
       "type": "object"
     },
     "Platform": {
@@ -370,7 +649,7 @@
       "properties": {
         "apiVersion": {
           "$ref": "#/$defs/ApiVersion",
-          "description": "`catalog.zeabur.com/v2`."
+          "description": "`catalog.zeabur.com/v3`."
         },
         "architectures": {
           "description": "The CPU architectures of the nodes it runs on, as the node label `kubernetes.io/arch`\nnames them. Absent means every architecture the catalog tests.",
@@ -385,7 +664,7 @@
           "default": [],
           "description": "Values a person gives or the installer generates.",
           "items": {
-            "$ref": "#/$defs/TemplateInput"
+            "$ref": "#/$defs/Input"
           },
           "type": "array"
         },
@@ -530,6 +809,24 @@
         }
       ]
     },
+    "Scalar": {
+      "anyOf": [
+        {
+          "description": "`true` or `false`.",
+          "type": "boolean"
+        },
+        {
+          "description": "An integer.",
+          "format": "int64",
+          "type": "integer"
+        },
+        {
+          "description": "A string.",
+          "type": "string"
+        }
+      ],
+      "description": "The value of an input."
+    },
     "SecretRef": {
       "additionalProperties": false,
       "description": "A key of a Secret.\n\nA component's reference names the namespace. A template's reference does not: the Secret is\nin the template's namespace. The schema of each format holds this.",
@@ -559,14 +856,6 @@
       "additionalProperties": false,
       "description": "A workload of `manifests.yaml`: a Deployment, a StatefulSet, or a database that an operator\nruns.",
       "properties": {
-        "domains": {
-          "description": "The hosts of the Ingresses and `HTTPRoute` objects that route to its Services, with\ntemplate fields such as `{{ .Domain }}`; rendering then needs a domain and a\n`ClusterIssuer`.",
-          "items": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "type": "array"
-        },
         "name": {
           "description": "Its `metadata.name`.",
           "maxLength": 53,
@@ -634,115 +923,32 @@
       ],
       "type": "object"
     },
-    "TemplateInput": {
+    "Target": {
       "additionalProperties": false,
-      "description": "A value the person installing gives, or the installer generates into a Secret.",
-      "oneOf": [
-        {
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "required"
-                ]
-              },
-              {
-                "required": [
-                  "default"
-                ]
-              }
-            ]
-          },
-          "required": [
-            "generate",
-            "secretRef"
-          ]
-        },
-        {
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "generate"
-                ]
-              },
-              {
-                "required": [
-                  "secretRef"
-                ]
-              }
-            ]
-          },
-          "required": [
-            "required",
-            "label",
-            "locales"
-          ]
-        }
-      ],
+      "description": "An object of the file, by its `apiVersion`, `kind` and `metadata.name`.",
       "properties": {
-        "default": {
-          "default": null,
-          "description": "The value when a deploy does not give it.",
+        "group": {
+          "description": "The API group; absent for the core group.",
           "type": "string"
         },
-        "description": {
-          "description": "What it is, in English.",
+        "kind": {
+          "description": "The kind.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "name": {
+          "description": "`metadata.name`.",
           "minLength": 1,
           "type": "string"
         },
-        "generate": {
-          "$ref": "#/$defs/Generate",
-          "default": null,
-          "description": "How the installer makes it."
-        },
-        "label": {
-          "default": null,
-          "description": "A short name for the field, in English.",
-          "maxLength": 40,
+        "version": {
+          "description": "The API version; absent for any.",
           "type": "string"
-        },
-        "locales": {
-          "additionalProperties": {
-            "$ref": "#/$defs/InputLocale"
-          },
-          "default": {},
-          "description": "The label and description in other languages.",
-          "propertyNames": {
-            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
-            "type": "string"
-          },
-          "type": "object"
-        },
-        "name": {
-          "description": "Its name, camelCase.",
-          "pattern": "^[a-z][A-Za-z0-9]*$",
-          "type": "string"
-        },
-        "required": {
-          "default": false,
-          "description": "A deploy needs a value.",
-          "type": "boolean"
-        },
-        "secretRef": {
-          "$ref": "#/$defs/SecretRef",
-          "default": null,
-          "description": "The Secret key in the template's namespace that a generated value is stored in.",
-          "not": {
-            "required": [
-              "namespace"
-            ]
-          }
-        },
-        "validation": {
-          "$ref": "#/$defs/Validation",
-          "description": "What the value must match."
         }
       },
       "required": [
-        "name",
-        "description",
-        "validation"
+        "kind",
+        "name"
       ],
       "type": "object"
     },
@@ -879,23 +1085,75 @@
       ],
       "type": "object"
     },
-    "Validation": {
+    "ValueSchema": {
       "additionalProperties": false,
-      "description": "What an input's value must match.",
+      "description": "The JSON Schema of an input's value: the keywords of [JSON Schema 2020-12][validation] that\na form shows.\n\n[validation]: https://json-schema.org/draft/2020-12/json-schema-validation",
       "properties": {
+        "default": {
+          "$ref": "#/$defs/Scalar",
+          "description": "The value the objects hold when a deploy gives none."
+        },
+        "enum": {
+          "description": "The values it may take, in the order a form lists them.",
+          "items": {
+            "$ref": "#/$defs/Scalar"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "maxLength": {
+          "description": "The most characters a string has.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum": {
+          "description": "The largest integer.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "minimum": {
+          "description": "The smallest integer.",
+          "format": "int64",
+          "type": "integer"
+        },
         "pattern": {
-          "description": "A regular expression the whole value matches.",
+          "description": "A regular expression a string matches, in the syntax that\n[every client reads the same way][template-clients].\n\n[template-clients]: https://github.com/zeabur-oss/catalog/blob/main/docs/reference/template-clients.mdx",
           "minLength": 1,
           "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/ValueType",
+          "description": "`string`, `integer` or `boolean`."
         }
       },
       "required": [
-        "pattern"
+        "type"
       ],
       "type": "object"
+    },
+    "ValueType": {
+      "description": "The JSON type of an input's value.",
+      "oneOf": [
+        {
+          "const": "string",
+          "description": "A JSON string.",
+          "type": "string"
+        },
+        {
+          "const": "integer",
+          "description": "A JSON number without a fraction.",
+          "type": "string"
+        },
+        {
+          "const": "boolean",
+          "description": "`true` or `false`.",
+          "type": "string"
+        }
+      ]
     }
   },
-  "$id": "https://oss-catalog.zeabur.com/v2/schema/template-file.schema.json",
+  "$id": "https://oss-catalog.zeabur.com/v3/schema/template-file.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "`templates/<id>.json`: the two files of a template as written, and the services its manifests\ngive.",

@@ -13,6 +13,7 @@ mod tests {
 
     use serde_json::{Value, json};
     use zeabur_catalog_engine::template::{self, Options, RenderError};
+    use zeabur_catalog_format::input::Scalar;
     use zeabur_catalog_format::template::Published;
     use zeabur_catalog_format::{Catalog, TemplateDir};
 
@@ -30,7 +31,7 @@ mod tests {
         fill(
             &mut file,
             &json!({
-                "apiVersion": "catalog.zeabur.com/v2",
+                "apiVersion": "catalog.zeabur.com/v3",
                 "kind": "Template",
                 "metadata": {
                     "name": "A",
@@ -102,16 +103,16 @@ mod tests {
 
     const CASES: &[(&str, &str)] = cases![
         "generated-input.yaml",
-        "invalid-cluster-issuer.yaml",
-        "invalid-domain.yaml",
         "invalid-namespace.yaml",
+        "invalid-value-choice.yaml",
+        "invalid-value-pattern.yaml",
+        "invalid-value-type.yaml",
         "missing-input.yaml",
-        "needs-cluster-issuer.yaml",
-        "needs-domain.yaml",
-        "pattern.yaml",
+        "render-add.yaml",
         "render-default.yaml",
         "render-generated.yaml",
-        "render-no-domain.yaml",
+        "render-integer.yaml",
+        "render-target.yaml",
         "render.yaml",
         "requires-capability.yaml",
         "requires-component.yaml",
@@ -147,7 +148,7 @@ mod tests {
             let id = case["id"].as_str().unwrap();
             let template = complete(case["template"].clone());
             let options = &case["options"];
-            let inputs: BTreeMap<String, String> =
+            let inputs: BTreeMap<String, Scalar> =
                 serde_json::from_value(options["inputs"].clone()).unwrap_or_default();
             let got = template::render(
                 id,
@@ -155,8 +156,6 @@ mod tests {
                 manifests,
                 &Options {
                     namespace: options["namespace"].as_str().unwrap(),
-                    domain: options["domain"].as_str(),
-                    cluster_issuer: options["clusterIssuer"].as_str(),
                     inputs: &inputs,
                 },
             );
@@ -170,28 +169,10 @@ mod tests {
         assert!(ran > 0, "no render cases");
     }
 
-    #[test]
-    fn refuses_a_default_that_does_not_match_its_pattern() {
-        let template = |default: &str| {
-            complete(json!({
-                "inputs": [{
-                    "name": "port",
-                    "required": false,
-                    "default": default,
-                    "validation": {"pattern": "[0-9]+"},
-                }],
-            }))
-        };
-        assert!(template::check("app", &template("8080"), "").is_ok());
-        assert!(template::check("app", &template(""), "").is_ok());
-        assert!(matches!(
-            template::check("app", &template("port"), ""),
-            Err(RenderError::Broken { detail, .. }) if detail.contains("default")
-        ));
-    }
-
     /// A value for each input that a template needs and gives no default.
     const INPUTS: &[(&str, &str)] = &[
+        ("domain", "app.example.com"),
+        ("clusterIssuer", "letsencrypt"),
         ("adminDomain", "admin.example.com"),
         ("adminEmail", "admin@example.com"),
         ("llmBaseUrl", "https://llm.example.com/v1"),
@@ -209,18 +190,18 @@ mod tests {
         ("storageSecret", "s3"),
     ];
 
-    fn inputs(dir: &TemplateDir) -> BTreeMap<String, String> {
+    fn inputs(dir: &TemplateDir) -> BTreeMap<String, Scalar> {
         dir.template
             .inputs
             .iter()
-            .filter(|i| i.required && i.default.is_none() && i.generate.is_none())
+            .filter(|i| i.required && i.generate.is_none())
             .map(|i| {
                 let value = INPUTS
                     .iter()
                     .find(|(name, _)| *name == i.name)
                     .unwrap_or_else(|| panic!("no test value for the input {}", i.name))
                     .1;
-                (i.name.clone(), value.to_owned())
+                (i.name.clone(), i.schema.parse(value).unwrap())
             })
             .collect()
     }
@@ -237,8 +218,6 @@ mod tests {
             let template = published(id, dir);
             let options = Options {
                 namespace: "shop",
-                domain: Some("app.example.com"),
-                cluster_issuer: Some("letsencrypt"),
                 inputs: &inputs,
             };
             let objects = template::render(id, &template, &dir.manifests, &options)
@@ -273,39 +252,33 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_domain_that_ends_the_yaml_string() {
+    fn a_value_does_not_add_objects() {
         let catalog = catalog();
         let dir = &catalog.templates["miniflux"];
         let miniflux = &published("miniflux", dir);
-        let none = BTreeMap::new();
-        let options = Options {
-            namespace: "shop",
-            domain: Some("rss.example.com"),
-            cluster_issuer: Some("letsencrypt"),
-            inputs: &none,
-        };
-        assert!(template::render("miniflux", miniflux, &dir.manifests, &options).is_ok());
+        let mut inputs = inputs(dir);
+        inputs.insert(
+            "domain".to_owned(),
+            Scalar::String("a.example.com'\nkind: Secret".to_owned()),
+        );
         let escaping = Options {
-            domain: Some("a.example.com'\nkind: Secret"),
-            ..options
+            namespace: "shop",
+            inputs: &inputs,
         };
         assert_eq!(
             template::render("miniflux", miniflux, &dir.manifests, &escaping).map_err(|e| e.code()),
-            Err("invalid-domain")
+            Err("invalid-value")
         );
     }
 
     #[test]
-    fn a_template_without_a_domain_needs_none() {
+    fn a_template_without_required_inputs_renders_without_values() {
         let catalog = catalog();
         let dir = &catalog.templates["error-pages"];
         let pages = published("error-pages", dir);
-        assert!(!pages.routes_domain());
         let none = BTreeMap::new();
         let options = Options {
             namespace: "shop",
-            domain: None,
-            cluster_issuer: None,
             inputs: &none,
         };
         let objects = template::render("error-pages", &pages, &dir.manifests, &options).unwrap();
@@ -322,63 +295,144 @@ mod tests {
                         "name": name,
                         "generate": {"type": "random", "bytes": 32, "encoding": "base64url"},
                         "secretRef": {"name": secret, "key": key},
-                        "validation": {"pattern": "x"},
+                        "schema": {"type": "string"},
                     })
                 })
                 .collect();
             complete(json!({ "inputs": inputs }))
         };
-        let check = |inputs| template::check("t", &template(inputs), "");
+        let check = |inputs| template::check("t", &template(inputs).template, "");
         assert!(check([("a", "s", "k"), ("b", "s", "l")]).is_ok());
         assert!(check([("a", "s", "k"), ("a", "s", "l")]).is_err());
         assert!(check([("a", "s", "k"), ("b", "s", "k")]).is_err());
     }
 
-    #[test]
-    fn manifests_use_only_given_inputs_and_a_routed_domain() {
-        let check = |manifests: &str, domains: bool| {
-            let services = if domains {
-                json!([{"name": "web", "domains": ["web"]}])
-            } else {
-                json!([])
-            };
-            let template = complete(json!({
-                    "services": services,
-                    "inputs": [
-                        {"name": "given", "validation": {"pattern": "[a-z]+"}, "default": "abc"},
-                        {
-                            "name": "made",
-                            "generate": {"type": "random", "bytes": 32, "encoding": "base64url"},
-                            "secretRef": {"name": "s", "key": "k"},
-                            "validation": {"pattern": "x"},
-                        },
-                    ],
-            }));
-            template::check("t", &template, manifests)
+    const CONFIG_MAP: &str =
+        "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: app}\ndata: {port: '8080'}\n";
+
+    /// Checks a template with the input `input` against [`CONFIG_MAP`] or `manifests`.
+    fn check_input(mut input: Value, manifests: &str) -> Result<(), RenderError> {
+        fill(&mut input, &json!({"name": "port", "required": false}));
+        template::check(
+            "t",
+            &complete(json!({ "inputs": [input] })).template,
+            manifests,
+        )
+    }
+
+    fn port(schema: Value, patch: Value) -> Value {
+        let object = |fields: Vec<(&str, Value)>| {
+            Value::Object(fields.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
         };
-        assert!(check("a: {{ .Inputs.given }}", false).is_ok());
-        assert!(check("a: {{ .Domain }}", true).is_ok());
-        for (manifests, domains) in [
-            ("a: {{ .Inputs.made }}", false),
-            ("a: {{ .Inputs.none }}", false),
-            ("a: {{ .Domain }}", false),
+        let target = json!({"kind": "ConfigMap", "name": "app"});
+        let patches = object(vec![
+            ("target", target),
+            ("patch", Value::Array(vec![patch])),
+        ]);
+        object(vec![
+            ("schema", schema),
+            ("patches", Value::Array(vec![patches])),
+        ])
+    }
+
+    #[test]
+    fn an_input_patches_what_the_objects_hold() {
+        let replace = json!({"op": "replace", "path": "/data/port", "value": "$value"});
+        let string = json!({"type": "string", "pattern": "^[0-9]+$", "default": "8080"});
+        assert!(check_input(port(string.clone(), replace.clone()), CONFIG_MAP).is_ok());
+        let add = json!({"op": "add", "path": "/data/class", "value": "$value"});
+        assert!(check_input(port(json!({"type": "string"}), add), CONFIG_MAP).is_ok());
+        for (input, manifests) in [
+            // The default is not what the object holds.
+            (
+                port(json!({"type": "string", "default": "80"}), replace.clone()),
+                CONFIG_MAP,
+            ),
+            // The object does not hold the path.
+            (
+                port(
+                    json!({"type": "string"}),
+                    json!({"op": "replace", "path": "/data/host", "value": "$value"}),
+                ),
+                CONFIG_MAP,
+            ),
+            // $value stands only for a whole value.
+            (
+                port(
+                    json!({"type": "string"}),
+                    json!({"op": "add", "path": "/data/url", "value": "https://$value"}),
+                ),
+                CONFIG_MAP,
+            ),
+            // No object is the target.
+            (
+                port(string.clone(), replace.clone()),
+                "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: web}\ndata: {port: '8080'}\n",
+            ),
+            // The installer sets the namespace.
+            (
+                port(string, replace),
+                "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: app, namespace: a}\ndata: {port: '8080'}\n",
+            ),
+            // An input that patches nothing.
+            (json!({"schema": {"type": "string"}}), CONFIG_MAP),
         ] {
-            assert!(check(manifests, domains).is_err(), "{manifests}");
+            assert!(
+                matches!(
+                    check_input(input.clone(), manifests),
+                    Err(RenderError::Broken { .. })
+                ),
+                "{input} {manifests}"
+            );
         }
     }
 
     #[test]
-    fn an_input_generates_random_values_and_its_default_matches_its_pattern() {
-        let check =
-            |input: Value| template::check("t", &complete(json!({ "inputs": [input] })), "");
-        let ok = json!({"name": "a", "validation": {"pattern": "[a-z]+"}, "default": "abc"});
-        assert!(check(ok).is_ok());
-        for bad in [
-            json!({"name": "a", "validation": {"pattern": "[a-z]+"}, "default": "ABC"}),
-            json!({"name": "a", "validation": {"pattern": "("}}),
-            json!({"name": "a", "validation": {"pattern": "x"}, "generate": {"type": "clusterIP"}}),
+    fn a_schema_has_an_anchored_portable_pattern_and_a_default_and_choices_that_fit_it() {
+        let replace = json!({"op": "replace", "path": "/data/port", "value": "$value"});
+        for schema in [
+            json!({"type": "string", "pattern": "[0-9]+", "default": "8080"}),
+            json!({"type": "string", "pattern": "^\\d+$", "default": "8080"}),
+            json!({"type": "string", "pattern": "^[0-9]+$", "default": "port"}),
+            json!({"type": "string", "enum": ["80", 443], "default": "8080"}),
+            json!({"type": "integer", "default": "8080"}),
         ] {
-            assert!(check(bad.clone()).is_err(), "{bad}");
+            assert!(
+                check_input(port(schema.clone(), replace.clone()), CONFIG_MAP).is_err(),
+                "{schema}"
+            );
         }
+    }
+
+    #[test]
+    fn a_generated_input_makes_a_random_string_and_patches_nothing() {
+        let generated = |extra: Value| {
+            let mut input = json!({
+                "name": "a",
+                "generate": {"type": "random", "bytes": 32, "encoding": "base64url"},
+                "secretRef": {"name": "s", "key": "k"},
+                "schema": {"type": "string"},
+            });
+            fill(&mut input, &extra);
+            input
+        };
+        let check = |input: Value| {
+            template::check(
+                "t",
+                &complete(json!({ "inputs": [input] })).template,
+                CONFIG_MAP,
+            )
+        };
+        assert!(check(generated(json!({}))).is_ok());
+        let mut other = generated(json!({}));
+        other["generate"] = json!({"type": "clusterIP"});
+        assert!(check(other).is_err());
+        let mut patches = generated(json!({}));
+        patches["patches"] = port(
+            json!({}),
+            json!({"op": "replace", "path": "/data/port", "value": "$value"}),
+        )["patches"]
+            .clone();
+        assert!(check(patches).is_err());
     }
 }

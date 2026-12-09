@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v2/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
 # Runs MongoDB replica sets from a PerconaServerMongoDB object in the tenant's
 # namespace, with scheduled backups to S3 through Percona Backup for MongoDB.
 # The database server is SSPL, so it is never on by default.
-apiVersion: catalog.zeabur.com/v2
+apiVersion: catalog.zeabur.com/v3
 kind: Component
 metadata:
   name: Percona Operator for MongoDB

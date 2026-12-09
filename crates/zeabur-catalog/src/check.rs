@@ -1,6 +1,6 @@
 //! `zeabur-catalog check`: the problems of a catalog checkout that CI finds without a cluster.
 //!
-//! Each component and template file must pass its schema in `schema/v2/`. The components must
+//! Each component and template file must pass its schema in `schema/v3/`. The components must
 //! then fit together: references, install order, contributions, settings, Secrets and what they
 //! provision, with the test data of each component's Rust test fixture.
 //! Each template must render, and fit the repository: its ID, services, version and requires. Then
@@ -22,7 +22,7 @@ use zeabur_catalog_engine::inputs::{Settings, secret_key};
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::check::StrictProblem;
 use zeabur_catalog_format::common::Generate;
-use zeabur_catalog_format::component::{HelmRelease, Release, Resources};
+use zeabur_catalog_format::component::{HelmRelease, InlineRelease, Release, Resources};
 use zeabur_catalog_format::problem::{
     ComponentProblem, FieldPath, Problem, Problems, QuantityProblem, SchemaProblem, TemplateProblem,
 };
@@ -66,7 +66,7 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
         let path = template_file(id);
         let mut found = Problems::new(&path);
         let checked = template::publish(id, dir)
-            .and_then(|published| template::check(id, &published, &dir.manifests));
+            .and_then(|published| template::check(id, &published.template, &dir.manifests));
         if let Err(e) = checked {
             let message = e.to_string();
             found.push(FieldPath::root(), TemplateProblem::Broken { message });
@@ -158,9 +158,9 @@ fn schema_problems(root: &Path) -> Result<(Vec<Problem>, BTreeMap<PathBuf, Value
     Ok((problems, files))
 }
 
-/// The validator of `schema/v2/<schema>`.
+/// The validator of `schema/v3/<schema>`.
 fn schema_validator(root: &Path, schema: &str) -> Result<jsonschema::Validator, String> {
-    let path = root.join("schema/v2").join(schema);
+    let path = root.join("schema/v3").join(schema);
     let schema: Value =
         serde_json::from_str(&read(&path)?).map_err(|e| format!("{}: {e}", path.display()))?;
     validator(&schema).map_err(|e| format!("{}: {e}", path.display()))
@@ -197,6 +197,18 @@ pub(crate) fn component_problems(catalog: &Catalog, tests: &Tests) -> Vec<Proble
     problems
 }
 
+/// Checks that each input of an inline release is given, not generated, and fits its objects.
+fn inline_inputs(release: &InlineRelease) -> Result<(), String> {
+    if let Some(input) = release.inputs.iter().find(|i| i.generate.is_some()) {
+        return Err(format!(
+            "{} is generated; only a template generates inputs",
+            input.name
+        ));
+    }
+    let objects = template::objects(&release.manifests)?;
+    template::check_inputs(&release.inputs, &objects)
+}
+
 fn problems_of(catalog: &Catalog, id: &str, component: &Component, found: &mut Problems) {
     let root = FieldPath::root();
     if !is_id(id) {
@@ -223,6 +235,15 @@ fn problems_of(catalog: &Catalog, id: &str, component: &Component, found: &mut P
             found.push(
                 root.clone().key("releases").index(i).key("urlDigests"),
                 ComponentProblem::UrlDigests { urls: r.urls.len() },
+            );
+        }
+        if let Release::Inline(r) = release
+            && !r.inputs.is_empty()
+            && let Err(message) = inline_inputs(r)
+        {
+            found.push(
+                root.clone().key("releases").index(i).key("inputs"),
+                ComponentProblem::Inputs { message },
             );
         }
     }
@@ -662,7 +683,7 @@ mod tests {
     #[test]
     fn the_schemas_assert_formats() {
         let schema: Value =
-            serde_json::from_str(&read(&root().join("schema/v2/component.schema.json")).unwrap())
+            serde_json::from_str(&read(&root().join("schema/v3/component.schema.json")).unwrap())
                 .unwrap();
         let validator = validator(&schema).unwrap();
         let mut component: Value = serde_saphyr::from_str(
@@ -677,7 +698,7 @@ mod tests {
     #[test]
     fn a_service_memory_writes_kilo_as_lowercase_k() {
         let file: Value = serde_json::from_str(
-            &read(&root().join("schema/v2/template-file.schema.json")).unwrap(),
+            &read(&root().join("schema/v3/template-file.schema.json")).unwrap(),
         )
         .unwrap();
         let schema = json!({"$defs": file["$defs"], "$ref": "#/$defs/Service"});
@@ -697,7 +718,7 @@ mod tests {
         assert!(!validator.is_valid(&service));
     }
 
-    /// Whether the file at `path`, with `edit` made to its text, passes `schema/v2/<schema>`.
+    /// Whether the file at `path`, with `edit` made to its text, passes `schema/v3/<schema>`.
     fn valid_with(schema: &str, path: &str, edit: (&str, &str)) -> bool {
         let text = read(&root().join(path)).unwrap();
         assert!(text.contains(edit.0), "{path} has no {:?}", edit.0);

@@ -2,9 +2,9 @@
 //!
 //! A service is each Deployment and StatefulSet, in the order of the objects, then each database
 //! of an operator that the catalog ships. Its ports are the ports of the Services that select its
-//! pods, its requests and limits are the sum of its containers and native sidecars, its domains are
-//! the hosts of the Ingresses and `HTTPRoute` objects that route to those Services, and its Pod
-//! Security level is the most restrictive level its pods meet.
+//! pods, its requests and limits are the sum of its containers and native sidecars, and its Pod
+//! Security level is the most restrictive level its pods meet. Each host of an Ingress or an
+//! `HTTPRoute` routes to a service.
 //!
 //! [template-format]: https://github.com/zeabur-oss/catalog/blob/main/docs/reference/template-format.mdx
 
@@ -212,7 +212,6 @@ struct Source {
     resources: Vec<Option<ResourceRequirements>>,
     pod_security: PodSecurity,
     ports: Vec<Port>,
-    domains: Vec<String>,
 }
 
 /// The services that `objects`, the objects of one template, give.
@@ -229,7 +228,7 @@ pub fn derive(objects: &[Value]) -> Derived {
         .collect();
     let mut sources = workloads(objects, &heads, &mut derived);
     let services = select(objects, &heads, &mut sources, &mut derived);
-    routes(objects, &heads, &services, &mut sources, &mut derived);
+    routes(objects, &heads, &services, &mut derived);
     let mut names = BTreeSet::new();
     for source in sources {
         if !names.insert(source.name.clone()) {
@@ -245,7 +244,6 @@ pub fn derive(objects: &[Value]) -> Derived {
             pod_security: source.pod_security,
             ports: source.ports,
             resources,
-            domains: source.domains,
         });
     }
     derived
@@ -298,7 +296,6 @@ fn workloads(objects: &[Value], heads: &[Head], derived: &mut Derived) -> Vec<So
                     .collect(),
                 pod_security,
                 ports: Vec::new(),
-                domains: Vec::new(),
             });
         } else if let Some(database) = DATABASES
             .iter()
@@ -324,7 +321,6 @@ fn workloads(objects: &[Value], heads: &[Head], derived: &mut Derived) -> Vec<So
                     name: port_name.to_owned(),
                     port,
                 }],
-                domains: Vec::new(),
             });
         }
     }
@@ -448,7 +444,6 @@ fn routes(
     objects: &[Value],
     heads: &[Head],
     services: &BTreeMap<String, Selected>,
-    sources: &mut [Source],
     derived: &mut Derived,
 ) {
     for (object, head) in objects.iter().zip(heads) {
@@ -516,16 +511,8 @@ fn routes(
                 let routed = services
                     .get(&name)
                     .filter(|s| !s.sources.is_empty() && port.is_on(&s.service));
-                let Some(selected) = routed else {
+                if routed.is_none() {
                     derived.push(&at, LintRule::UnroutedHost { host: host.clone() });
-                    continue;
-                };
-                for i in &selected.sources {
-                    if let Some(source) = sources.get_mut(*i)
-                        && !source.domains.contains(&host)
-                    {
-                        source.domains.push(host.clone());
-                    }
                 }
             }
         }
@@ -702,12 +689,6 @@ mod tests {
             route("other", "other.example.com", Some("other")),
         ];
         let derived = derive(&objects);
-        let domains: Vec<&str> = derived
-            .services
-            .iter()
-            .flat_map(|s| s.domains.iter().map(String::as_str))
-            .collect();
-        assert_eq!(domains, ["local.example.com", "same.example.com"]);
         let unrouted: Vec<(&str, &LintRule)> = derived
             .problems
             .iter()

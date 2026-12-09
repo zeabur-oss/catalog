@@ -126,7 +126,7 @@
     },
     {
       "id": "victoria-logs",
-      "sourceDigest": "h1:ICc3fy7KpC5ZTNtGE6dptYmojE8TwglVWnjZvdjnChE="
+      "sourceDigest": "h1:lO2TxE4zcn6pO3YkMCMJRlfMHnYRzVxRPjE8VVMT/fk="
     },
     {
       "id": "victoria-metrics",
@@ -144,7 +144,7 @@
   "templates": [
     {
       "id": "ghost",
-      "sourceDigest": "h1:J2f9kjbkefDs0A64HLGUI5iVpuNxj4hf8mD5MCZ8IxI="
+      "sourceDigest": "h1:Ceg66Q+KExz4hUGBsVx84t9HxQJGpkV8stlaru3BQTQ="
     }
   ]
 }

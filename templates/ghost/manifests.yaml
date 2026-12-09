@@ -2,7 +2,6 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: ghost-data
-  namespace: '{{ .Namespace }}'
 spec:
   accessModes:
   - ReadWriteOnce
@@ -14,7 +13,6 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: ghost
-  namespace: '{{ .Namespace }}'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/ghost/
 spec:
@@ -61,9 +59,9 @@ spec:
             memory: 128Mi
         env:
         - name: DOMAIN
-          value: '{{ .Domain }}'
+          value: 'example.com'
         - name: OWNER_EMAIL
-          value: '{{ .Inputs.ownerEmail }}'
+          value: 'owner@example.com'
         - name: OWNER_PASSWORD
           valueFrom:
             secretKeyRef:
@@ -138,8 +136,10 @@ spec:
             cpu: '2'
             memory: 1Gi
         env:
+        - name: DOMAIN
+          value: 'example.com'
         - name: url
-          value: https://{{ .Domain }}
+          value: https://$(DOMAIN)
         - name: database__client
           value: mysql
         - name: database__connection__host
@@ -158,24 +158,24 @@ spec:
         - name: mail__transport
           value: SMTP
         - name: mail__from
-          value: '{{ .Inputs.smtpFrom }}'
+          value: 'ghost@example.com'
         - name: mail__options__host
-          value: '{{ .Inputs.smtpHost }}'
+          value: 'smtp.example.com'
         - name: mail__options__port
-          value: '{{ .Inputs.smtpPort }}'
+          value: '587'
         - name: mail__options__secure
-          value: '{{ .Inputs.smtpSecure }}'
+          value: 'false'
         - name: mail__options__requireTLS
           value: 'true'
         - name: mail__options__auth__user
           valueFrom:
             secretKeyRef:
-              name: '{{ .Inputs.smtpSecret }}'
+              name: 'smtp'
               key: username
         - name: mail__options__auth__pass
           valueFrom:
             secretKeyRef:
-              name: '{{ .Inputs.smtpSecret }}'
+              name: 'smtp'
               key: password
         - name: logging__transports
           value: '["stdout"]'
@@ -215,7 +215,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: ghost
-  namespace: '{{ .Namespace }}'
 spec:
   selector:
     app.kubernetes.io/name: ghost
@@ -228,17 +227,16 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: ghost
-  namespace: '{{ .Namespace }}'
   annotations:
-    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+    cert-manager.io/cluster-issuer: 'letsencrypt'
 spec:
   ingressClassName: traefik
   tls:
   - hosts:
-    - '{{ .Domain }}'
+    - 'example.com'
     secretName: ghost-tls
   rules:
-  - host: '{{ .Domain }}'
+  - host: 'example.com'
     http:
       paths:
       - path: /
@@ -255,7 +253,6 @@ apiVersion: moco.cybozu.com/v1beta2
 kind: MySQLCluster
 metadata:
   name: ghost-mysql
-  namespace: '{{ .Namespace }}'
   annotations:
     zeabur.com/app-database: ghost
     zeabur.com/app-secret: ghost-mysql-app
@@ -315,7 +312,6 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: ghost-mysql-app-setup
-  namespace: '{{ .Namespace }}'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/ghost/
 spec:

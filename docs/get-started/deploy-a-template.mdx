@@ -38,12 +38,12 @@ Replace `<id>` with the template ID and `app` with the project:
 ```sh
 umask 077
 zeaburctl templates export <id> --project app \
-  --domain app.example.com --cluster-issuer letsencrypt --set <name>=<value> > app.yaml
+  --set domain=app.example.com --set clusterIssuer=letsencrypt --set <name>=<value> > app.yaml
 kubectl diff --server-side -f app.yaml
 kubectl apply --server-side -f app.yaml
 ```
 
-Give each input the template asks for with `--set <name>=<value>`. An input you don't give, a missing `--domain` and a missing `--cluster-issuer` appear as `<name>` placeholders: export again with their values before you apply. If the cluster lacks a component that the template requires, `zeaburctl` says so and names the `zeaburctl components export` command that installs it. Prepare object storage buckets and credentials beforehand.
+Give each input with `--set <name>=<value>`. A template with a domain has the inputs `domain` and `clusterIssuer`, the name of a cert-manager ClusterIssuer. When a required input is missing, `zeaburctl` exports nothing and names it. An optional input you don't give keeps the value in the template. If the cluster lacks a component that the template requires, `zeaburctl` says so and names the `zeaburctl components export` command that installs it. Prepare object storage buckets and credentials beforehand.
 
 The output starts with the Secrets that hold the template's generated passwords and keys. Each export generates new values, so export once and apply that file. Applying a later export again replaces the passwords of a running application. Don't commit the file to version control.
 
@@ -77,7 +77,7 @@ To roll back the application, check database and storage compatibility first, th
 
 ## Generated inputs
 
-Generated inputs include `secretRef` (`name` and `key`, in the template's namespace) and a `validation.pattern` that must match the entire generated value.
+Generated inputs include `secretRef` (`name` and `key`, in the template's namespace) and a `schema` whose `pattern` matches the whole generated value.
 
 | Field | Description |
 | --- | --- |

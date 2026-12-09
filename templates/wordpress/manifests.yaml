@@ -2,7 +2,6 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: wordpress-config
-  namespace: '{{ .Namespace }}'
 data:
   nginx.conf: "worker_processes auto;\npid /tmp/nginx.pid;\nerror_log /dev/stderr warn;\nevents { worker_connections\
     \ 1024; }\nhttp {\n  include /etc/nginx/mime.types;\n  default_type application/octet-stream;\n  access_log\
@@ -32,7 +31,6 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: wordpress-data
-  namespace: '{{ .Namespace }}'
 spec:
   accessModes:
   - ReadWriteOnce
@@ -44,7 +42,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: wordpress
-  namespace: '{{ .Namespace }}'
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/wordpress/
 spec:
@@ -123,6 +120,9 @@ spec:
           timeoutSeconds: 3
           failureThreshold: 6
         env:
+        - &domain
+          name: DOMAIN
+          value: 'example.com'
         - &id002
           name: WORDPRESS_DB_HOST
           value: mariadb:3306
@@ -140,7 +140,7 @@ spec:
               key: database-password
         - &id006
           name: WORDPRESS_CONFIG_EXTRA
-          value: define('WP_HOME', 'https://{{ .Domain }}'); define('WP_SITEURL', 'https://{{ .Domain }}'); define('FORCE_SSL_ADMIN',
+          value: define('WP_HOME', 'https://$(DOMAIN)'); define('WP_SITEURL', 'https://$(DOMAIN)'); define('FORCE_SSL_ADMIN',
             true); define('MYSQL_CLIENT_FLAGS', MYSQLI_CLIENT_SSL);
         - &id007
           name: WORDPRESS_AUTH_KEY
@@ -285,6 +285,7 @@ spec:
             memory: 1Gi
         volumeMounts: *id001
         env:
+        - *domain
         - *id002
         - *id003
         - *id004
@@ -322,6 +323,7 @@ spec:
             memory: 1Gi
         volumeMounts: *id001
         env:
+        - *domain
         - *id002
         - *id003
         - *id004
@@ -340,7 +342,7 @@ spec:
         - name: WP_CLI_CACHE_DIR
           value: /tmp/wp-cli-cache
         - name: WORDPRESS_ADMIN_EMAIL
-          value: '{{ .Inputs.adminEmail }}'
+          value: 'admin@example.com'
         - name: WORDPRESS_ADMIN_PASSWORD
           valueFrom:
             secretKeyRef:
@@ -350,7 +352,7 @@ spec:
         - /bin/sh
         - -ec
         - cp /usr/local/bin/wp /tools/wp; n=0; until wp db check --quiet --ssl --ssl-ca=/database-ca/ca.crt --ssl-verify-server-cert; do n=$((n+1)); [ "$n" -lt 120 ] || exit
-          1; sleep 5; done; if ! wp core is-installed; then wp core install --url="https://{{ .Domain }}" --title="WordPress"
+          1; sleep 5; done; if ! wp core is-installed; then wp core install --url="https://$(DOMAIN)" --title="WordPress"
           --admin_user=admin --admin_password="$WORDPRESS_ADMIN_PASSWORD" --admin_email="$WORDPRESS_ADMIN_EMAIL"
           --skip-email; fi
 ---
@@ -358,7 +360,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: wordpress
-  namespace: '{{ .Namespace }}'
 spec:
   selector:
     app: wordpress
@@ -371,19 +372,18 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: wordpress
-  namespace: '{{ .Namespace }}'
   annotations:
-    cert-manager.io/cluster-issuer: '{{ .ClusterIssuer }}'
+    cert-manager.io/cluster-issuer: 'letsencrypt'
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: 'true'
 spec:
   ingressClassName: traefik
   tls:
   - hosts:
-    - '{{ .Domain }}'
+    - 'example.com'
     secretName: wordpress-tls
   rules:
-  - host: '{{ .Domain }}'
+  - host: 'example.com'
     http:
       paths:
       - path: /
@@ -398,14 +398,12 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: mariadb-workload
-  namespace: '{{ .Namespace }}'
 automountServiceAccountToken: false
 ---
 apiVersion: k8s.mariadb.com/v1alpha1
 kind: MariaDB
 metadata:
   name: mariadb
-  namespace: '{{ .Namespace }}'
 spec:
   podMetadata:
     labels:
@@ -448,7 +446,6 @@ apiVersion: k8s.mariadb.com/v1alpha1
 kind: Database
 metadata:
   name: wordpress
-  namespace: '{{ .Namespace }}'
 spec:
   mariaDbRef: {name: mariadb, waitForIt: true}
   name: zeabur
@@ -460,7 +457,6 @@ apiVersion: k8s.mariadb.com/v1alpha1
 kind: User
 metadata:
   name: wordpress
-  namespace: '{{ .Namespace }}'
 spec:
   mariaDbRef: {name: mariadb, waitForIt: true}
   name: wordpress
@@ -476,7 +472,6 @@ apiVersion: k8s.mariadb.com/v1alpha1
 kind: Grant
 metadata:
   name: wordpress
-  namespace: '{{ .Namespace }}'
 spec:
   mariaDbRef: {name: mariadb, waitForIt: true}
   username: wordpress
