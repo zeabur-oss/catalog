@@ -1166,10 +1166,15 @@ impl<'a> World<'a> {
             else {
                 continue;
             };
-            let objects = cluster
-                .list(&api_resource(served), None, None)
-                .await
-                .map_err(read_error(format!("{crd} objects")))?;
+            // The facts are older than this list. Deleting a CRD deletes its objects, and its API
+            // answers 404 once the CRD is gone, so a 404 means no objects [k8s-crd-finalizer].
+            //
+            // [k8s-crd-finalizer]: https://github.com/kubernetes/kubernetes/blob/master/staging/src/k8s.io/apiextensions-apiserver/pkg/controller/finalizer/crd_finalizer.go
+            let objects = match cluster.list(&api_resource(served), None, None).await {
+                Ok(objects) => objects,
+                Err(error) if error.is_not_found() => continue,
+                Err(error) => return Err(read_error(format!("{crd} objects"))(error)),
+            };
             for object in objects {
                 let namespace = object.metadata.namespace.clone().unwrap_or_default();
                 let written_for = (object.metadata.labels.as_ref()).and_then(|l| l.get(COMPONENT));

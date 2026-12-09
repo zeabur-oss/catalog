@@ -277,6 +277,37 @@ fn a_removal_is_refused_while_another_component_needs_it() {
     assert!(add_on.ours);
 }
 
+/// Given discovery that still lists the add-on's CRD, when the CRD is gone by the time its
+/// objects are listed and the list answers `404`, then the removal has no users to refuse it.
+#[test]
+fn a_removal_finds_no_users_of_a_crd_that_is_gone() {
+    let httpscaledobjects = served(
+        "http.keda.sh",
+        "v1alpha1",
+        "httpscaledobjects",
+        "HTTPScaledObject",
+        true,
+    );
+    let cluster = k3s_serving(true, vec![httpscaledobjects]);
+    let install = plan(
+        &cluster,
+        Action::Install,
+        "keda-http-add-on",
+        &Values::new(),
+    )
+    .unwrap();
+    write(&cluster, &install, &["keda", "keda-http-add-on"]);
+    cluster.drop_api(&ApiResource {
+        group: "http.keda.sh".to_owned(),
+        version: "v1alpha1".to_owned(),
+        api_version: "http.keda.sh/v1alpha1".to_owned(),
+        kind: "HTTPScaledObject".to_owned(),
+        plural: "httpscaledobjects".to_owned(),
+    });
+    let removal = plan(&cluster, Action::Remove, "keda-http-add-on", &Values::new()).unwrap();
+    assert!(removal.ours);
+}
+
 /// Given `crowdsec` installed with its values in Traefik's chart, when its removal is planned,
 /// then Traefik's chart is first written again without them, then `crowdsec`'s objects are
 /// deleted with the preconditions read, and the plan lists what stays.
