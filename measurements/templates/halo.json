@@ -1,0 +1,43 @@
+{
+  "template": "halo",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "halo-db",
+          "kind": "Cluster",
+          "memory": "64Mi",
+          "cpu": "6m"
+        },
+        {
+          "workload": "halo",
+          "kind": "StatefulSet",
+          "memory": "350Mi",
+          "cpu": "8m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "halohub/halo",
+          "version": "2.27.3",
+          "digest": "sha256:94ca6f3446383217d9a5a2bbed1d41a255330ba57d03ac4d0273736357ff501d"
+        }
+      ],
+      "sourceDigest": "h1:wyJ+UcKMpAPb/o2O5Tp0V6Xp2mzPOdm9fb1DxiZ3KoI=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "cloudnative-pg": "h1:r3u7TzQgChu/cw4B2E1AQEH+LfpFQfOYVmJvQXEV0Mc=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ]
+}
