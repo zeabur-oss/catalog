@@ -103,6 +103,29 @@ Each patch has a `target`, an object of `manifests.yaml` by its `group` (left ou
 - Each target names one object of `manifests.yaml` as the file writes it, before any patch applies. An input may rename an object, and the targets of other inputs still find it by its first name.
 - An input named `domain` holds the domain of the app, and one named `clusterIssuer` holds the name of a cert-manager `ClusterIssuer`. A client may fill them in for the person.
 
-The inline releases of a [component](component-format.mdx) take `inputs` with the same rules.
+## Input groups
+
+A form shows the inputs in blocks. `groups` lists the blocks, and an input names one with `group`:
+
+```yaml
+groups:
+  - name: email
+    label: Email
+    description: The SMTP server that Ghost sends mail through.
+    locales:
+      zh-TW: {label: 寄信, description: "Ghost 寄信用的 SMTP 伺服器。"}
+      zh-CN: {label: 发信, description: "Ghost 发信用的 SMTP 服务器。"}
+inputs:
+  - name: smtpHost
+    group: email
+    ...
+```
+
+- The inputs without `group` are the first block. The groups follow in the order that `groups` lists them.
+- Each group has a `label` of at most 40 characters and a `description`, in English and in each language of `config/locales.yaml`.
+- `group` names an entry of `groups`, and each entry has at least one input. `zeabur-catalog check` refuses an unknown group, a group without inputs and two groups with the same name.
+- A generated input takes no `group`.
+
+The inline releases of a [component](component-format.mdx) take `inputs` with the same rules, without `group`.
 
 [How clients render templates](template-clients.mdx) gives the checks before rendering and the labels every object gets.
