@@ -22,6 +22,14 @@ metadata:
 
 requires: [{component: percona-mongodb}]
 
+groups:
+  - name: resources
+    label: Resources
+    description: The storage, CPU and memory of each member.
+    locales:
+      zh-TW: {label: 資源, description: "每個成員的儲存空間、CPU 和記憶體。"}
+      zh-CN: {label: 资源, description: "每个成员的存储空间、CPU 和内存。"}
+
 inputs:
   # The default is the version that Percona's version service recommends for
   # operator 1.23.1, pinned by digest. Renovate does not move this image
@@ -74,6 +82,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/replsets/0/size, value: $value}
   - name: storage
+    group: resources
     label: Storage per member
     description: Size of each member's volume, such as 10Gi.
     locales:
@@ -86,6 +95,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/replsets/0/volumeSpec/persistentVolumeClaim/resources/requests/storage, value: $value}
   - name: cpuRequest
+    group: resources
     label: CPU reserved per member
     description: The CPU each member is promised, in cores or millicores, such as 100m.
     locales:
@@ -98,6 +108,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/replsets/0/resources/requests/cpu, value: $value}
   - name: cpuLimit
+    group: resources
     label: CPU limit per member
     description: The most CPU each member can use, in cores or millicores, such as 1.
     locales:
@@ -111,6 +122,7 @@ inputs:
           - {op: replace, path: /spec/replsets/0/resources/limits/cpu, value: $value}
   # MongoDB's cache takes half of the memory limit less 1 GiB, at least 256 MiB.
   - name: memory
+    group: resources
     label: Memory per member
     description: The memory each member is promised and may use, such as 1Gi or 2Gi.
     locales:

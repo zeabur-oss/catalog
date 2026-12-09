@@ -31,6 +31,14 @@ requires:
   - {component: traefik}
   - {component: cert-manager}
 
+groups:
+  - name: storage
+    label: Object storage
+    description: The S3-compatible bucket that Dify keeps its files in.
+    locales:
+      zh-TW: {label: 物件儲存, description: "Dify 存放檔案用的 S3 相容儲存桶。"}
+      zh-CN: {label: 对象存储, description: "Dify 存放文件用的 S3 兼容存储桶。"}
+
 inputs:
   - name: domain
     label: Domain
@@ -96,6 +104,7 @@ inputs:
     secretRef: {name: dify-secrets, key: sandbox-key}
     schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: storageEndpoint
+    group: storage
     label: Storage endpoint
     locales:
       zh-TW:
@@ -120,6 +129,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/17/value, value: $value}
   - name: storageRegion
+    group: storage
     label: Storage region
     locales:
       zh-TW:
@@ -142,6 +152,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/18/value, value: $value}
   - name: storageBucket
+    group: storage
     label: Storage bucket
     locales:
       zh-TW:
@@ -164,6 +175,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/19/value, value: $value}
   - name: storageSecret
+    group: storage
     label: Storage credentials secret
     locales:
       zh-TW:
@@ -191,6 +203,7 @@ inputs:
           - {op: replace, path: /spec/template/spec/containers/0/env/57/valueFrom/secretKeyRef/name, value: $value}
           - {op: replace, path: /spec/template/spec/containers/0/env/58/valueFrom/secretKeyRef/name, value: $value}
   - name: storageCASecret
+    group: storage
     label: Storage CA secret
     locales:
       zh-TW:
@@ -217,6 +230,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/template/spec/volumes/2/secret/secretName, value: $value}
   - name: storageCAFile
+    group: storage
     label: Storage CA file
     locales:
       zh-TW:

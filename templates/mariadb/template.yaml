@@ -19,6 +19,14 @@ metadata:
 
 requires: [{component: mariadb-operator}]
 
+groups:
+  - name: resources
+    label: Resources
+    description: The storage, CPU and memory of the database.
+    locales:
+      zh-TW: {label: 資源, description: "資料庫的儲存空間、CPU 和記憶體。"}
+      zh-CN: {label: 资源, description: "数据库的存储空间、CPU 和内存。"}
+
 inputs:
   # The default is the newest patch release of the 12.3 long-term support series, pinned by
   # digest. Renovate moves the default and metadata.version together.
@@ -35,6 +43,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/image, value: $value}
   - name: storage
+    group: resources
     label: Storage
     description: Size of the database volume, such as 10Gi.
     locales:
@@ -47,6 +56,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/storage/size, value: $value}
   - name: cpuRequest
+    group: resources
     label: CPU reserved
     description: The CPU the database is promised, in cores or millicores, such as 100m.
     locales:
@@ -59,6 +69,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/resources/requests/cpu, value: $value}
   - name: cpuLimit
+    group: resources
     label: CPU limit
     description: The most CPU the database can use, in cores or millicores, such as 1.
     locales:
@@ -71,6 +82,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/resources/limits/cpu, value: $value}
   - name: memory
+    group: resources
     label: Memory
     description: The memory the database is promised and may use, such as 512Mi or 2Gi.
     locales:

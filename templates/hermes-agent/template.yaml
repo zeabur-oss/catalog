@@ -17,6 +17,14 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
+groups:
+  - name: provider
+    label: Model provider
+    description: The OpenAI-compatible provider and model that Hermes Agent calls.
+    locales:
+      zh-TW: {label: 模型服務, description: "Hermes Agent 呼叫的 OpenAI 相容模型服務和模型。"}
+      zh-CN: {label: 模型服务, description: "Hermes Agent 调用的 OpenAI 兼容模型服务和模型。"}
+
 inputs:
   - name: domain
     label: Domain
@@ -47,6 +55,7 @@ inputs:
         patch:
           - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
   - name: providerSecret
+    group: provider
     label: Provider API key secret
     locales:
       zh-TW:
@@ -66,6 +75,7 @@ inputs:
           - {op: replace, path: /spec/template/spec/containers/0/env/10/valueFrom/secretKeyRef/name, value: $value}
           - {op: replace, path: /spec/template/spec/initContainers/0/env/3/valueFrom/secretKeyRef/name, value: $value}
   - name: model
+    group: provider
     label: Model
     locales:
       zh-TW:
@@ -90,6 +100,7 @@ inputs:
     secretRef: {name: hermes-secrets, key: api-key}
     schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: providerEndpoint
+    group: provider
     label: API endpoint
     locales:
       zh-TW:

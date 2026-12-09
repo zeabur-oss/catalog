@@ -18,6 +18,14 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}, {component: moco}]
 
+groups:
+  - name: email
+    label: Email
+    description: The SMTP server that Ghost sends mail through.
+    locales:
+      zh-TW: {label: 寄信, description: "Ghost 寄信用的 SMTP 伺服器。"}
+      zh-CN: {label: 发信, description: "Ghost 发信用的 SMTP 服务器。"}
+
 inputs:
   - name: domain
     label: Domain
@@ -79,6 +87,7 @@ inputs:
     secretRef: {name: ghost-mysql-app, key: password}
     schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
   - name: smtpHost
+    group: email
     label: SMTP host
     locales:
       zh-TW:
@@ -95,6 +104,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/10/value, value: $value}
   - name: smtpPort
+    group: email
     label: SMTP port
     locales:
       zh-TW:
@@ -111,6 +121,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/11/value, value: $value}
   - name: smtpSecure
+    group: email
     label: SMTP encryption
     locales:
       zh-TW:
@@ -127,6 +138,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/12/value, value: $value}
   - name: smtpFrom
+    group: email
     label: Sender address
     locales:
       zh-TW:
@@ -143,6 +155,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/9/value, value: $value}
   - name: smtpSecret
+    group: email
     label: SMTP credentials secret
     locales:
       zh-TW:
