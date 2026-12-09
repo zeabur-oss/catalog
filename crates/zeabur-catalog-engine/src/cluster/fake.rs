@@ -67,6 +67,8 @@ struct State {
     objects: BTreeMap<Key, DynamicObject>,
     /// `(group, plural)` of the resources that answer `403`.
     refused: BTreeSet<(String, String)>,
+    /// `(group, plural)` of the resources whose API is gone and answers `404`.
+    gone: BTreeSet<(String, String)>,
     failing: BTreeMap<Key, Status>,
     /// The `Warning` headers of each apply of an object.
     warning: BTreeMap<Key, Vec<String>>,
@@ -165,6 +167,14 @@ impl FakeCluster {
             .insert((resource.group.clone(), resource.plural.clone()));
     }
 
+    /// Every read of `resource` answers `404`, as kube-apiserver answers for a deleted CRD while
+    /// discovery still lists it.
+    pub(crate) fn drop_api(&self, resource: &ApiResource) {
+        self.state()
+            .gone
+            .insert((resource.group.clone(), resource.plural.clone()));
+    }
+
     /// Every apply of the object, a dry run and a settings apply too, fails with `status`, as
     /// admission or a field conflict fails it.
     pub(crate) fn fail_apply(
@@ -220,6 +230,12 @@ impl FakeCluster {
         label_selector: Option<&str>,
     ) -> Result<Vec<DynamicObject>, ClusterError> {
         let state = self.read(resource)?;
+        if state
+            .gone
+            .contains(&(resource.group.clone(), resource.plural.clone()))
+        {
+            return Err(status(404, "NotFound", "404 page not found"));
+        }
         Ok(state
             .objects
             .iter()
