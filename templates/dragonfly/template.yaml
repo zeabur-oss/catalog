@@ -23,6 +23,14 @@ metadata:
 
 requires: [{component: dragonfly-operator}]
 
+groups:
+  - name: resources
+    label: Resources
+    description: The storage, CPU and memory of each member.
+    locales:
+      zh-TW: {label: 資源, description: "每個成員的儲存空間、CPU 和記憶體。"}
+      zh-CN: {label: 资源, description: "每个成员的存储空间、CPU 和内存。"}
+
 inputs:
   - name: name
     label: Database name
@@ -58,6 +66,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/replicas, value: $value}
   - name: storage
+    group: resources
     label: Snapshot storage per member
     description: Size of the volume that keeps each member's snapshots, such as 2Gi.
     locales:
@@ -70,6 +79,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/snapshot/persistentVolumeClaimSpec/resources/requests/storage, value: $value}
   - name: cpuRequest
+    group: resources
     label: CPU reserved per member
     description: The CPU each member is promised, in cores or millicores, such as 100m.
     locales:
@@ -82,6 +92,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/resources/requests/cpu, value: $value}
   - name: cpuLimit
+    group: resources
     label: CPUs per member
     description: The most CPU each member can use, in whole cores. Dragonfly runs one thread per core.
     locales:
@@ -94,6 +105,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/resources/limits/cpu, value: $value}
   - name: memory
+    group: resources
     label: Memory per member
     description: The memory each member is promised and may use, such as 384Mi. Keep it above the data limit.
     locales:
@@ -107,6 +119,7 @@ inputs:
           - {op: replace, path: /spec/resources/limits/memory, value: $value}
           - {op: replace, path: /spec/resources/requests/memory, value: $value}
   - name: maxMemory
+    group: resources
     label: Data limit per member
     description: The most data each member keeps, in megabytes, such as 256mb. Dragonfly needs at least 256mb for each CPU.
     locales:

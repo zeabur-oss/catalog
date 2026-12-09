@@ -41,11 +41,34 @@ pub struct Template {
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
     pub requires: Vec<Reference>,
+    /// The blocks a form shows inputs in, in order, after the inputs without a `group`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Group>,
     /// Values a person gives or the installer generates.
     #[serde(default)]
     pub inputs: Vec<Input>,
     /// What it exposes and how its risks are mitigated.
     pub security: Security,
+}
+
+/// A block of a template's form: the inputs whose `group` names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "schema", schemars(rename = "InputGroup"))]
+#[serde(rename_all = "camelCase")]
+pub struct Group {
+    /// Its name, camelCase, as an input's `group` gives it.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::INPUT)))]
+    pub name: String,
+    /// A short title for the block, in English.
+    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 40)))]
+    pub label: String,
+    /// What the inputs of the block set, in English.
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
+    pub description: String,
+    /// The label and description in other languages.
+    #[cfg_attr(feature = "schema", schemars(extend("propertyNames" = {"type": "string", "pattern": crate::schema::pattern::LOCALE})))]
+    pub locales: Locales<InputLocale>,
 }
 
 /// A template as `templates/<id>.json` publishes it: `template.yaml` with the services that

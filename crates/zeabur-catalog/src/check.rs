@@ -197,7 +197,8 @@ pub(crate) fn component_problems(catalog: &Catalog, tests: &Tests) -> Vec<Proble
     problems
 }
 
-/// Checks that each input of an inline release is given, not generated, and fits its objects.
+/// Checks that each input of an inline release is given, not generated, names no group, and fits
+/// its objects.
 fn inline_inputs(release: &InlineRelease) -> Result<(), String> {
     if let Some(input) = release.inputs.iter().find(|i| i.generate.is_some()) {
         return Err(format!(
@@ -205,6 +206,7 @@ fn inline_inputs(release: &InlineRelease) -> Result<(), String> {
             input.name
         ));
     }
+    template::check_groups(&[], &release.inputs)?;
     let objects = template::objects(&release.manifests)?;
     template::check_inputs(&release.inputs, &objects)
 }

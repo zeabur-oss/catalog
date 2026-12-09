@@ -103,6 +103,29 @@ security:
 - 每個 target 都指向 `manifests.yaml` 裡剛好一個物件，以檔案原本的寫法為準，不受其他修補影響。某個輸入改了物件名稱，其他輸入的 target 仍用原本的名稱找到它。
 - 名為 `domain` 的輸入是應用程式的網域，名為 `clusterIssuer` 的輸入是 cert-manager `ClusterIssuer` 的名稱。用戶端可以替使用者先填好。
 
-[元件](component-format.mdx)的 inline release 也能寫 `inputs`，規則相同。
+## 輸入分組
+
+表單把輸入分成幾個區塊顯示。`groups` 列出區塊，輸入用 `group` 指定自己在哪一塊：
+
+```yaml
+groups:
+  - name: email
+    label: Email
+    description: The SMTP server that Ghost sends mail through.
+    locales:
+      zh-TW: {label: 寄信, description: "Ghost 寄信用的 SMTP 伺服器。"}
+      zh-CN: {label: 发信, description: "Ghost 发信用的 SMTP 服务器。"}
+inputs:
+  - name: smtpHost
+    group: email
+    ...
+```
+
+- 沒寫 `group` 的輸入是第一塊，接著照 `groups` 列的順序排各組。
+- 每組都有不超過 40 個字元的 `label` 和 `description`，英文和 `config/locales.yaml` 的每種語言都要寫。
+- `group` 要是 `groups` 裡有的名稱，每組至少要有一個輸入。不認得的組、沒有輸入的組、兩組同名，`zeabur-catalog check` 都會擋下。
+- 自動產生的輸入不寫 `group`。
+
+[元件](component-format.mdx)的 inline release 也能寫 `inputs`，規則相同，但不能寫 `group`。
 
 渲染前的檢查和每個物件都會加上的 label，見[用戶端如何渲染範本](template-clients.mdx)。

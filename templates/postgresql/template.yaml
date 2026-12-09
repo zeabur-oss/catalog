@@ -19,6 +19,14 @@ metadata:
 
 requires: [{component: cloudnative-pg}]
 
+groups:
+  - name: resources
+    label: Resources
+    description: The storage, CPU and memory of each member.
+    locales:
+      zh-TW: {label: 資源, description: "每個成員的儲存空間、CPU 和記憶體。"}
+      zh-CN: {label: 资源, description: "每个成员的存储空间、CPU 和内存。"}
+
 inputs:
   - name: name
     label: Database name
@@ -57,6 +65,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/instances, value: $value}
   - name: storage
+    group: resources
     label: Storage per member
     description: Size of each member's volume, such as 5Gi.
     locales:
@@ -69,6 +78,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/storage/size, value: $value}
   - name: storageClass
+    group: resources
     label: Storage class
     description: The StorageClass of the database volume. Leave it empty for the cluster's default.
     locales:
@@ -81,6 +91,7 @@ inputs:
         patch:
           - {op: add, path: /spec/storage/storageClass, value: $value}
   - name: cpuRequest
+    group: resources
     label: CPU reserved per member
     description: The CPU each member is promised, in cores or millicores, such as 100m.
     locales:
@@ -93,6 +104,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/resources/requests/cpu, value: $value}
   - name: cpuLimit
+    group: resources
     label: CPU limit per member
     description: The most CPU each member can use, in cores or millicores, such as 1.
     locales:
@@ -105,6 +117,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/resources/limits/cpu, value: $value}
   - name: memory
+    group: resources
     label: Memory per member
     description: The memory each member is promised and may use, such as 512Mi or 2Gi.
     locales:

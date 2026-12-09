@@ -18,6 +18,14 @@ metadata:
 
 requires: [{component: moco}]
 
+groups:
+  - name: resources
+    label: Resources
+    description: The storage, CPU and memory of each member.
+    locales:
+      zh-TW: {label: 資源, description: "每個成員的儲存空間、CPU 和記憶體。"}
+      zh-CN: {label: 资源, description: "每个成员的存储空间、CPU 和内存。"}
+
 inputs:
   # MOCO's instances vote on the primary, so the count is odd.
   - name: members
@@ -33,6 +41,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/replicas, value: $value}
   - name: storage
+    group: resources
     label: Storage per member
     description: Size of each member's volume, such as 10Gi.
     locales:
@@ -45,6 +54,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage, value: $value}
   - name: cpuRequest
+    group: resources
     label: CPU reserved per member
     description: The CPU each member is promised, in cores or millicores, such as 100m.
     locales:
@@ -57,6 +67,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/podTemplate/spec/containers/0/resources/requests/cpu, value: $value}
   - name: cpuLimit
+    group: resources
     label: CPU limit per member
     description: The most CPU each member can use, in cores or millicores, such as 1.
     locales:
@@ -70,6 +81,7 @@ inputs:
           - {op: replace, path: /spec/podTemplate/spec/containers/0/resources/limits/cpu, value: $value}
   # MOCO sets the InnoDB buffer pool to 70% of the memory request.
   - name: memoryRequest
+    group: resources
     label: Memory reserved per member
     description: The memory each member is promised, such as 512Mi.
     locales:
@@ -82,6 +94,7 @@ inputs:
         patch:
           - {op: replace, path: /spec/podTemplate/spec/containers/0/resources/requests/memory, value: $value}
   - name: memoryLimit
+    group: resources
     label: Memory limit per member
     description: The most memory each member can use, such as 1Gi. Keep it at least as large as the reserved memory.
     locales:

@@ -21,7 +21,7 @@ use zeabur_catalog_format::common::Generate;
 use zeabur_catalog_format::input::{
     self, ApplyError, Input, Operation, Scalar, VALUE, ValueProblem, ValueSchema, ValueType,
 };
-use zeabur_catalog_format::template::Published;
+use zeabur_catalog_format::template::{Group, Published};
 use zeabur_catalog_format::{Template, TemplateDir};
 
 use crate::dns::is_dns_label;
@@ -189,6 +189,7 @@ pub fn check(id: &str, template: &Template, manifests: &str) -> Result<(), Rende
         }
     }
     check_inputs(&template.inputs, &objects).map_err(broken)?;
+    check_groups(&template.groups, &template.inputs).map_err(broken)?;
     let mut secrets = BTreeSet::new();
     for input in &template.inputs {
         if let Some(secret) = &input.secret_ref
@@ -210,6 +211,43 @@ pub fn check(id: &str, template: &Template, manifests: &str) -> Result<(), Rende
                 )));
             }
         }
+    }
+    Ok(())
+}
+
+/// Checks the form groups of a template, or `&[]` for an inline release: names are unique, each
+/// input's `group` names one of `groups`, a generated input names none, and each group has an
+/// input.
+///
+/// # Errors
+///
+/// What is wrong.
+pub fn check_groups(groups: &[Group], inputs: &[Input]) -> Result<(), String> {
+    let mut names = BTreeSet::new();
+    for group in groups {
+        if !names.insert(group.name.as_str()) {
+            return Err(format!("duplicate group {}", group.name));
+        }
+    }
+    let mut used = BTreeSet::new();
+    for input in inputs {
+        let Some(group) = &input.group else { continue };
+        if input.generate.is_some() {
+            return Err(format!(
+                "input {}: a generated input takes no group",
+                input.name
+            ));
+        }
+        if !names.contains(group.as_str()) {
+            return Err(format!(
+                "input {} names the group {group}, which groups does not list",
+                input.name
+            ));
+        }
+        used.insert(group.as_str());
+    }
+    if let Some(unused) = names.difference(&used).next() {
+        return Err(format!("the group {unused} has no input"));
     }
     Ok(())
 }
