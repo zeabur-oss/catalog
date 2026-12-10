@@ -33,7 +33,9 @@
 //! [`SETTINGS_FIELD_MANAGER`]. The caller decides whether the settings write may take
 //! ownership of fields from another manager. Every [`Op::Apply`] write uses
 //! [`crate::objects::FIELD_MANAGER`], sends no `spec.values` and leaves existing field
-//! ownership in place [ssa]. A later plan reads the layer and the Secret keys back, so an
+//! ownership in place [ssa]. It is forced only at the places of [`Request::take_over`]: the
+//! caller finds the fields another manager owns and decides to take them over. The engine never
+//! forces another write. A later plan reads the layer and the Secret keys back, so an
 //! upgrade keeps them. A removal deletes the layer's `HelmChartConfig` and leaves the Secrets.
 //!
 //! The engine makes no rights decision and no HTTP request: the caller checks who may install,
@@ -153,6 +155,9 @@ pub struct Request<'a> {
     pub given: &'a Values,
     /// The files of [`World::downloads`], checked with [`crate::steps::verify`].
     pub manifests: &'a Manifests,
+    /// The places whose fields the caller takes over from other managers: their
+    /// [`Op::Apply`] is forced. Empty forces nothing.
+    pub take_over: &'a [Place],
 }
 
 /// The plan of an install or a removal.
@@ -234,13 +239,20 @@ pub struct Place {
 /// What the caller sends for one object.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Op {
-    /// A server-side apply as [`crate::objects::FIELD_MANAGER`], never forced: [`Cluster::apply`].
-    Apply,
+    /// A server-side apply as [`crate::objects::FIELD_MANAGER`]: [`Cluster::apply`]. It is
+    /// forced only at a place of [`Request::take_over`].
+    Apply {
+        /// The apply takes over the fields another manager owns.
+        force: bool,
+    },
     /// The person's layer, a release's `HelmChartConfig`: a server-side apply as
     /// [`SETTINGS_FIELD_MANAGER`] through [`Cluster::apply_settings`].
     ApplySettings,
     /// A delete with these preconditions [`Cluster::delete`]; `None` when the object is gone or
-    /// already being deleted, which needs no delete.
+    /// already being deleted, which needs no delete. They hold the `uid` the plan read and no
+    /// `resourceVersion`: the `uid` names this object, so the delete never removes one made again
+    /// under the same name, while a `resourceVersion` changes on every status write of a
+    /// controller and would fail the delete for no reason.
     Delete(Option<Preconditions>),
 }
 
@@ -482,8 +494,13 @@ impl<'a> World<'a> {
         match request.action {
             Action::Install => self.install(cluster, request, random).await,
             Action::Remove => {
-                self.remove(cluster, request.component, request.manifests)
-                    .await
+                self.remove(
+                    cluster,
+                    request.component,
+                    request.manifests,
+                    request.take_over,
+                )
+                .await
             }
         }
     }
@@ -661,6 +678,7 @@ impl<'a> World<'a> {
                     later,
                     steps_ready && checks_ready,
                     &unmigrated,
+                    request.take_over,
                 )
                 .await?;
             if planned.foreign.is_some()
@@ -770,6 +788,7 @@ impl<'a> World<'a> {
         later: &[Step],
         earlier_ready: bool,
         unmigrated: &BTreeSet<String>,
+        take_over: &[Place],
     ) -> Result<Planned, PlanError> {
         let mut progress = Vec::new();
         let mut writes = Vec::new();
@@ -789,7 +808,7 @@ impl<'a> World<'a> {
                     object: desired.object.clone(),
                     place: None,
                     namespace: Some(desired.namespace.clone()).filter(|n| !n.is_empty()),
-                    op: op(desired),
+                    op: op(desired, false),
                     warnings: Vec::new(),
                 });
                 continue;
@@ -798,6 +817,7 @@ impl<'a> World<'a> {
             if let Some(namespace) = &place.namespace {
                 body.metadata.namespace = Some(namespace.clone());
             }
+            let write_op = op(desired, take_over.contains(&place));
             let mut found = read(cluster, &place).await?;
             if kind == Secret::KIND
                 && let Some(found) = found.as_mut()
@@ -819,7 +839,7 @@ impl<'a> World<'a> {
             if let Some(found) = &found {
                 if kind == Namespace::KIND {
                     if relabels(&body, found) {
-                        warnings = dry_run_warnings(cluster, &place, &body).await;
+                        warnings = dry_run_warnings(cluster, &place, &body, &write_op).await;
                         if warnings.iter().any(|w| breaks_level(w)) {
                             keep_level(&mut body.metadata, &found.metadata);
                         }
@@ -850,7 +870,7 @@ impl<'a> World<'a> {
                 object: body,
                 namespace: place.namespace.clone(),
                 place: Some(place),
-                op: op(desired),
+                op: write_op,
                 warnings,
             });
         }
@@ -872,6 +892,7 @@ impl<'a> World<'a> {
         cluster: &impl Cluster,
         id: &str,
         manifests: &Manifests,
+        take_over: &[Place],
     ) -> Result<Plan, PlanError> {
         let file = self
             .snapshot
@@ -896,7 +917,9 @@ impl<'a> World<'a> {
         let mut ours_found = false;
         let mut leftovers = file.declaration.leftovers.clone();
         leftovers.extend(input_secrets(file));
-        let (rewrites, emptied) = self.rewrites_without(cluster, id, manifests).await?;
+        let (rewrites, emptied) = self
+            .rewrites_without(cluster, id, manifests, take_over)
+            .await?;
         let mut steps: Vec<StepPlan> = rewrites.into_iter().map(|p| p.step).collect();
         for step in own.iter().rev().chain(&emptied) {
             let mut writes = Vec::new();
@@ -935,7 +958,7 @@ impl<'a> World<'a> {
                     .filter(|o| o.metadata.deletion_timestamp.is_none())
                     .map(|o| Preconditions {
                         uid: o.metadata.uid,
-                        resource_version: o.metadata.resource_version,
+                        resource_version: None,
                     });
                 writes.push(Write {
                     object: desired.object.clone(),
@@ -1085,6 +1108,7 @@ impl<'a> World<'a> {
         cluster: &impl Cluster,
         id: &str,
         manifests: &Manifests,
+        take_over: &[Place],
     ) -> Result<(Vec<Planned>, Vec<Step>), PlanError> {
         let targets = self.targets(&[id.to_owned()]);
         let (kept, unmigrated) = self.kept(cluster, &targets).await?;
@@ -1128,7 +1152,7 @@ impl<'a> World<'a> {
                 .iter()
                 .all(|s| s.step.progress == Progress::Ready);
             let planned = self
-                .install_step(cluster, &step, &[], earlier_ready, &unmigrated)
+                .install_step(cluster, &step, &[], earlier_ready, &unmigrated, take_over)
                 .await?;
             if planned.foreign.is_some() {
                 continue;
@@ -1323,12 +1347,12 @@ const fn plannable(source: InstallSource) -> bool {
     }
 }
 
-/// How the caller sends `desired`.
-fn op(desired: &Desired) -> Op {
+/// How the caller sends `desired`; `taken` when its place is one the caller takes over.
+fn op(desired: &Desired, taken: bool) -> Op {
     if desired.field_manager == SETTINGS_FIELD_MANAGER {
         Op::ApplySettings
     } else {
-        Op::Apply
+        Op::Apply { force: taken }
     }
 }
 
@@ -1533,15 +1557,18 @@ fn crd_version(metadata: &ObjectMeta) -> Option<&String> {
     CRD_VERSIONS.iter().find_map(|key| annotations.get(*key))
 }
 
-/// What kube-apiserver warns about applying `body` at `place`, from a dry run; none when it
-/// refuses, which the write's own dry run reports.
+/// What kube-apiserver warns about applying `body` at `place` as `op` sends it, from a dry run;
+/// none when it refuses, which the write's own dry run reports. The dry run of a taken-over
+/// write is forced, so the fields it takes over do not hide its warnings.
 async fn dry_run_warnings(
     cluster: &impl Cluster,
     place: &Place,
     body: &DynamicObject,
+    op: &Op,
 ) -> Vec<String> {
+    let force = matches!(op, Op::Apply { force: true });
     cluster
-        .apply(&place.resource, body, true)
+        .apply(&place.resource, body, force, true)
         .await
         .map_or_else(|_refused| Vec::new(), |written| written.warnings)
 }

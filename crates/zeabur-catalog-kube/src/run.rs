@@ -157,6 +157,7 @@ async fn reconcile(
                 component,
                 given: run.given,
                 manifests: manifests.get_or_insert_with(Manifests::new),
+                take_over: &[],
             };
             let plan = world.plan(cluster, &request, &mut random).await?;
             Ok::<_, RunError>((plan, facts))
