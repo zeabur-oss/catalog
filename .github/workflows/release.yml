@@ -1,8 +1,8 @@
 name: Release
 
 # Once a day, and by hand, on main: release main's HEAD when its files differ from the latest
-# release's. e2e.yml runs the full tier on what is stale against the latest release's
-# measurements.tar.gz. When every job passes, zeabur-oss-bot pushes the tag vX.Y.Z (the latest
+# release's. e2e.yml runs the full tier on what is stale against the latest published
+# release's measurements.tar.gz. When every job passes, zeabur-oss-bot pushes the tag vX.Y.Z (the latest
 # patch + 1, or the version of a manual run) to that tested commit of main; the merged
 # measurements stay in this run as the artifact release-measurements, which the tag's message
 # names. The tag runs this workflow again: it builds the files, measurements.tar.gz among them,
@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 10
     outputs:
-      latest: ${{ steps.plan.outputs.latest }}
+      published: ${{ steps.plan.outputs.published }}
       version: ${{ steps.plan.outputs.version }}
       release: ${{ steps.plan.outputs.release }}
     steps:
@@ -50,10 +50,13 @@ jobs:
       - name: Choose the version
         id: plan
         env:
+          GH_TOKEN: ${{ github.token }}
           REQUESTED: ${{ inputs.version }}
         run: |
           latest=$(git tag --list | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/' | sort -V | tail -n 1)
           [[ -n $latest ]] || { echo "::error::no release tag vX.Y.Z"; exit 1; }
+          # The measurements come from the latest published release: a tag whose build failed has none.
+          published=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
           release=true
           if [[ -n $REQUESTED ]]; then
             if ! [[ $REQUESTED =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -78,7 +81,7 @@ jobs:
             fi
           fi
           {
-            echo "latest=$latest"
+            echo "published=$published"
             echo "version=$version"
             echo "release=$release"
           } >> "$GITHUB_OUTPUT"
@@ -89,7 +92,7 @@ jobs:
     uses: ./.github/workflows/e2e.yml
     with:
       distributions: kind
-      measurements: ${{ needs.plan.outputs.latest }}
+      measurements: ${{ needs.plan.outputs.published }}
 
   e2e-hosts:
     needs: plan
@@ -97,7 +100,7 @@ jobs:
     uses: ./.github/workflows/e2e.yml
     with:
       distributions: k3s,rke2,kubesolo
-      measurements: ${{ needs.plan.outputs.latest }}
+      measurements: ${{ needs.plan.outputs.published }}
 
   tag:
     needs: [plan, e2e-kind, e2e-hosts]
@@ -137,10 +140,10 @@ jobs:
       - name: Merge the measurements with the latest release's
         env:
           GH_TOKEN: ${{ github.token }}
-          LATEST: ${{ needs.plan.outputs.latest }}
+          PUBLISHED: ${{ needs.plan.outputs.published }}
         run: |
           mkdir -p downloaded
-          scripts/ci/release-measurements.sh "$LATEST"
+          scripts/ci/release-measurements.sh "$PUBLISHED"
           nix develop -c cargo run --locked -p zeabur-catalog -- measurements merge --into measurements downloaded
       # The distributions that e2e-kind and e2e-hosts test.
       - name: Nothing is stale
