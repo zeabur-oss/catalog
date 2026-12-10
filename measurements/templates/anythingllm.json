@@ -1,0 +1,36 @@
+{
+  "template": "anythingllm",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "anythingllm",
+          "kind": "Deployment",
+          "memory": "306Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "mintplexlabs/anythingllm",
+          "version": "1.20.0",
+          "digest": "sha256:3e2b7bc8eb0f73a130fc575f1372bd4e7189e399a63c037497fc183c141fc0ae"
+        }
+      ],
+      "sourceDigest": "h1:zwMLmZhnXDkyg6p6N1DMuohJCnA55pvE2S1mTNFfu9c=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ]
+}

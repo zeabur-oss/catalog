@@ -1,0 +1,43 @@
+{
+  "template": "listmonk",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "listmonk-db",
+          "kind": "Cluster",
+          "memory": "55Mi",
+          "cpu": "9m"
+        },
+        {
+          "workload": "listmonk",
+          "kind": "Deployment",
+          "memory": "28Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/listmonk/listmonk",
+          "version": "v6.2.0",
+          "digest": "sha256:f535d59e14991337a9f2d570273685378ae86b0d7698c3e00da444e3bc205286"
+        }
+      ],
+      "sourceDigest": "h1:qmQYmyiLXBGrRaSKgzmICJe5xQWjmqLJHb2gIjrCRr8=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "cloudnative-pg": "h1:r3u7TzQgChu/cw4B2E1AQEH+LfpFQfOYVmJvQXEV0Mc=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ]
+}

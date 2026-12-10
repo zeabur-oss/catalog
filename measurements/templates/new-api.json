@@ -1,0 +1,43 @@
+{
+  "template": "new-api",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "newapi-db",
+          "kind": "Cluster",
+          "memory": "52Mi",
+          "cpu": "6m"
+        },
+        {
+          "workload": "new-api",
+          "kind": "Deployment",
+          "memory": "46Mi",
+          "cpu": "6m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/calciumion/new-api",
+          "version": "v1.0.0-rc.46",
+          "digest": "sha256:abf1f675efa1847b90c049c03766e2daaf62a78998aae3625cf34b6a045b1b97"
+        }
+      ],
+      "sourceDigest": "h1:M63uZWdRHZYZDkmmZBTQYWJnINZTOCwcGLXwS1bDHik=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "cloudnative-pg": "h1:r3u7TzQgChu/cw4B2E1AQEH+LfpFQfOYVmJvQXEV0Mc=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ]
+}
