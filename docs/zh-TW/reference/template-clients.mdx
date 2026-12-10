@@ -35,21 +35,21 @@ pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 讀法都一樣的語
 ## 渲染
 
 1. 讀出 `manifests.yaml` 的物件。空的 YAML 文件不算物件。
-2. 依 `inputs` 的順序，替每個有值的輸入找出每個修補 `target` 指向的物件。比對的是檔案原本寫的物件：`kind` 和 `metadata.name` 相同，`apiVersion` 的群組等於 `group`（核心群組沒有群組），有寫 `version` 時版本也要相同。
-3. 依同樣的順序，以 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 套用修補，每個值是字串 `$value` 的 `value` 換成輸入的值。沒有值的輸入不套用任何修補，物件保留 `manifests.yaml` 寫的內容。
+2. 依 `inputs` 的順序，替每個有值的輸入找出每個修補 `target` 指向的物件。比對的是檔案原本寫的物件：`kind` 和 `metadata.name` 相同，`apiVersion` 的群組等於 `group`（核心群組沒有群組），有寫 `version` 時版本也要相同。target 也可以指向自動產生輸入的 Secret：`kind: Secret`、不寫 `group`，名稱是它 `secretRef` 的名稱。
+3. 依同樣的順序，以 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 套用修補，每個值是字串 `$value` 的 `value` 換成輸入的值；較長的字串 `value` 裡夾著的 `$value` 換成值的文字，例如布林值寫成 `true`、整數寫成 `3`。修補自動產生輸入的 Secret，只會改用戶端給這個 Secret 的名稱。沒有值的輸入不套用任何修補，物件保留 `manifests.yaml` 寫的內容。
 4. 把每個物件的 `metadata.namespace` 設成命名空間。
 
 target 找不到物件或找到不只一個，或某個操作套用不上，代表範本壞了。目錄的檢查會拒絕這種範本，所以用戶端只會在其他來源的範本遇到。自動產生的值不會出現在物件裡，物件要從 Secret 讀取。
 
 ## 自動產生的值
 
-渲染之前，用戶端把每個 `generate` 輸入欄位的值寫進 `secretRef` 指定的 Secret 和 key（位於範本的命名空間），值依 `generate` 的設定產生。用戶端也可以讓使用者自己提供這個值，例如從其他伺服器搬來資料時，沿用原本的加密金鑰。使用者提供的值一樣要符合輸入的 `schema`，而且只寫進 Secret，不會當成渲染的輸入，所以 `generated-input` 仍然適用。如果範本的自動產生欄位要能沿用既有的值，就把 pattern 放寬到能接受這些值。
+渲染之前，用戶端把每個 `generate` 輸入欄位的值寫進 `secretRef` 指定的 Secret 和 key（位於範本的命名空間），值依 `generate` 的設定產生。Secret 的名稱照有值輸入的修補而定；沒有修補改名時，就是 `secretRef` 的名稱。用戶端也可以讓使用者自己提供這個值，例如從其他伺服器搬來資料時，沿用原本的加密金鑰。使用者提供的值一樣要符合輸入的 `schema`，而且只寫進 Secret，不會當成渲染的輸入，所以 `generated-input` 仍然適用。如果範本的自動產生欄位要能沿用既有的值，就把 pattern 放寬到能接受這些值。
 
 接著在每個物件的 metadata 加上這些 label：
 
 | Label | 值 |
 | --- | --- |
-| `app.kubernetes.io/instance` | 範本 ID |
+| `app.kubernetes.io/instance` | 有提供輸入 `name` 時是它的值，否則是範本 ID |
 | `templates.zeabur.com/template` | 範本 ID |
 | `app.kubernetes.io/version` | `metadata.version` |
 
@@ -112,6 +112,7 @@ want:
       kind: ConfigMap
       …
   # error: {code: missing-input, input: adminEmail}, in place of objects
+  # secrets: [app-auth], the Secrets of the generated inputs, when the case checks them
 ```
 
 元件案例有 `components`：
@@ -139,7 +140,7 @@ want:
 
 {/* vale ZeaburZhTW.Terms = NO */}
 
-1. 渲染案例：用 `options` 渲染 `template` 和 `manifests`，再把渲染出的物件和 `want` 比對。檢查沒過時，改比對那項檢查的代碼和 `input`。比對代碼和欄位，不比對用戶端顯示的文字。
+1. 渲染案例：用 `options` 渲染 `template` 和 `manifests`，再把渲染出的物件和 `want` 比對。檢查沒過時，改比對那項檢查的代碼和 `input`。比對代碼和欄位，不比對用戶端顯示的文字。`want` 有 `secrets` 時，也比對自動產生輸入寫進的 Secret 名稱（依名稱排序）。
 2. 元件案例：每個元件的 capability 是 `provides.capability`。找出 `requires` 裡每一項的狀態，再和以名稱為鍵的 `want` 比對。
 3. 文字案例：依 `language` 挑出要顯示的文字，再和 `want` 比對。`want` 沒寫的清單或對照表就是空的。
 

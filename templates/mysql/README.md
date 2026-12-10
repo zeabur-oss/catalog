@@ -10,10 +10,10 @@ A Job named `<name>-app-setup`, such as `mysql-app-setup`, makes the database `a
 
 1. In Zeabur OSS, open the database in your project. When **Overview** shows it as ready, it is up. The database has no domain and no web page.
 2. Apps in the same project connect to the Service named after the database with `moco-` before it and `-primary` after it, such as `moco-mysql-primary`, on port `3306`, with database `app` and user `app`. Under **Overview**, the **Connections** section shows the **Host**, **Port**, **Database** and **Username**. Click **Show** next to the password to read it. To give an app these values as variables, click **Connect to a service** in the same section.
-3. The password of the user `app` is in Secret `mysql-app`, key `password`. Without Zeabur OSS, read it with kubectl:
+3. The password of the user `app` is in Secret `<name>-app`, such as `mysql-app`, key `password`. Without Zeabur OSS, read it with kubectl:
 
    ```sh
-   kubectl -n <namespace> get secret mysql-app -o jsonpath='{.data.password}' | base64 -d
+   kubectl -n <namespace> get secret <name>-app -o jsonpath='{.data.password}' | base64 -d
    ```
 
    MOCO keeps its own administrator passwords in Secret `moco-<name>`, such as `moco-mysql`. Do not give them to apps.

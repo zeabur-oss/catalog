@@ -10,10 +10,10 @@
 
 1. 在 Zeabur 開源版的專案裡打開這個資料庫。**概覽**顯示它已就緒，就啟動好了。資料庫沒有網域，也沒有網頁。
 2. 同一個專案裡的應用程式連到以資料庫名稱命名、前面加上 `moco-`、後面加上 `-primary` 的 Service，例如 `moco-mysql-primary`，連接埠 `3306`，資料庫用 `app`，使用者用 `app`。在**概覽**的**連線**區塊可以看到**主機**、**連接埠**、**資料庫**和**使用者名稱**，按密碼旁的**顯示**就能讀取密碼。要把這些值當成變數交給應用程式，按同一區塊的**接到服務**。
-3. 使用者 `app` 的密碼在機密 `mysql-app` 的 `password`。沒有 Zeabur 開源版的話，用 kubectl 讀取：
+3. 使用者 `app` 的密碼在機密 `<名稱>-app`（例如 `mysql-app`）的 `password`。沒有 Zeabur 開源版的話，用 kubectl 讀取：
 
    ```sh
-   kubectl -n <namespace> get secret mysql-app -o jsonpath='{.data.password}' | base64 -d
+   kubectl -n <namespace> get secret <name>-app -o jsonpath='{.data.password}' | base64 -d
    ```
 
    MOCO 把自己的管理員密碼放在機密 `moco-<名稱>`，例如 `moco-mysql`。不要把它們交給應用程式。

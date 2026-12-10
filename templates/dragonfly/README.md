@@ -10,10 +10,10 @@ Dragonfly is under the BUSL-1.1 license, which is not open source. You may not o
 
 1. In Zeabur OSS, open the database in your project. When **Overview** shows it as ready, it is up. The database has no domain and no web page.
 2. Apps in the same project connect to the Service named after the database, such as `dragonfly`, on port `6379`, with the password and no user name. Under **Overview**, the **Connections** section shows the **Host** and **Port**. Click **Show** next to the password to read it. To give an app these values as variables, click **Connect to a service** in the same section.
-3. The password is in Secret `dragonfly-auth`, key `password`. To read it with kubectl:
+3. The password is in Secret `<name>-auth`, such as `dragonfly-auth`, key `password`. To read it with kubectl:
 
    ```sh
-   kubectl -n <namespace> get secret dragonfly-auth -o jsonpath='{.data.password}' | base64 -d
+   kubectl -n <namespace> get secret <name>-auth -o jsonpath='{.data.password}' | base64 -d
    ```
 
    A client connects with a URL such as `redis://:<password>@dragonfly:6379`.

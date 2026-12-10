@@ -48,6 +48,10 @@ inputs:
         patch:
           - {op: replace, path: /metadata/name, value: $value}
           - {op: replace, path: /spec/serviceAccountName, value: $value}
+          - {op: replace, path: /spec/authentication/passwordFromSecret/name, value: $value-auth}
+      - target: {kind: Secret, name: dragonfly-auth}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value-auth}
       - target: {group: networking.k8s.io, kind: NetworkPolicy, name: dragonfly}
         patch:
           - {op: replace, path: /metadata/name, value: $value}

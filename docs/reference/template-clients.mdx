@@ -30,21 +30,21 @@ When several checks fail, the client reports one of them. Each case breaks one r
 ## Render
 
 1. Read the objects of `manifests.yaml`. An empty YAML document isn't an object.
-2. For each input with a value, in the order of `inputs`, find the object of each patch `target` among the objects as the file writes them: the same `kind` and `metadata.name`, the group of `apiVersion` equal to `group` (none for the core group), and, when `version` is given, the same version.
-3. Apply the patches in that order as [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902), with each `value` that is the string `$value` set to the input's value. An input without a value applies nothing, so the objects keep what `manifests.yaml` says.
+2. For each input with a value, in the order of `inputs`, find the object of each patch `target` among the objects as the file writes them: the same `kind` and `metadata.name`, the group of `apiVersion` equal to `group` (none for the core group), and, when `version` is given, the same version. A target may also name the Secret of a generated input: `kind: Secret`, no `group`, and the name in its `secretRef`.
+3. Apply the patches in that order as [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902), with each `value` that is the string `$value` set to the input's value, and `$value` inside a longer string `value` set to the value as text, such as `true` or `3` for a boolean or an integer. A patch of a generated input's Secret changes only the name the client gives that Secret. An input without a value applies nothing, so the objects keep what `manifests.yaml` says.
 4. Set `metadata.namespace` of every object to the namespace.
 
 A target that names no object or more than one, or an operation that does not apply, means that the template is broken. The catalog's check refuses such a template, so a client meets it only in a template from elsewhere. A generated input never appears in the objects: they read it from its Secret.
 
 ## Generated values
 
-Before rendering, the client writes each `generate` input into the Secret and key that its `secretRef` names, in the template's namespace. It generates the value as `generate` describes. A client may also let the person give the value instead, for example to keep the encryption key of data moved from another server. That value must fit the input's `schema`, and the client writes it only into the Secret. It's still never a render option, so `generated-input` still applies. A template whose generated input should accept an existing value widens its pattern to match one.
+Before rendering, the client writes each `generate` input into the Secret and key that its `secretRef` names, in the template's namespace. It generates the value as `generate` describes. The Secret has the name that the patches of the given inputs give it, or its `secretRef` name when none renames it. A client may also let the person give the value instead, for example to keep the encryption key of data moved from another server. That value must fit the input's `schema`, and the client writes it only into the Secret. It's still never a render option, so `generated-input` still applies. A template whose generated input should accept an existing value widens its pattern to match one.
 
 Then add these labels to the metadata of every object:
 
 | Label | Value |
 | --- | --- |
-| `app.kubernetes.io/instance` | The template id |
+| `app.kubernetes.io/instance` | The value of the input `name` when it is given, and the template id otherwise |
 | `templates.zeabur.com/template` | The template id |
 | `app.kubernetes.io/version` | `metadata.version` |
 
@@ -107,6 +107,7 @@ want:
       kind: ConfigMap
       …
   # error: {code: missing-input, input: adminEmail}, in place of objects
+  # secrets: [app-auth], the Secrets of the generated inputs, when the case checks them
 ```
 
 A requires case has `components`:
@@ -132,6 +133,6 @@ A words case has `language`, the text fields of a template and the text the read
 
 To run a case:
 
-1. Render case: render `template` and `manifests` with `options`, and compare the objects with `want`. When a check fails, compare its code and `input` instead. Compare codes and fields, not the words a client shows.
+1. Render case: render `template` and `manifests` with `options`, and compare the objects with `want`. When a check fails, compare its code and `input` instead. Compare codes and fields, not the words a client shows. When `want` has `secrets`, also compare the names of the Secrets the generated inputs go in, in name order.
 2. Requires case: the capability of each component is its `provides.capability`. Find the state of each entry in `requires`, and compare with `want`, which is keyed by the name of the entry.
 3. Words case: pick the text for `language`, and compare with `want`. A list or map that `want` leaves out is empty.

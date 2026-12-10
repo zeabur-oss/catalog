@@ -431,10 +431,30 @@ impl Target {
     }
 }
 
+/// The Secret of each generated input, by the name its `secretRef` gives, with the name it has
+/// once the values apply.
+pub type SecretNames = BTreeMap<String, String>;
+
+/// The Secrets of the generated inputs as objects a patch can target: `apiVersion: v1`,
+/// `kind: Secret` and the name of each `secretRef`.
+#[must_use]
+pub fn generated_secrets(inputs: &[Input]) -> Vec<serde_json::Value> {
+    let names: std::collections::BTreeSet<&str> = inputs
+        .iter()
+        .filter_map(|i| i.secret_ref.as_ref())
+        .map(|s| s.name.as_str())
+        .collect();
+    names
+        .into_iter()
+        .map(|name| serde_json::json!({"apiVersion": "v1", "kind": "Secret", "metadata": {"name": name}}))
+        .collect()
+}
+
 /// Applies the patches of each input that `values` gives a value to, in the order of `inputs`.
 ///
 /// An input without a value, or with an empty string, applies nothing. Each target names the
-/// object as the file writes it, before any patch.
+/// object as the file writes it, before any patch, or the Secret of a generated input
+/// ([`generated_secrets`]), whose name a patch may change.
 ///
 /// # Errors
 ///
@@ -443,7 +463,8 @@ pub fn apply(
     objects: &mut [serde_json::Value],
     inputs: &[Input],
     values: &BTreeMap<String, Scalar>,
-) -> Result<(), ApplyError> {
+) -> Result<SecretNames, ApplyError> {
+    let mut secrets = generated_secrets(inputs);
     if let Some(unknown) = values
         .keys()
         .find(|k| !inputs.iter().any(|i| &i.name == *k))
@@ -472,15 +493,27 @@ pub fn apply(
             });
         }
         for patch in &input.patches {
-            let index = target(objects, &patch.target).ok_or_else(|| ApplyError::Target {
+            let found = match (
+                target(objects, &patch.target),
+                target(&secrets, &patch.target),
+            ) {
+                (Some(index), None) => Some(Found::Object(index)),
+                (None, Some(index)) => Some(Found::Secret(index)),
+                _ => None,
+            };
+            let found = found.ok_or_else(|| ApplyError::Target {
                 input: input.name.clone(),
                 target: Box::new(patch.target.clone()),
             })?;
-            work.push((input, patch, index, value));
+            work.push((input, patch, found, value));
         }
     }
-    for (input, patch, index, value) in work {
-        let Some(object) = objects.get_mut(index) else {
+    for (input, patch, found, value) in work {
+        let object = match found {
+            Found::Object(index) => objects.get_mut(index),
+            Found::Secret(index) => secrets.get_mut(index),
+        };
+        let Some(object) = object else {
             continue;
         };
         let operations = with_value(&patch.patch, value).map_err(|e| ApplyError::Patch {
@@ -494,7 +527,22 @@ pub fn apply(
             detail: e.to_string(),
         })?;
     }
-    Ok(())
+    Ok(generated_secrets(inputs)
+        .iter()
+        .map(name_of)
+        .zip(secrets.iter().map(name_of))
+        .collect())
+}
+
+/// Where a patch applies: an object of the file, or the Secret of a generated input.
+#[derive(Debug, Clone, Copy)]
+enum Found {
+    Object(usize),
+    Secret(usize),
+}
+
+fn name_of(object: &serde_json::Value) -> String {
+    Head::deserialize(object).map_or_else(|_| String::new(), |h| h.metadata.name)
 }
 
 /// The index of the one object that `target` names.
@@ -509,11 +557,13 @@ pub fn target(objects: &[serde_json::Value], target: &Target) -> Option<usize> {
     found.next().is_none().then_some(first)
 }
 
-/// `operations` with each `value` of [`VALUE`] set to `value`.
+/// `operations` with each `value` of [`VALUE`] set to `value`, and [`VALUE`] inside a longer
+/// string `value` set to its text.
 fn with_value(
     operations: &[Operation],
     value: &Scalar,
 ) -> Result<json_patch::Patch, serde_json::Error> {
+    let text = value.to_string();
     let value = serde_json::to_value(value)?;
     let operations: Vec<Operation> = operations
         .iter()
@@ -522,9 +572,14 @@ fn with_value(
             if let Operation::Add { value: v, .. }
             | Operation::Replace { value: v, .. }
             | Operation::Test { value: v, .. } = &mut operation
-                && v.as_str() == Some(VALUE)
             {
-                v.clone_from(&value);
+                match v.as_str() {
+                    Some(VALUE) => v.clone_from(&value),
+                    Some(held) if held.contains(VALUE) => {
+                        *v = serde_json::Value::from(held.replace(VALUE, &text));
+                    }
+                    _ => {}
+                }
             }
             operation
         })

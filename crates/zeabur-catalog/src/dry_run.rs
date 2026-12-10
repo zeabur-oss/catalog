@@ -14,13 +14,18 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use serde::Deserialize;
 use serde_json::json;
+use zeabur_catalog_engine::template::NAME_INPUT;
 use zeabur_catalog_format::Catalog;
 use zeabur_catalog_format::common::PodSecurity;
 use zeabur_catalog_format::component::default_accounts;
+use zeabur_catalog_format::input::Scalar;
 use zeabur_catalog_format::problem::{DryRunProblem, FieldPath, Problem};
 
 use self::server::{ApiServer, Kubectl};
 use crate::render::{documents, kube_versions};
+
+/// The name of the second instance of a template with a `name` input.
+const SECOND_NAME: &str = "second";
 
 /// How many `kubectl apply` run at once.
 const WORKERS: usize = 8;
@@ -236,15 +241,44 @@ fn templates(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), Strin
                 .map_err(|e| format!("templates/{id}: {e}"))?,
             rendered,
         ];
+        let generates = template
+            .template
+            .inputs
+            .iter()
+            .any(|i| i.generate.is_some());
+        if generates {
+            let list =
+                crate::secrets::inputs(id, template, &run.options(), crate::secrets::os_random)?;
+            texts.push(serde_json::to_string(&list).map_err(|e| e.to_string())?);
+        }
+        // A second instance with another name goes into the same namespace.
         if template
             .template
             .inputs
             .iter()
-            .any(|i| i.generate.is_some())
+            .any(|i| i.name == NAME_INPUT)
         {
-            let list =
-                crate::secrets::inputs(id, template, &run.namespace, crate::secrets::os_random)?;
+            let mut inputs = run.inputs.clone();
+            inputs.insert(
+                NAME_INPUT.to_owned(),
+                Scalar::String(SECOND_NAME.to_owned()),
+            );
+            let options = zeabur_catalog_engine::template::Options {
+                namespace: &run.namespace,
+                inputs: &inputs,
+            };
+            let objects = zeabur_catalog_engine::template::publish(id, template)
+                .and_then(|p| {
+                    zeabur_catalog_engine::template::render(id, &p, &template.manifests, &options)
+                })
+                .map_err(|e| format!("templates/{id}: {e}"))?;
+            let list = json!({"apiVersion": "v1", "kind": "List", "items": objects});
             texts.push(serde_json::to_string(&list).map_err(|e| e.to_string())?);
+            if generates {
+                let secrets =
+                    crate::secrets::inputs(id, template, &options, crate::secrets::os_random)?;
+                texts.push(serde_json::to_string(&secrets).map_err(|e| e.to_string())?);
+            }
         }
         for text in texts.into_iter().filter(|t| !t.trim().is_empty()) {
             plan.sends.push(Send {
