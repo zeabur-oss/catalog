@@ -1,0 +1,48 @@
+{
+  "template": "ghost",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "ghost",
+          "kind": "StatefulSet",
+          "memory": "175Mi",
+          "cpu": "7m"
+        },
+        {
+          "workload": "moco-ghost-mysql",
+          "kind": "StatefulSet",
+          "memory": "537Mi",
+          "cpu": "5m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "ghcr.io/cybozu-go/moco/mysql",
+          "version": "8.4.10.1",
+          "digest": "sha256:bdb88ae2023dcba0218bf900c7f39117c7a6e4101de6b5c8f62774c1d897b68a"
+        },
+        {
+          "image": "ghost",
+          "version": "6-alpine",
+          "digest": "sha256:4195f6c405e40230cd10c0770425cf500c1f542a96e9f6584c11649c150e5a89"
+        }
+      ],
+      "sourceDigest": "h1:JnJ80RPr55fRN3b6Q8m4PN18UhbAqDwBjVL+cx6FrWA=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "moco": "h1:RI2NIpm/eaKSyVgMkit+8GmSom4ol9Za2aGBOmSnRp0=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ]
+}

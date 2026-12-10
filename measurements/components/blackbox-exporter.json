@@ -1,0 +1,343 @@
+{
+  "component": "blackbox-exporter",
+  "environments": [
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "blackbox-exporter-prometheus-blackbox-exporter",
+          "kind": "Deployment",
+          "memory": "4Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "blackbox-exporter",
+          "version": "11.20.2"
+        }
+      ],
+      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "victoria-metrics": "h1:eYTs81R4hApB+Rk7WRGjxxjd+uhux6Eulnac4hkbGT8=",
+        "victoria-metrics-operator": "h1:38wiv7Isb41rBwlCs75e1NLuM1csb2s9D7KaaWvRngg="
+      },
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "blackbox-exporter-prometheus-blackbox-exporter",
+          "kind": "Deployment",
+          "memory": "4Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "blackbox-exporter",
+          "version": "11.20.2"
+        }
+      ],
+      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "victoria-metrics": "h1:eYTs81R4hApB+Rk7WRGjxxjd+uhux6Eulnac4hkbGT8=",
+        "victoria-metrics-operator": "h1:38wiv7Isb41rBwlCs75e1NLuM1csb2s9D7KaaWvRngg="
+      },
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "blackbox-exporter-prometheus-blackbox-exporter",
+          "kind": "Deployment",
+          "memory": "4Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "blackbox-exporter",
+          "version": "11.20.2"
+        }
+      ],
+      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "victoria-metrics": "h1:eYTs81R4hApB+Rk7WRGjxxjd+uhux6Eulnac4hkbGT8=",
+        "victoria-metrics-operator": "h1:38wiv7Isb41rBwlCs75e1NLuM1csb2s9D7KaaWvRngg="
+      },
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "blackbox-exporter-prometheus-blackbox-exporter",
+          "kind": "Deployment",
+          "memory": "4Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "blackbox-exporter",
+          "version": "11.20.2"
+        }
+      ],
+      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "victoria-metrics": "h1:eYTs81R4hApB+Rk7WRGjxxjd+uhux6Eulnac4hkbGT8=",
+        "victoria-metrics-operator": "h1:38wiv7Isb41rBwlCs75e1NLuM1csb2s9D7KaaWvRngg="
+      },
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "blackbox-exporter-prometheus-blackbox-exporter",
+          "kind": "Deployment",
+          "memory": "4Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "blackbox-exporter",
+          "version": "11.20.2"
+        }
+      ],
+      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "victoria-metrics": "h1:eYTs81R4hApB+Rk7WRGjxxjd+uhux6Eulnac4hkbGT8=",
+        "victoria-metrics-operator": "h1:38wiv7Isb41rBwlCs75e1NLuM1csb2s9D7KaaWvRngg="
+      },
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "blackbox-exporter-prometheus-blackbox-exporter",
+          "kind": "Deployment",
+          "memory": "4Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "blackbox-exporter",
+          "version": "11.20.2"
+        }
+      ],
+      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "victoria-metrics": "h1:eYTs81R4hApB+Rk7WRGjxxjd+uhux6Eulnac4hkbGT8=",
+        "victoria-metrics-operator": "h1:38wiv7Isb41rBwlCs75e1NLuM1csb2s9D7KaaWvRngg="
+      },
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "blackbox-exporter-prometheus-blackbox-exporter",
+          "kind": "Deployment",
+          "memory": "4Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "blackbox-exporter",
+          "version": "11.20.2"
+        }
+      ],
+      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "victoria-metrics": "h1:eYTs81R4hApB+Rk7WRGjxxjd+uhux6Eulnac4hkbGT8=",
+        "victoria-metrics-operator": "h1:38wiv7Isb41rBwlCs75e1NLuM1csb2s9D7KaaWvRngg="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "blackbox-exporter-prometheus-blackbox-exporter",
+          "kind": "Deployment",
+          "memory": "4Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "blackbox-exporter",
+          "version": "11.20.2"
+        }
+      ],
+      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "victoria-metrics": "h1:eYTs81R4hApB+Rk7WRGjxxjd+uhux6Eulnac4hkbGT8=",
+        "victoria-metrics-operator": "h1:38wiv7Isb41rBwlCs75e1NLuM1csb2s9D7KaaWvRngg="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "blackbox-exporter-prometheus-blackbox-exporter",
+          "kind": "Deployment",
+          "memory": "4Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "blackbox-exporter",
+          "version": "11.20.2"
+        }
+      ],
+      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "victoria-metrics": "h1:eYTs81R4hApB+Rk7WRGjxxjd+uhux6Eulnac4hkbGT8=",
+        "victoria-metrics-operator": "h1:38wiv7Isb41rBwlCs75e1NLuM1csb2s9D7KaaWvRngg="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredOn": "2026-12-09"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "blackbox-exporter-prometheus-blackbox-exporter",
+          "kind": "Deployment",
+          "memory": "4Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "blackbox-exporter",
+          "version": "11.20.2"
+        }
+      ],
+      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "victoria-metrics": "h1:eYTs81R4hApB+Rk7WRGjxxjd+uhux6Eulnac4hkbGT8=",
+        "victoria-metrics-operator": "h1:38wiv7Isb41rBwlCs75e1NLuM1csb2s9D7KaaWvRngg="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.37"
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ]
+}

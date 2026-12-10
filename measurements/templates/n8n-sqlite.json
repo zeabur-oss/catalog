@@ -1,0 +1,47 @@
+{
+  "template": "n8n-sqlite",
+  "environments": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "n8n",
+          "kind": "Deployment",
+          "memory": "341Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "task-runner",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/n8nio/n8n",
+          "version": "3.4.1",
+          "digest": "sha256:95f4fabd308669b35761ccf5b0d0a63526da06135e7e44d19d14694dbfd340be"
+        },
+        {
+          "image": "docker.io/n8nio/runners",
+          "version": "3.4.1",
+          "digest": "sha256:af4968cc88a80f7d243afe2ac135b0caa02e84b8f5512f3bbc5e143247fbb544"
+        }
+      ],
+      "sourceDigest": "h1:CCeE501Cf7SDR3EekrbM0g4thJxvFT1yDv1RY7khA1g=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-09"
+    }
+  ]
+}
