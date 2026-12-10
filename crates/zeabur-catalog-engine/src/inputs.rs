@@ -145,9 +145,11 @@ pub struct ReleaseSettings {
     pub component: String,
     /// The release.
     pub release: String,
-    /// The release's `settings`: the JSON Schema of the values a person may set; empty for an
-    /// inline release, whose `inputs` say what a person may set.
+    /// The release's `settings`, or for an inline release its inputs as properties: the JSON
+    /// Schema of the values a person may set.
     pub schema: Map<String, Value>,
+    /// An inline release, whose values are its inputs' and patch its objects.
+    pub inline: bool,
     /// The catalog's layer: the release's values; empty for an inline release.
     pub catalog: Map<String, Value>,
     /// The person's layer the plan writes.
@@ -281,6 +283,7 @@ pub fn resolve(
             component: file.id.clone(),
             release: release.name.clone(),
             schema: release.settings.clone(),
+            inline: false,
             catalog: release.values.clone(),
             problems: settings::problems(&release.settings, &values),
             write: given_layer.is_some()
@@ -348,7 +351,8 @@ pub fn inline_settings(file: &ComponentFile, inputs: Inputs<'_>) -> Vec<ReleaseS
             ReleaseSettings {
                 component: file.id.clone(),
                 release: release.name.clone(),
-                schema: Map::new(),
+                schema: inputs_schema(&release.inputs),
+                inline: true,
                 catalog: Map::new(),
                 problems: input_problems(&release.inputs, &layer),
                 write,
@@ -357,6 +361,38 @@ pub fn inline_settings(file: &ComponentFile, inputs: Inputs<'_>) -> Vec<ReleaseS
             }
         })
         .collect()
+}
+
+/// The JSON Schema of an inline release's values: an object with one property per input, with
+/// the input's label as its `title` and its description, and no other property.
+fn inputs_schema(inputs: &[Input]) -> Map<String, Value> {
+    let properties: Map<String, Value> = inputs
+        .iter()
+        .map(|input| {
+            let mut property = match serde_json::to_value(&input.schema) {
+                Ok(Value::Object(schema)) => schema,
+                _ => Map::new(),
+            };
+            if let Some(label) = &input.label {
+                property.insert("title".to_owned(), Value::String(label.clone()));
+            }
+            property.insert(
+                "description".to_owned(),
+                Value::String(input.description.clone()),
+            );
+            (input.name.clone(), Value::Object(property))
+        })
+        .collect();
+    let required: Vec<Value> = (inputs.iter())
+        .filter(|i| i.required)
+        .map(|i| Value::String(i.name.clone()))
+        .collect();
+    Map::from_iter([
+        ("type".to_owned(), Value::from("object")),
+        ("properties".to_owned(), Value::Object(properties)),
+        ("required".to_owned(), Value::Array(required)),
+        ("additionalProperties".to_owned(), Value::Bool(false)),
+    ])
 }
 
 /// An inline release that has inputs.

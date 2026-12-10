@@ -60,10 +60,11 @@ pub trait Cluster: Send + Sync {
         name: &str,
     ) -> impl Future<Output = Result<Option<BTreeMap<String, Vec<u8>>>, ClusterError>> + Send;
 
-    /// A server-side apply of `object` as [`crate::objects::FIELD_MANAGER`], never forced: a
-    /// field that another manager owns fails the write with `409 Conflict` [k8s-ssa]. With
-    /// `dry_run`, kube-apiserver validates and runs admission, and keeps nothing (`dryRun=All`)
-    /// [k8s-dry-run].
+    /// A server-side apply of `object` as [`crate::objects::FIELD_MANAGER`]. Without `force`, a
+    /// field that another manager owns fails the write with `409 Conflict` [k8s-ssa]; with it,
+    /// the write takes the field over. The engine forces only the places the caller takes over,
+    /// [`crate::plan::Request::take_over`]. With `dry_run`, kube-apiserver validates and runs
+    /// admission, and keeps nothing (`dryRun=All`) [k8s-dry-run].
     ///
     /// [k8s-ssa]: https://kubernetes.io/docs/reference/using-api/server-side-apply/#conflicts
     /// [k8s-dry-run]: https://kubernetes.io/docs/reference/using-api/api-concepts/#dry-run
@@ -71,6 +72,7 @@ pub trait Cluster: Send + Sync {
         &self,
         resource: &ApiResource,
         object: &DynamicObject,
+        force: bool,
         dry_run: bool,
     ) -> impl Future<Output = Result<Written, ClusterError>> + Send;
 
@@ -86,8 +88,9 @@ pub trait Cluster: Send + Sync {
     ) -> impl Future<Output = Result<Written, ClusterError>> + Send;
 
     /// A deletion with background propagation and `preconditions`: kube-apiserver refuses it
-    /// with `409 Conflict` when the object's `uid` or `resourceVersion` is no longer the one
-    /// given [k8s-delete-options], and with `404` when the object does not exist. With
+    /// with `409 Conflict` when the object's `uid`, or a `resourceVersion` the preconditions
+    /// hold, is no longer the one given [k8s-delete-options], and with `404` when the object does
+    /// not exist. The engine's preconditions hold only the `uid`, [`crate::plan::Op::Delete`]. With
     /// `dry_run`, it keeps the object.
     ///
     /// [k8s-delete-options]: https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/delete-options/

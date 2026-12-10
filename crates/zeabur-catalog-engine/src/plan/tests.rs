@@ -113,6 +113,17 @@ fn plan(
     component: &str,
     given: &Values,
 ) -> Result<Plan, PlanError> {
+    plan_taking_over(cluster, action, component, given, &[])
+}
+
+/// [`plan`], which takes over the fields of `take_over`.
+fn plan_taking_over(
+    cluster: &FakeCluster,
+    action: Action,
+    component: &str,
+    given: &Values,
+    take_over: &[Place],
+) -> Result<Plan, PlanError> {
     let snapshot = snapshot();
     let facts = ready(facts(cluster)).map_err(read_error("the facts"))?;
     let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
@@ -129,6 +140,7 @@ fn plan(
         component,
         given,
         manifests: &manifests(),
+        take_over,
     };
     let mut random = fixed_bytes;
     let planned = world.plan(cluster, &request, &mut random);
@@ -310,7 +322,7 @@ fn a_removal_finds_no_users_of_a_crd_that_is_gone() {
 
 /// Given `crowdsec` installed with its values in Traefik's chart, when its removal is planned,
 /// then Traefik's chart is first written again without them, then `crowdsec`'s objects are
-/// deleted with the preconditions read, and the plan lists what stays.
+/// deleted with the `uid` read and no `resourceVersion`, and the plan lists what stays.
 #[test]
 fn a_removal_writes_the_target_again_deletes_and_lists_the_leftovers() {
     let cluster = k3s(true);
@@ -325,7 +337,12 @@ fn a_removal_writes_the_target_again_deletes_and_lists_the_leftovers() {
         ("traefik", "traefik")
     );
     assert_eq!(first.progress, Progress::Pending);
-    assert!(first.writes.iter().all(|w| w.op == Op::Apply));
+    assert!(
+        first
+            .writes
+            .iter()
+            .all(|w| w.op == Op::Apply { force: false })
+    );
     let deletes: Vec<&Write> = removal
         .steps
         .iter()
@@ -342,10 +359,7 @@ fn a_removal_writes_the_target_again_deletes_and_lists_the_leftovers() {
             panic!("{} {} is not deleted", place.resource.kind, place.name);
         };
         assert_eq!(preconditions.uid, found.metadata.uid);
-        assert_eq!(
-            preconditions.resource_version,
-            found.metadata.resource_version
-        );
+        assert_eq!(preconditions.resource_version, None);
         assert_ne!(place.resource.kind, Namespace::KIND);
     }
     for leftover in [
@@ -418,13 +432,66 @@ fn the_layer_is_the_one_forced_write() {
     assert_eq!(settings, ["HelmChartConfig/velero"]);
     assert!(
         ops.iter()
-            .all(|(_, op)| matches!(op, Op::Apply | Op::ApplySettings))
+            .all(|(_, op)| matches!(op, Op::Apply { force: false } | Op::ApplySettings))
     );
     assert!(ops.iter().any(|(name, _)| name == "HelmChart/velero"));
 
     assert_eq!(
         plan(&k3s(false), Action::Install, "velero", &velero_given()),
         Err(PlanError::NoConfigValues)
+    );
+}
+
+/// Given an install whose caller takes over the fields of Velero's `HelmChart`, when it is
+/// planned, then that write is forced, and its other writes are not.
+#[test]
+fn only_the_places_taken_over_are_forced() {
+    let cluster = k3s(true);
+    let first = plan(&cluster, Action::Install, "velero", &velero_given()).unwrap();
+    let chart = (first.steps.iter())
+        .flat_map(|s| &s.writes)
+        .filter_map(|w| w.place.clone())
+        .find(|p| p.resource.kind == HelmChart::KIND && p.name == "velero")
+        .unwrap();
+
+    let taken = std::slice::from_ref(&chart);
+    let install =
+        plan_taking_over(&cluster, Action::Install, "velero", &velero_given(), taken).unwrap();
+    let forced: Vec<&Place> = (install.steps.iter())
+        .flat_map(|s| &s.writes)
+        .filter(|w| w.op == Op::Apply { force: true })
+        .filter_map(|w| w.place.as_ref())
+        .collect();
+    assert_eq!(forced, [&chart]);
+}
+
+/// Given VictoriaLogs, whose `logs` release is inline with a `storageClass` input, when its
+/// install is planned, then the release's settings are marked inline and their schema is the
+/// inputs' JSON Schema, which takes no other value.
+#[test]
+fn an_inline_release_has_the_schema_of_its_inputs() {
+    let vlsingle = served(
+        "operator.victoriametrics.com",
+        "v1",
+        "vlsingles",
+        "VLSingle",
+        true,
+    );
+    let cluster = k3s_serving(true, vec![vlsingle]);
+    let install = plan(&cluster, Action::Install, "victoria-logs", &Values::new()).unwrap();
+    let logs = (install.settings.iter())
+        .find(|r| r.component == "victoria-logs" && r.release == "logs")
+        .unwrap();
+    assert!(logs.inline);
+    assert_eq!(logs.schema["type"], "object");
+    assert_eq!(logs.schema["additionalProperties"], false);
+    let storage_class = &logs.schema["properties"]["storageClass"];
+    assert_eq!(storage_class["type"], "string");
+    assert!(storage_class["description"].is_string());
+    assert!(
+        (install.settings.iter())
+            .filter(|r| r.release != "logs")
+            .all(|r| !r.inline)
     );
 }
 

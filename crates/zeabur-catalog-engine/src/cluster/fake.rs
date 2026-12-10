@@ -461,9 +461,10 @@ impl Cluster for FakeCluster {
         &self,
         resource: &ApiResource,
         object: &DynamicObject,
+        force: bool,
         dry_run: bool,
     ) -> impl Future<Output = Result<Written, ClusterError>> + Send {
-        std::future::ready(self.applied(resource, object, dry_run, (FIELD_MANAGER, false)))
+        std::future::ready(self.applied(resource, object, dry_run, (FIELD_MANAGER, force)))
     }
 
     fn apply_settings(
@@ -528,7 +529,7 @@ mod tests {
         let maps = ApiResource::erase::<ConfigMap>(&());
         let refusal = Status::failure("denied by policy", "Invalid").with_code(422);
         cluster.fail_apply(&maps, Some("demo"), "settings", refusal.clone());
-        let applied = ready(cluster.apply(&maps, &config_map("demo", "settings"), true));
+        let applied = ready(cluster.apply(&maps, &config_map("demo", "settings"), false, true));
         assert_eq!(applied, Err(refusal.into()));
         assert_eq!(cluster.object(&maps, Some("demo"), "settings"), None);
         let dry_runs: Vec<bool> = cluster.writes().iter().map(|w| w.dry_run).collect();
@@ -541,7 +542,7 @@ mod tests {
     fn an_object_needs_its_namespace() {
         let cluster = with_namespace("demo");
         let maps = ApiResource::erase::<ConfigMap>(&());
-        let applied = ready(cluster.apply(&maps, &config_map("other", "settings"), true));
+        let applied = ready(cluster.apply(&maps, &config_map("other", "settings"), false, true));
         assert!(applied.is_err_and(|e| e.is_not_found()));
     }
 
@@ -554,7 +555,8 @@ mod tests {
         let maps = ApiResource::erase::<ConfigMap>(&());
         let read = cluster.put(&maps, config_map("demo", "settings"));
         let read_written = written(&read);
-        let applied = ready(cluster.apply(&maps, &config_map("demo", "settings"), false)).unwrap();
+        let applied =
+            ready(cluster.apply(&maps, &config_map("demo", "settings"), false, false)).unwrap();
         assert_eq!(applied.uid, read.metadata.uid);
         assert_ne!(applied.resource_version, read.metadata.resource_version);
         let preconditions = |w: &Written| Preconditions {

@@ -113,7 +113,10 @@ impl<'a> Context<'a> {
         if let Some(ns) = &place.namespace {
             object.metadata.namespace = Some(ns.clone());
         }
-        let written = self.cluster.apply(&place.resource, &object, false).await?;
+        let written = self
+            .cluster
+            .apply(&place.resource, &object, false, false)
+            .await?;
         let uid = written.uid.ok_or("test object has no UID")?;
         // A check may apply the same object again to verify a rollout.
         if !self

@@ -8,9 +8,9 @@
 //! Each object of the step is dry-run first, and written only when every object of its group
 //! passed its dry run (`dryRun=All`) [k8s-dry-run]. Namespaces are their own group and go
 //! first, because the dry run of an object in a namespace that does not exist fails. A delete
-//! sends the `uid` and `resourceVersion` the plan read as preconditions, so it fails with
-//! `409 Conflict` when the object changed after the plan [k8s-delete-options]. A delete that
-//! finds the object gone counts as done.
+//! sends the `uid` the plan read as its precondition, so it fails with `409 Conflict` when the
+//! object was deleted and made again after the plan [k8s-delete-options]. A delete that finds
+//! the object gone counts as done.
 //!
 //! The engine makes no rights decision: a refused write comes back as [`ApplyError::Write`].
 //!
@@ -66,7 +66,7 @@ pub enum ApplyError {
 
 const fn verb(op: &Op) -> &'static str {
     match op {
-        Op::Apply | Op::ApplySettings => "apply",
+        Op::Apply { .. } | Op::ApplySettings => "apply",
         Op::Delete(_) => "delete",
     }
 }
@@ -117,7 +117,11 @@ pub async fn apply_next(cluster: &impl Cluster, plan: &Plan) -> Result<Applied, 
                 continue;
             };
             let sent = match &write.op {
-                Op::Apply => cluster.apply(&place.resource, &write.object, dry_run).await,
+                Op::Apply { force } => {
+                    cluster
+                        .apply(&place.resource, &write.object, *force, dry_run)
+                        .await
+                }
                 Op::ApplySettings => {
                     cluster
                         .apply_settings(&place.resource, &write.object, dry_run)
@@ -249,8 +253,8 @@ mod tests {
         let plan = plan(vec![step(
             Progress::Pending,
             vec![
-                write::<ConfigMap>(Some("demo"), "settings", Op::Apply),
-                write::<Namespace>(None, "demo", Op::Apply),
+                write::<ConfigMap>(Some("demo"), "settings", Op::Apply { force: false }),
+                write::<Namespace>(None, "demo", Op::Apply { force: false }),
             ],
         )]);
         let applied = ready(apply_next(&cluster, &plan)).unwrap();
@@ -306,9 +310,9 @@ mod tests {
         let plan = plan(vec![step(
             Progress::Pending,
             vec![
-                write::<Namespace>(None, "demo", Op::Apply),
-                write::<ConfigMap>(Some("demo"), "settings", Op::Apply),
-                write::<ConfigMap>(Some("demo"), "after", Op::Apply),
+                write::<Namespace>(None, "demo", Op::Apply { force: false }),
+                write::<ConfigMap>(Some("demo"), "settings", Op::Apply { force: false }),
+                write::<ConfigMap>(Some("demo"), "after", Op::Apply { force: false }),
             ],
         )]);
         let applied = ready(apply_next(&cluster, &plan));
@@ -344,7 +348,7 @@ mod tests {
         let maps = resource::<ConfigMap>();
         let read = cluster.put(
             &maps,
-            write::<ConfigMap>(Some("demo"), "settings", Op::Apply).object,
+            write::<ConfigMap>(Some("demo"), "settings", Op::Apply { force: false }).object,
         );
         cluster.put(&maps, read.clone());
         let preconditions = Preconditions {
@@ -376,7 +380,7 @@ mod tests {
         let maps = resource::<ConfigMap>();
         let kept = cluster.put(
             &maps,
-            write::<ConfigMap>(Some("demo"), "kept", Op::Apply).object,
+            write::<ConfigMap>(Some("demo"), "kept", Op::Apply { force: false }).object,
         );
         let gone = Preconditions {
             uid: Some("uid-gone".to_owned()),
@@ -420,8 +424,8 @@ mod tests {
         let plan = plan(vec![step(
             Progress::Pending,
             vec![
-                write::<Namespace>(None, "demo", Op::Apply),
-                write::<ConfigMap>(Some("demo"), "settings", Op::Apply),
+                write::<Namespace>(None, "demo", Op::Apply { force: false }),
+                write::<ConfigMap>(Some("demo"), "settings", Op::Apply { force: false }),
                 write::<HelmChartConfig>(Some("demo"), "demo", Op::ApplySettings),
             ],
         )]);
@@ -448,6 +452,33 @@ mod tests {
         );
     }
 
+    /// Given a step whose `ConfigMap` the caller takes over, when it is applied, then that
+    /// write and its dry run are sent forced as `zeabur`, and the namespace is not.
+    #[test]
+    fn a_taken_over_write_is_sent_forced() {
+        let cluster = cluster();
+        let plan = plan(vec![step(
+            Progress::Pending,
+            vec![
+                write::<Namespace>(None, "demo", Op::Apply { force: false }),
+                write::<ConfigMap>(Some("demo"), "settings", Op::Apply { force: true }),
+            ],
+        )]);
+        ready(apply_next(&cluster, &plan)).unwrap();
+        let sent: Vec<_> = (cluster.writes().into_iter())
+            .map(|w| (w.kind, w.dry_run, w.field_manager, w.force))
+            .collect();
+        assert_eq!(
+            sent,
+            [
+                ("Namespace".to_owned(), true, Some(FIELD_MANAGER), false),
+                ("Namespace".to_owned(), false, Some(FIELD_MANAGER), false),
+                ("ConfigMap".to_owned(), true, Some(FIELD_MANAGER), true),
+                ("ConfigMap".to_owned(), false, Some(FIELD_MANAGER), true),
+            ]
+        );
+    }
+
     /// Given a plan whose first step is ready, the next step is written. Given a held plan, a
     /// waiting or failed step, a missing value or only ready steps, nothing is written.
     #[test]
@@ -456,15 +487,27 @@ mod tests {
             vec![
                 step(
                     Progress::Ready,
-                    vec![write::<Namespace>(None, "first", Op::Apply)],
+                    vec![write::<Namespace>(
+                        None,
+                        "first",
+                        Op::Apply { force: false },
+                    )],
                 ),
                 step(
                     Progress::Pending,
-                    vec![write::<Namespace>(None, "second", Op::Apply)],
+                    vec![write::<Namespace>(
+                        None,
+                        "second",
+                        Op::Apply { force: false },
+                    )],
                 ),
                 step(
                     Progress::Pending,
-                    vec![write::<Namespace>(None, "third", Op::Apply)],
+                    vec![write::<Namespace>(
+                        None,
+                        "third",
+                        Op::Apply { force: false },
+                    )],
                 ),
             ]
         };

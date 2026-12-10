@@ -99,6 +99,7 @@ impl KubeCluster {
         resource: &ApiResource,
         object: &DynamicObject,
         manager: &str,
+        force: bool,
         dry_run: bool,
     ) -> Result<Written, ClusterError> {
         let name = object.metadata.name.as_deref().ok_or_else(|| {
@@ -107,6 +108,7 @@ impl KubeCluster {
         let api = self.api(resource, object.metadata.namespace.as_deref());
         let params = PatchParams {
             dry_run,
+            force,
             ..PatchParams::apply(manager)
         };
         let request = Request::new(api.resource_url())
@@ -265,9 +267,11 @@ impl Cluster for KubeCluster {
         &self,
         resource: &ApiResource,
         object: &DynamicObject,
+        force: bool,
         dry_run: bool,
     ) -> Result<Written, ClusterError> {
-        self.patch(resource, object, FIELD_MANAGER, dry_run).await
+        self.patch(resource, object, FIELD_MANAGER, force, dry_run)
+            .await
     }
 
     async fn apply_settings(
@@ -276,7 +280,7 @@ impl Cluster for KubeCluster {
         object: &DynamicObject,
         dry_run: bool,
     ) -> Result<Written, ClusterError> {
-        self.patch(resource, object, SETTINGS_FIELD_MANAGER, dry_run)
+        self.patch(resource, object, SETTINGS_FIELD_MANAGER, false, dry_run)
             .await
     }
 

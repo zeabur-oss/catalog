@@ -85,7 +85,9 @@ pub async fn apply_template(
             objects: Vec::new(),
         });
         for (place, object) in objects {
-            let object = cluster.apply(&place.resource, &object, false).await?;
+            let object = cluster
+                .apply(&place.resource, &object, false, false)
+                .await?;
             let uid = object.uid.ok_or_else(|| missing_uid(&place.name))?;
             written.objects.push((place, uid));
         }
