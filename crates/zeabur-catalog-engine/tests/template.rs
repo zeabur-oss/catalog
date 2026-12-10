@@ -112,6 +112,7 @@ mod tests {
         "render-default.yaml",
         "render-generated.yaml",
         "render-integer.yaml",
+        "render-name.yaml",
         "render-target.yaml",
         "render.yaml",
         "requires-capability.yaml",
@@ -150,19 +151,25 @@ mod tests {
             let options = &case["options"];
             let inputs: BTreeMap<String, Scalar> =
                 serde_json::from_value(options["inputs"].clone()).unwrap_or_default();
-            let got = template::render(
-                id,
-                &template,
-                manifests,
-                &Options {
-                    namespace: options["namespace"].as_str().unwrap(),
-                    inputs: &inputs,
-                },
-            );
-            let got = match got {
+            let options = Options {
+                namespace: options["namespace"].as_str().unwrap(),
+                inputs: &inputs,
+            };
+            let got = match template::render(id, &template, manifests, &options) {
                 Ok(objects) => json!({"objects": objects}),
                 Err(error) => json!({"error": case_error(&error)}),
             };
+            let mut got = got;
+            if case["want"].get("secrets").is_some() {
+                let secrets =
+                    template::generated_secrets(id, &template, manifests, &options, &mut |b| {
+                        b.fill(0);
+                        Ok(())
+                    })
+                    .unwrap();
+                let names: Vec<_> = secrets.into_iter().map(|s| s.metadata.name).collect();
+                got["secrets"] = json!(names);
+            }
             assert_eq!(got, case["want"], "{name}");
             ran += 1;
         }
@@ -211,6 +218,102 @@ mod tests {
         template::publish(id, dir).unwrap_or_else(|e| panic!("{id}: {e}"))
     }
 
+    /// The objects, generated Secrets and selectors of one render, to compare two instances.
+    fn instance(
+        id: &str,
+        dir: &TemplateDir,
+        inputs: &BTreeMap<String, Scalar>,
+    ) -> (Vec<String>, Vec<Value>) {
+        let template = published(id, dir);
+        let options = Options {
+            namespace: "shop",
+            inputs,
+        };
+        let objects = template::render(id, &template, &dir.manifests, &options)
+            .unwrap_or_else(|e| panic!("{id}: {e}"));
+        let secrets =
+            template::generated_secrets(id, &template, &dir.manifests, &options, &mut |b| {
+                b.fill(0);
+                Ok(())
+            })
+            .unwrap_or_else(|e| panic!("{id}: {e}"));
+        let mut names: Vec<String> = objects
+            .iter()
+            .map(|o| {
+                format!(
+                    "{} {} {}",
+                    o["apiVersion"], o["kind"], o["metadata"]["name"]
+                )
+            })
+            .collect();
+        names.extend(secrets.iter().map(|s| {
+            format!(
+                "\"v1\" \"Secret\" {:?}",
+                s.metadata.name.as_deref().unwrap_or("")
+            )
+        }));
+        let mut selectors = Vec::new();
+        for object in &objects {
+            collect_selectors(object, &mut selectors);
+        }
+        (names, selectors)
+    }
+
+    /// Each label selector of `value` that selects some Pods, not all of them.
+    fn collect_selectors(value: &Value, found: &mut Vec<Value>) {
+        match value {
+            Value::Object(members) => {
+                for (key, member) in members {
+                    let selects = matches!(key.as_str(), "selector" | "podSelector")
+                        && member.as_object().is_some_and(|m| !m.is_empty());
+                    if selects {
+                        found.push(member.clone());
+                    } else if key != "namespaceSelector" {
+                        collect_selectors(member, found);
+                    }
+                }
+            }
+            Value::Array(items) => items.iter().for_each(|i| collect_selectors(i, found)),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+        }
+    }
+
+    /// A template with a `name` input deploys twice into one namespace with two names: the two
+    /// renders share no object, no Secret of a generated input and no selector.
+    #[test]
+    fn two_names_share_no_object_secret_or_selector() {
+        let mut ran = 0;
+        for (id, dir) in &catalog().templates {
+            if !dir
+                .template
+                .inputs
+                .iter()
+                .any(|i| i.name == template::NAME_INPUT)
+            {
+                continue;
+            }
+            let first = inputs(dir);
+            let mut second = first.clone();
+            second.insert(
+                template::NAME_INPUT.to_owned(),
+                Scalar::String("other".to_owned()),
+            );
+            let (first_names, first_selectors) = instance(id, dir, &first);
+            let (second_names, second_selectors) = instance(id, dir, &second);
+            for name in &second_names {
+                assert!(!first_names.contains(name), "{id}: both hold {name}");
+            }
+            for selector in &second_selectors {
+                assert!(
+                    !first_selectors.contains(selector),
+                    "{id}: both select {selector}"
+                );
+            }
+            ran += 1;
+        }
+        assert!(ran > 0, "no template has a name input");
+    }
+
     #[test]
     fn every_template_renders_into_its_namespace_with_its_labels_and_keeps_its_traffic_to_itself() {
         for (id, dir) in &catalog().templates {
@@ -229,7 +332,7 @@ mod tests {
                     Some(&Value::from("shop")),
                     "{id}: {object}"
                 );
-                for (key, value) in template::labels(id, &dir.template) {
+                for (key, value) in template::labels(id, &dir.template, &inputs) {
                     assert_eq!(
                         object.pointer("/metadata/labels").and_then(|l| l.get(&key)),
                         Some(&Value::from(value)),
@@ -342,6 +445,11 @@ mod tests {
         assert!(check_input(port(string.clone(), replace.clone()), CONFIG_MAP).is_ok());
         let add = json!({"op": "add", "path": "/data/class", "value": "$value"});
         assert!(check_input(port(json!({"type": "string"}), add), CONFIG_MAP).is_ok());
+        let url = json!({"op": "add", "path": "/data/url", "value": "https://$value"});
+        assert!(check_input(port(json!({"type": "string"}), url), CONFIG_MAP).is_ok());
+        let inside = json!({"op": "replace", "path": "/data/port", "value": "80$value"});
+        let short = json!({"type": "string", "pattern": "^[0-9]+$", "default": "80"});
+        assert!(check_input(port(short, inside), CONFIG_MAP).is_ok());
         for (input, manifests) in [
             // The default is not what the object holds.
             (
@@ -356,11 +464,19 @@ mod tests {
                 ),
                 CONFIG_MAP,
             ),
-            // $value stands only for a whole value.
+            // $value is inside a list or a mapping, not a string.
             (
                 port(
                     json!({"type": "string"}),
-                    json!({"op": "add", "path": "/data/url", "value": "https://$value"}),
+                    json!({"op": "add", "path": "/data/urls", "value": ["https://$value"]}),
+                ),
+                CONFIG_MAP,
+            ),
+            // The default inside the string is not what the object holds.
+            (
+                port(
+                    json!({"type": "string", "default": "80"}),
+                    json!({"op": "replace", "path": "/data/port", "value": "$value0"}),
                 ),
                 CONFIG_MAP,
             ),

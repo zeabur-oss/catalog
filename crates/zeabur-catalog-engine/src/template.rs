@@ -122,11 +122,23 @@ impl RenderError {
     }
 }
 
-/// The labels every object of the template `id` gets.
+/// The input whose value names the instance, so that a namespace holds more than one.
+pub const NAME_INPUT: &str = "name";
+
+/// The labels every object of the template `id` gets with the values `inputs`. The instance is
+/// the value of the input [`NAME_INPUT`] when it is given, and `id` otherwise.
 #[must_use]
-pub fn labels(id: &str, template: &Template) -> BTreeMap<String, String> {
+pub fn labels(
+    id: &str,
+    template: &Template,
+    inputs: &BTreeMap<String, Scalar>,
+) -> BTreeMap<String, String> {
+    let instance = inputs
+        .get(NAME_INPUT)
+        .filter(|v| !v.is_empty() && template.inputs.iter().any(|i| i.name == NAME_INPUT))
+        .map_or_else(|| id.to_owned(), ToString::to_string);
     [
-        (INSTANCE_LABEL, id),
+        (INSTANCE_LABEL, instance.as_str()),
         (TEMPLATE_LABEL, id),
         (VERSION_LABEL, template.metadata.version.as_str()),
     ]
@@ -264,6 +276,7 @@ pub fn check_groups(groups: &[Group], inputs: &[Input]) -> Result<(), String> {
     reason = "the objects are of any kind, custom resources included"
 )]
 pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
+    let secrets = input::generated_secrets(inputs);
     let mut names = BTreeSet::new();
     for input in inputs {
         let name = &input.name;
@@ -278,16 +291,32 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
             return Err(format!("input {name} patches nothing"));
         }
         for patch in &input.patches {
-            let index = input::target(objects, &patch.target).ok_or_else(|| {
+            let (object, secret) = match (
+                input::target(objects, &patch.target),
+                input::target(&secrets, &patch.target),
+            ) {
+                (Some(index), None) => (objects.get(index), false),
+                (None, Some(index)) => (secrets.get(index), true),
+                _ => (None, false),
+            };
+            let object = object.ok_or_else(|| {
                 format!(
                     "input {name} patches {}, which the objects do not hold once",
                     patch.target
                 )
             })?;
-            let object = objects.get(index).cloned().unwrap_or_default();
             for operation in &patch.patch {
+                if secret
+                    && !matches!(operation, Operation::Replace { path, .. } if path == "/metadata/name")
+                {
+                    return Err(format!(
+                        "input {name}: a patch of the Secret of a generated input only replaces /metadata/name"
+                    ));
+                }
                 match operation {
-                    Operation::Replace { path, value } if value == VALUE => {
+                    Operation::Replace { path, value }
+                        if value.as_str().is_some_and(|v| v.contains(VALUE)) =>
+                    {
                         let held = object.pointer(path).ok_or_else(|| {
                             format!(
                                 "input {name} replaces {path} of {}, which it does not hold",
@@ -295,7 +324,7 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
                             )
                         })?;
                         if let Some(default) = &input.schema.default
-                            && serde_json::to_value(default).ok().as_ref() != Some(held)
+                            && held != &with_default(value, default)
                         {
                             return Err(format!(
                                 "input {name}: its default is not what {} holds at {path}",
@@ -306,9 +335,9 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
                     Operation::Add { value, .. }
                     | Operation::Replace { value, .. }
                     | Operation::Test { value, .. } => {
-                        if value != VALUE && contains_value(value) {
+                        if !value.is_string() && contains_value(value) {
                             return Err(format!(
-                                "input {name}: {VALUE} stands only for a whole value"
+                                "input {name}: {VALUE} stands for a whole value or is inside a string value"
                             ));
                         }
                     }
@@ -318,6 +347,16 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// `value`, a string that holds `$value`, with `default` in its place.
+#[expect(clippy::disallowed_types, reason = "an operation's value is any JSON")]
+fn with_default(value: &Value, default: &Scalar) -> Value {
+    match value.as_str() {
+        Some(VALUE) => serde_json::to_value(default).unwrap_or_default(),
+        Some(text) => Value::from(text.replace(VALUE, &default.to_string())),
+        None => value.clone(),
+    }
 }
 
 /// Whether `$value` is inside `value`.
@@ -384,7 +423,7 @@ pub fn render(
     let mut objects = objects(manifests).map_err(broken)?;
     input::apply(&mut objects, &template.template.inputs, options.inputs)
         .map_err(|e| RenderError::from_apply(id, e))?;
-    let labels = labels(id, &template.template);
+    let labels = labels(id, &template.template, options.inputs);
     for object in &mut objects {
         let Some(metadata) = object
             .as_object_mut()
@@ -406,17 +445,26 @@ pub fn render(
     Ok(objects)
 }
 
-/// Makes the Secrets for generated template inputs. The manifest render never holds these values.
+/// Makes the Secrets for generated template inputs, with the names they have once the values of
+/// `options` apply. The manifest render never holds these values.
 ///
 /// # Errors
 ///
-/// An input has no Secret reference, its generator or schema fails, or `fill` fails.
+/// The options do not fit the template, an input has no Secret reference, its generator or
+/// schema fails, or `fill` fails.
 pub fn generated_secrets(
     id: &str,
     published: &Published,
-    namespace: &str,
+    manifests: &str,
+    options: &Options<'_>,
     fill: &mut impl FnMut(&mut [u8]) -> Result<(), String>,
 ) -> Result<Vec<Secret>, RenderError> {
+    let mut objects = objects(manifests).map_err(|detail| RenderError::Broken {
+        template: id.to_owned(),
+        detail,
+    })?;
+    let names = input::apply(&mut objects, &published.template.inputs, options.inputs)
+        .map_err(|e| RenderError::from_apply(id, e))?;
     let mut grouped = BTreeMap::<_, BTreeMap<_, _>>::new();
     for input in &published.template.inputs {
         let Some(generate) = input.generate else {
@@ -440,18 +488,19 @@ pub fn generated_secrets(
                 problem,
             });
         }
+        let name = names.get(&secret.name).unwrap_or(&secret.name);
         grouped
-            .entry(secret.name.clone())
+            .entry(name.clone())
             .or_default()
             .insert(secret.key.clone(), ByteString(value.into_bytes()));
     }
-    let labels = labels(id, &published.template);
+    let labels = labels(id, &published.template, options.inputs);
     Ok(grouped
         .into_iter()
         .map(|(name, data)| Secret {
             metadata: ObjectMeta {
                 name: Some(name),
-                namespace: Some(namespace.to_owned()),
+                namespace: Some(options.namespace.to_owned()),
                 labels: Some(labels.clone()),
                 ..ObjectMeta::default()
             },

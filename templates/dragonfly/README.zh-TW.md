@@ -10,10 +10,10 @@ Dragonfly 採用 BUSL-1.1 授權，不是開放原始碼。你不能把它當成
 
 1. 在 Zeabur 開源版的專案裡打開這個資料庫。**概覽**顯示它已就緒，就啟動好了。資料庫沒有網域，也沒有網頁。
 2. 同一個專案裡的應用程式連到以資料庫名稱命名的 Service，例如 `dragonfly`，連接埠 `6379`，用密碼登入，不用使用者名稱。在**概覽**的**連線**區塊可以看到**主機**和**連接埠**，按密碼旁的**顯示**就能讀取密碼。要把這些值當成變數交給應用程式，按同一區塊的**接到服務**。
-3. 密碼存在機密變數 `dragonfly-auth` 的 `password`。用 kubectl 讀取：
+3. 密碼存在機密變數 `<名稱>-auth`（例如 `dragonfly-auth`）的 `password`。用 kubectl 讀取：
 
    ```sh
-   kubectl -n <namespace> get secret dragonfly-auth -o jsonpath='{.data.password}' | base64 -d
+   kubectl -n <namespace> get secret <name>-auth -o jsonpath='{.data.password}' | base64 -d
    ```
 
    用戶端用 `redis://:<password>@dragonfly:6379` 這樣的網址連線。

@@ -10,10 +10,10 @@
 
 1. 在 Zeabur 开源版的项目里打开这个数据库。**概览**显示它已就绪，就启动好了。数据库没有域名，也没有网页。
 2. 同一个项目里的应用程序连到以数据库名称命名、前面加上 `moco-`、后面加上 `-primary` 的 Service，例如 `moco-mysql-primary`，端口 `3306`，数据库用 `app`，用户用 `app`。在**概览**的**连接**区块可以看到**主机**、**端口**、**数据库**和**用户名**，点密码旁的**显示**就能读取密码。要把这些值当成变量交给应用程序，点同一区块的**连接到服务**。
-3. 用户 `app` 的密码在机密 `mysql-app` 的 `password`。没有 Zeabur 开源版的话，用 kubectl 读取：
+3. 用户 `app` 的密码在机密 `<名称>-app`（例如 `mysql-app`）的 `password`。没有 Zeabur 开源版的话，用 kubectl 读取：
 
    ```sh
-   kubectl -n <namespace> get secret mysql-app -o jsonpath='{.data.password}' | base64 -d
+   kubectl -n <namespace> get secret <name>-app -o jsonpath='{.data.password}' | base64 -d
    ```
 
    MOCO 把自己的管理员密码放在机密 `moco-<名称>`，例如 `moco-mysql`。不要把它们交给应用程序。

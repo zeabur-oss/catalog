@@ -1,5 +1,6 @@
 //! Apply and remove rendered template objects.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use futures_util::{TryStreamExt as _, stream};
@@ -49,7 +50,7 @@ pub async fn apply_template(
     let mut applied = None;
     let work = async {
         let rendered = template::render(id, published, manifests, &options)?;
-        let secrets = template::generated_secrets(id, published, options.namespace, &mut random)?;
+        let secrets = template::generated_secrets(id, published, manifests, &options, &mut random)?;
         let served = cluster.served_resources().await?;
         let objects = setup
             .iter()
@@ -221,7 +222,7 @@ fn namespace(id: &str, published: &Published, name: &str) -> Namespace {
     } else {
         Level::Restricted
     };
-    let mut labels = template::labels(id, &published.template);
+    let mut labels = template::labels(id, &published.template, &BTreeMap::new());
     labels.extend(
         [
             (Level::ENFORCE, enforce),

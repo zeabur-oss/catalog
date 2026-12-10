@@ -4,7 +4,7 @@ template:
   metadata: {version: "1.0.0"}
   services: [{name: app}]
   inputs:
-    - name: name
+    - name: configName
       required: false
       schema: {type: string, pattern: '^[a-z]+$', default: app}
       patches:
@@ -24,7 +24,7 @@ manifests: |
     motd: hello
 options:
   namespace: shop
-  inputs: {name: web, motd: hi}
+  inputs: {configName: web, motd: hi}
 want:
   objects:
     - apiVersion: v1

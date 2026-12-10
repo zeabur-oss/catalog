@@ -96,11 +96,13 @@ security:
 
 `schema` 是 JSON Schema，只能用这些关键字：`type`（`string`、`integer` 或 `boolean`）、`enum`、`pattern`、`maxLength`、`minimum`、`maximum` 和 `default`。`pattern` 以 `^` 开头、`$` 结尾，语法限于[客户端如何渲染模板](template-clients.mdx)列出的部分。有 `enum` 的输入，表单会显示成选项列表。
 
-每个修补有 `target` 和 `patch`。`target` 用 `group`（核心组不写）、`version`（不限版本时不写）、`kind` 和 `metadata.name` 指定 `manifests.yaml` 里的一个对象；`patch` 是一组 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 操作。操作的 `value` 写 `$value`，代表输入的值，而且必须是整个值：`https://$value` 不算。字符串里要用到值时，按上面的方式从环境变量读取。
+每个修补有 `target` 和 `patch`。`target` 用 `group`（核心组不写）、`version`（不限版本时不写）、`kind` 和 `metadata.name` 指定 `manifests.yaml` 里的一个对象；`patch` 是一组 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 操作。操作的 `value` 写字符串 `$value` 时，代表输入的值，类型按输入的类型。字符串 `value` 里也可以夹着 `$value`，例如 `$value-auth` 或 `moco-$value-primary`，这时换成值的文本。列表或映射里的 `$value` 不会替换，`zeabur-catalog check` 也不接受。
 
 - 没有提供的输入，或提供空字符串的输入，不应用任何修补，对象保留 `manifests.yaml` 写的内容。
-- 输入的 `default` 就是对象在它替换的每个路径上原本的值，`zeabur-catalog check` 会检查这一点。没有可用默认值的选填输入（例如 `storageClass`）不写 `default`，用 `add` 加上字段。
+- 输入的 `default` 就是对象在它替换的每个路径上原本的值，`zeabur-catalog check` 会检查这一点。字符串里夹着 `$value` 时，对象上的值是把 `$value` 换成默认值后的字符串。没有可用默认值的选填输入（例如 `storageClass`）不写 `default`，用 `add` 加上字段。
 - 每个 target 都指向 `manifests.yaml` 里恰好一个对象，以文件原本的写法为准，不受其他修补影响。某个输入改了对象名称，其他输入的 target 仍用原来的名称找到它。
+- 修补也可以指向自动生成输入的 Secret，写成 `{kind: Secret, name: <secretRef 的名称>}`，而且只能替换它的 `/metadata/name`。客户端会把生成的值写入改名后的 Secret。
+- 名为 `name` 的输入是这次部署的名称。同一个命名空间可以有同一个模板的两次部署，只要名称不同，所以这个输入要改掉每个对象和自动生成的 Secret 的名称，也要改每个选择器；对象写的内容就是默认名称下的可用值。测试会用两个名称渲染每个模板，确认两份结果没有共用的对象、Secret 或选择器。
 - 名为 `domain` 的输入是应用的域名，名为 `clusterIssuer` 的输入是 cert-manager `ClusterIssuer` 的名称。客户端可以替用户预先填好。
 
 ## 输入分组

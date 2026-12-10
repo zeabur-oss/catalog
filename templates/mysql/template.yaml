@@ -27,6 +27,30 @@ groups:
       zh-CN: {label: 资源, description: "每个成员的存储空间、CPU 和内存。"}
 
 inputs:
+  # MOCO names its Services and Secrets after the MySQLCluster: moco-<name>,
+  # moco-<name>-primary.
+  - name: name
+    label: Database name
+    description: Name of the database in the project. Two databases in one project have different names.
+    locales:
+      zh-TW: {label: 資料庫名稱, description: "資料庫在專案裡的名稱。同一個專案的兩個資料庫要用不同名稱。"}
+      zh-CN: {label: 数据库名称, description: "数据库在项目里的名称。同一个项目的两个数据库要用不同名称。"}
+    required: false
+    schema: {type: string, pattern: '^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$', default: mysql}
+    patches:
+      - target: {group: moco.cybozu.com, kind: MySQLCluster, name: mysql}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value}
+          - {op: replace, path: /metadata/annotations/zeabur.com~1app-secret, value: $value-app}
+      - target: {group: batch, kind: Job, name: mysql-app-setup}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value-app-setup}
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: moco-$value-primary}
+          - {op: replace, path: /spec/template/spec/containers/0/env/1/valueFrom/secretKeyRef/name, value: moco-$value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/2/valueFrom/secretKeyRef/name, value: $value-app}
+      - target: {kind: Secret, name: mysql-app}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value-app}
   # MOCO's instances vote on the primary, so the count is odd.
   - name: members
     label: Members

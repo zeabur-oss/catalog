@@ -10,10 +10,10 @@ Dragonfly 采用 BUSL-1.1 许可，不是开源。你不能把它作为托管服
 
 1. 在 Zeabur 开源版的项目里打开这个数据库。**概览**显示它已就绪，就启动好了。数据库没有域名，也没有网页。
 2. 同一个项目里的应用程序连到以数据库名称命名的 Service，例如 `dragonfly`，端口 `6379`，用密码登录，不用用户名。在**概览**的**连接**区块可以看到**主机**和**端口**，点密码旁的**显示**就能读取密码。要把这些值当成变量交给应用程序，点同一区块的**连接到服务**。
-3. 密码存放在机密 `dragonfly-auth` 的 `password`。用 kubectl 读取：
+3. 密码存放在机密 `<名称>-auth`（例如 `dragonfly-auth`）的 `password`。用 kubectl 读取：
 
    ```sh
-   kubectl -n <namespace> get secret dragonfly-auth -o jsonpath='{.data.password}' | base64 -d
+   kubectl -n <namespace> get secret <name>-auth -o jsonpath='{.data.password}' | base64 -d
    ```
 
    客户端用 `redis://:<password>@dragonfly:6379` 这样的地址连接。

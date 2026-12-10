@@ -102,6 +102,11 @@
               "description": "In the order of manifests.yaml.",
               "items": { "type": "object" }
             },
+            "secrets": {
+              "type": "array",
+              "description": "The names of the Secrets that the generated inputs go in, in name order.",
+              "items": { "type": "string" }
+            },
             "error": {
               "oneOf": [
                 {

@@ -1,0 +1,51 @@
+description: The input `name` names the instance. A patch value may hold $value inside a longer string, and a patch may rename the Secret of a generated input, so two instances with different names share no object.
+id: app
+template:
+  metadata: {version: "1.0.0"}
+  services: [{name: app}]
+  inputs:
+    - name: name
+      required: false
+      schema: {type: string, pattern: '^[a-z]+$', default: app}
+      patches:
+        - target: {kind: Pod, name: app}
+          patch:
+            - {op: replace, path: /metadata/name, value: $value}
+            - {op: replace, path: /spec/containers/0/env/0/value, value: http://$value-api:8080}
+            - {op: replace, path: /spec/containers/0/env/1/valueFrom/secretKeyRef/name, value: $value-auth}
+        - target: {kind: Secret, name: app-auth}
+          patch:
+            - {op: replace, path: /metadata/name, value: $value-auth}
+    - {name: password, generate: {type: random, bytes: 32, encoding: base64url}, secretRef: {name: app-auth, key: password}, schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}}
+manifests: |
+  apiVersion: v1
+  kind: Pod
+  metadata: {name: app}
+  spec:
+    containers:
+      - name: app
+        image: app
+        env:
+          - {name: API, value: 'http://app-api:8080'}
+          - name: PASSWORD
+            valueFrom: {secretKeyRef: {name: app-auth, key: password}}
+options:
+  namespace: shop
+  inputs: {name: web}
+want:
+  secrets: [web-auth]
+  objects:
+    - apiVersion: v1
+      kind: Pod
+      metadata:
+        name: web
+        namespace: shop
+        labels: {app.kubernetes.io/instance: web, app.kubernetes.io/version: "1.0.0", templates.zeabur.com/template: app}
+      spec:
+        containers:
+          - name: app
+            image: app
+            env:
+              - {name: API, value: 'http://web-api:8080'}
+              - name: PASSWORD
+                valueFrom: {secretKeyRef: {name: web-auth, key: password}}
