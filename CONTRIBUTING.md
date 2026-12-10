@@ -60,16 +60,16 @@ to save the result.
 `.github/workflows/release.yml` releases `main` once a day, with no manual step:
 
 1. It stops when `main` has the files of the latest release tag.
-2. It runs `full` (`.github/workflows/e2e.yml`) on what is stale against the latest tag's
+2. It runs `full` (`.github/workflows/e2e.yml`) on what is stale against the latest release's
    measurements. When a job fails, it releases nothing and opens or updates the issue "The daily
    release failed" with the failed jobs and the run. The next day's run tries again; fix or revert
    the change to unblock it.
-3. zeabur-oss-bot merges the new measurements with the latest tag's
-   (`zeabur-catalog measurements merge --into measurements`), commits them and `VERSION` on top of the tested commit and tags that
-   commit with the latest patch + 1. The commit is not on `main`.
-4. The tag runs the workflow again. It builds `bundle.tar.gz` and `api-v<N>.tar.gz` with
-   `scripts/ci/release.sh` twice, the second time with only nixpkgs from cache.nixos.org,
-   compares the bytes, signs and attests `SHA256SUMS` with `zeabur-oss-release` of
+3. It merges the new measurements with the latest release's
+   (`zeabur-catalog measurements merge --into measurements`), and zeabur-oss-bot tags the tested
+   commit of `main` with the latest patch + 1. It makes no commit.
+4. The tag runs the workflow again. It builds `bundle.tar.gz`, `api-v<N>.tar.gz` and
+   `measurements.tar.gz`, the merged measurements, with `scripts/ci/release.sh` and only signed
+   Nix caches, signs and attests `SHA256SUMS` with `zeabur-oss-release` of
    [zeabur-oss/.github](https://github.com/zeabur-oss/.github), publishes the release with notes
    from the titles of the merged pull requests, and publishes its API under `/v<N>/`.
 
@@ -84,12 +84,10 @@ say how to migrate in the pull request body.
   `gh workflow run release.yml --ref vX.Y.Z`. A tag from before the daily release has no such
   workflow; run its `pages.yml` instead: `gh workflow run pages --ref vX.Y.Z`.
 - **Stale on a laptop.** `zeabur-catalog e2e-list --tier full` compares with `measurements/` in the checkout,
-  which Git ignores on `main`. Copy in the latest release's first:
+  which Git ignores. Extract the latest release's `measurements.tar.gz` there first:
 
   ```sh
-  git fetch --tags origin
-  tag=$(git tag --list | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/' | sort -V | tail -n 1)
-  git archive "$tag" measurements | tar -x
+  scripts/ci/release-measurements.sh "$(gh release view --repo zeabur-oss/catalog --json tagName --jq .tagName)"
   ```
 
 ## License

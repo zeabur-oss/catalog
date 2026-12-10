@@ -1,7 +1,8 @@
 # full: installs each component in a fresh cluster, on amd64 and arm64:
 # dependencies first, idle memory and CPU once they are stable, health and
 # smoke checks, uninstall and residue check. It tests what is stale against the
-# measurements of the release tag in measurements (zeabur-catalog e2e-list --tier full).
+# measurements.tar.gz of the release that the input measurements names
+# (zeabur-catalog e2e-list --tier full).
 # distributions picks the distributions of one call; a matrix holds at most 256
 # jobs, so release.yml calls it once for kind and once for the host distributions.
 # Every run installs the same values.
@@ -14,8 +15,8 @@
 # - The matrix leaves out a component or template on an architecture that it,
 #   or a component it requires, does not support.
 # - The jobs restore only the downloads that they check on every read
-#   (.github/actions/e2e-downloads): release.yml commits their measurements to
-#   a release tag.
+#   (.github/actions/e2e-downloads): release.yml publishes their measurements
+#   in a release.
 name: e2e
 
 on:
@@ -26,7 +27,7 @@ on:
         type: string
         required: true
       measurements:
-        description: The release tag whose measurements/ the run compares with
+        description: The release whose measurements.tar.gz the run compares with
         type: string
         required: true
     outputs:
@@ -41,7 +42,7 @@ on:
         type: string
         required: true
       measurements:
-        description: The release tag whose measurements/ the run compares with
+        description: The release whose measurements.tar.gz the run compares with
         type: string
         required: true
 
@@ -67,13 +68,12 @@ jobs:
           persist-credentials: false
       - name: Set up Nix
         uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
-      - name: Read the measurements of the release tag
+      - name: Read the measurements of the release
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.measurements }}
-        run: |
-          git fetch --depth=1 origin "refs/tags/$TAG"
-          git archive FETCH_HEAD measurements | tar -x
+        run: scripts/ci/release-measurements.sh "$TAG"
       - name: List the trials to run
         id: list
         env:
@@ -159,15 +159,14 @@ jobs:
         uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
       - name: Restore the checked downloads
         uses: ./.github/actions/e2e-downloads
-      # The new measurements below replace the ones of the release tag; the
-      # components that this run did not test keep the tag's.
-      - name: Read the measurements of the release tag
+      # The new measurements below replace the ones of the release; the
+      # components that this run did not test keep the release's.
+      - name: Read the measurements of the release
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.measurements }}
-        run: |
-          git fetch --depth=1 origin "refs/tags/$TAG"
-          git archive FETCH_HEAD measurements | tar -x
+        run: scripts/ci/release-measurements.sh "$TAG"
       - name: Download the 1-node kind amd64 observations
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

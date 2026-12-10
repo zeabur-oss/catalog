@@ -122,8 +122,8 @@ v0.5.1 及以前的版本由 `zeabur-oss/.github` 的 `release.yml` 签署，验
 
 1. `main` 的文件和最新版本 tag 相同时就停止。
 2. 对过时的组件和模板跑完整的 e2e：kind 1 节点和 3 节点、k3s、RKE2、KubeSolo。过时指的是最新版本里没有对应当前输入的通过测量。有 job 失败时，不发布任何东西，并打开或更新「The daily release failed」issue。第二天会再试一次。
-3. zeabur-oss-bot 把新的测量和最新版本的测量合并，连同 `VERSION` 提交到测过的 commit 上，再用最新版本的 patch + 1 为这个 commit 打 tag。这个 commit 不在 `main` 上，所以 tag 不会指向还没通过测试的组件或模板。
-4. tag 会再运行一次这个工作流：只从有签名的 Nix 缓存（例如 cache.nixos.org）获取软件包，其余从源代码构建。接着签名并证明 `SHA256SUMS`，用已合并 pull request 的标题作为说明发布版本，再把 API 发布到 `/v3/`。
+3. 把新的测量和最新版本的测量合并，再由 zeabur-oss-bot 用最新版本的 patch + 1 为 `main` 上测过的 commit 打 tag。tag 不会指向还没通过测试的组件或模板。
+4. tag 会再运行一次这个工作流：只从有签名的 Nix 缓存（例如 cache.nixos.org）获取软件包，其余从源代码构建。合并后的测量以 `measurements.tar.gz` 放进发布文件。接着签名并证明 `SHA256SUMS`，用已合并 pull request 的标题作为说明发布版本，再把 API 发布到 `/v3/`。
 
 维护者也可以手动发布：
 
@@ -132,7 +132,7 @@ v0.5.1 及以前的版本由 `zeabur-oss/.github` 的 `release.yml` 签署，验
 
 ## 从 commit 构建版本文件
 
-在版本的 tag 上运行以下命令：
+在任一 commit 上运行以下命令：
 
 ```sh
 nix build .#release
@@ -151,4 +151,9 @@ nix build .#api
 
 `nix build .#api` 将 API 构建到 `result/v3/`，并用对应的 schema 检查每个文件。构建时从 `.#charts` 这个固定输出的 derivation 获取组件锁定的 chart 和 manifest（`chartDigest`、`urlDigests`）来渲染，不需要网络连接。锁定的版本变更时，`scripts/update-charts-hash.sh` 会把 chart 的新哈希写入 `nix/charts.hash`。Renovate 更新 chart 时，zeabur-oss-bot 会自动提交这个变更。`scripts/ci/release.sh <version> <dir>` 会按发布版本的方式，将 API 打包成 `api-v3.tar.gz`。
 
-在 tag 上，这些命令构建的文件会与发布版本逐字节相同。版本 tag 的 commit 是在 `main` 的某个 commit 上加入 `measurements/` 和 `VERSION`。在 `main` 的 commit 上，同样的命令会构建出没有测量的 0.0.0 版。
+这些命令会构建出没有测量的 0.0.0 版。版本号只在 tag 上，测量只在 `measurements.tar.gz` 里。`scripts/ci/release.sh <version> <dir>` 构建时会把 `VERSION` 和 `measurements/` 加入 Git 暂存区供 Nix 读取。要构建出与发布文件逐字节相同的文件，在该版本的 tag 上运行：
+
+```sh
+scripts/ci/release-measurements.sh vX.Y.Z
+scripts/ci/release.sh vX.Y.Z out
+```

@@ -114,7 +114,7 @@ nix develop -c scripts/ci/e2e.sh template::browserless
 
 ## `full`：测试资源用量和清理
 
-每日发布的 `release.yml` 会调用 `e2e.yml`，以最新版本 tag 为准，对过期的项目和会安装它的项目运行 `full`。运行步骤见[版本与 API](../reference/releases.mdx#版本如何发布)。
+每日发布的 `release.yml` 会调用 `e2e.yml`，以最新版本为准，对过期的项目和会安装它的项目运行 `full`。运行步骤见[版本与 API](../reference/releases.mdx#版本如何发布)。
 
 每次运行都会记下输入：组件或模板的 `sourceDigest`、先安装的每个组件的 `sourceDigest`（`dependencies`）、主机发行版安装的每个附加组件的版本（`addOns`），以及 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 固定的版本，也就是 kind 节点的 `kubernetesVersion` 或主机发行版的 `distributionVersion`。组件或模板在某个发行版、节点数和架构上，如果还没测过、上次测试失败，或那次运行的输入和现在不同，就算过期。运行 `zeabur-catalog e2e-list --tier full --measurements measurements` 可以查看测试矩阵。
 
@@ -194,7 +194,7 @@ Tailscale 需要 OAuth 凭据才能就绪。只有明确指定 Tailscale 或选�
 
 `full` 也会汇总 [`config/budget.yaml`](../../../config/budget.yaml) 的 `components` 列出的组件在 1 个节点的 amd64 kind 集群上测得的用量，确认总和不超过该文件的 `budgetMiB`。
 
-每日发布只把 `measurements/` 提交到版本 tag 上。每次运行都会保留最新版本的结果，再去掉输入与这次测试的 commit 不同的记录，所以旧文件的结果不会留下来。同一时间只会有一个运行。新的运行会取代还在排队的运行，但不会漏掉什么，因为会重新找出过期的项目。Renovate 则会针对每个新的上游版本和镜像 digest 创建 pull request。
+每日发布只把 `measurements/` 以 `measurements.tar.gz` 放进发布文件。每次运行都会保留最新版本的结果，再去掉输入与这次测试的 commit 不同的记录，所以旧文件的结果不会留下来。同一时间只会有一个运行。新的运行会取代还在排队的运行，但不会漏掉什么，因为会重新找出过期的项目。Renovate 则会针对每个新的上游版本和镜像 digest 创建 pull request。
 
 ### 在 k3s、RKE2 和 KubeSolo 上测试
 

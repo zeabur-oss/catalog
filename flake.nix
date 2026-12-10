@@ -33,7 +33,7 @@
         };
         # The nightly, components and targets of rust-toolchain.toml, the same file rustup reads.
         rustToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
-        # The release version. Only the commit of a release tag has VERSION (release.yml).
+        # The release version: scripts/ci/release.sh stages VERSION, from the tag, for a release.
         version =
           if builtins.pathExists ./VERSION then
             pkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION)

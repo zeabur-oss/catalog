@@ -238,13 +238,8 @@ fn snapshot(root: &Path, from: Option<&Path>, cache: &render::Cache) -> Result<S
     }
     let temp = tempfile::tempdir()
         .map_err(|e| format!("cannot create a directory for the checkout API: {e}"))?;
-    let path = root.join("VERSION");
-    let version = match fs::read_to_string(&path) {
-        Ok(version) => version,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => "0.0.0".to_owned(),
-        Err(error) => return Err(format!("{}: {error}", path.display())),
-    };
     let dir = temp.path().join(version_dir);
-    api::write(root, version.trim(), &api::commit(root)?, &dir, cache)?;
+    // A checkout is no release; a release's version and measurements are in its files.
+    api::write(root, "0.0.0", &api::commit(root)?, &dir, cache)?;
     zeabur_catalog_kube::load_snapshot(&dir)
 }

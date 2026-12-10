@@ -114,7 +114,7 @@ nix develop -c scripts/ci/e2e.sh template::browserless
 
 ## `full`: Test resource usage and cleanup
 
-The daily release, `release.yml`, calls `e2e.yml` to run `full` on what is stale against the latest release tag, and on what installs it. [Releases](../reference/releases.mdx#how-a-release-is-made) describes the run.
+The daily release, `release.yml`, calls `e2e.yml` to run `full` on what is stale against the latest release, and on what installs it. [Releases](../reference/releases.mdx#how-a-release-is-made) describes the run.
 
 Each run records its inputs: the `sourceDigest` of the component or template, the `sourceDigest` of each component installed before it (`dependencies`), the release of each add-on that a host distribution installs (`addOns`), and the release that [`config/kubernetes.yaml`](../../config/kubernetes.yaml) pins, the kind node's `kubernetesVersion` or the host distribution's `distributionVersion`. A component or template is stale on a distribution, node count and architecture when it has no run there, its run there failed, or the inputs of that run differ from the current ones. `zeabur-catalog e2e-list --tier full --measurements measurements` prints the test matrix.
 
@@ -194,7 +194,7 @@ Component measurements are stored in `measurements/components/<id>.json`, and te
 
 `full` also adds up the usage of the components that `components` in [`config/budget.yaml`](../../config/budget.yaml) lists, measured on 1-node kind on amd64, and checks the total against `budgetMiB` there.
 
-The daily release commits `measurements/` to the release tag only. A run keeps the results of the latest release, then drops each run whose inputs differ from those of the commit it tested, so a result of older files never stays. One run goes at a time. A newer run replaces a waiting one and loses nothing, because it finds what is stale again. Renovate opens a pull request for each new upstream version and image digest.
+The daily release publishes `measurements/` only in the release files, as `measurements.tar.gz`. A run keeps the results of the latest release, then drops each run whose inputs differ from those of the commit it tested, so a result of older files never stays. One run goes at a time. A newer run replaces a waiting one and loses nothing, because it finds what is stale again. Renovate opens a pull request for each new upstream version and image digest.
 
 ### Tests on k3s, RKE2 and KubeSolo
 

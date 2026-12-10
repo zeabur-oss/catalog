@@ -51,7 +51,7 @@ config/kubernetes.yaml                    Kubernetes 版本；e2e 使用的 kind
 config/budget.yaml                        所列组件在一个节点上的内存预算（MiB）
 crates/zeabur-catalog-e2e/                  Rust 集群测试与可选的测试数据
 conformance/                              安装工具和模板客户端的测试用例
-measurements/                             空闲时的内存与 CPU，只在版本 tag 上
+measurements/                             空闲时的内存与 CPU，只放在发布文件里
 docs/                                     文档
 ```
 
