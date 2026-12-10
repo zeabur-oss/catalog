@@ -39,7 +39,8 @@ or functional checks, add `crates/zeabur-catalog-e2e/src/components/<id>.rs` or
 `zeabur-catalog e2e-list --since <commit>` prints the merge queue matrix. It selects changed
 subjects and subjects that install a changed component. Changes to shared Rust or CI files
 add representative tests. A change to `config/kubernetes.yaml` selects every test. For the full-tier matrix, use
-`zeabur-catalog e2e-list --tier full --measurements measurements`. Use
+`zeabur-catalog e2e-list --tier full --measurements measurements`, after
+`scripts/ci/release-measurements.sh <tag>` writes the release's `measurements/`. Use
 `--distributions kind,k3s` to limit the matrix. To save observations, set
 `ZEABUR_CATALOG_OBSERVATIONS` when running the trials. Merge them with
 `zeabur-catalog measurements merge --into measurements <observation-dir>`.

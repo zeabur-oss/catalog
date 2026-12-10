@@ -73,7 +73,7 @@ config/kubernetes.yaml                    Kubernetes versions; kind node version
 config/budget.yaml                        memory budget of one node for the listed components (MiB)
 crates/zeabur-catalog-e2e/                  Rust cluster tests and optional subject fixtures
 conformance/                              test cases for installers and template clients
-measurements/                             idle memory and CPU, on release tags only
+measurements/                             idle memory and CPU, in the release files only
 crates/                                   the format types and the `zeabur-catalog` command (Rust)
 docs/                                     the documentation
 ```

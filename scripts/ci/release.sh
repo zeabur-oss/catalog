@@ -1,25 +1,31 @@
 #!/usr/bin/env bash
-# The files of a release: bundle.tar.gz from `nix build .#release`, and api-v<N>.tar.gz, the static
-# API of major N from `nix build .#api`, the build that Zeabur reads too. Both are reproducible:
-# release.yml builds them twice and compares the bytes before it publishes them.
-# CI builds them at version 0.0.0, so a Cargo.lock change that breaks the nix build fails here
-# first. A change inside v<N> keeps every file passing the schemas of the latest published
-# release's api-v<N>.tar.gz and of each release in config/readers.txt, which released Zeabur
-# reads the API with; a breaking change goes to v<N+1>, which has none yet.
+# The files of a release: bundle.tar.gz from `nix build .#release`, api-v<N>.tar.gz, the static
+# API of major N from `nix build .#api`, the build that Zeabur reads too, and measurements.tar.gz,
+# the measurements/ that the API holds. A release builds on the commit of its tag with the merged
+# measurements in measurements/, so its files are reproducible from that commit and its
+# measurements.tar.gz (scripts/ci/release-measurements.sh <version>).
+# CI builds them at version 0.0.0 with no measurements, so a Cargo.lock change that breaks the
+# nix build fails here first. A change inside v<N> keeps every file passing the schemas of the
+# latest published release's api-v<N>.tar.gz and of each release in config/readers.txt, which
+# released Zeabur reads the API with; a breaking change goes to v<N+1>, which has none yet.
 #
 #   scripts/ci/release.sh [<version> <dir>]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-flake=$(nix eval --raw .#zeabur-catalog.version)
-version=${1:-v$flake}
-# .#api names the version in VERSION, which the commit of a release tag has.
-[[ ${version#v} == "$flake" ]] || { echo "release $version, but VERSION has $flake" >&2; exit 1; }
+published=$(mktemp -d)
 if [[ $# == 0 ]]; then
+  trap 'rm -r "$published"' EXIT
   out=${CI_ARTIFACTS:-$PWD/out/ci}
   rm -rf "$out"
 else
   out=${2:?usage: scripts/ci/release.sh [<version> <dir>]}
+  [[ -d measurements ]] || { echo "no measurements/ to release" >&2; exit 1; }
+  # Nix builds from the files that git tracks: stage the version that .#api names and the
+  # measurements it publishes, for this build only.
+  printf '%s\n' "${1#v}" >VERSION
+  git add --force VERSION measurements
+  trap 'rm -r "$published"; git rm -rq --cached VERSION measurements; rm VERSION' EXIT
 fi
 mkdir -p "$out"
 dir=$(cd "$out" && pwd)
@@ -54,12 +60,14 @@ if ! log=$(nix build .#charts --no-link 2>&1); then
   exit 1
 fi
 api=$(nix build .#api --no-link --print-out-paths)
-published=$(mktemp -d)
-trap 'rm -r "$published"' EXIT
 major=$(ls "$api")
 [[ "$major" =~ ^v[0-9]+$ ]] || { echo "zeabur-catalog api wrote $major, not one v<N> directory" >&2; exit 1; }
 tar -C "$api" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u+w,go-w,a+rX \
   -c "$major" | gzip -9n >"$dir/api-$major.tar.gz"
+if [[ $# != 0 ]]; then
+  tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u+w,go-w,a+rX \
+    -c measurements | gzip -9n >"$dir/measurements.tar.gz"
+fi
 
 # The latest release, and every release a released Zeabur still reads the API with.
 readers=()
