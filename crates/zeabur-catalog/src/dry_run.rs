@@ -241,12 +241,12 @@ fn templates(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), Strin
                 .map_err(|e| format!("templates/{id}: {e}"))?,
             rendered,
         ];
-        if template
+        let generates = template
             .template
             .inputs
             .iter()
-            .any(|i| i.generate.is_some())
-        {
+            .any(|i| i.generate.is_some());
+        if generates {
             let list =
                 crate::secrets::inputs(id, template, &run.options(), crate::secrets::os_random)?;
             texts.push(serde_json::to_string(&list).map_err(|e| e.to_string())?);
@@ -274,9 +274,11 @@ fn templates(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), Strin
                 .map_err(|e| format!("templates/{id}: {e}"))?;
             let list = json!({"apiVersion": "v1", "kind": "List", "items": objects});
             texts.push(serde_json::to_string(&list).map_err(|e| e.to_string())?);
-            let secrets =
-                crate::secrets::inputs(id, template, &options, crate::secrets::os_random)?;
-            texts.push(serde_json::to_string(&secrets).map_err(|e| e.to_string())?);
+            if generates {
+                let secrets =
+                    crate::secrets::inputs(id, template, &options, crate::secrets::os_random)?;
+                texts.push(serde_json::to_string(&secrets).map_err(|e| e.to_string())?);
+            }
         }
         for text in texts.into_iter().filter(|t| !t.trim().is_empty()) {
             plan.sends.push(Send {
