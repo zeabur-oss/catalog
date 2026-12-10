@@ -493,15 +493,7 @@ impl<'a> World<'a> {
     ) -> Result<Plan, PlanError> {
         match request.action {
             Action::Install => self.install(cluster, request, random).await,
-            Action::Remove => {
-                self.remove(
-                    cluster,
-                    request.component,
-                    request.manifests,
-                    request.take_over,
-                )
-                .await
-            }
+            Action::Remove => self.remove(cluster, request).await,
         }
     }
 
@@ -890,10 +882,9 @@ impl<'a> World<'a> {
     async fn remove(
         &self,
         cluster: &impl Cluster,
-        id: &str,
-        manifests: &Manifests,
-        take_over: &[Place],
+        request: &Request<'_>,
     ) -> Result<Plan, PlanError> {
+        let (id, manifests) = (request.component, request.manifests);
         let file = self
             .snapshot
             .components
@@ -918,7 +909,7 @@ impl<'a> World<'a> {
         let mut leftovers = file.declaration.leftovers.clone();
         leftovers.extend(input_secrets(file));
         let (rewrites, emptied) = self
-            .rewrites_without(cluster, id, manifests, take_over)
+            .rewrites_without(cluster, id, manifests, request.take_over)
             .await?;
         let mut steps: Vec<StepPlan> = rewrites.into_iter().map(|p| p.step).collect();
         for step in own.iter().rev().chain(&emptied) {
@@ -953,13 +944,7 @@ impl<'a> World<'a> {
                 }
                 ours_found |= found.is_some();
                 progress.push(gone(found.as_ref()));
-                // An object already being deleted needs no second delete.
-                let preconditions = found
-                    .filter(|o| o.metadata.deletion_timestamp.is_none())
-                    .map(|o| Preconditions {
-                        uid: o.metadata.uid,
-                        resource_version: None,
-                    });
+                let preconditions = delete_preconditions(found);
                 writes.push(Write {
                     object: desired.object.clone(),
                     namespace: place.namespace.clone(),
@@ -1345,6 +1330,17 @@ const fn plannable(source: InstallSource) -> bool {
         | InstallSource::HelmChart
         | InstallSource::Helm => false,
     }
+}
+
+/// The preconditions of deleting `found`: its `uid` only, see [`Op::Delete`]. `None` when it is
+/// gone or already being deleted, which needs no second delete.
+fn delete_preconditions(found: Option<DynamicObject>) -> Option<Preconditions> {
+    found
+        .filter(|o| o.metadata.deletion_timestamp.is_none())
+        .map(|o| Preconditions {
+            uid: o.metadata.uid,
+            resource_version: None,
+        })
 }
 
 /// How the caller sends `desired`; `taken` when its place is one the caller takes over.
