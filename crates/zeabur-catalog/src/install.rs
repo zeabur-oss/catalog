@@ -174,6 +174,7 @@ async fn components(
             manifests: &|download| cache.download(&download.url),
             deadline: deadline(timeout)?,
             health: true,
+            acme_registration: true,
             on_step: Some(step_written),
         };
         let result = match action {
