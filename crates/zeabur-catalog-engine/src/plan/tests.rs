@@ -631,6 +631,30 @@ fn a_namespace_whose_pods_break_the_declared_level_keeps_its_level() {
     assert_eq!(enforce(&write), Some("privileged"));
 }
 
+/// Given a namespace whose `enforce` label another manager owns, when cert-manager's install is
+/// planned, then the namespace's warning dry run is forced, so a field conflict does not hide the
+/// warnings that keep its level.
+#[test]
+fn the_namespace_warning_dry_run_is_forced() {
+    let cluster = k3s(true);
+    cluster.put(
+        &erase::<Namespace>(),
+        object(json!({"apiVersion": "v1", "kind": "Namespace",
+                      "metadata": {"name": "cert-manager",
+                                   "labels": {Level::ENFORCE: "privileged"}}})),
+    );
+    plan(&cluster, Action::Install, "cert-manager", &Values::new()).unwrap();
+    let dry_runs: Vec<_> = cluster
+        .writes()
+        .into_iter()
+        .filter(|w| w.kind == Namespace::KIND && w.name == "cert-manager" && w.dry_run)
+        .collect();
+    assert!(
+        matches!(dry_runs.as_slice(), [_, ..]) && dry_runs.iter().all(|w| w.force),
+        "{dry_runs:?}"
+    );
+}
+
 /// Given a `privileged` namespace whose Pods meet `restricted`, when cert-manager's install is
 /// planned, then the namespace gets `restricted`, the level cert-manager declares.
 #[test]

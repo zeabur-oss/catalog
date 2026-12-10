@@ -120,6 +120,7 @@ pub struct World<'a> {
     moved: &'a Moved,
     now: Timestamp,
     health: bool,
+    acme_registration: bool,
     distribution: Option<Distribution>,
     /// The capabilities a running component gives.
     capabilities: BTreeSet<String>,
@@ -402,6 +403,7 @@ impl<'a> World<'a> {
             moved,
             now,
             health: true,
+            acme_registration: true,
             distribution: distribution(&facts.cluster),
             capabilities,
             running,
@@ -415,6 +417,14 @@ impl<'a> World<'a> {
     #[must_use]
     pub const fn without_health_checks(mut self) -> Self {
         self.health = false;
+        self
+    }
+
+    /// Counts an ACME issuer as ready before its account registers, for a cluster that cannot
+    /// reach the ACME server. Without it, an issuer's step waits for its `Ready` condition.
+    #[must_use]
+    pub const fn without_acme_registration(mut self) -> Self {
+        self.acme_registration = false;
         self
     }
 
@@ -831,7 +841,7 @@ impl<'a> World<'a> {
             if let Some(found) = &found {
                 if kind == Namespace::KIND {
                     if relabels(&body, found) {
-                        warnings = dry_run_warnings(cluster, &place, &body, &write_op).await;
+                        warnings = dry_run_warnings(cluster, &place, &body).await;
                         if warnings.iter().any(|w| breaks_level(w)) {
                             keep_level(&mut body.metadata, &found.metadata);
                         }
@@ -1283,6 +1293,7 @@ impl<'a> World<'a> {
                 kind,
                 found,
                 self.now,
+                self.acme_registration,
             ));
         }
         let chart: HelmChart = parse(found).unwrap_or_default();
@@ -1553,18 +1564,17 @@ fn crd_version(metadata: &ObjectMeta) -> Option<&String> {
     CRD_VERSIONS.iter().find_map(|key| annotations.get(*key))
 }
 
-/// What kube-apiserver warns about applying `body` at `place` as `op` sends it, from a dry run;
-/// none when it refuses, which the write's own dry run reports. The dry run of a taken-over
-/// write is forced, so the fields it takes over do not hide its warnings.
+/// What kube-apiserver warns about applying `body` at `place`, from a dry run; none when it
+/// refuses, which the write's own dry run reports. The dry run is forced: it writes nothing, and a
+/// field that another manager owns, such as a Pod Security label `kubectl` set, would otherwise
+/// fail it with a conflict and hide the warnings.
 async fn dry_run_warnings(
     cluster: &impl Cluster,
     place: &Place,
     body: &DynamicObject,
-    op: &Op,
 ) -> Vec<String> {
-    let force = matches!(op, Op::Apply { force: true });
     cluster
-        .apply(&place.resource, body, force, true)
+        .apply(&place.resource, body, true, true)
         .await
         .map_or_else(|_refused| Vec::new(), |written| written.warnings)
 }

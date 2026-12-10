@@ -126,20 +126,26 @@ pub fn object_progress(
     kstatus(group, kind, object, now).unwrap_or(Progress::Waiting)
 }
 
-/// Progress of a component's applied object. An ACME issuer is configuration for a remote
-/// service. Dependent steps can use the certificate controller before that account registers.
+/// Progress of a component's applied object. An ACME issuer is ready when its `Ready` condition is
+/// `True`, after its account registers. Without `acme_registration` it is ready at once: for a
+/// cluster that cannot reach the ACME server.
 pub(crate) fn component_object_progress(
     group: &str,
     kind: &str,
     object: &DynamicObject,
     now: Timestamp,
+    acme_registration: bool,
 ) -> Progress {
     if group == "cert-manager.io"
         && matches!(kind, "ClusterIssuer" | "Issuer")
         && object.metadata.deletion_timestamp.is_none()
         && parsed::<Issuer>(object).is_some_and(|issuer| issuer.spec.acme.is_some())
     {
-        return Progress::Ready;
+        return if acme_registration {
+            condition_progress(kind, object, "Ready")
+        } else {
+            Progress::Ready
+        };
     }
     object_progress(group, kind, Some(object), now)
 }
@@ -370,32 +376,36 @@ mod tests {
     }
 
     #[test]
-    fn an_acme_issuer_step_finishes_before_external_registration() {
-        let issuer = serde_json::from_value(json!({
-            "apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
-            "metadata": {"name": "offline"},
-            "spec": {"acme": {"server": "https://acme.example.test"}},
-            "status": {"conditions": [{"type": "Ready", "status": "False"}]}
-        }))
-        .unwrap();
-        assert_eq!(
+    fn an_acme_issuer_waits_for_its_account_to_register() {
+        let issuer = |status: &str| {
+            serde_json::from_value(json!({
+                "apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
+                "metadata": {"name": "letsencrypt"},
+                "spec": {"acme": {"server": "https://acme.example.test"}},
+                "status": {"conditions": [{"type": "Ready", "status": status}]}
+            }))
+            .unwrap()
+        };
+        let progress = |issuer: &DynamicObject, acme_registration| {
             component_object_progress(
                 "cert-manager.io",
                 "ClusterIssuer",
-                &issuer,
-                Timestamp::now()
-            ),
-            Progress::Ready,
-        );
-        assert_eq!(
-            object_progress(
-                "cert-manager.io",
-                "ClusterIssuer",
-                Some(&issuer),
-                Timestamp::now()
-            ),
-            Progress::Waiting,
-        );
+                issuer,
+                Timestamp::now(),
+                acme_registration,
+            )
+        };
+        let unreported = serde_json::from_value(json!({
+            "apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
+            "metadata": {"name": "letsencrypt"},
+            "spec": {"acme": {"server": "https://acme.example.test"}}
+        }))
+        .unwrap();
+        assert_eq!(progress(&unreported, true), Progress::Waiting);
+        assert_eq!(progress(&issuer("False"), true), Progress::Waiting);
+        assert_eq!(progress(&issuer("True"), true), Progress::Ready);
+        // A cluster that cannot reach the ACME server.
+        assert_eq!(progress(&issuer("False"), false), Progress::Ready);
     }
 
     #[test]

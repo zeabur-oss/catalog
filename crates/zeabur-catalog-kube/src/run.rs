@@ -41,6 +41,9 @@ pub struct Run<'a> {
     pub deadline: Instant,
     /// Require health checks to pass.
     pub health: bool,
+    /// Wait for each ACME issuer to register its account. A cluster that cannot reach the ACME
+    /// server turns this off.
+    pub acme_registration: bool,
     /// Called after each step that writes to the cluster.
     pub on_step: Option<fn(&StepPlan, &Applied)>,
 }
@@ -51,6 +54,7 @@ impl fmt::Debug for Run<'_> {
             .field("catalog", &self.snapshot.index.catalog.version)
             .field("deadline", &self.deadline)
             .field("health", &self.health)
+            .field("acme_registration", &self.acme_registration)
             .finish_non_exhaustive()
     }
 }
@@ -148,6 +152,9 @@ async fn reconcile(
             );
             if !run.health {
                 world = world.without_health_checks();
+            }
+            if !run.acme_registration {
+                world = world.without_acme_registration();
             }
             if manifests.is_none() {
                 manifests = Some(downloads(run, &world.downloads(action, component)?)?);

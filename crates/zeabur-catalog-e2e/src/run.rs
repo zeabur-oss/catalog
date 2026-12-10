@@ -194,6 +194,8 @@ impl Trial<'_> {
                     manifests: &|download| manifest(self.cache, false, &download.url),
                     deadline: deadline(900),
                     health: fixture.health,
+                    // An e2e run does not wait for Let's Encrypt.
+                    acme_registration: false,
                     on_step: None,
                 },
                 id,
@@ -344,6 +346,8 @@ spec: {selfSigned: {}}
                     manifests: &|download| manifest(self.cache, false, &download.url),
                     deadline: deadline(600),
                     health: true,
+                    // An e2e run does not wait for Let's Encrypt.
+                    acme_registration: false,
                     on_step: None,
                 },
                 id,
