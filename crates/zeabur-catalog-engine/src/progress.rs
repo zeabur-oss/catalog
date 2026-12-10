@@ -126,8 +126,9 @@ pub fn object_progress(
     kstatus(group, kind, object, now).unwrap_or(Progress::Waiting)
 }
 
-/// Progress of a component's applied object. Without `acme_registration`, an ACME issuer is ready
-/// before its account registers: for a cluster that cannot reach the ACME server.
+/// Progress of a component's applied object. An ACME issuer is ready when its `Ready` condition is
+/// `True`, after its account registers. Without `acme_registration` it is ready at once: for a
+/// cluster that cannot reach the ACME server.
 pub(crate) fn component_object_progress(
     group: &str,
     kind: &str,
@@ -135,13 +136,16 @@ pub(crate) fn component_object_progress(
     now: Timestamp,
     acme_registration: bool,
 ) -> Progress {
-    if !acme_registration
-        && group == "cert-manager.io"
+    if group == "cert-manager.io"
         && matches!(kind, "ClusterIssuer" | "Issuer")
         && object.metadata.deletion_timestamp.is_none()
         && parsed::<Issuer>(object).is_some_and(|issuer| issuer.spec.acme.is_some())
     {
-        return Progress::Ready;
+        return if acme_registration {
+            condition_progress(kind, object, "Ready")
+        } else {
+            Progress::Ready
+        };
     }
     object_progress(group, kind, Some(object), now)
 }
@@ -391,6 +395,13 @@ mod tests {
                 acme_registration,
             )
         };
+        let unreported = serde_json::from_value(json!({
+            "apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
+            "metadata": {"name": "letsencrypt"},
+            "spec": {"acme": {"server": "https://acme.example.test"}}
+        }))
+        .unwrap();
+        assert_eq!(progress(&unreported, true), Progress::Waiting);
         assert_eq!(progress(&issuer("False"), true), Progress::Waiting);
         assert_eq!(progress(&issuer("True"), true), Progress::Ready);
         // A cluster that cannot reach the ACME server.
