@@ -706,8 +706,9 @@ impl fmt::Display for DryRunProblem {
             Self::Upgrade { release, output } => write!(
                 f,
                 "the API server refuses to update release {release} from the base. Change the \
-                 component so the release updates in place, or add a `major` change file with \
-                 the migration steps.\n{}",
+                 component so the release updates in place, or mark the pull request as a \
+                 breaking change (`!` in the title or a `BREAKING CHANGE:` footer) \
+                 and give the migration steps in its body.\n{}",
                 output.trim()
             ),
         }
