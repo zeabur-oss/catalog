@@ -30,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@eed14791ec2f21f1a2fc40e8258f3a4b89f7e349 # main
+        uses: zeabur-oss/.github/actions/ci-setup@ec95bf3a8bea0839b4d90d03aafc8c1023e9fee8 # main
       - name: Build the hash of the charts
         run: nix develop -c scripts/update-charts-hash.sh
       - name: Output the hash if it changed
