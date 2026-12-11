@@ -182,9 +182,8 @@ pub fn objects(manifests: &str) -> Result<Vec<Value>, String> {
 /// whose pattern every client reads the same way and whose default and choices fit it. A
 /// generated input makes random strings into a Secret and patches nothing. A secret input, a
 /// `secretRef` without `generate`, takes a string the person gives into its Secret and patches
-/// nothing either. Every other input
-/// patches: each target names one object, and the default is what the object holds at each path
-/// the input replaces.
+/// nothing either. Every other input patches: each target names one object, and the default is
+/// what the object holds at each path the input replaces.
 ///
 /// # Errors
 ///
