@@ -84,7 +84,7 @@ A reader that reads the API trusts the HTTPS origin, `oss-catalog.zeabur.com`. T
 
 ### Pin a version and verify the signature
 
-The tool first pins the version to use, then verifies the file. The following commands verify the signature of `SHA256SUMS`, then the files it lists. Download the files into a new private directory first:
+The tool first pins the version to use, then verifies the file. The following commands verify the signature of `SHA256SUMS`, then the files it lists. You need cosign 3.0.5 or later. Download the files into a new private directory first:
 
 ```sh
 tag=vX.Y.Z
