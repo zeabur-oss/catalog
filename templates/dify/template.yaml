@@ -174,34 +174,34 @@ inputs:
       - target: {group: apps, kind: Deployment, name: dify-beat}
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/19/value, value: $value}
-  - name: storageSecret
+  - name: storageAccessKey
     group: storage
-    label: Storage credentials secret
+    label: Storage access key
     locales:
       zh-TW:
-        label: 儲存空間認證資訊的機密
-        description: "這個專案裡現有的機密，含 access-key 和 secret-key 兩個鍵。"
+        label: 儲存空間存取金鑰
+        description: "S3 相容儲存空間的存取金鑰 ID。"
       zh-CN:
-        label: 存储凭证的机密
-        description: "这个项目里现有的机密，含 access-key 和 secret-key 两个键。"
-    description: >-
-      Existing namespaced S3 application credentials Secret with keys access-key
-      and secret-key.
+        label: 存储访问密钥
+        description: "S3 兼容存储的访问密钥 ID。"
+    description: The access key ID of the S3-compatible storage.
     required: true
-    schema: {type: string, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'}
-    patches:
-      - target: {group: apps, kind: Deployment, name: dify-api}
-        patch:
-          - {op: replace, path: /spec/template/spec/containers/0/env/58/valueFrom/secretKeyRef/name, value: $value}
-          - {op: replace, path: /spec/template/spec/containers/0/env/59/valueFrom/secretKeyRef/name, value: $value}
-      - target: {group: apps, kind: Deployment, name: dify-worker}
-        patch:
-          - {op: replace, path: /spec/template/spec/containers/0/env/57/valueFrom/secretKeyRef/name, value: $value}
-          - {op: replace, path: /spec/template/spec/containers/0/env/58/valueFrom/secretKeyRef/name, value: $value}
-      - target: {group: apps, kind: Deployment, name: dify-beat}
-        patch:
-          - {op: replace, path: /spec/template/spec/containers/0/env/57/valueFrom/secretKeyRef/name, value: $value}
-          - {op: replace, path: /spec/template/spec/containers/0/env/58/valueFrom/secretKeyRef/name, value: $value}
+    secretRef: {name: dify-secrets, key: s3-access-key}
+    schema: {type: string, maxLength: 256, pattern: '^[!-~]+$'}
+  - name: storageSecretKey
+    group: storage
+    label: Storage secret key
+    locales:
+      zh-TW:
+        label: 儲存空間私密金鑰
+        description: "S3 相容儲存空間的私密存取金鑰。"
+      zh-CN:
+        label: 存储私密密钥
+        description: "S3 兼容存储的私密访问密钥。"
+    description: The secret access key of the S3-compatible storage.
+    required: true
+    secretRef: {name: dify-secrets, key: s3-secret-key}
+    schema: {type: string, maxLength: 256, pattern: '^[!-~]+$'}
   - name: storageCASecret
     group: storage
     label: Storage CA secret

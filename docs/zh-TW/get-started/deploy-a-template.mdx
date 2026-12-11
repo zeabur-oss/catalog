@@ -45,7 +45,7 @@ kubectl apply --server-side -f app.yaml
 
 每個輸入都用 `--set <name>=<value>` 提供。有網域的範本會有 `domain` 和 `clusterIssuer` 兩個輸入，後者是 cert-manager ClusterIssuer 的名稱。缺少必填的輸入時，`zeaburctl` 不會匯出，並指出缺了哪一個。沒提供的選填輸入會沿用範本裡的值。如果叢集缺少範本需要的元件，`zeaburctl` 會說明，並列出安裝這個元件的 `zeaburctl components export` 指令。物件儲存貯體和認證資訊必須事先準備好。
 
-輸出的開頭是存放範本自動產生的密碼和金鑰的 Secret。每次匯出都會產生新值，所以只匯出一次，並套用那個檔案。再套用之後的匯出，會換掉執行中應用程式的密碼。不要把這個檔案加入版本控制。
+輸出的開頭是 Secret，存放範本自動產生的密碼和金鑰，以及你用 `--set` 填的金鑰，例如 API 金鑰。每次匯出都會產生新值，所以只匯出一次，並套用那個檔案。再套用之後的匯出，會換掉執行中應用程式的密碼。不要把這個檔案加入版本控制。
 
 確認每個 Pod 都有啟動：
 
@@ -85,7 +85,7 @@ curl -sI https://app.example.com | head -n 1
 | `generate.bytes` | 編碼前的隨機位元組數，範圍為 12 到 64，必填。 |
 | `generate.encoding` | `base64url`（不含填補字元）或小寫 `hex`，必填。 |
 
-使用者提供的輸入包含 `required`，不包含自動產生欄位。12 個位元組用 `base64url` 編碼後會得到 16 個字元。16 或 32 個位元組用 `hex` 編碼後，會分別得到 32 或 64 個字元。
+使用者提供的輸入包含 `required`，不包含自動產生欄位。機密輸入（例如 API 金鑰）有 `secretRef`，沒有 `generate`：你填的值會寫進那個 Secret 的 key，不會寫進物件。12 個位元組用 `base64url` 編碼後會得到 16 個字元。16 或 32 個位元組用 `hex` 編碼後，會分別得到 32 或 64 個字元。
 
 CloudNativePG 會自行建立存放應用程式認證資訊的 Secret，範本直接沿用。
 

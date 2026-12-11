@@ -28,7 +28,7 @@ pub(crate) fn inputs(
     }
     let published = template::publish(id, dir).map_err(|e| e.to_string())?;
     template::check(id, &published.template, &dir.manifests).map_err(|e| e.to_string())?;
-    let items = template::generated_secrets(id, &published, &dir.manifests, options, &mut random)
+    let items = template::secrets(id, &published, &dir.manifests, options, &mut random)
         .map_err(|e| e.to_string())?;
     Ok(json!({"apiVersion": "v1", "kind": "List", "items": items}))
 }

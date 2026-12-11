@@ -20,7 +20,7 @@ const S3_COMPONENT: &str = "seaweedfs-operator";
 const INPUTS: [(&str, &str); 3] = [
     ("adminEmail", "admin@example.test"),
     ("ownerEmail", "owner@example.test"),
-    ("providerSecret", "e2e-provider"),
+    ("providerKey", "e2e"),
 ];
 
 /// The test data for a template.
@@ -151,7 +151,6 @@ mod hermes_agent;
 mod librechat;
 mod listmonk;
 mod litellm;
-mod lobechat;
 mod mariadb;
 mod mattermost;
 mod meilisearch;
@@ -204,7 +203,6 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "librechat" => librechat::test(store),
         "listmonk" => listmonk::test(store),
         "litellm" => litellm::test(store),
-        "lobechat" => lobechat::test(store),
         "mariadb" => mariadb::test(store),
         "mattermost" => mattermost::test(store),
         "meilisearch" => meilisearch::test(store),

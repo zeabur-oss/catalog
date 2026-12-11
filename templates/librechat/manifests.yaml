@@ -188,11 +188,13 @@ spec:
           name: OPENAI_API_KEY
           valueFrom:
             secretKeyRef:
-              name: 'provider'
-              key: OPENAI_API_KEY
+              name: app-secrets
+              key: openai-api-key
         - &id022
           name: LIBRECHAT_TEMP_CREDENTIALS_PATH
           value: /app/data/.env.temp
+        - name: OPENAI_REVERSE_PROXY
+          value: 'https://api.openai.com/v1'
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false
@@ -517,14 +519,16 @@ spec:
         - name: OPENAI_API_KEY
           valueFrom:
             secretKeyRef:
-              name: 'provider'
-              key: OPENAI_API_KEY
+              name: app-secrets
+              key: openai-api-key
         - name: RAG_UPLOAD_DIR
           value: /tmp/uploads
         - name: SCARF_NO_ANALYTICS
           value: 'true'
         - name: PGSSLROOTCERT
           value: /pg-tls/ca.crt
+        - name: RAG_OPENAI_BASEURL
+          value: 'https://api.openai.com/v1'
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false

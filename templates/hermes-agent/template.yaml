@@ -54,26 +54,22 @@ inputs:
       - target: {group: networking.k8s.io, kind: Ingress, name: hermes-api}
         patch:
           - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
-  - name: providerSecret
+  - name: providerKey
     group: provider
-    label: Provider API key secret
+    label: Provider API key
     locales:
       zh-TW:
-        label: 模型服務 API 金鑰的機密
-        description: "這個專案裡現有的機密，鍵 api-key 放模型服務的 API 金鑰；沒有填 API 端點時放 OpenRouter 的金鑰。"
+        label: 模型服務 API 金鑰
+        description: "模型服務的 API 金鑰。API 端點用預設值時，填 OpenRouter 的金鑰。"
       zh-CN:
-        label: 模型服务 API 密钥的机密
-        description: "这个项目里现有的机密，键 api-key 放模型服务的 API 密钥；没有填 API 端点时放 OpenRouter 的密钥。"
+        label: 模型服务 API 密钥
+        description: "模型服务的 API 密钥。API 端点用默认值时，填 OpenRouter 的密钥。"
     description: >-
-      Existing namespaced Secret with key api-key that holds the provider API
-      key, an OpenRouter key when providerEndpoint is empty.
+      The API key of the model provider. With the default API endpoint, it is
+      an OpenRouter key.
     required: true
-    schema: {type: string, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'}
-    patches:
-      - target: {group: apps, kind: Deployment, name: hermes-agent}
-        patch:
-          - {op: replace, path: /spec/template/spec/containers/0/env/10/valueFrom/secretKeyRef/name, value: $value}
-          - {op: replace, path: /spec/template/spec/initContainers/0/env/3/valueFrom/secretKeyRef/name, value: $value}
+    secretRef: {name: hermes-secrets, key: provider-api-key}
+    schema: {type: string, maxLength: 4096, pattern: '^[!-~]+$'}
   - name: model
     group: provider
     label: Model
@@ -105,14 +101,13 @@ inputs:
     locales:
       zh-TW:
         label: API 端點
-        description: "公開的 OpenAI 相容 HTTPS 端點（TCP 443），需要時包含 /v1。留空就用 OpenRouter（https://openrouter.ai/api/v1）。"
+        description: "公開的 OpenAI 相容 HTTPS 端點（TCP 443），需要時包含 /v1。"
       zh-CN:
         label: API 端点
-        description: "公网的 OpenAI 兼容 HTTPS 端点（TCP 443），需要时包含 /v1。留空就用 OpenRouter（https://openrouter.ai/api/v1）。"
+        description: "公网的 OpenAI 兼容 HTTPS 端点（TCP 443），需要时包含 /v1。"
     description: >-
       Public OpenAI-compatible HTTPS endpoint on TCP 443, including its /v1
-      suffix if required. If it is empty, the template uses OpenRouter
-      (https://openrouter.ai/api/v1).
+      suffix if required.
     required: false
     schema: {type: string, pattern: '^https://[A-Za-z0-9.-]+(:443)?(/[A-Za-z0-9._~/-]*)?$', default: https://openrouter.ai/api/v1}
     patches:

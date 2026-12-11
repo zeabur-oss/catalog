@@ -21,10 +21,13 @@ use serde::{Deserialize, Serialize};
 use crate::common::{Generate, Locales, SecretRef};
 
 /// A value the person installing gives, or the installer generates into a Secret.
+///
+/// An input with `secretRef` and no `generate` is a secret input: the person gives the value,
+/// and the installer writes it into the Secret, never into the objects.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"not": {"anyOf": [{"required": ["required"]}, {"required": ["patches"]}, {"required": ["group"]}]}, "required": ["generate", "secretRef"]}, {"not": {"anyOf": [{"required": ["generate"]}, {"required": ["secretRef"]}]}, "required": ["required", "label", "locales", "patches"]}])))]
+#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"not": {"anyOf": [{"required": ["required"]}, {"required": ["patches"]}, {"required": ["group"]}]}, "required": ["generate", "secretRef"]}, {"not": {"anyOf": [{"required": ["generate"]}, {"required": ["secretRef"]}]}, "required": ["required", "label", "locales", "patches"]}, {"not": {"anyOf": [{"required": ["generate"]}, {"required": ["patches"]}]}, "required": ["secretRef", "required", "label", "locales"]}])))]
 pub struct Input {
     /// Its name, camelCase.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::INPUT)))]
@@ -51,7 +54,8 @@ pub struct Input {
     /// A deploy needs a value.
     #[serde(default)]
     pub required: bool,
-    /// The Secret key in the template's namespace that a generated value is stored in.
+    /// The Secret key in the template's namespace that a generated or secret value is stored
+    /// in.
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(extend("not" = {"required": ["namespace"]})))]
     pub secret_ref: Option<SecretRef>,
@@ -431,11 +435,11 @@ impl Target {
     }
 }
 
-/// The Secret of each generated input, by the name its `secretRef` gives, with the name it has
-/// once the values apply.
+/// The Secret of each input with a `secretRef`, by the name its `secretRef` gives, with the name
+/// it has once the values apply.
 pub type SecretNames = BTreeMap<String, String>;
 
-/// The Secrets of the generated inputs as objects a patch can target: `apiVersion: v1`,
+/// The Secrets of the inputs with a `secretRef` as objects a patch can target: `apiVersion: v1`,
 /// `kind: Secret` and the name of each `secretRef`.
 #[must_use]
 pub fn generated_secrets(inputs: &[Input]) -> Vec<serde_json::Value> {
@@ -453,7 +457,7 @@ pub fn generated_secrets(inputs: &[Input]) -> Vec<serde_json::Value> {
 /// Applies the patches of each input that `values` gives a value to, in the order of `inputs`.
 ///
 /// An input without a value, or with an empty string, applies nothing. Each target names the
-/// object as the file writes it, before any patch, or the Secret of a generated input
+/// object as the file writes it, before any patch, or the Secret of an input with a `secretRef`
 /// ([`generated_secrets`]), whose name a patch may change.
 ///
 /// # Errors
@@ -534,7 +538,7 @@ pub fn apply(
         .collect())
 }
 
-/// Where a patch applies: an object of the file, or the Secret of a generated input.
+/// Where a patch applies: an object of the file, or the Secret of an input.
 #[derive(Debug, Clone, Copy)]
 enum Found {
     Object(usize),

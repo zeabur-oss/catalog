@@ -579,13 +579,13 @@ spec:
         - name: S3_ACCESS_KEY
           valueFrom:
             secretKeyRef:
-              name: 's3'
-              key: access-key
+              name: dify-secrets
+              key: s3-access-key
         - name: S3_SECRET_KEY
           valueFrom:
             secretKeyRef:
-              name: 's3'
-              key: secret-key
+              name: dify-secrets
+              key: s3-secret-key
         - name: AWS_CA_BUNDLE
           value: '/etc/ssl/certs/ca-certificates.crt'
         - name: CELERY_BROKER_URL
@@ -822,13 +822,13 @@ spec:
         - name: S3_ACCESS_KEY
           valueFrom:
             secretKeyRef:
-              name: 's3'
-              key: access-key
+              name: dify-secrets
+              key: s3-access-key
         - name: S3_SECRET_KEY
           valueFrom:
             secretKeyRef:
-              name: 's3'
-              key: secret-key
+              name: dify-secrets
+              key: s3-secret-key
         - name: AWS_CA_BUNDLE
           value: '/etc/ssl/certs/ca-certificates.crt'
         - name: CELERY_BROKER_URL
@@ -1074,13 +1074,13 @@ spec:
         - name: S3_ACCESS_KEY
           valueFrom:
             secretKeyRef:
-              name: 's3'
-              key: access-key
+              name: dify-secrets
+              key: s3-access-key
         - name: S3_SECRET_KEY
           valueFrom:
             secretKeyRef:
-              name: 's3'
-              key: secret-key
+              name: dify-secrets
+              key: s3-secret-key
         - name: AWS_CA_BUNDLE
           value: '/etc/ssl/certs/ca-certificates.crt'
         - name: CELERY_BROKER_URL

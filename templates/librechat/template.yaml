@@ -26,6 +26,14 @@ requires:
   - {component: traefik}
   - {component: cert-manager}
 
+groups:
+  - name: provider
+    label: Model provider
+    description: The OpenAI or OpenAI-compatible service that LibreChat calls for chat and embeddings.
+    locales:
+      zh-TW: {label: 模型服務, description: "LibreChat 聊天和嵌入時呼叫的 OpenAI 或相容 OpenAI 的服務。"}
+      zh-CN: {label: 模型服务, description: "LibreChat 聊天和嵌入时调用的 OpenAI 或兼容 OpenAI 的服务。"}
+
 inputs:
   - name: domain
     label: Domain
@@ -75,26 +83,42 @@ inputs:
       - target: {group: apps, kind: Deployment, name: librechat}
         patch:
           - {op: replace, path: /spec/template/spec/initContainers/1/env/24/value, value: $value}
-  - name: providerSecret
-    label: OpenAI API key secret
+  - name: providerKey
+    group: provider
+    label: OpenAI API key
     locales:
       zh-TW:
-        label: OpenAI API 金鑰的機密
-        description: "這個專案裡現有的機密，含真實的 OPENAI_API_KEY，聊天和 RAG 嵌入都會用到。"
+        label: OpenAI API 金鑰
+        description: "聊天和 RAG 嵌入呼叫 OpenAI 或 API 端點用的 API 金鑰。"
       zh-CN:
-        label: OpenAI API 密钥的机密
-        description: "这个项目里现有的机密，含真实的 OPENAI_API_KEY，聊天和 RAG 嵌入都会用到。"
-    description: Existing Secret with real OPENAI_API_KEY used by chat and RAG embeddings.
+        label: OpenAI API 密钥
+        description: "聊天和 RAG 嵌入调用 OpenAI 或 API 端点用的 API 密钥。"
+    description: The API key that chat and RAG embeddings call OpenAI or the API endpoint with.
     required: true
-    schema: {type: string, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'}
+    secretRef: {name: app-secrets, key: openai-api-key}
+    schema: {type: string, maxLength: 4096, pattern: '^[!-~]+$'}
+  - name: providerEndpoint
+    group: provider
+    label: API endpoint
+    locales:
+      zh-TW:
+        label: API 端點
+        description: "相容 OpenAI 的 HTTPS 端點，需要時包含 /v1。聊天和 RAG 嵌入都用它，所以它要提供嵌入模型。"
+      zh-CN:
+        label: API 端点
+        description: "兼容 OpenAI 的 HTTPS 端点，需要时包含 /v1。聊天和 RAG 嵌入都用它，所以它要提供嵌入模型。"
+    description: >-
+      An OpenAI-compatible HTTPS endpoint, including its /v1 suffix if required.
+      Chat and RAG embeddings both use it, so it must serve an embedding model.
+    required: false
+    schema: {type: string, maxLength: 2048, pattern: '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$', default: https://api.openai.com/v1}
     patches:
       - target: {group: apps, kind: Deployment, name: librechat}
         patch:
-          - {op: replace, path: /spec/template/spec/containers/0/env/22/valueFrom/secretKeyRef/name, value: $value}
-          - {op: replace, path: /spec/template/spec/initContainers/1/env/22/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/24/value, value: $value}
       - target: {group: apps, kind: Deployment, name: rag-api}
         patch:
-          - {op: replace, path: /spec/template/spec/containers/0/env/11/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/15/value, value: $value}
   - name: adminPassword
     description: adminPassword generated credential; retain during upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}

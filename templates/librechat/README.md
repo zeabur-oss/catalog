@@ -2,7 +2,7 @@
 
 [LibreChat](https://github.com/danny-avila/LibreChat) is a chat app for AI models. People sign in, talk to models, and search their conversations.
 
-This template runs LibreChat behind your domain, with MongoDB for data, Meilisearch for search, and PostgreSQL with pgvector for document search. Chat and document embeddings use the OpenAI API key you chose in the install form.
+This template runs LibreChat behind your domain, with MongoDB for data, Meilisearch for search, and PostgreSQL with pgvector for document search. Chat and document embeddings use the OpenAI API key you gave in the install form.
 
 ## Getting started
 
@@ -21,7 +21,7 @@ The other keys in `app-secrets` (`mongo-password`, `jwt-secret`, `jwt-refresh-se
 
 ### Change the OpenAI API key
 
-The key is in the Secret you chose in the install form, key `OPENAI_API_KEY`. On the `librechat` service's **Variables** tab, click that Secret under **From config files and secrets**, enter a new value, then review and apply. Running replicas keep the old key, so click **Restart** at the top of the `librechat` service page and of the `rag-api` service page.
+The key is in `app-secrets`, key `openai-api-key`. On the `librechat` service's **Variables** tab, click `app-secrets` under **From config files and secrets**, enter a new value for `openai-api-key`, then review and apply. Running replicas keep the old key, so click **Restart** at the top of the `librechat` service page and of the `rag-api` service page.
 
 See [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai).
 
@@ -47,4 +47,4 @@ See [Adjust replicas, resources, and health checks](https://oss.zeabur.com/docs/
 
 ### A chat or a file search fails with a model provider error
 
-Chat and document embeddings use the key `OPENAI_API_KEY` from the Secret you chose in the install form. When a request fails, read the **Logs** tab of the `librechat` service. For a file search, read the `rag-api` service as well. Then check three things. The key must be valid. The model you picked must be available to that key. And your account must not be over its rate limit or quota at OpenAI. See [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai) in the LibreChat docs.
+Chat and document embeddings call OpenAI, or the API endpoint from the install form, with the key `openai-api-key` in `app-secrets`. When a request fails, read the **Logs** tab of the `librechat` service. For a file search, read the `rag-api` service as well. Then check three things. The key must be valid. The model you picked must be available to that key. And your account must not be over its rate limit or quota at OpenAI. See [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai) in the LibreChat docs.

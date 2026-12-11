@@ -2,7 +2,7 @@
 
 [LobeChat](https://github.com/lobehub/lobe-chat) is a chat interface for AI models. It keeps each person's chats in their own browser.
 
-This template runs LobeChat behind your domain. An access code protects the page, and the server uses the OpenAI API key you chose in the install form. There are no user accounts.
+This template runs LobeChat behind your domain. An access code protects the page, and the server uses the OpenAI API key you gave in the install form. There are no user accounts.
 
 ## Getting started
 
@@ -13,7 +13,7 @@ This template runs LobeChat behind your domain. An access code protects the page
    kubectl -n <namespace> get secret lobechat-secrets -o jsonpath='{.data.access-code}' | base64 -d
    ```
 
-3. Start a chat. The chats use the OpenAI key from the Secret you chose in the install form, key `api-key`. Each person's chat history stays in their own browser.
+3. Start a chat. The chats use the OpenAI key from the install form, kept in `lobechat-secrets`, key `openai-api-key`. Each person's chat history stays in their own browser.
 
 ## Configuration
 
@@ -23,7 +23,7 @@ On the service's **Variables** tab, click `lobechat-secrets`, enter a new value 
 
 ### Change the OpenAI API key
 
-On the service's **Variables** tab, click the Secret you chose in the install form, enter a new value for `api-key`, then review and apply. Click **Restart** at the top of the service page so the replica reads it.
+On the service's **Variables** tab, click `lobechat-secrets`, enter a new value for `openai-api-key`, then review and apply. Click **Restart** at the top of the service page so the replica reads it.
 
 See [OPENAI_API_KEY](https://github.com/lobehub/lobe-chat/blob/v1.143.3/docs/self-hosting/environment-variables/model-provider.mdx).
 
@@ -39,4 +39,4 @@ See [Adjust replicas, resources, and health checks](https://oss.zeabur.com/docs/
 
 ### A chat fails with a model provider error
 
-The server sends chats to OpenAI with the key `api-key` from the Secret you chose in the install form. When a chat fails, read the **Logs** tab of the `lobechat` service, then check three things. The key must be valid. The model you picked must be available to that key. And your account must not be over its rate limit or quota at OpenAI. See [OPENAI_API_KEY](https://github.com/lobehub/lobe-chat/blob/v1.143.3/docs/self-hosting/environment-variables/model-provider.mdx) in the LobeChat docs.
+The server sends chats to OpenAI, or to the API endpoint from the install form, with the key `openai-api-key` in `lobechat-secrets`. When a chat fails, read the **Logs** tab of the `lobechat` service, then check three things. The key must be valid. The model you picked must be available to that key. And your account must not be over its rate limit or quota at OpenAI. See [OPENAI_API_KEY](https://github.com/lobehub/lobe-chat/blob/v1.143.3/docs/self-hosting/environment-variables/model-provider.mdx) in the LobeChat docs.

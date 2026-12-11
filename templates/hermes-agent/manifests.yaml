@@ -75,8 +75,8 @@ spec:
         - name: LLM_API_KEY
           valueFrom:
             secretKeyRef:
-              name: 'provider'
-              key: api-key
+              name: hermes-secrets
+              key: provider-api-key
         - name: LLM_BASE_URL
           value: 'https://openrouter.ai/api/v1'
         securityContext:
@@ -132,8 +132,8 @@ spec:
         - name: LLM_API_KEY
           valueFrom:
             secretKeyRef:
-              name: 'provider'
-              key: api-key
+              name: hermes-secrets
+              key: provider-api-key
         - name: LLM_BASE_URL
           value: 'https://openrouter.ai/api/v1'
         securityContext:

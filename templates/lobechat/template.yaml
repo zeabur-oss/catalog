@@ -24,6 +24,14 @@ metadata:
 
 requires: [{component: traefik}, {component: cert-manager}]
 
+groups:
+  - name: provider
+    label: Model provider
+    description: The OpenAI or OpenAI-compatible service that LobeChat calls.
+    locales:
+      zh-TW: {label: 模型服務, description: "LobeChat 呼叫的 OpenAI 或相容 OpenAI 的服務。"}
+      zh-CN: {label: 模型服务, description: "LobeChat 调用的 OpenAI 或兼容 OpenAI 的服务。"}
+
 inputs:
   - name: domain
     label: Domain
@@ -60,22 +68,38 @@ inputs:
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: lobechat-secrets, key: access-code}
     schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
-  - name: providerSecret
-    label: OpenAI API key secret
+  - name: providerKey
+    group: provider
+    label: OpenAI API key
     locales:
       zh-TW:
-        label: OpenAI API 金鑰的機密
-        description: "這個專案裡現有的機密，鍵 api-key 放 OpenAI 的 API 金鑰。"
+        label: OpenAI API 金鑰
+        description: "伺服器呼叫 OpenAI 或 API 端點用的 API 金鑰。"
       zh-CN:
-        label: OpenAI API 密钥的机密
-        description: "这个项目里现有的机密，键 api-key 放 OpenAI 的 API 密钥。"
-    description: Pre-existing Secret with key api-key for the OpenAI provider.
+        label: OpenAI API 密钥
+        description: "服务器调用 OpenAI 或 API 端点用的 API 密钥。"
+    description: The API key the server calls OpenAI or the API endpoint with.
     required: true
-    schema: {type: string, pattern: '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'}
+    secretRef: {name: lobechat-secrets, key: openai-api-key}
+    schema: {type: string, maxLength: 4096, pattern: '^[!-~]+$'}
+  - name: providerEndpoint
+    group: provider
+    label: API endpoint
+    locales:
+      zh-TW:
+        label: API 端點
+        description: "相容 OpenAI 的 HTTPS 端點，需要時包含 /v1。"
+      zh-CN:
+        label: API 端点
+        description: "兼容 OpenAI 的 HTTPS 端点，需要时包含 /v1。"
+    description: An OpenAI-compatible HTTPS endpoint, including its /v1 suffix if required.
+    required: false
+    schema: {type: string, maxLength: 2048, pattern: '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$', default: https://api.openai.com/v1}
     patches:
       - target: {group: apps, kind: Deployment, name: lobechat}
         patch:
-          - {op: replace, path: /spec/template/spec/containers/0/env/2/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/8/value, value: $value}
+
 security:
   summary: "LobeChat runs as non-root with a read-only root filesystem and the restricted Pod Security level. It has no Kubernetes token, and ingress uses TLS. Outbound traffic is not limited."
   locales:

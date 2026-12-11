@@ -104,8 +104,13 @@
             },
             "secrets": {
               "type": "array",
-              "description": "The names of the Secrets that the generated inputs go in, in name order.",
+              "description": "The names of the Secrets that the generated and secret inputs go in, in name order.",
               "items": { "type": "string" }
+            },
+            "secretData": {
+              "type": "object",
+              "description": "The values of the secret inputs, by Secret name and key. Generated values are random, so the case leaves them out.",
+              "additionalProperties": { "type": "object", "additionalProperties": { "type": "string" } }
             },
             "error": {
               "oneOf": [

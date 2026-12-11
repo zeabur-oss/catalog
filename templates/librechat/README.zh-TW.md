@@ -2,7 +2,7 @@
 
 [LibreChat](https://github.com/danny-avila/LibreChat) 是 AI 模型的聊天應用程式。大家登入後和模型對話，也能搜尋自己的對話。
 
-這個範本在你的網域後面跑 LibreChat，用 MongoDB 存資料，Meilisearch 做搜尋，並以含 pgvector 的 PostgreSQL 搜尋文件。聊天和文件嵌入都使用你在安裝表單選的 OpenAI API 金鑰。
+這個範本在你的網域後面跑 LibreChat，用 MongoDB 存資料，Meilisearch 做搜尋，並以含 pgvector 的 PostgreSQL 搜尋文件。聊天和文件嵌入都使用你在安裝表單填的 OpenAI API 金鑰。
 
 ## 開始使用
 
@@ -21,7 +21,7 @@
 
 ### 更換 OpenAI API 金鑰
 
-金鑰在你於安裝表單選的機密的 `OPENAI_API_KEY`。在 `librechat` 服務的**環境變數**分頁，於**來自設定檔和機密變數**點這個機密，填入新的值，檢查後套用。執行中的副本會繼續用舊金鑰，所以要分別按 `librechat` 和 `rag-api` 服務頁上方的**重新啟動**。
+金鑰在 `app-secrets` 的 `openai-api-key`。在 `librechat` 服務的**環境變數**分頁，於**來自設定檔和機密變數**點 `app-secrets`，填入新的 `openai-api-key`，檢查後套用。執行中的副本會繼續用舊金鑰，所以要分別按 `librechat` 和 `rag-api` 服務頁上方的**重新啟動**。
 
 詳見 [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai)。
 
@@ -47,4 +47,4 @@ kubectl -n <namespace> cp <replica>:/app/uploads ./librechat-uploads
 
 ### 對話或檔案搜尋失敗，出現模型服務商的錯誤
 
-對話和文件嵌入都用你在安裝表單選的機密變數裡的 `OPENAI_API_KEY`。請求失敗時，先看 `librechat` 服務的**日誌**分頁。檔案搜尋失敗時，也看 `rag-api` 服務。再確認三件事。金鑰要有效。你選的模型要在這把金鑰的可用範圍內。你的帳號在 OpenAI 也不能超過頻率限制或額度。詳見 LibreChat 文件的 [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai)。
+對話和文件嵌入都用 `app-secrets` 裡的 `openai-api-key`，呼叫 OpenAI 或安裝表單填的 API 端點。請求失敗時，先看 `librechat` 服務的**日誌**分頁。檔案搜尋失敗時，也看 `rag-api` 服務。再確認三件事。金鑰要有效。你選的模型要在這把金鑰的可用範圍內。你的帳號在 OpenAI 也不能超過頻率限制或額度。詳見 LibreChat 文件的 [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai)。

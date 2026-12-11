@@ -45,7 +45,7 @@ kubectl apply --server-side -f app.yaml
 
 每个输入都用 `--set <name>=<value>` 提供。有域名的模板会有 `domain` 和 `clusterIssuer` 两个输入，后者是 cert-manager ClusterIssuer 的名称。缺少必填的输入时，`zeaburctl` 不会导出，并指出缺了哪一个。没有提供的选填输入会沿用模板里的值。如果集群缺少模板需要的组件，`zeaburctl` 会说明，并列出安装这个组件的 `zeaburctl components export` 命令。对象存储桶和凭据需要事先准备好。
 
-输出的开头是存放模板自动生成的密码和密钥的 Secret。每次导出都会生成新值，所以只导出一次，并应用那个文件。再应用之后的导出，会替换运行中应用的密码。不要将这个文件加入版本控制。
+输出的开头是 Secret，存放模板自动生成的密码和密钥，以及你用 `--set` 填写的密钥，例如 API 密钥。每次导出都会生成新值，所以只导出一次，并应用那个文件。再应用之后的导出，会替换运行中应用的密码。不要将这个文件加入版本控制。
 
 确认每个 Pod 都已启动：
 
@@ -85,7 +85,7 @@ curl -sI https://app.example.com | head -n 1
 | `generate.bytes` | 编码前的随机字节数，范围为 12 到 64，必填。 |
 | `generate.encoding` | `base64url`（不含填充字符）或小写 `hex`，必填。 |
 
-用户提供的输入包含 `required`，不包含自动生成字段。12 个字节以 `base64url` 编码后会得到 16 个字符；16 或 32 个字节以 `hex` 编码后会分别得到 32 或 64 个字符。
+用户提供的输入包含 `required`，不包含自动生成字段。机密输入（例如 API 密钥）有 `secretRef`，没有 `generate`：你填写的值会写入那个 Secret 的 key，不会写入对象。12 个字节以 `base64url` 编码后会得到 16 个字符；16 或 32 个字节以 `hex` 编码后会分别得到 32 或 64 个字符。
 
 CloudNativePG 会自行创建应用凭证的 Secret，模板直接沿用。
 

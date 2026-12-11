@@ -154,26 +154,37 @@ inputs:
       - target: {group: apps, kind: StatefulSet, name: ghost}
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/9/value, value: $value}
-  - name: smtpSecret
+  - name: smtpUser
     group: email
-    label: SMTP credentials secret
+    label: SMTP username
     locales:
       zh-TW:
-        label: SMTP 認證資訊的機密
-        description: "這個專案裡現有的機密，含 SMTP 服務的 username 和 password。部署前先建立。"
+        label: SMTP 使用者名稱
+        description: "登入 SMTP 伺服器的使用者名稱。"
       zh-CN:
-        label: SMTP 凭证的机密
-        description: "这个项目里现有的机密，含 SMTP 服务的 username 和 password。部署前先创建。"
-    description: >-
-      Existing namespace Secret containing username and password for your SMTP
-      provider. Create it before deploying.
+        label: SMTP 用户名
+        description: "登录 SMTP 服务器的用户名。"
+    description: The username for the SMTP server.
     required: true
-    schema: {type: string, pattern: '^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$'}
+    schema: {type: string, maxLength: 256, pattern: '^[!-~]+$'}
     patches:
       - target: {group: apps, kind: StatefulSet, name: ghost}
         patch:
-          - {op: replace, path: /spec/template/spec/containers/0/env/14/valueFrom/secretKeyRef/name, value: $value}
-          - {op: replace, path: /spec/template/spec/containers/0/env/15/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/14/value, value: $value}
+  - name: smtpPassword
+    group: email
+    label: SMTP password
+    locales:
+      zh-TW:
+        label: SMTP 密碼
+        description: "登入 SMTP 伺服器的密碼。"
+      zh-CN:
+        label: SMTP 密码
+        description: "登录 SMTP 服务器的密码。"
+    description: The password for the SMTP server.
+    required: true
+    secretRef: {name: ghost-secrets, key: smtp-password}
+    schema: {type: string, maxLength: 1024, pattern: '^[ -~]+$'}
 
 security:
   summary: "Ghost's workloads run in their own namespace, pinned by image digest, as non-root with a read-only root filesystem, no API token and extra capabilities dropped. Outbound traffic is not limited."

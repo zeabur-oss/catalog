@@ -88,7 +88,7 @@
     },
     "Input": {
       "additionalProperties": false,
-      "description": "A value the person installing gives, or the installer generates into a Secret.",
+      "description": "A value the person installing gives, or the installer generates into a Secret.\n\nAn input with `secretRef` and no `generate` is a secret input: the person gives the value,\nand the installer writes it into the Secret, never into the objects.",
       "oneOf": [
         {
           "not": {
@@ -135,6 +135,28 @@
             "label",
             "locales",
             "patches"
+          ]
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "generate"
+                ]
+              },
+              {
+                "required": [
+                  "patches"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "secretRef",
+            "required",
+            "label",
+            "locales"
           ]
         }
       ],
@@ -196,7 +218,7 @@
         "secretRef": {
           "$ref": "#/$defs/SecretRef",
           "default": null,
-          "description": "The Secret key in the template's namespace that a generated value is stored in.",
+          "description": "The Secret key in the template's namespace that a generated or secret value is stored\nin.",
           "not": {
             "required": [
               "namespace"

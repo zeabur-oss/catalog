@@ -20,13 +20,13 @@ This template runs one Gateway behind your domain. It uses the OpenAI-compatible
    node /app/openclaw.mjs devices approve <requestId>
    ```
 
-4. The model provider is the base URL, the model and the API key from the install form. The API key is in the Secret that you named in the form, key `api-key`. It is not in `openclaw-secrets`. To see it, open **Variables** on the `openclaw` service and click that Secret.
+4. The model provider is the base URL, the model and the API key from the install form. The API key is in `openclaw-secrets`, key `provider-api-key`. To see it, open **Variables** on the `openclaw` service and click `openclaw-secrets`.
 
 ## Configuration
 
 ### Change the provider API key
 
-On the `openclaw` service, open **Variables** and click the Secret you named in the install form. Enter a new value for `api-key`, review and apply, then click **Restart** at the top of the service page so the Gateway reads the new value.
+On the `openclaw` service, open **Variables** and click `openclaw-secrets`. Enter a new value for `provider-api-key`, review and apply, then click **Restart** at the top of the service page so the Gateway reads the new value.
 
 The base URL and the model are written to the Gateway's configuration file on the first start only. Changing the install form later does not change them.
 
@@ -60,7 +60,7 @@ Each browser profile pairs on its own, and one profile cannot reuse the approval
 OpenClaw sends model requests to the base URL and model from the install form. Check these:
 
 - The model name exists at your provider. A wrong name is a common cause.
-- The API key in the Secret you named in the install form (key `api-key`) is valid and has not hit a rate limit or a quota at the provider.
+- The API key in `openclaw-secrets` (key `provider-api-key`) is valid and has not hit a rate limit or a quota at the provider.
 - The base URL is the HTTPS address of an OpenAI-compatible API.
 
 Open the **Logs** tab of the `openclaw` service to read the error that the provider returned. The base URL and the model are read from the install form on the first start only. To change them later, use the **Config** tab of the Control UI. The base URL is `models.providers.custom.baseUrl`. The model name is set in `models.providers.custom.models` and in `agents.defaults.model.primary`. See [Model providers](https://docs.openclaw.ai/concepts/model-providers) and [Configuration](https://docs.openclaw.ai/gateway/configuration) in the OpenClaw docs.

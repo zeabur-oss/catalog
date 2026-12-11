@@ -2,7 +2,7 @@
 
 [LobeChat](https://github.com/lobehub/lobe-chat) 是 AI 模型的聊天界面。每个人的对话都存在自己的浏览器里。
 
-这个模板在你的域名后面运行 LobeChat。页面由访问码保护，服务器使用你在安装表单选的 OpenAI API 密钥。没有用户账号。
+这个模板在你的域名后面运行 LobeChat。页面由访问码保护，服务器使用你在安装表单填写的 OpenAI API 密钥。没有用户账号。
 
 ## 开始使用
 
@@ -13,7 +13,7 @@
    kubectl -n <namespace> get secret lobechat-secrets -o jsonpath='{.data.access-code}' | base64 -d
    ```
 
-3. 开始聊天。对话使用你在安装表单选的机密里的 OpenAI 密钥（`api-key` 字段）。每个人的对话记录都留在自己的浏览器里。
+3. 开始聊天。对话使用你在安装表单填写的 OpenAI 密钥，存放在 `lobechat-secrets` 的 `openai-api-key`。每个人的对话记录都留在自己的浏览器里。
 
 ## 配置
 
@@ -23,7 +23,7 @@
 
 ### 更换 OpenAI API 密钥
 
-在服务的**变量**标签页点击你在安装表单选的机密，填入新的 `api-key`，检查后应用，再点击服务页面顶部的**重启**，让副本读到新值。
+在服务的**变量**标签页点击 `lobechat-secrets`，填入新的 `openai-api-key`，检查后应用，再点击服务页面顶部的**重启**，让副本读到新值。
 
 详见 [OPENAI_API_KEY](https://github.com/lobehub/lobe-chat/blob/v1.143.3/docs/self-hosting/environment-variables/model-provider.mdx)。
 
@@ -39,4 +39,4 @@
 
 ### 对话失败，出现模型服务商的错误
 
-服务器用你在安装表单选的机密变量里的 `api-key`，把对话发送到 OpenAI。对话失败时，先看 `lobechat` 服务的**日志**标签页，再确认三件事。密钥要有效。你选的模型要在这把密钥的可用范围内。你的账号在 OpenAI 也不能超过频率限制或额度。详见 LobeChat 文档的 [OPENAI_API_KEY](https://github.com/lobehub/lobe-chat/blob/v1.143.3/docs/self-hosting/environment-variables/model-provider.mdx)。
+服务器用 `lobechat-secrets` 里的 `openai-api-key`，把对话发送到 OpenAI，或发送到安装表单填写的 API 端点。对话失败时，先看 `lobechat` 服务的**日志**标签页，再确认三件事。密钥要有效。你选的模型要在这把密钥的可用范围内。你的账号在 OpenAI 也不能超过频率限制或额度。详见 LobeChat 文档的 [OPENAI_API_KEY](https://github.com/lobehub/lobe-chat/blob/v1.143.3/docs/self-hosting/environment-variables/model-provider.mdx)。

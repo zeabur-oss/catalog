@@ -29,7 +29,7 @@
      -d '{"model": "hermes-agent", "messages": [{"role": "user", "content": "Hello!"}]}'
    ```
 
-模型服务的 API 密钥不在 `hermes-secrets`，而是在你于安装表单选的机密的 `api-key` 字段。`hermes-secrets` 的 `dashboard-session-key` 用来签署管理面板的会话。
+你在安装表单填写的模型服务 API 密钥，放在 `hermes-secrets` 的 `provider-api-key`。`dashboard-session-key` 用来签署管理面板的会话。
 
 ## 配置
 
@@ -39,7 +39,7 @@ Open WebUI、LobeChat、LibreChat 等兼容 OpenAI 的客户端都能使用这�
 
 ### 更换模型服务的 API 密钥
 
-在服务的**变量**标签页，于**来自配置文件和机密变量**中点击你在安装表单选的机密，填入新的 `api-key`，检查后应用。运行中的副本会继续使用旧密钥，直到你点击服务页面顶部的**重启**。
+在服务的**变量**标签页，于**来自配置文件和机密变量**中点击 `hermes-secrets`，填入新的 `provider-api-key`，检查后应用。运行中的副本会继续使用旧密钥，直到你点击服务页面顶部的**重启**。
 
 模板每次启动都会把安装表单填的模型、端点和密钥写进 Hermes 的配置。在管理面板修改模型，只会保持到下次重启。
 
@@ -57,4 +57,4 @@ Open WebUI、LobeChat、LibreChat 等兼容 OpenAI 的客户端都能使用这�
 
 ### 请求失败，出现模型服务商的错误
 
-Hermes 用安装表单填的模型名称、端点和密钥调用模型。调用失败时，先看 `hermes-agent` 服务的**日志**标签页，再确认三件事。模型名称要存在于你的服务商。你在安装表单选的机密变量里，`api-key` 要有效。你的账号在服务商那里也不能超过频率限制或额度。详见 Hermes 文档的 [AI Providers](https://hermes-agent.nousresearch.com/docs/integrations/providers)。
+Hermes 用安装表单填的模型名称、端点和密钥调用模型。调用失败时，先看 `hermes-agent` 服务的**日志**标签页，再确认三件事。模型名称要存在于你的服务商。`hermes-secrets` 里的 `provider-api-key` 要有效。你的账号在服务商那里也不能超过频率限制或额度。详见 Hermes 文档的 [AI Providers](https://hermes-agent.nousresearch.com/docs/integrations/providers)。

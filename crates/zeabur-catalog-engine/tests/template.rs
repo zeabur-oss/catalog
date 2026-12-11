@@ -11,7 +11,7 @@ mod tests {
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
 
-    use serde_json::{Value, json};
+    use serde_json::{Map, Value, json};
     use zeabur_catalog_engine::template::{self, Options, RenderError};
     use zeabur_catalog_format::input::Scalar;
     use zeabur_catalog_format::template::Published;
@@ -108,11 +108,13 @@ mod tests {
         "invalid-value-pattern.yaml",
         "invalid-value-type.yaml",
         "missing-input.yaml",
+        "missing-secret-input.yaml",
         "render-add.yaml",
         "render-default.yaml",
         "render-generated.yaml",
         "render-integer.yaml",
         "render-name.yaml",
+        "render-secret-input.yaml",
         "render-target.yaml",
         "render.yaml",
         "requires-capability.yaml",
@@ -161,14 +163,33 @@ mod tests {
             };
             let mut got = got;
             if case["want"].get("secrets").is_some() {
-                let secrets =
-                    template::generated_secrets(id, &template, manifests, &options, &mut |b| {
-                        b.fill(0);
-                        Ok(())
-                    })
-                    .unwrap();
-                let names: Vec<_> = secrets.into_iter().map(|s| s.metadata.name).collect();
+                let secrets = template::secrets(id, &template, manifests, &options, &mut |b| {
+                    b.fill(0);
+                    Ok(())
+                })
+                .unwrap();
+                let names: Vec<_> = secrets.iter().map(|s| s.metadata.name.clone()).collect();
                 got["secrets"] = json!(names);
+                if let Some(want) = case["want"].get("secretData").and_then(Value::as_object) {
+                    got["secretData"] = secrets
+                        .iter()
+                        .filter_map(|s| {
+                            let name = s.metadata.name.clone()?;
+                            let keys = want.get(&name)?.as_object()?;
+                            let data: Map<String, Value> = s
+                                .data
+                                .iter()
+                                .flatten()
+                                .filter(|(key, _)| keys.contains_key(*key))
+                                .map(|(key, value)| {
+                                    let text = String::from_utf8_lossy(&value.0).into_owned();
+                                    (key.clone(), Value::String(text))
+                                })
+                                .collect();
+                            Some((name, Value::Object(data)))
+                        })
+                        .collect();
+                }
             }
             assert_eq!(got, case["want"], "{name}");
             ran += 1;
@@ -182,19 +203,20 @@ mod tests {
         ("clusterIssuer", "letsencrypt"),
         ("adminDomain", "admin.example.com"),
         ("adminEmail", "admin@example.com"),
-        ("llmBaseUrl", "https://llm.example.com/v1"),
         ("llmModel", "model"),
         ("model", "model"),
         ("ownerEmail", "owner@example.com"),
-        ("providerSecret", "provider"),
+        ("providerKey", "sk-test"),
         ("smtpFrom", "ghost@example.com"),
         ("smtpHost", "smtp.example.com"),
         ("smtpPort", "587"),
-        ("smtpSecret", "smtp"),
+        ("smtpPassword", "password"),
+        ("smtpUser", "user"),
         ("storageBucket", "bucket"),
         ("storageEndpoint", "https://s3.example.com"),
         ("storageRegion", "us-east-1"),
-        ("storageSecret", "s3"),
+        ("storageAccessKey", "access"),
+        ("storageSecretKey", "secret"),
     ];
 
     fn inputs(dir: &TemplateDir) -> BTreeMap<String, Scalar> {
@@ -231,12 +253,11 @@ mod tests {
         };
         let objects = template::render(id, &template, &dir.manifests, &options)
             .unwrap_or_else(|e| panic!("{id}: {e}"));
-        let secrets =
-            template::generated_secrets(id, &template, &dir.manifests, &options, &mut |b| {
-                b.fill(0);
-                Ok(())
-            })
-            .unwrap_or_else(|e| panic!("{id}: {e}"));
+        let secrets = template::secrets(id, &template, &dir.manifests, &options, &mut |b| {
+            b.fill(0);
+            Ok(())
+        })
+        .unwrap_or_else(|e| panic!("{id}: {e}"));
         let mut names: Vec<String> = objects
             .iter()
             .map(|o| {
@@ -550,6 +571,33 @@ mod tests {
         )["patches"]
             .clone();
         assert!(check(patches).is_err());
+    }
+
+    #[test]
+    fn a_secret_input_holds_a_typed_string_and_patches_nothing() {
+        let secret = |extra: Value| {
+            let mut input = json!({
+                "name": "a",
+                "required": true,
+                "secretRef": {"name": "s", "key": "k"},
+                "schema": {"type": "string"},
+            });
+            fill(&mut input, &extra);
+            input
+        };
+        let check = |input: Value| {
+            template::check(
+                "t",
+                &complete(json!({ "inputs": [input] })).template,
+                CONFIG_MAP,
+            )
+        };
+        assert!(check(secret(json!({}))).is_ok());
+        assert!(check(secret(json!({"schema": {"default": "x"}}))).is_err());
+        assert!(check(secret(json!({"schema": {"enum": ["x"]}}))).is_err());
+        let mut integer = secret(json!({}));
+        integer["schema"] = json!({"type": "integer"});
+        assert!(check(integer).is_err());
     }
 
     #[test]

@@ -35,7 +35,7 @@ Every template in Zeabur Catalog must follow these rules. When you add or update
 ## Identity and Secrets
 
 - You must set `automountServiceAccountToken: false`. Don't grant RBAC permissions unless the application needs to call the Kubernetes API. All permissions must be limited to named resources and operation verbs within that Namespace. The template lint doesn't accept Role or RoleBinding yet.
-- Rendered resources must reference Secrets and must not contain passwords, keys, or tokens directly. The template lint rejects any Secret in `manifests.yaml`. Declare automatically generated values as `generate` inputs and existing credentials as required inputs.
+- Rendered resources must reference Secrets and must not contain passwords, keys, or tokens directly. The template lint rejects any Secret in `manifests.yaml`. Declare automatically generated values as `generate` inputs, and credentials the person has, such as an API key or an SMTP password, as secret inputs (`secretRef` without `generate`). Never ask for the name of a Secret the person must create first.
 - Every input that users must fill in must have a short `label`, with `zh-TW` and `zh-CN` labels and descriptions in `locales`. Write for the person deploying the application, and use everyday language.
 - The `security` summary and each risk must use language that first-time self-hosters can understand. Explain what can go wrong and who it affects. Provide `zh-TW` and `zh-CN` content for the summary and each risk in `locales`.
 - You must disable management and debug endpoints that permit unauthenticated access, along with insecure first-start defaults. Getting started in the README must explain how the first administrator signs in.

@@ -11,7 +11,8 @@ pub(super) fn test(store: &S3) -> TemplateTest {
             ("storageEndpoint".to_owned(), store.endpoint.clone()),
             ("storageRegion".to_owned(), "us-east-1".to_owned()),
             ("storageBucket".to_owned(), store.bucket.clone()),
-            ("storageSecret".to_owned(), "e2e-s3".to_owned()),
+            ("storageAccessKey".to_owned(), store.access_key.clone()),
+            ("storageSecretKey".to_owned(), store.secret_key.clone()),
             ("storageCASecret".to_owned(), "e2e-s3".to_owned()),
             ("storageCAFile".to_owned(), "/storage-ca/ca.crt".to_owned()),
         ]

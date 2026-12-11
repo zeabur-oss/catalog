@@ -64,25 +64,22 @@ inputs:
     generate: {type: random, bytes: 32, encoding: base64url}
     secretRef: {name: openclaw-secrets, key: gateway-token}
     schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
-  - name: providerSecret
+  - name: providerKey
     group: provider
-    label: Provider API key secret
+    label: Provider API key
     locales:
       zh-TW:
-        label: 模型服務 API 金鑰的機密
-        description: "這個專案裡現有的機密，鍵 api-key 放模型服務的 API 金鑰。"
+        label: 模型服務 API 金鑰
+        description: "模型服務的 API 金鑰。API 網址用預設值時，填 OpenRouter 的金鑰。"
       zh-CN:
-        label: 模型服务 API 密钥的机密
-        description: "这个项目里现有的机密，键 api-key 放模型服务的 API 密钥。"
+        label: 模型服务 API 密钥
+        description: "模型服务的 API 密钥。API 地址用默认值时，填 OpenRouter 的密钥。"
     description: >-
-      Pre-existing Secret in this namespace containing the model provider API
-      key in key api-key.
+      The API key of the model provider. With the default API base URL, it is
+      an OpenRouter key.
     required: true
-    schema: {type: string, pattern: '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'}
-    patches:
-      - target: {group: apps, kind: Deployment, name: openclaw}
-        patch:
-          - {op: replace, path: /spec/template/spec/containers/0/env/7/valueFrom/secretKeyRef/name, value: $value}
+    secretRef: {name: openclaw-secrets, key: provider-api-key}
+    schema: {type: string, maxLength: 4096, pattern: '^[!-~]+$'}
   - name: llmBaseUrl
     group: provider
     label: API base URL
@@ -94,8 +91,8 @@ inputs:
         label: API 地址
         description: "OpenAI 兼容的 HTTPS API 地址，只能是公网上的 TCP 443。"
     description: OpenAI-compatible HTTPS API base URL; public network on TCP 443 only.
-    required: true
-    schema: {type: string, pattern: '^https://[A-Za-z0-9.-]+(:443)?/[A-Za-z0-9._~/-]*$'}
+    required: false
+    schema: {type: string, pattern: '^https://[A-Za-z0-9.-]+(:443)?/[A-Za-z0-9._~/-]*$', default: 'https://openrouter.ai/api/v1'}
     patches:
       - target: {group: apps, kind: Deployment, name: openclaw}
         patch:

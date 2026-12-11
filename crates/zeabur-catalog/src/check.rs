@@ -197,12 +197,12 @@ pub(crate) fn component_problems(catalog: &Catalog, tests: &Tests) -> Vec<Proble
     problems
 }
 
-/// Checks that each input of an inline release is given, not generated, names no group, and fits
-/// its objects.
+/// Checks that each input of an inline release patches its objects, names no group, and fits
+/// them.
 fn inline_inputs(release: &InlineRelease) -> Result<(), String> {
-    if let Some(input) = release.inputs.iter().find(|i| i.generate.is_some()) {
+    if let Some(input) = release.inputs.iter().find(|i| i.secret_ref.is_some()) {
         return Err(format!(
-            "{} is generated; only a template generates inputs",
+            "{} goes into a Secret; only a template writes inputs into Secrets",
             input.name
         ));
     }

@@ -29,7 +29,7 @@
      -d '{"model": "hermes-agent", "messages": [{"role": "user", "content": "Hello!"}]}'
    ```
 
-模型服務的 API 金鑰不在 `hermes-secrets`，而是在你於安裝表單選的機密的 `api-key` 欄位。`hermes-secrets` 的 `dashboard-session-key` 用來簽署管理面板的工作階段。
+你在安裝表單填的模型服務 API 金鑰，放在 `hermes-secrets` 的 `provider-api-key`。`dashboard-session-key` 用來簽署管理面板的工作階段。
 
 ## 設定
 
@@ -39,7 +39,7 @@ Open WebUI、LobeChat、LibreChat 等相容 OpenAI 的用戶端都能使用這�
 
 ### 更換模型服務的 API 金鑰
 
-在服務的**環境變數**分頁，於**來自設定檔和機密變數**點你在安裝表單選的機密，填入新的 `api-key`，檢查後套用。執行中的副本會繼續用舊金鑰，直到你按服務頁上方的**重新啟動**。
+在服務的**環境變數**分頁，於**來自設定檔和機密變數**點 `hermes-secrets`，填入新的 `provider-api-key`，檢查後套用。執行中的副本會繼續用舊金鑰，直到你按服務頁上方的**重新啟動**。
 
 範本每次啟動都會把安裝表單填的模型、端點和金鑰寫進 Hermes 的設定。在管理面板更改模型，只會維持到下次重新啟動。
 
@@ -57,4 +57,4 @@ Open WebUI、LobeChat、LibreChat 等相容 OpenAI 的用戶端都能使用這�
 
 ### 請求失敗，出現模型服務商的錯誤
 
-Hermes 用安裝表單填的模型名稱、端點和金鑰呼叫模型。呼叫失敗時，先看 `hermes-agent` 服務的**日誌**分頁，再確認三件事。模型名稱要存在於你的服務商。你在安裝表單選的機密變數裡，`api-key` 要有效。你的帳號在服務商那裡也不能超過頻率限制或額度。詳見 Hermes 文件的 [AI Providers](https://hermes-agent.nousresearch.com/docs/integrations/providers)。
+Hermes 用安裝表單填的模型名稱、端點和金鑰呼叫模型。呼叫失敗時，先看 `hermes-agent` 服務的**日誌**分頁，再確認三件事。模型名稱要存在於你的服務商。`hermes-secrets` 裡的 `provider-api-key` 要有效。你的帳號在服務商那裡也不能超過頻率限制或額度。詳見 Hermes 文件的 [AI Providers](https://hermes-agent.nousresearch.com/docs/integrations/providers)。

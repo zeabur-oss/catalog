@@ -50,7 +50,7 @@ pub async fn apply_template(
     let mut applied = None;
     let work = async {
         let rendered = template::render(id, published, manifests, &options)?;
-        let secrets = template::generated_secrets(id, published, manifests, &options, &mut random)?;
+        let secrets = template::secrets(id, published, manifests, &options, &mut random)?;
         let served = cluster.served_resources().await?;
         let objects = setup
             .iter()

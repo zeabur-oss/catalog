@@ -53,6 +53,14 @@ inputs:
   #   generate: {type: random, bytes: 32, encoding: base64url}
   #   secretRef: {name: n8n-secrets, key: encryption-key}
   #   schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+  # From hermes-agent: the person gives this value, and the installer writes
+  # it into the Secret, never into the objects.
+  # - name: providerKey
+  #   group: provider
+  #   label: API key
+  #   required: true
+  #   secretRef: {name: hermes-provider, key: api-key}
+  #   schema: {type: string, maxLength: 4096}
 
 security: {...}      # summary, risks with mitigations, unauthenticated and baseline services
 ```
@@ -88,11 +96,11 @@ security:
 - No object has a `metadata.namespace`. The installer sets the namespace of each object.
 - Objects reach each other by fixed names, such as the Service `postgresql-rw`.
 - A string that holds a value of an input reads it from an environment variable of the container, written as `$(NAME)`. Kubernetes expands `$(NAME)` in `command`, `args` and `env` values. For example, Ghost has `env: [{name: DOMAIN, value: example.com}, {name: url, value: https://$(DOMAIN)}]`, and the input `domain` replaces the value of `DOMAIN`. A container that reads the namespace gets it from `fieldRef: {fieldPath: metadata.namespace}`.
-- Rendered objects reference a Secret for a generated value and never hold it.
+- Rendered objects reference a Secret for a generated value or a secret input and never hold it.
 
 ## Inputs
 
-An input has a `schema` for its value and `patches` that put the value into the objects. A generated input has `generate` and `secretRef` in their place, and patches nothing.
+An input has a `schema` for its value and `patches` that put the value into the objects. A generated input has `generate` and `secretRef` in their place, and patches nothing. A secret input, such as an API key, has `secretRef` without `generate`: the person gives the value, the client writes it into that Secret key, and it patches nothing. Its `schema` is a string without `default` or `enum`, and a form shows it as a password field. A client doesn't keep a secret input's value anywhere else, so an upgrade that isn't given one keeps the value in the Secret.
 
 `schema` is a JSON Schema with only these keywords: `type` (`string`, `integer` or `boolean`), `enum`, `pattern`, `maxLength`, `minimum`, `maximum` and `default`. A `pattern` starts with `^` and ends with `$`, and uses only the syntax that [How clients render templates](template-clients.mdx) lists. A form shows an input with `enum` as a list of choices.
 
@@ -101,8 +109,8 @@ Each patch has a `target`, an object of `manifests.yaml` by its `group` (left ou
 - An input that isn't given, or is given an empty string, applies no patch, so the objects keep what `manifests.yaml` says.
 - The `default` of an input is the value that the objects hold at each path that it replaces, and `zeabur-catalog check` checks this. Where a string holds `$value` inside it, the object holds that string with the default in its place. An optional input without a working value, such as `storageClass`, has no default and adds its field with `add`.
 - Each target names one object of `manifests.yaml` as the file writes it, before any patch applies. An input may rename an object, and the targets of other inputs still find it by its first name.
-- A patch may also target the Secret of a generated input, as `{kind: Secret, name: <secretRef name>}`, and only replace its `/metadata/name`. The client writes the generated value into the Secret with the new name.
-- An input named `name` holds the name of the instance. A namespace holds two instances of a template when they have different names, so this input renames every object and generated Secret and changes each selector, and the objects keep their working values with its default. The tests render each template with two names and check that the renders share no object, Secret or selector.
+- A patch may also target the Secret of a generated or secret input, as `{kind: Secret, name: <secretRef name>}`, and only replace its `/metadata/name`. The client writes the value into the Secret with the new name.
+- An input named `name` holds the name of the instance. A namespace holds two instances of a template when they have different names, so this input renames every object and the Secret of each generated or secret input and changes each selector, and the objects keep their working values with its default. The tests render each template with two names and check that the renders share no object, Secret or selector.
 - An input named `domain` holds the domain of the app, and one named `clusterIssuer` holds the name of a cert-manager `ClusterIssuer`. A client may fill them in for the person.
 
 ## Input groups

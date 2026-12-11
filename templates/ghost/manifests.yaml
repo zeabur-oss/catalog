@@ -168,15 +168,12 @@ spec:
         - name: mail__options__requireTLS
           value: 'true'
         - name: mail__options__auth__user
-          valueFrom:
-            secretKeyRef:
-              name: 'smtp'
-              key: username
+          value: 'user'
         - name: mail__options__auth__pass
           valueFrom:
             secretKeyRef:
-              name: 'smtp'
-              key: password
+              name: ghost-secrets
+              key: smtp-password
         - name: logging__transports
           value: '["stdout"]'
         volumeMounts:

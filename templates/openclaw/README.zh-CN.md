@@ -20,13 +20,13 @@
    node /app/openclaw.mjs devices approve <requestId>
    ```
 
-4. 模型服务商就是你在安装表单填的 base URL、模型和 API 密钥。API 密钥在你于表单里指定的机密变量，字段是 `api-key`，不在 `openclaw-secrets` 里。要查看，打开 `openclaw` 服务的**变量**，点击那个机密变量。
+4. 模型服务商就是你在安装表单填的 base URL、模型和 API 密钥。API 密钥在 `openclaw-secrets` 的 `provider-api-key`。要查看，打开 `openclaw` 服务的**变量**，点击 `openclaw-secrets`。
 
 ## 配置
 
 ### 更换服务商的 API 密钥
 
-在 `openclaw` 服务打开**变量**，点击你在安装表单指定的机密变量。填入新的 `api-key`，检查后应用，再点击服务页面顶部的**重启**，让 Gateway 读到新值。
+在 `openclaw` 服务打开**变量**，点击 `openclaw-secrets`。填入新的 `provider-api-key`，检查后应用，再点击服务页面顶部的**重启**，让 Gateway 读到新值。
 
 base URL 和模型只在第一次启动时写进 Gateway 的配置文件。之后再改安装表单，不会改变它们。
 
@@ -60,7 +60,7 @@ node /app/openclaw.mjs devices remove <deviceId>
 OpenClaw 用安装表单填写的 API 地址和模型发送模型请求。依次检查：
 
 - 模型名称在你的模型服务上确实存在。名称填错很常见。
-- 你在安装表单指定的机密变量里，键 `api-key` 的 API 密钥有效，也没有超过模型服务的速率限制或额度。
+- `openclaw-secrets` 里 `provider-api-key` 的 API 密钥有效，也没有超过模型服务的速率限制或额度。
 - API 地址是 OpenAI 兼容 API 的 HTTPS 地址。
 
 打开 `openclaw` 服务的**日志**选项卡，查看模型服务返回的错误。API 地址和模型只在第一次启动时从安装表单读取。之后要改，用控制界面的 **Config** 选项卡。API 地址是 `models.providers.custom.baseUrl`，模型名称要在 `models.providers.custom.models` 和 `agents.defaults.model.primary` 两处都改。详见 OpenClaw 文档的 [Model providers](https://docs.openclaw.ai/concepts/model-providers) 和 [Configuration](https://docs.openclaw.ai/gateway/configuration)。

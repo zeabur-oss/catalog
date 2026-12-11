@@ -44,8 +44,8 @@ spec:
         - name: OPENAI_API_KEY
           valueFrom:
             secretKeyRef:
-              name: 'provider'
-              key: api-key
+              name: lobechat-secrets
+              key: openai-api-key
         - name: ENABLE_AUTH_PROTECTION
           value: '1'
         - name: APP_URL
@@ -56,6 +56,8 @@ spec:
           value: '3210'
         - name: SSRF_ALLOW_PRIVATE_IP_ADDRESS
           value: '0'
+        - name: OPENAI_PROXY_URL
+          value: 'https://api.openai.com/v1'
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true

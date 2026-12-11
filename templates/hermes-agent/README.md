@@ -29,7 +29,7 @@ This template runs Hermes Agent with two domains: one for the API and one for th
      -d '{"model": "hermes-agent", "messages": [{"role": "user", "content": "Hello!"}]}'
    ```
 
-The key of your model provider is not in `hermes-secrets`. It is in the Secret you chose in the install form, key `api-key`. The key `dashboard-session-key` in `hermes-secrets` signs dashboard sessions.
+The key of your model provider, from the install form, is in `hermes-secrets`, key `provider-api-key`. The key `dashboard-session-key` signs dashboard sessions.
 
 ## Configuration
 
@@ -39,7 +39,7 @@ Open WebUI, LobeChat, LibreChat and other OpenAI-compatible clients can use the 
 
 ### Change the provider API key
 
-On the service's **Variables** tab, click the Secret you chose in the install form under **From config files and secrets**, enter a new value for `api-key`, then review and apply. The running replica keeps the old key until you click **Restart** at the top of the service page.
+On the service's **Variables** tab, click `hermes-secrets` under **From config files and secrets**, enter a new value for `provider-api-key`, then review and apply. The running replica keeps the old key until you click **Restart** at the top of the service page.
 
 The template writes the model, endpoint and key from the install form into the Hermes configuration on every start. A change of the model in the dashboard lasts only until the next restart.
 
@@ -57,4 +57,4 @@ See [Adjust replicas, resources, and health checks](https://oss.zeabur.com/docs/
 
 ### Requests fail with a model provider error
 
-Hermes calls the model with the model name, endpoint and key from the install form. When a call fails, read the **Logs** tab of the `hermes-agent` service, then check three things. The model name must exist at your provider. The key `api-key` in the Secret you chose in the install form must be valid. And your account must not be over its rate limit or quota at the provider. See [AI Providers](https://hermes-agent.nousresearch.com/docs/integrations/providers) in the Hermes docs.
+Hermes calls the model with the model name, endpoint and key from the install form. When a call fails, read the **Logs** tab of the `hermes-agent` service, then check three things. The model name must exist at your provider. The key `provider-api-key` in `hermes-secrets` must be valid. And your account must not be over its rate limit or quota at the provider. See [AI Providers](https://hermes-agent.nousresearch.com/docs/integrations/providers) in the Hermes docs.

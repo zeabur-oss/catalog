@@ -35,7 +35,7 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 ## 身分識別與 Secret
 
 - 必須設定 `automountServiceAccountToken: false`。除非應用程式需要呼叫 Kubernetes API，否則不得授予 RBAC 權限。所有存取權限都必須限制在該 Namespace 內，且只能存取指定名稱的資源、使用指定的操作動詞。範本 lint 目前不接受 Role 與 RoleBinding。
-- 渲染後的資源必須引用 Secret，不得直接包含密碼、金鑰或權杖。範本 lint 會拒絕 `manifests.yaml` 裡的任何 Secret。自動產生的值必須宣告為 `generate` 輸入，既有認證資訊則必須宣告為必填輸入。
+- 渲染後的資源必須引用 Secret，不得直接包含密碼、金鑰或權杖。範本 lint 會拒絕 `manifests.yaml` 裡的任何 Secret。自動產生的值必須宣告為 `generate` 輸入；使用者手上的認證資訊，例如 API 金鑰或 SMTP 密碼，宣告為機密輸入（有 `secretRef`，沒有 `generate`）。不要請使用者先建立 Secret 再填它的名稱。
 - 每個需要使用者填寫的輸入都必須有簡短的 `label`，並在 `locales` 中提供 `zh-TW` 與 `zh-CN` 的標籤和描述。文字必須寫給部署者看，並使用日常用語。
 - `security` 摘要與每項風險的說明，都必須讓第一次自行架設服務的人看得懂。請說清楚會出什麼問題，以及誰會受影響。摘要與每項風險都必須在 `locales` 中提供 `zh-TW` 與 `zh-CN` 內容。
 - 必須關閉未經驗證就能存取的管理與除錯端點，以及不安全的首次啟動預設設定。README 的開始使用必須說明第一位管理員如何登入。

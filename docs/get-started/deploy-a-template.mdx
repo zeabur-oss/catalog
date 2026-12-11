@@ -45,7 +45,7 @@ kubectl apply --server-side -f app.yaml
 
 Give each input with `--set <name>=<value>`. A template with a domain has the inputs `domain` and `clusterIssuer`, the name of a cert-manager ClusterIssuer. When a required input is missing, `zeaburctl` exports nothing and names it. An optional input you don't give keeps the value in the template. If the cluster lacks a component that the template requires, `zeaburctl` says so and names the `zeaburctl components export` command that installs it. Prepare object storage buckets and credentials beforehand.
 
-The output starts with the Secrets that hold the template's generated passwords and keys. Each export generates new values, so export once and apply that file. Applying a later export again replaces the passwords of a running application. Don't commit the file to version control.
+The output starts with the Secrets that hold the template's generated passwords and keys, and the keys you give with `--set`, such as an API key. Each export generates new values, so export once and apply that file. Applying a later export again replaces the passwords of a running application. Don't commit the file to version control.
 
 Check that every pod starts:
 
@@ -85,7 +85,7 @@ Generated inputs include `secretRef` (`name` and `key`, in the template's namesp
 | `generate.bytes` | Number of random bytes before encoding, from 12 to 64. Required. |
 | `generate.encoding` | `base64url` (without padding) or lowercase `hex`. Required. |
 
-User-provided inputs include `required` and don't include generation fields. Encoding 12 bytes as `base64url` produces 16 characters; encoding 16 or 32 bytes as `hex` produces 32 or 64 characters, respectively.
+User-provided inputs include `required` and don't include generation fields. A secret input, such as an API key, has `secretRef` and no `generate`: the value you give goes into that Secret key, not into the objects. Encoding 12 bytes as `base64url` produces 16 characters; encoding 16 or 32 bytes as `hex` produces 32 or 64 characters, respectively.
 
 CloudNativePG creates its own Secret for application credentials, and the template reuses it directly.
 

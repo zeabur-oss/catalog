@@ -180,7 +180,9 @@ pub fn objects(manifests: &str) -> Result<Vec<Value>, String> {
 ///
 /// The objects have no namespace. Each input has a unique name and Secret key, and a schema
 /// whose pattern every client reads the same way and whose default and choices fit it. A
-/// generated input makes random strings into a Secret and patches nothing. Every other input
+/// generated input makes random strings into a Secret and patches nothing. A secret input, a
+/// `secretRef` without `generate`, takes a string the person gives into its Secret and patches
+/// nothing either. Every other input
 /// patches: each target names one object, and the default is what the object holds at each path
 /// the input replaces.
 ///
@@ -212,10 +214,18 @@ pub fn check(id: &str, template: &Template, manifests: &str) -> Result<(), Rende
                 secret.name, secret.key
             )));
         }
+        let stored = input.patches.is_empty() && input.schema.kind == ValueType::String;
         match (&input.generate, &input.secret_ref) {
             (None, None) => {}
-            (Some(Generate::Random { .. }), Some(_))
-                if input.patches.is_empty() && input.schema.kind == ValueType::String => {}
+            (Some(Generate::Random { .. }), Some(_)) if stored => {}
+            (None, Some(_))
+                if stored && input.schema.default.is_none() && input.schema.choices.is_none() => {}
+            (None, Some(_)) => {
+                return Err(broken(format!(
+                    "input {}: a secret input holds a string without a default or choices, and patches nothing",
+                    input.name
+                )));
+            }
             _ => {
                 return Err(broken(format!(
                     "input {}: a generated input makes a random string into a Secret and patches nothing",
@@ -265,7 +275,7 @@ pub fn check_groups(groups: &[Group], inputs: &[Input]) -> Result<(), String> {
 }
 
 /// Checks the inputs of a template or an inline release against its `objects`: what
-/// [`check`] says of inputs that are not generated.
+/// [`check`] says of inputs that patch the objects.
 ///
 /// # Errors
 ///
@@ -284,7 +294,7 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
             return Err(format!("duplicate input {name}"));
         }
         check_schema(&input.schema).map_err(|e| format!("input {name}: {e}"))?;
-        if input.generate.is_some() {
+        if input.secret_ref.is_some() {
             continue;
         }
         if input.patches.is_empty() {
@@ -310,7 +320,7 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
                     && !matches!(operation, Operation::Replace { path, .. } if path == "/metadata/name")
                 {
                     return Err(format!(
-                        "input {name}: a patch of the Secret of a generated input only replaces /metadata/name"
+                        "input {name}: a patch of the Secret of an input only replaces /metadata/name"
                     ));
                 }
                 match operation {
@@ -445,14 +455,16 @@ pub fn render(
     Ok(objects)
 }
 
-/// Makes the Secrets for generated template inputs, with the names they have once the values of
-/// `options` apply. The manifest render never holds these values.
+/// Makes the Secrets of the template inputs with a `secretRef`.
+///
+/// The Secrets have the names they get once the values of `options` apply. A generated input gets
+/// a new value, and a secret input the one `options` gives, or an empty one. The manifest render
+/// never holds these values.
 ///
 /// # Errors
 ///
-/// The options do not fit the template, an input has no Secret reference, its generator or
-/// schema fails, or `fill` fails.
-pub fn generated_secrets(
+/// The options do not fit the template, its generator or schema fails, or `fill` fails.
+pub fn secrets(
     id: &str,
     published: &Published,
     manifests: &str,
@@ -467,27 +479,30 @@ pub fn generated_secrets(
         .map_err(|e| RenderError::from_apply(id, e))?;
     let mut grouped = BTreeMap::<_, BTreeMap<_, _>>::new();
     for input in &published.template.inputs {
-        let Some(generate) = input.generate else {
+        let Some(secret) = &input.secret_ref else {
             continue;
         };
         let broken = |detail: String| RenderError::Broken {
             template: id.to_owned(),
             detail: format!("input {}: {detail}", input.name),
         };
-        let Generate::Random { bytes, encoding } = generate else {
-            return Err(broken("a template generates random values only".to_owned()));
+        let value = match input.generate {
+            None => options
+                .inputs
+                .get(&input.name)
+                .map_or_default(ToString::to_string),
+            Some(Generate::Random { bytes, encoding }) => {
+                let value = crate::inputs::random(bytes, encoding, &mut *fill).map_err(broken)?;
+                if let Some(problem) = input.schema.problem(&Scalar::String(value.clone())) {
+                    return Err(RenderError::Value {
+                        input: input.name.clone(),
+                        problem,
+                    });
+                }
+                value
+            }
+            Some(_) => return Err(broken("a template generates random values only".to_owned())),
         };
-        let secret = input
-            .secret_ref
-            .as_ref()
-            .ok_or_else(|| broken("no Secret reference".to_owned()))?;
-        let value = crate::inputs::random(bytes, encoding, &mut *fill).map_err(broken)?;
-        if let Some(problem) = input.schema.problem(&Scalar::String(value.clone())) {
-            return Err(RenderError::Value {
-                input: input.name.clone(),
-                problem,
-            });
-        }
         let name = names.get(&secret.name).unwrap_or(&secret.name);
         grouped
             .entry(name.clone())

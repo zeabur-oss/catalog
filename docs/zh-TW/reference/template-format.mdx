@@ -53,6 +53,14 @@ inputs:
   #   generate: {type: random, bytes: 32, encoding: base64url}
   #   secretRef: {name: n8n-secrets, key: encryption-key}
   #   schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+  # From hermes-agent: the person gives this value, and the installer writes
+  # it into the Secret, never into the objects.
+  # - name: providerKey
+  #   group: provider
+  #   label: API key
+  #   required: true
+  #   secretRef: {name: hermes-provider, key: api-key}
+  #   schema: {type: string, maxLength: 4096}
 
 security: {...}      # summary, risks with mitigations, unauthenticated and baseline services
 ```
@@ -88,11 +96,11 @@ security:
 - 物件都不寫 `metadata.namespace`，由安裝工具設定每個物件的命名空間。
 - 物件之間用固定名稱互相參照，例如 Service `postgresql-rw`。
 - 字串裡要用到輸入值時，從容器的環境變數讀，寫成 `$(NAME)`。Kubernetes 會展開 `command`、`args` 和 `env` 值裡的 `$(NAME)`。例如 Ghost 寫了 `env: [{name: DOMAIN, value: example.com}, {name: url, value: https://$(DOMAIN)}]`，輸入 `domain` 會換掉 `DOMAIN` 的值。容器需要命名空間時，用 `fieldRef: {fieldPath: metadata.namespace}` 取得。
-- 渲染後的物件要參照 Secret 取得自動產生的值，不能直接包含這些值。
+- 渲染後的物件要參照 Secret 取得自動產生的值和機密輸入的值，不能直接包含這些值。
 
 ## 輸入
 
-輸入用 `schema` 描述它的值，用 `patches` 把值寫進物件。自動產生的輸入改用 `generate` 和 `secretRef`，不修補任何物件。
+輸入用 `schema` 描述它的值，用 `patches` 把值寫進物件。自動產生的輸入改用 `generate` 和 `secretRef`，不修補任何物件。機密輸入（例如 API 金鑰）只有 `secretRef`，沒有 `generate`：值由使用者填寫，用戶端把值寫進那個 Secret 的 key，也不修補任何物件。機密輸入的 `schema` 是字串，沒有 `default` 和 `enum`，表單會顯示成密碼欄位。用戶端不會在其他地方保存機密輸入的值，所以升級時沒填，Secret 裡的值就維持不變。
 
 `schema` 是 JSON Schema，只能用這些關鍵字：`type`（`string`、`integer` 或 `boolean`）、`enum`、`pattern`、`maxLength`、`minimum`、`maximum` 和 `default`。`pattern` 以 `^` 開頭、`$` 結尾，語法限於[用戶端如何渲染範本](template-clients.mdx)列出的部分。有 `enum` 的輸入，表單會顯示成選項清單。
 
@@ -101,8 +109,8 @@ security:
 - 沒有提供的輸入，或提供空字串的輸入，不套用任何修補，物件保留 `manifests.yaml` 寫的內容。
 - 輸入的 `default` 就是物件在它取代的每個路徑上原本的值，`zeabur-catalog check` 會檢查這點。字串裡夾著 `$value` 時，物件上的值是把 `$value` 換成預設值後的字串。沒有可用預設值的選填輸入（例如 `storageClass`）不寫 `default`，用 `add` 加上欄位。
 - 每個 target 都指向 `manifests.yaml` 裡剛好一個物件，以檔案原本的寫法為準，不受其他修補影響。某個輸入改了物件名稱，其他輸入的 target 仍用原本的名稱找到它。
-- 修補也可以指向自動產生輸入的 Secret，寫成 `{kind: Secret, name: <secretRef 的名稱>}`，而且只能取代它的 `/metadata/name`。用戶端會把產生的值寫進改名後的 Secret。
-- 名為 `name` 的輸入是這次部署的名稱。同一個命名空間可以有同一個範本的兩次部署，只要名稱不同，所以這個輸入要改掉每個物件和自動產生的 Secret 的名稱，也要改每個選擇器；物件寫的內容就是預設名稱下的可用值。測試會用兩個名稱渲染每個範本，確認兩份結果沒有共用的物件、Secret 或選擇器。
+- 修補也可以指向自動產生輸入或機密輸入的 Secret，寫成 `{kind: Secret, name: <secretRef 的名稱>}`，而且只能取代它的 `/metadata/name`。用戶端會把值寫進改名後的 Secret。
+- 名為 `name` 的輸入是這次部署的名稱。同一個命名空間可以有同一個範本的兩次部署，只要名稱不同，所以這個輸入要改掉每個物件，以及自動產生輸入和機密輸入的 Secret 名稱，也要改每個選擇器；物件寫的內容就是預設名稱下的可用值。測試會用兩個名稱渲染每個範本，確認兩份結果沒有共用的物件、Secret 或選擇器。
 - 名為 `domain` 的輸入是應用程式的網域，名為 `clusterIssuer` 的輸入是 cert-manager `ClusterIssuer` 的名稱。用戶端可以替使用者先填好。
 
 ## 輸入分組
