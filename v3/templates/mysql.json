@@ -1,6 +1,6 @@
 {
   "id": "mysql",
-  "sourceDigest": "h1:u5h3GaOg0hk9BnAXR489XEcw3Vcisx610HjWH21J21A=",
+  "sourceDigest": "h1:ACxwkMI++g6QUHjSJ0CYF6lSEF/nSbIRhFXP03B9dGs=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
     "groups": [
@@ -21,6 +21,90 @@
       }
     ],
     "inputs": [
+      {
+        "description": "Name of the database in the project. Two databases in one project have different names.",
+        "label": "Database name",
+        "locales": {
+          "zh-CN": {
+            "description": "数据库在项目里的名称。同一个项目的两个数据库要用不同名称。",
+            "label": "数据库名称"
+          },
+          "zh-TW": {
+            "description": "資料庫在專案裡的名稱。同一個專案的兩個資料庫要用不同名稱。",
+            "label": "資料庫名稱"
+          }
+        },
+        "name": "name",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/name",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/metadata/annotations/zeabur.com~1app-secret",
+                "value": "$value-app"
+              }
+            ],
+            "target": {
+              "group": "moco.cybozu.com",
+              "kind": "MySQLCluster",
+              "name": "mysql"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/name",
+                "value": "$value-app-setup"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/0/value",
+                "value": "moco-$value-primary"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/1/valueFrom/secretKeyRef/name",
+                "value": "moco-$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/2/valueFrom/secretKeyRef/name",
+                "value": "$value-app"
+              }
+            ],
+            "target": {
+              "group": "batch",
+              "kind": "Job",
+              "name": "mysql-app-setup"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/name",
+                "value": "$value-app"
+              }
+            ],
+            "target": {
+              "kind": "Secret",
+              "name": "mysql-app"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "mysql",
+          "pattern": "^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
       {
         "description": "How many MySQL instances run, 1, 3 or 5. One is the primary; the others copy it and take over when it fails.",
         "label": "Members",
@@ -386,7 +470,7 @@
           "workload": "moco-mysql",
           "kind": "StatefulSet",
           "memory": "506Mi",
-          "cpu": "4m"
+          "cpu": "5m"
         }
       ],
       "versions": [
@@ -396,13 +480,13 @@
           "digest": "sha256:74df7179c47a7c34711adc35dc288214c52a8b80c3ed1905a7481f8c1cce2dd1"
         }
       ],
-      "sourceDigest": "h1:u5h3GaOg0hk9BnAXR489XEcw3Vcisx610HjWH21J21A=",
+      "sourceDigest": "h1:ACxwkMI++g6QUHjSJ0CYF6lSEF/nSbIRhFXP03B9dGs=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "moco": "h1:RI2NIpm/eaKSyVgMkit+8GmSom4ol9Za2aGBOmSnRp0=",
         "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-11"
     }
   ],
   "readmes": [

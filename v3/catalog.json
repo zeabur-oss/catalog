@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.7.10",
-    "commit": "a3d23a4dac60cb5f204a982eaa72bc1a5ae1afac"
+    "version": "0.7.11",
+    "commit": "63a18beefee5dde167549e2d21ba85825cc31244"
   },
   "kubernetes": [
     "1.34.0",
@@ -160,7 +160,7 @@
     },
     {
       "id": "dragonfly",
-      "sourceDigest": "h1:K9WYkXqyU3bTuIeWhPJldNr3VRV4lft3it70mhNTeEY="
+      "sourceDigest": "h1:SpqiMlC+H4wupattxixHRdEumUuO7q5x4D0dnCtlu98="
     },
     {
       "id": "error-pages",
@@ -236,7 +236,7 @@
     },
     {
       "id": "mysql",
-      "sourceDigest": "h1:u5h3GaOg0hk9BnAXR489XEcw3Vcisx610HjWH21J21A="
+      "sourceDigest": "h1:ACxwkMI++g6QUHjSJ0CYF6lSEF/nSbIRhFXP03B9dGs="
     },
     {
       "id": "n8n",

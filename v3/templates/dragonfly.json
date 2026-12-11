@@ -1,6 +1,6 @@
 {
   "id": "dragonfly",
-  "sourceDigest": "h1:K9WYkXqyU3bTuIeWhPJldNr3VRV4lft3it70mhNTeEY=",
+  "sourceDigest": "h1:SpqiMlC+H4wupattxixHRdEumUuO7q5x4D0dnCtlu98=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
     "groups": [
@@ -60,12 +60,30 @@
                 "op": "replace",
                 "path": "/spec/serviceAccountName",
                 "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/authentication/passwordFromSecret/name",
+                "value": "$value-auth"
               }
             ],
             "target": {
               "group": "dragonflydb.io",
               "kind": "Dragonfly",
               "name": "dragonfly"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/name",
+                "value": "$value-auth"
+              }
+            ],
+            "target": {
+              "kind": "Secret",
+              "name": "dragonfly-auth"
             }
           },
           {
@@ -481,14 +499,14 @@
           "workload": "dragonfly",
           "kind": "StatefulSet",
           "memory": "20Mi",
-          "cpu": "6m"
+          "cpu": "8m"
         }
       ],
-      "sourceDigest": "h1:K9WYkXqyU3bTuIeWhPJldNr3VRV4lft3it70mhNTeEY=",
+      "sourceDigest": "h1:SpqiMlC+H4wupattxixHRdEumUuO7q5x4D0dnCtlu98=",
       "dependencies": {
         "dragonfly-operator": "h1:Sch1Pf5VwHtk73+Vcw4miDMS9S3eU+qdmQ2XI6446No="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-11"
     }
   ],
   "readmes": [
