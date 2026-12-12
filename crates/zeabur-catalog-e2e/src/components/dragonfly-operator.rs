@@ -41,7 +41,7 @@ async fn check(ctx: &mut Context<'_>) -> Result {
 }
 
 /// Image the operator uses when the resource leaves it out.
-const DEFAULT_IMAGE: &str = "docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0@sha256:94891bb22ce2fb0f7a5a3ff1bb3b2fbbc5830e2523293e47723d87fa3e5b1184";
+const DEFAULT_IMAGE: &str = "docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.0@sha256:563b19c32763003629516770f6123fbd04b18eaa4946d24f51394a9239652dfa";
 
 /// `Dragonfly` applied for one-instance.
 const ONE_INSTANCE_2: &str = r#"apiVersion: dragonflydb.io/v1alpha1
