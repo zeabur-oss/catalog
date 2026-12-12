@@ -4,7 +4,7 @@ kind: Template
 metadata:
   name: ntfy
   # renovate: depName=binwiederhier/ntfy
-  version: "v2.38.3"
+  version: "v2.38.4"
   summary: A push notification server where topics need an account and messages stay on a volume.
   locales:
     zh-TW:
