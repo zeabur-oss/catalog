@@ -5,7 +5,6 @@ use std::fmt;
 use std::future::pending;
 use std::sync::Arc;
 
-use futures_util::future::try_join_all;
 use futures_util::stream::{BoxStream, SelectAll, select_all};
 use futures_util::{StreamExt as _, TryStreamExt as _};
 use k8s_openapi::Resource as _;
@@ -201,7 +200,10 @@ async fn reconcile(
         } else {
             let streams = timeout_at(
                 run.deadline,
-                try_join_all(targets.iter().map(|target| arm(cluster, target))),
+                initialize(
+                    targets.iter().map(|target| arm(cluster, target)),
+                    INITIAL_LISTS,
+                ),
             )
             .await
             .map_err(|_elapsed| RunError::Deadline(state.clone()))??;
@@ -399,6 +401,20 @@ fn targets(plan: &Plan, facts: &Facts, run: &Run<'_>) -> Vec<Target> {
 
 type Watch = BoxStream<'static, Result<Event<DynamicObject>, RunError>>;
 
+// As in template waits, cap concurrent initial reads. Once InitDone arrives the live
+// stream moves into the result and frees its slot for the next target.
+const INITIAL_LISTS: usize = 16;
+
+async fn initialize<T, E>(
+    reads: impl Iterator<Item = impl Future<Output = Result<T, E>>>,
+    limit: usize,
+) -> Result<Vec<T>, E> {
+    futures_util::stream::iter(reads)
+        .buffer_unordered(limit)
+        .try_collect()
+        .await
+}
+
 async fn arm(cluster: &KubeCluster, target: &Target) -> Result<Watch, RunError> {
     let mut config = watcher::Config::default();
     if let Some(name) = &target.name {
@@ -428,4 +444,102 @@ async fn wait_for_change(streams: &mut SelectAll<Watch>) -> Result<(), RunError>
         }
     }
     pending().await
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
+    use tokio::net::TcpListener;
+
+    use super::*;
+
+    // Each initial LIST takes at least 5 ms. Close the HTTP connection after the response
+    // so every accepted socket represents one request.
+    async fn delayed_lists(listener: TcpListener, peak: Arc<AtomicUsize>) {
+        let active = Arc::new(AtomicUsize::new(0));
+        while let Ok((socket, _)) = listener.accept().await {
+            let active = Arc::clone(&active);
+            let peak = Arc::clone(&peak);
+            tokio::spawn(async move {
+                let mut lines = BufReader::new(socket).lines();
+                while let Some(line) = lines.next_line().await.unwrap() {
+                    if line.is_empty() {
+                        break;
+                    }
+                }
+                peak.fetch_max(
+                    active.fetch_add(1, Ordering::Relaxed) + 1,
+                    Ordering::Relaxed,
+                );
+                tokio::time::sleep(Duration::from_millis(5)).await;
+                active.fetch_sub(1, Ordering::Relaxed);
+                let body = r#"{"apiVersion":"batch/v1","kind":"JobList","metadata":{"resourceVersion":"1"},"items":[]}"#;
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                lines
+                    .into_inner()
+                    .into_inner()
+                    .write_all(response.as_bytes())
+                    .await
+                    .unwrap();
+            });
+        }
+    }
+
+    #[tokio::test]
+    async fn initialization_caps_pending_lists_and_keeps_every_stream() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let uri = format!("http://{}", listener.local_addr().unwrap())
+            .parse()
+            .unwrap();
+        let config = kube::Config::new(uri);
+        let cluster = KubeCluster::new(kube::Client::try_from(config).unwrap());
+        let peak = Arc::new(AtomicUsize::new(0));
+        let server = tokio::spawn(delayed_lists(listener, Arc::clone(&peak)));
+        for count in [4, 64] {
+            let targets: Vec<_> = (0..count)
+                .map(|i| Target {
+                    resource: ApiResource::erase::<Job>(&()),
+                    namespace: Some("test".to_owned()),
+                    name: Some(format!("job-{i}")),
+                })
+                .collect();
+            for limit in [count, INITIAL_LISTS] {
+                peak.store(0, Ordering::Relaxed);
+                let start = Instant::now();
+                let reads = targets.iter().map(|target| arm(&cluster, target));
+                let streams =
+                    tokio::time::timeout(Duration::from_secs(10), initialize(reads, limit))
+                        .await
+                        .unwrap()
+                        .unwrap();
+                assert_eq!(streams.len(), count);
+                let high = peak.load(Ordering::Relaxed);
+                assert!((1..=limit).contains(&high));
+                println!(
+                    "{count} targets, limit {limit}, peak {high}, elapsed {:?}",
+                    start.elapsed()
+                );
+            }
+        }
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn a_failed_list_does_not_wait_for_the_others() {
+        let reads = (0..2).map(|i| async move {
+            if i == 0 {
+                pending::<()>().await;
+            }
+            Err::<(), _>("failed")
+        });
+        let result =
+            tokio::time::timeout(Duration::from_secs(1), initialize(reads, INITIAL_LISTS)).await;
+        assert_eq!(result.unwrap().unwrap_err(), "failed");
+    }
 }
