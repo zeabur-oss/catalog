@@ -1288,7 +1288,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: dify-plugin
-        image: docker.io/langgenius/dify-plugin-daemon:0.6.15-local@sha256:14aebd55ff37456dcf4ab8e5a92617eeef767e0e239a13c86083287ee1c1a338
+        image: docker.io/langgenius/dify-plugin-daemon:0.6.16-local@sha256:005abd48aeeb769ebbe77ff59225344e7b0c83d585c39caf0ac31e20f0368fec
         ports:
         - name: http
           containerPort: 5002
@@ -1657,7 +1657,7 @@ spec:
     labels:
       templates.zeabur.com/template: dify
   replicas: 1
-  image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.0.2@sha256:061f00b201b58e12f974e4e96c761a881ee1c05e9d8ee967466a604b7299753b
+  image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.0@sha256:563b19c32763003629516770f6123fbd04b18eaa4946d24f51394a9239652dfa
   serviceAccountName: dify-dragonfly
   args:
   - --proactor_threads=2
@@ -1705,7 +1705,7 @@ spec:
     labels:
       templates.zeabur.com/template: dify
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:16-standard-trixie@sha256:1ec419e997a8bde5263b6951f4c5ebc4aa2e1937927001f2561025c0a816e174
+  imageName: ghcr.io/cloudnative-pg/postgresql:16-standard-trixie@sha256:2826260e4d4183ea9040b75a81d8771fe0609c4d24011a3c2702c9727aa50446
   enableSuperuserAccess: false
   enablePDB: true
   postgresUID: 26
