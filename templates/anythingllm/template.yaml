@@ -4,7 +4,7 @@ kind: Template
 metadata:
   name: AnythingLLM
   # renovate: depName=mintplexlabs/anythingllm
-  version: "1.20.0"
+  version: "1.21.0"
   summary: Chat with your documents and run AI agents, with data on a volume and a generated sign-in password.
   locales:
     zh-TW:
