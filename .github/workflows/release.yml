@@ -7,7 +7,7 @@ name: Release
 # measurements stay in this run as the artifact release-measurements, which the tag's message
 # names. The tag runs this workflow again: it builds the files, measurements.tar.gz among them,
 # with only signed Nix caches, signs and attests SHA256SUMS, publishes the release and its API
-# under /v<N>/. A failure releases nothing and opens or updates an issue.
+# under /v<N>/. A failed run opens or updates an issue with the failed jobs.
 # Manual run on a release tag (gh workflow run release.yml --ref vX.Y.Z): publish its API again,
 # such as to roll back.
 on:
@@ -408,8 +408,8 @@ jobs:
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           failed=$(gh run view "$GITHUB_RUN_ID" --json jobs \
             --jq '.jobs[] | select(.conclusion == "failure") | "- \(.name)"')
-          body=$(printf 'The release run %s on %s released nothing. Failed jobs:\n\n%s\n\nThe next run tries again; fix or revert the change to unblock it.\n' \
-            "$run" "$REF" "$failed")
+          body=$(printf '[Release run %s, attempt %s](%s/attempts/%s) failed on %s.\n\nFailed jobs:\n\n%s\n\nCheck the logs for these jobs before retrying.\n' \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$run" "$GITHUB_RUN_ATTEMPT" "$REF" "$failed")
           number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
             --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
           if [[ -n $number ]]; then
