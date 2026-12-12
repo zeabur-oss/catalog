@@ -9,7 +9,7 @@ kind: Template
 metadata:
   name: Mattermost
   # renovate: depName=docker.io/mattermost/mattermost-team-edition
-  version: "12.1.1"
+  version: "12.2.0"
   summary: Team chat with channels and file sharing (Team Edition), with PostgreSQL and an admin account ready.
   locales:
     zh-TW:
