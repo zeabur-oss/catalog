@@ -27,7 +27,7 @@ const ONE_NODE_S3_2: &str = r"apiVersion: seaweed.seaweedfs.com/v1
 kind: Seaweed
 metadata: {name: smoke, namespace: catalog-smoke}
 spec:
-  image: chrislusf/seaweedfs:4.55
+  image: chrislusf/seaweedfs:4.56
   volumeServerDiskCount: 1
   master:
     replicas: 1
