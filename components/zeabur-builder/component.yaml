@@ -130,13 +130,13 @@ releases:
     namespace: zot
     repo: https://zotregistry.dev/helm-charts
     chart: zot
-    version: 0.1.135
-    chartDigest: sha256:75b20fa291d4e9a99057324e1ed3e244771aa56e8bd6b65620728761d2498493
+    version: 0.1.137
+    chartDigest: sha256:170cd6ae89f49c7c5365a4072f8ac887c11fa0f1c0a3378222b75091afa44560
     values:
       # Pinned by digest; a tag alone can move.
       image:
         repository: ghcr.io/project-zot/zot
-        tag: v2.1.22@sha256:96cda11459ce6f8c60da3b03f03e9f67fd11b3ae2d82c4c04c92b3c608996080
+        tag: v2.1.24@sha256:d8e106547699efc16c0267d7ff29efd7b17d93ecfc8c3b4d76437c2a690d9030
       service:
         # Anyone may pull: never on node ports (the chart's
         # default is NodePort).
