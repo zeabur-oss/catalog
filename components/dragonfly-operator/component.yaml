@@ -25,14 +25,14 @@ releases:
     type: helm
     namespace: dragonfly-operator-system
     chart: oci://ghcr.io/dragonflydb/dragonfly-operator/helm/dragonfly-operator
-    version: v1.7.1
-    chartDigest: sha256:334cdd6cd58e08e77289b87ec8756b9f65fd085929ac8bb31e8b847981023376
+    version: v1.9.0
+    chartDigest: sha256:c1a84b25795fe9254358cf9dd6c216658c89422d1c1e85df86f1d23628116db9
     values:
       manager:
         # Pinned by digest; a tag alone can move.
         image:
           repository: docker.dragonflydb.io/dragonflydb/operator
-          tag: v1.7.1@sha256:bc0067369a456810d00715d7292da32b82f6df491fd51d6c57f2b2b3193ab490
+          tag: v1.9.0@sha256:f8e9af77aaa4d82714eea7cf919c1ae2250eef7502b4cfd9f8a975854d2a00e5
         resources:
           # The chart sets none; grows with Dragonfly objects.
           requests: {cpu: 10m, memory: 64Mi}
@@ -41,7 +41,7 @@ releases:
         # Pinned by digest; a tag alone can move.
         image:
           repository: quay.io/brancz/kube-rbac-proxy
-          tag: v0.20.2@sha256:ad0fa9f0adc928b557663297bd22c610533960d77acdec289ce8a636f0ea2114
+          tag: v0.23.1@sha256:c280684dd23793fb2f287d1f4efc84b7800b3e01205d770b98694827bfe514cb
         resources:
           # Guards the metrics port; the chart asks for 64Mi.
           requests: {cpu: 5m, memory: 32Mi}
@@ -50,7 +50,7 @@ releases:
       # operator's own default is v2.0.2. The operator reads it on every
       # reconcile, so an upgrade restarts those Dragonfly pods on the new image:
       # replicas first, the master last.
-      dragonflyImage: docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0@sha256:94891bb22ce2fb0f7a5a3ff1bb3b2fbbc5830e2523293e47723d87fa3e5b1184
+      dragonflyImage: docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.0@sha256:563b19c32763003629516770f6123fbd04b18eaa4946d24f51394a9239652dfa
       crds:
         # The chart's default, stated: CRDs outlive the release, and with them
         # every Dragonfly object.
