@@ -236,7 +236,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: seaweedfs
-          image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+          image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
           args:
             - server
             - -dir=/data
@@ -317,7 +317,7 @@ const TEMPLATE_SEAWEED: &str = r#"apiVersion: seaweed.seaweedfs.com/v1
 kind: Seaweed
 metadata: {name: e2e}
 spec:
-  image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+  image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
   volumeServerDiskCount: 1
   master:
     replicas: 1
