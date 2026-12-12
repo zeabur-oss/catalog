@@ -48,7 +48,7 @@ spec:
           type: RuntimeDefault
       initContainers:
       - name: setup
-        image: ghcr.io/umami-software/umami:3.4.1@sha256:e69d1a7932e9dab0fc523edc7be1f3a53f3c261f57856fc2167ae74a8fc022e8
+        image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
         command:
         - /bin/sh
         - -ec
@@ -107,7 +107,7 @@ spec:
           mountPath: /tmp
       containers:
       - name: umami
-        image: ghcr.io/umami-software/umami:3.4.1@sha256:e69d1a7932e9dab0fc523edc7be1f3a53f3c261f57856fc2167ae74a8fc022e8
+        image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
         command: [node, server.js]
         ports:
         - name: http
@@ -212,7 +212,7 @@ spec:
     labels:
       templates.zeabur.com/template: umami
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie@sha256:0675340b02be838319b9b6f323c206693e519dcd62ec729d539be9f46bb7a2f9
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie@sha256:549fb90bb0f5ec531b2e26fb3181f94f616e57d3e9661437522f0532860672c9
   enableSuperuserAccess: false
   enablePDB: true
   postgresUID: 26
