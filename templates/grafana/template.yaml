@@ -4,7 +4,7 @@ kind: Template
 metadata:
   name: Grafana
   # renovate: depName=grafana/grafana
-  version: "13.3.2"
+  version: "13.4.0"
   summary: Dashboards and alerts for your metrics and logs, with PostgreSQL and an admin account ready.
   locales:
     zh-TW:
