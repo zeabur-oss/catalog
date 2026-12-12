@@ -40,7 +40,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: mysqld
-          image: ghcr.io/cybozu-go/moco/mysql:8.4.10.1
+          image: ghcr.io/cybozu-go/moco/mysql:8.4.13.1
           securityContext:
             runAsUser: 10000
             runAsGroup: 10000
