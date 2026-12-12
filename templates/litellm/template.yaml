@@ -7,7 +7,7 @@ kind: Template
 metadata:
   name: LiteLLM
   # renovate: depName=ghcr.io/berriai/litellm-non_root
-  version: "v1.106.3"
+  version: "1.110.4"
   summary: One proxy for many LLM providers, with keys, models and spend kept in PostgreSQL.
   locales:
     zh-TW:
