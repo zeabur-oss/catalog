@@ -40,7 +40,7 @@ spec:
       # Applies database migrations, then creates the administrator if no
       # account with that name exists.
       - name: setup
-        image: docker.gitea.com/gitea:28.2.0-rootless@sha256:94807314454f6525994a3b76286ba12bc7e7f8cd14f61d9e67431767f8103306
+        image: docker.gitea.com/gitea:28.4.0-rootless@sha256:15ab7fadb44981a2b781f40c712cad07066197f395100ea1c6326e14e5bb073a
         command:
         - /usr/local/bin/docker-entrypoint.sh
         - /bin/sh
@@ -129,7 +129,7 @@ spec:
           readOnly: true
       containers:
       - name: gitea
-        image: docker.gitea.com/gitea:28.2.0-rootless@sha256:94807314454f6525994a3b76286ba12bc7e7f8cd14f61d9e67431767f8103306
+        image: docker.gitea.com/gitea:28.4.0-rootless@sha256:15ab7fadb44981a2b781f40c712cad07066197f395100ea1c6326e14e5bb073a
         ports:
         - name: http
           containerPort: 3000
@@ -234,7 +234,7 @@ spec:
     labels:
       templates.zeabur.com/template: gitea
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie@sha256:0675340b02be838319b9b6f323c206693e519dcd62ec729d539be9f46bb7a2f9
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie@sha256:549fb90bb0f5ec531b2e26fb3181f94f616e57d3e9661437522f0532860672c9
   enableSuperuserAccess: false
   enablePDB: true
   postgresUID: 26

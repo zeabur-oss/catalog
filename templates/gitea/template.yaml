@@ -4,7 +4,7 @@ kind: Template
 metadata:
   name: Gitea
   # renovate: depName=docker.gitea.com/gitea
-  version: "28.2.0-rootless"
+  version: "28.4.0-rootless"
   summary: Git hosting, with repositories on a volume and PostgreSQL.
   locales:
     zh-TW:
