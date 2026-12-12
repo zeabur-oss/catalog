@@ -4,7 +4,7 @@ kind: Template
 metadata:
   name: Uptime Kuma
   # renovate: depName=louislam/uptime-kuma
-  version: "2.5.12-rootless"
+  version: "2.5.13-rootless"
   summary: Uptime monitoring, with its data on a volume.
   locales:
     zh-TW:
