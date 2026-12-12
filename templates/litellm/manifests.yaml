@@ -170,7 +170,7 @@ spec:
     labels:
       templates.zeabur.com/template: litellm
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie@sha256:0675340b02be838319b9b6f323c206693e519dcd62ec729d539be9f46bb7a2f9
+  imageName: ghcr.io/cloudnative-pg/postgresql:19-minimal-trixie@sha256:e0e62f175db53e4aa6b019b83c3999bb3db6ff04feb9325b7e311b59873c0c23
   enableSuperuserAccess: false
   enablePDB: true
   postgresUID: 26
