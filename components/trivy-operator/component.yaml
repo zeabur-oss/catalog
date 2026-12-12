@@ -22,15 +22,15 @@ releases:
     namespace: trivy-system
     repo: https://aquasecurity.github.io/helm-charts
     chart: trivy-operator
-    version: 0.38.1
-    chartDigest: sha256:9c1de16f159bb9e1fca820b43cd7c5b1475fa869c2ce90541db0e747e8a4c674
+    version: 0.39.0
+    chartDigest: sha256:4a0ba2c97dd546fad3d4cd13ebe8139b007876a30904ad50e92b779017bd8aca
     values:
       # Pinned by digest; a tag alone can move. The chart joins registry and
       # repository. registry comes second, so Renovate reads both.
       image:
         repository: aquasec/trivy-operator
         registry: mirror.gcr.io
-        tag: 0.35.0@sha256:4cdb11af98ff409cfa7af980098203a841a5fe957cc6a0bbb0df7668065eb5fa
+        tag: 0.37.0@sha256:4dfe61ed257069e865b695f4bf9b7a03c858507aa14a281358902c7716048a46
       # The chart's container context is restricted already; the pod context lacks runAsNonRoot and seccomp.
       podSecurityContext:
         runAsNonRoot: true
