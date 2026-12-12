@@ -26,8 +26,8 @@ releases:
     type: helm
     namespace: local-path-provisioner
     chart: oci://ghcr.io/rancher/local-path-provisioner/charts/local-path-provisioner
-    version: 0.0.37
-    chartDigest: sha256:81033683ce790e593524b2105945ee0d81bf6608f0c85eb5e0c1082cc74ff03d
+    version: 0.0.38
+    chartDigest: sha256:1ce92a11ca669cdd68f5183f424e9edf7f5ce85c5f11689fac74074dec530ef6
     values:
       # One name for every object, so they never clash with the add-on of k3s
       # or KubeSolo, whose objects are named local-path-provisioner-role and so on.
@@ -37,7 +37,7 @@ releases:
       image:
         # Pinned by digest; a tag alone can move.
         repository: docker.io/rancher/local-path-provisioner
-        tag: v0.0.37@sha256:e757967a5ec338f6a9b371c5a9688bedaa8c3578ea3dd4db329ea0084be0a86f
+        tag: v0.0.38@sha256:fda898fc822433e0e6372c66eca1959c135d666a1677123782b6ce5364a2769c
       helperImage:
         # The Pods that create and remove a volume's directory; the chart's latest has no digest.
         repository: docker.io/library/busybox
