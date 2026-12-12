@@ -4,7 +4,7 @@ kind: Template
 metadata:
   name: SeaweedFS
   # renovate: depName=chrislusf/seaweedfs
-  version: "4.55"
+  version: "4.56"
   summary: S3-compatible object storage that the SeaweedFS operator runs.
   locales:
     zh-TW:
