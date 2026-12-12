@@ -5,7 +5,7 @@ metadata:
   name: MariaDB
   # The tag of the default of the input version.
   # renovate: depName=docker.io/mariadb
-  version: "12.3.3"
+  version: "12.3.4"
   summary: A MariaDB database, on an image pinned by digest.
   locales:
     zh-TW:
@@ -37,7 +37,7 @@ inputs:
       zh-TW: {label: MariaDB 版本, description: "MariaDB 的映像檔，以 digest 固定。新的資料庫會拿到預設值。現有的資料庫會保留原本的映像檔，直到你更新它。"}
       zh-CN: {label: MariaDB 版本, description: "MariaDB 的镜像，以 digest 固定。新的数据库会拿到默认值。现有的数据库会保留原本的镜像，直到你更新它。"}
     required: false
-    schema: {type: string, pattern: '^docker\.io/mariadb:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$', default: docker.io/mariadb:12.3.3@sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3}
+    schema: {type: string, pattern: '^docker\.io/mariadb:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$', default: docker.io/mariadb:12.3.4@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba}
     patches:
       - target: {group: k8s.mariadb.com, kind: MariaDB, name: mariadb}
         patch:
