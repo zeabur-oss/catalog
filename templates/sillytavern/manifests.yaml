@@ -69,7 +69,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       initContainers:
         - name: initialize-storage
-          image: ghcr.io/sillytavern/sillytavern:1.19.0@sha256:eef27ff0c7961f1a2f488400f581f48ff38f8b910c5d3b8d389138d71791bb14
+          image: ghcr.io/sillytavern/sillytavern:1.19.1@sha256:660d1a23c70517fa6d5b9b76f4456ee11f002cd911007d838569e4a771a096bc
           command: [/bin/sh, -ec]
           args:
             - mkdir -p /state/data /state/plugins /state/extensions /state/backups; cp /defaults/config.yaml /config/config.yaml
@@ -87,7 +87,7 @@ spec:
             - {name: config, mountPath: /config}
       containers:
         - name: sillytavern
-          image: ghcr.io/sillytavern/sillytavern:1.19.0@sha256:eef27ff0c7961f1a2f488400f581f48ff38f8b910c5d3b8d389138d71791bb14
+          image: ghcr.io/sillytavern/sillytavern:1.19.1@sha256:660d1a23c70517fa6d5b9b76f4456ee11f002cd911007d838569e4a771a096bc
           env:
             - {name: DOMAIN, value: 'example.com'}
             # Overrides hostWhitelist.hosts of config.yaml.
