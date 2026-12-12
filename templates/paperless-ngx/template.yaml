@@ -8,7 +8,7 @@ kind: Template
 metadata:
   name: Paperless-ngx
   # renovate: depName=ghcr.io/paperless-ngx/paperless-ngx
-  version: "3.5.1"
+  version: "3.6.0"
   summary: A document archive that reads your scans with OCR, with PostgreSQL, a Dragonfly queue and an admin account ready.
   locales:
     zh-TW:
