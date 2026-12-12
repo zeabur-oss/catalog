@@ -4,7 +4,7 @@ kind: Template
 metadata:
   name: Metabase
   # renovate: depName=metabase/metabase
-  version: "v0.65.7"
+  version: "v0.65.8"
   summary: Dashboards and questions on your own databases, with PostgreSQL and an admin account ready.
   locales:
     zh-TW:
