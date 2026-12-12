@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.7.11",
-    "commit": "63a18beefee5dde167549e2d21ba85825cc31244"
+    "version": "0.7.12",
+    "commit": "9f21bb412f6ad6bef9399a0377e71025f812a5c0"
   },
   "kubernetes": [
     "1.34.0",
