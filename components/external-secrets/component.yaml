@@ -31,7 +31,7 @@ releases:
       # Pinned by digest; the chart's tag alone can move.
       image:
         repository: ghcr.io/external-secrets/external-secrets
-        tag: v2.13.0@sha256:f799d87a6a959e597a4ba7a8d2379886292c3fcfbee678f7dc2d3566051bcb96
+        tag: v2.15.0@sha256:6888f243e5f8f7592c6d7fae2a5547c9e33531441b47b53807b9093b25a00e31
       # Off in the chart. Both use the health server on port 8082.
       livenessProbe:
         enabled: true
@@ -42,7 +42,7 @@ releases:
         # The same image as the controller.
         image:
           repository: ghcr.io/external-secrets/external-secrets
-          tag: v2.13.0@sha256:f799d87a6a959e597a4ba7a8d2379886292c3fcfbee678f7dc2d3566051bcb96
+          tag: v2.15.0@sha256:6888f243e5f8f7592c6d7fae2a5547c9e33531441b47b53807b9093b25a00e31
         # Off in the chart. /healthz on port 8081.
         livenessProbe:
           enabled: true
