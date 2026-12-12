@@ -137,6 +137,8 @@ impl TemplateTest {
 mod anythingllm;
 mod browserless;
 mod cliproxyapi;
+#[path = "templates/code-server.rs"]
+mod code_server;
 mod dify;
 mod dragonfly;
 #[path = "templates/error-pages.rs"]
@@ -192,6 +194,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "anythingllm" => anythingllm::test(store),
         "browserless" => browserless::test(store),
         "cliproxyapi" => cliproxyapi::test(store),
+        "code-server" => code_server::test(store),
         "dify" => dify::test(store),
         "dragonfly" => dragonfly::test(store),
         "error-pages" => error_pages::test(store),

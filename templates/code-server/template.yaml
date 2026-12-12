@@ -1,0 +1,113 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+# Browser-based VS Code behind a generated password, with /home/coder kept on a volume.
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: code-server
+  # renovate: depName=codercom/code-server
+  version: "4.150.0"
+  summary: VS Code in the browser behind a password, with your workspace kept on a volume.
+  locales:
+    zh-TW:
+      summary: "在瀏覽器裡使用的 VS Code，以密碼保護，工作區保存在磁碟區。"
+    zh-CN:
+      summary: "在浏览器中使用的 VS Code，以密码保护，工作区保存在存储卷上。"
+  license: MIT
+  homepage: https://github.com/coder/code-server
+  docs: https://coder.com/docs/code-server
+
+requires: [{component: traefik}, {component: cert-manager}]
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: code-server}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: code-server}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: password
+    description: Sign-in password for code-server; generated at installation.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: code-server-secrets, key: password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    code-server runs as UID 1000 without root rights, with a read-only root
+    filesystem, no Kubernetes service-account token and no extra Linux
+    capabilities. Sign-in requires a generated password over HTTPS, and
+    telemetry is turned off. Outbound traffic is not limited.
+  locales:
+    zh-TW:
+      summary: "code-server 以 UID 1000 非 root 身分執行，根檔案系統唯讀，沒有 Kubernetes 服務帳號權杖，也沒有額外的 Linux 權限。登入需要透過 HTTPS 輸入自動產生的密碼，遙測已關閉。往外的網路流量沒有限制。"
+    zh-CN:
+      summary: "code-server 以 UID 1000 非 root 身份运行，根文件系统只读，没有 Kubernetes 服务账号令牌，也没有额外的 Linux 权限。登录需要通过 HTTPS 输入自动生成的密码，遥测已关闭。向外的网络流量没有限制。"
+  risks:
+    - risk: >-
+        Anyone who signs in gets an interactive shell in the container, full
+        access to the files under /home/coder, port forwarding through
+        /proxy/<port>/ and outbound network access from the Pod.
+      mitigation: >-
+        This template is meant for one trusted developer behind HTTPS and a
+        generated 32-byte password, with no Kubernetes service-account token
+        mounted. Do not share the password with people you do not trust, and
+        add an egress NetworkPolicy blocking private address ranges if needed.
+        If the password leaks, replace password in Secret code-server-secrets,
+        then restart code-server: the Pod reads the password only when it
+        starts.
+      locales:
+        zh-TW:
+          risk: "登入的人可以在容器裡開啟互動式終端機、完整讀寫 /home/coder 下的檔案、透過 /proxy/<port>/ 轉發連接埠，並從 Pod 對外連線。"
+          mitigation: "這個範本設計給單一可信任的開發者使用，透過 HTTPS 與自動產生的 32 位元組密碼保護，且不掛載 Kubernetes 服務帳號權杖。不要把密碼分享給你不信任的人；需要時請加上阻擋私有位址範圍的 egress NetworkPolicy。密碼外洩時，請更換機密變數 code-server-secrets 裡的 password，再重新啟動 code-server：Pod 只在啟動時讀取密碼。"
+        zh-CN:
+          risk: "登录的人可以在容器里打开交互式终端、完整读写 /home/coder 下的文件、通过 /proxy/<port>/ 转发端口，并从 Pod 对外发起网络连接。"
+          mitigation: "这个模板设计给单个可信任的开发者使用，通过 HTTPS 与自动生成的 32 字节密码保护，且不挂载 Kubernetes 服务账号令牌。不要把密码分享给你不信任的人；需要时请添加拦截私有地址范围的 egress NetworkPolicy。密码泄露时，请更换机密变量 code-server-secrets 里的 password，再重新启动 code-server：Pod 只在启动时读取密码。"
+    - risk: >-
+        Third-party extensions installed from Open VSX or .vsix packages run
+        arbitrary code in the container as UID 1000 and can read credentials
+        kept under /home/coder.
+      mitigation: >-
+        Install only extensions whose publishers and source code you trust, and
+        give any SSH keys or API tokens stored in the workspace the narrowest
+        permissions they need.
+      locales:
+        zh-TW:
+          risk: "從 Open VSX 或 .vsix 安裝的第三方擴充套件會以 UID 1000 在容器裡執行任意程式碼，能讀取存放在 /home/coder 下的憑證。"
+          mitigation: "只安裝你信任發布者與原始碼的擴充套件，並為存放在工作區的 SSH 金鑰或 API 權杖只授予所需的最小權限。"
+        zh-CN:
+          risk: "从 Open VSX 或 .vsix 安装的第三方扩展会以 UID 1000 在容器里运行任意代码，能够读取存放在 /home/coder 下的凭证。"
+          mitigation: "只安装你信任发布者与源代码的扩展，并为存放在工作区的 SSH 密钥或 API 令牌仅授予所需的最小权限。"
+    - risk: >-
+        Privilege escalation is disabled and the root filesystem is read-only,
+        so sudo and system package managers such as apt do not work in the
+        terminal.
+      mitigation: >-
+        The image includes git, git-lfs, curl, wget, openssh-client, zsh, vim
+        and nano. Install language toolchains and user-space CLIs under
+        /home/coder so they persist on the volume without root rights.
+      locales:
+        zh-TW:
+          risk: "容器已關閉提權且根檔案系統唯讀，因此在終端機裡無法使用 sudo 或 apt 等系統套件管理工具。"
+          mitigation: "映像檔已內建 git、git-lfs、curl、wget、openssh-client、zsh、vim 與 nano。請把程式語言工具鏈與使用者層級的 CLI 安裝在 /home/coder 下，不用 root 權限就能保存在磁碟區。"
+        zh-CN:
+          risk: "容器已禁用提权且根文件系统只读，因此在终端里无法使用 sudo 或 apt 等系统包管理工具。"
+          mitigation: "镜像已内置 git、git-lfs、curl、wget、openssh-client、zsh、vim 与 nano。请把编程语言工具链与用户态 CLI 安装在 /home/coder 下，无需 root 权限即可持久保存在存储卷上。"

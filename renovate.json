@@ -300,6 +300,16 @@
       "allowedVersions": "/^8\\./"
     },
     {
+      "description": "code-server publishes plain semver tags alongside distro tags such as 39 and 4.150.0-fedora",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "/^(docker\\.io/)?codercom/code-server$/"
+      ],
+      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/"
+    },
+    {
       "description": "RSSHub tags are <year>-<month>-<day>; ignore commit SHA and chromium-bundled tags",
       "matchDatasources": [
         "docker"
