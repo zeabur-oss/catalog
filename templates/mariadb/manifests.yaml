@@ -18,7 +18,7 @@ spec:
     labels:
       templates.zeabur.com/template: mariadb
   # The input version: an image pinned by digest.
-  image: 'docker.io/mariadb:12.3.3@sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3'
+  image: 'docker.io/mariadb:12.3.4@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba'
   # The webhook refuses more than one replica without spec.replication, and
   # replication with one, and a template has no conditions. More members are an
   # edit of both fields after install.
