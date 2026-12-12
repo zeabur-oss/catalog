@@ -49,7 +49,7 @@ releases:
           # follows the cluster's Kubernetes version.
           image:
             repository: registry.k8s.io/kubectl
-            tag: v1.36.0@sha256:63e5e76b746bb8b891a94968d380736c035e768dab0d56ddad1f50c750a4be39
+            tag: v1.37.4@sha256:ffa73f706fa1bd37dee6b5300670334b0275a8754ac263f7623b1ff51e219c21
       resources:
         # The operator idles near 54Mi.
         requests: {cpu: 10m, memory: 72Mi}
