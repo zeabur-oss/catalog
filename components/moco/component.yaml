@@ -33,7 +33,7 @@ releases:
       # Pinned by digest; a tag alone can move.
       image:
         repository: ghcr.io/cybozu-go/moco
-        tag: 0.37.0@sha256:32e7cab1bdd8ea302e570685696287a9524017f26eaf4ed63d5929e8053d6fce
+        tag: 0.39.0@sha256:eb097a944bf577a3e26bbbf173c70dfc7f04ae7cbd0dd15ea51081a030965f63
       # One node: a second replica gains nothing.
       replicaCount: 1
       resources:
