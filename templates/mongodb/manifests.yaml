@@ -24,7 +24,7 @@ spec:
   image: 'docker.io/percona/percona-server-mongodb:8.0.32-14@sha256:5ba5f240d2dc98bc6236ab1d79c0862c4b62dba9d98cd0ffdf716c30473d2d11'
   # The operator image copies its entry point into the members. Built on UBI 10,
   # which needs an x86-64-v3 CPU (security.risks).
-  initImage: docker.io/percona/percona-server-mongodb-operator:1.23.1@sha256:78c87b933e184b9af36dbb0078751862c75934c1521c33d3be4d0a38aa58dd0a
+  initImage: docker.io/percona/percona-server-mongodb-operator:1.24.0@sha256:3175d33bdf68922a694947cf200180fe99b329361255a7553c78ede9c9654af3
   initContainerSecurityContext:
     runAsNonRoot: true
     allowPrivilegeEscalation: false
