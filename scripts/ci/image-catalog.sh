@@ -16,7 +16,7 @@ text=$(<"$file")
 for major in $(yq "$catalog | .major" "$file"); do
   old=$(yq "$catalog | select(.major == $major) | .image" "$file")
   new=$(yq ".spec.images[] | select(.major == $major) | .image" <<<"$upstream")
-  if [[ ! $new =~ $shape ]]; then
+  if [[ ! $new =~ $shape || $new != *":$major."* ]]; then
     echo "The upstream catalog has no usable image for PostgreSQL $major: '$new'" >&2
     exit 1
   fi

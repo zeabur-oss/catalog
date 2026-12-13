@@ -265,7 +265,8 @@
     {
       "description": "The images of the PostgreSQL ClusterImageCatalog in the CloudNativePG component follow CloudNativePG's own catalog (scripts/ci/image-catalog.sh), and the rollout test names fixed older builds",
       "matchFileNames": [
-        "components/cloudnative-pg/component.yaml"
+        "components/cloudnative-pg/component.yaml",
+        "crates/zeabur-catalog-e2e/src/components/cloudnative-pg.rs"
       ],
       "matchDatasources": [
         "docker"

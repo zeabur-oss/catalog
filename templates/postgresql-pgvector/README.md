@@ -1,6 +1,8 @@
 ## Introduction
 
-This template runs a PostgreSQL 18 database managed by the CloudNativePG operator. The extension [pgvector](https://github.com/pgvector/pgvector) is already enabled, so you can store vectors and search for the nearest ones with SQL.
+This template runs a PostgreSQL database managed by the CloudNativePG operator. The extension [pgvector](https://github.com/pgvector/pgvector) is already enabled, so you can store vectors and search for the nearest ones with SQL.
+
+The default is PostgreSQL 19. Choose the major version at creation. The CloudNativePG component supplies patch updates through its image catalog.
 
 The database is called `zeabur` and is owned by the user `app`. There is one instance with a 10Gi volume.
 

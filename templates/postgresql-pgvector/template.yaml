@@ -3,20 +3,33 @@ apiVersion: catalog.zeabur.com/v3
 kind: Template
 metadata:
   name: PostgreSQL with pgvector
-  # renovate: depName=ghcr.io/cloudnative-pg/postgresql
-  version: "19-standard-trixie"
-  summary: A PostgreSQL 18 database with pgvector.
+  version: "19"
+  summary: A PostgreSQL database with pgvector.
   locales:
     zh-TW:
-      summary: "已啟用 pgvector 的 PostgreSQL 18 資料庫。"
+      summary: "已啟用 pgvector 的 PostgreSQL 資料庫。"
     zh-CN:
-      summary: "已启用 pgvector 的 PostgreSQL 18 数据库。"
+      summary: "已启用 pgvector 的 PostgreSQL 数据库。"
   license: PostgreSQL AND Apache-2.0
   # Also: https://github.com/cloudnative-pg/postgres-containers, https://cloudnative-pg.io/
   homepage: https://github.com/pgvector/pgvector
   docs: https://github.com/pgvector/pgvector#getting-started
 
 requires: [{component: cloudnative-pg}]
+
+inputs:
+  - name: version
+    label: PostgreSQL version
+    description: The major version. A new patch release of it arrives when the CloudNativePG component is upgraded. Moving to another major version needs a dump and restore.
+    locales:
+      zh-TW: {label: PostgreSQL 版本, description: "主版本。升級 CloudNativePG 元件時，會一起換成這個主版本的新小版本。要換主版本，得先匯出再還原。"}
+      zh-CN: {label: PostgreSQL 版本, description: "主版本。升级 CloudNativePG 组件时，会一起换成这个主版本的新小版本。要换主版本，得先导出再恢复。"}
+    required: false
+    schema: {type: integer, enum: [16, 17, 18, 19], default: 19}
+    patches:
+      - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
+        patch:
+          - {op: replace, path: /spec/imageCatalogRef/major, value: $value}
 
 security:
   summary: >-

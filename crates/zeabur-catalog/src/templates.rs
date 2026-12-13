@@ -186,7 +186,7 @@ mod tests {
         assert!(names_default_of_catalog_version(&dir));
         dir.template.metadata.version = "17".to_owned();
         assert!(!names_default_of_catalog_version(&dir));
-        dir.template.metadata.version = "18".to_owned();
+        dir = catalog.templates["postgresql"].clone();
         dir.manifests = dir.manifests.replace("imageCatalogRef:", "imageName:");
         assert!(!names_default_of_catalog_version(&dir));
     }
