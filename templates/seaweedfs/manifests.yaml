@@ -3,6 +3,10 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: 'files-seaweedfs'
+  # Operator 1.0.48 requires this opt-in for a non-default account on the servers.
+  # Keep this account dedicated, without token mounts or RoleBindings.
+  annotations:
+    seaweedfs.com/allow-admin-script: "true"
 automountServiceAccountToken: false
 ---
 # The operator runs each server as a StatefulSet (master, volume, filer) or a

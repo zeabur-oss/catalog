@@ -48,6 +48,63 @@ pub async fn apply_template(
     deadline: Instant,
 ) -> Result<AppliedTemplate, RunError> {
     let mut applied = None;
+    apply_in_namespace(
+        cluster,
+        id,
+        published,
+        manifests,
+        options,
+        setup,
+        deadline,
+        &mut applied,
+    )
+    .await?;
+    applied.ok_or_else(|| RunError::Template("template namespace was not recorded".to_owned()))
+}
+
+/// Creates and records a namespace before installing a dependency with namespaced RBAC.
+///
+/// # Errors
+/// Fails if the name is taken or Kubernetes does not return a UID.
+pub async fn create_template_namespace(
+    cluster: &KubeCluster,
+    id: &str,
+    published: &Published,
+    name: &str,
+) -> Result<AppliedTemplate, RunError> {
+    let api = Api::<Namespace>::all(cluster.client().clone());
+    let ns = namespace(id, published, name);
+    let params = PostParams {
+        field_manager: Some(FIELD_MANAGER.to_owned()),
+        ..PostParams::default()
+    };
+    let created = api.create(&params, &ns).await.map_err(client_error)?;
+    let uid = created.metadata.uid.ok_or_else(|| missing_uid(name))?;
+    Ok(AppliedTemplate {
+        namespace: name.to_owned(),
+        uid,
+        objects: Vec::new(),
+    })
+}
+
+/// Like [`apply_template`], optionally using a namespace created for this installation.
+///
+/// # Errors
+/// Returns the same errors as [`apply_template`].
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the caller records the namespace before installing dependencies"
+)]
+pub async fn apply_in_namespace(
+    cluster: &KubeCluster,
+    id: &str,
+    published: &Published,
+    manifests: &str,
+    options: Options<'_>,
+    setup: &[DynamicObject],
+    deadline: Instant,
+    applied: &mut Option<AppliedTemplate>,
+) -> Result<(), RunError> {
     let work = async {
         let rendered = template::render(id, published, manifests, &options)?;
         let secrets = template::generated_secrets(id, published, manifests, &options, &mut random)?;
@@ -69,22 +126,24 @@ pub async fn apply_template(
             })
             .collect::<Result<Vec<_>, _>>()?;
 
-        let api = Api::<Namespace>::all(cluster.client().clone());
-        let ns = namespace(id, published, options.namespace);
-        let params = PostParams {
-            field_manager: Some(FIELD_MANAGER.to_owned()),
-            ..PostParams::default()
-        };
-        let created = api.create(&params, &ns).await.map_err(client_error)?;
-        let uid = created
-            .metadata
-            .uid
+        if let Some(prepared) = applied.as_ref() {
+            let api = Api::<Namespace>::all(cluster.client().clone());
+            let live = api
+                .get_metadata(options.namespace)
+                .await
+                .map_err(client_error)?;
+            if prepared.namespace != options.namespace
+                || live.metadata.uid.as_ref() != Some(&prepared.uid)
+            {
+                return Err(RunError::Template("template namespace changed".into()));
+            }
+        } else {
+            *applied =
+                Some(create_template_namespace(cluster, id, published, options.namespace).await?);
+        }
+        let written = applied
+            .as_mut()
             .ok_or_else(|| missing_uid(options.namespace))?;
-        let written = applied.insert(AppliedTemplate {
-            namespace: options.namespace.to_owned(),
-            uid,
-            objects: Vec::new(),
-        });
         for (place, object) in objects {
             let object = cluster
                 .apply(&place.resource, &object, false, false)
@@ -101,15 +160,15 @@ pub async fn apply_template(
         )))
     });
     if let Err(error) = result {
-        if let Some(applied) = &applied
+        if let Some(applied) = applied.take()
             && let Err(cleanup) =
-                delete_template(cluster, applied, Instant::now() + Duration::from_mins(4)).await
+                delete_template(cluster, &applied, Instant::now() + Duration::from_mins(4)).await
         {
             return Err(RunError::Template(format!("{error}; cleanup: {cleanup}")));
         }
         return Err(error);
     }
-    applied.ok_or_else(|| RunError::Template("template namespace was not recorded".to_owned()))
+    Ok(())
 }
 
 /// Waits for each object applied for the template to become current.
