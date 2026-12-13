@@ -127,6 +127,22 @@ A Helm release has two layers. Its `values` are the catalog's layer: Zeabur writ
 
 `settings` is a JSON Schema (draft 2020-12) object over the values a person may set in a release. Zeabur draws its form from it. A default goes into `values` with a comment, not into the schema. A `required` setting is one that a person sets before the install. A path through a list uses `items` or `prefixItems`, and a person sets the whole list, because Helm replaces a list. `zeabur-catalog check` makes sure that `settings` is a valid schema, that every setting that holds no other setting has a `description`, and that the release `values` with the Rust test overrides pass it.
 
+`watch` names the values that choose which namespaces the chart's controller watches. `watch.namespaces` is a JSON Pointer into the values to a list of namespace names, such as `/watchNamespaces`. `watch.all` is a JSON Pointer into the values to a boolean that watches every namespace instead, such as `/rbac/clusterWide`. Leave `all` out when the chart has no such mode. Zeabur shows a project picker for `namespaces` and an "all namespaces" choice for `all`, and writes the choice into the person's layer. `zeabur-catalog check` makes sure that `namespaces` points to a list of strings in `settings`, that `all` points to a boolean in `settings`, and that the release `values` don't list namespaces and also set `all` to `true`.
+
+```yaml
+settings:
+  type: object
+  properties:
+    watchNamespaces:
+      type: array
+      items: {type: string, description: A namespace the operator manages.}
+    rbac:
+      type: object
+      properties:
+        clusterWide: {type: boolean, description: Manage every namespace.}
+watch: {namespaces: /watchNamespaces, all: /rbac/clusterWide}
+```
+
 `generated` lists values that Zeabur makes once, at the first install, and writes at `path` into the person's layer. `path` is dotted keys into the values.
 
 An `inline` release may have `inputs`, with the `schema` and `patches` of [template inputs](template-format.mdx#inputs). Its `manifests` work as written, and the values a person gives patch its objects. VictoriaLogs takes a `storageClass` for its volume this way. An inline input is never generated. An installer keeps the values in the `catalog.zeabur.com/inputs` annotation of each object, a JSON object of input names to values, so a later install that gives none keeps them.
