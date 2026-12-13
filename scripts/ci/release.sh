@@ -49,11 +49,6 @@ while read -r entry; do
 done < <(tar -tzf "$dir/bundle.tar.gz")
 if ((extra)); then exit 1; fi
 
-# A fixed-output mismatch names the component in catalog-charts-<id>-<key>.
-if ! nix build .#charts --no-link; then
-  echo "For a changed pin, run scripts/update-charts-hash.sh <id> and commit nix/charts/<id>.hash." >&2
-  exit 1
-fi
 api=$(nix build .#api --no-link --print-out-paths)
 major=$(ls "$api")
 [[ "$major" =~ ^v[0-9]+$ ]] || { echo "zeabur-catalog api wrote $major, not one v<N> directory" >&2; exit 1; }

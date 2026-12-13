@@ -46,7 +46,7 @@
         zeabur-catalog = rustPlatform.buildRustPackage {
           pname = "zeabur-catalog";
           inherit version;
-          # Changing a component or its hash does not change the fetch tool.
+          # Catalog data changes do not require recompiling the CLI.
           src = pkgs.lib.fileset.toSource {
             root = ./.;
             fileset = pkgs.lib.fileset.unions [
@@ -69,54 +69,10 @@
         # The commit the static API names. A build from a dirty checkout names its HEAD, as
         # `git rev-parse HEAD` does.
         commit = self.rev or (pkgs.lib.removeSuffix "-dirty" (self.dirtyRev or ""));
-        # Each component owns its fixed output. Include the YAML hash in its name so
-        # changing a pin without updating the hash cannot reuse a stale store path.
-        componentIds = builtins.attrNames (
-          pkgs.lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./components)
-        );
-        componentCharts =
-          id:
-          let
-            file = ./components + "/${id}/component.yaml";
-            key = builtins.substring 0 16 (builtins.hashFile "sha256" file);
-            hash = ./nix/charts + "/${id}.hash";
-          in
-          pkgs.stdenvNoCC.mkDerivation {
-            name = "catalog-charts-${id}-${key}";
-            nativeBuildInputs = [
-              zeabur-catalog
-              pkgs.kubernetes-helm
-              pkgs.curl
-            ];
-            SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
-            impureEnvVars = pkgs.lib.fetchers.proxyImpureEnvVars;
-            outputHashMode = "recursive";
-            outputHashAlgo = "sha256";
-            outputHash =
-              if builtins.pathExists hash then
-                pkgs.lib.removeSuffix "\n" (builtins.readFile hash)
-              else
-                throw "Run scripts/update-charts-hash.sh ${id} and git add nix/charts/${id}.hash";
-            buildCommand = ''
-              export HOME=$TMPDIR
-              bash ${./scripts/fetch-component.sh} ${file} "$out"
-            '';
-          };
-        # A chart or URL shared by components must have identical contents.
-        charts = pkgs.runCommand "catalog-charts" { } ''
-          mkdir "$out"
-          for cache in ${pkgs.lib.escapeShellArgs (map componentCharts componentIds)}; do
-            (cd "$cache"
-              find . -type f -print0 | while IFS= read -r -d "" file; do
-                if test -f "$out/$file"; then
-                  cmp "$file" "$out/$file"
-                else
-                  install -Dm644 "$file" "$out/$file"
-                fi
-              done
-            )
-          done
-        '';
+        charts = import ./nix/charts.nix {
+          inherit pkgs;
+          components = ./components;
+        };
         # The static API of the release: api-v<N>.tar.gz holds this directory. It renders from
         # the charts only; a chart or manifest that is not there fails the build.
         api =

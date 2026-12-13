@@ -149,7 +149,7 @@ nix build .#api
 
 `bundle.tar.gz` 含有其他文件时，`scripts/ci/release.sh` 会失败。
 
-`nix build .#api` 将 API 构建到 `result/v3/`，并用对应的 schema 检查每个文件。每个组件各有一个固定输出的 derivation，负责下载并验证组件锁定的 chart 和 manifest（`chartDigest`、`urlDigests`）。`.#charts` 合并这些缓存，供 API 离线渲染。更改锁定版本后，运行 `nix develop -c scripts/update-charts-hash.sh <id>`，并提交 `nix/charts/<id>.hash`。可以一次指定多个组件，省略参数会更新全部。Renovate 分支上有变化的哈希会由机器人一并提交。`scripts/ci/release.sh <version> <dir>` 会按发布版本的方式，将 API 打包成 `api-v3.tar.gz`。
+`nix build .#api` 将 API 构建到 `result/v3/`，并用对应的 schema 检查每个文件。Nix 直接读取各组件的 `component.yaml`，用 `chartDigest` 验证 HTTP chart 压缩包，用 `urlDigests` 验证各个 manifest 文件。对于 OCI chart，Nix 先用 `chartDigest` 验证仓库提供的 manifest，再用其中的摘要验证 chart 所在的图层。 `.#charts` 将这些文件组成缓存，供 API 离线渲染。Nix 求值时会使用 import from derivation 读取 YAML 中的版本信息和验证过的 OCI manifest。Renovate 只需更新组件文件。`scripts/ci/release.sh <version> <dir>` 会按发布版本的方式，将 API 打包成 `api-v3.tar.gz`。
 
 这些命令会构建出没有测量的 0.0.0 版。版本号只在 tag 上，测量只在 `measurements.tar.gz` 里。`scripts/ci/release.sh <version> <dir>` 构建时会把 `VERSION` 和 `measurements/` 加入 Git 暂存区供 Nix 读取。要构建出与发布文件逐字节相同的文件，在该版本的 tag 上运行：
 
