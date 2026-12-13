@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::Command;
 
 use serde::Serialize;
-use zeabur_catalog_e2e::{S3, templates};
+use zeabur_catalog_e2e::{Subject, templates};
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::{Catalog, is_readme, order};
 
@@ -139,6 +139,21 @@ fn changed(catalog: &Catalog, files: &[String]) -> Result<BTreeSet<String>, Stri
     }
     let mut selected = BTreeSet::new();
     let mut components = BTreeSet::new();
+    if files
+        .iter()
+        .any(|file| file == "crates/zeabur-catalog-e2e/src/s3.rs")
+    {
+        for id in catalog.components.keys() {
+            if Subject::Component(id).uses_s3() {
+                selected.insert(format!("component::{id}"));
+            }
+        }
+        for id in catalog.templates.keys() {
+            if Subject::Template(id).uses_s3() {
+                selected.insert(format!("template::{id}"));
+            }
+        }
+    }
     for file in files.iter().filter(|file| !readme(file)) {
         // A subject's Rust fixture counts as a change to the subject.
         if let Some(rest) = file.strip_prefix("crates/zeabur-catalog-e2e/src/")
@@ -199,9 +214,9 @@ fn changed(catalog: &Catalog, files: &[String]) -> Result<BTreeSet<String>, Stri
             }
         }
         for (id, dir) in &catalog.templates {
-            let requires = templates::test(id, &S3::placeholder())
-                .install_order(&catalog.components, id, &dir.template.requires)
-                .map_err(|e| e.to_string())?;
+            let requires =
+                templates::install_order(&catalog.components, id, &dir.template.requires)
+                    .map_err(|e| e.to_string())?;
             if requires
                 .iter()
                 .any(|dependency| components.contains(dependency.as_str()))
@@ -234,9 +249,9 @@ fn tests(catalog: &Catalog, names: BTreeSet<String>) -> Result<Vec<Test>, String
                 let services = template::services(id, dir)
                     .map_err(|e| e.to_string())?
                     .services;
-                let components = templates::test(id, &S3::placeholder())
-                    .install_order(&catalog.components, id, &dir.template.requires)
-                    .map_err(|e| e.to_string())?;
+                let components =
+                    templates::install_order(&catalog.components, id, &dir.template.requires)
+                        .map_err(|e| e.to_string())?;
                 services.len() + components.len()
             } else {
                 1
@@ -310,6 +325,18 @@ mod tests {
         assert!(selected.contains("component::cloudnative-pg"));
         assert!(selected.contains("template::dify"));
         assert!(selected.contains("template::ghost"));
+    }
+
+    #[test]
+    fn changing_the_store_exercises_both_kinds_of_s3_client() {
+        let selected = changed(
+            &checkout(),
+            &["crates/zeabur-catalog-e2e/src/s3.rs".to_owned()],
+        )
+        .unwrap();
+        assert!(selected.contains("template::dify"));
+        assert!(selected.contains("component::velero"));
+        assert!(!selected.contains("component::seaweedfs-operator"));
     }
 
     #[test]
