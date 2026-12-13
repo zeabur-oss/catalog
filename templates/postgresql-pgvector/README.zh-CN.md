@@ -1,6 +1,8 @@
 ## 简介
 
-这个模板运行一个由 CloudNativePG Operator 管理的 PostgreSQL 18 数据库。扩展 [pgvector](https://github.com/pgvector/pgvector) 已经启用，你可以用 SQL 存储向量，并搜索最近的向量。
+这个模板运行一个由 CloudNativePG Operator 管理的 PostgreSQL 数据库。扩展 [pgvector](https://github.com/pgvector/pgvector) 已经启用，你可以用 SQL 存储向量，并搜索最近的向量。
+
+创建时可选择 PostgreSQL 主版本，默认为 19。升级 CloudNativePG 组件时，数据库会随镜像目录更新到同一主版本的新补丁版本。
 
 数据库名称是 `zeabur`，所有者是用户 `app`。只有一个实例，卷为 10Gi。
 

@@ -5,7 +5,7 @@ metadata:
   name: PostgreSQL
   # The default of the input version, the major version. The image is the one the
   # CloudNativePG component's image catalog lists for it, so no image is pinned here.
-  version: "18"
+  version: "19"
   summary: A PostgreSQL database whose patch releases follow the CloudNativePG component.
   locales:
     zh-TW:
@@ -15,7 +15,7 @@ metadata:
   license: PostgreSQL AND Apache-2.0
   # Also: https://cloudnative-pg.io/
   homepage: https://www.postgresql.org/
-  docs: https://www.postgresql.org/docs/18/
+  docs: https://www.postgresql.org/docs/19/
 
 requires: [{component: cloudnative-pg}]
 
@@ -47,7 +47,7 @@ inputs:
       zh-TW: {label: PostgreSQL 版本, description: "主版本。升級 CloudNativePG 元件時，會一起換成這個主版本的新小版本。要換主版本，得先匯出再還原。"}
       zh-CN: {label: PostgreSQL 版本, description: "主版本。升级 CloudNativePG 组件时，会一起换成这个主版本的新小版本。要换主版本，得先导出再恢复。"}
     required: false
-    schema: {type: integer, enum: [16, 17, 18, 19], default: 18}
+    schema: {type: integer, enum: [16, 17, 18, 19], default: 19}
     patches:
       - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
         patch:

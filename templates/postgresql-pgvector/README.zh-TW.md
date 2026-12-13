@@ -1,6 +1,8 @@
 ## 簡介
 
-這個範本跑一個由 CloudNativePG Operator 管理的 PostgreSQL 18 資料庫。擴充套件 [pgvector](https://github.com/pgvector/pgvector) 已經啟用，你可以用 SQL 儲存向量，並搜尋最近的向量。
+這個範本跑一個由 CloudNativePG Operator 管理的 PostgreSQL 資料庫。擴充套件 [pgvector](https://github.com/pgvector/pgvector) 已經啟用，你可以用 SQL 儲存向量，並搜尋最近的向量。
+
+建立時可選擇 PostgreSQL 主版本，預設為 19。升級 CloudNativePG 元件時，資料庫會跟著映像檔目錄更新到同一主版本的新修補版本。
 
 資料庫名稱是 `zeabur`，擁有者是使用者 `app`。只有一個執行個體，磁碟區為 10Gi。
 

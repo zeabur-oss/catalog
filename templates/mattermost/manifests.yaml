@@ -242,7 +242,11 @@ spec:
   affinity:
     nodeSelector:
       kubernetes.io/arch: amd64
-  imageName: ghcr.io/cloudnative-pg/postgresql:19-minimal-trixie@sha256:e0e62f175db53e4aa6b019b83c3999bb3db6ff04feb9325b7e311b59873c0c23
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: postgresql-standard-trixie
+    major: 19
   enableSuperuserAccess: false
   enablePDB: true
   postgresUID: 26
