@@ -46,7 +46,16 @@
         zeabur-catalog = rustPlatform.buildRustPackage {
           pname = "zeabur-catalog";
           inherit version;
-          src = self;
+          # Changing a component or its hash does not change the fetch tool.
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [
+              ./.cargo
+              ./Cargo.toml
+              ./Cargo.lock
+              ./crates
+            ];
+          };
           cargoLock.lockFile = ./Cargo.lock;
           cargoBuildFlags = [
             "-p"
@@ -60,40 +69,54 @@
         # The commit the static API names. A build from a dirty checkout names its HEAD, as
         # `git rev-parse HEAD` does.
         commit = self.rev or (pkgs.lib.removeSuffix "-dirty" (self.dirtyRev or ""));
-        # The charts and manifest bodies that `zeabur-catalog api` renders, in the layout of its
-        # cache. Their pins (chartDigest, urlDigests) make them fixed, so this derivation may use
-        # the network and nix checks its hash. The name follows components/: a changed pin builds a
-        # new path instead of reusing an old cache from the store. After a change of a pin, run
-        # scripts/update-charts-hash.sh.
-        components = builtins.path {
-          path = ./components;
-          name = "components";
-        };
-        charts = pkgs.stdenvNoCC.mkDerivation {
-          name = "catalog-charts-${
-            builtins.substring 0 12 (
-              builtins.hashString "sha256" (builtins.unsafeDiscardStringContext "${components}")
+        # Each component owns its fixed output. Include the YAML hash in its name so
+        # changing a pin without updating the hash cannot reuse a stale store path.
+        componentIds = builtins.attrNames (
+          pkgs.lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./components)
+        );
+        componentCharts =
+          id:
+          let
+            file = ./components + "/${id}/component.yaml";
+            key = builtins.substring 0 16 (builtins.hashFile "sha256" file);
+            hash = ./nix/charts + "/${id}.hash";
+          in
+          pkgs.stdenvNoCC.mkDerivation {
+            name = "catalog-charts-${id}-${key}";
+            nativeBuildInputs = [
+              zeabur-catalog
+              pkgs.kubernetes-helm
+              pkgs.curl
+            ];
+            SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+            impureEnvVars = pkgs.lib.fetchers.proxyImpureEnvVars;
+            outputHashMode = "recursive";
+            outputHashAlgo = "sha256";
+            outputHash =
+              if builtins.pathExists hash then
+                pkgs.lib.removeSuffix "\n" (builtins.readFile hash)
+              else
+                throw "Run scripts/update-charts-hash.sh ${id} and git add nix/charts/${id}.hash";
+            buildCommand = ''
+              export HOME=$TMPDIR
+              bash ${./scripts/fetch-component.sh} ${file} "$out"
+            '';
+          };
+        # A chart or URL shared by components must have identical contents.
+        charts = pkgs.runCommand "catalog-charts" { } ''
+          mkdir "$out"
+          for cache in ${pkgs.lib.escapeShellArgs (map componentCharts componentIds)}; do
+            (cd "$cache"
+              find . -type f -print0 | while IFS= read -r -d "" file; do
+                if test -f "$out/$file"; then
+                  cmp "$file" "$out/$file"
+                else
+                  install -Dm644 "$file" "$out/$file"
+                fi
+              done
             )
-          }";
-          nativeBuildInputs = [
-            zeabur-catalog
-            pkgs.kubernetes-helm
-            pkgs.curl
-          ];
-          SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
-          impureEnvVars = pkgs.lib.fetchers.proxyImpureEnvVars;
-          outputHashMode = "recursive";
-          outputHashAlgo = "sha256";
-          outputHash = pkgs.lib.removeSuffix "\n" (builtins.readFile ./nix/charts.hash);
-          buildCommand = ''
-            export HOME=$TMPDIR
-            cd ${self}
-            zeabur-catalog fetch --cache $out
-            # helm's repository configuration and index cache change with the repositories, not
-            # with the pins.
-            rm -rf $out/helm
-          '';
-        };
+          done
+        '';
         # The static API of the release: api-v<N>.tar.gz holds this directory. It renders from
         # the charts only; a chart or manifest that is not there fails the build.
         api =

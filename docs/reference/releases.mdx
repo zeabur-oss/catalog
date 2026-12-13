@@ -149,7 +149,7 @@ nix build .#api
 
 `scripts/ci/release.sh` fails when the bundle holds any other file.
 
-`nix build .#api` builds the API in `result/v3/` and checks each file against its schema. It renders the charts and manifests that the components pin (`chartDigest`, `urlDigests`) from `.#charts`, a fixed-output derivation, with no network. When a pin changes, `scripts/update-charts-hash.sh` writes the new hash of the charts to `nix/charts.hash`. Renovate's chart updates get this commit from zeabur-oss-bot automatically. `scripts/ci/release.sh <version> <dir>` packs the API into `api-v3.tar.gz` the same way a release does.
+`nix build .#api` builds the API in `result/v3/` and checks each file against its schema. Each component has its own fixed-output derivation for the charts and manifests it pins (`chartDigest`, `urlDigests`). `.#charts` combines those caches for offline rendering. After changing a pin, run `nix develop -c scripts/update-charts-hash.sh <id>` and commit `nix/charts/<id>.hash`. Pass several IDs to update them together or omit them to refresh all components. Renovate branches get a single bot commit for the hashes that changed. `scripts/ci/release.sh <version> <dir>` packs the API into `api-v3.tar.gz` the same way a release does.
 
 These commands build version 0.0.0 without measurements. A release has its version only in its tag and its measurements only in `measurements.tar.gz`. `scripts/ci/release.sh <version> <dir>` stages `VERSION` and `measurements/` for Nix during the build. To build files byte-for-byte identical to the files of a release, run at its tag:
 
