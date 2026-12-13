@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use zeabur_catalog_e2e::measurements::{self, Pins, Profile, identity, same_inputs};
-use zeabur_catalog_e2e::{S3, components, templates};
+use zeabur_catalog_e2e::{components, templates};
 use zeabur_catalog_engine::digest::source_digest;
 use zeabur_catalog_format::api::{Environment, MeasurementFile, RunResult};
 use zeabur_catalog_format::common::Architecture;
@@ -71,7 +71,6 @@ fn subjects<'a>(root: &Path, catalog: &'a Catalog) -> Result<Vec<Subject<'a>>> {
             ))
         })
         .collect::<Result<_>>()?;
-    let store = S3::placeholder();
     let subject =
         |id: &'a str, dir, prefix, architectures, order: Vec<String>, digest| -> Result<_> {
             let dependencies = order
@@ -109,11 +108,7 @@ fn subjects<'a>(root: &Path, catalog: &'a Catalog) -> Result<Vec<Subject<'a>>> {
         )
     });
     let templates = catalog.templates.iter().map(|(id, t)| {
-        let order = templates::test(id, &store).install_order(
-            &catalog.components,
-            id,
-            &t.template.requires,
-        )?;
+        let order = templates::install_order(&catalog.components, id, &t.template.requires)?;
         let digest = source_digest(&root.join("templates").join(id))?;
         subject(
             id,
@@ -371,7 +366,7 @@ mod tests {
             .iter()
             .find(|s| s.name == "component::traefik")
             .unwrap();
-        assert!(dify.dependencies.contains_key("seaweedfs-operator"));
+        assert!(!dify.dependencies.contains_key("seaweedfs-operator"));
         assert!(dify.runs_on(&catalog, profile("kind", 1), Architecture::Amd64));
         assert!(!dify.runs_on(&catalog, profile("kind", 3), Architecture::Amd64));
         assert!(!dify.runs_on(&catalog, profile("kind", 1), Architecture::Arm64));

@@ -13,9 +13,6 @@ use crate::{Check, Result, S3};
 /// The issuer used when a test template requests a certificate.
 pub const CLUSTER_ISSUER: &str = "ci-selfsigned";
 
-/// The component that provides the test object store.
-const S3_COMPONENT: &str = "seaweedfs-operator";
-
 /// Input values shared by every template that declares them.
 const INPUTS: [(&str, &str); 3] = [
     ("adminEmail", "admin@example.test"),
@@ -104,34 +101,32 @@ impl TemplateTest {
                 Ok(yaml)
             })
     }
+}
 
-    /// Components the template test installs, in dependency order.
-    ///
-    /// # Errors
-    ///
-    /// A required component is unknown or there is a dependency cycle.
-    pub fn install_order<C: AsRef<Component>>(
-        &self,
-        components: &BTreeMap<String, C>,
-        id: &str,
-        requires: &[Reference],
-    ) -> std::result::Result<Vec<String>, OrderError> {
-        let store = Reference::Component(S3_COMPONENT.to_owned());
-        let mut seen = BTreeSet::new();
-        let mut ordered = Vec::new();
-        for reference in requires.iter().chain(self.s3.then_some(&store)) {
-            let provider = order::provider(components, reference, id)?;
-            for component in order::install_order(components, provider)?
-                .into_iter()
-                .flatten()
-            {
-                if seen.insert(component.clone()) {
-                    ordered.push(component);
-                }
+/// Components the template test installs, in dependency order.
+///
+/// # Errors
+///
+/// A required component is unknown or there is a dependency cycle.
+pub fn install_order<C: AsRef<Component>>(
+    components: &BTreeMap<String, C>,
+    id: &str,
+    requires: &[Reference],
+) -> std::result::Result<Vec<String>, OrderError> {
+    let mut seen = BTreeSet::new();
+    let mut ordered = Vec::new();
+    for reference in requires {
+        let provider = order::provider(components, reference, id)?;
+        for component in order::install_order(components, provider)?
+            .into_iter()
+            .flatten()
+        {
+            if seen.insert(component.clone()) {
+                ordered.push(component);
             }
         }
-        Ok(ordered)
     }
+    Ok(ordered)
 }
 
 mod anythingllm;

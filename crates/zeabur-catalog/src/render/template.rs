@@ -69,8 +69,7 @@ pub(super) fn installs(
     id: &str,
     dir: &TemplateDir,
 ) -> Result<BTreeSet<String>, OrderError> {
-    templates::test(id, &S3::placeholder())
-        .install_order(&catalog.components, id, &dir.template.requires)
+    templates::install_order(&catalog.components, id, &dir.template.requires)
         .map(|order| order.into_iter().collect())
 }
 
@@ -241,7 +240,13 @@ mod tests {
         );
         assert_eq!(run.inputs["storageBucket"].to_string(), "e2e");
         let components = super::installs(&catalog, "dify", dir).unwrap();
-        assert!(components.contains("seaweedfs-operator"));
+        assert!(!components.contains("seaweedfs-operator"));
+        let seaweed = &catalog.templates["seaweedfs"];
+        assert!(
+            super::installs(&catalog, "seaweedfs", seaweed)
+                .unwrap()
+                .contains("seaweedfs-operator")
+        );
     }
 
     /// A template is checked against the CRDs of what its e2e run installs only, so a custom

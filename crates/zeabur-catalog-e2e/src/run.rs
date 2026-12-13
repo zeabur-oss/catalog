@@ -37,6 +37,18 @@ pub enum Subject<'a> {
     Template(&'a str),
 }
 
+impl Subject<'_> {
+    /// Whether this trial starts the shared HTTPS object store.
+    #[must_use]
+    pub fn uses_s3(self) -> bool {
+        let store = S3::placeholder();
+        match self {
+            Self::Component(id) => components::test(id, &store).s3,
+            Self::Template(id) => templates::test(id, &store).s3,
+        }
+    }
+}
+
 /// A component or template trial. Returns a reason if the node architecture skips it.
 ///
 /// # Errors
@@ -55,7 +67,6 @@ pub async fn run(subject: Subject<'_>) -> Result<Option<String>> {
     let cluster = KubeCluster::from_kubeconfig(kubeconfig).await?;
     let facts = facts(&cluster).await?;
     let architectures = &facts.architectures;
-    let placeholder = S3::placeholder();
     let ordered = match subject {
         Subject::Component(id) => {
             order::install_order(&snapshot.components, id)?.ok_or_else(|| {
@@ -74,11 +85,7 @@ pub async fn run(subject: Subject<'_>) -> Result<Option<String>> {
                     "template {id} does not run on {architectures:?}"
                 )));
             }
-            templates::test(id, &placeholder).install_order(
-                &snapshot.components,
-                id,
-                &declaration.requires,
-            )?
+            templates::install_order(&snapshot.components, id, &declaration.requires)?
         }
     };
     for id in &ordered {
@@ -171,7 +178,7 @@ impl Trial<'_> {
         for id in ordered.iter().filter(|id| !existing.contains(*id)) {
             let fixture = components::test(id, &S3::placeholder());
             if fixture.s3 {
-                self.ctx.store = s3::start(&mut self.ctx, false).await?;
+                self.ctx.store = s3::start(&mut self.ctx).await?;
             }
             if let Some(script) = fixture.node_setup {
                 node_setup(&mut self.ctx, script).await?;
@@ -235,9 +242,8 @@ impl Trial<'_> {
     async fn template(&mut self, id: &str, ordered: &[String]) -> Result {
         let file = template(self.snapshot, id)?;
         let declaration = &file.template.template;
-        let fixture = templates::test(id, &S3::placeholder());
-        if fixture.s3 {
-            self.ctx.store = s3::start(&mut self.ctx, true).await?;
+        if Subject::Template(id).uses_s3() {
+            self.ctx.store = s3::start(&mut self.ctx).await?;
         }
         let fixture = templates::test(id, &self.ctx.store);
         let needs_certificates = ordered.iter().any(|id| {
