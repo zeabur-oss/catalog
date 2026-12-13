@@ -9,7 +9,7 @@ fmt() {
   else
     cargo fmt --all --check
   fi
-  nixfmt --check flake.nix
+  nixfmt --check flake.nix nix/charts.nix
 }
 
 case "${1:-all}" in
@@ -20,6 +20,7 @@ case "${1:-all}" in
       echo "Remove the retired catalog tools and their test configuration." >&2
       exit 1
     fi
+    shopt -s nullglob
     shellcheck -x scripts/*.sh scripts/ci/*.sh scripts/hooks/pre-commit
     scripts/ci/patterns.sh
     jactionlint

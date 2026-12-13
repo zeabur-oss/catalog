@@ -14,7 +14,7 @@ The Release workflow builds its files with `scripts/ci/release.sh <version> <dir
 ```sh
 nix develop -c cargo run -p zeabur-catalog -- check  # schema, licences, references, value comments, template rules
 nix develop -c cargo run -p zeabur-catalog -- schema # writes schema/v3 from the Rust types; edit those, not the output
-nix build .#api  # the static API into result/v3, checked against the schemas; after a pin changes, scripts/update-charts-hash.sh
+nix build .#api  # the static API into result/v3, checked against the schemas; Nix reads chartDigest and urlDigests from component.yaml
 nix develop -c cargo run -p zeabur-catalog -- render  # helm template every profile, the template lint, kubeconform
 nix develop -c cargo run -p zeabur-catalog -- render <id>  # one component, or one template with its e2e values and what it installs
 ```

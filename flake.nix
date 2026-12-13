@@ -46,7 +46,16 @@
         zeabur-catalog = rustPlatform.buildRustPackage {
           pname = "zeabur-catalog";
           inherit version;
-          src = self;
+          # Catalog data changes do not require recompiling the CLI.
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [
+              ./.cargo
+              ./Cargo.toml
+              ./Cargo.lock
+              ./crates
+            ];
+          };
           cargoLock.lockFile = ./Cargo.lock;
           cargoBuildFlags = [
             "-p"
@@ -60,39 +69,9 @@
         # The commit the static API names. A build from a dirty checkout names its HEAD, as
         # `git rev-parse HEAD` does.
         commit = self.rev or (pkgs.lib.removeSuffix "-dirty" (self.dirtyRev or ""));
-        # The charts and manifest bodies that `zeabur-catalog api` renders, in the layout of its
-        # cache. Their pins (chartDigest, urlDigests) make them fixed, so this derivation may use
-        # the network and nix checks its hash. The name follows components/: a changed pin builds a
-        # new path instead of reusing an old cache from the store. After a change of a pin, run
-        # scripts/update-charts-hash.sh.
-        components = builtins.path {
-          path = ./components;
-          name = "components";
-        };
-        charts = pkgs.stdenvNoCC.mkDerivation {
-          name = "catalog-charts-${
-            builtins.substring 0 12 (
-              builtins.hashString "sha256" (builtins.unsafeDiscardStringContext "${components}")
-            )
-          }";
-          nativeBuildInputs = [
-            zeabur-catalog
-            pkgs.kubernetes-helm
-            pkgs.curl
-          ];
-          SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
-          impureEnvVars = pkgs.lib.fetchers.proxyImpureEnvVars;
-          outputHashMode = "recursive";
-          outputHashAlgo = "sha256";
-          outputHash = pkgs.lib.removeSuffix "\n" (builtins.readFile ./nix/charts.hash);
-          buildCommand = ''
-            export HOME=$TMPDIR
-            cd ${self}
-            zeabur-catalog fetch --cache $out
-            # helm's repository configuration and index cache change with the repositories, not
-            # with the pins.
-            rm -rf $out/helm
-          '';
+        charts = import ./nix/charts.nix {
+          inherit pkgs;
+          components = ./components;
         };
         # The static API of the release: api-v<N>.tar.gz holds this directory. It renders from
         # the charts only; a chart or manifest that is not there fails the build.

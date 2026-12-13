@@ -49,16 +49,6 @@ while read -r entry; do
 done < <(tar -tzf "$dir/bundle.tar.gz")
 if ((extra)); then exit 1; fi
 
-# The charts first, so that a stale nix/charts.hash says how to fix it.
-if ! log=$(nix build .#charts --no-link 2>&1); then
-  echo "$log" >&2
-  if [[ $log =~ got:[[:space:]]*(sha256-[A-Za-z0-9+/=]+) ]]; then
-    got=${BASH_REMATCH[1]}
-    echo "nix/charts.hash is not the hash of the charts and manifests the components pin ($got)." >&2
-    echo "Run nix develop -c scripts/update-charts-hash.sh and commit nix/charts.hash." >&2
-  fi
-  exit 1
-fi
 api=$(nix build .#api --no-link --print-out-paths)
 major=$(ls "$api")
 [[ "$major" =~ ^v[0-9]+$ ]] || { echo "zeabur-catalog api wrote $major, not one v<N> directory" >&2; exit 1; }

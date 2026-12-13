@@ -149,7 +149,7 @@ nix build .#api
 
 `bundle.tar.gz` 含有其他檔案時，`scripts/ci/release.sh` 會失敗。
 
-`nix build .#api` 將 API 建置到 `result/v3/`，並用對應的 schema 檢查每個檔案。建置時從 `.#charts` 這個固定輸出的 derivation 取得元件鎖定的 chart 和 manifest（`chartDigest`、`urlDigests`）來渲染，不需要網路連線。鎖定的版本變更時，`scripts/update-charts-hash.sh` 會把 chart 的新雜湊寫入 `nix/charts.hash`。Renovate 更新 chart 時，zeabur-oss-bot 會自動提交這個變更。`scripts/ci/release.sh <version> <dir>` 會按發布版本的方式，將 API 打包成 `api-v3.tar.gz`。
+`nix build .#api` 將 API 建置到 `result/v3/`，並用對應的 schema 檢查每個檔案。Nix 直接讀取各元件的 `component.yaml`，以 `chartDigest` 驗證 HTTP chart 壓縮檔，以 `urlDigests` 驗證各個 manifest 檔案。若是 OCI chart，Nix 先以 `chartDigest` 驗證登錄庫提供的 manifest，再用其中的摘要驗證 chart 所在的圖層。 `.#charts` 將這些檔案組成快取，供 API 離線渲染。Nix 求值時會使用 import from derivation 讀取 YAML 中的版本資訊及驗證過的 OCI manifest。Renovate 只需更新元件檔案。`scripts/ci/release.sh <version> <dir>` 會按發布版本的方式，將 API 打包成 `api-v3.tar.gz`。
 
 這些指令會建置出沒有測量的 0.0.0 版。版本號只在 tag 上，測量只在 `measurements.tar.gz` 裡。`scripts/ci/release.sh <version> <dir>` 建置時會把 `VERSION` 和 `measurements/` 加進 Git 暫存區給 Nix 讀。要建置出與發布檔案逐位元組相同的檔案，在該版本的 tag 上執行：
 
