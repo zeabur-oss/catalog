@@ -1,6 +1,6 @@
 {
   "id": "percona-mongodb",
-  "sourceDigest": "h1:W6zUhqzHPjs5hoqabJ8zoKQ17n2uWTERggRcGaKQ3ag=",
+  "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -59,7 +59,7 @@
           "disableTelemetry": true,
           "image": {
             "repository": "percona/percona-server-mongodb-operator",
-            "tag": "1.23.1@sha256:78c87b933e184b9af36dbb0078751862c75934c1521c33d3be4d0a38aa58dd0a"
+            "tag": "1.24.0@sha256:3175d33bdf68922a694947cf200180fe99b329361255a7553c78ede9c9654af3"
           },
           "podSecurityContext": {
             "runAsNonRoot": true,
@@ -134,7 +134,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "22Mi",
+          "memory": "23Mi",
           "cpu": "1m"
         }
       ],
@@ -144,8 +144,8 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:W6zUhqzHPjs5hoqabJ8zoKQ17n2uWTERggRcGaKQ3ag=",
-      "measuredOn": "2026-12-09"
+      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "k3s",
@@ -161,7 +161,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "22Mi",
+          "memory": "23Mi",
           "cpu": "1m"
         }
       ],
@@ -171,8 +171,8 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:W6zUhqzHPjs5hoqabJ8zoKQ17n2uWTERggRcGaKQ3ag=",
-      "measuredOn": "2026-12-09"
+      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kind",
@@ -187,7 +187,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "18Mi",
+          "memory": "19Mi",
           "cpu": "1m"
         }
       ],
@@ -197,8 +197,8 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:W6zUhqzHPjs5hoqabJ8zoKQ17n2uWTERggRcGaKQ3ag=",
-      "measuredOn": "2026-12-09"
+      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kind",
@@ -213,7 +213,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "18Mi",
+          "memory": "19Mi",
           "cpu": "1m"
         }
       ],
@@ -223,8 +223,8 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:W6zUhqzHPjs5hoqabJ8zoKQ17n2uWTERggRcGaKQ3ag=",
-      "measuredOn": "2026-12-09"
+      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kind",
@@ -239,7 +239,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "18Mi",
+          "memory": "19Mi",
           "cpu": "1m"
         }
       ],
@@ -249,8 +249,8 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:W6zUhqzHPjs5hoqabJ8zoKQ17n2uWTERggRcGaKQ3ag=",
-      "measuredOn": "2026-12-09"
+      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kind",
@@ -265,7 +265,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "17Mi",
+          "memory": "19Mi",
           "cpu": "1m"
         }
       ],
@@ -275,8 +275,8 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:W6zUhqzHPjs5hoqabJ8zoKQ17n2uWTERggRcGaKQ3ag=",
-      "measuredOn": "2026-12-09"
+      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kubesolo",
@@ -292,7 +292,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "17Mi",
+          "memory": "19Mi",
           "cpu": "1m"
         }
       ],
@@ -302,11 +302,11 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:W6zUhqzHPjs5hoqabJ8zoKQ17n2uWTERggRcGaKQ3ag=",
+      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kubesolo",
@@ -322,7 +322,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "17Mi",
+          "memory": "20Mi",
           "cpu": "1m"
         }
       ],
@@ -332,11 +332,11 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:W6zUhqzHPjs5hoqabJ8zoKQ17n2uWTERggRcGaKQ3ag=",
+      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "rke2",
@@ -352,7 +352,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "23Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
@@ -362,11 +362,11 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:W6zUhqzHPjs5hoqabJ8zoKQ17n2uWTERggRcGaKQ3ag=",
+      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "rke2",
@@ -382,7 +382,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "23Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
@@ -392,11 +392,11 @@
           "version": "1.23.2"
         }
       ],
-      "sourceDigest": "h1:W6zUhqzHPjs5hoqabJ8zoKQ17n2uWTERggRcGaKQ3ag=",
+      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     }
   ],
   "readmes": [

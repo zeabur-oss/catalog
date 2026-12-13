@@ -1,6 +1,6 @@
 {
   "id": "uptime-kuma",
-  "sourceDigest": "h1:GX4nNSrEUU1Qecw2702Fe6miOTeF19bIlckR1HzOJe8=",
+  "sourceDigest": "h1:vFy5FY6E7O4CfRHFhZ82tal3J15V6gkDzj/yZ7jQ+nY=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
     "inputs": [
@@ -99,7 +99,7 @@
       },
       "name": "Uptime Kuma",
       "summary": "Uptime monitoring, with its data on a volume.",
-      "version": "2.5.12-rootless"
+      "version": "2.5.13-rootless"
     },
     "requires": [
       {
@@ -187,7 +187,7 @@
       }
     ]
   },
-  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: uptime-kuma-data\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n      storage: 10Gi\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: uptime-kuma\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/uptime-kuma/\nspec:\n  serviceName: uptime-kuma\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: uptime-kuma\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: uptime-kuma\n        app.kubernetes.io/name: uptime-kuma\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n        sysctls:\n        - name: net.ipv4.ping_group_range\n          value: 1000 1000\n      containers:\n      - name: uptime-kuma\n        image: louislam/uptime-kuma:2.5.12-rootless@sha256:e37da4d06fc3ac2c9f2a8a73304cca5d8efd2c539dad16e17b211646a15556c0\n        ports:\n        - name: http\n          containerPort: 3001\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop:\n            - ALL\n        resources:\n          requests:\n            cpu: 100m\n            memory: 256Mi\n          limits:\n            cpu: '2'\n            memory: 1Gi\n        env:\n        - name: UPTIME_KUMA_DB_TYPE\n          value: sqlite\n        - name: UPTIME_KUMA_ENABLE_EMBEDDED_MARIADB\n          value: '0'\n        - name: HOME\n          value: /home/node\n        volumeMounts:\n        - name: data\n          mountPath: /app/data\n        - name: tmp\n          mountPath: /tmp\n        - name: cache\n          mountPath: /home/node/.cache\n        startupProbe:\n          httpGet:\n            path: /\n            port: http\n          failureThreshold: 90\n          periodSeconds: 5\n        readinessProbe:\n          httpGet:\n            path: /\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: uptime-kuma-data\n      - name: tmp\n        emptyDir:\n          sizeLimit: 512Mi\n      - name: cache\n        emptyDir:\n          sizeLimit: 512Mi\n      terminationGracePeriodSeconds: 60\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: uptime-kuma\nspec:\n  selector:\n    app.kubernetes.io/name: uptime-kuma\n  ports:\n  - name: http\n    port: 3001\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: uptime-kuma\n  annotations:\n    cert-manager.io/cluster-issuer: 'letsencrypt'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts:\n    - 'example.com'\n    secretName: uptime-kuma-tls\n  rules:\n  - host: 'example.com'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: uptime-kuma\n            port:\n              number: 3001\n",
+  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: uptime-kuma-data\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n      storage: 10Gi\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: uptime-kuma\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/uptime-kuma/\nspec:\n  serviceName: uptime-kuma\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: uptime-kuma\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: uptime-kuma\n        app.kubernetes.io/name: uptime-kuma\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n        sysctls:\n        - name: net.ipv4.ping_group_range\n          value: 1000 1000\n      containers:\n      - name: uptime-kuma\n        image: louislam/uptime-kuma:2.5.13-rootless@sha256:26b0f4875aba3fb320be37e797bf1f510c79354bf14e722d15146cb7fdf4de50\n        ports:\n        - name: http\n          containerPort: 3001\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop:\n            - ALL\n        resources:\n          requests:\n            cpu: 100m\n            memory: 256Mi\n          limits:\n            cpu: '2'\n            memory: 1Gi\n        env:\n        - name: UPTIME_KUMA_DB_TYPE\n          value: sqlite\n        - name: UPTIME_KUMA_ENABLE_EMBEDDED_MARIADB\n          value: '0'\n        - name: HOME\n          value: /home/node\n        volumeMounts:\n        - name: data\n          mountPath: /app/data\n        - name: tmp\n          mountPath: /tmp\n        - name: cache\n          mountPath: /home/node/.cache\n        startupProbe:\n          httpGet:\n            path: /\n            port: http\n          failureThreshold: 90\n          periodSeconds: 5\n        readinessProbe:\n          httpGet:\n            path: /\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: uptime-kuma-data\n      - name: tmp\n        emptyDir:\n          sizeLimit: 512Mi\n      - name: cache\n        emptyDir:\n          sizeLimit: 512Mi\n      terminationGracePeriodSeconds: 60\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: uptime-kuma\nspec:\n  selector:\n    app.kubernetes.io/name: uptime-kuma\n  ports:\n  - name: http\n    port: 3001\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: uptime-kuma\n  annotations:\n    cert-manager.io/cluster-issuer: 'letsencrypt'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts:\n    - 'example.com'\n    secretName: uptime-kuma-tls\n  rules:\n  - host: 'example.com'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: uptime-kuma\n            port:\n              number: 3001\n",
   "measurements": [
     {
       "distribution": "kind",
@@ -202,23 +202,23 @@
         {
           "workload": "uptime-kuma",
           "kind": "StatefulSet",
-          "memory": "120Mi",
-          "cpu": "3m"
+          "memory": "119Mi",
+          "cpu": "2m"
         }
       ],
       "versions": [
         {
           "image": "louislam/uptime-kuma",
-          "version": "2.5.12-rootless",
-          "digest": "sha256:e37da4d06fc3ac2c9f2a8a73304cca5d8efd2c539dad16e17b211646a15556c0"
+          "version": "2.5.13-rootless",
+          "digest": "sha256:26b0f4875aba3fb320be37e797bf1f510c79354bf14e722d15146cb7fdf4de50"
         }
       ],
-      "sourceDigest": "h1:GX4nNSrEUU1Qecw2702Fe6miOTeF19bIlckR1HzOJe8=",
+      "sourceDigest": "h1:vFy5FY6E7O4CfRHFhZ82tal3J15V6gkDzj/yZ7jQ+nY=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     }
   ],
   "readmes": [

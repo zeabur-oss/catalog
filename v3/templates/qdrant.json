@@ -1,6 +1,6 @@
 {
   "id": "qdrant",
-  "sourceDigest": "h1:Byk3aAvuEJ6qP+CM+o9XpUGfE3UPjIF64BrcbLD0fCE=",
+  "sourceDigest": "h1:N42kGgFN1H71pbBZjeWw08h57e8OwzPgD6TGb+BhuBo=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
     "inputs": [
@@ -116,7 +116,7 @@
       },
       "name": "Qdrant",
       "summary": "A vector database with an API key and data on a volume.",
-      "version": "v1.20.2-unprivileged"
+      "version": "v1.20.3-unprivileged"
     },
     "requires": [
       {
@@ -208,7 +208,7 @@
       }
     ]
   },
-  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: qdrant-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 20Gi\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: qdrant\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/qdrant/\nspec:\n  serviceName: qdrant\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: qdrant\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: qdrant\n        app.kubernetes.io/name: qdrant\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: qdrant\n        image: qdrant/qdrant:v1.20.2-unprivileged@sha256:f60765106f26981dabc593d88fe4d0c8138893442c7c59d62257390891b65277\n        ports:\n        - name: http\n          containerPort: 6333\n        - name: grpc\n          containerPort: 6334\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 200m\n            memory: 512Mi\n          limits:\n            cpu: '2'\n            memory: 2Gi\n        env:\n        - name: QDRANT__SERVICE__API_KEY\n          valueFrom:\n            secretKeyRef:\n              name: qdrant-secrets\n              key: api-key\n        - name: QDRANT__STORAGE__STORAGE_PATH\n          value: /qdrant/data/storage\n        - name: QDRANT__STORAGE__SNAPSHOTS_PATH\n          value: /qdrant/data/snapshots\n        - name: QDRANT__STORAGE__TEMP_PATH\n          value: /qdrant/data/tmp\n        - name: QDRANT_INIT_FILE_PATH\n          value: /qdrant/data/.qdrant-initialized\n        - name: QDRANT__TELEMETRY_DISABLED\n          value: 'true'\n        volumeMounts:\n        - name: data\n          mountPath: /qdrant/data\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /healthz\n            port: http\n          periodSeconds: 5\n          failureThreshold: 120\n        readinessProbe:\n          httpGet:\n            path: /readyz\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /livez\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: qdrant-data\n      - name: tmp\n        emptyDir:\n          sizeLimit: 256Mi\n      terminationGracePeriodSeconds: 60\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: qdrant\nspec:\n  selector:\n    app.kubernetes.io/name: qdrant\n  ports:\n  - name: http\n    port: 6333\n    targetPort: http\n  - name: grpc\n    port: 6334\n    targetPort: grpc\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: qdrant\n  annotations:\n    cert-manager.io/cluster-issuer: 'letsencrypt'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts: ['example.com']\n    secretName: qdrant-tls\n  rules:\n  - host: 'example.com'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: qdrant\n            port:\n              number: 6333\n",
+  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: qdrant-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 20Gi\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: qdrant\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/qdrant/\nspec:\n  serviceName: qdrant\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: qdrant\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: qdrant\n        app.kubernetes.io/name: qdrant\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: qdrant\n        image: qdrant/qdrant:v1.20.3-unprivileged@sha256:0a1e0b01002a7d5d4f5f4d8a6e04ab2df7ae42f796ff1483e2dfc4b8c2aa0dc3\n        ports:\n        - name: http\n          containerPort: 6333\n        - name: grpc\n          containerPort: 6334\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 200m\n            memory: 512Mi\n          limits:\n            cpu: '2'\n            memory: 2Gi\n        env:\n        - name: QDRANT__SERVICE__API_KEY\n          valueFrom:\n            secretKeyRef:\n              name: qdrant-secrets\n              key: api-key\n        - name: QDRANT__STORAGE__STORAGE_PATH\n          value: /qdrant/data/storage\n        - name: QDRANT__STORAGE__SNAPSHOTS_PATH\n          value: /qdrant/data/snapshots\n        - name: QDRANT__STORAGE__TEMP_PATH\n          value: /qdrant/data/tmp\n        - name: QDRANT_INIT_FILE_PATH\n          value: /qdrant/data/.qdrant-initialized\n        - name: QDRANT__TELEMETRY_DISABLED\n          value: 'true'\n        volumeMounts:\n        - name: data\n          mountPath: /qdrant/data\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /healthz\n            port: http\n          periodSeconds: 5\n          failureThreshold: 120\n        readinessProbe:\n          httpGet:\n            path: /readyz\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /livez\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: qdrant-data\n      - name: tmp\n        emptyDir:\n          sizeLimit: 256Mi\n      terminationGracePeriodSeconds: 60\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: qdrant\nspec:\n  selector:\n    app.kubernetes.io/name: qdrant\n  ports:\n  - name: http\n    port: 6333\n    targetPort: http\n  - name: grpc\n    port: 6334\n    targetPort: grpc\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: qdrant\n  annotations:\n    cert-manager.io/cluster-issuer: 'letsencrypt'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts: ['example.com']\n    secretName: qdrant-tls\n  rules:\n  - host: 'example.com'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: qdrant\n            port:\n              number: 6333\n",
   "measurements": [
     {
       "distribution": "kind",
@@ -223,23 +223,23 @@
         {
           "workload": "qdrant",
           "kind": "StatefulSet",
-          "memory": "16Mi",
+          "memory": "17Mi",
           "cpu": "0"
         }
       ],
       "versions": [
         {
           "image": "qdrant/qdrant",
-          "version": "v1.20.2-unprivileged",
-          "digest": "sha256:f60765106f26981dabc593d88fe4d0c8138893442c7c59d62257390891b65277"
+          "version": "v1.20.3-unprivileged",
+          "digest": "sha256:0a1e0b01002a7d5d4f5f4d8a6e04ab2df7ae42f796ff1483e2dfc4b8c2aa0dc3"
         }
       ],
-      "sourceDigest": "h1:Byk3aAvuEJ6qP+CM+o9XpUGfE3UPjIF64BrcbLD0fCE=",
+      "sourceDigest": "h1:N42kGgFN1H71pbBZjeWw08h57e8OwzPgD6TGb+BhuBo=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     }
   ],
   "readmes": [

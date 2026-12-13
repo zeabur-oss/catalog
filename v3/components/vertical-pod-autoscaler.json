@@ -142,9 +142,9 @@
       ],
       "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
       "dependencies": {
-        "metrics-server": "h1:bZdRkSP6IoESuV9pXfQ9j4nUtFECY2IHGWnEAquOfDg="
+        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "k3s",
@@ -161,7 +161,7 @@
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
           "memory": "10Mi",
-          "cpu": "1m"
+          "cpu": "0"
         }
       ],
       "versions": [
@@ -172,9 +172,9 @@
       ],
       "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
       "dependencies": {
-        "metrics-server": "h1:bZdRkSP6IoESuV9pXfQ9j4nUtFECY2IHGWnEAquOfDg="
+        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kind",
@@ -190,7 +190,7 @@
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
           "memory": "10Mi",
-          "cpu": "1m"
+          "cpu": "0"
         }
       ],
       "versions": [
@@ -201,9 +201,9 @@
       ],
       "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
       "dependencies": {
-        "metrics-server": "h1:bZdRkSP6IoESuV9pXfQ9j4nUtFECY2IHGWnEAquOfDg="
+        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kind",
@@ -219,7 +219,7 @@
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
           "memory": "10Mi",
-          "cpu": "1m"
+          "cpu": "0"
         }
       ],
       "versions": [
@@ -230,9 +230,9 @@
       ],
       "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
       "dependencies": {
-        "metrics-server": "h1:bZdRkSP6IoESuV9pXfQ9j4nUtFECY2IHGWnEAquOfDg="
+        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kind",
@@ -248,7 +248,7 @@
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
           "memory": "10Mi",
-          "cpu": "1m"
+          "cpu": "0"
         }
       ],
       "versions": [
@@ -259,9 +259,9 @@
       ],
       "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
       "dependencies": {
-        "metrics-server": "h1:bZdRkSP6IoESuV9pXfQ9j4nUtFECY2IHGWnEAquOfDg="
+        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kind",
@@ -288,9 +288,9 @@
       ],
       "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
       "dependencies": {
-        "metrics-server": "h1:bZdRkSP6IoESuV9pXfQ9j4nUtFECY2IHGWnEAquOfDg="
+        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kubesolo",
@@ -318,12 +318,12 @@
       ],
       "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
       "dependencies": {
-        "metrics-server": "h1:bZdRkSP6IoESuV9pXfQ9j4nUtFECY2IHGWnEAquOfDg="
+        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kubesolo",
@@ -339,7 +339,7 @@
         {
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "11Mi",
           "cpu": "1m"
         }
       ],
@@ -351,12 +351,12 @@
       ],
       "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
       "dependencies": {
-        "metrics-server": "h1:bZdRkSP6IoESuV9pXfQ9j4nUtFECY2IHGWnEAquOfDg="
+        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "rke2",
@@ -372,7 +372,7 @@
         {
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "12Mi",
           "cpu": "1m"
         }
       ],
@@ -384,12 +384,12 @@
       ],
       "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
       "dependencies": {
-        "metrics-server": "h1:bZdRkSP6IoESuV9pXfQ9j4nUtFECY2IHGWnEAquOfDg="
+        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "rke2",
@@ -405,7 +405,7 @@
         {
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "12Mi",
           "cpu": "1m"
         }
       ],
@@ -417,12 +417,12 @@
       ],
       "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
       "dependencies": {
-        "metrics-server": "h1:bZdRkSP6IoESuV9pXfQ9j4nUtFECY2IHGWnEAquOfDg="
+        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     }
   ],
   "readmes": [

@@ -1,6 +1,6 @@
 {
   "id": "zeabur-builder",
-  "sourceDigest": "h1:CJLf/5C/wmFZiGgXbF2z+SJCe+l2Os4S0OML18katik=",
+  "sourceDigest": "h1:x77Wtq9v7vauCQ+LOyVtJojOqkVovkUMxBUaqyT5v/0=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -70,7 +70,7 @@
       },
       {
         "chart": "zot",
-        "chartDigest": "sha256:75b20fa291d4e9a99057324e1ed3e244771aa56e8bd6b65620728761d2498493",
+        "chartDigest": "sha256:170cd6ae89f49c7c5365a4072f8ac887c11fa0f1c0a3378222b75091afa44560",
         "generated": [
           {
             "generate": {
@@ -309,7 +309,7 @@
           },
           "image": {
             "repository": "ghcr.io/project-zot/zot",
-            "tag": "v2.1.22@sha256:96cda11459ce6f8c60da3b03f03e9f67fd11b3ae2d82c4c04c92b3c608996080"
+            "tag": "v2.1.24@sha256:d8e106547699efc16c0267d7ff29efd7b17d93ecfc8c3b4d76437c2a690d9030"
           },
           "mountConfig": false,
           "persistence": true,
@@ -348,11 +348,11 @@
             "type": "ClusterIP"
           }
         },
-        "version": "0.1.135"
+        "version": "0.1.137"
       },
       {
         "chart": "oci://ghcr.io/zeabur-oss/charts/zeabur-builder",
-        "chartDigest": "sha256:f5c575d70dcf691e61752e1771ecec99a654c04be2c97aaf6a16367d6ee6fca3",
+        "chartDigest": "sha256:312e58ee05f8d28ab2779e768fff0073bbdabc51b00e44e6d77d6ff85e0a0977",
         "name": "builder",
         "namespace": "builder-system",
         "settings": {
@@ -668,7 +668,7 @@
             }
           }
         },
-        "version": "0.3.3"
+        "version": "0.3.6"
       }
     ],
     "requires": [
@@ -794,26 +794,26 @@
         {
           "workload": "zot",
           "kind": "StatefulSet",
-          "memory": "46Mi",
-          "cpu": "2m"
+          "memory": "48Mi",
+          "cpu": "3m"
         }
       ],
       "versions": [
         {
           "release": "zot",
-          "version": "0.1.135"
+          "version": "0.1.137"
         },
         {
           "release": "builder",
-          "version": "0.3.3"
+          "version": "0.3.6"
         }
       ],
-      "sourceDigest": "h1:CJLf/5C/wmFZiGgXbF2z+SJCe+l2Os4S0OML18katik=",
+      "sourceDigest": "h1:x77Wtq9v7vauCQ+LOyVtJojOqkVovkUMxBUaqyT5v/0=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "k3s",
@@ -841,26 +841,26 @@
         {
           "workload": "zot",
           "kind": "StatefulSet",
-          "memory": "47Mi",
+          "memory": "49Mi",
           "cpu": "2m"
         }
       ],
       "versions": [
         {
           "release": "zot",
-          "version": "0.1.135"
+          "version": "0.1.137"
         },
         {
           "release": "builder",
-          "version": "0.3.3"
+          "version": "0.3.6"
         }
       ],
-      "sourceDigest": "h1:CJLf/5C/wmFZiGgXbF2z+SJCe+l2Os4S0OML18katik=",
+      "sourceDigest": "h1:x77Wtq9v7vauCQ+LOyVtJojOqkVovkUMxBUaqyT5v/0=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kind",
@@ -887,26 +887,26 @@
         {
           "workload": "zot",
           "kind": "StatefulSet",
-          "memory": "47Mi",
+          "memory": "49Mi",
           "cpu": "2m"
         }
       ],
       "versions": [
         {
           "release": "zot",
-          "version": "0.1.135"
+          "version": "0.1.137"
         },
         {
           "release": "builder",
-          "version": "0.3.3"
+          "version": "0.3.6"
         }
       ],
-      "sourceDigest": "h1:CJLf/5C/wmFZiGgXbF2z+SJCe+l2Os4S0OML18katik=",
+      "sourceDigest": "h1:x77Wtq9v7vauCQ+LOyVtJojOqkVovkUMxBUaqyT5v/0=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kind",
@@ -933,26 +933,26 @@
         {
           "workload": "zot",
           "kind": "StatefulSet",
-          "memory": "47Mi",
+          "memory": "49Mi",
           "cpu": "2m"
         }
       ],
       "versions": [
         {
           "release": "zot",
-          "version": "0.1.135"
+          "version": "0.1.137"
         },
         {
           "release": "builder",
-          "version": "0.3.3"
+          "version": "0.3.6"
         }
       ],
-      "sourceDigest": "h1:CJLf/5C/wmFZiGgXbF2z+SJCe+l2Os4S0OML18katik=",
+      "sourceDigest": "h1:x77Wtq9v7vauCQ+LOyVtJojOqkVovkUMxBUaqyT5v/0=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "kind",
@@ -979,35 +979,132 @@
         {
           "workload": "zot",
           "kind": "StatefulSet",
-          "memory": "47Mi",
+          "memory": "49Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "zot",
+          "version": "0.1.137"
+        },
+        {
+          "release": "builder",
+          "version": "0.3.6"
+        }
+      ],
+      "sourceDigest": "h1:x77Wtq9v7vauCQ+LOyVtJojOqkVovkUMxBUaqyT5v/0=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-13"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "zot-node",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zeabur-builder",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zot",
+          "kind": "StatefulSet",
+          "memory": "49Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "zot",
+          "version": "0.1.137"
+        },
+        {
+          "release": "builder",
+          "version": "0.3.6"
+        }
+      ],
+      "sourceDigest": "h1:x77Wtq9v7vauCQ+LOyVtJojOqkVovkUMxBUaqyT5v/0=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-13"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "zot-node",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zeabur-builder",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zot",
+          "kind": "StatefulSet",
+          "memory": "49Mi",
           "cpu": "3m"
         }
       ],
       "versions": [
         {
           "release": "zot",
-          "version": "0.1.135"
+          "version": "0.1.137"
         },
         {
           "release": "builder",
-          "version": "0.3.3"
+          "version": "0.3.6"
         }
       ],
-      "sourceDigest": "h1:CJLf/5C/wmFZiGgXbF2z+SJCe+l2Os4S0OML18katik=",
+      "sourceDigest": "h1:x77Wtq9v7vauCQ+LOyVtJojOqkVovkUMxBUaqyT5v/0=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
       },
-      "measuredOn": "2026-12-09"
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-13"
     },
     {
-      "distribution": "kind",
-      "nodes": 3,
+      "distribution": "kubesolo",
+      "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.0",
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
       "result": "passed",
       "pods": [
         {
@@ -1026,67 +1123,20 @@
           "workload": "zot",
           "kind": "StatefulSet",
           "memory": "48Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "zot",
-          "version": "0.1.135"
-        },
-        {
-          "release": "builder",
-          "version": "0.3.3"
-        }
-      ],
-      "sourceDigest": "h1:CJLf/5C/wmFZiGgXbF2z+SJCe+l2Os4S0OML18katik=",
-      "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
-      },
-      "measuredOn": "2026-12-09"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "zot-node",
-          "kind": "DaemonSet",
-          "memory": "1Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "zeabur-builder",
-          "kind": "Deployment",
-          "memory": "3Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "zot",
-          "kind": "StatefulSet",
-          "memory": "47Mi",
           "cpu": "2m"
         }
       ],
       "versions": [
         {
           "release": "zot",
-          "version": "0.1.135"
+          "version": "0.1.137"
         },
         {
           "release": "builder",
-          "version": "0.3.3"
+          "version": "0.3.6"
         }
       ],
-      "sourceDigest": "h1:CJLf/5C/wmFZiGgXbF2z+SJCe+l2Os4S0OML18katik=",
+      "sourceDigest": "h1:x77Wtq9v7vauCQ+LOyVtJojOqkVovkUMxBUaqyT5v/0=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
@@ -1094,57 +1144,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-09"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "zot-node",
-          "kind": "DaemonSet",
-          "memory": "1Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "zeabur-builder",
-          "kind": "Deployment",
-          "memory": "3Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "zot",
-          "kind": "StatefulSet",
-          "memory": "46Mi",
-          "cpu": "3m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "zot",
-          "version": "0.1.135"
-        },
-        {
-          "release": "builder",
-          "version": "0.3.3"
-        }
-      ],
-      "sourceDigest": "h1:CJLf/5C/wmFZiGgXbF2z+SJCe+l2Os4S0OML18katik=",
-      "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "rke2",
@@ -1172,21 +1172,21 @@
         {
           "workload": "zot",
           "kind": "StatefulSet",
-          "memory": "46Mi",
-          "cpu": "3m"
+          "memory": "48Mi",
+          "cpu": "2m"
         }
       ],
       "versions": [
         {
           "release": "zot",
-          "version": "0.1.135"
+          "version": "0.1.137"
         },
         {
           "release": "builder",
-          "version": "0.3.3"
+          "version": "0.3.6"
         }
       ],
-      "sourceDigest": "h1:CJLf/5C/wmFZiGgXbF2z+SJCe+l2Os4S0OML18katik=",
+      "sourceDigest": "h1:x77Wtq9v7vauCQ+LOyVtJojOqkVovkUMxBUaqyT5v/0=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
@@ -1194,7 +1194,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     },
     {
       "distribution": "rke2",
@@ -1222,21 +1222,21 @@
         {
           "workload": "zot",
           "kind": "StatefulSet",
-          "memory": "47Mi",
-          "cpu": "1m"
+          "memory": "48Mi",
+          "cpu": "2m"
         }
       ],
       "versions": [
         {
           "release": "zot",
-          "version": "0.1.135"
+          "version": "0.1.137"
         },
         {
           "release": "builder",
-          "version": "0.3.3"
+          "version": "0.3.6"
         }
       ],
-      "sourceDigest": "h1:CJLf/5C/wmFZiGgXbF2z+SJCe+l2Os4S0OML18katik=",
+      "sourceDigest": "h1:x77Wtq9v7vauCQ+LOyVtJojOqkVovkUMxBUaqyT5v/0=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
@@ -1244,7 +1244,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.37"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-13"
     }
   ],
   "readmes": [

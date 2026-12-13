@@ -1,0 +1,246 @@
+{
+  "id": "code-server",
+  "sourceDigest": "h1:1PtmEABaBcVj1AHj90lBUsuwM9dPtFUE1B9NRqmsuoY=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.",
+        "label": "Domain",
+        "locales": {
+          "zh-CN": {
+            "description": "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。",
+            "label": "域名"
+          },
+          "zh-TW": {
+            "description": "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。",
+            "label": "網域"
+          }
+        },
+        "name": "domain",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/rules/0/host",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/tls/0/hosts/0",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "code-server"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The cert-manager ClusterIssuer that signs the certificate of the domain.",
+        "label": "Certificate issuer",
+        "locales": {
+          "zh-CN": {
+            "description": "为域名签发证书的 cert-manager ClusterIssuer。",
+            "label": "证书签发者"
+          },
+          "zh-TW": {
+            "description": "替網域簽發憑證的 cert-manager ClusterIssuer。",
+            "label": "憑證簽發者"
+          }
+        },
+        "name": "clusterIssuer",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/annotations/cert-manager.io~1cluster-issuer",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "code-server"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Sign-in password for code-server; generated at installation.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "password",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "code-server-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://coder.com/docs/code-server",
+      "homepage": "https://github.com/coder/code-server",
+      "license": "MIT",
+      "locales": {
+        "zh-CN": {
+          "summary": "在浏览器中使用的 VS Code，以密码保护，工作区保存在存储卷上。"
+        },
+        "zh-TW": {
+          "summary": "在瀏覽器裡使用的 VS Code，以密碼保護，工作區保存在磁碟區。"
+        }
+      },
+      "name": "code-server",
+      "summary": "VS Code in the browser behind a password, with your workspace kept on a volume.",
+      "version": "4.150.0"
+    },
+    "requires": [
+      {
+        "component": "traefik"
+      },
+      {
+        "component": "cert-manager"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "code-server 以 UID 1000 非 root 身份运行，根文件系统只读，没有 Kubernetes 服务账号令牌，也没有额外的 Linux 权限。登录需要通过 HTTPS 输入自动生成的密码，遥测已关闭。向外的网络流量没有限制。"
+        },
+        "zh-TW": {
+          "summary": "code-server 以 UID 1000 非 root 身分執行，根檔案系統唯讀，沒有 Kubernetes 服務帳號權杖，也沒有額外的 Linux 權限。登入需要透過 HTTPS 輸入自動產生的密碼，遙測已關閉。往外的網路流量沒有限制。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "这个模板设计给单个可信任的开发者使用，通过 HTTPS 与自动生成的 32 字节密码保护，且不挂载 Kubernetes 服务账号令牌。不要把密码分享给你不信任的人；需要时请添加拦截私有地址范围的 egress NetworkPolicy。密码泄露时，请更换机密变量 code-server-secrets 里的 password，再重新启动 code-server：Pod 只在启动时读取密码。",
+              "risk": "登录的人可以在容器里打开交互式终端、完整读写 /home/coder 下的文件、通过 /proxy/<port>/ 转发端口，并从 Pod 对外发起网络连接。"
+            },
+            "zh-TW": {
+              "mitigation": "這個範本設計給單一可信任的開發者使用，透過 HTTPS 與自動產生的 32 位元組密碼保護，且不掛載 Kubernetes 服務帳號權杖。不要把密碼分享給你不信任的人；需要時請加上阻擋私有位址範圍的 egress NetworkPolicy。密碼外洩時，請更換機密變數 code-server-secrets 裡的 password，再重新啟動 code-server：Pod 只在啟動時讀取密碼。",
+              "risk": "登入的人可以在容器裡開啟互動式終端機、完整讀寫 /home/coder 下的檔案、透過 /proxy/<port>/ 轉發連接埠，並從 Pod 對外連線。"
+            }
+          },
+          "mitigation": "This template is meant for one trusted developer behind HTTPS and a generated 32-byte password, with no Kubernetes service-account token mounted. Do not share the password with people you do not trust, and add an egress NetworkPolicy blocking private address ranges if needed. If the password leaks, replace password in Secret code-server-secrets, then restart code-server: the Pod reads the password only when it starts.",
+          "risk": "Anyone who signs in gets an interactive shell in the container, full access to the files under /home/coder, port forwarding through /proxy/<port>/ and outbound network access from the Pod."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "只安装你信任发布者与源代码的扩展，并为存放在工作区的 SSH 密钥或 API 令牌仅授予所需的最小权限。",
+              "risk": "从 Open VSX 或 .vsix 安装的第三方扩展会以 UID 1000 在容器里运行任意代码，能够读取存放在 /home/coder 下的凭证。"
+            },
+            "zh-TW": {
+              "mitigation": "只安裝你信任發布者與原始碼的擴充套件，並為存放在工作區的 SSH 金鑰或 API 權杖只授予所需的最小權限。",
+              "risk": "從 Open VSX 或 .vsix 安裝的第三方擴充套件會以 UID 1000 在容器裡執行任意程式碼，能讀取存放在 /home/coder 下的憑證。"
+            }
+          },
+          "mitigation": "Install only extensions whose publishers and source code you trust, and give any SSH keys or API tokens stored in the workspace the narrowest permissions they need.",
+          "risk": "Third-party extensions installed from Open VSX or .vsix packages run arbitrary code in the container as UID 1000 and can read credentials kept under /home/coder."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "镜像已内置 git、git-lfs、curl、wget、openssh-client、zsh、vim 与 nano。请把编程语言工具链与用户态 CLI 安装在 /home/coder 下，无需 root 权限即可持久保存在存储卷上。",
+              "risk": "容器已禁用提权且根文件系统只读，因此在终端里无法使用 sudo 或 apt 等系统包管理工具。"
+            },
+            "zh-TW": {
+              "mitigation": "映像檔已內建 git、git-lfs、curl、wget、openssh-client、zsh、vim 與 nano。請把程式語言工具鏈與使用者層級的 CLI 安裝在 /home/coder 下，不用 root 權限就能保存在磁碟區。",
+              "risk": "容器已關閉提權且根檔案系統唯讀，因此在終端機裡無法使用 sudo 或 apt 等系統套件管理工具。"
+            }
+          },
+          "mitigation": "The image includes git, git-lfs, curl, wget, openssh-client, zsh, vim and nano. Install language toolchains and user-space CLIs under /home/coder so they persist on the volume without root rights.",
+          "risk": "Privilege escalation is disabled and the root filesystem is read-only, so sudo and system package managers such as apt do not work in the terminal."
+        }
+      ],
+      "summary": "code-server runs as UID 1000 without root rights, with a read-only root filesystem, no Kubernetes service-account token and no extra Linux capabilities. Sign-in requires a generated password over HTTPS, and telemetry is turned off. Outbound traffic is not limited."
+    },
+    "services": [
+      {
+        "name": "code-server",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "2000m",
+            "memory": "2Gi"
+          },
+          "requests": {
+            "cpu": "200m",
+            "memory": "512Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: code-server-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests: {storage: 10Gi}\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: code-server\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/code-server/\nspec:\n  replicas: 1\n  revisionHistoryLimit: 3\n  strategy: {type: Recreate}\n  selector:\n    matchLabels: {app.kubernetes.io/name: code-server}\n  template:\n    metadata:\n      labels: {app.kubernetes.io/name: code-server, templates.zeabur.com/template: code-server}\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile: {type: RuntimeDefault}\n      initContainers:\n        # Mounting an empty volume at /home/coder hides the image's skeleton\n        # files, and code-server needs /home/coder/workspace to exist before it\n        # opens that folder.\n        - name: prepare-home\n          image: codercom/code-server:4.150.0@sha256:7d9dc40e24bc3629179e3faf6902b3878b2947897e1c0ffa57e4f9b4fe201ceb\n          command: [/bin/sh, -ec]\n          args:\n            - |\n              for f in .bashrc .profile .bash_logout; do\n                [ -e \"/home/coder/$f\" ] || [ ! -f \"/etc/skel/$f\" ] || cp \"/etc/skel/$f\" \"/home/coder/$f\"\n              done\n              mkdir -p /home/coder/workspace /home/coder/.local/bin\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 10m, memory: 16Mi}\n            limits: {cpu: 100m, memory: 64Mi}\n          volumeMounts:\n            - {name: data, mountPath: /home/coder}\n      containers:\n        - name: code-server\n          image: codercom/code-server:4.150.0@sha256:7d9dc40e24bc3629179e3faf6902b3878b2947897e1c0ffa57e4f9b4fe201ceb\n          # Bypass entrypoint.sh (which runs setuid fixuid) because the Pod\n          # already runs as coder (1000:1000) under Restricted Pod Security.\n          command: [/usr/bin/dumb-init, --, /usr/bin/code-server]\n          args:\n            - --bind-addr\n            - 0.0.0.0:8080\n            - --auth\n            - password\n            - --disable-telemetry\n            - --disable-update-check\n            - /home/coder/workspace\n          env:\n            - {name: HOME, value: /home/coder}\n            - {name: USER, value: coder}\n            - {name: PATH, value: '/home/coder/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'}\n            - name: PASSWORD\n              valueFrom:\n                secretKeyRef: {name: code-server-secrets, key: password}\n          ports: [{name: http, containerPort: 8080}]\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 200m, memory: 512Mi}\n            limits: {cpu: 2000m, memory: 2Gi}\n          startupProbe:\n            httpGet: {path: /healthz, port: http}\n            periodSeconds: 5\n            failureThreshold: 60\n          readinessProbe:\n            httpGet: {path: /healthz, port: http}\n            periodSeconds: 10\n          livenessProbe:\n            httpGet: {path: /healthz, port: http}\n            periodSeconds: 20\n            failureThreshold: 6\n          volumeMounts:\n            - {name: data, mountPath: /home/coder}\n            - {name: tmp, mountPath: /tmp}\n      volumes:\n        - name: data\n          persistentVolumeClaim: {claimName: code-server-data}\n        - name: tmp\n          emptyDir: {sizeLimit: 512Mi}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: code-server\nspec:\n  selector: {app.kubernetes.io/name: code-server}\n  ports: [{name: http, port: 8080, targetPort: http}]\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: code-server\n  annotations:\n    cert-manager.io/cluster-issuer: letsencrypt\nspec:\n  ingressClassName: traefik\n  tls:\n    - hosts: [example.com]\n      secretName: code-server-tls\n  rules:\n    - host: example.com\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: code-server\n                port: {name: http}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "code-server",
+          "kind": "Deployment",
+          "memory": "101Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "codercom/code-server",
+          "version": "4.150.0",
+          "digest": "sha256:7d9dc40e24bc3629179e3faf6902b3878b2947897e1c0ffa57e4f9b4fe201ceb"
+        }
+      ],
+      "sourceDigest": "h1:1PtmEABaBcVj1AHj90lBUsuwM9dPtFUE1B9NRqmsuoY=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-13"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}
