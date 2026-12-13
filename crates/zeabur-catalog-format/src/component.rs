@@ -331,10 +331,29 @@ pub struct HelmRelease {
     /// with the release's name. `required` names a value a person sets before install.
     #[serde(default, skip_serializing_if = "Values::is_empty")]
     pub settings: Values,
+    /// The namespaces the chart's controller watches, as values a person sets in `settings`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watch: Option<Watch>,
     /// Values an installer makes once, at the first install, and writes into the person's layer,
     /// so they never change.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub generated: Vec<Generated>,
+}
+
+/// Where a chart's values choose the namespaces its controller watches.
+///
+/// Zeabur shows a project picker for `namespaces` and an "all namespaces" choice for `all`, and
+/// writes the choice into the person's layer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct Watch {
+    /// JSON Pointer into the values to a list of namespace names, such as `/watchNamespaces`.
+    pub namespaces: String,
+    /// JSON Pointer into the values to a boolean that watches every namespace instead, such as
+    /// `/rbac/clusterWide`. Absent when the chart has no such mode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub all: Option<String>,
 }
 
 impl HelmRelease {

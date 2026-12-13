@@ -1124,6 +1124,12 @@ pub enum ComponentProblem {
     /// A setting that holds no other settings has no `description`, which Zeabur shows as the
     /// field's help.
     SettingWithoutDescription,
+    /// `watch.namespaces` is no JSON Pointer to a list of strings in the release's `settings`.
+    WatchNamespaces,
+    /// `watch.all` is no JSON Pointer to a boolean in the release's `settings`.
+    WatchAll,
+    /// The release's values list namespaces and also watch all of them.
+    WatchBoth,
     /// A generated value's path does not fit the release's values.
     GeneratedPath {
         /// Why.
@@ -1219,6 +1225,13 @@ impl fmt::Display for ComponentProblem {
             }
             Self::SettingWithoutDescription => {
                 f.write_str("a setting needs a description, which Zeabur shows as its help")
+            }
+            Self::WatchNamespaces => {
+                f.write_str("watch.namespaces must point to a list of strings among the settings")
+            }
+            Self::WatchAll => f.write_str("watch.all must point to a boolean among the settings"),
+            Self::WatchBoth => {
+                f.write_str("the values list namespaces to watch and also watch all namespaces")
             }
             Self::GeneratedPath { error } => error.fmt(f),
             Self::SecretNotRandom => f.write_str("a Secret is generated as random bytes only"),

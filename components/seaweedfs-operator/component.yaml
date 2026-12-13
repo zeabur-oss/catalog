@@ -60,6 +60,23 @@ releases:
         # The chart asks for 100m and 50Mi; it idles lower.
         requests: {cpu: 10m, memory: 64Mi}
         limits: {memory: 256Mi}
+    # The chart watches its own namespace by default. A person picks other
+    # namespaces or all of them, and the chart refuses both together.
+    settings:
+      type: object
+      properties:
+        watchNamespaces:
+          type: array
+          items:
+            type: string
+            description: A namespace where the operator manages SeaweedFS clusters.
+        rbac:
+          type: object
+          properties:
+            clusterWide:
+              type: boolean
+              description: Manage SeaweedFS clusters in every namespace, with rights to read and write every Secret in the cluster.
+    watch: {namespaces: /watchNamespaces, all: /rbac/clusterWide}
 
 detection:
   crds: [seaweeds.seaweed.seaweedfs.com]
@@ -70,8 +87,9 @@ detection:
 
 security:
   summary: >
-    Manages pods, StatefulSets, Services, Secrets, PVCs, Jobs and Ingresses
-    for Seaweed objects in every namespace, and calls each cluster's admin API.
+    Reads and writes pods, StatefulSets, Services, Secrets, PVCs, Jobs and
+    Ingresses for Seaweed objects in the namespaces it watches, or in every
+    namespace when it watches all, and calls each cluster's admin API.
   podSecurity: restricted
 
 # The chart annotates its CRDs helm.sh/resource-policy: keep.

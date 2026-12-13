@@ -1153,6 +1153,10 @@
             "version": {
               "description": "The chart version.",
               "type": "string"
+            },
+            "watch": {
+              "$ref": "#/$defs/Watch",
+              "description": "The namespaces the chart's controller watches, as values a person sets in `settings`."
             }
           },
           "required": [
@@ -1590,6 +1594,24 @@
           "type": "string"
         }
       ]
+    },
+    "Watch": {
+      "additionalProperties": false,
+      "description": "Where a chart's values choose the namespaces its controller watches.\n\nZeabur shows a project picker for `namespaces` and an \"all namespaces\" choice for `all`, and\nwrites the choice into the person's layer.",
+      "properties": {
+        "all": {
+          "description": "JSON Pointer into the values to a boolean that watches every namespace instead, such as\n`/rbac/clusterWide`. Absent when the chart has no such mode.",
+          "type": "string"
+        },
+        "namespaces": {
+          "description": "JSON Pointer into the values to a list of namespace names, such as `/watchNamespaces`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "namespaces"
+      ],
+      "type": "object"
     },
     "Work": {
       "additionalProperties": false,

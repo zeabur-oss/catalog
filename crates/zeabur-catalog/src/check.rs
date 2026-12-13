@@ -396,6 +396,7 @@ fn settings_problems(
         if !helm.settings.is_empty() {
             release_settings(helm, test, &at, found, fixture);
         }
+        watch_problems(helm, &at, found);
         for (j, generated) in helm.generated.iter().enumerate() {
             let mut values = helm.values.clone();
             if let Err(error) = set_path(&mut values, &generated.path, Value::Null) {
@@ -404,6 +405,63 @@ fn settings_problems(
             }
         }
     }
+}
+
+/// The problems of the `watch` of `release`, at `at`: each pointer must lead to a setting of the
+/// right type, and the values must not list namespaces and watch all of them.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the settings are a JSON Schema, which no type holds"
+)]
+fn watch_problems(release: &HelmRelease, at: &FieldPath, found: &mut Problems) {
+    let Some(watch) = &release.watch else {
+        return;
+    };
+    let at = at.clone().key("watch");
+    let settings = Value::Object(release.settings.clone());
+    let list = setting_at(&settings, &watch.namespaces).is_some_and(|s| {
+        s.get("type").and_then(Value::as_str) == Some("array")
+            && s.get("items")
+                .and_then(|i| i.get("type"))
+                .and_then(Value::as_str)
+                == Some("string")
+    });
+    if !list {
+        found.push(
+            at.clone().key("namespaces"),
+            ComponentProblem::WatchNamespaces,
+        );
+    }
+    let Some(all) = &watch.all else {
+        return;
+    };
+    let boolean = setting_at(&settings, all)
+        .is_some_and(|s| s.get("type").and_then(Value::as_str) == Some("boolean"));
+    if !boolean {
+        found.push(at.clone().key("all"), ComponentProblem::WatchAll);
+    }
+    let values = Value::Object(release.values.clone());
+    let listed = values
+        .pointer(&watch.namespaces)
+        .and_then(Value::as_array)
+        .is_some_and(|l| !l.is_empty());
+    if listed && values.pointer(all) == Some(&Value::Bool(true)) {
+        found.push(at, ComponentProblem::WatchBoth);
+    }
+}
+
+/// The schema in `settings` of the value that the JSON Pointer `pointer` names in the values: each
+/// key of the pointer goes through `properties`.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the settings are a JSON Schema, which no type holds"
+)]
+fn setting_at<'a>(settings: &'a Value, pointer: &str) -> Option<&'a Value> {
+    let keys = pointer.strip_prefix('/')?.split('/');
+    keys.map(|key| key.replace("~1", "/").replace("~0", "~"))
+        .try_fold(settings, |schema, key| {
+            schema.get("properties")?.get(key.as_str())
+        })
 }
 
 /// The problems of the `settings` of `release`, at `at`: it must be a JSON Schema, describe each
@@ -804,6 +862,105 @@ mod tests {
                 ProblemKind::Component(ComponentProblem::Settings { .. })
             ) && p.at == settings_at(&["properties", "replicaCount", "type"])),
             "{got:?}"
+        );
+    }
+
+    /// The chart release of SeaweedFS Operator, after `edit`.
+    fn seaweedfs_release(edit: impl FnOnce(&mut HelmRelease)) -> impl FnOnce(&mut Component) {
+        |c| {
+            let Release::Helm(helm) = &mut c.releases[0] else {
+                panic!("seaweedfs-operator has one chart release");
+            };
+            edit(helm);
+        }
+    }
+
+    fn watch_problem_at(got: &[Problem], rest: &[&str], kind: &ComponentProblem) -> bool {
+        let at = rest.iter().fold(
+            FieldPath::root().key("releases").index(0).key("watch"),
+            |at, key| at.key(*key),
+        );
+        got.iter()
+            .any(|p| p.at == at && p.kind == ProblemKind::from(kind.clone()))
+    }
+
+    #[test]
+    fn a_valid_watch_has_no_problem() {
+        let got = problems("seaweedfs-operator", |_| {});
+        assert!(got.is_empty(), "{got:?}");
+    }
+
+    #[test]
+    fn watch_namespaces_must_be_a_list_of_strings_in_the_settings() {
+        for pointer in ["/missing", "/rbac/clusterWide", "watchNamespaces", ""] {
+            let got = problems(
+                "seaweedfs-operator",
+                seaweedfs_release(|h| h.watch.as_mut().unwrap().namespaces = pointer.to_owned()),
+            );
+            assert!(
+                watch_problem_at(&got, &["namespaces"], &ComponentProblem::WatchNamespaces),
+                "{pointer}: {got:?}"
+            );
+        }
+        let got = problems(
+            "seaweedfs-operator",
+            seaweedfs_release(|h| {
+                h.settings["properties"]["watchNamespaces"]["items"] = json!({"type": "number"});
+            }),
+        );
+        assert!(
+            watch_problem_at(&got, &["namespaces"], &ComponentProblem::WatchNamespaces),
+            "{got:?}"
+        );
+    }
+
+    #[test]
+    fn watch_all_must_be_a_boolean_in_the_settings() {
+        for pointer in ["/missing", "/watchNamespaces", "/rbac"] {
+            let got = problems(
+                "seaweedfs-operator",
+                seaweedfs_release(|h| h.watch.as_mut().unwrap().all = Some(pointer.to_owned())),
+            );
+            assert!(
+                watch_problem_at(&got, &["all"], &ComponentProblem::WatchAll),
+                "{pointer}: {got:?}"
+            );
+        }
+        let got = problems(
+            "seaweedfs-operator",
+            seaweedfs_release(|h| h.watch.as_mut().unwrap().all = None),
+        );
+        assert!(got.is_empty(), "{got:?}");
+    }
+
+    #[test]
+    fn the_values_must_not_list_namespaces_and_watch_all() {
+        let both = |c: &mut Component| {
+            seaweedfs_release(|h| {
+                h.values
+                    .insert("watchNamespaces".to_owned(), json!(["apps"]));
+                h.values
+                    .insert("rbac".to_owned(), json!({"clusterWide": true}));
+            })(c);
+        };
+        let got = problems("seaweedfs-operator", both);
+        assert!(
+            watch_problem_at(&got, &[], &ComponentProblem::WatchBoth),
+            "{got:?}"
+        );
+        let empty = problems(
+            "seaweedfs-operator",
+            seaweedfs_release(|h| {
+                h.values.insert("watchNamespaces".to_owned(), json!([]));
+                h.values
+                    .insert("rbac".to_owned(), json!({"clusterWide": true}));
+            }),
+        );
+        assert!(
+            !empty
+                .iter()
+                .any(|p| p.kind == ComponentProblem::WatchBoth.into()),
+            "{empty:?}"
         );
     }
 
