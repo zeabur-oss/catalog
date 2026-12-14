@@ -388,7 +388,7 @@ fn velero_given() -> Values {
         .unwrap();
     let mut item = release.values["configuration"]["backupStorageLocation"][0].clone();
     item["bucket"] = json!("backups");
-    item["config"]["s3Url"] = json!("http://minio.minio:9000");
+    item["config"]["s3Url"] = json!("https://minio.minio:9000");
     let Value::Object(layer) = json!({"configuration": {"backupStorageLocation": [item]}}) else {
         unreachable!()
     };
