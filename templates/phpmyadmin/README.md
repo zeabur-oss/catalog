@@ -16,6 +16,8 @@ This template runs phpMyAdmin behind your domain and connects it to one database
 
    The user `app` can change only the database `app`. To administer the whole server, sign in as `root` with the password in Secret `mariadb-root`.
 
+4. Secret `phpmyadmin-secrets` holds `blowfish-secret`, the key that phpMyAdmin encrypts its sign-in cookie with. You do not need it for daily use. If you change it, everyone has to sign in again.
+
 ## Configuration
 
 ### Connect to another database

@@ -16,6 +16,8 @@
 
    用户 `app` 只能修改数据库 `app`。要管理整个服务器，改用 `root` 登录，密码在机密变量 `mariadb-root`。
 
+4. 机密变量 `phpmyadmin-secrets` 里的 `blowfish-secret` 是 phpMyAdmin 加密登录 cookie 的密钥。平时用不到。改了它，所有人都要重新登录。
+
 ## 配置
 
 ### 连接到另一个数据库
