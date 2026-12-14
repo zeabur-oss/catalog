@@ -145,6 +145,7 @@ mod grafana;
 mod halo;
 #[path = "templates/hermes-agent.rs"]
 mod hermes_agent;
+mod langbot;
 mod librechat;
 mod listmonk;
 mod litellm;
@@ -199,6 +200,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "grafana" => grafana::test(store),
         "halo" => halo::test(store),
         "hermes-agent" => hermes_agent::test(store),
+        "langbot" => langbot::test(store),
         "librechat" => librechat::test(store),
         "listmonk" => listmonk::test(store),
         "litellm" => litellm::test(store),

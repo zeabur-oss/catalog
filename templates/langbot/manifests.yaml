@@ -1,0 +1,327 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: langbot-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: langbot-plugin-runtime-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: langbot
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/langbot/
+spec:
+  serviceName: langbot
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: langbot
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: langbot
+        app.kubernetes.io/name: langbot
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: langbot
+        image: docker.io/rockchin/langbot:v4.12.2@sha256:ed496f73d234b3e0fb3324293d6eaf658e6506a690cc61f9ec9544267c038df2
+        ports:
+        - name: http
+          containerPort: 5300
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 200m
+            memory: 512Mi
+          limits:
+            cpu: '2'
+            memory: 2Gi
+        env:
+        - name: DOMAIN
+          value: 'example.com'
+        - name: ADMIN_EMAIL
+          value: 'admin@example.com'
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: langbot-secrets
+              key: admin-password
+        - name: LANGBOT_PLUGIN_RUNTIME_CONTROL_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: langbot-secrets
+              key: runtime-token
+        - name: PLUGIN__RUNTIME_WS_URL
+          value: ws://langbot-plugin-runtime:5400/control/ws
+        - name: API__WEBHOOK_PREFIX
+          value: https://$(DOMAIN)
+        - name: BOX__ENABLED
+          value: 'false'
+        - name: SPACE__DISABLE_TELEMETRY
+          value: 'true'
+        - name: HOME
+          value: /tmp
+        - name: TZ
+          value: UTC
+        volumeMounts:
+        - name: data
+          mountPath: /app/data
+          subPath: data
+        - name: data
+          mountPath: /app/plugins
+          subPath: plugins
+        - name: tmp
+          mountPath: /tmp
+        - name: temp
+          mountPath: /app/temp
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - python
+              - -c
+              - |
+                import json, os, time, urllib.request as r
+                u = 'http://127.0.0.1:5300/api/v1/user/init'
+                for _ in range(300):
+                    try:
+                        s = json.load(r.urlopen(u, timeout=5))
+                        break
+                    except Exception:
+                        time.sleep(2)
+                else:
+                    raise SystemExit(1)
+                if not s['data']['initialized']:
+                    b = json.dumps({'user': os.environ['ADMIN_EMAIL'], 'password': os.environ['ADMIN_PASSWORD']}).encode()
+                    q = r.Request(u, b, {'Content-Type': 'application/json'})
+                    assert json.load(r.urlopen(q, timeout=30))['code'] == 0
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 180
+        readinessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - import json, urllib.request as r; raise SystemExit(0 if json.load(r.urlopen('http://127.0.0.1:5300/api/v1/user/init', timeout=3))['data']['initialized'] else 1)
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: langbot-data
+      - name: tmp
+        emptyDir:
+          sizeLimit: 1Gi
+      - name: temp
+        emptyDir:
+          sizeLimit: 1Gi
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: langbot-plugin-runtime
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/langbot/
+spec:
+  serviceName: langbot-plugin-runtime
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: langbot-plugin-runtime
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: langbot
+        app.kubernetes.io/name: langbot-plugin-runtime
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: plugin-runtime
+        image: docker.io/rockchin/langbot:v4.12.2@sha256:ed496f73d234b3e0fb3324293d6eaf658e6506a690cc61f9ec9544267c038df2
+        command: [uv, run, --no-sync, -m, langbot_plugin.cli.__init__, rt]
+        ports:
+        - name: control
+          containerPort: 5400
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        env:
+        - name: LANGBOT_PLUGIN_RUNTIME_CONTROL_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: langbot-secrets
+              key: runtime-token
+        - name: HOME
+          value: /tmp
+        - name: TZ
+          value: UTC
+        volumeMounts:
+        - name: data
+          mountPath: /app/data/plugins
+          subPath: plugins
+        - name: data
+          mountPath: /app/data/plugin-runtime
+          subPath: plugin-runtime
+        - name: tmp
+          mountPath: /tmp
+        - name: temp
+          mountPath: /app/data/temp
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: control
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: control
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: control
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: langbot-plugin-runtime-data
+      - name: tmp
+        emptyDir:
+          sizeLimit: 2Gi
+      - name: temp
+        emptyDir:
+          sizeLimit: 1Gi
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: langbot
+spec:
+  selector:
+    app.kubernetes.io/name: langbot
+  ports:
+  - name: http
+    port: 5300
+    targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: langbot-plugin-runtime
+spec:
+  selector:
+    app.kubernetes.io/name: langbot-plugin-runtime
+  ports:
+  - name: control
+    port: 5400
+    targetPort: control
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: langbot
+  annotations:
+    cert-manager.io/cluster-issuer: 'letsencrypt'
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: ['example.com']
+    secretName: langbot-tls
+  rules:
+  - host: 'example.com'
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: langbot
+            port:
+              number: 5300
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: langbot-plugin-runtime
+  labels:
+    app.kubernetes.io/name: langbot-plugin-runtime
+spec:
+  podSelector:
+    matchLabels:
+      templates.zeabur.com/template: langbot
+      app.kubernetes.io/name: langbot-plugin-runtime
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          templates.zeabur.com/template: langbot
+          app.kubernetes.io/name: langbot
+    ports:
+    - protocol: TCP
+      port: 5400
