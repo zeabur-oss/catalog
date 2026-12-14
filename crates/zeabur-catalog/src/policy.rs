@@ -168,7 +168,7 @@ pub(crate) fn component_problems(
 fn needs_setup(component: &Component) -> bool {
     let required_setting = component.releases.iter().filter_map(|r| r.helm()).any(|r| {
         !r.settings.is_empty()
-            && crate::check::settings_validator(&r.settings)
+            && zeabur_catalog_engine::settings::validator(&r.settings)
                 .is_ok_and(|v| !v.is_valid(&Value::Object(r.values.clone())))
     });
     required_setting || component.secrets.iter().any(|s| s.required)

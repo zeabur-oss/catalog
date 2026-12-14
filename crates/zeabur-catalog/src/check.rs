@@ -423,7 +423,7 @@ fn release_settings(
         found.push(at, ComponentProblem::Settings { message });
         return;
     }
-    let validator = match settings_validator(&release.settings) {
+    let validator = match zeabur_catalog_engine::settings::validator(&release.settings) {
         Ok(validator) => validator,
         Err(message) => {
             found.push(at_settings, ComponentProblem::Settings { message });
@@ -440,14 +440,6 @@ fn release_settings(
             .join(field_path(error.instance_path()));
         fixture.push(at, ComponentProblem::OutsideSettings { message });
     }
-}
-
-/// The validator of a release's `settings`, a JSON Schema of draft 2020-12 that asserts `format`.
-pub(crate) fn settings_validator(settings: &Values) -> Result<jsonschema::Validator, String> {
-    jsonschema::draft202012::options()
-        .should_validate_formats(true)
-        .build(&Value::Object(settings.clone()))
-        .map_err(|e| e.to_string())
 }
 
 /// Adds a problem for each setting below `schema`, at `at`, that holds no other setting and has

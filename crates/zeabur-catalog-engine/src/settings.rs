@@ -1,9 +1,7 @@
 //! The checks of a release's `settings`, a JSON Schema (draft 2020-12) over the values a person
 //! may set [component-format].
 //!
-//! The engine checks the keywords that the catalog's settings use: `type`, `properties`,
-//! `required`, `items`, `prefixItems`, `enum` and `const`. It ignores the other keywords, so a
-//! value that this check passes can still fail the chart's own schema.
+//! The `jsonschema` crate checks every keyword, with the options that `zeabur-catalog check` uses.
 //!
 //! [component-format]: https://github.com/zeabur-oss/catalog/blob/main/docs/reference/component-format.mdx
 
@@ -12,8 +10,11 @@
     reason = "Helm values and a JSON Schema, of any chart's shape"
 )]
 
+use jsonschema::paths::LocationSegment;
 use serde_json::{Map, Value};
 use zeabur_catalog_format::input::ValueProblem;
+
+use crate::dns::is_dns_label;
 
 /// Where the values a person sets fail a release's `settings`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,16 +25,14 @@ pub struct SettingsProblem {
     pub unmet: Unmet,
 }
 
-/// The keyword of `settings` that a value does not meet.
+/// What a value does not meet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unmet {
-    /// `const`: the value must be this one.
-    Const(Value),
-    /// `enum`: the value must be one of these.
-    Enum(Vec<Value>),
-    /// `type`: the value must be of this type, one name or a list of names.
-    Type(Value),
-    /// `required`: the key needs a value that is not null.
+    /// The `settings` schema refuses the value, in the validator's words.
+    Schema(String),
+    /// The `settings` are not a valid JSON Schema.
+    BadSchema(String),
+    /// A required input needs a value that is not null.
     Required,
     /// An inline release's input refuses the value.
     Input(ValueProblem),
@@ -50,15 +49,7 @@ impl std::fmt::Display for SettingsProblem {
             &self.at
         };
         match &self.unmet {
-            Unmet::Const(want) => write!(f, "{name}: must be {want}"),
-            Unmet::Enum(allowed) => {
-                write!(
-                    f,
-                    "{name}: must be one of {}",
-                    Value::Array(allowed.clone())
-                )
-            }
-            Unmet::Type(kind) => write!(f, "{name}: must be of type {kind}"),
+            Unmet::Schema(message) | Unmet::BadSchema(message) => write!(f, "{name}: {message}"),
             Unmet::Required => write!(f, "{name}: needs a value"),
             Unmet::Input(problem) => write!(f, "{name}: {problem}"),
             Unmet::NoInput => write!(f, "{name}: is not an input"),
@@ -66,98 +57,54 @@ impl std::fmt::Display for SettingsProblem {
     }
 }
 
-/// The problems of `values` against `schema`. Empty when the values pass.
+/// The validator of a release's `settings`, a JSON Schema of draft 2020-12 that asserts `format`.
+/// `format: namespace` is a namespace name, an RFC 1123 label.
+///
+/// # Errors
+///
+/// `settings` is not a valid JSON Schema.
+pub fn validator(settings: &Map<String, Value>) -> Result<jsonschema::Validator, String> {
+    jsonschema::draft202012::options()
+        .should_validate_formats(true)
+        .with_format("namespace", is_dns_label)
+        .build(&Value::Object(settings.clone()))
+        .map_err(|e| e.to_string())
+}
+
+/// The problems of `values` against `schema`. Empty when the values pass. A `schema` that is not
+/// a valid JSON Schema is one problem.
 #[must_use]
 pub fn problems(schema: &Map<String, Value>, values: &Map<String, Value>) -> Vec<SettingsProblem> {
-    let mut found = Vec::new();
-    check(schema, &Value::Object(values.clone()), "", &mut found);
+    let validator = match validator(schema) {
+        Ok(validator) => validator,
+        Err(message) => {
+            return vec![SettingsProblem {
+                at: String::new(),
+                unmet: Unmet::BadSchema(message),
+            }];
+        }
+    };
+    let mut found: Vec<SettingsProblem> = validator
+        .iter_errors(&Value::Object(values.clone()))
+        .map(|error| SettingsProblem {
+            at: dotted(error.instance_path()),
+            unmet: Unmet::Schema(error.to_string()),
+        })
+        .collect();
+    found.sort_by(|a, b| a.at.cmp(&b.at));
     found
 }
 
-fn check(schema: &Map<String, Value>, value: &Value, at: &str, found: &mut Vec<SettingsProblem>) {
-    let problem = |unmet: Unmet| SettingsProblem {
-        at: at.to_owned(),
-        unmet,
-    };
-    if let Some(want) = schema.get("const")
-        && want != value
-    {
-        found.push(problem(Unmet::Const(want.clone())));
-        return;
-    }
-    if let Some(Value::Array(allowed)) = schema.get("enum")
-        && !allowed.contains(value)
-    {
-        found.push(problem(Unmet::Enum(allowed.clone())));
-        return;
-    }
-    if let Some(kind) = schema.get("type")
-        && !type_admits(kind, value)
-    {
-        found.push(problem(Unmet::Type(kind.clone())));
-        return;
-    }
-    match value {
-        Value::Object(fields) => {
-            if let Some(Value::Array(required)) = schema.get("required") {
-                for key in required.iter().filter_map(Value::as_str) {
-                    if fields.get(key).is_none_or(Value::is_null) {
-                        found.push(SettingsProblem {
-                            at: join(at, key),
-                            unmet: Unmet::Required,
-                        });
-                    }
-                }
-            }
-            if let Some(Value::Object(properties)) = schema.get("properties") {
-                for (key, sub) in properties {
-                    if let (Some(v), Value::Object(sub)) = (fields.get(key), sub) {
-                        check(sub, v, &join(at, key), found);
-                    }
-                }
-            }
-        }
-        Value::Array(list) => {
-            let prefix = match schema.get("prefixItems") {
-                Some(Value::Array(prefix)) => prefix.as_slice(),
-                _ => &[],
-            };
-            for (index, item) in list.iter().enumerate() {
-                let sub = prefix.get(index).or_else(|| schema.get("items"));
-                if let Some(Value::Object(sub)) = sub {
-                    check(sub, item, &join(at, &index.to_string()), found);
-                }
-            }
-        }
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
-    }
-}
-
-fn join(at: &str, key: &str) -> String {
-    if at.is_empty() {
-        key.to_owned()
-    } else {
-        format!("{at}.{key}")
-    }
-}
-
-/// Whether `value` is of the JSON Schema `type` `kind`: one name or a list of names.
-fn type_admits(kind: &Value, value: &Value) -> bool {
-    let one = |name: &str| match name {
-        "object" => value.is_object(),
-        "array" => value.is_array(),
-        "string" => value.is_string(),
-        "boolean" => value.is_boolean(),
-        "number" => value.is_number(),
-        "integer" => value.as_f64().is_some_and(|n| n.fract() == 0.0),
-        "null" => value.is_null(),
-        _ => true,
-    };
-    match kind {
-        Value::String(name) => one(name),
-        Value::Array(names) => names.iter().filter_map(Value::as_str).any(one),
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => true,
-    }
+/// The dotted path of a location in the values.
+fn dotted(location: &jsonschema::paths::Location) -> String {
+    location
+        .into_iter()
+        .map(|segment| match segment {
+            LocationSegment::Property(key) => key.to_string(),
+            LocationSegment::Index(index) => index.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 #[cfg(test)]
@@ -192,12 +139,15 @@ mod tests {
                 "properties": {"bucket": {"type": "string"}, "provider": {"const": "aws"}}
             }}}
         }));
-        assert_eq!(text(&schema, &Map::new()), ["store: needs a value"]);
+        assert_eq!(
+            text(&schema, &Map::new()),
+            ["the values: \"store\" is a required property"]
+        );
         assert_eq!(
             text(&schema, &map(json!({"store": [{"provider": "gcp"}]}))),
             [
-                "store.0.bucket: needs a value",
-                "store.0.provider: must be \"aws\""
+                "store.0: \"bucket\" is a required property",
+                "store.0.provider: \"aws\" was expected"
             ]
         );
         let set = map(json!({"store": [{"bucket": "b", "provider": "aws"}]}));
@@ -211,17 +161,55 @@ mod tests {
             "mode": {"enum": ["a", "b"]},
             "n": {"type": ["integer", "null"]}
         }}));
-        assert_eq!(
-            text(&schema, &map(json!({"on": "yes", "mode": "c", "n": 1.5}))),
-            [
-                "mode: must be one of [\"a\",\"b\"]",
-                "n: must be of type [\"integer\",\"null\"]",
-                "on: must be of type \"boolean\""
-            ]
-        );
+        let found = text(&schema, &map(json!({"on": "yes", "mode": "c", "n": 1.5})));
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert!(found[0].starts_with("mode: "), "{found:?}");
+        assert!(found[1].starts_with("n: "), "{found:?}");
+        assert!(found[2].starts_with("on: "), "{found:?}");
         assert_eq!(
             text(&schema, &map(json!({"on": true, "n": null}))),
             Vec::<String>::new()
         );
+    }
+
+    /// The settings of the SeaweedFS operator: `watchNamespaces` and a cluster-wide RBAC exclude
+    /// each other, and a namespace is a DNS label.
+    fn watch_schema() -> Map<String, Value> {
+        map(json!({
+            "type": "object",
+            "properties": {
+                "watchNamespaces": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {"type": "string", "format": "namespace"}
+                },
+                "rbac": {"type": "object", "properties": {"clusterWide": {"type": "boolean"}}}
+            },
+            "not": {
+                "required": ["watchNamespaces", "rbac"],
+                "properties": {"rbac": {"required": ["clusterWide"], "properties": {"clusterWide": {"const": true}}}}
+            }
+        }))
+    }
+
+    #[test]
+    fn a_keyword_that_the_old_walk_ignored_is_checked() {
+        let schema = watch_schema();
+        let both = map(json!({"watchNamespaces": ["a"], "rbac": {"clusterWide": true}}));
+        assert_eq!(text(&schema, &both).len(), 1);
+        let empty = map(json!({"watchNamespaces": []}));
+        assert_eq!(text(&schema, &empty).len(), 1);
+        let bad = map(json!({"watchNamespaces": ["Not_A_Namespace"]}));
+        assert_eq!(text(&schema, &bad).len(), 1);
+        let fine = map(json!({"watchNamespaces": ["a", "b"], "rbac": {"clusterWide": false}}));
+        assert_eq!(text(&schema, &fine), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_schema_that_is_not_a_json_schema_is_a_problem() {
+        let schema = map(json!({"type": 7}));
+        let found = problems(&schema, &Map::new());
+        assert_eq!(found.len(), 1);
+        assert!(matches!(found[0].unmet, Unmet::BadSchema(_)));
     }
 }

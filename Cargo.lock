@@ -2948,6 +2948,7 @@ name = "zeabur-catalog-engine"
 version = "0.5.6"
 dependencies = [
  "base64 0.23.1",
+ "jsonschema",
  "k8s-openapi",
  "kube-core",
  "regex",
