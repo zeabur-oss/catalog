@@ -2345,7 +2345,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: rest
-        image: docker.io/postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf
+        image: docker.io/postgrest/postgrest:v16.7@sha256:0afce71736e4864fddcfe3c77b8cea5861e62252dba3639dc449ebfea6c643b4
         command:
         - postgrest
         ports:
@@ -2817,7 +2817,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: meta
-        image: docker.io/supabase/postgres-meta:v0.100.1@sha256:fb86956e979d155e44db9ab3a410177de84030472f71ef9119969c2cd50cc025
+        image: docker.io/supabase/postgres-meta:v1.1.1@sha256:8bd2a35fe2d514effadade36b0500de6f950812bacc5bc3ac688545246de678e
         ports:
         - name: http
           containerPort: 8080
