@@ -30,7 +30,7 @@ rke2:
   # RKE2 ships no storage class. A run on rke2 adds this one.
   localPath:
     version: v0.0.38 # renovate: github-releases rancher/local-path-provisioner
-    sha256: 9781b39c24f3f651bd6d6e41b561e04e4904bbdb6d4f8c7a6009df3a702dcd65 # deploy/local-path-storage.yaml
+    sha256: 85003e103b1582ec3e745ed89b3f6d9f92b669c8cab5324b9016014200d23fe8 # deploy/local-path-storage.yaml
 
 # KubeSolo enforces no NetworkPolicy and has one node.
 kubesolo:
