@@ -33,6 +33,13 @@ pub enum StrictProblem {
     UnknownField,
     /// A value the type reads as `Unknown`.
     UnknownValue,
+    /// The file has another number of entries in a list than the type read.
+    ListLength {
+        /// The entries of the typed list.
+        typed: usize,
+        /// The entries of the list as written.
+        raw: usize,
+    },
     /// The text is no valid file of the type.
     Decode {
         /// The parser's message.
@@ -45,6 +52,10 @@ impl fmt::Display for StrictProblem {
         match self {
             Self::UnknownField => f.write_str("unknown field"),
             Self::UnknownValue => f.write_str("unknown value"),
+            Self::ListLength { typed, raw } => write!(
+                f,
+                "the types read {typed} entries and the file has {raw}, so its fields are not checked"
+            ),
             Self::Decode { message } => f.write_str(message),
         }
     }
@@ -129,8 +140,29 @@ fn field_path(path: &serde_ignored::Path<'_>) -> FieldPath {
     }
 }
 
-fn items<'a>(raw: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
-    raw.get(key).and_then(Value::as_array).into_iter().flatten()
+/// Pairs each typed entry of the list `key` with the entry as written. A list of another length,
+/// or not a list, is a problem at `at` and pairs nothing.
+fn paired<'a, T>(
+    typed: impl IntoIterator<Item = T>,
+    raw: &'a Value,
+    key: &str,
+    at: &FieldPath,
+    problems: &mut Problems,
+) -> Vec<(T, &'a Value)> {
+    let typed: Vec<T> = typed.into_iter().collect();
+    let written: &[Value] = raw
+        .get(key)
+        .and_then(Value::as_array)
+        .map_or(&[], Vec::as_slice);
+    if typed.len() != written.len() {
+        let found = StrictProblem::ListLength {
+            typed: typed.len(),
+            raw: written.len(),
+        };
+        problems.push(at.clone().key(key), found);
+        return Vec::new();
+    }
+    typed.into_iter().zip(written).collect()
 }
 
 /// Checks the keys of a tagged part that has no struct of its own.
@@ -160,7 +192,11 @@ fn generate(generate: Option<Generate>, raw: &Value, at: &FieldPath, problems: &
 }
 
 fn inputs(generates: impl Iterator<Item = Option<Generate>>, raw: &Value, problems: &mut Problems) {
-    for (i, (input, raw)) in generates.zip(items(raw, "inputs")).enumerate() {
+    let root = FieldPath::root();
+    for (i, (input, raw)) in paired(generates, raw, "inputs", &root, problems)
+        .into_iter()
+        .enumerate()
+    {
         let raw = raw.get("generate").unwrap_or(&Value::Null);
         let at = FieldPath::root().key("inputs").index(i).key("generate");
         generate(input, raw, &at, problems);
@@ -182,18 +218,15 @@ impl Strict for Component {
         if self.security.pod_security == PodSecurity::Unknown {
             unknown(problems, root.clone().key("security").key("podSecurity"));
         }
-        for (i, (release, raw)) in self.releases.iter().zip(items(raw, "releases")).enumerate() {
+        let releases = paired(&self.releases, raw, "releases", &root, problems);
+        for (i, (release, raw)) in releases.into_iter().enumerate() {
             let at = root.clone().key("releases").index(i);
             let skip = &["type"];
             match release {
                 Release::Helm(helm) => {
                     drop(decode::<HelmRelease>(raw, &at, skip, problems));
-                    for (j, (g, raw)) in helm
-                        .generated
-                        .iter()
-                        .zip(items(raw, "generated"))
-                        .enumerate()
-                    {
+                    let generated = paired(&helm.generated, raw, "generated", &at, problems);
+                    for (j, (g, raw)) in generated.into_iter().enumerate() {
                         let raw = raw.get("generate").unwrap_or(&Value::Null);
                         let at = at.clone().key("generated").index(j).key("generate");
                         generate(Some(g.generate), raw, &at, problems);
@@ -204,7 +237,8 @@ impl Strict for Component {
                 Release::Unknown => unknown(problems, at.key("type")),
             }
         }
-        for (i, (secret, raw)) in self.secrets.iter().zip(items(raw, "secrets")).enumerate() {
+        let secrets = paired(&self.secrets, raw, "secrets", &root, problems);
+        for (i, (secret, raw)) in secrets.into_iter().enumerate() {
             let raw = raw.get("generate").unwrap_or(&Value::Null);
             let at = root.clone().key("secrets").index(i).key("generate");
             generate(secret.generate, raw, &at, problems);
@@ -260,13 +294,8 @@ impl Strict for SelectCase {
             distributions(d, &at.clone().key("distributions"), problems);
             keys(raw, &at, &["reason", "distributions"], problems);
         }
-        for (i, (warning, raw)) in self
-            .want
-            .warnings
-            .iter()
-            .zip(items(want, "warnings"))
-            .enumerate()
-        {
+        let warnings = paired(&self.want.warnings, want, "warnings", &want_at, problems);
+        for (i, (warning, raw)) in warnings.into_iter().enumerate() {
             let at = want_at.clone().key("warnings").index(i);
             match warning {
                 Warning::Untested { distribution, .. } => {
@@ -299,5 +328,46 @@ impl Strict for MeasurementFile {
                 unknown(problems, at.key("result"));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_raw_list_of_another_length_is_a_problem_and_pairs_nothing() {
+        let mut problems = Problems::new(Path::new("component.yaml"));
+        let raw = json!({"releases": [{"type": "helm"}]});
+        let typed = [1, 2];
+        let pairs = paired(typed, &raw, "releases", &FieldPath::root(), &mut problems);
+        assert_eq!(pairs, []);
+        let found = problems.into_vec();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].at, FieldPath::root().key("releases"));
+        assert_eq!(
+            found[0].kind,
+            StrictProblem::ListLength { typed: 2, raw: 1 }.into()
+        );
+    }
+
+    #[test]
+    fn lists_of_the_same_length_pair_by_position() {
+        let mut problems = Problems::new(Path::new("component.yaml"));
+        let raw = json!({"releases": [{"a": 1}, {"a": 2}]});
+        let pairs = paired(
+            ["x", "y"],
+            &raw,
+            "releases",
+            &FieldPath::root(),
+            &mut problems,
+        );
+        assert!(problems.is_empty());
+        assert_eq!(pairs.len(), 2);
+        assert_eq!(pairs[1].0, "y");
     }
 }

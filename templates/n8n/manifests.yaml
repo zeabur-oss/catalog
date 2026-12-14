@@ -41,7 +41,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: n8n
-        image: docker.io/n8nio/n8n:3.5.3@sha256:73d85edc6dac487862229d38374895863f83256059500002ecda47114e498636
+        image: docker.io/n8nio/n8n:3.5.4@sha256:711ef4abc9c40831af146ee4ee462761af299e24b204d05544f1f95acb325da2
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false
@@ -261,7 +261,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: task-runner
-        image: docker.io/n8nio/runners:3.5.3@sha256:0501045a5898aa5aaf1eee40288b162f84c98be0eade7d1c5bdf7244d0249e9b
+        image: docker.io/n8nio/runners:3.5.4@sha256:5c8e45754d04e6ebc72192d43b3a7bd48223d085c027b64ad243dbbcf7633af3
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false

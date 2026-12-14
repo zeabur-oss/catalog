@@ -423,7 +423,7 @@ fn release_settings(
         found.push(at, ComponentProblem::Settings { message });
         return;
     }
-    let validator = match settings_validator(&release.settings) {
+    let validator = match zeabur_catalog_engine::settings::validator(&release.settings) {
         Ok(validator) => validator,
         Err(message) => {
             found.push(at_settings, ComponentProblem::Settings { message });
@@ -440,14 +440,6 @@ fn release_settings(
             .join(field_path(error.instance_path()));
         fixture.push(at, ComponentProblem::OutsideSettings { message });
     }
-}
-
-/// The validator of a release's `settings`, a JSON Schema of draft 2020-12 that asserts `format`.
-pub(crate) fn settings_validator(settings: &Values) -> Result<jsonschema::Validator, String> {
-    jsonschema::draft202012::options()
-        .should_validate_formats(true)
-        .build(&Value::Object(settings.clone()))
-        .map_err(|e| e.to_string())
 }
 
 /// Adds a problem for each setting below `schema`, at `at`, that holds no other setting and has
@@ -695,6 +687,37 @@ mod tests {
         assert!(validator.is_valid(&component));
         component["metadata"]["homepage"] = Value::from("not a URL");
         assert!(!validator.is_valid(&component));
+    }
+
+    #[test]
+    fn a_namespace_setting_is_a_namespace_name() {
+        let settings: Values = serde_json::from_value(json!({
+            "type": "array",
+            "items": {"type": "string", "format": "namespace"},
+        }))
+        .unwrap();
+        let validator = zeabur_catalog_engine::settings::validator(&settings).unwrap();
+        assert!(validator.is_valid(&json!(["team-a"])));
+        assert!(!validator.is_valid(&json!(["Team_A"])));
+    }
+
+    #[test]
+    fn seaweedfs_refuses_chosen_namespaces_with_every_namespace() {
+        let catalog = catalog();
+        let operator = &catalog.components["seaweedfs-operator"];
+        let Release::Helm(release) = &operator.releases[0] else {
+            panic!("a Helm release");
+        };
+        let validator = zeabur_catalog_engine::settings::validator(&release.settings).unwrap();
+        assert!(validator.is_valid(&json!({"rbac": {"clusterWide": true}})));
+        assert!(validator.is_valid(&json!({
+            "watchNamespaces": ["team-a"],
+            "rbac": {"clusterWide": false},
+        })));
+        assert!(!validator.is_valid(&json!({
+            "watchNamespaces": ["team-a"],
+            "rbac": {"clusterWide": true},
+        })));
     }
 
     #[test]
