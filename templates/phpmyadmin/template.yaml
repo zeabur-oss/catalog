@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: phpMyAdmin
+  # renovate: depName=docker.io/phpmyadmin
+  version: "5.2.3"
+  summary: A web interface for a MariaDB or MySQL server, over HTTPS.
+  locales:
+    zh-TW:
+      summary: "透過 HTTPS 管理 MariaDB 或 MySQL 伺服器的網頁介面。"
+    zh-CN:
+      summary: "通过 HTTPS 管理 MariaDB 或 MySQL 服务器的网页界面。"
+  license: GPL-2.0-only
+  # Also: https://github.com/phpmyadmin/docker
+  homepage: https://www.phpmyadmin.net/
+  docs: https://docs.phpmyadmin.net/
+
+requires: [{component: traefik}, {component: cert-manager}]
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: phpmyadmin}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: networking.k8s.io, kind: Ingress, name: phpmyadmin}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: phpmyadmin}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: databaseHost
+    label: Database host
+    description: >-
+      The MariaDB or MySQL server that phpMyAdmin signs in to, such as the
+      service name mariadb of the MariaDB template in the same project.
+    locales:
+      zh-TW: {label: 資料庫主機, description: "phpMyAdmin 要登入的 MariaDB 或 MySQL 伺服器，例如同一個專案裡 MariaDB 範本的服務名稱 mariadb。"}
+      zh-CN: {label: 数据库主机, description: "phpMyAdmin 要登录的 MariaDB 或 MySQL 服务器，例如同一个项目里 MariaDB 模板的服务名称 mariadb。"}
+    required: false
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$', default: mariadb}
+    patches:
+      - target: {group: apps, kind: Deployment, name: phpmyadmin}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/1/value, value: $value}
+  - name: databasePort
+    label: Database port
+    description: The port of the database server.
+    locales:
+      zh-TW: {label: 資料庫連接埠, description: "資料庫伺服器的連接埠。"}
+      zh-CN: {label: 数据库端口, description: "数据库服务器的端口。"}
+    required: false
+    schema: {type: string, pattern: '^[1-9][0-9]{0,4}$', default: "3306"}
+    patches:
+      - target: {group: apps, kind: Deployment, name: phpmyadmin}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/2/value, value: $value}
+  - name: blowfishSecret
+    description: Key that phpMyAdmin encrypts the sign-in cookie with.
+    generate: {type: random, bytes: 16, encoding: hex}
+    secretRef: {name: phpmyadmin-secrets, key: blowfish-secret}
+    schema: {type: string, pattern: '^[0-9a-f]{32}$'}
+
+security:
+  summary: >-
+    The Pod has no Kubernetes API access. It runs as the non-root www-data
+    user with a read-only filesystem and no extra system privileges. The
+    sign-in page reaches only the database server you chose, and the setup
+    script is not in the image.
+  locales:
+    zh-TW:
+      summary: "Pod 不能存取 Kubernetes API。以非 root 的 www-data 使用者執行，檔案系統唯讀，沒有任何額外的系統權限。登入頁只會連到你選的資料庫伺服器，映像檔裡也沒有設定精靈。"
+    zh-CN:
+      summary: "Pod 不能访问 Kubernetes API。以非 root 的 www-data 用户运行，文件系统只读，没有任何额外的系统权限。登录页只会连接你选的数据库服务器，镜像里也没有设置向导。"
+  risks:
+    - risk: The sign-in page is public, so anyone who finds the domain can try database user names and passwords.
+      mitigation: >-
+        phpMyAdmin connects only to the database host from the install form.
+        Use strong database passwords, and sign in with a user that has only
+        the privileges you need.
+      locales:
+        zh-TW:
+          risk: "登入頁是公開的，找到網域的人都能嘗試資料庫的使用者名稱和密碼。"
+          mitigation: "phpMyAdmin 只會連到安裝表單填的資料庫主機。請用強度足夠的資料庫密碼，並以只有必要權限的使用者登入。"
+        zh-CN:
+          risk: "登录页是公开的，找到域名的人都能尝试数据库的用户名和密码。"
+          mitigation: "phpMyAdmin 只会连接安装表单填的数据库主机。请使用强度足够的数据库密码，并以只有必要权限的用户登录。"
