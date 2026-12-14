@@ -1,0 +1,199 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: Supabase
+  # renovate: depName=docker.io/supabase/studio
+  version: "2026.11.30-sha-2135b29"
+  summary: An open source Postgres development platform with an API, sign-in, realtime updates, file storage and the Studio dashboard.
+  locales:
+    zh-TW:
+      summary: "開源的 Postgres 開發平台，附 API、登入、即時更新、檔案儲存和 Studio 管理介面。"
+    zh-CN:
+      summary: "开源的 Postgres 开发平台，带 API、登录、实时更新、文件存储和 Studio 管理界面。"
+  license: Apache-2.0 AND MIT AND PostgreSQL
+  # Also: https://github.com/supabase/supabase/tree/master/docker, https://github.com/supabase-community/supabase-kubernetes
+  homepage: https://github.com/supabase/supabase
+  docs: https://supabase.com/docs/guides/self-hosting/docker
+
+requires:
+  - {component: traefik}
+  - {component: cert-manager}
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: supabase}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: supabase-auth}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: supabase-storage}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: supabase-studio}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: networking.k8s.io, kind: Ingress, name: supabase}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: supabase}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: jwtSecret
+    description: Signs and checks every Supabase JWT, including the anon and service_role keys. Changing it signs new keys and signs every user out.
+    generate: {type: random, bytes: 32, encoding: hex}
+    secretRef: {name: supabase-secrets, key: jwt-secret}
+    schema: {type: string, pattern: '^[0-9a-f]{64}$'}
+  - name: postgresPassword
+    description: Password of the postgres user and of the Supabase service users in the database.
+    generate: {type: random, bytes: 24, encoding: hex}
+    secretRef: {name: supabase-secrets, key: postgres-password}
+    schema: {type: string, pattern: '^[0-9a-f]{48}$'}
+  - name: dashboardPassword
+    description: Password of the user supabase that signs in to Studio.
+    generate: {type: random, bytes: 24, encoding: base64url}
+    secretRef: {name: supabase-secrets, key: dashboard-password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{32}$'}
+  - name: secretKeyBase
+    description: Secret that Realtime signs its sessions with.
+    generate: {type: random, bytes: 64, encoding: base64url}
+    secretRef: {name: supabase-secrets, key: secret-key-base}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{86}$'}
+  - name: realtimeDbEncKey
+    description: Key that Realtime encrypts its tenant settings in the database with.
+    generate: {type: random, bytes: 12, encoding: base64url}
+    secretRef: {name: supabase-secrets, key: realtime-db-enc-key}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{16}$'}
+  - name: releaseCookie
+    description: Shared secret of the Erlang node of Realtime.
+    generate: {type: random, bytes: 32, encoding: hex}
+    secretRef: {name: supabase-secrets, key: release-cookie}
+    schema: {type: string, pattern: '^[0-9a-f]{64}$'}
+  - name: pgMetaCryptoKey
+    description: Key that Studio and postgres-meta encrypt connection strings with.
+    generate: {type: random, bytes: 32, encoding: hex}
+    secretRef: {name: supabase-secrets, key: pg-meta-crypto-key}
+    schema: {type: string, pattern: '^[0-9a-f]{64}$'}
+  - name: s3AccessKeyId
+    description: Access key ID of the S3-compatible API of Storage.
+    generate: {type: random, bytes: 16, encoding: hex}
+    secretRef: {name: supabase-secrets, key: s3-access-key-id}
+    schema: {type: string, pattern: '^[0-9a-f]{32}$'}
+  - name: s3AccessKeySecret
+    description: Secret access key of the S3-compatible API of Storage.
+    generate: {type: random, bytes: 32, encoding: hex}
+    secretRef: {name: supabase-secrets, key: s3-access-key-secret}
+    schema: {type: string, pattern: '^[0-9a-f]{64}$'}
+
+security:
+  summary: >-
+    Everything runs in its own namespace. Images are pinned by digest and every
+    workload runs as a non-root user with a read-only root filesystem. Every
+    password and key is generated at deploy time. Only the gateway is public,
+    over HTTPS, and Studio is behind a password.
+  locales:
+    zh-TW:
+      summary: "所有東西都在自己的命名空間裡執行。映像檔以 digest 固定版本，每個工作負載都用非 root 使用者執行，根檔案系統唯讀。所有密碼和金鑰都在部署時產生。只有閘道對外公開，走 HTTPS，Studio 有密碼保護。"
+    zh-CN:
+      summary: "所有东西都在自己的命名空间里运行。镜像以 digest 固定版本，每个工作负载都用非 root 用户运行，根文件系统只读。所有密码和密钥都在部署时生成。只有网关对外公开，走 HTTPS，Studio 有密码保护。"
+  unauthenticated: [supabase-studio, supabase-meta]
+  risks:
+    - risk: >-
+        Studio, the dashboard, has no sign-in of its own, and postgres-meta,
+        which Studio uses to run SQL, has no sign-in either. Anyone who reaches
+        them can read and change the whole database.
+      mitigation: >-
+        The gateway asks for a password before it shows Studio. The user is
+        supabase and the password is generated. NetworkPolicies let only the
+        gateway reach Studio, and only the gateway and Studio reach
+        postgres-meta. Through the gateway, postgres-meta also needs the
+        service_role key. To limit who can open Studio at all, add an IP limit
+        in the service's network settings.
+      locales:
+        zh-TW:
+          risk: "管理介面 Studio 本身沒有登入機制，Studio 用來執行 SQL 的 postgres-meta 也沒有。連得到它們的人就能讀取、修改整個資料庫。"
+          mitigation: "閘道會先要求密碼才顯示 Studio，使用者是 supabase，密碼是自動產生的。NetworkPolicy 只讓閘道連到 Studio，只讓閘道和 Studio 連到 postgres-meta。經過閘道時，postgres-meta 還要 service_role 金鑰。想限制誰能打開 Studio，可以在服務的網路設定加上 IP 限制。"
+        zh-CN:
+          risk: "管理界面 Studio 本身没有登录机制，Studio 用来执行 SQL 的 postgres-meta 也没有。连得到它们的人就能读取、修改整个数据库。"
+          mitigation: "网关会先要求密码才显示 Studio，用户是 supabase，密码是自动生成的。NetworkPolicy 只让网关连到 Studio，只让网关和 Studio 连到 postgres-meta。经过网关时，postgres-meta 还要 service_role 密钥。想限制谁能打开 Studio，可以在服务的网络设置加上 IP 限制。"
+    - risk: >-
+        The service_role key skips Row Level Security, so it can read and
+        change every row through the API. The anon key is meant for browsers
+        and is public, so tables without Row Level Security are open to
+        everyone.
+      mitigation: >-
+        Keep the service_role key on servers only, never in an app or a web
+        page. Turn on Row Level Security for every table in an exposed schema
+        and write policies for it. Studio warns about tables without it.
+      locales:
+        zh-TW:
+          risk: "service_role 金鑰會略過 Row Level Security，可以透過 API 讀寫每一列資料。anon 金鑰是給瀏覽器用的，等於公開，所以沒開 Row Level Security 的資料表所有人都碰得到。"
+          mitigation: "service_role 金鑰只放在伺服器上，不要放進 App 或網頁。公開 schema 裡的每張資料表都要開啟 Row Level Security 並寫好規則。Studio 會提醒你哪些資料表還沒開。"
+        zh-CN:
+          risk: "service_role 密钥会跳过 Row Level Security，可以通过 API 读写每一行数据。anon 密钥是给浏览器用的，等于公开，所以没开 Row Level Security 的数据表所有人都碰得到。"
+          mitigation: "service_role 密钥只放在服务器上，不要放进 App 或网页。公开 schema 里的每张数据表都要开启 Row Level Security 并写好规则。Studio 会提醒你哪些数据表还没开。"
+    - risk: >-
+        The database runs the Supabase build of PostgreSQL in a plain
+        Deployment, not in CloudNativePG. Supabase needs its own image, with
+        its extensions, roles and first-start scripts, which CloudNativePG
+        cannot run. The Zeabur OSS Backups tab therefore does not cover it.
+      mitigation: >-
+        You own the backups. Dump the database on a schedule with pg_dump, as
+        the README shows, and keep the dumps outside the cluster. Uploaded
+        files are on their own volume, so back them up too.
+      locales:
+        zh-TW:
+          risk: "資料庫跑的是 Supabase 版的 PostgreSQL，放在一般的 Deployment 裡，不是 CloudNativePG。Supabase 需要自己的映像檔，裡面有它的擴充套件、角色和首次啟動腳本，CloudNativePG 跑不了。所以 Zeabur OSS 的「備份」分頁不涵蓋這個資料庫。"
+          mitigation: "備份由你自己負責。照 README 的做法定期用 pg_dump 匯出資料庫，並把匯出檔存在叢集外面。上傳的檔案在另一個磁碟區上，也要一起備份。"
+        zh-CN:
+          risk: "数据库运行的是 Supabase 版的 PostgreSQL，放在普通的 Deployment 里，不是 CloudNativePG。Supabase 需要自己的镜像，里面有它的扩展、角色和首次启动脚本，CloudNativePG 运行不了。所以 Zeabur OSS 的「备份」页签不覆盖这个数据库。"
+          mitigation: "备份由你自己负责。按 README 的做法定期用 pg_dump 导出数据库，并把导出文件存在集群外面。上传的文件在另一个卷上，也要一起备份。"
+    - risk: >-
+        Email sign-up is on, but no SMTP server is configured, so Supabase
+        cannot send confirmation, magic link or password reset mail. Phone
+        sign-up is off.
+      mitigation: >-
+        Configure SMTP before you let users sign up, as the README shows. To
+        close sign-up, set GOTRUE_DISABLE_SIGNUP to true on the supabase-auth
+        service.
+      locales:
+        zh-TW:
+          risk: "Email 註冊是開著的，但沒有設定 SMTP 伺服器，所以 Supabase 寄不出確認信、魔法連結和重設密碼信。手機註冊是關閉的。"
+          mitigation: "讓使用者註冊之前，先照 README 設定好 SMTP。想關閉註冊，就在 supabase-auth 服務把 GOTRUE_DISABLE_SIGNUP 設成 true。"
+        zh-CN:
+          risk: "Email 注册是开着的，但没有设置 SMTP 服务器，所以 Supabase 发不出确认邮件、魔法链接和重置密码邮件。手机注册是关闭的。"
+          mitigation: "让用户注册之前，先按 README 设置好 SMTP。想关闭注册，就在 supabase-auth 服务把 GOTRUE_DISABLE_SIGNUP 设成 true。"
+    - risk: >-
+        The anon and service_role keys are signed from jwtSecret when the
+        Pods start, and are valid until 2035. Anyone who learns jwtSecret can
+        sign keys of any role.
+      mitigation: >-
+        Keep Secret supabase-secrets private. If jwtSecret leaks, change it
+        and restart every service. The keys then change, every user is signed
+        out, and your apps need the new anon key.
+      locales:
+        zh-TW:
+          risk: "anon 和 service_role 金鑰是 Pod 啟動時用 jwtSecret 簽出來的，有效到 2035 年。知道 jwtSecret 的人可以簽出任何角色的金鑰。"
+          mitigation: "不要外流 Secret supabase-secrets。萬一 jwtSecret 外流，就更換它並重新啟動所有服務。金鑰會跟著改變，所有使用者都會被登出，你的 App 也要換上新的 anon 金鑰。"
+        zh-CN:
+          risk: "anon 和 service_role 密钥是 Pod 启动时用 jwtSecret 签出来的，有效到 2035 年。知道 jwtSecret 的人可以签出任何角色的密钥。"
+          mitigation: "不要外泄 Secret supabase-secrets。万一 jwtSecret 外泄，就更换它并重启所有服务。密钥会跟着改变，所有用户都会被登出，你的 App 也要换上新的 anon 密钥。"
