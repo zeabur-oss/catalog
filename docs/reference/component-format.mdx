@@ -127,6 +127,17 @@ A Helm release has two layers. Its `values` are the catalog's layer: Zeabur writ
 
 `settings` is a JSON Schema (draft 2020-12) object over the values a person may set in a release. Zeabur draws its form from it. A default goes into `values` with a comment, not into the schema. A `required` setting is one that a person sets before the install. A path through a list uses `items` or `prefixItems`, and a person sets the whole list, because Helm replaces a list. `zeabur-catalog check` makes sure that `settings` is a valid schema, that every setting that holds no other setting has a `description`, and that the release `values` with the Rust test overrides pass it.
 
+A string with `format: namespace` is the name of a namespace, an RFC 1123 label. Zeabur shows a list of such strings as a project picker. A chart whose controller watches chosen namespaces lists them this way:
+
+```yaml
+settings:
+  type: object
+  properties:
+    watchNamespaces:
+      type: array
+      items: {type: string, format: namespace, description: A namespace the operator manages.}
+```
+
 `generated` lists values that Zeabur makes once, at the first install, and writes at `path` into the person's layer. `path` is dotted keys into the values.
 
 An `inline` release may have `inputs`, with the `schema` and `patches` of [template inputs](template-format.mdx#inputs). Its `manifests` work as written, and the values a person gives patch its objects. VictoriaLogs takes a `storageClass` for its volume this way. An inline input is never generated. An installer keeps the values in the `catalog.zeabur.com/inputs` annotation of each object, a JSON object of input names to values, so a later install that gives none keeps them.

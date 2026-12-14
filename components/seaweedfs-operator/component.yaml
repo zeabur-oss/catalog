@@ -27,15 +27,15 @@ releases:
     namespace: seaweedfs-operator
     repo: https://seaweedfs.github.io/seaweedfs-operator/
     chart: seaweedfs-operator
-    version: 0.1.49
-    chartDigest: sha256:acd354e674c5ec094e06d44365d12af37a855b163ac9ec30e28bd256e6daf8ea
+    version: 0.2.1
+    chartDigest: sha256:874126618037e313c3be2baad09fa65ddbeccce6a4e5363b9a6a7619cc16c853
     values:
       # Pinned by digest; a tag alone can move. An empty registry lets
       # repository hold the full name, which Renovate looks up.
       image:
         registry: ""
         repository: chrislusf/seaweedfs-operator
-        tag: 1.0.46@sha256:7ca371c12632ec213e0bf4fed2d31cb569355849f93331bed9c3fb8c5aa43a0b
+        tag: 1.0.48@sha256:70de7aeb5cb2dfac8c8eacafc3e24bdeb912e60128f31fb60b37278b1a69c050
       webhook:
         certManager:
           # cert-manager issues the webhook certificate instead of the chart's
@@ -60,6 +60,35 @@ releases:
         # The chart asks for 100m and 50Mi; it idles lower.
         requests: {cpu: 10m, memory: 64Mi}
         limits: {memory: 256Mi}
+      rbac:
+        # Chart 0.2 watches only its own namespace by default. Every namespace
+        # keeps the behaviour of chart 0.1 and serves every project.
+        clusterWide: true
+    # Watching chosen namespaces is the advanced setting. The chart refuses a
+    # list together with clusterWide.
+    settings:
+      type: object
+      properties:
+        watchNamespaces:
+          type: array
+          items:
+            type: string
+            format: namespace
+            description: A namespace where the operator manages SeaweedFS clusters.
+        rbac:
+          type: object
+          properties:
+            clusterWide:
+              type: boolean
+              description: Manage SeaweedFS clusters in every namespace, with rights to read and write every Secret in the cluster.
+      not:
+        required: [watchNamespaces, rbac]
+        properties:
+          watchNamespaces: {minItems: 1}
+          rbac:
+            required: [clusterWide]
+            properties:
+              clusterWide: {const: true}
 
 detection:
   crds: [seaweeds.seaweed.seaweedfs.com]
@@ -70,8 +99,9 @@ detection:
 
 security:
   summary: >
-    Manages pods, StatefulSets, Services, Secrets, PVCs, Jobs and Ingresses
-    for Seaweed objects in every namespace, and calls each cluster's admin API.
+    Reads and writes pods, StatefulSets, Services, Secrets, PVCs, Jobs and
+    Ingresses for Seaweed objects in every namespace, or only in the chosen
+    namespaces when clusterWide is off, and calls each cluster's admin API.
   podSecurity: restricted
 
 # The chart annotates its CRDs helm.sh/resource-policy: keep.

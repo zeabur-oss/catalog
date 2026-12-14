@@ -10,7 +10,7 @@ kind: Template
 metadata:
   name: n8n with workers
   # renovate: depName=docker.io/n8nio/n8n
-  version: "3.5.3"
+  version: "3.5.4"
   summary: Workflow automation in queue mode, with workers that run the executions, task runners, PostgreSQL and a Dragonfly queue.
   locales:
     zh-TW:

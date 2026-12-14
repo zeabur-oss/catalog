@@ -127,6 +127,17 @@ Helm release 有两层。`values` 是 catalog 这一层：Zeabur 把这些值写
 
 `settings` 是一个 JSON Schema（draft 2020-12）对象，描述用户可以在 release 里设置哪些值。Zeabur 用这份 schema 生成表单。默认值写在 `values` 里并加上注释，不写在 schema 里。设了 `required` 的设置，用户要在安装前填好。经过 list 的路径用 `items` 或 `prefixItems`，而且用户要设置整个 list，因为 Helm 会整个替换 list。`zeabur-catalog check` 会检查 `settings` 是有效的 schema、每个不再包含其他设置的设置都有 `description`，以及 release 的 `values` 叠加 Rust 测试的值后能通过 `settings`。
 
+设了 `format: namespace` 的字符串是 namespace 名称，也就是 RFC 1123 label。这种字符串的 list，Zeabur 会显示成项目选择器。如果 chart 的 controller 只监视指定的 namespace，就用这种方式列出：
+
+```yaml
+settings:
+  type: object
+  properties:
+    watchNamespaces:
+      type: array
+      items: {type: string, format: namespace, description: A namespace the operator manages.}
+```
+
 `generated` 列出 Zeabur 在首次安装时生成一次、写进用户那一层 `path` 的值。`path` 是以点分隔的 key。
 
 `inline` release 可以写 `inputs`，格式和[模板输入](template-format.mdx#输入)的 `schema`、`patches` 相同。它的 `manifests` 照原样就能运行，用户提供的值会修补里面的对象。VictoriaLogs 就是这样让用户指定卷的 `storageClass`。inline 的输入不会自动生成。

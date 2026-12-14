@@ -130,8 +130,8 @@ releases:
     namespace: zot
     repo: https://zotregistry.dev/helm-charts
     chart: zot
-    version: 0.1.137
-    chartDigest: sha256:170cd6ae89f49c7c5365a4072f8ac887c11fa0f1c0a3378222b75091afa44560
+    version: 0.1.139
+    chartDigest: sha256:a3b7cefd23d6e7326ace40f27d619900d4427953d7637d1816b5757b5621a785
     values:
       # Pinned by digest; a tag alone can move.
       image:
@@ -371,8 +371,8 @@ releases:
     type: helm
     namespace: builder-system
     chart: oci://ghcr.io/zeabur-oss/charts/zeabur-builder
-    version: 0.3.6
-    chartDigest: sha256:312e58ee05f8d28ab2779e768fff0073bbdabc51b00e44e6d77d6ff85e0a0977
+    version: 0.3.8
+    chartDigest: sha256:5ffd5523b44fa514376e47dcdb9005f595d5f6ae048253c66394080c7aa497df
     values:
       registry:
         # zot above: images go to zot.zot.svc:5000/<namespace>/<build>.
