@@ -119,6 +119,25 @@ mod tests {
     }
 
     #[test]
+    fn the_check_sees_unknown_fields_inside_a_manifest_and_an_inline_release() {
+        let manifest =
+            traefik().replace("    type: manifest\n", "    type: manifest\n    bogus: 1\n");
+        let at = FieldPath::root().key("releases").index(0).key("bogus");
+        assert!(strict_problems(&manifest).contains(&found(at, StrictProblem::UnknownField)));
+
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../components/cert-manager/component.yaml");
+        let text = std::fs::read_to_string(path).unwrap();
+        let inline = text.replace("    type: inline\n", "    type: inline\n    bogus: 1\n");
+        let at = FieldPath::root().key("releases").index(1).key("bogus");
+        let problems = strict_problems(&inline);
+        assert!(
+            problems.contains(&found(at, StrictProblem::UnknownField)),
+            "{problems:?}"
+        );
+    }
+
+    #[test]
     fn the_check_refuses_an_unknown_value() {
         let text = traefik().replace(
             "distributions: [k3s, rke2, kubesolo]",
