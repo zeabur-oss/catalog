@@ -15,12 +15,9 @@ pub(super) fn test(_store: &S3) -> TemplateTest {
 /// Exercises the installed template.
 async fn check(ctx: &Context<'_>) -> Result {
     // Mysql-ready.
-    ctx.until(
-        None,
-        "mysqlclusters.moco.cybozu.com/coai-mysql",
-        600,
-        |o| condition(o, "Healthy"),
-    )
+    ctx.until(None, "mysqlclusters.moco.cybozu.com/coai-mysql", 600, |o| {
+        condition(o, "Healthy")
+    })
     .await?;
     // Mysql-user-created.
     ctx.ready(None, "job/coai-mysql-app-setup", 600).await?;
