@@ -20,8 +20,8 @@ use zeabur_catalog_engine::steps::dynamic;
 use zeabur_catalog_engine::template::{Options, TEMPLATE_LABEL};
 use zeabur_catalog_format::order;
 use zeabur_catalog_kube::{
-    AppliedTemplate, KubeCluster, Run, apply_in_namespace, cache_dir, create_template_namespace,
-    delete_template, install, load_snapshot, manifest, remove, wait_template,
+    AppliedTemplate, KubeCluster, Run, apply_template, cache_dir, delete_template, install,
+    load_snapshot, manifest, remove, wait_template,
 };
 
 use crate::checks::{Context, SMOKE, condition, deadline};
@@ -183,33 +183,7 @@ impl Trial<'_> {
             if let Some(script) = fixture.node_setup {
                 node_setup(&mut self.ctx, script).await?;
             }
-            let mut fixture = components::test(id, &self.ctx.store);
-            // Helm must be able to create each scoped Role before the first Seaweed.
-            if id == "seaweedfs-operator" {
-                let namespace = match subject {
-                    Subject::Component(_) => {
-                        self.ctx.create_namespace(SMOKE, fixture.security).await?;
-                        SMOKE.to_owned()
-                    }
-                    Subject::Template(template_id) => {
-                        let file = template(self.snapshot, template_id)?;
-                        let name = format!("templates-e2e-{template_id}");
-                        self.template = Some(
-                            create_template_namespace(
-                                self.ctx.cluster,
-                                template_id,
-                                &file.template,
-                                &name,
-                            )
-                            .await?,
-                        );
-                        name
-                    }
-                };
-                let layer = fixture.settings.releases.entry(id.clone()).or_default();
-                layer.insert("watchNamespaces".into(), serde_json::json!([namespace]));
-                layer.insert("rbac".into(), serde_json::json!({"clusterWide":false}));
-            }
+            let fixture = components::test(id, &self.ctx.store);
             let values = Values::from([(id.clone(), fixture.settings)]);
             let measure = self.observation.is_some()
                 && matches!(subject, Subject::Component(subject) if subject == id);
@@ -254,9 +228,7 @@ impl Trial<'_> {
         match subject {
             Subject::Component(id) => {
                 let fixture = components::test(id, &self.ctx.store);
-                if id != "seaweedfs-operator" {
-                    self.ctx.create_namespace(SMOKE, fixture.security).await?;
-                }
+                self.ctx.create_namespace(SMOKE, fixture.security).await?;
                 if let Some(check) = fixture.check {
                     check(&mut self.ctx).await?;
                 }
@@ -316,7 +288,7 @@ spec: {selfSigned: {}}
             observation.versions = crate::observation::template_versions(id, file, &options)?;
         }
         let end = deadline(fixture.timeout);
-        apply_in_namespace(
+        let applied = apply_template(
             self.ctx.cluster,
             id,
             &file.template,
@@ -324,10 +296,9 @@ spec: {selfSigned: {}}
             options,
             &setup,
             end,
-            &mut self.template,
         )
         .await?;
-        let applied = self.template.as_ref().ok_or("missing template namespace")?;
+        let applied = self.template.insert(applied);
         wait_template(self.ctx.cluster, applied, end).await?;
         if let Some(check) = fixture.check {
             check(&mut self.ctx).await?;

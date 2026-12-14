@@ -127,7 +127,7 @@ Helm release 有兩層。`values` 是 catalog 這一層：Zeabur 把這些值寫
 
 `settings` 是一個 JSON Schema（draft 2020-12）物件，描述使用者可以在 release 裡設定哪些值。Zeabur 用這份 schema 產生表單。預設值寫在 `values` 裡並加上註解，不寫在 schema 裡。設了 `required` 的設定，使用者要在安裝前填好。經過 list 的路徑用 `items` 或 `prefixItems`，而且使用者要設定整個 list，因為 Helm 會整個取代 list。`zeabur-catalog check` 會檢查 `settings` 是有效的 schema、每個不再包含其他設定的設定都有 `description`，並用 `settings` 驗證 Rust 測試時實際使用的值。
 
-`watch` 指出哪些值決定 chart 的 controller 要監看哪些命名空間。`watch.namespaces` 是指向命名空間名稱 list 的 JSON Pointer，例如 `/watchNamespaces`。`watch.all` 是指向布林值的 JSON Pointer，設為 `true` 就改為監看所有命名空間，例如 `/rbac/clusterWide`。chart 沒有這種模式時，不用寫 `all`。Zeabur 會為 `namespaces` 顯示專案選擇器，為 `all` 顯示「所有命名空間」的選項，並把選擇寫進使用者那一層。`zeabur-catalog check` 會檢查 `namespaces` 指向 `settings` 裡的字串 list、`all` 指向 `settings` 裡的布林值，而且 release 的 `values` 不會一邊列出命名空間、一邊把 `all` 設為 `true`。
+設了 `format: namespace` 的字串是 namespace 名稱，也就是 RFC 1123 label。這種字串的 list，Zeabur 會顯示成專案選單。如果 chart 的 controller 只監看指定的 namespace，就用這種方式列出：
 
 ```yaml
 settings:
@@ -135,12 +135,7 @@ settings:
   properties:
     watchNamespaces:
       type: array
-      items: {type: string, description: Operator 管理的命名空間。}
-    rbac:
-      type: object
-      properties:
-        clusterWide: {type: boolean, description: 管理所有命名空間。}
-watch: {namespaces: /watchNamespaces, all: /rbac/clusterWide}
+      items: {type: string, format: namespace, description: A namespace the operator manages.}
 ```
 
 `generated` 列出 Zeabur 在第一次安裝時產生一次、寫進使用者那一層 `path` 的值。`path` 是以點分隔的 key。
