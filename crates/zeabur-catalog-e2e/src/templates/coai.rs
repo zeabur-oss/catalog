@@ -46,6 +46,22 @@ async fn check(ctx: &Context<'_>) -> Result {
     }
     .check(ctx, 60)
     .await?;
+    // Root-signs-in.
+    let output = ctx
+        .exec(
+            "coai-0",
+            "coai",
+            [
+                "sh",
+                "-c",
+                "wget -qO- --header 'Content-Type: application/json' --post-data \"{\\\"username\\\":\\\"root\\\",\\\"password\\\":\\\"$ROOT_PASSWORD\\\"}\" http://127.0.0.1:8094/api/login",
+            ],
+            60,
+        )
+        .await?;
+    if !output.contains("\"status\":true") {
+        return Err(format!("root cannot sign in: {output}").into());
+    }
     // Register-closed.
     Http {
         service: "coai",
