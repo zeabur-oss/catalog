@@ -1,0 +1,307 @@
+{
+  "id": "phpmyadmin",
+  "sourceDigest": "h1:mG5zkB8W+1TyiA8eGBX1089k16pAfsGnjd0ggP2swnE=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.",
+        "label": "Domain",
+        "locales": {
+          "zh-CN": {
+            "description": "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。",
+            "label": "域名"
+          },
+          "zh-TW": {
+            "description": "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。",
+            "label": "網域"
+          }
+        },
+        "name": "domain",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/0/value",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "phpmyadmin"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/rules/0/host",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/tls/0/hosts/0",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "phpmyadmin"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The cert-manager ClusterIssuer that signs the certificate of the domain.",
+        "label": "Certificate issuer",
+        "locales": {
+          "zh-CN": {
+            "description": "为域名签发证书的 cert-manager ClusterIssuer。",
+            "label": "证书签发者"
+          },
+          "zh-TW": {
+            "description": "替網域簽發憑證的 cert-manager ClusterIssuer。",
+            "label": "憑證簽發者"
+          }
+        },
+        "name": "clusterIssuer",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/annotations/cert-manager.io~1cluster-issuer",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "phpmyadmin"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The MariaDB or MySQL server that phpMyAdmin signs in to, such as the service name mariadb of the MariaDB template in the same project.",
+        "label": "Database host",
+        "locales": {
+          "zh-CN": {
+            "description": "phpMyAdmin 要登录的 MariaDB 或 MySQL 服务器，例如同一个项目里 MariaDB 模板的服务名称 mariadb。",
+            "label": "数据库主机"
+          },
+          "zh-TW": {
+            "description": "phpMyAdmin 要登入的 MariaDB 或 MySQL 伺服器，例如同一個專案裡 MariaDB 範本的服務名稱 mariadb。",
+            "label": "資料庫主機"
+          }
+        },
+        "name": "databaseHost",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/1/value",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "phpmyadmin"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "mariadb",
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The port of the database server.",
+        "label": "Database port",
+        "locales": {
+          "zh-CN": {
+            "description": "数据库服务器的端口。",
+            "label": "数据库端口"
+          },
+          "zh-TW": {
+            "description": "資料庫伺服器的連接埠。",
+            "label": "資料庫連接埠"
+          }
+        },
+        "name": "databasePort",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/2/value",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "phpmyadmin"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "3306",
+          "pattern": "^[1-9][0-9]{0,4}$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Key that phpMyAdmin encrypts the sign-in cookie with.",
+        "generate": {
+          "bytes": 16,
+          "encoding": "hex",
+          "type": "random"
+        },
+        "name": "blowfishSecret",
+        "schema": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "blowfish-secret",
+          "name": "phpmyadmin-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://docs.phpmyadmin.net/",
+      "homepage": "https://www.phpmyadmin.net/",
+      "license": "GPL-2.0-only",
+      "locales": {
+        "zh-CN": {
+          "summary": "通过 HTTPS 管理 MariaDB 或 MySQL 服务器的网页界面。"
+        },
+        "zh-TW": {
+          "summary": "透過 HTTPS 管理 MariaDB 或 MySQL 伺服器的網頁介面。"
+        }
+      },
+      "name": "phpMyAdmin",
+      "summary": "A web interface for a MariaDB or MySQL server, over HTTPS.",
+      "version": "5.2.3"
+    },
+    "requires": [
+      {
+        "component": "traefik"
+      },
+      {
+        "component": "cert-manager"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "Pod 不能访问 Kubernetes API。以非 root 的 www-data 用户运行，文件系统只读，没有任何额外的系统权限。登录页只会连接你选的数据库服务器，镜像里也没有设置向导。"
+        },
+        "zh-TW": {
+          "summary": "Pod 不能存取 Kubernetes API。以非 root 的 www-data 使用者執行，檔案系統唯讀，沒有任何額外的系統權限。登入頁只會連到你選的資料庫伺服器，映像檔裡也沒有設定精靈。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "phpMyAdmin 只会连接安装表单填的数据库主机。请使用强度足够的数据库密码，并以只有必要权限的用户登录。",
+              "risk": "登录页是公开的，找到域名的人都能尝试数据库的用户名和密码。"
+            },
+            "zh-TW": {
+              "mitigation": "phpMyAdmin 只會連到安裝表單填的資料庫主機。請用強度足夠的資料庫密碼，並以只有必要權限的使用者登入。",
+              "risk": "登入頁是公開的，找到網域的人都能嘗試資料庫的使用者名稱和密碼。"
+            }
+          },
+          "mitigation": "phpMyAdmin connects only to the database host from the install form. Use strong database passwords, and sign in with a user that has only the privileges you need.",
+          "risk": "The sign-in page is public, so anyone who finds the domain can try database user names and passwords."
+        }
+      ],
+      "summary": "The Pod has no Kubernetes API access. It runs as the non-root www-data user with a read-only filesystem and no extra system privileges. The sign-in page reaches only the database server you chose, and the setup script is not in the image."
+    },
+    "services": [
+      {
+        "name": "phpmyadmin",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "512Mi"
+          },
+          "requests": {
+            "cpu": "20m",
+            "memory": "64Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: phpmyadmin\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/phpmyadmin/\nspec:\n  replicas: 1\n  revisionHistoryLimit: 3\n  selector:\n    matchLabels: {app.kubernetes.io/name: phpmyadmin}\n  strategy:\n    type: RollingUpdate\n    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}\n  template:\n    metadata:\n      labels: {app.kubernetes.io/name: phpmyadmin, templates.zeabur.com/template: phpmyadmin}\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 33\n        runAsGroup: 33\n        fsGroup: 33\n        seccompProfile: {type: RuntimeDefault}\n      initContainers:\n        - name: config\n          image: docker.io/phpmyadmin:5.2.3@sha256:fdc649bd0f1aeef696807e6fe26fb727ccb82aea8505cf2740719b0132ab4fcd\n          command:\n            - sh\n            - -ec\n            - |\n              cp -RP /etc/phpmyadmin/. /work/phpmyadmin/\n              cp -RP /etc/apache2/. /work/apache2/\n              printf \"<?php\\n\\$cfg['blowfish_secret'] = '%s';\\n\" \"$BLOWFISH_SECRET\" > /work/phpmyadmin/config.secret.inc.php\n              touch /work/phpmyadmin/config.user.inc.php\n              sed -i 's/^Listen 80$/Listen 8080/' /work/apache2/ports.conf\n              sed -i 's/<VirtualHost \\*:80>/<VirtualHost *:8080>/' /work/apache2/sites-available/000-default.conf\n          env:\n            - name: BLOWFISH_SECRET\n              valueFrom:\n                secretKeyRef: {name: phpmyadmin-secrets, key: blowfish-secret}\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 10m, memory: 32Mi}\n            limits: {cpu: 200m, memory: 64Mi}\n          volumeMounts:\n            - {name: etc, mountPath: /work/phpmyadmin, subPath: phpmyadmin}\n            - {name: etc, mountPath: /work/apache2, subPath: apache2}\n      containers:\n        - name: phpmyadmin\n          image: docker.io/phpmyadmin:5.2.3@sha256:fdc649bd0f1aeef696807e6fe26fb727ccb82aea8505cf2740719b0132ab4fcd\n          command: [apache2-foreground]\n          ports: [{name: http, containerPort: 8080}]\n          env:\n            - {name: DOMAIN, value: example.com}\n            - {name: PMA_HOST, value: mariadb}\n            - {name: PMA_PORT, value: \"3306\"}\n            - {name: PMA_ABSOLUTE_URI, value: \"https://$(DOMAIN)/\"}\n            - {name: UPLOAD_LIMIT, value: 64M}\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 20m, memory: 64Mi}\n            limits: {cpu: \"1\", memory: 512Mi}\n          startupProbe:\n            httpGet: {path: /, port: http}\n            failureThreshold: 30\n            periodSeconds: 2\n          readinessProbe:\n            httpGet: {path: /, port: http}\n            periodSeconds: 10\n          livenessProbe:\n            httpGet: {path: /, port: http}\n            periodSeconds: 20\n          volumeMounts:\n            - {name: etc, mountPath: /etc/phpmyadmin, subPath: phpmyadmin, readOnly: true}\n            - {name: etc, mountPath: /etc/apache2, subPath: apache2, readOnly: true}\n            - {name: scratch, mountPath: /sessions, subPath: sessions}\n            - {name: scratch, mountPath: /var/www/html/tmp, subPath: cache}\n            - {name: scratch, mountPath: /var/run/apache2, subPath: run}\n            - {name: scratch, mountPath: /var/lock/apache2, subPath: lock}\n            - {name: scratch, mountPath: /tmp, subPath: tmp}\n      volumes:\n        - name: etc\n          emptyDir: {sizeLimit: 16Mi}\n        - name: scratch\n          emptyDir: {sizeLimit: 512Mi}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: phpmyadmin\nspec:\n  selector: {app.kubernetes.io/name: phpmyadmin}\n  ports: [{name: http, port: 8080, targetPort: http}]\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: phpmyadmin\n  annotations:\n    cert-manager.io/cluster-issuer: letsencrypt\nspec:\n  ingressClassName: traefik\n  tls:\n    - hosts: [example.com]\n      secretName: phpmyadmin-tls\n  rules:\n    - host: example.com\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: phpmyadmin\n                port: {name: http}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "phpmyadmin",
+          "kind": "Deployment",
+          "memory": "42Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/phpmyadmin",
+          "version": "5.2.3",
+          "digest": "sha256:fdc649bd0f1aeef696807e6fe26fb727ccb82aea8505cf2740719b0132ab4fcd"
+        }
+      ],
+      "sourceDigest": "h1:mG5zkB8W+1TyiA8eGBX1089k16pAfsGnjd0ggP2swnE=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-14"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

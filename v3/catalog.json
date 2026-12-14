@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.7.13",
-    "commit": "de862cbc8b4e6ed42f1fb689f997c1d84bd3d48d"
+    "version": "0.7.14",
+    "commit": "b864e91674f7090f847ab68c2023eb6a44176257"
   },
   "kubernetes": [
     "1.34.0",
@@ -151,8 +151,16 @@
       "sourceDigest": "h1:ONLpw7DCouMUxetGE36wS6/TJzjOMMbQqeCdxy+04zk="
     },
     {
+      "id": "caddy",
+      "sourceDigest": "h1:Obz8LHdo/ERoNMQyDUxolXziy/CjtKIykLapcX4fHEk="
+    },
+    {
       "id": "cliproxyapi",
       "sourceDigest": "h1:yW8q6bTOGJfDouQy5BYr+M6GHfCIT4OGsOJQOYoliCU="
+    },
+    {
+      "id": "coai",
+      "sourceDigest": "h1:v5Tv9FAdhzbPvka/bkWXh271EjlmYCHEXQzu36L8Qtg="
     },
     {
       "id": "code-server",
@@ -193,6 +201,10 @@
     {
       "id": "hermes-agent",
       "sourceDigest": "h1:qoSPID0X4r5W8HD4FEGD9XjyzBxbbya/DJTIbDfEUqQ="
+    },
+    {
+      "id": "langbot",
+      "sourceDigest": "h1:OKlGlGb3wNUy9t3V3RHn8puVV9S3aA8K/DCroRt//rQ="
     },
     {
       "id": "librechat",
@@ -251,6 +263,10 @@
       "sourceDigest": "h1:SAH08q5hbm67YvdCfq26lURapVvdCU5AMGRg2qqWcF0="
     },
     {
+      "id": "n8n-queue",
+      "sourceDigest": "h1:SeaLBt6NjQTniR8zcycEuMHlYPAwufmeeHYVBa2EWJM="
+    },
+    {
       "id": "n8n-sqlite",
       "sourceDigest": "h1:kHtqiInMJxU96MF4ItPR5gSuw4+U0M4U/nQy5YoeWU8="
     },
@@ -291,6 +307,10 @@
       "sourceDigest": "h1:FFUsqkGPGaf1aVfrIjM+g5mypNabm7AnDE90DB4Y+VA="
     },
     {
+      "id": "phpmyadmin",
+      "sourceDigest": "h1:mG5zkB8W+1TyiA8eGBX1089k16pAfsGnjd0ggP2swnE="
+    },
+    {
       "id": "postgresql",
       "sourceDigest": "h1:xEqSd+lqMAMN+5foTIlwKpYNL0vY05lEz8VhrwdDGzU="
     },
@@ -317,6 +337,14 @@
     {
       "id": "sillytavern",
       "sourceDigest": "h1:q5QvA4I3HTlQfBhYYv0B5QMAg1ffE44LDsjHIYbg0o4="
+    },
+    {
+      "id": "simplehub",
+      "sourceDigest": "h1:WtrDCeO3k+x7gZRc1H72C4s+QuqZx0TwKCtxnLQzcLg="
+    },
+    {
+      "id": "supabase",
+      "sourceDigest": "h1:Z5oBLJa7VWsNDWVJ4uY0mRaNd/XdejKp++pBrkbzb4k="
     },
     {
       "id": "umami",

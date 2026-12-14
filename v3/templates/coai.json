@@ -1,0 +1,390 @@
+{
+  "id": "coai",
+  "sourceDigest": "h1:v5Tv9FAdhzbPvka/bkWXh271EjlmYCHEXQzu36L8Qtg=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.",
+        "label": "Domain",
+        "locales": {
+          "zh-CN": {
+            "description": "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。",
+            "label": "域名"
+          },
+          "zh-TW": {
+            "description": "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。",
+            "label": "網域"
+          }
+        },
+        "name": "domain",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/rules/0/host",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/tls/0/hosts/0",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "coai"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The cert-manager ClusterIssuer that signs the certificate of the domain.",
+        "label": "Certificate issuer",
+        "locales": {
+          "zh-CN": {
+            "description": "为域名签发证书的 cert-manager ClusterIssuer。",
+            "label": "证书签发者"
+          },
+          "zh-TW": {
+            "description": "替網域簽發憑證的 cert-manager ClusterIssuer。",
+            "label": "憑證簽發者"
+          }
+        },
+        "name": "clusterIssuer",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/annotations/cert-manager.io~1cluster-issuer",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "coai"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Password of the root account, set once before the web UI starts. Change it in CoAI after you sign in; the Secret is not applied again.",
+        "generate": {
+          "bytes": 24,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "rootPassword",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{32}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "root-password",
+          "name": "coai-secrets"
+        }
+      },
+      {
+        "description": "Signs the sign-in tokens. Rotating it signs everyone out.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "hex",
+          "type": "random"
+        },
+        "name": "secret",
+        "schema": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "secret",
+          "name": "coai-secrets"
+        }
+      },
+      {
+        "description": "Password for the least-privilege coai MySQL application user.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "databasePassword",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "coai-mysql-app"
+        }
+      },
+      {
+        "description": "Password of the Dragonfly cache.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "redisPassword",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "redis-password",
+          "name": "coai-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://github.com/coaidev/coai#readme",
+      "homepage": "https://coai.dev/",
+      "license": "Apache-2.0 AND GPL-2.0-only AND BUSL-1.1",
+      "locales": {
+        "zh-CN": {
+          "summary": "CoAI（原名 ChatNio），可接入多家模型服务商的聊天网站，搭配 MySQL 和 Dragonfly，并预先建好 root 账号。"
+        },
+        "zh-TW": {
+          "summary": "CoAI（原名 ChatNio），可接多家模型服務商的聊天網站，搭配 MySQL 和 Dragonfly，並先建好 root 帳號。"
+        }
+      },
+      "name": "CoAI",
+      "summary": "CoAI (formerly ChatNio), a chat site for many model providers, with MySQL, Dragonfly and a root account ready.",
+      "version": "4.25.0"
+    },
+    "requires": [
+      {
+        "component": "traefik"
+      },
+      {
+        "component": "cert-manager"
+      },
+      {
+        "component": "moco"
+      },
+      {
+        "component": "dragonfly-operator"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "CoAI 以 UID 1000 运行，文件系统只读，没有 Kubernetes 令牌，也去掉了所有额外的系统权限。它以只有自己数据库权限的用户连接 MySQL，并用自动生成的密码连接 Dragonfly。网页界面开始接收流量之前，root 账号就已设好自动生成的密码，注册也已关闭。对外连接没有限制。"
+        },
+        "zh-TW": {
+          "summary": "CoAI 以 UID 1000 執行，檔案系統唯讀，沒有 Kubernetes 權杖，也拿掉了所有額外的系統權限。它以只有自己資料庫權限的使用者連到 MySQL，並用自動產生的密碼連到 Dragonfly。網頁介面開始接收流量之前，root 帳號就已設好自動產生的密碼，註冊也已關閉。對外連線沒有限制。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "CoAI 启动前，设置容器会把 root 的密码设成 coai-secrets/root-password。模板关闭了注册；想让访客注册，再到管理设置打开。",
+              "risk": "CoAI 会用众所周知的默认密码创建 root 账号，而且任何人都能注册。"
+            },
+            "zh-TW": {
+              "mitigation": "CoAI 啟動前，設定容器會把 root 的密碼設成 coai-secrets/root-password。範本關閉了註冊；想讓訪客註冊，再到管理設定打開。",
+              "risk": "CoAI 會用眾所皆知的預設密碼建立 root 帳號，而且任何人都能註冊。"
+            }
+          },
+          "mitigation": "Before CoAI starts, a setup container sets the password of root to coai-secrets/root-password. The template turns sign-up off; turn it on in the admin settings if you want visitors to register.",
+          "risk": "CoAI creates the account root with a well-known default password, and anyone can sign up."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "只有 CoAI 的 Pod 会挂载这个数据卷。请把它的备份当成机密保管。",
+              "risk": "CoAI 会把管理设置，包括模型渠道的 API 密钥和数据库、缓存的密码，以明文存到数据卷 coai-data 上的 config.yaml。"
+            },
+            "zh-TW": {
+              "mitigation": "只有 CoAI 的 Pod 會掛載這個磁碟區。請把它的備份當成機密保管。",
+              "risk": "CoAI 會把管理設定，包括模型管道的 API 金鑰和資料庫、快取的密碼，以明文存到磁碟區 coai-data 上的 config.yaml。"
+            }
+          },
+          "mitigation": "Only the CoAI Pod mounts the volume. Treat backups of it as secrets.",
+          "risk": "CoAI saves its admin settings, including the API keys of model channels and the database and cache passwords, in plain text to config.yaml on the volume coai-data."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "模板以 digest 固定最后一个版本，并保持关闭注册。请关注上游仓库；如果有漏洞一直没修，请改用其他应用。",
+              "risk": "CoAI 的仓库自 2026 年 3 月起就没有新的提交，安全修复可能不会再出现。"
+            },
+            "zh-TW": {
+              "mitigation": "範本以 digest 固定最後一個版本，並維持關閉註冊。請留意上游 repository；如果有漏洞一直沒修，請改用其他應用程式。",
+              "risk": "CoAI 的 repository 自 2026 年 3 月起就沒有新的 commit，安全性修正可能不會再出現。"
+            }
+          },
+          "mitigation": "The template pins the last release by digest and keeps sign-up closed. Watch the upstream repository, and move to another app if a vulnerability stays unfixed.",
+          "risk": "The CoAI repository has had no commits since March 2026, so security fixes may not come."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "moco 组件会为每个集群创建权限。CoAI 以 coai 用户连接，这个用户只有 coai 数据库的权限。CoAI 的 Pod 没有令牌。",
+              "risk": "MOCO 的数据库 Pod 会运行 MOCO 的 agent，由 moco 组件配置。MOCO 把 MySQL 管理员密码放在机密 moco-coai-mysql。"
+            },
+            "zh-TW": {
+              "mitigation": "moco 元件會替每個叢集建立權限。CoAI 以 coai 使用者連線，這個使用者只有 coai 資料庫的權限。CoAI 的 Pod 沒有權杖。",
+              "risk": "MOCO 的資料庫 Pod 會執行 MOCO 的 agent，由 moco 元件設定。MOCO 把 MySQL 管理員密碼放在機密 moco-coai-mysql。"
+            }
+          },
+          "mitigation": "The moco component creates the permissions for each cluster. CoAI connects as the coai user, which has rights on the coai database only. The CoAI Pod has no token.",
+          "risk": "The MOCO database Pods run MOCO's agent, which the moco component configures, and MOCO keeps the MySQL administrator passwords in the Secret moco-coai-mysql."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "模板说明里有写明许可证。请只在固定版本的授权范围内使用，或另外获得授权。Apache-2.0 的 operator 并不会改变引擎的许可。",
+              "risk": "Dragonfly 引擎采用 BUSL-1.1 许可，源码可看但不算开源。它的附加使用授权不允许你把 Dragonfly 作为托管服务或内存数据库产品提供给第三方。"
+            },
+            "zh-TW": {
+              "mitigation": "範本說明裡有寫明授權。請只在固定版本的授權範圍內使用，或另外取得授權。Apache-2.0 的 operator 並不會改變引擎的授權。",
+              "risk": "Dragonfly 引擎採用 BUSL-1.1 授權，原始碼可看但不算開源。它的額外使用授權不允許你把 Dragonfly 當成託管服務或記憶體資料庫產品提供給第三方。"
+            }
+          },
+          "mitigation": "The template description names the license. Use it only within the pinned license grant, or get a separate license. The Apache-2.0 operator does not change the engine's license.",
+          "risk": "The Dragonfly engine uses the BUSL-1.1 license, which is source-available. Its Additional Use Grant excludes offering Dragonfly to third parties as a hosted or managed service or as an in-memory data store product."
+        }
+      ],
+      "summary": "CoAI runs as UID 1000 with a read-only filesystem, no Kubernetes token and all extra system privileges removed. It connects to MySQL as a user with rights on its own database only, and to Dragonfly with a generated password. The root account gets a generated password before the web UI takes traffic, and sign-up is closed. Outbound traffic is not limited."
+    },
+    "services": [
+      {
+        "name": "coai",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8094
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "2",
+            "memory": "1Gi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "128Mi"
+          }
+        }
+      },
+      {
+        "name": "coai-mysql",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "mysql",
+            "port": 3306
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "2",
+            "memory": "1Gi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "256Mi"
+          }
+        }
+      },
+      {
+        "name": "coai-dragonfly",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "redis",
+            "port": 6379
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "384Mi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "384Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: coai-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 10Gi\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: coai-config\ndata:\n  # Written to /config/config.yaml on the first start only. CoAI saves the\n  # settings of its admin pages back to that file. The environment of the\n  # container sets the database, the cache and the secret.\n  config.yaml: |\n    mysql:\n      db: coai\n      host: moco-coai-mysql-primary\n      port: 3306\n      user: coai\n      tls: false\n    redis:\n      host: coai-dragonfly\n      port: 6379\n      db: 0\n    serve_static: true\n    server:\n      port: 8094\n    system:\n      site:\n        closeregister: true\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: coai\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/coai/\nspec:\n  serviceName: coai\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: coai\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: coai\n        app.kubernetes.io/name: coai\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      # CoAI creates the user root with the password chatnio123456 when the\n      # database is empty. Before the web UI starts, this container creates\n      # it and sets the generated password, once per volume.\n      initContainers:\n      - name: setup\n        image: docker.io/programzmh/chatnio:4.25.0@sha256:030891d2466a24eaac218f3ec57bd778bc13b1b26aa15c93f9b3eed4675e5862\n        securityContext: &restricted\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 50m\n            memory: 64Mi\n          limits:\n            cpu: 500m\n            memory: 256Mi\n        env: &env\n        - name: MYSQL_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: coai-mysql-app\n              key: password\n        - name: REDIS_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: coai-secrets\n              key: redis-password\n        - name: SECRET\n          valueFrom:\n            secretKeyRef:\n              name: coai-secrets\n              key: secret\n        - name: ROOT_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: coai-secrets\n              key: root-password\n        - name: TZ\n          value: UTC\n        command:\n        - sh\n        - -c\n        - |\n          set -eu\n          cp -R /app/dist/. /dist/\n          [ -f /config/config.yaml ] || cp /seed/config.yaml /config/config.yaml\n          if [ ! -f /config/.root-password-set ]; then\n            /chat root \"$ROOT_PASSWORD\"\n            touch /config/.root-password-set\n          fi\n        volumeMounts: &mounts\n        - name: data\n          mountPath: /config\n          subPath: config\n        - name: data\n          mountPath: /storage\n          subPath: storage\n        - name: dist\n          mountPath: /dist\n        - name: logs\n          mountPath: /logs\n        - name: tmp\n          mountPath: /tmp\n        - name: seed\n          mountPath: /seed\n      containers:\n      - name: coai\n        image: docker.io/programzmh/chatnio:4.25.0@sha256:030891d2466a24eaac218f3ec57bd778bc13b1b26aa15c93f9b3eed4675e5862\n        ports:\n        - name: http\n          containerPort: 8094\n        securityContext: *restricted\n        resources:\n          requests:\n            cpu: 100m\n            memory: 128Mi\n          limits:\n            cpu: '2'\n            memory: 1Gi\n        env: *env\n        volumeMounts:\n        - name: data\n          mountPath: /config\n          subPath: config\n        - name: data\n          mountPath: /storage\n          subPath: storage\n        - name: dist\n          mountPath: /app/dist\n        - name: logs\n          mountPath: /logs\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          tcpSocket:\n            port: http\n          periodSeconds: 5\n          failureThreshold: 120\n        readinessProbe:\n          httpGet:\n            path: /api/\n            port: http\n          periodSeconds: 10\n          timeoutSeconds: 5\n        livenessProbe:\n          tcpSocket:\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: coai-data\n      - name: dist\n        emptyDir:\n          sizeLimit: 256Mi\n      - name: logs\n        emptyDir:\n          sizeLimit: 512Mi\n      - name: tmp\n        emptyDir:\n          sizeLimit: 1Gi\n      - name: seed\n        configMap:\n          name: coai-config\n      terminationGracePeriodSeconds: 30\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: coai\nspec:\n  selector:\n    app.kubernetes.io/name: coai\n  ports:\n  - name: http\n    port: 8094\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: coai\n  annotations:\n    cert-manager.io/cluster-issuer: 'letsencrypt'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts: ['example.com']\n    secretName: coai-tls\n  rules:\n  - host: 'example.com'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: coai\n            port:\n              number: 8094\n---\n# The annotations name the database and the Secret of its user, so Zeabur OSS\n# connects services as that user. MOCO's pods run as 10000.\napiVersion: moco.cybozu.com/v1beta2\nkind: MySQLCluster\nmetadata:\n  name: coai-mysql\n  annotations:\n    zeabur.com/app-database: coai\n    zeabur.com/app-secret: coai-mysql-app\nspec:\n  replicas: 1\n  podTemplate:\n    metadata:\n      labels:\n        templates.zeabur.com/template: coai\n    spec:\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 10000\n        runAsGroup: 10000\n        fsGroup: 10000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: mysqld\n        image: ghcr.io/cybozu-go/moco/mysql:8.4.13.1@sha256:e5d4aba21eca9d3b5dce1dc55f7594eb4efca2da3870766b88920d6406ee9f60\n        resources:\n          requests:\n            cpu: 100m\n            memory: 256Mi\n          limits:\n            cpu: '2'\n            memory: 1Gi\n        securityContext: &system\n          allowPrivilegeEscalation: false\n          capabilities:\n            drop: [ALL]\n    overwriteContainers:\n    - name: agent\n      securityContext: *system\n    - name: moco-init\n      securityContext: *system\n    - name: copy-moco-init\n      securityContext: *system\n    - name: slow-log\n      securityContext: *system\n  volumeClaimTemplates:\n  - metadata:\n      name: mysql-data\n    spec:\n      accessModes: [ReadWriteOnce]\n      resources:\n        requests:\n          storage: 10Gi\n---\n# MOCO makes no database. This Job waits for the primary, then makes the coai\n# database and user as moco-writable. The passwords go in through a file\n# descriptor and standard input, so no process's arguments hold them.\napiVersion: batch/v1\nkind: Job\nmetadata:\n  name: coai-mysql-app-setup\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/coai/\nspec:\n  backoffLimit: 6\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: coai\n        app.kubernetes.io/name: coai-mysql-app-setup\n    spec:\n      automountServiceAccountToken: false\n      restartPolicy: OnFailure\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 10000\n        runAsGroup: 10000\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: setup\n        image: ghcr.io/cybozu-go/moco/mysql:8.4.13.1@sha256:e5d4aba21eca9d3b5dce1dc55f7594eb4efca2da3870766b88920d6406ee9f60\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 10m\n            memory: 32Mi\n          limits:\n            cpu: 200m\n            memory: 128Mi\n        env:\n        - name: HOST\n          value: moco-coai-mysql-primary\n        - name: WRITABLE_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: moco-coai-mysql\n              key: WRITABLE_PASSWORD\n        - name: APP_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: coai-mysql-app\n              key: password\n        command:\n        - bash\n        - -c\n        - |\n          set -eu\n          sql() { mysql --defaults-extra-file=<(printf '[client]\\npassword=%s\\n' \"$WRITABLE_PASSWORD\") -h \"$HOST\" -u moco-writable \"$@\"; }\n          for _ in $(seq 120); do sql -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 5; done\n          sql <<SQL\n          CREATE DATABASE IF NOT EXISTS coai;\n          CREATE USER IF NOT EXISTS 'coai'@'%' IDENTIFIED BY '$APP_PASSWORD';\n          GRANT ALL ON coai.* TO 'coai'@'%';\n          SQL\n---\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: coai-dragonfly\nautomountServiceAccountToken: false\n---\napiVersion: dragonflydb.io/v1alpha1\nkind: Dragonfly\nmetadata:\n  name: coai-dragonfly\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/coai/\nspec:\n  podMetadata:\n    labels:\n      templates.zeabur.com/template: coai\n  replicas: 1\n  # Without spec.image, the operator runs the dragonflyImage of the Dragonfly\n  # Operator component, which pins it by digest.\n  serviceAccountName: coai-dragonfly\n  args:\n  - --proactor_threads=1\n  - --maxmemory=256mb\n  - --version_check=false\n  authentication:\n    passwordFromSecret:\n      name: coai-secrets\n      key: redis-password\n  podSecurityContext:\n    runAsNonRoot: true\n    runAsUser: 999\n    runAsGroup: 999\n    fsGroup: 999\n    fsGroupChangePolicy: OnRootMismatch\n    seccompProfile:\n      type: RuntimeDefault\n  containerSecurityContext:\n    runAsNonRoot: true\n    allowPrivilegeEscalation: false\n    readOnlyRootFilesystem: true\n    capabilities:\n      drop: [ALL]\n  resources:\n    requests:\n      cpu: 100m\n      memory: 384Mi\n    limits:\n      cpu: '1'\n      memory: 384Mi\n---\n# Dragonfly also listens on admin port 9999 without a password: the operator\n# connects there to set the master and the replicas. Only the operator and\n# the members of this database reach it; every pod of the namespace reaches\n# 6379, which needs the password.\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: coai-dragonfly\nspec:\n  podSelector:\n    matchLabels:\n      templates.zeabur.com/template: coai\n      app: coai-dragonfly\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector: {}\n    ports:\n    - {port: 6379, protocol: TCP}\n  - from:\n    - namespaceSelector:\n        matchLabels:\n          kubernetes.io/metadata.name: dragonfly-operator-system\n    - podSelector:\n        matchLabels:\n          templates.zeabur.com/template: coai\n          app: coai-dragonfly\n    ports:\n    - {port: 9999, protocol: TCP}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "coai",
+          "kind": "StatefulSet",
+          "memory": "8Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "coai-dragonfly",
+          "kind": "StatefulSet",
+          "memory": "5Mi",
+          "cpu": "6m"
+        },
+        {
+          "workload": "moco-coai-mysql",
+          "kind": "StatefulSet",
+          "memory": "498Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/programzmh/chatnio",
+          "version": "4.25.0",
+          "digest": "sha256:030891d2466a24eaac218f3ec57bd778bc13b1b26aa15c93f9b3eed4675e5862"
+        },
+        {
+          "image": "ghcr.io/cybozu-go/moco/mysql",
+          "version": "8.4.13.1",
+          "digest": "sha256:e5d4aba21eca9d3b5dce1dc55f7594eb4efca2da3870766b88920d6406ee9f60"
+        }
+      ],
+      "sourceDigest": "h1:v5Tv9FAdhzbPvka/bkWXh271EjlmYCHEXQzu36L8Qtg=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "dragonfly-operator": "h1:3puDYPqe7RWJ2vc67yS3KWyQAhYNlEbeAZ6aG941kB0=",
+        "moco": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
+        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      },
+      "measuredOn": "2026-12-14"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}
