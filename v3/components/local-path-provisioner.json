@@ -1,6 +1,6 @@
 {
   "id": "local-path-provisioner",
-  "sourceDigest": "h1:aUj8/VI/3zDv06ULE60s10TJA1WD9GiircRtrJtOrVA=",
+  "sourceDigest": "h1:QWQPiHvLfR8N7J0ljkfobTOd1YRD7OFtBiW3BK58Fig=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -49,7 +49,7 @@
     "releases": [
       {
         "chart": "oci://ghcr.io/rancher/local-path-provisioner/charts/local-path-provisioner",
-        "chartDigest": "sha256:1ce92a11ca669cdd68f5183f424e9edf7f5ce85c5f11689fac74074dec530ef6",
+        "chartDigest": "sha256:e60afaea935d8b9dfa11f2a30b3ccacf5479afe56de8c342493186392d442295",
         "name": "local-path-provisioner",
         "namespace": "local-path-provisioner",
         "settings": {
@@ -153,7 +153,7 @@
             "volumeBindingMode": "WaitForFirstConsumer"
           }
         },
-        "version": "0.0.38"
+        "version": "0.0.39"
       }
     ],
     "security": {
@@ -201,18 +201,18 @@
         {
           "workload": "local-path-provisioner",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "9Mi",
           "cpu": "2m"
         }
       ],
       "versions": [
         {
           "release": "local-path-provisioner",
-          "version": "0.0.38"
+          "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:aUj8/VI/3zDv06ULE60s10TJA1WD9GiircRtrJtOrVA=",
-      "measuredOn": "2026-12-13"
+      "sourceDigest": "h1:QWQPiHvLfR8N7J0ljkfobTOd1YRD7OFtBiW3BK58Fig=",
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "k3s",
@@ -235,11 +235,11 @@
       "versions": [
         {
           "release": "local-path-provisioner",
-          "version": "0.0.38"
+          "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:aUj8/VI/3zDv06ULE60s10TJA1WD9GiircRtrJtOrVA=",
-      "measuredOn": "2026-12-13"
+      "sourceDigest": "h1:QWQPiHvLfR8N7J0ljkfobTOd1YRD7OFtBiW3BK58Fig=",
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -261,11 +261,11 @@
       "versions": [
         {
           "release": "local-path-provisioner",
-          "version": "0.0.38"
+          "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:aUj8/VI/3zDv06ULE60s10TJA1WD9GiircRtrJtOrVA=",
-      "measuredOn": "2026-12-13"
+      "sourceDigest": "h1:QWQPiHvLfR8N7J0ljkfobTOd1YRD7OFtBiW3BK58Fig=",
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -287,11 +287,11 @@
       "versions": [
         {
           "release": "local-path-provisioner",
-          "version": "0.0.38"
+          "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:aUj8/VI/3zDv06ULE60s10TJA1WD9GiircRtrJtOrVA=",
-      "measuredOn": "2026-12-13"
+      "sourceDigest": "h1:QWQPiHvLfR8N7J0ljkfobTOd1YRD7OFtBiW3BK58Fig=",
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -313,11 +313,11 @@
       "versions": [
         {
           "release": "local-path-provisioner",
-          "version": "0.0.38"
+          "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:aUj8/VI/3zDv06ULE60s10TJA1WD9GiircRtrJtOrVA=",
-      "measuredOn": "2026-12-13"
+      "sourceDigest": "h1:QWQPiHvLfR8N7J0ljkfobTOd1YRD7OFtBiW3BK58Fig=",
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -339,11 +339,11 @@
       "versions": [
         {
           "release": "local-path-provisioner",
-          "version": "0.0.38"
+          "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:aUj8/VI/3zDv06ULE60s10TJA1WD9GiircRtrJtOrVA=",
-      "measuredOn": "2026-12-13"
+      "sourceDigest": "h1:QWQPiHvLfR8N7J0ljkfobTOd1YRD7OFtBiW3BK58Fig=",
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kubesolo",
@@ -366,14 +366,14 @@
       "versions": [
         {
           "release": "local-path-provisioner",
-          "version": "0.0.38"
+          "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:aUj8/VI/3zDv06ULE60s10TJA1WD9GiircRtrJtOrVA=",
+      "sourceDigest": "h1:QWQPiHvLfR8N7J0ljkfobTOd1YRD7OFtBiW3BK58Fig=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kubesolo",
@@ -389,21 +389,21 @@
         {
           "workload": "local-path-provisioner",
           "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "1m"
+          "memory": "9Mi",
+          "cpu": "2m"
         }
       ],
       "versions": [
         {
           "release": "local-path-provisioner",
-          "version": "0.0.38"
+          "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:aUj8/VI/3zDv06ULE60s10TJA1WD9GiircRtrJtOrVA=",
+      "sourceDigest": "h1:QWQPiHvLfR8N7J0ljkfobTOd1YRD7OFtBiW3BK58Fig=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -426,14 +426,14 @@
       "versions": [
         {
           "release": "local-path-provisioner",
-          "version": "0.0.38"
+          "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:aUj8/VI/3zDv06ULE60s10TJA1WD9GiircRtrJtOrVA=",
+      "sourceDigest": "h1:QWQPiHvLfR8N7J0ljkfobTOd1YRD7OFtBiW3BK58Fig=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -456,14 +456,14 @@
       "versions": [
         {
           "release": "local-path-provisioner",
-          "version": "0.0.38"
+          "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:aUj8/VI/3zDv06ULE60s10TJA1WD9GiircRtrJtOrVA=",
+      "sourceDigest": "h1:QWQPiHvLfR8N7J0ljkfobTOd1YRD7OFtBiW3BK58Fig=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

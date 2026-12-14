@@ -288,7 +288,7 @@
         {
           "workload": "system-upgrade-controller",
           "kind": "Deployment",
-          "memory": "19Mi",
+          "memory": "16Mi",
           "cpu": "0"
         }
       ],
@@ -304,9 +304,9 @@
       ],
       "sourceDigest": "h1:YzfVb70poPl2yaDn0ivdboEDoFCJFbPW3TI+1krOABw=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -322,7 +322,7 @@
         {
           "workload": "system-upgrade-controller",
           "kind": "Deployment",
-          "memory": "15Mi",
+          "memory": "21Mi",
           "cpu": "0"
         }
       ],
@@ -338,9 +338,9 @@
       ],
       "sourceDigest": "h1:YzfVb70poPl2yaDn0ivdboEDoFCJFbPW3TI+1krOABw=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

@@ -372,7 +372,7 @@
         {
           "workload": "dragonfly-operator",
           "kind": "Deployment",
-          "memory": "22Mi",
+          "memory": "21Mi",
           "cpu": "1m"
         }
       ],
@@ -384,9 +384,9 @@
       ],
       "sourceDigest": "h1:3puDYPqe7RWJ2vc67yS3KWyQAhYNlEbeAZ6aG941kB0=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -402,7 +402,7 @@
         {
           "workload": "dragonfly-operator",
           "kind": "Deployment",
-          "memory": "23Mi",
+          "memory": "22Mi",
           "cpu": "1m"
         }
       ],
@@ -414,9 +414,9 @@
       ],
       "sourceDigest": "h1:3puDYPqe7RWJ2vc67yS3KWyQAhYNlEbeAZ6aG941kB0=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

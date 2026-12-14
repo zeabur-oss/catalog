@@ -399,8 +399,8 @@
         {
           "workload": "k8up",
           "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
+          "memory": "12Mi",
+          "cpu": "0"
         }
       ],
       "versions": [
@@ -411,9 +411,9 @@
       ],
       "sourceDigest": "h1:dCklzdTMSPO7i9xLd7HWft8y9/VlZG5YfRU7rrdefpg=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -441,9 +441,9 @@
       ],
       "sourceDigest": "h1:dCklzdTMSPO7i9xLd7HWft8y9/VlZG5YfRU7rrdefpg=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

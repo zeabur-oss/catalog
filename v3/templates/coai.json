@@ -351,13 +351,13 @@
           "workload": "coai-dragonfly",
           "kind": "StatefulSet",
           "memory": "5Mi",
-          "cpu": "6m"
+          "cpu": "11m"
         },
         {
           "workload": "moco-coai-mysql",
           "kind": "StatefulSet",
           "memory": "498Mi",
-          "cpu": "2m"
+          "cpu": "4m"
         }
       ],
       "versions": [
@@ -377,7 +377,7 @@
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "dragonfly-operator": "h1:3puDYPqe7RWJ2vc67yS3KWyQAhYNlEbeAZ6aG941kB0=",
         "moco": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
       "measuredOn": "2026-12-14"
     }

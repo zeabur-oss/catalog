@@ -364,9 +364,9 @@
       ],
       "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -382,7 +382,7 @@
         {
           "workload": "psmdb-operator",
           "kind": "Deployment",
-          "memory": "24Mi",
+          "memory": "25Mi",
           "cpu": "1m"
         }
       ],
@@ -394,9 +394,9 @@
       ],
       "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

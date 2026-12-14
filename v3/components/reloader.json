@@ -349,7 +349,7 @@
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "17Mi",
+          "memory": "16Mi",
           "cpu": "0"
         }
       ],
@@ -361,9 +361,9 @@
       ],
       "sourceDigest": "h1:Jec8tsvJjrqg0J6lqIIotuQkJM7MsQLv182fF6EYgvo=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -379,7 +379,7 @@
         {
           "workload": "reloader-reloader",
           "kind": "Deployment",
-          "memory": "17Mi",
+          "memory": "18Mi",
           "cpu": "0"
         }
       ],
@@ -391,9 +391,9 @@
       ],
       "sourceDigest": "h1:Jec8tsvJjrqg0J6lqIIotuQkJM7MsQLv182fF6EYgvo=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

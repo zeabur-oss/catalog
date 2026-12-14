@@ -262,7 +262,7 @@
         {
           "workload": "listmonk",
           "kind": "Deployment",
-          "memory": "29Mi",
+          "memory": "31Mi",
           "cpu": "1m"
         }
       ],
@@ -277,9 +277,9 @@
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "cloudnative-pg": "h1:hn4kflxuiV4ebgFs1L1eoi5Ly0RuAzjK0TizFN23P+M=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

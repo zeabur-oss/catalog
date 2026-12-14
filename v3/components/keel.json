@@ -436,9 +436,9 @@
       ],
       "sourceDigest": "h1:oMN2saoN/zfUKnym9WTYFvk99CG/u1rc/0jsAfo7aEY=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -466,9 +466,9 @@
       ],
       "sourceDigest": "h1:oMN2saoN/zfUKnym9WTYFvk99CG/u1rc/0jsAfo7aEY=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

@@ -551,14 +551,14 @@
         {
           "workload": "keda-operator",
           "kind": "Deployment",
-          "memory": "31Mi",
+          "memory": "30Mi",
           "cpu": "1m"
         },
         {
           "workload": "keda-operator-metrics-apiserver",
           "kind": "Deployment",
-          "memory": "33Mi",
-          "cpu": "3m"
+          "memory": "31Mi",
+          "cpu": "2m"
         }
       ],
       "versions": [
@@ -569,9 +569,9 @@
       ],
       "sourceDigest": "h1:sdhU9cITy15QX4VIhbsH1fdu+TWv4GNWLga7jiu6/mg=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -593,13 +593,13 @@
         {
           "workload": "keda-operator",
           "kind": "Deployment",
-          "memory": "31Mi",
+          "memory": "30Mi",
           "cpu": "1m"
         },
         {
           "workload": "keda-operator-metrics-apiserver",
           "kind": "Deployment",
-          "memory": "32Mi",
+          "memory": "33Mi",
           "cpu": "2m"
         }
       ],
@@ -611,9 +611,9 @@
       ],
       "sourceDigest": "h1:sdhU9cITy15QX4VIhbsH1fdu+TWv4GNWLga7jiu6/mg=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

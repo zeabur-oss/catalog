@@ -165,7 +165,7 @@
         {
           "workload": "victoria-metrics-operator",
           "kind": "Deployment",
-          "memory": "20Mi",
+          "memory": "21Mi",
           "cpu": "1m"
         }
       ],
@@ -178,9 +178,9 @@
       "sourceDigest": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "k3s",
@@ -197,7 +197,7 @@
           "workload": "victoria-metrics-operator",
           "kind": "Deployment",
           "memory": "21Mi",
-          "cpu": "2m"
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -209,9 +209,9 @@
       "sourceDigest": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -226,8 +226,8 @@
         {
           "workload": "victoria-metrics-operator",
           "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "1m"
+          "memory": "21Mi",
+          "cpu": "2m"
         }
       ],
       "versions": [
@@ -239,9 +239,9 @@
       "sourceDigest": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -256,7 +256,7 @@
         {
           "workload": "victoria-metrics-operator",
           "kind": "Deployment",
-          "memory": "20Mi",
+          "memory": "21Mi",
           "cpu": "2m"
         }
       ],
@@ -269,9 +269,9 @@
       "sourceDigest": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -299,9 +299,9 @@
       "sourceDigest": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -316,8 +316,8 @@
         {
           "workload": "victoria-metrics-operator",
           "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "2m"
+          "memory": "20Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -329,9 +329,9 @@
       "sourceDigest": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kubesolo",
@@ -348,7 +348,7 @@
           "workload": "victoria-metrics-operator",
           "kind": "Deployment",
           "memory": "20Mi",
-          "cpu": "1m"
+          "cpu": "2m"
         }
       ],
       "versions": [
@@ -360,12 +360,12 @@
       "sourceDigest": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kubesolo",
@@ -394,12 +394,12 @@
       "sourceDigest": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -416,7 +416,7 @@
           "workload": "victoria-metrics-operator",
           "kind": "Deployment",
           "memory": "21Mi",
-          "cpu": "2m"
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -428,12 +428,12 @@
       "sourceDigest": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -462,12 +462,12 @@
       "sourceDigest": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

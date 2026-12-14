@@ -1,6 +1,6 @@
 {
   "id": "searxng",
-  "sourceDigest": "h1:76ySHwiCFglctXrjDRkLq5DlHL6E/50XmvVX7oFKQE0=",
+  "sourceDigest": "h1:+5upIJphxiIdlSCO7ndizKcBB5K6z0GrtTIdL9XlOuo=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
     "inputs": [
@@ -130,7 +130,7 @@
       },
       "name": "SearXNG",
       "summary": "A private metasearch engine.",
-      "version": "2026.12.4-e734a72f5"
+      "version": "2026.12.6-fb4f59582"
     },
     "requires": [
       {
@@ -218,7 +218,7 @@
       }
     ]
   },
-  "manifests": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: searxng\ndata:\n  settings.yml: |\n    use_default_settings: true\n    general:\n      instance_name: SearXNG\n    server:\n      bind_address: 0.0.0.0\n      port: 8080\n      limiter: false\n      public_instance: false\n      image_proxy: true\n    search:\n      formats: [html, json]\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: searxng\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/searxng/\nspec:\n  replicas: 1\n  revisionHistoryLimit: 3\n  strategy: {type: Recreate}\n  selector:\n    matchLabels: {app.kubernetes.io/name: searxng}\n  template:\n    metadata:\n      labels: {app.kubernetes.io/name: searxng, templates.zeabur.com/template: searxng}\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 977\n        runAsGroup: 977\n        fsGroup: 977\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile: {type: RuntimeDefault}\n      containers:\n        - name: searxng\n          image: searxng/searxng:2026.12.4-e734a72f5@sha256:a20a461d9fc6b6ac3715291d8aa2b180ba0ce479a0663cbe068a5ee95e77f7b9\n          env:\n            - {name: DOMAIN, value: 'example.com'}\n            - {name: SEARXNG_BASE_URL, value: 'https://$(DOMAIN)/'}\n            - name: SEARXNG_SECRET\n              valueFrom:\n                secretKeyRef: {name: app-secrets, key: signing-key}\n            - {name: FORCE_OWNERSHIP, value: 'false'}\n            - {name: GRANIAN_HOST, value: '0.0.0.0'}\n          ports: [{name: http, containerPort: 8080}]\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 100m, memory: 256Mi}\n            limits: {cpu: 1000m, memory: 1Gi}\n          startupProbe:\n            httpGet: {path: /healthz, port: http}\n            periodSeconds: 5\n            failureThreshold: 60\n          readinessProbe:\n            httpGet: {path: /healthz, port: http}\n            periodSeconds: 10\n          livenessProbe:\n            httpGet: {path: /healthz, port: http}\n            periodSeconds: 20\n            failureThreshold: 6\n          volumeMounts:\n            - {name: config, mountPath: /etc/searxng, readOnly: true}\n            - {name: cache, mountPath: /var/cache/searxng}\n            - {name: tmp, mountPath: /tmp}\n      volumes:\n        - name: config\n          configMap: {name: searxng}\n        - name: cache\n          emptyDir: {sizeLimit: 256Mi}\n        - name: tmp\n          emptyDir: {sizeLimit: 128Mi}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: searxng\nspec:\n  selector: {app.kubernetes.io/name: searxng}\n  ports: [{name: http, port: 8080, targetPort: http}]\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: searxng\n  annotations:\n    cert-manager.io/cluster-issuer: letsencrypt\nspec:\n  ingressClassName: traefik\n  tls:\n    - hosts: [example.com]\n      secretName: searxng-tls\n  rules:\n    - host: example.com\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: searxng\n                port: {name: http}\n",
+  "manifests": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: searxng\ndata:\n  settings.yml: |\n    use_default_settings: true\n    general:\n      instance_name: SearXNG\n    server:\n      bind_address: 0.0.0.0\n      port: 8080\n      limiter: false\n      public_instance: false\n      image_proxy: true\n    search:\n      formats: [html, json]\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: searxng\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/searxng/\nspec:\n  replicas: 1\n  revisionHistoryLimit: 3\n  strategy: {type: Recreate}\n  selector:\n    matchLabels: {app.kubernetes.io/name: searxng}\n  template:\n    metadata:\n      labels: {app.kubernetes.io/name: searxng, templates.zeabur.com/template: searxng}\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 977\n        runAsGroup: 977\n        fsGroup: 977\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile: {type: RuntimeDefault}\n      containers:\n        - name: searxng\n          image: searxng/searxng:2026.12.6-fb4f59582@sha256:64f0f6704d451030105159e37ed0fc68facbdddfd94bed09efefaf63ea99353a\n          env:\n            - {name: DOMAIN, value: 'example.com'}\n            - {name: SEARXNG_BASE_URL, value: 'https://$(DOMAIN)/'}\n            - name: SEARXNG_SECRET\n              valueFrom:\n                secretKeyRef: {name: app-secrets, key: signing-key}\n            - {name: FORCE_OWNERSHIP, value: 'false'}\n            - {name: GRANIAN_HOST, value: '0.0.0.0'}\n          ports: [{name: http, containerPort: 8080}]\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 100m, memory: 256Mi}\n            limits: {cpu: 1000m, memory: 1Gi}\n          startupProbe:\n            httpGet: {path: /healthz, port: http}\n            periodSeconds: 5\n            failureThreshold: 60\n          readinessProbe:\n            httpGet: {path: /healthz, port: http}\n            periodSeconds: 10\n          livenessProbe:\n            httpGet: {path: /healthz, port: http}\n            periodSeconds: 20\n            failureThreshold: 6\n          volumeMounts:\n            - {name: config, mountPath: /etc/searxng, readOnly: true}\n            - {name: cache, mountPath: /var/cache/searxng}\n            - {name: tmp, mountPath: /tmp}\n      volumes:\n        - name: config\n          configMap: {name: searxng}\n        - name: cache\n          emptyDir: {sizeLimit: 256Mi}\n        - name: tmp\n          emptyDir: {sizeLimit: 128Mi}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: searxng\nspec:\n  selector: {app.kubernetes.io/name: searxng}\n  ports: [{name: http, port: 8080, targetPort: http}]\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: searxng\n  annotations:\n    cert-manager.io/cluster-issuer: letsencrypt\nspec:\n  ingressClassName: traefik\n  tls:\n    - hosts: [example.com]\n      secretName: searxng-tls\n  rules:\n    - host: example.com\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: searxng\n                port: {name: http}\n",
   "measurements": [
     {
       "distribution": "kind",
@@ -233,23 +233,23 @@
         {
           "workload": "searxng",
           "kind": "Deployment",
-          "memory": "89Mi",
+          "memory": "88Mi",
           "cpu": "2m"
         }
       ],
       "versions": [
         {
           "image": "searxng/searxng",
-          "version": "2026.12.4-e734a72f5",
-          "digest": "sha256:a20a461d9fc6b6ac3715291d8aa2b180ba0ce479a0663cbe068a5ee95e77f7b9"
+          "version": "2026.12.6-fb4f59582",
+          "digest": "sha256:64f0f6704d451030105159e37ed0fc68facbdddfd94bed09efefaf63ea99353a"
         }
       ],
-      "sourceDigest": "h1:76ySHwiCFglctXrjDRkLq5DlHL6E/50XmvVX7oFKQE0=",
+      "sourceDigest": "h1:+5upIJphxiIdlSCO7ndizKcBB5K6z0GrtTIdL9XlOuo=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

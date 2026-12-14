@@ -1,6 +1,6 @@
 {
   "id": "vertical-pod-autoscaler",
-  "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
+  "sourceDigest": "h1:PWCkHSqZEWRHOdu05Fo5fPLLiHVSCGoeT9E20cBxMTA=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -49,7 +49,7 @@
     "releases": [
       {
         "chart": "vertical-pod-autoscaler",
-        "chartDigest": "sha256:06a9056a0d717bc32cfb6e807905ecd740edcc316b5759e9e9efa6152f09f870",
+        "chartDigest": "sha256:5857105146c7efa294edef0f41d1ad1f787b02360deb7487b23a064a84d15637",
         "name": "vpa",
         "namespace": "vpa-system",
         "repo": "https://kubernetes.github.io/autoscaler",
@@ -84,7 +84,7 @@
             "enabled": false
           }
         },
-        "version": "0.17.0"
+        "version": "0.18.0"
       }
     ],
     "requires": [
@@ -131,20 +131,20 @@
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
           "memory": "10Mi",
-          "cpu": "1m"
+          "cpu": "0"
         }
       ],
       "versions": [
         {
           "release": "vpa",
-          "version": "0.17.0"
+          "version": "0.18.0"
         }
       ],
-      "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
+      "sourceDigest": "h1:PWCkHSqZEWRHOdu05Fo5fPLLiHVSCGoeT9E20cBxMTA=",
       "dependencies": {
         "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "k3s",
@@ -160,21 +160,21 @@
         {
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "0"
+          "memory": "11Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "vpa",
-          "version": "0.17.0"
+          "version": "0.18.0"
         }
       ],
-      "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
+      "sourceDigest": "h1:PWCkHSqZEWRHOdu05Fo5fPLLiHVSCGoeT9E20cBxMTA=",
       "dependencies": {
         "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -190,20 +190,20 @@
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
           "memory": "10Mi",
-          "cpu": "0"
+          "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "vpa",
-          "version": "0.17.0"
+          "version": "0.18.0"
         }
       ],
-      "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
+      "sourceDigest": "h1:PWCkHSqZEWRHOdu05Fo5fPLLiHVSCGoeT9E20cBxMTA=",
       "dependencies": {
         "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -225,14 +225,14 @@
       "versions": [
         {
           "release": "vpa",
-          "version": "0.17.0"
+          "version": "0.18.0"
         }
       ],
-      "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
+      "sourceDigest": "h1:PWCkHSqZEWRHOdu05Fo5fPLLiHVSCGoeT9E20cBxMTA=",
       "dependencies": {
         "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -248,20 +248,20 @@
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
           "memory": "10Mi",
-          "cpu": "0"
+          "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "vpa",
-          "version": "0.17.0"
+          "version": "0.18.0"
         }
       ],
-      "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
+      "sourceDigest": "h1:PWCkHSqZEWRHOdu05Fo5fPLLiHVSCGoeT9E20cBxMTA=",
       "dependencies": {
         "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -277,20 +277,20 @@
           "workload": "vpa-vertical-pod-autoscaler-recommender",
           "kind": "Deployment",
           "memory": "10Mi",
-          "cpu": "0"
+          "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "vpa",
-          "version": "0.17.0"
+          "version": "0.18.0"
         }
       ],
-      "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
+      "sourceDigest": "h1:PWCkHSqZEWRHOdu05Fo5fPLLiHVSCGoeT9E20cBxMTA=",
       "dependencies": {
         "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kubesolo",
@@ -298,6 +298,39 @@
       "platform": {
         "os": "linux",
         "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vpa-vertical-pod-autoscaler-recommender",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "vpa",
+          "version": "0.18.0"
+        }
+      ],
+      "sourceDigest": "h1:PWCkHSqZEWRHOdu05Fo5fPLLiHVSCGoeT9E20cBxMTA=",
+      "dependencies": {
+        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-14"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
       },
       "kubernetesVersion": "v1.36.6",
       "distributionVersion": "v1.3.2",
@@ -313,27 +346,60 @@
       "versions": [
         {
           "release": "vpa",
-          "version": "0.17.0"
+          "version": "0.18.0"
         }
       ],
-      "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
+      "sourceDigest": "h1:PWCkHSqZEWRHOdu05Fo5fPLLiHVSCGoeT9E20cBxMTA=",
       "dependencies": {
         "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
-      "distribution": "kubesolo",
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vpa-vertical-pod-autoscaler-recommender",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "vpa",
+          "version": "0.18.0"
+        }
+      ],
+      "sourceDigest": "h1:PWCkHSqZEWRHOdu05Fo5fPLLiHVSCGoeT9E20cBxMTA=",
+      "dependencies": {
+        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.38"
+      },
+      "measuredOn": "2026-12-14"
+    },
+    {
+      "distribution": "rke2",
       "nodes": 1,
       "platform": {
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -346,83 +412,17 @@
       "versions": [
         {
           "release": "vpa",
-          "version": "0.17.0"
+          "version": "0.18.0"
         }
       ],
-      "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
+      "sourceDigest": "h1:PWCkHSqZEWRHOdu05Fo5fPLLiHVSCGoeT9E20cBxMTA=",
       "dependencies": {
         "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
       },
       "addOns": {
-        "helm-controller": "v0.17.11"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "vpa-vertical-pod-autoscaler-recommender",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "vpa",
-          "version": "0.17.0"
-        }
-      ],
-      "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
-      "dependencies": {
-        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
-      },
-      "addOns": {
-        "local-path-provisioner": "v0.0.37"
-      },
-      "measuredOn": "2026-12-13"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "vpa-vertical-pod-autoscaler-recommender",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "vpa",
-          "version": "0.17.0"
-        }
-      ],
-      "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk=",
-      "dependencies": {
-        "metrics-server": "h1:hfrDf4tKOGEQ10apabTsm3iMv0NSaoEOf9XXI+1rn+Q="
-      },
-      "addOns": {
-        "local-path-provisioner": "v0.0.37"
-      },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

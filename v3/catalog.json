@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.7.14",
-    "commit": "b864e91674f7090f847ab68c2023eb6a44176257"
+    "version": "0.7.15",
+    "commit": "183e76c7fc2c614c272b0e1fd1f7060fe63f670d"
   },
   "kubernetes": [
     "1.34.0",
@@ -26,7 +26,7 @@
   "components": [
     {
       "id": "blackbox-exporter",
-      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY="
+      "sourceDigest": "h1:NTPvaKosnM/td/Lz2XrSthB3YTrFUaa0eKNyxZ1JHUs="
     },
     {
       "id": "cert-manager",
@@ -38,7 +38,7 @@
     },
     {
       "id": "crowdsec",
-      "sourceDigest": "h1:7x3UjhYbeaJJGm1yCyx2kCEpdPEdDpbAKQDUD5HN5NA="
+      "sourceDigest": "h1:BqnhuE7hDPlope+EOVPeroyfsLYCyTTuyDTHK8la3pM="
     },
     {
       "id": "dragonfly-operator",
@@ -50,7 +50,7 @@
     },
     {
       "id": "falco",
-      "sourceDigest": "h1:FM0NqsVR74OxctyqgC1HnKG1nYIH4/u+YEP1Zye/p9I="
+      "sourceDigest": "h1:N+cZcpLo6ZYB6zl4QXtwv9Qi8KbPzgo1Bh+CgMDtdhw="
     },
     {
       "id": "k8up",
@@ -70,7 +70,7 @@
     },
     {
       "id": "local-path-provisioner",
-      "sourceDigest": "h1:aUj8/VI/3zDv06ULE60s10TJA1WD9GiircRtrJtOrVA="
+      "sourceDigest": "h1:QWQPiHvLfR8N7J0ljkfobTOd1YRD7OFtBiW3BK58Fig="
     },
     {
       "id": "longhorn",
@@ -98,7 +98,7 @@
     },
     {
       "id": "seaweedfs-operator",
-      "sourceDigest": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98="
+      "sourceDigest": "h1:Z8sYjAQwIpV5FQyyI3o80xCG3YOXqaa6AQYCltgCYOQ="
     },
     {
       "id": "system-upgrade-controller",
@@ -110,7 +110,7 @@
     },
     {
       "id": "traefik",
-      "sourceDigest": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+      "sourceDigest": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
     },
     {
       "id": "trivy-operator",
@@ -122,7 +122,7 @@
     },
     {
       "id": "vertical-pod-autoscaler",
-      "sourceDigest": "h1:kx41V8LbWkyc+dVmrwVNmbfi+Sv8wtptn+oZiqa+KVk="
+      "sourceDigest": "h1:PWCkHSqZEWRHOdu05Fo5fPLLiHVSCGoeT9E20cBxMTA="
     },
     {
       "id": "victoria-logs",
@@ -138,7 +138,7 @@
     },
     {
       "id": "zeabur-builder",
-      "sourceDigest": "h1:x77Wtq9v7vauCQ+LOyVtJojOqkVovkUMxBUaqyT5v/0="
+      "sourceDigest": "h1:zRTdwNbGPcnZ7YM5bcAlngj9KPcGU64rPF51cPmWvQs="
     }
   ],
   "templates": [
@@ -148,7 +148,7 @@
     },
     {
       "id": "browserless",
-      "sourceDigest": "h1:ONLpw7DCouMUxetGE36wS6/TJzjOMMbQqeCdxy+04zk="
+      "sourceDigest": "h1:wZ0E5jeIEh0tpc9VSU2ocIyezy1lrCLYM/pAErJQt1Q="
     },
     {
       "id": "caddy",
@@ -156,7 +156,7 @@
     },
     {
       "id": "cliproxyapi",
-      "sourceDigest": "h1:yW8q6bTOGJfDouQy5BYr+M6GHfCIT4OGsOJQOYoliCU="
+      "sourceDigest": "h1:4J5dCKP4mLJ0SOkLI0ENVBKuXUeBDzcOgmPaqJSsv58="
     },
     {
       "id": "coai",
@@ -208,7 +208,7 @@
     },
     {
       "id": "librechat",
-      "sourceDigest": "h1:aJWINLK//cgNDlqX90zHmdCGFeiN/dbyIkoZUBSAjnI="
+      "sourceDigest": "h1:4miB8MUKrfKkt2hdjwTF+HhRr2XdMR9x5GXAG4lgrjA="
     },
     {
       "id": "listmonk",
@@ -232,7 +232,7 @@
     },
     {
       "id": "meilisearch",
-      "sourceDigest": "h1:wG9mJjUpXwIAzpPh4gexuCku3ywRs2WHCf2E2HzXABw="
+      "sourceDigest": "h1:81Y7yFD1Aivg/tPEK/zq2GW7BV5wfcw7bIjlruPMMYM="
     },
     {
       "id": "memos",
@@ -256,19 +256,19 @@
     },
     {
       "id": "n8n",
-      "sourceDigest": "h1:eE2IPDVWFmPg59Nwuh7LCMBnYERR+ou4/c/N2WwccuI="
+      "sourceDigest": "h1:AziC+Jx8VxoIxpUhfXaK9DK6NLe2asaBZMyvJa1OZAY="
     },
     {
       "id": "n8n-ai-brain",
-      "sourceDigest": "h1:SAH08q5hbm67YvdCfq26lURapVvdCU5AMGRg2qqWcF0="
+      "sourceDigest": "h1:B/Q8VoTwt/BjtFnGgOl4+/sHOOXcl7aOgqGyX9kYunI="
     },
     {
       "id": "n8n-queue",
-      "sourceDigest": "h1:SeaLBt6NjQTniR8zcycEuMHlYPAwufmeeHYVBa2EWJM="
+      "sourceDigest": "h1:VUw06bxXj9ud6c0vN8DuYO7MUZbD85uqAUdel2SJh6U="
     },
     {
       "id": "n8n-sqlite",
-      "sourceDigest": "h1:kHtqiInMJxU96MF4ItPR5gSuw4+U0M4U/nQy5YoeWU8="
+      "sourceDigest": "h1:Qo8PSVQX96wnVF0PZUOzwYrcDwi/db0L+pgZ+3bIsr8="
     },
     {
       "id": "new-api",
@@ -292,7 +292,7 @@
     },
     {
       "id": "openclaw",
-      "sourceDigest": "h1:qtGeJzY5si/HpOQnYWIMNiUXqL5OkEfkVqiPcsYTd8Q="
+      "sourceDigest": "h1:PeLwc2ZceTf4eHPiZRexc8H19r2d9WPAugYjG12qYGU="
     },
     {
       "id": "openclaw-browser-sandbox",
@@ -328,11 +328,11 @@
     },
     {
       "id": "searxng",
-      "sourceDigest": "h1:76ySHwiCFglctXrjDRkLq5DlHL6E/50XmvVX7oFKQE0="
+      "sourceDigest": "h1:+5upIJphxiIdlSCO7ndizKcBB5K6z0GrtTIdL9XlOuo="
     },
     {
       "id": "seaweedfs",
-      "sourceDigest": "h1:1sVIUie8VtIHsts5JsRolK+iBODxyEoGZR2STW0zsLU="
+      "sourceDigest": "h1:dcfjE+I/bDedFXDJN9V1igCxH/r7y0fVSJNfQMULzd0="
     },
     {
       "id": "sillytavern",
@@ -344,7 +344,7 @@
     },
     {
       "id": "supabase",
-      "sourceDigest": "h1:Z5oBLJa7VWsNDWVJ4uY0mRaNd/XdejKp++pBrkbzb4k="
+      "sourceDigest": "h1:NJu0ufwuCNjuxvmtST3syiBYYKcPIlC9/xN/f6GhJpc="
     },
     {
       "id": "umami",

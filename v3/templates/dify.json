@@ -1032,7 +1032,7 @@
         {
           "workload": "dify-db",
           "kind": "Cluster",
-          "memory": "140Mi",
+          "memory": "119Mi",
           "cpu": "7m"
         },
         {
@@ -1044,14 +1044,14 @@
         {
           "workload": "dify-api",
           "kind": "Deployment",
-          "memory": "527Mi",
+          "memory": "539Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-beat",
           "kind": "Deployment",
-          "memory": "501Mi",
-          "cpu": "5m"
+          "memory": "500Mi",
+          "cpu": "1m"
         },
         {
           "workload": "dify-plugin",
@@ -1068,26 +1068,26 @@
         {
           "workload": "dify-sandbox",
           "kind": "Deployment",
-          "memory": "35Mi",
+          "memory": "38Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-web",
           "kind": "Deployment",
-          "memory": "69Mi",
+          "memory": "66Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-worker",
           "kind": "Deployment",
-          "memory": "515Mi",
-          "cpu": "8m"
+          "memory": "520Mi",
+          "cpu": "1m"
         },
         {
           "workload": "dify-dragonfly",
           "kind": "StatefulSet",
           "memory": "9Mi",
-          "cpu": "9m"
+          "cpu": "7m"
         }
       ],
       "versions": [
@@ -1132,9 +1132,9 @@
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "cloudnative-pg": "h1:hn4kflxuiV4ebgFs1L1eoi5Ly0RuAzjK0TizFN23P+M=",
         "dragonfly-operator": "h1:3puDYPqe7RWJ2vc67yS3KWyQAhYNlEbeAZ6aG941kB0=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

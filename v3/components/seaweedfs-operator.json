@@ -1,6 +1,6 @@
 {
   "id": "seaweedfs-operator",
-  "sourceDigest": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98=",
+  "sourceDigest": "h1:Z8sYjAQwIpV5FQyyI3o80xCG3YOXqaa6AQYCltgCYOQ=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -63,10 +63,53 @@
     "releases": [
       {
         "chart": "seaweedfs-operator",
-        "chartDigest": "sha256:acd354e674c5ec094e06d44365d12af37a855b163ac9ec30e28bd256e6daf8ea",
+        "chartDigest": "sha256:874126618037e313c3be2baad09fa65ddbeccce6a4e5363b9a6a7619cc16c853",
         "name": "seaweedfs-operator",
         "namespace": "seaweedfs-operator",
         "repo": "https://seaweedfs.github.io/seaweedfs-operator/",
+        "settings": {
+          "not": {
+            "properties": {
+              "rbac": {
+                "properties": {
+                  "clusterWide": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "clusterWide"
+                ]
+              },
+              "watchNamespaces": {
+                "minItems": 1
+              }
+            },
+            "required": [
+              "watchNamespaces",
+              "rbac"
+            ]
+          },
+          "properties": {
+            "rbac": {
+              "properties": {
+                "clusterWide": {
+                  "description": "Manage SeaweedFS clusters in every namespace, with rights to read and write every Secret in the cluster.",
+                  "type": "boolean"
+                }
+              },
+              "type": "object"
+            },
+            "watchNamespaces": {
+              "items": {
+                "description": "A namespace where the operator manages SeaweedFS clusters.",
+                "format": "namespace",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
         "type": "helm",
         "values": {
           "grafanaDashboard": {
@@ -75,7 +118,7 @@
           "image": {
             "registry": "",
             "repository": "chrislusf/seaweedfs-operator",
-            "tag": "1.0.46@sha256:7ca371c12632ec213e0bf4fed2d31cb569355849f93331bed9c3fb8c5aa43a0b"
+            "tag": "1.0.48@sha256:70de7aeb5cb2dfac8c8eacafc3e24bdeb912e60128f31fb60b37278b1a69c050"
           },
           "podSecurityContext": {
             "fsGroup": 65532,
@@ -84,6 +127,9 @@
             "seccompProfile": {
               "type": "RuntimeDefault"
             }
+          },
+          "rbac": {
+            "clusterWide": true
           },
           "resources": {
             "limits": {
@@ -108,7 +154,7 @@
             }
           }
         },
-        "version": "0.1.49"
+        "version": "0.2.1"
       }
     ],
     "requires": [
@@ -118,7 +164,7 @@
     ],
     "security": {
       "podSecurity": "restricted",
-      "summary": "Manages pods, StatefulSets, Services, Secrets, PVCs, Jobs and Ingresses for Seaweed objects in every namespace, and calls each cluster's admin API.\n"
+      "summary": "Reads and writes pods, StatefulSets, Services, Secrets, PVCs, Jobs and Ingresses for Seaweed objects in every namespace, or only in the chosen namespaces when clusterWide is off, and calls each cluster's admin API.\n"
     }
   },
   "render": {
@@ -162,22 +208,22 @@
         {
           "workload": "seaweedfs-operator",
           "kind": "Deployment",
-          "memory": "28Mi",
+          "memory": "26Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.49"
+          "version": "0.2.1"
         }
       ],
-      "sourceDigest": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98=",
+      "sourceDigest": "h1:Z8sYjAQwIpV5FQyyI3o80xCG3YOXqaa6AQYCltgCYOQ=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "k3s",
@@ -200,15 +246,15 @@
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.49"
+          "version": "0.2.1"
         }
       ],
-      "sourceDigest": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98=",
+      "sourceDigest": "h1:Z8sYjAQwIpV5FQyyI3o80xCG3YOXqaa6AQYCltgCYOQ=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -230,15 +276,15 @@
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.49"
+          "version": "0.2.1"
         }
       ],
-      "sourceDigest": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98=",
+      "sourceDigest": "h1:Z8sYjAQwIpV5FQyyI3o80xCG3YOXqaa6AQYCltgCYOQ=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -253,22 +299,22 @@
         {
           "workload": "seaweedfs-operator",
           "kind": "Deployment",
-          "memory": "26Mi",
+          "memory": "25Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.49"
+          "version": "0.2.1"
         }
       ],
-      "sourceDigest": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98=",
+      "sourceDigest": "h1:Z8sYjAQwIpV5FQyyI3o80xCG3YOXqaa6AQYCltgCYOQ=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -283,22 +329,22 @@
         {
           "workload": "seaweedfs-operator",
           "kind": "Deployment",
-          "memory": "26Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.49"
+          "version": "0.2.1"
         }
       ],
-      "sourceDigest": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98=",
+      "sourceDigest": "h1:Z8sYjAQwIpV5FQyyI3o80xCG3YOXqaa6AQYCltgCYOQ=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -320,15 +366,15 @@
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.49"
+          "version": "0.2.1"
         }
       ],
-      "sourceDigest": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98=",
+      "sourceDigest": "h1:Z8sYjAQwIpV5FQyyI3o80xCG3YOXqaa6AQYCltgCYOQ=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kubesolo",
@@ -351,18 +397,18 @@
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.49"
+          "version": "0.2.1"
         }
       ],
-      "sourceDigest": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98=",
+      "sourceDigest": "h1:Z8sYjAQwIpV5FQyyI3o80xCG3YOXqaa6AQYCltgCYOQ=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kubesolo",
@@ -385,18 +431,18 @@
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.49"
+          "version": "0.2.1"
         }
       ],
-      "sourceDigest": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98=",
+      "sourceDigest": "h1:Z8sYjAQwIpV5FQyyI3o80xCG3YOXqaa6AQYCltgCYOQ=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -404,40 +450,6 @@
       "platform": {
         "os": "linux",
         "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "seaweedfs-operator",
-          "kind": "Deployment",
-          "memory": "27Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "seaweedfs-operator",
-          "version": "0.1.49"
-        }
-      ],
-      "sourceDigest": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98=",
-      "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
-      },
-      "addOns": {
-        "local-path-provisioner": "v0.0.37"
-      },
-      "measuredOn": "2026-12-09"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
       },
       "kubernetesVersion": "v1.37.3",
       "distributionVersion": "v1.37.3+rke2r1",
@@ -453,18 +465,52 @@
       "versions": [
         {
           "release": "seaweedfs-operator",
-          "version": "0.1.49"
+          "version": "0.2.1"
         }
       ],
-      "sourceDigest": "h1:7PhaKEI2UeuStveHFAGxNarlEXNjXC4JXKwl1BOOm98=",
+      "sourceDigest": "h1:Z8sYjAQwIpV5FQyyI3o80xCG3YOXqaa6AQYCltgCYOQ=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-14"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.3",
+      "distributionVersion": "v1.37.3+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "29Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.2.1"
+        }
+      ],
+      "sourceDigest": "h1:Z8sYjAQwIpV5FQyyI3o80xCG3YOXqaa6AQYCltgCYOQ=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.38"
+      },
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

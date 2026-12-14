@@ -357,7 +357,7 @@
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "145Mi",
+          "memory": "149Mi",
           "cpu": "1m"
         }
       ],
@@ -369,9 +369,9 @@
       ],
       "sourceDigest": "h1:3Wh11ohgMFD95L3XlPHPa6WsiOgBayBhVb1REareI44=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -387,8 +387,8 @@
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "149Mi",
-          "cpu": "1m"
+          "memory": "135Mi",
+          "cpu": "2m"
         }
       ],
       "versions": [
@@ -399,9 +399,9 @@
       ],
       "sourceDigest": "h1:3Wh11ohgMFD95L3XlPHPa6WsiOgBayBhVb1REareI44=",
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

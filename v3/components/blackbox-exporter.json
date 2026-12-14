@@ -1,6 +1,6 @@
 {
   "id": "blackbox-exporter",
-  "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+  "sourceDigest": "h1:NTPvaKosnM/td/Lz2XrSthB3YTrFUaa0eKNyxZ1JHUs=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -43,7 +43,7 @@
     "releases": [
       {
         "chart": "oci://ghcr.io/prometheus-community/charts/prometheus-blackbox-exporter",
-        "chartDigest": "sha256:dff2a707004310c712745e884f548c4c63e6af43be14b831673b519b530c0fe8",
+        "chartDigest": "sha256:9536d84f1201112e9e7797c83034663446f57c03475ac8f3df915057d7d3c908",
         "name": "blackbox-exporter",
         "namespace": "observability",
         "type": "helm",
@@ -89,7 +89,7 @@
             }
           }
         },
-        "version": "11.20.2"
+        "version": "12.1.1"
       }
     ],
     "requires": [
@@ -149,17 +149,17 @@
       "versions": [
         {
           "release": "blackbox-exporter",
-          "version": "11.20.2"
+          "version": "12.1.1"
         }
       ],
-      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "sourceDigest": "h1:NTPvaKosnM/td/Lz2XrSthB3YTrFUaa0eKNyxZ1JHUs=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics": "h1:5QDr7yWcMhoxUJlJFNLePP2rK22J0QR9CT2bt2iTNX4=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "k3s",
@@ -182,17 +182,17 @@
       "versions": [
         {
           "release": "blackbox-exporter",
-          "version": "11.20.2"
+          "version": "12.1.1"
         }
       ],
-      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "sourceDigest": "h1:NTPvaKosnM/td/Lz2XrSthB3YTrFUaa0eKNyxZ1JHUs=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics": "h1:5QDr7yWcMhoxUJlJFNLePP2rK22J0QR9CT2bt2iTNX4=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -214,17 +214,17 @@
       "versions": [
         {
           "release": "blackbox-exporter",
-          "version": "11.20.2"
+          "version": "12.1.1"
         }
       ],
-      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "sourceDigest": "h1:NTPvaKosnM/td/Lz2XrSthB3YTrFUaa0eKNyxZ1JHUs=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics": "h1:5QDr7yWcMhoxUJlJFNLePP2rK22J0QR9CT2bt2iTNX4=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -246,17 +246,17 @@
       "versions": [
         {
           "release": "blackbox-exporter",
-          "version": "11.20.2"
+          "version": "12.1.1"
         }
       ],
-      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "sourceDigest": "h1:NTPvaKosnM/td/Lz2XrSthB3YTrFUaa0eKNyxZ1JHUs=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics": "h1:5QDr7yWcMhoxUJlJFNLePP2rK22J0QR9CT2bt2iTNX4=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -278,17 +278,17 @@
       "versions": [
         {
           "release": "blackbox-exporter",
-          "version": "11.20.2"
+          "version": "12.1.1"
         }
       ],
-      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "sourceDigest": "h1:NTPvaKosnM/td/Lz2XrSthB3YTrFUaa0eKNyxZ1JHUs=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics": "h1:5QDr7yWcMhoxUJlJFNLePP2rK22J0QR9CT2bt2iTNX4=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kind",
@@ -310,17 +310,17 @@
       "versions": [
         {
           "release": "blackbox-exporter",
-          "version": "11.20.2"
+          "version": "12.1.1"
         }
       ],
-      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "sourceDigest": "h1:NTPvaKosnM/td/Lz2XrSthB3YTrFUaa0eKNyxZ1JHUs=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics": "h1:5QDr7yWcMhoxUJlJFNLePP2rK22J0QR9CT2bt2iTNX4=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kubesolo",
@@ -343,20 +343,20 @@
       "versions": [
         {
           "release": "blackbox-exporter",
-          "version": "11.20.2"
+          "version": "12.1.1"
         }
       ],
-      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "sourceDigest": "h1:NTPvaKosnM/td/Lz2XrSthB3YTrFUaa0eKNyxZ1JHUs=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics": "h1:5QDr7yWcMhoxUJlJFNLePP2rK22J0QR9CT2bt2iTNX4=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "kubesolo",
@@ -379,20 +379,20 @@
       "versions": [
         {
           "release": "blackbox-exporter",
-          "version": "11.20.2"
+          "version": "12.1.1"
         }
       ],
-      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "sourceDigest": "h1:NTPvaKosnM/td/Lz2XrSthB3YTrFUaa0eKNyxZ1JHUs=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics": "h1:5QDr7yWcMhoxUJlJFNLePP2rK22J0QR9CT2bt2iTNX4=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -415,20 +415,20 @@
       "versions": [
         {
           "release": "blackbox-exporter",
-          "version": "11.20.2"
+          "version": "12.1.1"
         }
       ],
-      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "sourceDigest": "h1:NTPvaKosnM/td/Lz2XrSthB3YTrFUaa0eKNyxZ1JHUs=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics": "h1:5QDr7yWcMhoxUJlJFNLePP2rK22J0QR9CT2bt2iTNX4=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     },
     {
       "distribution": "rke2",
@@ -451,20 +451,20 @@
       "versions": [
         {
           "release": "blackbox-exporter",
-          "version": "11.20.2"
+          "version": "12.1.1"
         }
       ],
-      "sourceDigest": "h1:EKoV14ebhUNwEI1a8jqP+B4k//5qH/hTQ0AH5NvVgBY=",
+      "sourceDigest": "h1:NTPvaKosnM/td/Lz2XrSthB3YTrFUaa0eKNyxZ1JHUs=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ=",
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics": "h1:5QDr7yWcMhoxUJlJFNLePP2rK22J0QR9CT2bt2iTNX4=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
       "addOns": {
-        "local-path-provisioner": "v0.0.37"
+        "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [

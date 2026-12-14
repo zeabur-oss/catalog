@@ -364,8 +364,8 @@
         {
           "workload": "paperless-ngx-db",
           "kind": "Cluster",
-          "memory": "122Mi",
-          "cpu": "7m"
+          "memory": "70Mi",
+          "cpu": "8m"
         },
         {
           "workload": "paperless-ngx",
@@ -377,7 +377,7 @@
           "workload": "paperless-ngx-dragonfly",
           "kind": "StatefulSet",
           "memory": "6Mi",
-          "cpu": "5m"
+          "cpu": "6m"
         }
       ],
       "versions": [
@@ -397,9 +397,9 @@
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "cloudnative-pg": "h1:hn4kflxuiV4ebgFs1L1eoi5Ly0RuAzjK0TizFN23P+M=",
         "dragonfly-operator": "h1:3puDYPqe7RWJ2vc67yS3KWyQAhYNlEbeAZ6aG941kB0=",
-        "traefik": "h1:ZPBiD9KbVRtOTpEf4L6MapBAEdnq984l8ezp6zWxKiQ="
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-14"
     }
   ],
   "readmes": [
