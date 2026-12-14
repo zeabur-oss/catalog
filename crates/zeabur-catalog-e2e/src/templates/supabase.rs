@@ -21,12 +21,14 @@ const call = async (path, key, expected) => {
 (async () => {
   await call("/auth/v1/health", anon, 200);
   await call("/auth/v1/settings", anon, 200);
-  await call("/rest/v1/", anon, 200);
-  await call("/rest/v1/", "invalid", 401);
+  await call("/rest/v1/", anon, 403);
+  await call("/rest/v1/", service, 200);
+  const missing = await call("/rest/v1/e2e_missing", anon, 404);
+  if (!missing.includes("PGRST205")) throw new Error("PostgREST did not answer for anon");
   await call("/storage/v1/bucket", service, 200);
   const tables = await call("/pg/tables?included_schemas=auth", service, 200);
   if (!tables.includes("\"users\"")) throw new Error("postgres-meta lists no auth.users");
-  await call("/pg/tables", anon, 401);
+  await call("/pg/tables", anon, 403);
   console.log("ok");
 })().catch((error) => { console.error(error.message); process.exit(1); });
 "#;
