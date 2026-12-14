@@ -16,7 +16,7 @@ bytes = { version = "1", default-features = false }
 clap = { version = "4.6", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 getrandom = { version = "0.4", default-features = false }
-granit-parser = { version = "2.1", default-features = false, features = ["std", "comments"] }
+granit-parser = { version = "3.0", default-features = false, features = ["std", "comments"] }
 http = { version = "1", default-features = false, features = ["std"] }
 http-body-util = { version = "0.1", default-features = false }
 hyper = { version = "1", default-features = false, features = ["client", "http1"] }
