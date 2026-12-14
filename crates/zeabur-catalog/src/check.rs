@@ -443,9 +443,11 @@ fn release_settings(
 }
 
 /// The validator of a release's `settings`, a JSON Schema of draft 2020-12 that asserts `format`.
+/// `format: namespace` is a namespace name, an RFC 1123 label.
 pub(crate) fn settings_validator(settings: &Values) -> Result<jsonschema::Validator, String> {
     jsonschema::draft202012::options()
         .should_validate_formats(true)
+        .with_format("namespace", zeabur_catalog_engine::dns::is_dns_label)
         .build(&Value::Object(settings.clone()))
         .map_err(|e| e.to_string())
 }
@@ -695,6 +697,37 @@ mod tests {
         assert!(validator.is_valid(&component));
         component["metadata"]["homepage"] = Value::from("not a URL");
         assert!(!validator.is_valid(&component));
+    }
+
+    #[test]
+    fn a_namespace_setting_is_a_namespace_name() {
+        let settings: Values = serde_json::from_value(json!({
+            "type": "array",
+            "items": {"type": "string", "format": "namespace"},
+        }))
+        .unwrap();
+        let validator = settings_validator(&settings).unwrap();
+        assert!(validator.is_valid(&json!(["team-a"])));
+        assert!(!validator.is_valid(&json!(["Team_A"])));
+    }
+
+    #[test]
+    fn seaweedfs_refuses_chosen_namespaces_with_every_namespace() {
+        let catalog = catalog();
+        let operator = &catalog.components["seaweedfs-operator"];
+        let Release::Helm(release) = &operator.releases[0] else {
+            panic!("a Helm release");
+        };
+        let validator = settings_validator(&release.settings).unwrap();
+        assert!(validator.is_valid(&json!({"rbac": {"clusterWide": true}})));
+        assert!(validator.is_valid(&json!({
+            "watchNamespaces": ["team-a"],
+            "rbac": {"clusterWide": false},
+        })));
+        assert!(!validator.is_valid(&json!({
+            "watchNamespaces": ["team-a"],
+            "rbac": {"clusterWide": true},
+        })));
     }
 
     #[test]
