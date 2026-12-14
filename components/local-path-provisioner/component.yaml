@@ -26,8 +26,8 @@ releases:
     type: helm
     namespace: local-path-provisioner
     chart: oci://ghcr.io/rancher/local-path-provisioner/charts/local-path-provisioner
-    version: 0.0.38
-    chartDigest: sha256:1ce92a11ca669cdd68f5183f424e9edf7f5ce85c5f11689fac74074dec530ef6
+    version: 0.0.39
+    chartDigest: sha256:e60afaea935d8b9dfa11f2a30b3ccacf5479afe56de8c342493186392d442295
     values:
       # One name for every object, so they never clash with the add-on of k3s
       # or KubeSolo, whose objects are named local-path-provisioner-role and so on.
