@@ -1,0 +1,680 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: n8n-data
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: n8n
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/n8n-queue/
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: n8n
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: n8n-queue
+        app: n8n
+    spec:
+      automountServiceAccountToken: false
+      # Service links would set N8N_PORT to the address of the Service n8n.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: n8n
+        image: docker.io/n8nio/n8n:3.5.3@sha256:73d85edc6dac487862229d38374895863f83256059500002ecda47114e498636
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 200m
+            memory: 512Mi
+          limits:
+            cpu: 2000m
+            memory: 2Gi
+        volumeMounts:
+        - name: data
+          mountPath: /home/node/.n8n
+        - name: tmp
+          mountPath: /tmp
+        - name: cache
+          mountPath: /home/node/.cache
+        ports:
+        - name: http
+          containerPort: 5678
+        - name: broker
+          containerPort: 5679
+        startupProbe:
+          tcpSocket:
+            port: 5678
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /healthz/readiness
+            port: 5678
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 5678
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        env:
+        - name: DOMAIN
+          value: 'example.com'
+        - name: DB_TYPE
+          value: postgresdb
+        - name: GENERIC_TIMEZONE
+          value: Asia/Taipei
+        - name: N8N_BLOCK_ENV_ACCESS_IN_NODE
+          value: 'true'
+        - name: N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE
+          value: 'true'
+        - name: N8N_DEFAULT_BINARY_DATA_MODE
+          value: database
+        - name: N8N_DIAGNOSTICS_ENABLED
+          value: 'false'
+        - name: N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS
+          value: 'true'
+        - name: N8N_HOST
+          value: 'example.com'
+        - name: N8N_PROTOCOL
+          value: https
+        - name: N8N_PROXY_HOPS
+          value: '1'
+        - name: WEBHOOK_URL
+          value: https://$(DOMAIN)/
+        - name: N8N_EDITOR_BASE_URL
+          value: https://$(DOMAIN)/
+        - name: N8N_RUNNERS_MODE
+          value: external
+        - name: N8N_RUNNERS_BROKER_LISTEN_ADDRESS
+          value: 0.0.0.0
+        - name: N8N_RUNNERS_BROKER_PORT
+          value: '5679'
+        - name: N8N_RUNNERS_AUTH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: n8n-secrets
+              key: runner-token
+        - name: N8N_ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: n8n-secrets
+              key: encryption-key
+        - name: NODE_ENV
+          value: production
+        - name: NODES_EXCLUDE
+          value: '["n8n-nodes-base.executeCommand","n8n-nodes-base.localFileTrigger"]'
+        - name: N8N_INSTANCE_OWNER_MANAGED_BY_ENV
+          value: 'true'
+        - name: N8N_INSTANCE_OWNER_EMAIL
+          value: 'owner@example.com'
+        - name: N8N_INSTANCE_OWNER_FIRST_NAME
+          value: Instance
+        - name: N8N_INSTANCE_OWNER_LAST_NAME
+          value: Owner
+        - name: OWNER_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: n8n-secrets
+              key: owner-password
+        - name: N8N_USER_FOLDER
+          value: /home/node
+        - name: DB_POSTGRESDB_DATABASE
+          value: n8n
+        - name: DB_POSTGRESDB_HOST
+          value: n8n-db-rw
+        - name: DB_POSTGRESDB_PORT
+          value: '5432'
+        - name: DB_POSTGRESDB_USER
+          value: n8n
+        - name: DB_POSTGRESDB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: n8n-db-app
+              key: password
+        - name: DB_POSTGRESDB_SSL_ENABLED
+          value: 'true'
+        - name: DB_POSTGRESDB_SSL_REJECT_UNAUTHORIZED
+          value: 'true'
+        - name: DB_POSTGRESDB_SSL_CA
+          valueFrom:
+            secretKeyRef:
+              name: n8n-db-ca
+              key: ca.crt
+        - name: EXECUTIONS_MODE
+          value: queue
+        - name: QUEUE_BULL_REDIS_HOST
+          value: n8n-dragonfly
+        - name: QUEUE_BULL_REDIS_PORT
+          value: '6379'
+        - name: QUEUE_BULL_REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: n8n-secrets
+              key: redis-password
+        command:
+        - tini
+        - --
+        - /bin/sh
+        - -ec
+        - export N8N_INSTANCE_OWNER_PASSWORD_HASH="$(node -e 'process.stdout.write(require("/usr/local/lib/node_modules/n8n/node_modules/bcryptjs").hashSync(process.env.OWNER_PASSWORD,12))')";
+          unset OWNER_PASSWORD; exec /docker-entrypoint.sh start
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: n8n-data
+      - name: tmp
+        emptyDir:
+          sizeLimit: 512Mi
+      - name: cache
+        emptyDir:
+          sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: n8n
+spec:
+  selector:
+    app: n8n
+  ports:
+  - name: http
+    port: 5678
+    targetPort: 5678
+  - name: broker
+    port: 5679
+    targetPort: 5679
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: n8n
+  annotations:
+    cert-manager.io/cluster-issuer: 'letsencrypt'
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: 'true'
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts:
+    - 'example.com'
+    secretName: n8n-tls
+  rules:
+  - host: 'example.com'
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: n8n
+            port:
+              number: 5678
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: task-runner
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/n8n-queue/
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: task-runner
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: n8n-queue
+        app: task-runner
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: task-runner
+        image: docker.io/n8nio/runners:3.5.3@sha256:0501045a5898aa5aaf1eee40288b162f84c98be0eade7d1c5bdf7244d0249e9b
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 1000m
+            memory: 1Gi
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: home
+          mountPath: /home/runner
+        ports:
+        - name: database
+          containerPort: 5680
+        startupProbe:
+          tcpSocket:
+            port: 5680
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          tcpSocket:
+            port: 5680
+          periodSeconds: 10
+          timeoutSeconds: 3
+        livenessProbe:
+          tcpSocket:
+            port: 5680
+          periodSeconds: 20
+          timeoutSeconds: 3
+          failureThreshold: 6
+        env:
+        - name: N8N_RUNNERS_AUTH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: n8n-secrets
+              key: runner-token
+        - name: N8N_RUNNERS_TASK_BROKER_URI
+          value: http://n8n:5679
+        - name: N8N_RUNNERS_LAUNCHER_HEALTH_CHECK_PORT
+          value: '5680'
+        - name: GENERIC_TIMEZONE
+          value: Asia/Taipei
+        - name: N8N_BLOCK_RUNNER_ENV_ACCESS
+          value: 'true'
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 512Mi
+      - name: home
+        emptyDir:
+          sizeLimit: 256Mi
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: n8n-db
+spec:
+  inheritedMetadata:
+    labels:
+      templates.zeabur.com/template: n8n-queue
+  instances: 1
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: postgresql-standard-trixie
+    major: 19
+  enableSuperuserAccess: false
+  enablePDB: true
+  postgresUID: 26
+  postgresGID: 26
+  seccompProfile:
+    type: RuntimeDefault
+  bootstrap:
+    initdb:
+      database: n8n
+      owner: n8n
+      encoding: UTF8
+  storage:
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  postgresql:
+    parameters:
+      shared_buffers: 128MB
+      max_connections: '100'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: n8n-worker
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/n8n-queue/
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: n8n-worker
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: n8n-queue
+        app: n8n-worker
+    spec:
+      automountServiceAccountToken: false
+      # Service links would set N8N_PORT to the address of the Service n8n.
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: worker
+        image: docker.io/n8nio/n8n:3.5.3@sha256:73d85edc6dac487862229d38374895863f83256059500002ecda47114e498636
+        command:
+        - tini
+        - --
+        - /docker-entrypoint.sh
+        - worker
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 200m
+            memory: 512Mi
+          limits:
+            cpu: 2000m
+            memory: 2Gi
+        volumeMounts:
+        - name: config
+          mountPath: /home/node/.n8n
+        - name: tmp
+          mountPath: /tmp
+        - name: cache
+          mountPath: /home/node/.cache
+        ports:
+        - name: health
+          containerPort: 5678
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: 5678
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /healthz/readiness
+            port: 5678
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 5678
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        env:
+        - name: DOMAIN
+          value: 'example.com'
+        - name: WEBHOOK_URL
+          value: https://$(DOMAIN)/
+        - name: EXECUTIONS_MODE
+          value: queue
+        - name: QUEUE_HEALTH_CHECK_ACTIVE
+          value: 'true'
+        - name: QUEUE_BULL_REDIS_HOST
+          value: n8n-dragonfly
+        - name: QUEUE_BULL_REDIS_PORT
+          value: '6379'
+        - name: QUEUE_BULL_REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: n8n-secrets
+              key: redis-password
+        - name: N8N_GRACEFUL_SHUTDOWN_TIMEOUT
+          value: '50'
+        - name: DB_TYPE
+          value: postgresdb
+        - name: GENERIC_TIMEZONE
+          value: Asia/Taipei
+        - name: N8N_BLOCK_ENV_ACCESS_IN_NODE
+          value: 'true'
+        - name: N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE
+          value: 'true'
+        - name: N8N_DEFAULT_BINARY_DATA_MODE
+          value: database
+        - name: N8N_DIAGNOSTICS_ENABLED
+          value: 'false'
+        - name: N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS
+          value: 'true'
+        - name: N8N_RUNNERS_MODE
+          value: external
+        - name: N8N_RUNNERS_AUTH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: n8n-secrets
+              key: runner-token
+        - name: N8N_ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: n8n-secrets
+              key: encryption-key
+        - name: NODE_ENV
+          value: production
+        - name: NODES_EXCLUDE
+          value: '["n8n-nodes-base.executeCommand","n8n-nodes-base.localFileTrigger"]'
+        - name: N8N_USER_FOLDER
+          value: /home/node
+        - name: DB_POSTGRESDB_DATABASE
+          value: n8n
+        - name: DB_POSTGRESDB_HOST
+          value: n8n-db-rw
+        - name: DB_POSTGRESDB_PORT
+          value: '5432'
+        - name: DB_POSTGRESDB_USER
+          value: n8n
+        - name: DB_POSTGRESDB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: n8n-db-app
+              key: password
+        - name: DB_POSTGRESDB_SSL_ENABLED
+          value: 'true'
+        - name: DB_POSTGRESDB_SSL_REJECT_UNAUTHORIZED
+          value: 'true'
+        - name: DB_POSTGRESDB_SSL_CA
+          valueFrom:
+            secretKeyRef:
+              name: n8n-db-ca
+              key: ca.crt
+      # Each worker runs workflow code in its own runner, which connects to the
+      # worker's task broker on localhost.
+      - name: task-runner
+        image: docker.io/n8nio/runners:3.5.3@sha256:0501045a5898aa5aaf1eee40288b162f84c98be0eade7d1c5bdf7244d0249e9b
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 1000m
+            memory: 1Gi
+        volumeMounts:
+        - name: runner-tmp
+          mountPath: /tmp
+        - name: runner-home
+          mountPath: /home/runner
+        startupProbe:
+          tcpSocket:
+            port: 5680
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          tcpSocket:
+            port: 5680
+          periodSeconds: 10
+          timeoutSeconds: 3
+        livenessProbe:
+          tcpSocket:
+            port: 5680
+          periodSeconds: 20
+          timeoutSeconds: 3
+          failureThreshold: 6
+        env:
+        - name: N8N_RUNNERS_AUTH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: n8n-secrets
+              key: runner-token
+        - name: N8N_RUNNERS_TASK_BROKER_URI
+          value: http://127.0.0.1:5679
+        - name: N8N_RUNNERS_LAUNCHER_HEALTH_CHECK_PORT
+          value: '5680'
+        - name: GENERIC_TIMEZONE
+          value: Asia/Taipei
+        - name: N8N_BLOCK_RUNNER_ENV_ACCESS
+          value: 'true'
+      volumes:
+      - name: config
+        emptyDir:
+          sizeLimit: 64Mi
+      - name: tmp
+        emptyDir:
+          sizeLimit: 512Mi
+      - name: cache
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: runner-tmp
+        emptyDir:
+          sizeLimit: 512Mi
+      - name: runner-home
+        emptyDir:
+          sizeLimit: 256Mi
+---
+# The queue pod needs no Kubernetes API, so its token is not mounted.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: n8n-dragonfly
+automountServiceAccountToken: false
+---
+apiVersion: dragonflydb.io/v1alpha1
+kind: Dragonfly
+metadata:
+  name: n8n-dragonfly
+spec:
+  podMetadata:
+    labels:
+      templates.zeabur.com/template: n8n-queue
+  replicas: 1
+  image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.0@sha256:563b19c32763003629516770f6123fbd04b18eaa4946d24f51394a9239652dfa
+  serviceAccountName: n8n-dragonfly
+  args:
+  - --proactor_threads=1
+  - --maxmemory=256mb
+  - --cache_mode=false
+  - --logtostderr=true
+  # The Bull queue scripts touch keys they do not declare.
+  - --default_lua_flags=allow-undeclared-keys
+  authentication:
+    passwordFromSecret:
+      name: n8n-secrets
+      key: redis-password
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: '1'
+      memory: 512Mi
+---
+# Admin port 9999 has no password. Only the operator reaches it; the n8n pods
+# reach 6379, which needs the password.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: n8n-dragonfly
+spec:
+  podSelector:
+    matchLabels:
+      templates.zeabur.com/template: n8n-queue
+      app: n8n-dragonfly
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          templates.zeabur.com/template: n8n-queue
+    ports:
+    - {port: 6379, protocol: TCP}
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: dragonfly-operator-system
+    ports:
+    - {port: 9999, protocol: TCP}
