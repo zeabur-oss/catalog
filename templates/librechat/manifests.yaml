@@ -484,7 +484,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: rag-api
-        image: ghcr.io/danny-avila/librechat-rag-api-dev-lite:latest@sha256:31944d50e1e4dc5ad8ff38efcfadc022bac8e3dbd108c802db646a534f5236e9
+        image: ghcr.io/danny-avila/librechat-rag-api-dev-lite:latest@sha256:c9d23bc3ae380676d6c502e4a8357b55b6fb10f17d580c165084982e68f5d040
         ports:
         - name: http
           containerPort: 8000
