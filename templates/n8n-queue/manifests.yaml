@@ -631,6 +631,15 @@ spec:
     passwordFromSecret:
       name: n8n-secrets
       key: redis-password
+  # A snapshot every five minutes keeps queued executions across restarts.
+  # Dragonfly also saves one when it stops and loads the newest when it starts.
+  snapshot:
+    cron: '*/5 * * * *'
+    persistentVolumeClaimSpec:
+      accessModes: [ReadWriteOnce]
+      resources:
+        requests:
+          storage: 1Gi
   podSecurityContext:
     runAsNonRoot: true
     runAsUser: 999

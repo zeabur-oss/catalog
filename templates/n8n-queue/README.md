@@ -45,7 +45,7 @@ Executions that you start in the editor run on the `n8n` service, so you see the
 
 ### Back up or move the data
 
-n8n keeps workflows, credentials and execution history in the `n8n-db` database. In queue mode, n8n also keeps the files that workflows save, such as binary data, in the database. A backup needs the database, the encryption key and, to move to another n8n, an export of your workflows and credentials.
+n8n keeps workflows, credentials and execution history in the `n8n-db` database. In queue mode, n8n also keeps the files that workflows save, such as binary data, in the database. A backup needs the database, the encryption key and, to move to another n8n, an export of your workflows and credentials. The `n8n-dragonfly` queue saves a snapshot on its own volume every five minutes and when it stops, so executions that wait in the queue survive a restart.
 
 1. Back up the database. In the project, open the `n8n-db` database. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
 2. Keep the encryption key from Getting started. Without it, n8n cannot read the saved credentials.
