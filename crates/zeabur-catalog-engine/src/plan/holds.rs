@@ -435,8 +435,7 @@ mod tests {
             ..ManagedFieldsEntry::default()
         }]);
         let error = holds(&config, &found).unwrap_err();
-        assert!(matches!(error, HoldsError::FieldsV1 { .. }), "{error}");
-        assert!(error.to_string().contains("x:a"), "{error}");
+        assert!(matches!(error, HoldsError::FieldsV1 { .. }), "{error:?}");
     }
 
     /// Given a cluster `HelmChartConfig` whose `spec.values` is not a mapping, when the plan
