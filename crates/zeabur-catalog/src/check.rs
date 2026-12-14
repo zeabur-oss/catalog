@@ -423,7 +423,7 @@ fn release_settings(
         found.push(at, ComponentProblem::Settings { message });
         return;
     }
-    let validator = match settings_validator(&release.settings) {
+    let validator = match zeabur_catalog_engine::settings::validator(&release.settings) {
         Ok(validator) => validator,
         Err(message) => {
             found.push(at_settings, ComponentProblem::Settings { message });
@@ -440,16 +440,6 @@ fn release_settings(
             .join(field_path(error.instance_path()));
         fixture.push(at, ComponentProblem::OutsideSettings { message });
     }
-}
-
-/// The validator of a release's `settings`, a JSON Schema of draft 2020-12 that asserts `format`.
-/// `format: namespace` is a namespace name, an RFC 1123 label.
-pub(crate) fn settings_validator(settings: &Values) -> Result<jsonschema::Validator, String> {
-    jsonschema::draft202012::options()
-        .should_validate_formats(true)
-        .with_format("namespace", zeabur_catalog_engine::dns::is_dns_label)
-        .build(&Value::Object(settings.clone()))
-        .map_err(|e| e.to_string())
 }
 
 /// Adds a problem for each setting below `schema`, at `at`, that holds no other setting and has
@@ -706,7 +696,7 @@ mod tests {
             "items": {"type": "string", "format": "namespace"},
         }))
         .unwrap();
-        let validator = settings_validator(&settings).unwrap();
+        let validator = zeabur_catalog_engine::settings::validator(&settings).unwrap();
         assert!(validator.is_valid(&json!(["team-a"])));
         assert!(!validator.is_valid(&json!(["Team_A"])));
     }
@@ -718,7 +708,7 @@ mod tests {
         let Release::Helm(release) = &operator.releases[0] else {
             panic!("a Helm release");
         };
-        let validator = settings_validator(&release.settings).unwrap();
+        let validator = zeabur_catalog_engine::settings::validator(&release.settings).unwrap();
         assert!(validator.is_valid(&json!({"rbac": {"clusterWide": true}})));
         assert!(validator.is_valid(&json!({
             "watchNamespaces": ["team-a"],

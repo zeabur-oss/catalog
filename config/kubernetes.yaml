@@ -29,8 +29,8 @@ rke2:
     arm64: 35d46007bdcffe84a8ecfacce02cf15a133e91a594951168065c248fbe7ed460 # rke2.linux-arm64.tar.gz
   # RKE2 ships no storage class. A run on rke2 adds this one.
   localPath:
-    version: v0.0.37 # renovate: github-releases rancher/local-path-provisioner
-    sha256: 9781b39c24f3f651bd6d6e41b561e04e4904bbdb6d4f8c7a6009df3a702dcd65 # deploy/local-path-storage.yaml
+    version: v0.0.38 # renovate: github-releases rancher/local-path-provisioner
+    sha256: 85003e103b1582ec3e745ed89b3f6d9f92b669c8cab5324b9016014200d23fe8 # deploy/local-path-storage.yaml
 
 # KubeSolo enforces no NetworkPolicy and has one node.
 kubesolo:

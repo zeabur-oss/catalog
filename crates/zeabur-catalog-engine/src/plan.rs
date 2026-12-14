@@ -91,7 +91,7 @@ mod holds;
 #[cfg(test)]
 mod tests;
 
-pub use holds::holds;
+pub use holds::{HoldsError, holds, lacks};
 
 /// Install or remove.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -286,6 +286,9 @@ pub enum PlanError {
         /// Why it failed.
         error: ClusterError,
     },
+    /// An object on the cluster cannot be read as its kind.
+    #[error(transparent)]
+    Unreadable(#[from] HoldsError),
     /// The component is installed, and another tool manages it.
     #[error("{0} is installed, and the engine did not install it")]
     InstalledElsewhere(String),
@@ -858,15 +861,15 @@ impl<'a> World<'a> {
                 .flat_map(|s| &s.objects)
                 .rev()
                 .find(|d| self.place(d).as_ref() == Some(&place));
-            progress.push(match &found {
-                Some(found)
-                    if (moved && kind == HelmChart::KIND)
-                        || (!holds(&body, found)
-                            && !again.is_some_and(|d| holds(&d.object, found))) =>
-                {
-                    Progress::Pending
-                }
-                _ => self.progress(cluster, &place, found.as_ref()).await?,
+            let pending = match &found {
+                Some(_) if moved && kind == HelmChart::KIND => true,
+                Some(found) => lacks(&body, again.map(|d| &d.object), found)?,
+                None => false,
+            };
+            progress.push(if pending {
+                Progress::Pending
+            } else {
+                self.progress(cluster, &place, found.as_ref()).await?
             });
             writes.push(Write {
                 object: body,

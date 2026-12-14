@@ -609,7 +609,7 @@ mod tests {
             .unwrap();
         let mut item = release.values["configuration"]["backupStorageLocation"][0].clone();
         item["bucket"] = json!(bucket);
-        item["config"]["s3Url"] = json!("http://minio.minio:9000");
+        item["config"]["s3Url"] = json!("https://minio.minio:9000");
         json!({"configuration": {"backupStorageLocation": [item]}})
     }
 

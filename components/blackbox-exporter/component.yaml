@@ -24,8 +24,8 @@ releases:
     type: helm
     namespace: observability
     chart: oci://ghcr.io/prometheus-community/charts/prometheus-blackbox-exporter
-    version: 11.26.2
-    chartDigest: sha256:1b0a5cfa202ebd503470cd4a8e8ec10a0de34ffd9ed26b8995bbea9178434c5d
+    version: 12.1.1
+    chartDigest: sha256:9536d84f1201112e9e7797c83034663446f57c03475ac8f3df915057d7d3c908
     values:
       # Pinned by digest; a tag alone can move. The chart joins registry and
       # repository. registry comes second, so Renovate reads both.
