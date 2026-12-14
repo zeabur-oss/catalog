@@ -100,10 +100,10 @@ fn node_span(text: &str, path: &[Step<'_>]) -> Result<Option<(usize, usize)>, St
             reason = "granit-parser's Event is non-exhaustive"
         )]
         let start = match event {
-            Event::MappingStart(style, ..) => Some((true, style == StructureStyle::Flow)),
-            Event::SequenceStart(style, ..) => Some((false, style == StructureStyle::Flow)),
-            Event::Scalar(..) | Event::Alias(_) | Event::UnresolvedAlias(_) => None,
-            Event::MappingEnd | Event::SequenceEnd => {
+            Event::MappingStart { style, .. } => Some((true, style == StructureStyle::Flow)),
+            Event::SequenceStart { style, .. } => Some((false, style == StructureStyle::Flow)),
+            Event::Scalar { .. } | Event::Alias { .. } | Event::UnresolvedAlias { .. } => None,
+            Event::MappingEnd { .. } | Event::SequenceEnd { .. } => {
                 if open.pop().is_some_and(|o| o.flow) {
                     last = byte(text, &span.end);
                 }
@@ -123,7 +123,7 @@ fn node_span(text: &str, path: &[Step<'_>]) -> Result<Option<(usize, usize)>, St
             && o.map
             && o.key.is_none()
         {
-            if let Event::Scalar(value, ..) = &event {
+            if let Event::Scalar { value, .. } = &event {
                 o.key = Some((value.to_string(), byte(text, &span.end)));
             }
             continue;
@@ -239,31 +239,42 @@ impl Tree {
             )]
             let (kind, flow) = match event {
                 // An empty comment explains nothing.
-                Event::Comment(text, _) if text.trim().is_empty() => continue,
-                Event::Comment(_, Placement::Above) => {
+                Event::Comment { value, .. } if value.trim().is_empty() => continue,
+                Event::Comment {
+                    placement: Placement::Above,
+                    ..
+                } => {
                     above = true;
                     continue;
                 }
-                Event::Comment(_, Placement::Right) => {
+                Event::Comment {
+                    placement: Placement::Right,
+                    ..
+                } => {
                     if let Some(node) = last.and_then(|i| tree.nodes.get_mut(i)) {
                         node.right = true;
                     }
                     continue;
                 }
-                Event::Comment(_, Placement::Free | Placement::Last) => {
+                Event::Comment {
+                    placement: Placement::Free | Placement::Last,
+                    ..
+                } => {
                     tree.document |= tree.root.is_none();
                     continue;
                 }
-                Event::MappingEnd | Event::SequenceEnd => {
+                Event::MappingEnd { .. } | Event::SequenceEnd { .. } => {
                     last = open.pop().map(|(block, _)| block);
                     continue;
                 }
-                Event::Scalar(value, ..) => (Kind::Scalar(value.into_owned()), false),
-                Event::Alias(_) | Event::UnresolvedAlias(_) => (Kind::Scalar(String::new()), false),
-                Event::MappingStart(style, ..) => {
+                Event::Scalar { value, .. } => (Kind::Scalar(value.into_owned()), false),
+                Event::Alias { .. } | Event::UnresolvedAlias { .. } => {
+                    (Kind::Scalar(String::new()), false)
+                }
+                Event::MappingStart { style, .. } => {
                     (Kind::Map(Vec::new()), style == StructureStyle::Flow)
                 }
-                Event::SequenceStart(style, ..) => {
+                Event::SequenceStart { style, .. } => {
                     (Kind::Seq(Vec::new()), style == StructureStyle::Flow)
                 }
                 // Stream and document bounds, anchors, and events of later versions: no node.
