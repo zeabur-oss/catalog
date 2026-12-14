@@ -181,6 +181,7 @@ mod rsshub;
 mod searxng;
 mod seaweedfs;
 mod sillytavern;
+mod simplehub;
 mod umami;
 mod vaultwarden;
 mod wordpress;
@@ -233,6 +234,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "searxng" => searxng::test(store),
         "seaweedfs" => seaweedfs::test(store),
         "sillytavern" => sillytavern::test(store),
+        "simplehub" => simplehub::test(store),
         "umami" => umami::test(store),
         "vaultwarden" => vaultwarden::test(store),
         "wordpress" => wordpress::test(store),
