@@ -162,6 +162,8 @@ mod mysql;
 mod n8n;
 #[path = "templates/n8n-ai-brain.rs"]
 mod n8n_ai_brain;
+#[path = "templates/n8n-queue.rs"]
+mod n8n_queue;
 #[path = "templates/new-api.rs"]
 mod new_api;
 mod nginx;
@@ -218,6 +220,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "mysql" => mysql::test(store),
         "n8n" => n8n::test(store),
         "n8n-ai-brain" => n8n_ai_brain::test(store),
+        "n8n-queue" => n8n_queue::test(store),
         "new-api" => new_api::test(store),
         "nginx" => nginx::test(store),
         "ntfy" => ntfy::test(store),

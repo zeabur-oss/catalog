@@ -1,0 +1,202 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+# Licensed under the n8n Sustainable Use License
+# (https://docs.n8n.io/sustainable-use-license/): internal business, personal or
+# noncommercial use only. The Dragonfly engine is BUSL-1.1
+# (https://github.com/dragonflydb/dragonfly/blob/main/LICENSE.md): offering it
+# to third parties as a hosted service or in-memory data store product needs a
+# separate license.
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: n8n with workers
+  # renovate: depName=docker.io/n8nio/n8n
+  version: "3.5.3"
+  summary: Workflow automation in queue mode, with workers that run the executions, task runners, PostgreSQL and a Dragonfly queue.
+  locales:
+    zh-TW:
+      summary: "佇列模式的工作流程自動化，由 worker 執行工作流程，附任務執行器、PostgreSQL 和 Dragonfly 佇列。"
+    zh-CN:
+      summary: "队列模式的工作流自动化，由 worker 运行工作流，带任务执行器、PostgreSQL 和 Dragonfly 队列。"
+  license: LicenseRef-n8n-sustainable-use AND PostgreSQL AND BUSL-1.1 AND Apache-2.0
+  licenseUrls:
+    LicenseRef-n8n-sustainable-use: https://docs.n8n.io/sustainable-use-license/
+  # Also: https://docs.n8n.io/hosting/, https://github.com/dragonflydb/dragonfly-operator
+  homepage: https://github.com/n8n-io/n8n
+  docs: https://docs.n8n.io/hosting/scaling/queue-mode/
+
+requires:
+  - {component: traefik}
+  - {component: cert-manager}
+  - {component: cloudnative-pg}
+  - {component: dragonfly-operator}
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: n8n}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/8/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: n8n-worker}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: networking.k8s.io, kind: Ingress, name: n8n}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: n8n}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: ownerEmail
+    label: Owner email
+    locales:
+      zh-TW:
+        label: 擁有者 Email
+        description: "n8n 擁有者帳號的 Email，第一次有人連進來之前就會建立好。"
+      zh-CN:
+        label: 所有者邮箱
+        description: "n8n 所有者账号的邮箱，第一次有人访问之前就会创建好。"
+    description: Owner email; account is provisioned before first public request.
+    required: true
+    schema: {type: string, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: n8n}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/21/value, value: $value}
+  - name: ownerPassword
+    description: Deploy-time random secret; preserve it across upgrades.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: n8n-secrets, key: owner-password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+  - name: encryptionKey
+    description: Deploy-time random secret; preserve it across upgrades.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: n8n-secrets, key: encryption-key}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+  - name: runnerToken
+    description: Deploy-time random secret; preserve it across upgrades.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: n8n-secrets, key: runner-token}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+  - name: redisPassword
+    description: Password of the Dragonfly queue.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: n8n-secrets, key: redis-password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    Everything runs in its own namespace. Images are pinned by digest and
+    workloads run as non-root users. Network access is kept to the minimum.
+    There are no default passwords.
+  locales:
+    zh-TW:
+      summary: "所有東西都在自己的命名空間裡執行。映像檔以 digest 固定版本，工作負載都用非 root 使用者執行，網路存取壓到最低，也沒有預設密碼。"
+    zh-CN:
+      summary: "所有东西都在自己的命名空间里运行。镜像以 digest 固定版本，工作负载都用非 root 用户运行，网络访问压到最低，也没有默认密码。"
+  risks:
+    - risk: >-
+        n8n uses the Sustainable Use License. You can read the source, but it
+        is not OSI-approved open source. Enterprise files have separate terms.
+      mitigation: >-
+        The template description names the license. Deploy only for permitted
+        internal business, personal or noncommercial use. To resell hosted
+        n8n, you need a separate agreement with n8n.
+      locales:
+        zh-TW:
+          risk: "n8n 用的是 Sustainable Use License。原始碼看得到，但不算 OSI 認可的開源授權。企業版檔案另有條款。"
+          mitigation: "範本說明裡有寫明授權。只能用在允許的範圍：公司內部業務、個人或非商業用途。想把 n8n 當託管服務轉賣，要另外跟 n8n 簽約。"
+        zh-CN:
+          risk: "n8n 用的是 Sustainable Use License。源码看得到，但不算 OSI 认可的开源许可。企业版文件另有条款。"
+          mitigation: "模板说明里有写明许可。只能用在允许的范围：公司内部业务、个人或非商业用途。想把 n8n 当托管服务转售，要另外跟 n8n 签约。"
+    - risk: >-
+        Workflow authors can call outside providers, install code or build
+        powerful integrations.
+      mitigation: >-
+        Only let trusted people be administrators. The task runner (the part
+        that runs workflow code) is isolated, has no Kubernetes token and has a
+        read-only filesystem. It cannot read environment variables. The
+        dangerous executeCommand and localFileTrigger nodes are removed.
+        Outbound traffic is not limited, so add an egress NetworkPolicy (a
+        rule that limits outbound traffic) to keep workflows away from private
+        addresses. Community package tools are enabled, so administrators must
+        check each package they install.
+      locales:
+        zh-TW:
+          risk: "工作流程的作者可以呼叫外部服務、安裝程式碼，或做出權限很大的整合。"
+          mitigation: "管理員只給信任的人。任務執行器（執行工作流程程式碼的部分）是隔離的，沒有 Kubernetes 權杖，檔案系統唯讀，也讀不到環境變數。危險的 executeCommand 和 localFileTrigger 節點已經移除。對外連線沒有限制，所以請加一條 egress NetworkPolicy（限制對外連線的規則），讓工作流程連不到私有位址。社群套件工具是開啟的，管理員要自己檢查每個安裝的套件。"
+        zh-CN:
+          risk: "工作流的作者可以调用外部服务、安装代码，或做出权限很大的集成。"
+          mitigation: "管理员只给信任的人。任务执行器（运行工作流代码的部分）是隔离的，没有 Kubernetes 令牌，文件系统只读，也读不到环境变量。危险的 executeCommand 和 localFileTrigger 节点已经移除。对外连接没有限制，所以请加一条 egress NetworkPolicy（限制对外连接的规则），让工作流连不到私有地址。社区包工具是开启的，管理员要自己检查每个安装的包。"
+    - risk: >-
+        On a public instance that is not set up yet, the first visitor could
+        claim the owner account.
+      mitigation: >-
+        The template uses the managed-owner variables (n8n v2.17 and later). A
+        bcrypt hash (a one-way scrambled form) of the generated Secret is set
+        before n8n starts. The deployment variables set the owner email and
+        password again at each restart. Public sign-up stays closed.
+      locales:
+        zh-TW:
+          risk: "公開的實例如果還沒設定好，第一個來的訪客就能搶走擁有者帳號。"
+          mitigation: "範本用的是 n8n v2.17 以後支援的託管擁有者變數。n8n 啟動前，就先把自動產生的機密做成 bcrypt 雜湊（單向打亂的形式）設好。每次重新啟動，部署變數都會再設定一次擁有者的 Email 和密碼。公開註冊維持關閉。"
+        zh-CN:
+          risk: "公开的实例如果还没设置好，第一个来的访客就能抢走所有者账号。"
+          mitigation: "模板用的是 n8n v2.17 以后支持的托管所有者变量。n8n 启动前，就先把自动生成的机密做成 bcrypt 哈希（单向打乱的形式）设好。每次重启，部署变量都会再设置一次所有者的邮箱和密码。公开注册保持关闭。"
+    - risk: >-
+        The database pods (CloudNativePG) must call the Kubernetes API with an
+        identity that the database operator creates.
+      mitigation: >-
+        The cloudnative-pg component creates separate permissions
+        for each database cluster. This exception never applies to the n8n,
+        worker and task-runner Pods.
+      locales:
+        zh-TW:
+          risk: "資料庫 Pod（CloudNativePG）必須用資料庫 operator 建立的身分去呼叫 Kubernetes API。"
+          mitigation: "cloudnative-pg 元件會為每個資料庫叢集各建一組權限。這個例外絕不會套用到 n8n、worker 和任務執行器的 Pod。"
+        zh-CN:
+          risk: "数据库 Pod（CloudNativePG）必须用数据库 operator 创建的身份去调用 Kubernetes API。"
+          mitigation: "cloudnative-pg 组件会为每个数据库集群各建一组权限。这个例外绝不会用在 n8n、worker 和任务执行器的 Pod 上。"
+    - risk: >-
+        The Dragonfly engine uses the BUSL-1.1 license, which is
+        source-available. Its Additional Use Grant excludes offering Dragonfly
+        to third parties as a hosted or managed service or as an in-memory data
+        store product.
+      mitigation: >-
+        The template description names the license. Use it only within the
+        pinned license grant, or get a separate license. The Apache-2.0
+        operator does not change the engine's license.
+      locales:
+        zh-TW:
+          risk: "Dragonfly 引擎採用 BUSL-1.1 授權，原始碼可看但不算開源。它的額外使用授權不允許你把 Dragonfly 當成託管服務或記憶體資料庫產品提供給第三方。"
+          mitigation: "範本說明裡有寫明授權。請只在固定版本的授權範圍內使用，或另外取得授權。Apache-2.0 的 operator 並不會改變引擎的授權。"
+        zh-CN:
+          risk: "Dragonfly 引擎采用 BUSL-1.1 许可，源码可看但不算开源。它的附加使用授权不允许你把 Dragonfly 作为托管服务或内存数据库产品提供给第三方。"
+          mitigation: "模板说明里有写明许可证。请只在固定版本的授权范围内使用，或另外获得授权。Apache-2.0 的 operator 并不会改变引擎的许可。"
+    - risk: No SMTP server is configured.
+      mitigation: >-
+        Email invitations and password-reset mail do not work until you
+        configure SMTP in n8n.
+      locales:
+        zh-TW:
+          risk: "沒有設定 SMTP 伺服器。"
+          mitigation: "你在 n8n 裡設定好 SMTP 之前，邀請信和重設密碼信都寄不出去。"
+        zh-CN:
+          risk: "没有设置 SMTP 服务器。"
+          mitigation: "你在 n8n 里设置好 SMTP 之前，邀请邮件和重置密码邮件都发不出去。"
