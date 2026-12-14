@@ -30,8 +30,8 @@ spec:
             - sh
             - -ec
             - |
-              cp -a /etc/phpmyadmin/. /work/phpmyadmin/
-              cp -a /etc/apache2/. /work/apache2/
+              cp -RP /etc/phpmyadmin/. /work/phpmyadmin/
+              cp -RP /etc/apache2/. /work/apache2/
               printf "<?php\n\$cfg['blowfish_secret'] = '%s';\n" "$BLOWFISH_SECRET" > /work/phpmyadmin/config.secret.inc.php
               touch /work/phpmyadmin/config.user.inc.php
               sed -i 's/^Listen 80$/Listen 8080/' /work/apache2/ports.conf
