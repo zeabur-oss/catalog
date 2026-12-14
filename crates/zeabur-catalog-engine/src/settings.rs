@@ -172,22 +172,21 @@ mod tests {
         );
     }
 
-    /// The settings of the SeaweedFS operator: `watchNamespaces` and a cluster-wide RBAC exclude
-    /// each other, and a namespace is a DNS label.
+    /// The settings of the SeaweedFS operator in `components/seaweedfs-operator`: chosen
+    /// namespaces and a cluster-wide RBAC exclude each other, and a namespace is a DNS label.
     fn watch_schema() -> Map<String, Value> {
         map(json!({
             "type": "object",
             "properties": {
-                "watchNamespaces": {
-                    "type": "array",
-                    "minItems": 1,
-                    "items": {"type": "string", "format": "namespace"}
-                },
+                "watchNamespaces": {"type": "array", "items": {"type": "string", "format": "namespace"}},
                 "rbac": {"type": "object", "properties": {"clusterWide": {"type": "boolean"}}}
             },
             "not": {
                 "required": ["watchNamespaces", "rbac"],
-                "properties": {"rbac": {"required": ["clusterWide"], "properties": {"clusterWide": {"const": true}}}}
+                "properties": {
+                    "watchNamespaces": {"minItems": 1},
+                    "rbac": {"required": ["clusterWide"], "properties": {"clusterWide": {"const": true}}}
+                }
             }
         }))
     }
@@ -197,8 +196,6 @@ mod tests {
         let schema = watch_schema();
         let both = map(json!({"watchNamespaces": ["a"], "rbac": {"clusterWide": true}}));
         assert_eq!(text(&schema, &both).len(), 1);
-        let empty = map(json!({"watchNamespaces": []}));
-        assert_eq!(text(&schema, &empty).len(), 1);
         let bad = map(json!({"watchNamespaces": ["Not_A_Namespace"]}));
         assert_eq!(text(&schema, &bad).len(), 1);
         let fine = map(json!({"watchNamespaces": ["a", "b"], "rbac": {"clusterWide": false}}));

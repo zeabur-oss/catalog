@@ -690,6 +690,37 @@ mod tests {
     }
 
     #[test]
+    fn a_namespace_setting_is_a_namespace_name() {
+        let settings: Values = serde_json::from_value(json!({
+            "type": "array",
+            "items": {"type": "string", "format": "namespace"},
+        }))
+        .unwrap();
+        let validator = zeabur_catalog_engine::settings::validator(&settings).unwrap();
+        assert!(validator.is_valid(&json!(["team-a"])));
+        assert!(!validator.is_valid(&json!(["Team_A"])));
+    }
+
+    #[test]
+    fn seaweedfs_refuses_chosen_namespaces_with_every_namespace() {
+        let catalog = catalog();
+        let operator = &catalog.components["seaweedfs-operator"];
+        let Release::Helm(release) = &operator.releases[0] else {
+            panic!("a Helm release");
+        };
+        let validator = zeabur_catalog_engine::settings::validator(&release.settings).unwrap();
+        assert!(validator.is_valid(&json!({"rbac": {"clusterWide": true}})));
+        assert!(validator.is_valid(&json!({
+            "watchNamespaces": ["team-a"],
+            "rbac": {"clusterWide": false},
+        })));
+        assert!(!validator.is_valid(&json!({
+            "watchNamespaces": ["team-a"],
+            "rbac": {"clusterWide": true},
+        })));
+    }
+
+    #[test]
     fn a_service_memory_writes_kilo_as_lowercase_k() {
         let file: Value = serde_json::from_str(
             &read(&root().join("schema/v3/template-file.schema.json")).unwrap(),
