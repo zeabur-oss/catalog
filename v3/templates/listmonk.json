@@ -256,7 +256,7 @@
         {
           "workload": "listmonk-db",
           "kind": "Cluster",
-          "memory": "69Mi",
+          "memory": "67Mi",
           "cpu": "12m"
         },
         {
@@ -276,10 +276,10 @@
       "sourceDigest": "h1:npJJZr+SXtK+wHdBtHo6CzIE5I0OARJYumxeohre8OU=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "cloudnative-pg": "h1:hn4kflxuiV4ebgFs1L1eoi5Ly0RuAzjK0TizFN23P+M=",
+        "cloudnative-pg": "h1:lW9gC7WiqlHxDmsjpnbvhJATmbuieN4Zn4eAlRC+nAM=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-15"
     }
   ],
   "readmes": [

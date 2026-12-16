@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.7.15",
-    "commit": "183e76c7fc2c614c272b0e1fd1f7060fe63f670d"
+    "version": "0.7.16",
+    "commit": "79f2f028983cfe3565da623f13129f70084f1e4f"
   },
   "kubernetes": [
     "1.34.0",
@@ -34,7 +34,7 @@
     },
     {
       "id": "cloudnative-pg",
-      "sourceDigest": "h1:hn4kflxuiV4ebgFs1L1eoi5Ly0RuAzjK0TizFN23P+M="
+      "sourceDigest": "h1:lW9gC7WiqlHxDmsjpnbvhJATmbuieN4Zn4eAlRC+nAM="
     },
     {
       "id": "crowdsec",

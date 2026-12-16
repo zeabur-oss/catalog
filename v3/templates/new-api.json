@@ -276,7 +276,7 @@
         {
           "workload": "newapi-db",
           "kind": "Cluster",
-          "memory": "71Mi",
+          "memory": "80Mi",
           "cpu": "9m"
         },
         {
@@ -296,10 +296,10 @@
       "sourceDigest": "h1:XO3VAYLy4bfHzaCsWxEO/pLUsTHx4+Vgds5q0tGShME=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "cloudnative-pg": "h1:hn4kflxuiV4ebgFs1L1eoi5Ly0RuAzjK0TizFN23P+M=",
+        "cloudnative-pg": "h1:lW9gC7WiqlHxDmsjpnbvhJATmbuieN4Zn4eAlRC+nAM=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-15"
     }
   ],
   "readmes": [

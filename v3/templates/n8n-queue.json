@@ -462,19 +462,19 @@
         {
           "workload": "n8n-db",
           "kind": "Cluster",
-          "memory": "113Mi",
-          "cpu": "8m"
+          "memory": "140Mi",
+          "cpu": "11m"
         },
         {
           "workload": "n8n",
           "kind": "Deployment",
-          "memory": "330Mi",
+          "memory": "327Mi",
           "cpu": "3m"
         },
         {
           "workload": "n8n-worker",
           "kind": "Deployment",
-          "memory": "258Mi",
+          "memory": "255Mi",
           "cpu": "1m"
         },
         {
@@ -486,8 +486,8 @@
         {
           "workload": "n8n-dragonfly",
           "kind": "StatefulSet",
-          "memory": "7Mi",
-          "cpu": "6m"
+          "memory": "6Mi",
+          "cpu": "10m"
         }
       ],
       "versions": [
@@ -510,11 +510,11 @@
       "sourceDigest": "h1:VUw06bxXj9ud6c0vN8DuYO7MUZbD85uqAUdel2SJh6U=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "cloudnative-pg": "h1:hn4kflxuiV4ebgFs1L1eoi5Ly0RuAzjK0TizFN23P+M=",
+        "cloudnative-pg": "h1:lW9gC7WiqlHxDmsjpnbvhJATmbuieN4Zn4eAlRC+nAM=",
         "dragonfly-operator": "h1:3puDYPqe7RWJ2vc67yS3KWyQAhYNlEbeAZ6aG941kB0=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-15"
     }
   ],
   "readmes": [

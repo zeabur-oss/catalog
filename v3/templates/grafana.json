@@ -287,14 +287,14 @@
         {
           "workload": "grafana-db",
           "kind": "Cluster",
-          "memory": "86Mi",
+          "memory": "85Mi",
           "cpu": "13m"
         },
         {
           "workload": "grafana",
           "kind": "Deployment",
-          "memory": "235Mi",
-          "cpu": "9m"
+          "memory": "234Mi",
+          "cpu": "12m"
         }
       ],
       "versions": [
@@ -307,10 +307,10 @@
       "sourceDigest": "h1:dDVZ8KxbcIW2MPOjTYsYxybvJ/ShC8kP4zsoNOkPod4=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "cloudnative-pg": "h1:hn4kflxuiV4ebgFs1L1eoi5Ly0RuAzjK0TizFN23P+M=",
+        "cloudnative-pg": "h1:lW9gC7WiqlHxDmsjpnbvhJATmbuieN4Zn4eAlRC+nAM=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-15"
     }
   ],
   "readmes": [
