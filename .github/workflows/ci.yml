@@ -118,7 +118,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - uses: zeabur-oss/website/.github/actions/docs-check@f738d14f4cb94835c739bece69e8a80e31b1dd06 # main
+      - uses: zeabur-oss/website/.github/actions/docs-check@d4b9cedc3c87a991d4305cd16fa8aecf535b6d4c # main
 
   ok:
     name: check / ok
