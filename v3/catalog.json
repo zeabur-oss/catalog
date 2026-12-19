@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.7.16",
-    "commit": "79f2f028983cfe3565da623f13129f70084f1e4f"
+    "version": "0.7.17",
+    "commit": "51c53bc4ace8ed4aa9b05a820cfc71bb0c2b578c"
   },
   "kubernetes": [
     "1.34.0",
@@ -148,7 +148,7 @@
     },
     {
       "id": "browserless",
-      "sourceDigest": "h1:wZ0E5jeIEh0tpc9VSU2ocIyezy1lrCLYM/pAErJQt1Q="
+      "sourceDigest": "h1:0xIy/ztFO9TomCDCCMbksxDGiU/TRPlpykf3+Jro6Bw="
     },
     {
       "id": "caddy",
