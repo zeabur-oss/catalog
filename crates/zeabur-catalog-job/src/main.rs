@@ -258,6 +258,20 @@ fn retire(name: &str) -> Result<(), String> {
     .map(drop)
 }
 
+/// The resources of `kubectl api-resources --output=name` a prune deletes: all but namespaces
+/// and CRDs, which can hold what others still use.
+fn prunable(listed: &str) -> Vec<&str> {
+    listed
+        .lines()
+        .map(str::trim)
+        .filter(|r| {
+            !r.is_empty()
+                && *r != "namespaces"
+                && *r != "customresourcedefinitions.apiextensions.k8s.io"
+        })
+        .collect()
+}
+
 /// The labels of the Helm release's Secrets, by which the engine finds the releases it
 /// installed and their chart version. The component is the release's own, also when a
 /// contributor's Job upgrades it.
@@ -548,7 +562,7 @@ impl Release<'_> {
                 .args(["--namespace", self.of.namespace()]),
         )?;
         if found.iter().all(u8::is_ascii_whitespace) {
-            return Ok(());
+            return self.prune_labelled();
         }
         let parent_object: ApplySetParent =
             serde_json::from_slice(&found).map_err(|e| format!("Secret {parent}: {e}"))?;
@@ -567,6 +581,31 @@ impl Release<'_> {
             Command::new("kubectl")
                 .args(["delete", "secret", &parent, "--ignore-not-found"])
                 .args(["--namespace", self.of.namespace()]),
+            |line| self.message(Step::Prune, line),
+        )
+    }
+
+    /// Deletes the objects of a release installed before it had an `ApplySet`: those with the
+    /// release's labels, of every kind the cluster lists, except namespaces and CRDs.
+    fn prune_labelled(&self) -> Result<(), String> {
+        let listed = capture(Command::new("kubectl").args([
+            "api-resources",
+            "--verbs=list,delete",
+            "--output=name",
+        ]))?;
+        let listed = String::from_utf8_lossy(&listed);
+        let kinds = prunable(&listed);
+        if kinds.is_empty() {
+            return Ok(());
+        }
+        stream(
+            Command::new("kubectl")
+                .args(["delete", &kinds.join(","), "--all-namespaces", "--wait"])
+                .arg(format!(
+                    "--selector={MANAGED_BY}={MANAGED_BY_ZEABUR},{COMPONENT}={},{RELEASE}={}",
+                    self.spec.component,
+                    self.of.name()
+                )),
             |line| self.message(Step::Prune, line),
         )
     }
@@ -766,6 +805,13 @@ mod tests {
         };
         assert_eq!((release.as_str(), step), ("objects", Step::Template));
         fs::remove_dir_all(work).unwrap();
+    }
+
+    #[test]
+    fn a_prune_without_an_applyset_leaves_namespaces_and_crds() {
+        let listed =
+            "pods\nnamespaces\ndeployments.apps\ncustomresourcedefinitions.apiextensions.k8s.io\n";
+        assert_eq!(prunable(listed), ["pods", "deployments.apps"]);
     }
 
     #[test]
