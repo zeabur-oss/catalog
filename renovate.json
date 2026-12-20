@@ -185,6 +185,35 @@
       "groupName": "components/dragonfly-operator/component.yaml"
     },
     {
+      "description": "The Velero server is the chart's appVersion, so its CRDs match the server; move its tag by hand with the chart",
+      "matchFileNames": [
+        "components/velero/component.yaml"
+      ],
+      "matchPackageNames": [
+        "docker.io/velero/velero"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Each Velero AWS plugin minor supports one Velero minor (the compatibility table in velero-plugin-for-aws); move its minor by hand with the server",
+      "matchFileNames": [
+        "components/velero/component.yaml"
+      ],
+      "matchPackageNames": [
+        "velero/velero-plugin-for-aws"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Pre-1.0 upstreams change behaviour in minor releases; never automerge them",
       "matchFileNames": [
         "components/**"

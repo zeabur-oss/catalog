@@ -12,7 +12,7 @@ use kube::{Api, ResourceExt};
 use tokio::time::timeout_at;
 use zeabur_catalog_engine::detect;
 use zeabur_catalog_engine::facts::facts;
-use zeabur_catalog_engine::inputs::Values;
+use zeabur_catalog_engine::inputs::{Settings, Values};
 use zeabur_catalog_engine::install::runs_on;
 use zeabur_catalog_engine::installed::written;
 use zeabur_catalog_engine::snapshot::{Snapshot, TemplateFile};
@@ -232,9 +232,41 @@ impl Trial<'_> {
                 if let Some(check) = fixture.check {
                     check(&mut self.ctx).await?;
                 }
+                if let Some(check) = fixture.reinstall {
+                    self.reinstall(id, fixture.settings).await?;
+                    self.ctx.kept().await?;
+                    check(&mut self.ctx).await?;
+                }
             }
             Subject::Template(id) => self.template(id, ordered).await?,
         }
+        Ok(())
+    }
+
+    /// Removes the component and installs it again with the same settings.
+    async fn reinstall(&self, id: &str, settings: Settings) -> Result {
+        let given = Values::from([(id.to_owned(), settings)]);
+        let install_run = Run {
+            snapshot: self.snapshot,
+            given: &given,
+            manifests: &|download| manifest(self.cache, false, &download.url),
+            deadline: deadline(900),
+            health: true,
+            // An e2e run does not wait for Let's Encrypt.
+            acme_registration: false,
+            on_step: None,
+        };
+        let removal = Run {
+            given: &Values::new(),
+            deadline: deadline(600),
+            ..install_run
+        };
+        remove(self.ctx.cluster, &removal, id)
+            .await
+            .map_err(|error| format!("removing {id} before the reinstall: {error}"))?;
+        install(self.ctx.cluster, &install_run, id)
+            .await
+            .map_err(|error| format!("installing {id} again: {error}"))?;
         Ok(())
     }
 

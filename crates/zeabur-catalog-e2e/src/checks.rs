@@ -129,6 +129,24 @@ impl<'a> Context<'a> {
         Ok(())
     }
 
+    /// Fails unless every fixture object the check applied still exists with the same `uid`.
+    pub(crate) async fn kept(&self) -> Result {
+        for (place, uid) in &self.objects {
+            let api = self
+                .cluster
+                .api(&place.resource, place.namespace.as_deref());
+            let now = api.get_opt(&place.name).await?;
+            if now.and_then(|o| o.uid()).as_deref() != Some(uid.as_str()) {
+                return Err(format!(
+                    "{} {} did not survive the reinstall",
+                    place.resource.kind, place.name
+                )
+                .into());
+            }
+        }
+        Ok(())
+    }
+
     /// Waits for the engine's readiness for an object named as `kind/name`.
     pub(crate) async fn ready(
         &self,

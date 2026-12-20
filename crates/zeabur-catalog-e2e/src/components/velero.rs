@@ -45,6 +45,7 @@ pub(super) fn test(store: &S3) -> ComponentTest {
         },
         s3: true,
         check: Some(|ctx| Box::pin(check(ctx))),
+        reinstall: Some(|ctx| Box::pin(after_reinstall(ctx))),
         ..ComponentTest::default()
     }
 }
@@ -78,7 +79,20 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     ctx.apply::<Job>(BACKUP_KEY).await?;
     ctx.ready(Some("velero"), "job/smoke-backup-key", 180)
         .await?;
+    // Paused, so it starts no backup; the reinstall must keep it.
+    ctx.apply_custom(SCHEDULE).await?;
     Ok(())
+}
+
+/// The server starts again over the chart's CRDs that the removal kept, and reads the store.
+async fn after_reinstall(ctx: &Context<'_>) -> Result {
+    ctx.until(
+        Some("velero"),
+        "backupstoragelocations.velero.io/default",
+        180,
+        |o| field(o, "/status/phase", "Available"),
+    )
+    .await
 }
 
 /// `Backup` applied for backup.
@@ -88,6 +102,18 @@ metadata: {name: smoke, namespace: velero}
 spec:
   includedNamespaces: [catalog-smoke]
   ttl: 1h0m0s
+";
+
+/// `Schedule` applied for the reinstall.
+const SCHEDULE: &str = r"apiVersion: velero.io/v1
+kind: Schedule
+metadata: {name: smoke, namespace: velero}
+spec:
+  schedule: '@every 24h'
+  paused: true
+  template:
+    includedNamespaces: [catalog-smoke]
+    ttl: 1h0m0s
 ";
 
 /// `BackupStorageLocation` applied for store-without-ca.
