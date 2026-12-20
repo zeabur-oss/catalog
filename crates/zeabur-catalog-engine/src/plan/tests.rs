@@ -716,32 +716,7 @@ fn a_skipped_release_with_older_crds_is_refused() {
 /// KEDA's Job comes first and the add-on's Job waits for it, so the caller starts both at once.
 #[test]
 fn the_job_of_a_component_waits_for_the_jobs_of_the_components_it_needs() {
-    let cluster = k3s(true);
-    let snapshot = snapshot();
-    let facts = ready(facts(&cluster)).unwrap();
-    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
-    let world = World::new(
-        &snapshot,
-        &facts,
-        &labels,
-        &extra,
-        &|_, _, _, _| None,
-        Timestamp::UNIX_EPOCH,
-    );
-    let request = Request {
-        action: Action::Install,
-        component: "keda-http-add-on",
-        given: &Values::new(),
-        manifests: &manifests(),
-        take_over: &[],
-    };
-    let target = JobTarget {
-        namespace: "zeabur-components",
-        service_account: "zeabur-component-job",
-        image: "ghcr.io/zeabur-oss/catalog-job@sha256:0123",
-    };
-    let mut random = fixed_bytes;
-    let jobs = ready(world.component_jobs(&cluster, &request, &target, &mut random)).unwrap();
+    let jobs = component_jobs(&k3s(true), "keda-http-add-on", &Values::new());
     let order: Vec<(&str, &[String])> = jobs
         .iter()
         .map(|j| (j.component.as_str(), j.spec.after.as_slice()))
@@ -795,4 +770,96 @@ fn the_health_of_a_component_is_read_as_after_its_releases() {
         cluster.put(&erase::<Deployment>(), deployment("keda", name));
     }
     assert_eq!(health(), [Progress::Ready, Progress::Ready]);
+}
+
+/// The Jobs that install `component` on `cluster` as it is now.
+fn component_jobs(cluster: &FakeCluster, component: &str, given: &Values) -> Vec<ComponentJob> {
+    let snapshot = snapshot();
+    let facts = ready(facts(cluster)).unwrap();
+    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+    let world = World::new(
+        &snapshot,
+        &facts,
+        &labels,
+        &extra,
+        &|_, _, _, _| None,
+        Timestamp::UNIX_EPOCH,
+    );
+    let request = Request {
+        action: Action::Install,
+        component,
+        given,
+        manifests: &manifests(),
+        take_over: &[],
+    };
+    let target = JobTarget {
+        namespace: "zeabur-components",
+        service_account: "zeabur-component-job",
+        image: "ghcr.io/zeabur-oss/catalog-job@sha256:0123",
+    };
+    let mut random = fixed_bytes;
+    ready(world.component_jobs(cluster, &request, &target, &mut random)).unwrap()
+}
+
+/// The text of `key` of the Secret `name` that `planned` writes, with its field manager.
+fn secret_text<'a>(planned: &'a ComponentJob, name: &str, key: &str) -> (String, &'a str) {
+    let desired = planned
+        .objects
+        .iter()
+        .find(|d| {
+            kind(&d.object) == Secret::KIND && d.object.metadata.name.as_deref() == Some(name)
+        })
+        .unwrap_or_else(|| panic!("no Secret {name}"));
+    let data = &desired.object.data["data"][key];
+    let bytes: ByteString = serde_json::from_value(data.clone()).unwrap();
+    (String::from_utf8(bytes.0).unwrap(), desired.field_manager)
+}
+
+/// Given a layer the person sets for Velero, when its Job is planned, then the layer is its
+/// Person Secret, written as the settings field manager, and `helm upgrade` reads it after the
+/// Catalog Secret and before the Overrides Secret.
+#[test]
+fn the_person_layer_is_a_values_file_after_the_catalog_values() {
+    let jobs = component_jobs(&k3s(true), "velero", &velero_given());
+    let velero = jobs.iter().find(|j| j.component == "velero").unwrap();
+    let (person, manager) = secret_text(velero, "velero-velero-person", VALUES_KEY);
+    assert!(
+        person.contains("s3Url: https://minio.minio:9000"),
+        "{person}"
+    );
+    assert_eq!(manager, SETTINGS_FIELD_MANAGER);
+    let crate::job::ReleaseSpec::Helm(chart) = &velero.spec.releases[0] else {
+        panic!("{:?}", velero.spec.releases[0]);
+    };
+    assert_eq!(
+        chart.values,
+        [
+            "/values/velero/velero/catalog.yaml",
+            "/values/velero/velero/person.yaml",
+            "/values/velero/velero/overrides.yaml"
+        ]
+    );
+}
+
+/// Given Traefik installed, when `crowdsec`'s Job is planned, then it ends with Traefik's chart,
+/// whose Catalog Secret holds the values `crowdsec` contributes.
+#[test]
+fn a_contributor_job_ends_with_the_upgrade_of_its_target() {
+    let cluster = k3s(true);
+    let install = plan(&cluster, Action::Install, "traefik", &Values::new()).unwrap();
+    let components: Vec<&str> = install.components.iter().map(String::as_str).collect();
+    write(&cluster, &install, &components);
+
+    let jobs = component_jobs(&cluster, "crowdsec", &Values::new());
+    let crowdsec = jobs.iter().find(|j| j.component == "crowdsec").unwrap();
+    let last = crowdsec.spec.releases.last().unwrap();
+    let crate::job::ReleaseSpec::Helm(chart) = last else {
+        panic!("{last:?}");
+    };
+    assert_eq!(
+        (chart.component.as_str(), chart.name.as_str()),
+        ("traefik", "traefik")
+    );
+    let (values, _) = secret_text(crowdsec, "traefik-traefik-catalog", VALUES_KEY);
+    assert!(values.contains("crowdsec-bouncer"), "{values}");
 }

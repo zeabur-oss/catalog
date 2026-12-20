@@ -70,12 +70,12 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
             };
         }
     }
-    for release in &spec.releases {
+    for (i, release) in spec.releases.iter().enumerate() {
         let name = release.name();
         let mut state = Release {
             spec,
             of: release,
-            dir: work.join(name),
+            dir: work.join(i.to_string()),
             chart: None,
             objects: None,
             listed: Vec::new(),
@@ -461,6 +461,7 @@ mod tests {
     #[test]
     fn a_values_layer_that_is_not_mounted_is_left_out() {
         let chart = ChartSpec {
+            component: "web".to_owned(),
             name: "web".to_owned(),
             release_name: "web".to_owned(),
             namespace: "web".to_owned(),

@@ -4,7 +4,9 @@
 //! inline and manifest objects, and waits for each release to be Current by kstatus.
 //!
 //! The engine plans the Job and the objects it reads: the release namespaces, the Secrets of the
-//! component's keys, and one Catalog values Secret per release in the Job's namespace. The
+//! component's keys, and the values Secrets of each release in the Job's namespace, one per
+//! [`Layer`]. A component that contributes values to an installed chart ends its Job with the
+//! upgrade of that chart. The
 //! `zeabur-catalog-job` program in the Job reads its [`Spec`], writes one [`Event`] per line to
 //! the Pod log and its [`Outcome`] to the termination message [termination].
 //!
@@ -28,21 +30,23 @@ use kube_core::params::Preconditions;
 use kube_core::{ApiResource, DynamicObject, GroupVersionKind};
 use serde::{Deserialize, Serialize};
 use zeabur_catalog_format::Contributions;
-use zeabur_catalog_format::component::Release;
-use zeabur_catalog_format::values::merge as merge_values;
+use zeabur_catalog_format::component::{HelmRelease, Release};
+use zeabur_catalog_format::values::{Values, merge as merge_values};
 
 use crate::cluster::{Cluster, ClusterError, Written};
 use crate::inputs::Resolved;
 use crate::install::{Refusal, broken};
-use crate::objects::{COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE};
+use crate::objects::{
+    COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE, SETTINGS_FIELD_MANAGER,
+};
 use crate::snapshot::ComponentFile;
 use crate::steps::{
     Desired, downloads_of, dynamic, inline_objects, mark, namespace_and_secrets, objects_of, stamp,
     yaml_values,
 };
 
-/// Where the Job mounts the values Secrets: `<release>/catalog.yaml` and, for an inline release,
-/// `<release>/objects.yaml`.
+/// Where the Job mounts the values Secrets: `<component>/<release>/<layer>.yaml` for a chart
+/// release and `<component>/<release>/objects.yaml` for an inline release.
 pub const VALUES_DIR: &str = "/values";
 /// The key of a Catalog Secret that holds a chart release's values.
 pub const VALUES_KEY: &str = "values.yaml";
@@ -154,6 +158,8 @@ impl ReleaseSpec {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChartSpec {
+    /// The component of the release: the Job's own, or the target of a contribution.
+    pub component: String,
     /// The release's name in the component file.
     pub name: String,
     /// The Helm release name.
@@ -392,7 +398,41 @@ pub fn job_name(component: &str) -> String {
 /// The name of the Catalog values Secret of a release.
 #[must_use]
 pub fn catalog_secret_name(component: &str, release: &str) -> String {
-    format!("{component}-{release}-catalog")
+    Layer::Catalog.secret_name(component, release)
+}
+
+/// A values layer of a chart release, in the order `helm upgrade -f` merges them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layer {
+    /// The catalog's values, the profile and what other components contribute; Zeabur writes it.
+    Catalog,
+    /// What the person sets in the page, written as [`SETTINGS_FIELD_MANAGER`].
+    Person,
+    /// What a person sets with `kubectl`; Zeabur never writes it.
+    Overrides,
+}
+
+impl Layer {
+    /// Every layer, in merge order.
+    pub const ALL: [Self; 3] = [Self::Catalog, Self::Person, Self::Overrides];
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Catalog => "catalog",
+            Self::Person => "person",
+            Self::Overrides => "overrides",
+        }
+    }
+
+    /// The name of the layer's Secret of `component`'s `release`, in the Job's namespace.
+    #[must_use]
+    pub fn secret_name(self, component: &str, release: &str) -> String {
+        format!("{component}-{release}-{}", self.name())
+    }
+
+    fn path(self, component: &str, release: &str) -> String {
+        format!("{VALUES_DIR}/{component}/{release}/{}.yaml", self.name())
+    }
 }
 
 /// The name of an inline or manifest release's `ApplySet` parent Secret, in the release's
@@ -431,23 +471,28 @@ pub fn component_job(
     for release in &file.declaration.releases {
         let (name, data, spec) = match release {
             Release::Helm(chart) => {
-                let mut values = chart.values.clone();
-                merge_values(&mut values, contributions.to(&file.id, &chart.name));
-                let catalog = path(&chart.name, "catalog.yaml");
-                (
-                    &chart.name,
-                    (VALUES_KEY, yaml_values(&values).map_err(broken)?),
-                    ReleaseSpec::Helm(ChartSpec {
-                        name: chart.name.clone(),
-                        release_name: chart.helm_name().to_owned(),
-                        namespace: chart.namespace.clone(),
-                        chart: chart.chart.clone(),
-                        repo: chart.repo.clone(),
-                        version: chart.version.clone(),
-                        chart_digest: chart.chart_digest.clone(),
-                        values: vec![catalog],
-                    }),
-                )
+                if let Some(own) = inputs
+                    .releases
+                    .iter()
+                    .find(|r| r.release == chart.name && r.write)
+                {
+                    objects.push(Desired {
+                        object: dynamic(&values_secret(
+                            &file.id,
+                            &chart.name,
+                            Layer::Person,
+                            target.namespace,
+                            &own.layer,
+                        )?)
+                        .map_err(broken)?,
+                        namespace: target.namespace.to_owned(),
+                        field_manager: SETTINGS_FIELD_MANAGER,
+                    });
+                }
+                let (catalog, spec) = chart_release(&file.id, chart, contributions, target)?;
+                objects.push(catalog);
+                releases.push(spec);
+                continue;
             }
             Release::Inline(inline) => {
                 let mut documents = Vec::new();
@@ -462,7 +507,7 @@ pub fn component_job(
                     ReleaseSpec::Inline(ObjectsSpec {
                         name: inline.name.clone(),
                         namespace: inline.namespace.clone(),
-                        file: path(&inline.name, "objects.yaml"),
+                        file: format!("{VALUES_DIR}/{}/{}/{OBJECTS_KEY}", file.id, inline.name),
                     }),
                 )
             }
@@ -649,7 +694,11 @@ pub async fn start(
         for dry_run in [true, false] {
             for desired in &group {
                 let (resource, object) = placed(desired)?;
-                cluster.apply(&resource, &object, false, dry_run).await?;
+                if desired.field_manager == SETTINGS_FIELD_MANAGER {
+                    cluster.apply_settings(&resource, &object, dry_run).await?;
+                } else {
+                    cluster.apply(&resource, &object, false, dry_run).await?;
+                }
             }
         }
     }
@@ -699,8 +748,76 @@ fn placed(desired: &Desired) -> Result<(ApiResource, DynamicObject), ClusterErro
     Ok((resource, object))
 }
 
-fn path(release: &str, file: &str) -> String {
-    format!("{VALUES_DIR}/{release}/{file}")
+/// The Catalog Secret and the spec of `chart`, a release of `component`, with the values
+/// `contributions` add to it.
+fn chart_release(
+    component: &str,
+    chart: &HelmRelease,
+    contributions: &Contributions,
+    target: &JobTarget<'_>,
+) -> Result<(Desired, ReleaseSpec), Refusal> {
+    let broken = broken(component);
+    let mut values = chart.values.clone();
+    merge_values(&mut values, contributions.to(component, &chart.name));
+    let catalog = values_secret(
+        component,
+        &chart.name,
+        Layer::Catalog,
+        target.namespace,
+        &values,
+    )?;
+    Ok((
+        Desired {
+            object: dynamic(&catalog).map_err(broken)?,
+            namespace: target.namespace.to_owned(),
+            field_manager: FIELD_MANAGER,
+        },
+        ReleaseSpec::Helm(ChartSpec {
+            component: component.to_owned(),
+            name: chart.name.clone(),
+            release_name: chart.helm_name().to_owned(),
+            namespace: chart.namespace.clone(),
+            chart: chart.chart.clone(),
+            repo: chart.repo.clone(),
+            version: chart.version.clone(),
+            chart_digest: chart.chart_digest.clone(),
+            values: Layer::ALL
+                .iter()
+                .map(|layer| layer.path(component, &chart.name))
+                .collect(),
+        }),
+    ))
+}
+
+/// Adds to `planned` the upgrade of `release` of `file`, a chart release that `planned`'s
+/// component contributes to, with all of `contributions`: the Job ends with it.
+///
+/// # Errors
+///
+/// `file` has no chart release `release`, or it does not read.
+pub(crate) fn upgrade_contributed(
+    planned: &mut ComponentJob,
+    file: &ComponentFile,
+    release: &str,
+    contributions: &Contributions,
+    target: &JobTarget<'_>,
+) -> Result<(), Refusal> {
+    let Some(chart) = file
+        .declaration
+        .releases
+        .iter()
+        .filter_map(Release::helm)
+        .find(|c| c.name == release)
+    else {
+        return Err(broken(&file.id)(format!(
+            "it has no chart release {release}"
+        )));
+    };
+    let (catalog, spec) = chart_release(&file.id, chart, contributions, target)?;
+    planned.objects.push(catalog);
+    planned.spec.releases.push(spec);
+    planned.job = job(&planned.spec, target).map_err(broken(&planned.component))?;
+    Ok(())
 }
 
 fn labels(component: &str) -> BTreeMap<String, String> {
@@ -728,38 +845,66 @@ fn catalog_secret(component: &str, release: &str, namespace: &str, data: (&str, 
     }
 }
 
+/// The Secret of `layer` of a chart release, with `values` under [`VALUES_KEY`].
+fn values_secret(
+    component: &str,
+    release: &str,
+    layer: Layer,
+    namespace: &str,
+    values: &Values,
+) -> Result<Secret, Refusal> {
+    let text = yaml_values(values).map_err(broken(component))?;
+    let mut secret = catalog_secret(component, release, namespace, (VALUES_KEY, text));
+    secret.metadata.name = Some(layer.secret_name(component, release));
+    Ok(secret)
+}
+
+/// The key `key` of the Secret `name` at `path`, a file under [`VALUES_DIR`].
+fn projection(name: String, key: &str, path: &str, optional: bool) -> VolumeProjection {
+    VolumeProjection {
+        secret: Some(SecretProjection {
+            name,
+            items: Some(vec![KeyToPath {
+                key: key.to_owned(),
+                path: path
+                    .strip_prefix(VALUES_DIR)
+                    .unwrap_or(path)
+                    .trim_start_matches('/')
+                    .to_owned(),
+                mode: None,
+            }]),
+            optional: Some(optional),
+        }),
+        ..VolumeProjection::default()
+    }
+}
+
 /// The Job that runs `spec`: no retry, since a failed Job runs again as a whole, and a Pod that
 /// meets the restricted Pod Security Standard.
 pub(crate) fn job(spec: &Spec, target: &JobTarget<'_>) -> Result<Job, String> {
     let argument = serde_json::to_string(spec).map_err(|e| e.to_string())?;
-    let sources = spec
-        .releases
-        .iter()
-        .filter_map(|release| {
-            let key = match release {
-                ReleaseSpec::Helm(_) => VALUES_KEY,
-                ReleaseSpec::Inline(_) => OBJECTS_KEY,
-                ReleaseSpec::Manifest(_) => return None,
-            };
-            let file = if key == VALUES_KEY {
-                "catalog.yaml"
-            } else {
-                "objects.yaml"
-            };
-            Some(VolumeProjection {
-                secret: Some(SecretProjection {
-                    name: catalog_secret_name(&spec.component, release.name()),
-                    items: Some(vec![KeyToPath {
-                        key: key.to_owned(),
-                        path: format!("{}/{file}", release.name()),
-                        mode: None,
-                    }]),
-                    optional: Some(false),
-                }),
-                ..VolumeProjection::default()
-            })
-        })
-        .collect();
+    let mut sources = Vec::new();
+    for release in &spec.releases {
+        match release {
+            ReleaseSpec::Helm(chart) => {
+                for layer in Layer::ALL {
+                    sources.push(projection(
+                        layer.secret_name(&chart.component, &chart.name),
+                        VALUES_KEY,
+                        &layer.path(&chart.component, &chart.name),
+                        layer != Layer::Catalog,
+                    ));
+                }
+            }
+            ReleaseSpec::Inline(inline) => sources.push(projection(
+                catalog_secret_name(&spec.component, &inline.name),
+                OBJECTS_KEY,
+                &inline.file,
+                false,
+            )),
+            ReleaseSpec::Manifest(_) => {}
+        }
+    }
     let labels = labels(&spec.component);
     Ok(Job {
         metadata: ObjectMeta {
@@ -1012,6 +1157,7 @@ mod tests {
             spec.releases,
             [
                 ReleaseSpec::Helm(ChartSpec {
+                    component: "cert-manager".to_owned(),
                     name: "cert-manager".to_owned(),
                     release_name: "cert-manager".to_owned(),
                     namespace: "cert-manager".to_owned(),
@@ -1021,12 +1167,16 @@ mod tests {
                     chart_digest:
                         "sha256:e482675aec32862d323a9218293ff7de81192337998615e4378c56498473f240"
                             .to_owned(),
-                    values: vec!["/values/cert-manager/catalog.yaml".to_owned()],
+                    values: vec![
+                        "/values/cert-manager/cert-manager/catalog.yaml".to_owned(),
+                        "/values/cert-manager/cert-manager/person.yaml".to_owned(),
+                        "/values/cert-manager/cert-manager/overrides.yaml".to_owned(),
+                    ],
                 }),
                 ReleaseSpec::Inline(ObjectsSpec {
                     name: "issuers".to_owned(),
                     namespace: "cert-manager".to_owned(),
-                    file: "/values/issuers/objects.yaml".to_owned(),
+                    file: "/values/cert-manager/issuers/objects.yaml".to_owned(),
                 }),
             ]
         );
@@ -1045,7 +1195,7 @@ mod tests {
     }
 
     #[test]
-    fn each_file_of_the_spec_is_a_key_of_a_catalog_secret_the_job_mounts() {
+    fn each_file_of_the_spec_is_a_key_of_a_values_secret_the_job_mounts() {
         let planned = cert_manager();
         let pod = planned.job.spec.clone().unwrap().template.spec.unwrap();
         let mounted: Vec<String> = pod.volumes.unwrap()[0]
@@ -1058,9 +1208,11 @@ mod tests {
             .iter()
             .flat_map(|s| {
                 let projection = s.secret.as_ref().unwrap();
-                let data = secret(&planned, &projection.name).data.unwrap();
                 let items = projection.items.as_ref().unwrap();
-                assert!(items.iter().all(|i| data.contains_key(&i.key)));
+                if projection.optional == Some(false) {
+                    let data = secret(&planned, &projection.name).data.unwrap();
+                    assert!(items.iter().all(|i| data.contains_key(&i.key)));
+                }
                 items
                     .iter()
                     .map(|i| format!("{VALUES_DIR}/{}", i.path))
@@ -1070,8 +1222,10 @@ mod tests {
         assert_eq!(
             mounted,
             [
-                "/values/cert-manager/catalog.yaml",
-                "/values/issuers/objects.yaml"
+                "/values/cert-manager/cert-manager/catalog.yaml",
+                "/values/cert-manager/cert-manager/person.yaml",
+                "/values/cert-manager/cert-manager/overrides.yaml",
+                "/values/cert-manager/issuers/objects.yaml"
             ]
         );
     }
