@@ -32,15 +32,15 @@ releases:
         keda:
           registry: ""
           repository: ghcr.io/kedacore/keda
-          tag: 2.21.1@sha256:d09d92c0a310e3057a3c54df387b99abf2bf31352218dbe1adcb00e807886488
+          tag: 2.21.2@sha256:23a924c8e5af169e337d6dd2615428b568e7512aeafb09cf292805ddd623a9f0
         metricsApiServer:
           registry: ""
           repository: ghcr.io/kedacore/keda-metrics-apiserver
-          tag: 2.21.1@sha256:747e376b3e80dc4f72bf4f7043f47cc4cdb56f34b1aed9531789f474996e1c84
+          tag: 2.21.2@sha256:312450410c89ef0e0aa0d3f93457f6ffa474d34931da2050d45e4ff63fe7c3ca
         webhooks:
           registry: ""
           repository: ghcr.io/kedacore/keda-admission-webhooks
-          tag: 2.21.1@sha256:5f4b0b0f7831b9f53738be85e99449a1747a5effa970305fe602455ab0f4fcd3
+          tag: 2.21.2@sha256:6cdf87de6a64d0822bc575d6a630d77256ebc5ec64a8e4de3b3d021192ab8804
       resources:
         # Chart defaults (100Mi/1000Mi) far exceed idle use.
         operator:
