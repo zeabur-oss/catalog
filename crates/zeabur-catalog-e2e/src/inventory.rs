@@ -292,7 +292,7 @@ fn declared(object: &Object, allowed: &BTreeSet<String>) -> bool {
 mod tests {
     use super::*;
 
-    fn secret(namespace: &str, name: &str) -> Object {
+    fn release_object(namespace: &str, name: &str) -> Object {
         Object {
             resource: "secrets".to_owned(),
             namespace: namespace.to_owned(),
@@ -302,20 +302,20 @@ mod tests {
 
     #[test]
     fn only_new_revisions_of_a_release_from_before_the_test_are_history() {
-        let before = BTreeSet::from([secret("kube-system", "sh.helm.release.v1.traefik.v1")]);
+        let before = BTreeSet::from([release_object(
+            "kube-system",
+            "sh.helm.release.v1.traefik.v1",
+        )]);
         assert!(revision_of_earlier_release(
-            &secret("kube-system", "sh.helm.release.v1.traefik.v2"),
+            &release_object("kube-system", "sh.helm.release.v1.traefik.v2"),
             &before
         ));
         for leftover in [
-            secret("kube-system", "sh.helm.release.v1.crowdsec.v1"),
-            secret("default", "sh.helm.release.v1.traefik.v2"),
-            secret("kube-system", "traefik"),
+            release_object("kube-system", "sh.helm.release.v1.crowdsec.v1"),
+            release_object("default", "sh.helm.release.v1.traefik.v2"),
+            release_object("kube-system", "traefik"),
         ] {
-            assert!(
-                !revision_of_earlier_release(&leftover, &before),
-                "{leftover:?}"
-            );
+            assert!(!revision_of_earlier_release(&leftover, &before));
         }
     }
 }
