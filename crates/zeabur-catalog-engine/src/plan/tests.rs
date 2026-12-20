@@ -13,6 +13,7 @@ use super::*;
 use crate::cluster::fake::{FakeCluster, ready};
 use crate::facts::facts;
 use crate::install::fixture::{fixed_bytes, manifests, snapshot};
+use crate::job::ReleaseSpec;
 
 fn object(value: Value) -> DynamicObject {
     serde_json::from_value(value).unwrap()
@@ -772,6 +773,12 @@ fn the_health_of_a_component_is_read_as_after_its_releases() {
     assert_eq!(health(), [Progress::Ready, Progress::Ready]);
 }
 
+const TARGET: JobTarget<'static> = JobTarget {
+    namespace: "zeabur-components",
+    service_account: "zeabur-component-job",
+    image: "ghcr.io/zeabur-oss/catalog-job@sha256:0123",
+};
+
 /// The Jobs that install `component` on `cluster` as it is now.
 fn component_jobs(cluster: &FakeCluster, component: &str, given: &Values) -> Vec<ComponentJob> {
     let snapshot = snapshot();
@@ -792,13 +799,8 @@ fn component_jobs(cluster: &FakeCluster, component: &str, given: &Values) -> Vec
         manifests: &manifests(),
         take_over: &[],
     };
-    let target = JobTarget {
-        namespace: "zeabur-components",
-        service_account: "zeabur-component-job",
-        image: "ghcr.io/zeabur-oss/catalog-job@sha256:0123",
-    };
     let mut random = fixed_bytes;
-    ready(world.component_jobs(cluster, &request, &target, &mut random)).unwrap()
+    ready(world.component_jobs(cluster, &request, &TARGET, &mut random)).unwrap()
 }
 
 /// The text of `key` of the Secret `name` that `planned` writes, with its field manager.
@@ -825,7 +827,7 @@ fn the_person_layer_is_a_values_file_after_the_catalog_values() {
     let (person, manager) = secret_text(velero, "velero-velero-person", VALUES_KEY);
     assert!(person.contains("s3Url: https://minio.minio:9000"));
     assert_eq!(manager, SETTINGS_FIELD_MANAGER);
-    let crate::job::ReleaseSpec::Helm(chart) = &velero.spec.releases[0] else {
+    let ReleaseSpec::Helm(chart) = &velero.spec.releases[0] else {
         panic!("{:?}", velero.spec.releases[0]);
     };
     assert_eq!(
@@ -875,7 +877,7 @@ fn a_contributor_job_ends_with_the_upgrade_of_its_target() {
     let jobs = component_jobs(&cluster, "crowdsec", &Values::new());
     let crowdsec = jobs.iter().find(|j| j.component == "crowdsec").unwrap();
     let last = crowdsec.spec.releases.last().unwrap();
-    let crate::job::ReleaseSpec::Helm(chart) = last else {
+    let ReleaseSpec::Helm(chart) = last else {
         panic!("{last:?}");
     };
     assert_eq!(
@@ -884,4 +886,62 @@ fn a_contributor_job_ends_with_the_upgrade_of_its_target() {
     );
     let (values, _) = secret_text(crowdsec, "traefik-traefik-catalog", VALUES_KEY);
     assert!(values.contains("crowdsec-bouncer"));
+}
+
+/// Given `crowdsec` installed with its values in Traefik's chart, when its removal Job is
+/// planned, then the Job first upgrades Traefik without them and then removes `crowdsec`'s
+/// releases in reverse order.
+#[test]
+fn a_removal_job_upgrades_the_target_without_the_values_then_removes_in_reverse() {
+    let cluster = k3s(true);
+    let install = plan(&cluster, Action::Install, "crowdsec", &Values::new()).unwrap();
+    let components: Vec<&str> = install.components.iter().map(String::as_str).collect();
+    write(&cluster, &install, &components);
+
+    let snapshot = snapshot();
+    let facts = ready(facts(&cluster)).unwrap();
+    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+    let world = World::new(
+        &snapshot,
+        &facts,
+        &labels,
+        &extra,
+        &|_, _, _, _| None,
+        Timestamp::UNIX_EPOCH,
+    );
+    let request = Request {
+        action: Action::Remove,
+        component: "crowdsec",
+        given: &Values::new(),
+        manifests: &manifests(),
+        take_over: &[],
+    };
+    let removal = ready(world.component_removal_job(&cluster, &request, &TARGET)).unwrap();
+    let upgraded: Vec<&str> = removal
+        .spec
+        .releases
+        .iter()
+        .map(ReleaseSpec::name)
+        .collect();
+    assert_eq!(upgraded, ["traefik"]);
+    let (values, _) = secret_text(&removal, "traefik-traefik-catalog", VALUES_KEY);
+    assert!(!values.contains("crowdsec-bouncer"), "{values}");
+    let mut removed: Vec<&str> = removal.spec.remove.iter().map(ReleaseSpec::name).collect();
+    removed.reverse();
+    let releases: Vec<&str> = snapshot.components["crowdsec"]
+        .declaration
+        .releases
+        .iter()
+        .filter_map(Release::name)
+        .collect();
+    assert_eq!(removed, releases);
+
+    let needed = Request {
+        component: "traefik",
+        ..request
+    };
+    assert!(matches!(
+        ready(world.component_removal_job(&cluster, &needed, &TARGET)),
+        Err(PlanError::NeededBy { .. })
+    ));
 }
