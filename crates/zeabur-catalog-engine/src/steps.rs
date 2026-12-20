@@ -76,7 +76,7 @@ pub struct Desired {
     pub field_manager: &'static str,
 }
 
-/// The files the manifest releases of `file` install.
+/// The files the manifest releases of `file` install, and the files of the CRDs of its charts.
 ///
 /// # Errors
 ///
@@ -103,6 +103,12 @@ pub fn downloads(file: &ComponentFile) -> Result<Vec<Download>, Refusal> {
                 sha256: sha256.to_ascii_lowercase(),
             });
         }
+    }
+    for crds in &file.crds {
+        downloads.push(Download {
+            url: crds.url.clone(),
+            sha256: crds.sha256.clone(),
+        });
     }
     Ok(downloads)
 }
@@ -274,7 +280,7 @@ pub(crate) fn release_steps<'a>(
         match release {
             Release::Helm(chart) => {
                 made.extend(
-                    chart_crds(file, &chart.name)
+                    chart_crds(file, &chart.name, manifests)
                         .map_err(broken)?
                         .into_iter()
                         .map(|o| (o, FIELD_MANAGER)),
@@ -313,17 +319,20 @@ pub(crate) fn release_steps<'a>(
     Ok(steps)
 }
 
-/// The CRDs in the `crds/` of the chart of the Helm release `release`, which Helm installs once
-/// and never upgrades. The engine writes them with the chart, so an update writes them again.
-fn chart_crds(file: &ComponentFile, release: &str) -> Result<Vec<DynamicObject>, String> {
+/// The CRDs Helm installs from the `crds/` of the chart of the Helm release `release`, once and
+/// never again. The engine writes them with the chart, so an update writes them again.
+fn chart_crds(
+    file: &ComponentFile,
+    release: &str,
+    manifests: &Manifests,
+) -> Result<Vec<DynamicObject>, String> {
     let Some(found) = file.crds.iter().find(|c| c.release == release) else {
         return Ok(Vec::new());
     };
-    found
-        .crds
-        .iter()
-        .map(|crd| serde_json::from_value(Value::Object(crd.clone())).map_err(|e| e.to_string()))
-        .collect()
+    let text = manifests
+        .get(&found.url)
+        .ok_or_else(|| format!("{} was not downloaded", found.url))?;
+    objects_of(text)
 }
 
 /// The objects of a manifest release's files at `urls`, without the component's namespaces
@@ -638,6 +647,8 @@ pub(crate) fn mark(
 
 #[cfg(test)]
 mod tests {
+    use zeabur_catalog_format::api::ChartCrds;
+
     use super::*;
     use crate::inputs::input_secrets;
     use crate::install::fixture::{SUC, manifests, snapshot};
@@ -682,25 +693,43 @@ mod tests {
         );
     }
 
-    /// Given a Helm release whose chart keeps CRDs in `crds/`, when its steps are planned, then
-    /// the step writes each CRD as Zeabur before the `HelmChart`; a chart without any writes none.
+    /// Given a Helm release whose chart installs CRDs from `crds/`, when its steps are planned,
+    /// then the step writes each CRD of its file as Zeabur before the `HelmChart`, a file that
+    /// was not downloaded is refused, and a chart without a file writes none.
     #[test]
     fn a_helm_release_writes_the_crds_of_its_chart_before_the_chart() {
-        let velero = snapshot().components["velero"].clone();
-        let step = |file: &ComponentFile| {
-            alone(file, &Manifests::new())
+        let crd = |name: &str| {
+            format!(
+                "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\n\
+                 metadata:\n  name: {name}.example.com\nspec:\n  group: example.com\n"
+            )
+        };
+        let url = "https://api.invalid/v3/crds/a.yaml";
+        let manifests: Manifests = [(
+            url.to_owned(),
+            Arc::from(format!("{}---\n{}", crd("as"), crd("bs"))),
+        )]
+        .into();
+        let mut velero = snapshot().components["velero"].clone();
+        velero.crds = vec![ChartCrds {
+            release: "velero".to_owned(),
+            url: url.to_owned(),
+            sha256: "0".repeat(64),
+        }];
+        let step = |file: &ComponentFile, manifests: &Manifests| {
+            alone(file, manifests)
                 .unwrap()
                 .into_iter()
                 .find(|s| s.release == "velero")
                 .unwrap()
         };
-        let step_of = step(&velero);
+        let step_of = step(&velero, &manifests);
         let kinds: Vec<&str> = step_of.objects.iter().map(|d| kind(&d.object)).collect();
         let chart = kinds.iter().position(|k| *k == "HelmChart").unwrap();
         let crds: Vec<usize> = (0..kinds.len())
             .filter(|i| kinds[*i] == "CustomResourceDefinition")
             .collect();
-        assert_eq!(crds.len(), velero.crds[0].crds.len());
+        assert_eq!(crds.len(), 2);
         assert!(crds.iter().all(|i| *i < chart));
         assert!(
             step_of
@@ -709,11 +738,12 @@ mod tests {
                 .filter(|d| kind(&d.object) == "CustomResourceDefinition")
                 .all(|d| d.field_manager == FIELD_MANAGER)
         );
+        assert!(alone(&velero, &Manifests::new()).is_err());
+        assert_eq!(downloads(&velero).unwrap().last().unwrap().url, url);
 
-        let mut without = velero;
-        without.crds.clear();
+        velero.crds.clear();
         assert!(
-            step(&without)
+            step(&velero, &Manifests::new())
                 .objects
                 .iter()
                 .all(|d| kind(&d.object) != "CustomResourceDefinition")

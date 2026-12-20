@@ -2,25 +2,26 @@
   "$defs": {
     "ChartCrds": {
       "additionalProperties": false,
-      "description": "The CRDs in the `crds/` of the chart of one Helm release, as `helm show crds` prints them.",
+      "description": "The file of the CRDs a Helm release's chart installs from `crds/`.",
       "properties": {
-        "crds": {
-          "description": "Its `CustomResourceDefinition` objects, in the order of the chart's files.",
-          "items": {
-            "additionalProperties": true,
-            "type": "object"
-          },
-          "minItems": 1,
-          "type": "array"
-        },
         "release": {
           "description": "The release.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "The hex SHA-256 of the file.",
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "url": {
+          "description": "The YAML file, as `crds/<sha256>.yaml` under the API. A reader that joins it to where it\nread the API gets its URL.",
           "type": "string"
         }
       },
       "required": [
         "release",
-        "crds"
+        "url",
+        "sha256"
       ],
       "type": "object"
     },
@@ -403,7 +404,7 @@
   "description": "`components/<id>.json`.",
   "properties": {
     "crds": {
-      "description": "The CRDs in the `crds/` of each Helm release's chart, which Helm installs once and never\nupgrades. A release whose chart has none is missing.",
+      "description": "The CRDs Helm installs from the `crds/` of each Helm release's chart, which it writes once\nand never upgrades. A release whose chart installs none is missing.",
       "items": {
         "$ref": "#/$defs/ChartCrds"
       },

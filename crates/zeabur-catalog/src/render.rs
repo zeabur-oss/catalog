@@ -31,7 +31,6 @@ use zeabur_catalog_e2e::components::release_values_with_test;
 use zeabur_catalog_engine::inputs::Settings;
 use zeabur_catalog_engine::pod_security;
 use zeabur_catalog_format::Catalog;
-use zeabur_catalog_format::api::Crd;
 use zeabur_catalog_format::common::{Architecture, PodSecurity};
 use zeabur_catalog_format::component::{
     Component, HelmRelease, ManifestRelease, Release, default_accounts,
@@ -185,16 +184,6 @@ impl Cache {
         Ok(out)
     }
 
-    /// The CRDs in the `crds/` of the chart of `release`, from the same checked chart that
-    /// [`Cache::render`] uses.
-    pub(crate) fn crds(&self, release: &HelmRelease) -> Result<Vec<Crd>, String> {
-        let chart = self.chart(release)?;
-        let mut cmd = self.helm();
-        cmd.args(["show", "crds"]).arg(&chart);
-        let out = run(&mut cmd)?;
-        crds_of(&out).map_err(|e| format!("{}: {e}", release.name))
-    }
-
     /// The objects of `release` of the component `id` at `kube_version`, with what other
     /// components contribute and the test values of `e2e`.
     pub(crate) fn render(
@@ -226,31 +215,59 @@ impl Cache {
     }
 }
 
-/// The objects of the output of `helm show crds`, each a `CustomResourceDefinition`.
+/// The documents of `output`, the text of `helm template --include-crds`, that Helm took from a
+/// `crds/` directory: those of the chart and of its enabled subcharts, which Helm writes once.
+/// Each is a `CustomResourceDefinition`. The text is empty when there are none.
 #[expect(
     clippy::disallowed_types,
     reason = "a CRD is an object whose schema has any shape"
 )]
-fn crds_of(output: &[u8]) -> Result<Vec<Crd>, String> {
-    documents(output)?
-        .into_iter()
-        .map(|doc| match doc {
-            Value::Object(object)
-                if object.get("kind").and_then(Value::as_str)
-                    == Some(CustomResourceDefinition::KIND) =>
-            {
-                Ok(object)
+pub(crate) fn crds_of(output: &[u8]) -> Result<String, String> {
+    let text = std::str::from_utf8(output).map_err(|e| e.to_string())?;
+    let mut found = String::new();
+    let mut chunks = vec![String::new()];
+    for line in text.lines() {
+        if line == "---" {
+            chunks.push(String::new());
+        } else if let Some(chunk) = chunks.last_mut() {
+            chunk.push_str(line);
+            chunk.push('\n');
+        }
+    }
+    for chunk in chunks {
+        let source = chunk.lines().find_map(|l| l.strip_prefix("# Source: "));
+        if !source.is_some_and(from_crds_dir) {
+            continue;
+        }
+        for doc in documents(chunk.as_bytes())? {
+            let is_crd = matches!(
+                &doc,
+                Value::Object(object)
+                    if object.get("kind").and_then(Value::as_str) == Some(CustomResourceDefinition::KIND)
+            );
+            if !is_crd {
+                return Err(
+                    "crds/ holds an object that is not a CustomResourceDefinition".to_owned(),
+                );
             }
-            Value::Null
-            | Value::Bool(_)
-            | Value::Number(_)
-            | Value::String(_)
-            | Value::Array(_)
-            | Value::Object(_) => {
-                Err("crds/ holds an object that is not a CustomResourceDefinition".to_owned())
-            }
-        })
-        .collect()
+        }
+        found.push_str("---\n");
+        found.push_str(chunk.trim_matches('\n'));
+        found.push('\n');
+    }
+    Ok(found)
+}
+
+/// Whether the `# Source:` path of a rendered document, `<chart>/charts/<subchart>/.../<file>`,
+/// names a file in the `crds/` directory of the chart or of a subchart, not a template of a
+/// subchart that is named `crds`.
+fn from_crds_dir(source: &str) -> bool {
+    let parts: Vec<&str> = source.trim().split('/').collect();
+    parts.iter().enumerate().any(|(i, part)| {
+        *part == "crds"
+            && i + 1 < parts.len()
+            && (i == 1 || (i >= 3 && parts.get(i - 2) == Some(&"charts")))
+    })
 }
 
 /// Puts the chart or the URL bodies of every release of every component into `cache`: what
@@ -882,8 +899,6 @@ mod tests {
         reason = "the cases compare written schemas and documents as JSON"
     )]
 
-    use std::collections::BTreeMap;
-
     use serde_json::json;
 
     use super::*;
@@ -914,90 +929,42 @@ mod tests {
         assert!(!dir.exists());
     }
 
-    /// Given the output of `helm show crds`, when it is read, then each CRD is an object in file
-    /// order, and an object of another kind is refused.
+    /// Given the output of `helm template --include-crds`, when its CRDs are taken, then those
+    /// from a `crds/` directory of the chart or of a subchart are kept in order, and a template
+    /// of a subchart that is named `crds` is not.
     #[test]
-    fn the_crds_of_helm_show_crds_are_read_in_order() {
-        let crd = |name: &str| {
+    fn only_the_documents_from_a_crds_directory_are_taken() {
+        let crd = |source: &str, name: &str| {
             format!(
-                "---\n# Source: web/crds/{name}.yaml\napiVersion: apiextensions.k8s.io/v1\n\
-                 kind: CustomResourceDefinition\nmetadata:\n  name: {name}.example.com\n"
+                "---\n# Source: {source}\napiVersion: apiextensions.k8s.io/v1\n\
+                 kind: CustomResourceDefinition\nmetadata:\n  name: {name}\n"
             )
         };
-        let out = format!("{}{}", crd("a"), crd("b"));
-        let crds = crds_of(out.as_bytes()).unwrap();
-        let names: Vec<_> = crds
-            .iter()
-            .map(|c| c["metadata"]["name"].as_str().unwrap())
+        let out = format!(
+            "{}{}{}---\n# Source: web/templates/cm.yaml\napiVersion: v1\nkind: ConfigMap\n\
+             metadata:\n  name: c\n{}",
+            crd("web/crds/a.yaml", "a"),
+            crd("web/charts/sub/crds/b.yaml", "b"),
+            crd("web/charts/sub/charts/crds/crds/c.yaml", "c"),
+            "---\n# Source: web/charts/crds/templates/job.yaml\napiVersion: batch/v1\nkind: Job\n\
+             metadata:\n  name: j\n",
+        );
+        let found = crds_of(out.as_bytes()).unwrap();
+        let names: Vec<_> = documents(found.as_bytes())
+            .unwrap()
+            .into_iter()
+            .map(|d| d["metadata"]["name"].as_str().unwrap().to_owned())
             .collect();
-        assert_eq!(names, ["a.example.com", "b.example.com"]);
-        assert_eq!(crds_of(b"").unwrap(), Vec::<Crd>::new());
-        assert!(crds_of(b"kind: ConfigMap\nmetadata: {name: x}\n").is_err());
-    }
-
-    /// Given a chart archive with a `crds/` directory in the cache, when its CRDs are read, then
-    /// `helm show crds` lists them, and a chart without one lists none.
-    #[test]
-    fn a_chart_in_the_cache_lists_its_crds() {
-        let dir = Path::new(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../out/test/chart-crds"
-        ));
-        drop(fs::remove_dir_all(dir));
-        let cache = Cache::at(dir.to_owned(), true);
-        let mut releases = BTreeMap::new();
-        for (name, with_crd) in [("with", true), ("without", false)] {
-            let src = dir.join("src").join(name).join(name);
-            fs::create_dir_all(src.join("crds")).unwrap();
-            fs::write(
-                src.join("Chart.yaml"),
-                format!("apiVersion: v2\nname: {name}\nversion: 1.0.0\n"),
-            )
-            .unwrap();
-            if with_crd {
-                fs::write(
-                    src.join("crds/thing.yaml"),
-                    "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\n\
-                     metadata:\n  name: things.example.com\n",
-                )
-                .unwrap();
-            }
-            let archive = dir.join(format!("src/{name}-1.0.0.tgz"));
-            let status = Command::new("tar")
-                .arg("-czf")
-                .arg(&archive)
-                .arg("-C")
-                .arg(src.parent().unwrap())
-                .arg(name)
-                .status()
-                .unwrap();
-            assert!(status.success());
-            let bytes = fs::read(&archive).unwrap();
-            let release: HelmRelease = serde_json::from_value(json!({
-                "type": "helm", "name": name, "namespace": name, "chart": name,
-                "repo": "https://charts.invalid", "version": "1.0.0",
-                "chartDigest": format!("sha256:{}", hex(&Sha256::digest(&bytes))),
-            }))
-            .unwrap();
-            // The cache holds the archive where `Cache::chart` looks for it, so no download runs.
-            let at = cache.entry(
-                "charts",
-                &[
-                    release.repo.as_deref().unwrap_or_default(),
-                    &release.chart,
-                    &release.version,
-                    &release.chart_digest,
-                ],
-            );
-            fs::create_dir_all(&at).unwrap();
-            fs::write(at.join(format!("{name}-1.0.0.tgz")), bytes).unwrap();
-            releases.insert(name, release);
-        }
-        let found = cache.crds(&releases["with"]).unwrap();
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0]["metadata"]["name"], "things.example.com");
-        assert_eq!(cache.crds(&releases["without"]).unwrap(), Vec::<Crd>::new());
-        fs::remove_dir_all(dir).unwrap();
+        assert_eq!(names, ["a", "b", "c"]);
+        assert_eq!(crds_of(b"").unwrap(), "");
+        assert_eq!(
+            crds_of(b"---\n# Source: web/templates/x.yaml\nkind: Job\n").unwrap(),
+            ""
+        );
+        assert!(
+            crds_of(b"---\n# Source: web/crds/x.yaml\nkind: ConfigMap\nmetadata: {name: x}\n")
+                .is_err()
+        );
     }
 
     #[test]

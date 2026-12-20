@@ -136,6 +136,9 @@ pub struct Snapshot {
 /// The files fetched for a snapshot, by id.
 #[derive(Debug, Default)]
 pub struct Fetched {
+    /// The URL of the directory the files came from, ending in `/`. A file that lists another
+    /// file by a relative URL, such as the CRDs of a chart, gets it joined to this.
+    pub source: String,
     /// `components/<id>.json`.
     pub components: BTreeMap<String, Decoded>,
     /// `templates/<id>.json`.
@@ -230,12 +233,17 @@ impl Snapshot {
         fetched_at: Timestamp,
     ) -> Result<Self, ApiError> {
         let previous = previous.filter(|p| p.index.catalog == index.catalog);
-        let (components, problems) = assemble(
+        let (mut components, problems) = assemble(
             &index.components,
             "components",
             fetched.components,
             previous.map(|p| &p.components),
         )?;
+        for crds in components.values_mut().flat_map(|c| &mut c.crds) {
+            if !crds.url.contains("://") {
+                crds.url = format!("{}{}", fetched.source, crds.url);
+            }
+        }
         let (templates, template_problems) = assemble(
             &index.templates,
             "templates",

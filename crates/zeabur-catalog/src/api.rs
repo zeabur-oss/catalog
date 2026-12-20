@@ -16,6 +16,7 @@ use k8s_openapi::apimachinery::pkg::api::resource::Quantity;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use zeabur_catalog_engine::digest::source_digest;
 use zeabur_catalog_engine::{quantity, template};
 use zeabur_catalog_format::api::{
@@ -29,7 +30,7 @@ use zeabur_catalog_format::problem::{Problem, ProblemKind, Problems, SchemaProbl
 use zeabur_catalog_format::{Catalog, TemplateDir};
 
 use crate::check::field_path;
-use crate::render::{Cache, documents, kube_versions};
+use crate::render::{Cache, crds_of, documents, hex, kube_versions};
 
 /// The N of the `/vN/` path. It changes only on an incompatible change.
 pub(crate) const MAJOR: u32 = 3;
@@ -142,14 +143,28 @@ pub(crate) fn write(
     for (id, component) in &catalog.components {
         let entry = entry(root, "components", id)?;
         let e2e = crate::render::component_e2e(id);
-        let render = rendered(cache, component, &e2e, id, kube_version, &contributions)
-            .map_err(|e| format!("{id}: {e}"))?;
+        let mut crds = Vec::new();
+        let render = rendered_with(
+            cache,
+            component,
+            &e2e,
+            id,
+            kube_version,
+            &contributions,
+            |release, objects| {
+                if let Release::Helm(helm) = release {
+                    crds.extend(chart_crds(dir, &helm.name, objects)?);
+                }
+                Ok(())
+            },
+        )
+        .map_err(|e| format!("{id}: {e}"))?;
         let file = WrittenComponent {
             id: &entry.id,
             source_digest: &entry.source_digest,
             declaration: read_yaml(&root.join(format!("components/{id}/component.yaml")))?,
             render,
-            crds: chart_crds(cache, component).map_err(|e| format!("{id}: {e}"))?,
+            crds,
             measurements: measurements(&root.join(format!("measurements/components/{id}.json")))?,
             readmes: readmes(
                 &root.join("components").join(id),
@@ -294,6 +309,27 @@ pub(crate) fn rendered(
     kube_version: &str,
     contributions: &Contributions,
 ) -> Result<Render, String> {
+    rendered_with(
+        cache,
+        component,
+        e2e,
+        id,
+        kube_version,
+        contributions,
+        |_, _| Ok(()),
+    )
+}
+
+/// [`rendered`], with each release and the text it renders handed to `each`.
+fn rendered_with(
+    cache: &Cache,
+    component: &Component,
+    e2e: &zeabur_catalog_engine::inputs::Settings,
+    id: &str,
+    kube_version: &str,
+    contributions: &Contributions,
+    mut each: impl FnMut(&Release, &[u8]) -> Result<(), String>,
+) -> Result<Render, String> {
     let mut rendered = Render {
         kubernetes_version: kube_version.to_owned(),
         workloads: Vec::new(),
@@ -302,24 +338,31 @@ pub(crate) fn rendered(
     for release in &component.releases {
         let objects = cache.render(e2e, release, kube_version, contributions, id)?;
         let name = release.name().unwrap_or_default();
+        each(release, &objects).map_err(|e| format!("{name}: {e}"))?;
         read_objects(&objects, release, &mut rendered).map_err(|e| format!("{name}: {e}"))?;
     }
     Ok(rendered)
 }
 
-/// The CRDs in the `crds/` of the chart of each Helm release of `component` that has any.
-fn chart_crds(cache: &Cache, component: &Component) -> Result<Vec<ChartCrds>, String> {
-    let mut found = Vec::new();
-    for release in component.releases.iter().filter_map(Release::helm) {
-        let crds = cache.crds(release)?;
-        if !crds.is_empty() {
-            found.push(ChartCrds {
-                release: release.name.clone(),
-                crds,
-            });
-        }
+/// Writes the CRDs Helm installs from the `crds/` of the chart `release` rendered into `rendered`
+/// as `crds/<sha256>.yaml` under `dir`, and names the file. It names none when there are no CRDs.
+fn chart_crds(dir: &Path, release: &str, rendered: &[u8]) -> Result<Vec<ChartCrds>, String> {
+    let text = crds_of(rendered)?;
+    if text.is_empty() {
+        return Ok(Vec::new());
     }
-    Ok(found)
+    let sha256 = hex(&Sha256::digest(text.as_bytes()));
+    let url = format!("crds/{sha256}.yaml");
+    let path = dir.join(&url);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(vec![ChartCrds {
+        release: release.to_owned(),
+        url,
+        sha256,
+    }])
 }
 
 #[derive(Deserialize)]

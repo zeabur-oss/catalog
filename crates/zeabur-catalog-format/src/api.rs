@@ -95,8 +95,8 @@ pub struct ComponentFile {
     pub declaration: Component,
     /// What it renders.
     pub render: Render,
-    /// The CRDs in the `crds/` of each Helm release's chart, which Helm installs once and never
-    /// upgrades. A release whose chart has none is missing.
+    /// The CRDs Helm installs from the `crds/` of each Helm release's chart, which it writes once
+    /// and never upgrades. A release whose chart installs none is missing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub crds: Vec<ChartCrds>,
     /// Every recorded run of its e2e test.
@@ -188,24 +188,20 @@ pub struct TestedOn {
     pub platforms: Vec<String>,
 }
 
-/// The CRDs in the `crds/` of the chart of one Helm release, as `helm show crds` prints them.
+/// The file of the CRDs a Helm release's chart installs from `crds/`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ChartCrds {
     /// The release.
     pub release: String,
-    /// Its `CustomResourceDefinition` objects, in the order of the chart's files.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub crds: Vec<Crd>,
+    /// The YAML file, as `crds/<sha256>.yaml` under the API. A reader that joins it to where it
+    /// read the API gets its URL.
+    pub url: String,
+    /// The hex SHA-256 of the file.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = "^[a-f0-9]{64}$")))]
+    pub sha256: String,
 }
-
-/// A `CustomResourceDefinition` as a JSON object.
-#[expect(
-    clippy::disallowed_types,
-    reason = "a CRD is an object whose schema has any shape"
-)]
-pub type Crd = serde_json::Map<String, serde_json::Value>;
 
 /// What `helm template` renders with the test inputs and every contribution.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

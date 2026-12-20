@@ -15,7 +15,11 @@ use zeabur_catalog_engine::snapshot::{self, Fetched, Snapshot};
 /// The index cannot be read or the snapshot cannot be assembled.
 pub fn load_snapshot(dir: &Path) -> Result<Snapshot, String> {
     let index = snapshot::index(&read(&dir.join("catalog.json"))?).map_err(|e| e.to_string())?;
+    let source = dir
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
     let fetched = Fetched {
+        source: format!("file://{}/", source.display()),
         components: index
             .components
             .iter()
@@ -66,12 +70,16 @@ pub fn cache_dir() -> Result<PathBuf, String> {
         .ok_or_else(|| "no cache directory: set HOME".to_owned())
 }
 
-/// Reads a cached manifest or fetches it into the cache.
+/// Reads a cached manifest or fetches it into the cache. A `file://` URL, which names a file of a
+/// local API, is read as it is.
 ///
 /// # Errors
 ///
 /// The manifest is missing in offline mode, or a download or write failed.
 pub fn manifest(cache: &Path, offline: bool, url: &str) -> Result<Vec<u8>, String> {
+    if let Some(path) = url.strip_prefix("file://") {
+        return read(Path::new(path));
+    }
     let dir = cache.join("manifests");
     let key: String = Sha256::digest(url.as_bytes())
         .iter()

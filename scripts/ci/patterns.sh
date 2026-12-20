@@ -26,8 +26,7 @@ for rule in "${rules[@]}"; do
     echo "patterns.sh: rule $name does not catch its own example" >&2
     failed=1
   fi
-  # The API fixtures hold the CRDs of the charts as they are written.
-  if rg -n -U --glob "$glob" --glob '!scripts/ci/patterns.sh' --glob '!crates/*/tests/api/**' "$pattern" .; then
+  if rg -n -U --glob "$glob" --glob '!scripts/ci/patterns.sh' "$pattern" .; then
     echo "patterns.sh: $name: $reason" >&2
     failed=1
   fi

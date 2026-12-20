@@ -919,6 +919,7 @@ pub(crate) mod fixture {
         index.components.retain(|c| FILES.contains(&c.id.as_str()));
         index.templates.clear();
         let fetched = Fetched {
+            source: String::new(),
             components: FILES
                 .iter()
                 .map(|id| {
@@ -1246,11 +1247,8 @@ mod tests {
     fn the_layer_goes_into_a_helm_chart_config_and_the_secrets_before_the_chart() {
         let install = with_inputs("velero", &velero_given(), &Values::new()).unwrap();
         assert_eq!(install.missing(), None);
-        // The chart's CRDs come after the Secrets and before the layer and the chart.
-        let (crds, rest): (Vec<_>, Vec<_>) = (objects(&install).into_iter())
-            .partition(|o| o.starts_with("CustomResourceDefinition/"));
         assert_eq!(
-            rest,
+            objects(&install),
             [
                 "Namespace/velero",
                 "Secret/velero-credentials",
@@ -1261,7 +1259,6 @@ mod tests {
                 "HelmChart/velero",
             ]
         );
-        assert_ne!(crds, Vec::<String>::new());
         let (layer, manager) = layer_written(&install).unwrap();
         assert_eq!(manager, SETTINGS_FIELD_MANAGER);
         assert_eq!(layer, velero_layer("backups"));

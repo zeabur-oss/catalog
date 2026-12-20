@@ -220,7 +220,6 @@
     ],
     "persistentVolumeClaims": []
   },
-  "crds": [],
   "measurements": [],
   "readmes": [
     "en",
