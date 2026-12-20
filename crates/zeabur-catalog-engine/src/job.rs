@@ -570,6 +570,18 @@ impl Layer {
         format!("{component}-{release}-{}", self.name())
     }
 
+    /// The name of the layer's Secret that the Job of `job` mounts for `component`'s `release`.
+    /// A contributor's Job reads the target's Catalog layer from a Secret of its own: a target
+    /// Job that runs before it never reads values whose objects are not there yet.
+    #[must_use]
+    pub fn mounted_secret_name(self, job: &str, component: &str, release: &str) -> String {
+        if self == Self::Catalog && job != component {
+            format!("{}-{component}-{release}-catalog", job_name(job))
+        } else {
+            self.secret_name(component, release)
+        }
+    }
+
     fn path(self, component: &str, release: &str) -> String {
         format!("{VALUES_DIR}/{component}/{release}/{}.yaml", self.name())
     }
@@ -625,7 +637,8 @@ pub fn component_job(
                         field_manager: SETTINGS_FIELD_MANAGER,
                     });
                 }
-                let (catalog, spec) = chart_release(&file.id, chart, contributions, target)?;
+                let (catalog, spec) =
+                    chart_release(&file.id, &file.id, chart, contributions, target)?;
                 objects.push(catalog);
                 releases.push(spec);
                 continue;
@@ -922,6 +935,7 @@ fn placed(desired: &Desired) -> Result<(ApiResource, DynamicObject), ClusterErro
 /// The Catalog Secret and the spec of `chart`, a release of `component`, with the values
 /// `contributions` add to it.
 fn chart_release(
+    job: &str,
     component: &str,
     chart: &HelmRelease,
     contributions: &Contributions,
@@ -930,13 +944,21 @@ fn chart_release(
     let broken = broken(component);
     let mut values = chart.values.clone();
     merge_values(&mut values, contributions.to(component, &chart.name));
-    let catalog = values_secret(
+    let mut catalog = values_secret(
         component,
         &chart.name,
         Layer::Catalog,
         target.namespace,
         &values,
     )?;
+    if job != component {
+        catalog.metadata.name =
+            Some(Layer::Catalog.mounted_secret_name(job, component, &chart.name));
+        // The contributor's removal deletes it with its own values Secrets.
+        if let Some(labels) = catalog.metadata.labels.as_mut() {
+            labels.insert(COMPONENT.to_owned(), job.to_owned());
+        }
+    }
     Ok((
         Desired {
             object: dynamic(&catalog).map_err(broken)?,
@@ -979,7 +1001,7 @@ pub(crate) fn removal_job(
         remove.push(match release {
             Release::Helm(chart) if !ours(chart) => continue,
             Release::Helm(chart) => {
-                chart_release(&file.id, chart, &Contributions::default(), target)?.1
+                chart_release(&file.id, &file.id, chart, &Contributions::default(), target)?.1
             }
             Release::Inline(inline) => ReleaseSpec::Inline(ObjectsSpec {
                 name: inline.name.clone(),
@@ -1061,7 +1083,8 @@ pub(crate) fn upgrade_contributed(
             "it has no chart release {release}"
         )));
     };
-    let (catalog, spec) = chart_release(&file.id, chart, contributions, target)?;
+    let (catalog, spec) =
+        chart_release(&planned.component, &file.id, chart, contributions, target)?;
     planned.objects.push(catalog);
     planned.spec.releases.push(spec);
     planned.job = job(&planned.spec, target).map_err(broken(&planned.component))?;
@@ -1093,7 +1116,8 @@ fn catalog_secret(component: &str, release: &str, namespace: &str, data: (&str, 
     }
 }
 
-/// The Secret of `layer` of a chart release as an object the engine writes before the Job.
+/// The Secret of `layer` of a chart release as an object the engine writes before the Job, the
+/// person's layer as [`SETTINGS_FIELD_MANAGER`].
 pub(crate) fn values_secret_object(
     component: &str,
     release: &str,
@@ -1107,7 +1131,11 @@ pub(crate) fn values_secret_object(
         )?)
         .map_err(broken(component))?,
         namespace: namespace.to_owned(),
-        field_manager: FIELD_MANAGER,
+        field_manager: if layer == Layer::Person {
+            SETTINGS_FIELD_MANAGER
+        } else {
+            FIELD_MANAGER
+        },
     })
 }
 
@@ -1155,7 +1183,7 @@ pub(crate) fn job(spec: &Spec, target: &JobTarget<'_>) -> Result<Job, String> {
             ReleaseSpec::Helm(chart) => {
                 for layer in Layer::ALL {
                     sources.push(projection(
-                        layer.secret_name(&chart.component, &chart.name),
+                        layer.mounted_secret_name(&spec.component, &chart.component, &chart.name),
                         VALUES_KEY,
                         &layer.path(&chart.component, &chart.name),
                         layer != Layer::Catalog,

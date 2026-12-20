@@ -956,8 +956,19 @@ fn a_contributor_job_ends_with_the_upgrade_of_its_target() {
         (chart.component.as_str(), chart.name.as_str()),
         ("traefik", "traefik")
     );
-    let (values, _) = secret_text(crowdsec, "traefik-traefik-catalog", VALUES_KEY);
+    let (values, _) = secret_text(
+        crowdsec,
+        "component-crowdsec-traefik-traefik-catalog",
+        VALUES_KEY,
+    );
     assert!(values.contains("crowdsec-bouncer"));
+    assert!(
+        !crowdsec
+            .objects
+            .iter()
+            .any(|d| d.object.metadata.name.as_deref() == Some("traefik-traefik-catalog")),
+        "the contributor's Job changed the Secret that Traefik's own Job reads"
+    );
 }
 
 /// Given `crowdsec` installed with its values in Traefik's chart, when its removal Job is
@@ -996,7 +1007,11 @@ fn a_removal_job_upgrades_the_target_without_the_values_then_removes_in_reverse(
         .map(ReleaseSpec::name)
         .collect();
     assert_eq!(upgraded, ["traefik"]);
-    let (values, _) = secret_text(&removal, "traefik-traefik-catalog", VALUES_KEY);
+    let (values, _) = secret_text(
+        &removal,
+        "component-crowdsec-traefik-traefik-catalog",
+        VALUES_KEY,
+    );
     assert!(!values.contains("crowdsec-bouncer"));
     let mut removed: Vec<&str> = removal.spec.remove.iter().map(ReleaseSpec::name).collect();
     removed.reverse();
@@ -1187,6 +1202,68 @@ fn a_job_takes_over_a_release_a_helm_chart_installed() {
     let (person, _) = secret_text(velero, "velero-velero-person", VALUES_KEY);
     assert!(person.contains("configuration"));
     assert!(!person.contains("memory"));
+}
+
+/// Given Traefik installed through a `HelmChart` with a setting the person made, when
+/// `crowdsec`'s Job takes Traefik over, then the setting is Traefik's Person Secret, written as
+/// the settings field manager.
+#[test]
+fn a_contributor_job_keeps_the_persons_layer_of_the_target_it_takes_over() {
+    let cluster = k3s(true);
+    let Value::Object(layer) = json!({"logs": {"general": {"level": "DEBUG"}}}) else {
+        unreachable!()
+    };
+    let given = Values::from([(
+        "traefik".to_owned(),
+        Settings {
+            releases: BTreeMap::from([("traefik".to_owned(), layer)]),
+            secrets: BTreeMap::new(),
+        },
+    )]);
+    let install = plan(&cluster, Action::Install, "traefik", &given).unwrap();
+    let components: Vec<&str> = install.components.iter().map(String::as_str).collect();
+    write(&cluster, &install, &components);
+    let configs = erase::<HelmChartConfig>();
+    let mut config = cluster
+        .object(&configs, Some(CHART_NAMESPACE), "traefik")
+        .unwrap();
+    config.metadata.managed_fields = Some(vec![ManagedFieldsEntry {
+        manager: Some(SETTINGS_FIELD_MANAGER.to_owned()),
+        operation: Some("Apply".to_owned()),
+        fields_v1: Some(FieldsV1(json!({"f:spec": {"f:values": {"f:logs": {}}}}))),
+        ..ManagedFieldsEntry::default()
+    }]);
+    cluster.put(&configs, config);
+
+    let jobs = component_jobs(&cluster, "crowdsec", &Values::new());
+    let crowdsec = jobs.iter().find(|j| j.component == "crowdsec").unwrap();
+    let (person, manager) = secret_text(crowdsec, "traefik-traefik-person", VALUES_KEY);
+    assert!(person.contains("DEBUG"));
+    assert_eq!(manager, SETTINGS_FIELD_MANAGER);
+}
+
+/// Given a removal of Velero that stopped after it deleted the `HelmChart` and the Helm release,
+/// when the removal is planned again, then the Job still retires the config left behind.
+#[test]
+fn a_removal_retires_a_config_an_earlier_removal_left() {
+    let cluster = velero_by_helm_chart();
+    let charts = erase::<HelmChart>();
+    ready(cluster.delete(
+        &charts,
+        Some(CHART_NAMESPACE),
+        "velero",
+        &Preconditions::default(),
+        false,
+    ))
+    .unwrap();
+    let removal = removal_job(&cluster, "velero").unwrap();
+    let chart = removal
+        .spec
+        .remove
+        .iter()
+        .find(|r| matches!(r, ReleaseSpec::Helm(_)))
+        .unwrap();
+    assert_eq!(chart.removal_steps().last(), Some(&Step::Retire));
 }
 
 /// Given Velero installed through a `HelmChart`, when its removal Job is planned, then the Job

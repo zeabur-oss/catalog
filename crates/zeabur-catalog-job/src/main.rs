@@ -233,30 +233,41 @@ fn adopt(name: &str) -> Result<(), String> {
     .map(drop)
 }
 
-/// Deletes the `HelmChart` `name` after [`adopt`], its `HelmChartConfig` and the
-/// `ClusterRoleBinding` helm-controller bound to `cluster-admin` for it.
+/// Deletes the `HelmChart` `name` after [`adopt`], the `ClusterRoleBinding` helm-controller
+/// bound to `cluster-admin` for it, and its `HelmChartConfig` last: while that config is there,
+/// a removal plans this step again.
 fn retire(name: &str) -> Result<(), String> {
     adopt(name)?;
-    for resource in [
-        "helmcharts.helm.cattle.io",
-        "helmchartconfigs.helm.cattle.io",
-    ] {
-        capture(Command::new("kubectl").args([
-            "delete",
-            "--ignore-not-found",
-            "--namespace",
-            CHART_NAMESPACE,
-            resource,
-            name,
-        ]))?;
+    let binding = format!("helm-{CHART_NAMESPACE}-{name}");
+    for (namespace, resource, object) in retired(name, &binding) {
+        let mut delete = Command::new("kubectl");
+        delete.args(["delete", "--ignore-not-found"]);
+        if let Some(namespace) = namespace {
+            delete.args(["--namespace", namespace]);
+        }
+        capture(delete.args([resource, object]))?;
     }
-    capture(Command::new("kubectl").args([
-        "delete",
-        "--ignore-not-found",
-        "clusterrolebinding",
-        &format!("helm-{CHART_NAMESPACE}-{name}"),
-    ]))
-    .map(drop)
+    Ok(())
+}
+
+/// What [`retire`] deletes, in order, as `(namespace, resource, name)`.
+const fn retired<'a>(
+    name: &'a str,
+    binding: &'a str,
+) -> [(Option<&'static str>, &'static str, &'a str); 3] {
+    [
+        (Some(CHART_NAMESPACE), "helmcharts.helm.cattle.io", name),
+        (
+            None,
+            "clusterrolebindings.rbac.authorization.k8s.io",
+            binding,
+        ),
+        (
+            Some(CHART_NAMESPACE),
+            "helmchartconfigs.helm.cattle.io",
+            name,
+        ),
+    ]
 }
 
 /// The resources of `kubectl api-resources --output=name` a prune deletes: all but namespaces
@@ -875,6 +886,15 @@ mod tests {
                 ("other".to_owned(), "crowdsec-lapi".to_owned()),
             ]
         );
+    }
+
+    #[test]
+    fn a_retire_deletes_the_config_last() {
+        let resources: Vec<&str> = retired("traefik", "helm-kube-system-traefik")
+            .iter()
+            .map(|(_, resource, _)| *resource)
+            .collect();
+        assert_eq!(resources.last(), Some(&"helmchartconfigs.helm.cattle.io"));
     }
 
     #[test]

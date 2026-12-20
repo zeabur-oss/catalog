@@ -661,14 +661,26 @@ impl<'a> World<'a> {
         self.refuse_needed(id)?;
         self.still_used(cluster, file).await?;
         let written = written(&self.facts.cluster);
+        // A removal that stopped after it retired the HelmChart leaves the config to retire.
+        let mut configs = BTreeSet::new();
+        for chart in file.declaration.releases.iter().filter_map(Release::helm) {
+            if self
+                .config_values(cluster, id, chart.helm_name())
+                .await?
+                .is_some()
+            {
+                configs.insert(chart.helm_name());
+            }
+        }
         let ours = |chart: &HelmRelease| {
             let name = chart.helm_name();
-            [
-                format!("{CHART_NAMESPACE}/{name}"),
-                format!("{}/{name}", chart.namespace),
-            ]
-            .iter()
-            .any(|key| written.get(key).is_some_and(|c| c == id))
+            configs.contains(name)
+                || [
+                    format!("{CHART_NAMESPACE}/{name}"),
+                    format!("{}/{name}", chart.namespace),
+                ]
+                .iter()
+                .any(|key| written.get(key).is_some_and(|c| c == id))
         };
         let mut planned =
             component::removal_job(file, &self.snapshot.index.catalog.version, target, ours)?;
@@ -744,8 +756,9 @@ impl<'a> World<'a> {
 
     /// Makes each chart release of `planned` with a `HelmChart` or `HelmChartConfig` the engine
     /// wrote retire them in the Job, [`crate::job::ChartSpec::helm_chart`]. While the `HelmChart`
-    /// is there, what someone else set in the config goes into the release's Overrides Secret; once
-    /// it is gone, an earlier Job wrote that Secret.
+    /// is there, what someone else set in the config goes into the release's Overrides Secret,
+    /// and for a contributed target what the person set goes into its Person Secret; once it is
+    /// gone, an earlier Job wrote them.
     async fn adopt(
         &self,
         cluster: &impl Cluster,
@@ -772,15 +785,21 @@ impl<'a> World<'a> {
             }
             chart.helm_chart = Some(name);
             adopted = true;
-            if let Some((_, overrides)) = config.filter(|_| chart_ours)
-                && !overrides.is_empty()
-            {
+            let Some((person, overrides)) = config.filter(|_| chart_ours) else {
+                continue;
+            };
+            // The Job's own component gets its person's layer from the plan's settings.
+            let contributed = chart.component != planned.component;
+            for (layer, values) in [(Layer::Person, person), (Layer::Overrides, overrides)] {
+                if values.is_empty() || (layer == Layer::Person && !contributed) {
+                    continue;
+                }
                 planned.objects.push(component::values_secret_object(
                     &chart.component,
                     &chart.name,
-                    Layer::Overrides,
+                    layer,
                     target.namespace,
-                    &overrides,
+                    &values,
                 )?);
             }
         }
