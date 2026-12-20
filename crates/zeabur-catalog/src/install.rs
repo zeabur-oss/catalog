@@ -8,6 +8,7 @@ use std::time::Duration;
 use clap::Args;
 use k8s_openapi::jiff::SignedDuration;
 use serde::de::DeserializeOwned;
+use tempfile::TempDir;
 use tokio::runtime::Runtime;
 use tokio::time::Instant;
 use zeabur_catalog_engine::apply::Applied;
@@ -173,7 +174,8 @@ where
     F: Future<Output = Result<(), String>>,
 {
     let cache = args.cache.open(false)?;
-    let snapshot = snapshot(root, args.api.as_deref(), &cache)?;
+    // The checkout's API lives in `_api` until the run ends: the snapshot names its CRD files.
+    let (snapshot, _api) = snapshot(root, args.api.as_deref(), &cache)?;
     let runtime = Runtime::new().map_err(|e| e.to_string())?;
     runtime.block_on(async move {
         let cluster = KubeCluster::from_kubeconfig(args.kubeconfig)
@@ -266,22 +268,59 @@ fn read_values<T: DeserializeOwned + Default>(file: Option<&Path>) -> Result<T, 
     )
 }
 
-fn snapshot(root: &Path, from: Option<&Path>, cache: &render::Cache) -> Result<Snapshot, String> {
+/// The snapshot of the API at `from`, or of one built from the checkout at `root`. The built API
+/// is in the returned directory, which must outlive every read of the snapshot's files.
+fn snapshot(
+    root: &Path,
+    from: Option<&Path>,
+    cache: &render::Cache,
+) -> Result<(Snapshot, Option<TempDir>), String> {
     let version_dir = format!("v{}", api::MAJOR);
     if let Some(from) = from {
-        return zeabur_catalog_kube::load_snapshot(&from.join(version_dir));
+        let snapshot = zeabur_catalog_kube::load_snapshot(&from.join(version_dir))?;
+        return Ok((snapshot, None));
     }
+    built(|dir| api::write(root, "0.0.0", &api::commit(root)?, dir, cache))
+}
+
+/// The snapshot of the API that `write` puts in a new temporary directory, with the directory.
+fn built(
+    write: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(Snapshot, Option<TempDir>), String> {
     let temp = tempfile::tempdir()
         .map_err(|e| format!("cannot create a directory for the checkout API: {e}"))?;
-    let dir = temp.path().join(version_dir);
+    let dir = temp.path().join(format!("v{}", api::MAJOR));
     // A checkout is no release; a release's version and measurements are in its files.
-    api::write(root, "0.0.0", &api::commit(root)?, &dir, cache)?;
-    zeabur_catalog_kube::load_snapshot(&dir)
+    write(&dir)?;
+    let snapshot = zeabur_catalog_kube::load_snapshot(&dir)?;
+    Ok((snapshot, Some(temp)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Given an API built in a temporary directory, when its snapshot is made, then the directory
+    /// is returned with it, so a `file://` CRD file the snapshot names can still be read.
+    #[test]
+    fn the_built_api_stays_while_its_snapshot_is_used() {
+        let (snapshot, dir) = built(|dir| {
+            fs::create_dir_all(dir.join("crds")).map_err(|e| e.to_string())?;
+            fs::write(dir.join("crds/a.yaml"), "kind: CustomResourceDefinition\n")
+                .map_err(|e| e.to_string())?;
+            let index = serde_json::json!({
+                "catalog": {"version": "0.0.0", "commit": "0".repeat(40)},
+                "kubernetes": [], "distributions": [], "components": [], "templates": []
+            });
+            fs::write(dir.join("catalog.json"), index.to_string()).map_err(|e| e.to_string())
+        })
+        .unwrap();
+        assert!(snapshot.components.is_empty());
+        let dir = dir.expect("the API directory is kept");
+        let url = format!("file://{}/v3/crds/a.yaml", dir.path().display());
+        let bytes = zeabur_catalog_kube::manifest(dir.path(), true, &url).unwrap();
+        assert_eq!(bytes, b"kind: CustomResourceDefinition\n");
+    }
 
     /// Given a take-over named by kind, name and an optional namespace, when it is parsed, then
     /// the parts are kept; anything else is refused.
