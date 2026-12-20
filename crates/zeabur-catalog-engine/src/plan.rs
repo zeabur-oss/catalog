@@ -647,10 +647,10 @@ impl<'a> World<'a> {
                 let person = match job_namespace {
                     Some(at) => {
                         let secret = Layer::Person.secret_name(id, &release.name);
-                        find::<Secret>(cluster, Some(at), &secret, id)
+                        our_secret(cluster, at, &secret, id)
                             .await?
-                            .and_then(|s| s.data?.remove(VALUES_KEY))
-                            .map(|text| serde_saphyr::from_slice::<Map<String, Value>>(&text.0))
+                            .and_then(|mut data| data.remove(VALUES_KEY))
+                            .map(|text| serde_saphyr::from_slice::<Map<String, Value>>(&text))
                             .transpose()
                             .map_err(|e| PlanError::from(install::broken(id)(e.to_string())))?
                     }

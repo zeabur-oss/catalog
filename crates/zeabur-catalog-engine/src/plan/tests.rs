@@ -838,6 +838,31 @@ fn the_person_layer_is_a_values_file_after_the_catalog_values() {
     );
 }
 
+/// Given Velero's Job started with the person's layer, when Velero is planned again with nothing
+/// given, then the layer is read back from its Person Secret, which needs no write.
+#[test]
+fn the_person_layer_is_read_back_from_its_secret() {
+    let cluster = k3s(true);
+    let namespaces = erase::<Namespace>();
+    cluster.put(
+        &namespaces,
+        DynamicObject::new("zeabur-components", &namespaces),
+    );
+    let first = component_jobs(&cluster, "velero", &velero_given());
+    for planned in &first {
+        ready(crate::job::start(&cluster, planned, false)).unwrap();
+    }
+    let again = component_jobs(&cluster, "velero", &Values::new());
+    let velero = again.iter().find(|j| j.component == "velero").unwrap();
+    let names: Vec<_> = (velero.objects.iter())
+        .filter_map(|d| d.object.metadata.name.as_deref())
+        .collect();
+    assert!(!names.contains(&"velero-velero-person"), "{names:?}");
+    let (catalog, _) = secret_text(velero, "velero-velero-catalog", VALUES_KEY);
+    let (first, _) = secret_text(&first[0], "velero-velero-catalog", VALUES_KEY);
+    assert_eq!(catalog, first);
+}
+
 /// Given Traefik installed, when `crowdsec`'s Job is planned, then it ends with Traefik's chart,
 /// whose Catalog Secret holds the values `crowdsec` contributes.
 #[test]
