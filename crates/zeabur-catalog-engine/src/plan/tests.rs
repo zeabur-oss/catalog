@@ -1094,11 +1094,11 @@ fn a_job_takes_over_a_release_a_helm_chart_installed() {
     assert_eq!(steps.first(), Some(&Step::Adopt));
     assert_eq!(steps.last(), Some(&Step::Retire));
     let (overrides, _) = secret_text(velero, "velero-velero-overrides", VALUES_KEY);
-    assert!(overrides.contains("memory: 1Gi"), "{overrides}");
-    assert!(!overrides.contains("configuration"), "{overrides}");
+    assert!(overrides.contains("memory: 1Gi"));
+    assert!(!overrides.contains("configuration"));
     let (person, _) = secret_text(velero, "velero-velero-person", VALUES_KEY);
-    assert!(person.contains("configuration"), "{person}");
-    assert!(!person.contains("memory"), "{person}");
+    assert!(person.contains("configuration"));
+    assert!(!person.contains("memory"));
 }
 
 /// Given Velero installed through a `HelmChart`, when its removal Job is planned, then the Job

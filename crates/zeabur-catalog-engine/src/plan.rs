@@ -734,9 +734,9 @@ impl<'a> World<'a> {
     }
 
     /// Makes each chart release of `planned` with a `HelmChart` or `HelmChartConfig` the engine
-    /// wrote retire them in the Job, [`ChartSpec::helm_chart`]. While the `HelmChart` is there,
-    /// what someone else set in the config goes into the release's Overrides Secret; once it is
-    /// gone, an earlier Job wrote that Secret.
+    /// wrote retire them in the Job, [`crate::job::ChartSpec::helm_chart`]. While the `HelmChart`
+    /// is there, what someone else set in the config goes into the release's Overrides Secret; once
+    /// it is gone, an earlier Job wrote that Secret.
     async fn adopt(
         &self,
         cluster: &impl Cluster,
