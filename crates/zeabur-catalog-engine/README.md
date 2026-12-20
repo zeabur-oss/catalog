@@ -40,5 +40,6 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `settings`: the checks of a release's `settings` schema over the values a person sets.
 - `snapshot`: one catalog release, read from the files of its static API. The tests read the
   files in `tests/api/`, from `nix build .#api`.
-- `steps`: the objects each release of a component writes, in order, and the files of its
-  manifest releases with their digests.
+- `steps`: the objects each release of a component writes, in order (a chart release writes the
+  CRDs of its chart's `crds/` before its `HelmChart`), and the files of its manifest releases
+  with their digests.

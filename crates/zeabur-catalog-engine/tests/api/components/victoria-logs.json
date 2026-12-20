@@ -125,6 +125,7 @@
     "workloads": [],
     "persistentVolumeClaims": []
   },
+  "crds": [],
   "measurements": [],
   "readmes": [
     "en",

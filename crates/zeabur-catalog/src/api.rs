@@ -19,8 +19,8 @@ use serde_json::Value;
 use zeabur_catalog_engine::digest::source_digest;
 use zeabur_catalog_engine::{quantity, template};
 use zeabur_catalog_format::api::{
-    CatalogRelease, Entry, Environment, Index, MeasurementFile, PinnedDistribution, Render,
-    RenderedClaim, RenderedContainer, RenderedWorkload,
+    CatalogRelease, ChartCrds, Entry, Environment, Index, MeasurementFile, PinnedDistribution,
+    Render, RenderedClaim, RenderedContainer, RenderedWorkload,
 };
 use zeabur_catalog_format::common::{Distribution, WorkloadKind};
 use zeabur_catalog_format::component::{Component, Release};
@@ -65,6 +65,7 @@ struct WrittenComponent<'a> {
     source_digest: &'a str,
     declaration: Value,
     render: Render,
+    crds: Vec<ChartCrds>,
     measurements: Vec<Environment>,
     readmes: Vec<String>,
 }
@@ -148,6 +149,7 @@ pub(crate) fn write(
             source_digest: &entry.source_digest,
             declaration: read_yaml(&root.join(format!("components/{id}/component.yaml")))?,
             render,
+            crds: chart_crds(cache, component).map_err(|e| format!("{id}: {e}"))?,
             measurements: measurements(&root.join(format!("measurements/components/{id}.json")))?,
             readmes: readmes(
                 &root.join("components").join(id),
@@ -303,6 +305,21 @@ pub(crate) fn rendered(
         read_objects(&objects, release, &mut rendered).map_err(|e| format!("{name}: {e}"))?;
     }
     Ok(rendered)
+}
+
+/// The CRDs in the `crds/` of the chart of each Helm release of `component` that has any.
+fn chart_crds(cache: &Cache, component: &Component) -> Result<Vec<ChartCrds>, String> {
+    let mut found = Vec::new();
+    for release in component.releases.iter().filter_map(Release::helm) {
+        let crds = cache.crds(release)?;
+        if !crds.is_empty() {
+            found.push(ChartCrds {
+                release: release.name.clone(),
+                crds,
+            });
+        }
+    }
+    Ok(found)
 }
 
 #[derive(Deserialize)]

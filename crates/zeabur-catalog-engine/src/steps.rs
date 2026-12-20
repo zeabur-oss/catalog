@@ -1,9 +1,9 @@
 //! The steps of an install or a removal: the objects each release of a component writes.
 //!
 //! A step holds the objects to server-side apply: the release's namespace with its Pod Security
-//! labels, then a K3s/RKE2 `HelmChart` for a chart [k3s-helm], or the objects of an inline
-//! release or of a manifest release's files. A step waits for the one before it, because a
-//! release often uses the CRDs of an earlier one.
+//! labels, then the CRDs in a chart's `crds/` and a K3s/RKE2 `HelmChart` for it [k3s-helm], or the
+//! objects of an inline release or of a manifest release's files. A step waits for the one before
+//! it, because a release often uses the CRDs of an earlier one.
 //!
 //! The engine does no I/O: the caller downloads the files of each [`Download`], checks them with
 //! [`verify`] and passes them in as [`Manifests`].
@@ -272,7 +272,15 @@ pub(crate) fn release_steps<'a>(
             .collect::<Result<Vec<_>, _>>()
             .map_err(broken)?;
         match release {
-            Release::Helm(chart) => made.extend(chart_objects(chart).map_err(broken)?),
+            Release::Helm(chart) => {
+                made.extend(
+                    chart_crds(file, &chart.name)
+                        .map_err(broken)?
+                        .into_iter()
+                        .map(|o| (o, FIELD_MANAGER)),
+                );
+                made.extend(chart_objects(chart).map_err(broken)?);
+            }
             Release::Inline(inline) => made.extend(
                 inline_objects(file, inline, inputs)
                     .map_err(broken)?
@@ -303,6 +311,19 @@ pub(crate) fn release_steps<'a>(
         });
     }
     Ok(steps)
+}
+
+/// The CRDs in the `crds/` of the chart of the Helm release `release`, which Helm installs once
+/// and never upgrades. The engine writes them with the chart, so an update writes them again.
+fn chart_crds(file: &ComponentFile, release: &str) -> Result<Vec<DynamicObject>, String> {
+    let Some(found) = file.crds.iter().find(|c| c.release == release) else {
+        return Ok(Vec::new());
+    };
+    found
+        .crds
+        .iter()
+        .map(|crd| serde_json::from_value(Value::Object(crd.clone())).map_err(|e| e.to_string()))
+        .collect()
 }
 
 /// The objects of a manifest release's files at `urls`, without the component's namespaces
@@ -658,6 +679,44 @@ mod tests {
                 "velero/velero-repo-credentials",
                 "velero/velero-backup-key",
             ]
+        );
+    }
+
+    /// Given a Helm release whose chart keeps CRDs in `crds/`, when its steps are planned, then
+    /// the step writes each CRD as Zeabur before the `HelmChart`; a chart without any writes none.
+    #[test]
+    fn a_helm_release_writes_the_crds_of_its_chart_before_the_chart() {
+        let velero = snapshot().components["velero"].clone();
+        let step = |file: &ComponentFile| {
+            alone(file, &Manifests::new())
+                .unwrap()
+                .into_iter()
+                .find(|s| s.release == "velero")
+                .unwrap()
+        };
+        let step_of = step(&velero);
+        let kinds: Vec<&str> = step_of.objects.iter().map(|d| kind(&d.object)).collect();
+        let chart = kinds.iter().position(|k| *k == "HelmChart").unwrap();
+        let crds: Vec<usize> = (0..kinds.len())
+            .filter(|i| kinds[*i] == "CustomResourceDefinition")
+            .collect();
+        assert_eq!(crds.len(), velero.crds[0].crds.len());
+        assert!(crds.iter().all(|i| *i < chart));
+        assert!(
+            step_of
+                .objects
+                .iter()
+                .filter(|d| kind(&d.object) == "CustomResourceDefinition")
+                .all(|d| d.field_manager == FIELD_MANAGER)
+        );
+
+        let mut without = velero;
+        without.crds.clear();
+        assert!(
+            step(&without)
+                .objects
+                .iter()
+                .all(|d| kind(&d.object) != "CustomResourceDefinition")
         );
     }
 

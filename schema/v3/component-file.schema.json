@@ -1,5 +1,29 @@
 {
   "$defs": {
+    "ChartCrds": {
+      "additionalProperties": false,
+      "description": "The CRDs in the `crds/` of the chart of one Helm release, as `helm show crds` prints them.",
+      "properties": {
+        "crds": {
+          "description": "Its `CustomResourceDefinition` objects, in the order of the chart's files.",
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "release": {
+          "description": "The release.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "release",
+        "crds"
+      ],
+      "type": "object"
+    },
     "Distribution": {
       "description": "A host distribution of Kubernetes that a component runs on.",
       "oneOf": [
@@ -378,6 +402,13 @@
   "additionalProperties": false,
   "description": "`components/<id>.json`.",
   "properties": {
+    "crds": {
+      "description": "The CRDs in the `crds/` of each Helm release's chart, which Helm installs once and never\nupgrades. A release whose chart has none is missing.",
+      "items": {
+        "$ref": "#/$defs/ChartCrds"
+      },
+      "type": "array"
+    },
     "declaration": {
       "$ref": "component.schema.json",
       "description": "`component.yaml` as written."

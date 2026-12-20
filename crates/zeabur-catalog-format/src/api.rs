@@ -95,6 +95,10 @@ pub struct ComponentFile {
     pub declaration: Component,
     /// What it renders.
     pub render: Render,
+    /// The CRDs in the `crds/` of each Helm release's chart, which Helm installs once and never
+    /// upgrades. A release whose chart has none is missing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub crds: Vec<ChartCrds>,
     /// Every recorded run of its e2e test.
     pub measurements: Vec<Environment>,
     /// The locales of its READMEs, such as `en` and `zh-TW`. Each is a Markdown file next to this
@@ -183,6 +187,25 @@ pub struct TestedOn {
     #[cfg_attr(feature = "schema", schemars(inner(regex(pattern = crate::schema::pattern::PLATFORM))))]
     pub platforms: Vec<String>,
 }
+
+/// The CRDs in the `crds/` of the chart of one Helm release, as `helm show crds` prints them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct ChartCrds {
+    /// The release.
+    pub release: String,
+    /// Its `CustomResourceDefinition` objects, in the order of the chart's files.
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
+    pub crds: Vec<Crd>,
+}
+
+/// A `CustomResourceDefinition` as a JSON object.
+#[expect(
+    clippy::disallowed_types,
+    reason = "a CRD is an object whose schema has any shape"
+)]
+pub type Crd = serde_json::Map<String, serde_json::Value>;
 
 /// What `helm template` renders with the test inputs and every contribution.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
