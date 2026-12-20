@@ -10,6 +10,7 @@ use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::jiff::Timestamp;
 use kube::Api;
 use kube::api::{ListParams, Patch, PatchParams};
+use kube::runtime::wait::await_condition;
 use kube_core::{ApiResource, DynamicObject};
 use tokio::time::{Instant, sleep, timeout_at};
 use zeabur_catalog_engine::job::{JobTarget, Outcome, Started, start};
@@ -189,14 +190,23 @@ pub async fn remove_by_jobs(
     Ok(leftovers)
 }
 
-/// Waits until the Job of `component` that another caller started finishes, either way.
+/// Waits until the Job of `component` that another caller started finishes, either way, or is
+/// gone: a caller deletes its own Job when it cannot write the Job's objects.
 async fn finish(cluster: &KubeCluster, component: &str, deadline: Instant) -> Result<(), RunError> {
     let resource = ApiResource::erase::<Job>(&());
     let name = zeabur_catalog_engine::job::job_name(component);
-    until(cluster, &resource, Some(NAMESPACE), &name, deadline, |o| {
-        finished(o).is_some()
-    })
-    .await?;
+    let wait = await_condition(
+        cluster.api(&resource, Some(NAMESPACE)),
+        &name,
+        |o: Option<&DynamicObject>| o.is_none_or(|o| finished(o).is_some()),
+    );
+    timeout_at(deadline, wait)
+        .await
+        .map_err(|_elapsed| RunError::Deadline(format!("Job {name}")))?
+        .map_err(|e| RunError::Watch {
+            what: format!("Job {name}"),
+            error: e.to_string(),
+        })?;
     Ok(())
 }
 
