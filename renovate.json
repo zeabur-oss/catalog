@@ -32,17 +32,6 @@
       "datasourceTemplate": "github-releases"
     },
     {
-      "description": "Manifests from a tag of a GitHub repository, such as Velero's CRDs. Renovate cannot read their urlDigests: zeabur-catalog render prints the new ones",
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/^components/.+\\.yaml$/"
-      ],
-      "matchStrings": [
-        "- https://raw\\.githubusercontent\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/\\{version\\}/\\S+\\n\\s+version: (?<currentValue>v\\d\\S*)"
-      ],
-      "datasourceTemplate": "github-tags"
-    },
-    {
       "description": "Traefik plugins pinned in contributed values",
       "customType": "regex",
       "managerFilePatterns": [
@@ -196,6 +185,35 @@
       "groupName": "components/dragonfly-operator/component.yaml"
     },
     {
+      "description": "The Velero server is the chart's appVersion, so its CRDs match the server; move its tag by hand with the chart",
+      "matchFileNames": [
+        "components/velero/component.yaml"
+      ],
+      "matchPackageNames": [
+        "docker.io/velero/velero"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Each Velero AWS plugin minor supports one Velero minor (the compatibility table in velero-plugin-for-aws); move its minor by hand with the server",
+      "matchFileNames": [
+        "components/velero/component.yaml"
+      ],
+      "matchPackageNames": [
+        "velero/velero-plugin-for-aws"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Pre-1.0 upstreams change behaviour in minor releases; never automerge them",
       "matchFileNames": [
         "components/**"
@@ -212,13 +230,12 @@
       "minimumReleaseAge": "0 days"
     },
     {
-      "description": "Manifests and Traefik plugins from GitHub releases and tags carry a version; urlDigests holds the digest of a manifest",
+      "description": "Manifests and Traefik plugins from GitHub releases carry a version; urlDigests holds the digest of a manifest",
       "matchFileNames": [
         "components/**"
       ],
       "matchDatasources": [
-        "github-releases",
-        "github-tags"
+        "github-releases"
       ],
       "pinDigests": false
     },

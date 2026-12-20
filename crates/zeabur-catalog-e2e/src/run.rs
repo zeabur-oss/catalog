@@ -117,7 +117,7 @@ pub async fn run(subject: Subject<'_>) -> Result<Option<String>> {
     }
     let before = inventory::read(&cluster).await?;
     let mut test = Trial {
-        ctx: Context::new(&cluster),
+        ctx: Context::new(&cluster, &snapshot, &cache),
         snapshot: &snapshot,
         cache: &cache,
         installed: Vec::new(),

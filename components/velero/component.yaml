@@ -38,40 +38,6 @@ secrets:
     generate: {type: random, bytes: 24, encoding: base64url}
 
 releases:
-  # The CRDs of the server's release, from this file only: the chart's crds/
-  # are older, and Helm skips CRDs that exist. The version stays the image tag.
-  - name: crds
-    type: manifest
-    namespace: velero
-    urls:
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v1/bases/velero.io_backuprepositories.yaml
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v1/bases/velero.io_backups.yaml
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v1/bases/velero.io_backupstoragelocations.yaml
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v1/bases/velero.io_deletebackuprequests.yaml
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v1/bases/velero.io_downloadrequests.yaml
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v1/bases/velero.io_podvolumebackups.yaml
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v1/bases/velero.io_podvolumerestores.yaml
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v1/bases/velero.io_restores.yaml
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v1/bases/velero.io_schedules.yaml
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v1/bases/velero.io_serverstatusrequests.yaml
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v1/bases/velero.io_volumesnapshotlocations.yaml
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v2alpha1/bases/velero.io_datadownloads.yaml
-      - https://raw.githubusercontent.com/vmware-tanzu/velero/{version}/config/crd/v2alpha1/bases/velero.io_datauploads.yaml
-    version: v1.19.0
-    urlDigests:
-      - sha256:fe2ab0f561d19903b53fc1e9c557e4b8d9f1fc97a850e6b20287d21a0889d03f
-      - sha256:f304f18540d3776bd0909e24050dfd8289b5dde8a386d9ba4e99cbe59b39ce6b
-      - sha256:b63be9b0ba1a9bb8ca6f1b808b4e4376da6884b6b78b1d2ae24d5ca6378524af
-      - sha256:df645a235d80070dd4a3a0814d37f289cf3a56a12c31439322bd0b4ffc25dddb
-      - sha256:9a9c47073de64221433b3df6b6191ad6c54b9defe53249ea2fea298c2e6a390e
-      - sha256:24d8001838a7739ce720cca6eccb9476eeb15157d0f50e1bc70b092f56f97485
-      - sha256:14a47421f9bed17080380e1f50ed9ccd663aecfc38b68c967c1e4763cb193747
-      - sha256:a15b8ce0e65a3c3118a4851a94c9b4c7cde300723a8ff81e4e51390e2c57e669
-      - sha256:f8cc0129c3631277000ce583348e62f9a9ca23fad7042f67741060e70c9c606c
-      - sha256:1c37a0503d257959757488dc63b998c4bbaabfdf4c32e4a69d05dea4d72ef0f9
-      - sha256:b2da234f198471c2e92063ec0402431f82e30fe19774f4cef6e495f519720d46
-      - sha256:67dbf308d3523263dab8960fc1bc8f6e19f7f94df77a072c964b074810148037
-      - sha256:822193d554196c6eadaef1b3777d84680f9e1476254310a599d87d0e30f0772e
   - name: velero
     type: helm
     namespace: velero
@@ -80,12 +46,14 @@ releases:
     version: 12.2.6
     chartDigest: sha256:838d35a9b4b1460380b6232dbd0549f26d0a59faae3bbcc0a6d27c3bf26e395f
     values:
-      # The crds release writes the CRDs; the chart's hook would write them again.
+      # The chart's crds/ hold the CRDs of its appVersion, and the hook
+      # would write the image's CRDs over them; the chart is their only source.
       upgradeCRDs: false
-      # Pinned by digest; a tag alone can move.
+      # The chart's appVersion, so the server matches the chart's CRDs. Pinned
+      # by digest; a tag alone can move.
       image:
         repository: docker.io/velero/velero
-        tag: v1.19.0@sha256:da94e0de154f837db0ada37ea0c168428943dab2c872efc10481189925de395f
+        tag: v1.18.2@sha256:37396519f399536e5f01427d723565ae69294ec3fb5625cf1c87c09eaa9de16b
       # The chart sets no security context; the namespace enforces Pod Security restricted.
       # The image runs as the name cnb, so runAsNonRoot needs its numeric ids from /etc/passwd.
       podSecurityContext:
@@ -100,7 +68,7 @@ releases:
       initContainers:
         # AWS plugin covers any S3-compatible store; v1.14.x matches Velero 1.18.
         - name: velero-plugin-for-aws
-          image: velero/velero-plugin-for-aws:v1.15.0@sha256:cb8fdbefc54e2d99b124f6611bc8cad31a1e546689dfb2a32c9307339c492750
+          image: velero/velero-plugin-for-aws:v1.14.5@sha256:10e721576fcdad8b3cf2824015f8bab859d86282bb70f4492be80bec00ff5d84
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
@@ -205,5 +173,5 @@ security:
     files.
   podSecurity: restricted
 
-# The CRDs keep every backup; removal leaves them.
+# The chart's crds/ directory: Helm never deletes it.
 leftovers: [customresourcedefinitions]

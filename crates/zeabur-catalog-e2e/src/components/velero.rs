@@ -78,6 +78,23 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     ctx.apply::<Job>(BACKUP_KEY).await?;
     ctx.ready(Some("velero"), "job/smoke-backup-key", 180)
         .await?;
+    // A reinstall in the same cluster finds the chart's CRDs and keeps their objects.
+    ctx.apply_custom(SCHEDULE).await?;
+    let backup = ctx.uid(Some("velero"), "backups.velero.io/smoke").await?;
+    let schedule = ctx.uid(Some("velero"), "schedules.velero.io/smoke").await?;
+    ctx.reinstall("velero").await?;
+    if ctx.uid(Some("velero"), "backups.velero.io/smoke").await? != backup
+        || ctx.uid(Some("velero"), "schedules.velero.io/smoke").await? != schedule
+    {
+        return Err("the reinstall replaced the Backup or the Schedule".into());
+    }
+    ctx.until(
+        Some("velero"),
+        "backupstoragelocations.velero.io/default",
+        180,
+        |o| field(o, "/status/phase", "Available"),
+    )
+    .await?;
     Ok(())
 }
 
@@ -88,6 +105,18 @@ metadata: {name: smoke, namespace: velero}
 spec:
   includedNamespaces: [catalog-smoke]
   ttl: 1h0m0s
+";
+
+/// `Schedule` kept across a reinstall; paused, so it starts no backup.
+const SCHEDULE: &str = r"apiVersion: velero.io/v1
+kind: Schedule
+metadata: {name: smoke, namespace: velero}
+spec:
+  schedule: '@every 24h'
+  paused: true
+  template:
+    includedNamespaces: [catalog-smoke]
+    ttl: 1h0m0s
 ";
 
 /// `BackupStorageLocation` applied for store-without-ca.

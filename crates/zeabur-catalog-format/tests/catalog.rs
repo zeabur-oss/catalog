@@ -75,21 +75,26 @@ mod tests {
         );
     }
 
-    /// Renovate moves Velero's image and its CRDs in one pull request; a split would install CRDs
-    /// of another release than the server's.
+    /// The Velero chart's version and its `appVersion`, from the chart's `Chart.yaml`. The chart
+    /// writes the CRDs of its `appVersion`, so the server image must be that release.
+    const VELERO_CHART: (&str, &str) = ("12.2.5", "1.18.2");
+
+    /// A chart or image update that splits the server from the chart's CRDs fails here; update
+    /// [`VELERO_CHART`] from the new chart's `Chart.yaml`.
     #[test]
-    fn velero_crds_are_the_release_of_its_image() {
+    fn the_velero_image_is_the_app_version_of_its_chart() {
         let catalog = catalog();
-        let releases = &catalog.components["velero"].releases;
-        let Some(Release::Manifest(crds)) = releases.iter().find(|r| r.name() == Some("crds"))
-        else {
-            panic!("velero has no manifest release named crds");
-        };
-        let chart = releases.iter().find_map(Release::helm).unwrap();
+        let chart = catalog.components["velero"]
+            .releases
+            .iter()
+            .find_map(Release::helm)
+            .unwrap();
         let tag = chart.values["image"]["tag"].as_str().unwrap();
+        let (chart_version, app_version) = VELERO_CHART;
+        assert_eq!(chart.version, chart_version);
         assert_eq!(
             tag.split_once('@').map(|(tag, _)| tag),
-            Some(&*crds.version)
+            Some(&*format!("v{app_version}"))
         );
     }
 
