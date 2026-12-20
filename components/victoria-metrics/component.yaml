@@ -47,6 +47,12 @@ releases:
         version: 1.12.1
         # Node disk use (node_filesystem_*) has no other source.
         enabled: true
+        # Replaces the chart's defaultArgs: node-exporter rejects a repeated singleton flag.
+        # The chart's excludes plus containerd's per-pod shm mounts (k3s keeps them under /run/k3s).
+        # /var/lib/kubelet itself stays visible; only mounts below it are dropped.
+        defaultArgs:
+          - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|run/k3s/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+          - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tracefs)$
         extraArgs:
           # Only the collectors the default node-exporter, node and kubernetes rules query.
           - --collector.disable-defaults
@@ -64,10 +70,6 @@ releases:
           - --collector.mdadm
           - --collector.bonding
           - --collector.textfile
-          # The chart's excludes plus containerd's per-pod shm mounts (k3s keeps them under /run/k3s).
-          # /var/lib/kubelet itself stays visible; only mounts below it are dropped.
-          - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|run/k3s/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
-          - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tracefs)$
         resources:
           # One small exporter per node, idles near 16Mi.
           requests: {cpu: 10m, memory: 16Mi}
