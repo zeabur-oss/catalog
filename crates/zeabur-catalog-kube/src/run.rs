@@ -177,7 +177,7 @@ async fn reconcile(
         if plan.done {
             return Ok(plan);
         }
-        check_failures(cluster, &plan).await?;
+        check_failures(cluster, run.deadline, &plan).await?;
         state = plan_state(&plan, component);
         let applied = timeout_at(run.deadline, apply::apply_next(cluster, &plan))
             .await
@@ -240,11 +240,17 @@ pub(crate) fn random(bytes: &mut [u8]) -> Result<(), String> {
     getrandom::fill(bytes).map_err(|e| e.to_string())
 }
 
-async fn check_failures(cluster: &KubeCluster, plan: &Plan) -> Result<(), RunError> {
+async fn check_failures(
+    cluster: &KubeCluster,
+    deadline: Instant,
+    plan: &Plan,
+) -> Result<(), RunError> {
     for step in &plan.steps {
         if let Progress::Failed(reason) = &step.progress {
-            let why = failure::explain(cluster, step)
+            let why = timeout_at(deadline, failure::explain(cluster, step))
                 .await
+                .ok()
+                .flatten()
                 .unwrap_or_else(|| reason.clone());
             return Err(RunError::Progress(format!(
                 "step {}/{} failed: {why}",

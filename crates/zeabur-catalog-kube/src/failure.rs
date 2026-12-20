@@ -40,6 +40,8 @@ pub(crate) enum Cause {
     Other,
     /// No Pod of the Job remains.
     Gone,
+    /// The Pod or its log cannot be read, for example without the right to list Pods.
+    Unreadable,
 }
 
 impl Cause {
@@ -52,6 +54,10 @@ impl Cause {
             Self::ChartNotFound => "the chart or its version was not found in the repository",
             Self::ImagePull => "the Job's image could not be pulled",
             Self::Other => "Helm failed for another reason; reinstalling shows the error again",
+            Self::Unreadable => {
+                "the Pod of the Job cannot be read; check the access to pods and pods/log \
+                 in kube-system"
+            }
             Self::Gone => {
                 "the original cause is no longer available because no Pod of the Job remains; \
                  reinstalling shows it again"
@@ -113,7 +119,10 @@ async fn cause(pods: &Api<Pod>, job: &str) -> Cause {
     let list = pods
         .list(&ListParams::default().labels(&format!("job-name={job}")))
         .await;
-    let pod = list.as_ref().ok().and_then(|l| newest(&l.items));
+    let Ok(list) = list else {
+        return Cause::Unreadable;
+    };
+    let pod = newest(&list.items);
     let log = match pod.filter(|p| !image_pull_failed(p)) {
         Some(pod) => read_log(pods, pod).await,
         None => None,
@@ -131,12 +140,13 @@ async fn read_log(pods: &Api<Pod>, pod: &Pod) -> Option<String> {
     pods.logs(pod.metadata.name.as_deref()?, &params).await.ok()
 }
 
-/// The cause from the newest Pod, if any, and the tail of its log, if it could be read.
+/// The cause from the newest Pod, if any, and the tail of its log, if it could be read. A Pod
+/// whose log cannot be read is unreadable, not gone.
 fn decide(pod: Option<&Pod>, log: Option<&str>) -> Cause {
     match (pod, log) {
         (None, _) => Cause::Gone,
         (Some(pod), _) if image_pull_failed(pod) => Cause::ImagePull,
-        (Some(_), log) => log.map_or(Cause::Other, classify),
+        (Some(_), log) => log.map_or(Cause::Unreadable, classify),
     }
 }
 
@@ -249,7 +259,7 @@ mod tests {
     fn a_retained_pod_gives_the_cause_from_its_log() {
         let failed = pod(r#"{"status": {"phase": "Failed"}}"#);
         assert_eq!(decide(Some(&failed), Some(CONFLICT)), Cause::FieldConflict);
-        assert_eq!(decide(Some(&failed), None), Cause::Other);
+        assert_eq!(decide(Some(&failed), None), Cause::Unreadable);
         let waiting = pod(r#"{"status": {"containerStatuses": [{
             "name": "helm", "image": "x", "imageID": "", "ready": false, "restartCount": 0,
             "state": {"waiting": {"reason": "ErrImagePull"}}
