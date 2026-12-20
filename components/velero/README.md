@@ -45,6 +45,18 @@ kubectl -n velero get secret velero-backup-key -o yaml > velero-backup-key.yaml
 
 Removing Velero deletes its Deployment. Backups and restores stop. The CRDs, and the BackupStorageLocation, Backup, Schedule and Restore objects, stay in the cluster. The backups in your bucket and the generated key stay too. Keep the key: you need it to read old backups. Before you remove Velero, let running backups finish. See [Remove components](https://oss.zeabur.com/docs/zeabur/cluster/components/#remove-components).
 
+## Remove Velero completely
+
+Do this when installing Velero again fails because Helm reports a field conflict on a Velero CRD, such as `conflict with "velero-cli": .spec.versions`. The conflict happens when the Velero you removed ran a newer server than its chart.
+
+Remove Velero, then delete its CRDs:
+
+```sh
+kubectl delete crd -l component=velero
+```
+
+This also deletes the Backup, Schedule, Restore and BackupStorageLocation objects in the cluster. The backups in your bucket stay. Install Velero again and set the backup location again, and Velero syncs the backups back from the bucket. Make the schedules again.
+
 ## Troubleshooting
 
 ### A backup fails because there is no location
