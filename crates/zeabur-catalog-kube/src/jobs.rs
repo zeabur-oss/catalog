@@ -47,6 +47,11 @@ pub async fn install_by_jobs(
         &|_, _, _, _| None,
         Timestamp::now(),
     );
+    let world = if run.acme_registration {
+        world
+    } else {
+        world.without_acme_registration()
+    };
     let manifests = downloads(run, &world.downloads(Action::Install, component)?)?;
     let request = Request {
         action: Action::Install,
@@ -117,6 +122,7 @@ pub async fn remove_by_jobs(
     component: &str,
     image: &str,
 ) -> Result<Vec<String>, RunError> {
+    access(cluster).await?;
     let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
     let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
     let world = World::new(
@@ -127,6 +133,11 @@ pub async fn remove_by_jobs(
         &|_, _, _, _| None,
         Timestamp::now(),
     );
+    let world = if run.acme_registration {
+        world
+    } else {
+        world.without_acme_registration()
+    };
     let manifests = downloads(run, &world.downloads(Action::Remove, component)?)?;
     let request = Request {
         action: Action::Remove,
