@@ -771,7 +771,8 @@ pub async fn start(
     let jobs = ApiResource::erase::<Job>(&());
     let namespace = planned.job.metadata.namespace.as_deref();
     let name = planned.job.metadata.name.as_deref().unwrap_or_default();
-    if let Some(object) = cluster.get(&jobs, namespace, name).await? {
+    // Another caller can replace the finished Job between the read and the delete: read again.
+    while let Some(object) = cluster.get(&jobs, namespace, name).await? {
         let job: Job = serde_json::to_value(&object)
             .and_then(serde_json::from_value)
             .map_err(|e| ClusterError::Decode(e.to_string()))?;
@@ -786,10 +787,8 @@ pub async fn start(
             .delete(&jobs, namespace, name, &preconditions, false)
             .await
         {
-            Ok(_) => {}
-            Err(e) if e.is_not_found() || e.is_conflict() => {
-                return Ok(Started::Running(planned.spec.action));
-            }
+            Ok(_) => break,
+            Err(e) if e.is_not_found() || e.is_conflict() => {}
             Err(e) => return Err(e),
         }
     }
