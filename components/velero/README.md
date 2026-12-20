@@ -47,7 +47,9 @@ Removing Velero deletes its Deployment. Backups and restores stop. The CRDs, and
 
 ## Remove Velero completely
 
-Do this when installing Velero again fails because Helm reports a field conflict on a Velero CRD, such as `conflict with "velero-cli": .spec.versions`. The conflict happens when the Velero you removed ran a newer server than its chart.
+Do this when installing Velero again fails because Helm reports a field conflict on a Velero CRD, such as `conflict with "velero-cli": .spec.versions`. The conflict happens when the Velero you removed ran a newer server than its chart: that server wrote its own, newer CRDs, and they stayed after the removal.
+
+Deleting the CRDs deletes every Velero object in the cluster, such as the Backup, Schedule, Restore and BackupStorageLocation objects. The backups in your bucket stay.
 
 Remove Velero, then delete its CRDs:
 
@@ -55,7 +57,7 @@ Remove Velero, then delete its CRDs:
 kubectl delete crd -l component=velero
 ```
 
-This also deletes the Backup, Schedule, Restore and BackupStorageLocation objects in the cluster. The backups in your bucket stay. Install Velero again and set the backup location again, and Velero syncs the backups back from the bucket. Make the schedules again.
+Install Velero again and set the backup location to the same bucket. Velero then makes the Backup objects again from the backups in the bucket. Recreate the schedules.
 
 ## Troubleshooting
 
