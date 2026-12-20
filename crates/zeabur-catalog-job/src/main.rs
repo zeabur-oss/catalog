@@ -4,6 +4,7 @@ mod output;
 mod tool;
 mod wait;
 
+use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -28,6 +29,8 @@ const WORK: &str = "/tmp/work";
 const RELEASE_TIMEOUT: Duration = Duration::from_mins(10);
 /// How long the Job waits for the Jobs of the components before it.
 const AFTER_TIMEOUT: Duration = Duration::from_hours(1);
+/// How long the Job waits for helm-controller to install a packaged chart with its new config.
+const SETTLE_TIMEOUT: Duration = Duration::from_mins(10);
 /// The label of an `ApplySet` member that names its set.
 const APPLYSET_PART_OF: &str = "applyset.kubernetes.io/part-of";
 
@@ -108,6 +111,25 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
             };
         }
     }
+    for name in &spec.settle {
+        output::emit(&Event::Started {
+            release: name.clone(),
+            step: Step::Wait,
+            time: now(),
+        });
+        if let Err(message) = wait::until_settled(name, Instant::now() + SETTLE_TIMEOUT) {
+            return Outcome::Failed {
+                release: name.clone(),
+                step: Step::Wait,
+                message,
+            };
+        }
+        output::emit(&Event::Done {
+            release: name.clone(),
+            step: Step::Wait,
+            time: now(),
+        });
+    }
     let install = spec.releases.iter().map(|r| (r, r.steps()));
     let remove = spec.remove.iter().map(|r| (r, r.removal_steps()));
     for (i, (release, steps)) in install.chain(remove).enumerate() {
@@ -119,6 +141,7 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
             chart: None,
             objects: None,
             listed: Vec::new(),
+            said: RefCell::default(),
         };
         for &step in steps {
             output::emit(&Event::Started {
@@ -126,6 +149,7 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
                 step,
                 time: now(),
             });
+            state.said.borrow_mut().clear();
             if let Err(message) = state.step(step) {
                 output::emit(&Event::Error {
                     release: name.to_owned(),
@@ -133,7 +157,7 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
                     time: now(),
                     message: message.clone(),
                 });
-                let conflicts = conflicts(&message);
+                let conflicts = conflicts(&state.said.borrow().join("\n"));
                 if conflicts.is_empty() {
                     return Outcome::Failed {
                         release: name.to_owned(),
@@ -204,6 +228,8 @@ struct Release<'a> {
     objects: Option<PathBuf>,
     /// The objects the release writes, from the template step.
     listed: Vec<ObjectRef>,
+    /// Every line the tools of the current step wrote, which a failure keeps only the end of.
+    said: RefCell<Vec<String>>,
 }
 
 impl Release<'_> {
@@ -503,6 +529,7 @@ impl Release<'_> {
     }
 
     fn message(&self, step: Step, line: &str) {
+        self.said.borrow_mut().push(line.to_owned());
         output::emit(&Event::Message {
             release: self.of.name().to_owned(),
             step,
@@ -630,6 +657,7 @@ mod tests {
             source_digest: String::new(),
             catalog_version: String::new(),
             remove: Vec::new(),
+            settle: Vec::new(),
             releases: vec![ReleaseSpec::Inline(
                 zeabur_catalog_engine::job::ObjectsSpec {
                     name: "objects".to_owned(),
@@ -647,6 +675,44 @@ mod tests {
         };
         assert_eq!((release.as_str(), step), ("objects", Step::Template));
         fs::remove_dir_all(work).unwrap();
+    }
+
+    #[test]
+    fn conflicts_are_read_from_every_line_a_step_said() {
+        let spec = Spec {
+            component: "web".to_owned(),
+            source_digest: String::new(),
+            catalog_version: String::new(),
+            releases: Vec::new(),
+            remove: Vec::new(),
+            settle: Vec::new(),
+            after: Vec::new(),
+            force_conflicts: false,
+        };
+        let of = ReleaseSpec::Inline(zeabur_catalog_engine::job::ObjectsSpec {
+            name: "objects".to_owned(),
+            namespace: "web".to_owned(),
+            file: String::new(),
+        });
+        let state = Release {
+            spec: &spec,
+            of: &of,
+            dir: PathBuf::new(),
+            chart: None,
+            objects: None,
+            listed: Vec::new(),
+            said: RefCell::default(),
+        };
+        state.message(
+            Step::Apply,
+            "error: Apply failed with 30 conflicts: conflicts with \"person\":",
+        );
+        for i in 0..30 {
+            state.message(Step::Apply, &format!("- .data.key{i}"));
+        }
+        let found = conflicts(&state.said.borrow().join("\n"));
+        assert_eq!(found.len(), 30);
+        assert!(found.iter().all(|c| c.manager == "person"));
     }
 
     #[test]

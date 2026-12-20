@@ -945,3 +945,101 @@ fn a_removal_job_upgrades_the_target_without_the_values_then_removes_in_reverse(
         Err(PlanError::NeededBy { .. })
     ));
 }
+
+/// The removal Job of `component` on `cluster` as it is now.
+fn removal_job(cluster: &FakeCluster, component: &str) -> Result<ComponentJob, PlanError> {
+    let snapshot = snapshot();
+    let facts = ready(facts(cluster)).map_err(read_error("the facts"))?;
+    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+    let world = World::new(
+        &snapshot,
+        &facts,
+        &labels,
+        &extra,
+        &|_, _, _, _| None,
+        Timestamp::UNIX_EPOCH,
+    );
+    let request = Request {
+        action: Action::Remove,
+        component,
+        given: &Values::new(),
+        manifests: &manifests(),
+        take_over: &[],
+    };
+    ready(world.component_removal_job(cluster, &request, &TARGET))
+}
+
+/// Given a CloudNativePG `Cluster` of an app, when CloudNativePG's removal Job is planned, then
+/// it is refused as in use.
+#[test]
+fn a_removal_job_is_refused_while_an_app_uses_the_custom_resources() {
+    let clusters = served("postgresql.cnpg.io", "v1", "clusters", "Cluster", true);
+    let cluster = k3s_serving(true, vec![clusters.clone()]);
+    let resource = api_resource(&clusters);
+    cluster.put(&resource, {
+        let mut db = DynamicObject::new("db", &resource);
+        db.metadata.namespace = Some("app".to_owned());
+        db
+    });
+    let refused = removal_job(&cluster, "cloudnative-pg").unwrap_err();
+    assert!(
+        matches!(&refused, PlanError::InUse { users, .. } if users == &["Cluster app/db"]),
+        "{refused:?}"
+    );
+}
+
+/// Given Velero's chart installed by someone else, when Velero's removal Job is planned, then
+/// it leaves the chart's release alone.
+#[test]
+fn a_removal_job_uninstalls_only_the_releases_the_engine_installed() {
+    let cluster = k3s(true);
+    let removal = removal_job(&cluster, "velero").unwrap();
+    assert!(
+        !removal
+            .spec
+            .remove
+            .iter()
+            .any(|r| matches!(r, ReleaseSpec::Helm(_))),
+        "{:?}",
+        removal.spec.remove
+    );
+}
+
+/// Given the Traefik k3s packages, when `crowdsec`'s removal Job is planned, then Traefik's
+/// `HelmChartConfig` without the bouncer is written before the Job, which waits for k3s to
+/// install Traefik with it before it removes `crowdsec`.
+#[test]
+fn a_removal_job_waits_for_a_packaged_target_to_take_its_new_config() {
+    let cluster = k3s(true);
+    let charts = erase::<HelmChart>();
+    cluster.put(
+        &charts,
+        serde_json::from_value(json!({
+            "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+            "metadata": {"name": "traefik", "namespace": "kube-system"},
+            "spec": {"chart": "https://%{KUBERNETES_API}%/static/charts/traefik-41.6.101+up41.6.1.tgz"}
+        }))
+        .unwrap(),
+    );
+    let removal = removal_job(&cluster, "crowdsec").unwrap();
+    assert_eq!(removal.spec.settle, ["traefik"]);
+    assert!(removal.objects.iter().any(|d| {
+        kind(&d.object) == HelmChartConfig::KIND
+            && d.object.metadata.name.as_deref() == Some("traefik")
+    }));
+    let argument = &removal
+        .job
+        .spec
+        .as_ref()
+        .unwrap()
+        .template
+        .spec
+        .as_ref()
+        .unwrap()
+        .containers[0]
+        .args
+        .as_ref()
+        .unwrap()[0];
+    let spec: crate::job::Spec = serde_json::from_str(argument).unwrap();
+    assert_eq!(spec.settle, ["traefik"]);
+}

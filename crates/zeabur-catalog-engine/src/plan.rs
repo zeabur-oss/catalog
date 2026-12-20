@@ -63,7 +63,9 @@ use kube_core::params::Preconditions;
 use kube_core::{ApiResource, DynamicObject};
 use serde_json::{Map, Value};
 use zeabur_catalog_format::common::{Distribution, Generate};
-use zeabur_catalog_format::component::{Health, LabelSelector, Release, SelectorOperator};
+use zeabur_catalog_format::component::{
+    Health, HelmRelease, LabelSelector, Release, SelectorOperator,
+};
 
 use crate::cluster::{Cluster, ClusterError};
 use crate::detect::{detect, distribution};
@@ -647,8 +649,19 @@ impl<'a> World<'a> {
             .get(id)
             .ok_or_else(|| Refusal::Unknown(id.to_owned()))?;
         self.refuse_needed(id)?;
+        self.still_used(cluster, file).await?;
+        let written = written(&self.facts.cluster);
+        let ours = |chart: &HelmRelease| {
+            let name = chart.helm_name();
+            [
+                format!("{CHART_NAMESPACE}/{name}"),
+                format!("{}/{name}", chart.namespace),
+            ]
+            .iter()
+            .any(|key| written.get(key).is_some_and(|c| c == id))
+        };
         let mut planned =
-            component::removal_job(file, &self.snapshot.index.catalog.version, target)?;
+            component::removal_job(file, &self.snapshot.index.catalog.version, target, ours)?;
         let targets = self.targets(&[id.to_owned()]);
         let (kept, unmigrated) = self.kept(cluster, &targets, Some(target.namespace)).await?;
         let packaged = self.packaged_targets(cluster, &targets).await?;
@@ -681,13 +694,23 @@ impl<'a> World<'a> {
                     &contributions,
                     target,
                 )?,
-                _ => planned.objects.extend(
-                    rewrites
-                        .iter()
+                _ => {
+                    for desired in (rewrites.iter())
                         .filter(|s| s.component == *to)
-                        .flat_map(|s| s.objects.iter().cloned()),
-                ),
+                        .flat_map(|s| s.objects.iter())
+                    {
+                        if kind(&desired.object) == HelmChartConfig::KIND
+                            && let Some(name) = &desired.object.metadata.name
+                        {
+                            planned.spec.settle.push(name.clone());
+                        }
+                        planned.objects.push(desired.clone());
+                    }
+                }
             }
+        }
+        if !planned.spec.settle.is_empty() {
+            planned.job = component::job(&planned.spec, target).map_err(install::broken(id))?;
         }
         Ok(planned)
     }

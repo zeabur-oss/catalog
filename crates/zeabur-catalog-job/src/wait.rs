@@ -9,8 +9,10 @@ use k8s_openapi::api::batch::v1::Job;
 use k8s_openapi::jiff::Timestamp;
 use kube_core::DynamicObject;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use zeabur_catalog_engine::job::ObjectRef;
-use zeabur_catalog_engine::progress::explain;
+use zeabur_catalog_engine::objects::{CHART_NAMESPACE, HelmChart, HelmChartConfig};
+use zeabur_catalog_engine::progress::{Progress, config_progress, explain};
 use zeabur_catalog_engine::readiness::Status;
 
 use crate::tool::capture;
@@ -115,6 +117,55 @@ pub(crate) fn until_complete(
         }
         sleep(INTERVAL);
     }
+}
+
+/// Reads the packaged `HelmChart` `name` and its `HelmChartConfig` in `kube-system` until
+/// helm-controller has installed the chart with the config.
+///
+/// # Errors
+///
+/// The install failed, a read fails, or `deadline` passes first.
+pub(crate) fn until_settled(name: &str, deadline: Instant) -> Result<(), String> {
+    loop {
+        let config: HelmChartConfig = get("helmchartconfigs.helm.cattle.io", name)?
+            .ok_or_else(|| format!("HelmChartConfig {name} is gone"))?;
+        let chart: HelmChart = get("helmcharts.helm.cattle.io", name)?
+            .ok_or_else(|| format!("HelmChart {name} is gone"))?;
+        let job = match chart.status.as_ref().and_then(|s| s.job_name.as_deref()) {
+            Some(job) => get::<Job>("jobs.batch", job)?,
+            None => None,
+        };
+        match config_progress(&config.metadata, &chart, job.as_ref()) {
+            Progress::Ready => return Ok(()),
+            Progress::Failed(why) => return Err(why),
+            Progress::Pending | Progress::Waiting => {}
+        }
+        if Instant::now() >= deadline {
+            return Err(format!(
+                "HelmChart {name} is not installed with its config in time"
+            ));
+        }
+        sleep(INTERVAL);
+    }
+}
+
+/// The object `name` of `resource` in `kube-system`, `None` when it does not exist.
+fn get<T: DeserializeOwned>(resource: &str, name: &str) -> Result<Option<T>, String> {
+    let listed = capture(Command::new("kubectl").args([
+        "get",
+        "--ignore-not-found",
+        "--output=json",
+        "--namespace",
+        CHART_NAMESPACE,
+        resource,
+        name,
+    ]))?;
+    if listed.iter().all(u8::is_ascii_whitespace) {
+        return Ok(None);
+    }
+    serde_json::from_slice(&listed)
+        .map(Some)
+        .map_err(|e| e.to_string())
 }
 
 /// Where a Job of [`zeabur_catalog_engine::job::Spec::after`] is.

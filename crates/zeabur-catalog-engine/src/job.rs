@@ -99,6 +99,12 @@ pub struct Spec {
     /// inline or manifest release the members of its `ApplySet` and its parent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub remove: Vec<ReleaseSpec>,
+    /// The `HelmChart`s in `kube-system` that the distribution packages and whose
+    /// `HelmChartConfig` the caller wrote before the Job: the Job waits until helm-controller has
+    /// installed each with its config before the first removal, so a target no longer uses what
+    /// the removal deletes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settle: Vec<String>,
     /// The Jobs, in the Job's own namespace, that must be Complete before the first release: the
     /// components before this one in the same install.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -640,6 +646,7 @@ pub fn component_job(
         catalog_version: catalog_version.to_owned(),
         releases,
         remove: Vec::new(),
+        settle: Vec::new(),
         after: Vec::new(),
         force_conflicts: false,
     };
@@ -894,11 +901,13 @@ pub(crate) fn removal_job(
     file: &ComponentFile,
     catalog_version: &str,
     target: &JobTarget<'_>,
+    ours: impl Fn(&HelmRelease) -> bool,
 ) -> Result<ComponentJob, Refusal> {
     let broken = broken(&file.id);
     let mut remove = Vec::new();
     for release in file.declaration.releases.iter().rev() {
         remove.push(match release {
+            Release::Helm(chart) if !ours(chart) => continue,
             Release::Helm(chart) => {
                 chart_release(&file.id, chart, &Contributions::default(), target)?.1
             }
@@ -926,6 +935,7 @@ pub(crate) fn removal_job(
         catalog_version: catalog_version.to_owned(),
         releases: Vec::new(),
         remove,
+        settle: Vec::new(),
         after: Vec::new(),
         force_conflicts: false,
     };
@@ -1436,6 +1446,7 @@ mod tests {
             catalog_version: "0.7.18".to_owned(),
             releases: Vec::new(),
             remove: Vec::new(),
+            settle: Vec::new(),
             after: Vec::new(),
             force_conflicts: false,
         };
