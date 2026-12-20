@@ -77,7 +77,7 @@ mod tests {
 
     /// The Velero chart's version and its `appVersion`, from the chart's `Chart.yaml`. The chart
     /// writes the CRDs of its `appVersion`, so the server image must be that release.
-    const VELERO_CHART: (&str, &str) = ("12.2.5", "1.18.2");
+    const VELERO_CHART: (&str, &str) = ("12.2.6", "1.18.2");
 
     /// A chart or image update that splits the server from the chart's CRDs fails here; update
     /// [`VELERO_CHART`] from the new chart's `Chart.yaml`.
