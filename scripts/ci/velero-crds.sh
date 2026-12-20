@@ -25,9 +25,10 @@ pins() {
     [.repo, .chart, .version, .chartDigest, .values.image, .values.upgradeCRDs]' "$1" | jq -ceS .
 }
 
-# The published pair already differs. Gate changes to its inputs without
-# blocking unrelated components or silently changing an installed version.
-if [[ ${1:-} == --changed ]]; then
+# The chart can lag the server (12.2.x ships 1.18 CRDs with a 1.19 server).
+# A pin change then gets a warning for the manual review; the audit fails.
+mode=${1:-}
+if [[ $mode == --changed ]]; then
   base=$(git merge-base HEAD "${CATALOG_BASE:-origin/main}")
   git show "$base:$component" > "$work/base"
   previous=$(pins "$work/base")
@@ -42,7 +43,7 @@ fi
 tag=$(yq -e '.releases[] | select(.name == "velero") | .values.image.tag' "$component")
 tag=${tag%%@*}
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unsupported Velero tag: $tag" >&2; exit 1; }
-curl -fsSL --retry 3 "https://codeload.github.com/vmware-tanzu/velero/tar.gz/refs/tags/$tag" \
+curl -fsSL --retry 3 "https://codeload.github.com/velero-io/velero/tar.gz/refs/tags/$tag" \
   -o "$work/source.tgz"
 tar -xzf "$work/source.tgz" -C "$work" "velero-${tag#v}/config/crd"
 yq -o=json -I=0 '.' "$work/velero-${tag#v}"/config/crd/*/bases/velero.io_*.yaml > "$work/cli"
@@ -50,8 +51,13 @@ for file in out/render/*/components/velero/velero.yaml; do
   yq -o=json -I=0 'select(.kind == "CustomResourceDefinition")' "$file" > "$work/chart"
   conflicts=$(compare "$work/cli" "$work/chart")
   if [[ $conflicts != '[]' ]]; then
-    echo "$file: bundled CRDs differ from Velero $tag spec.versions: $conflicts" >&2
-    echo "Check reinstall with retained CRDs before changing the chart or server." >&2
-    exit 1
+    message="$file: bundled CRDs differ from Velero $tag spec.versions: $conflicts"
+    message+=". Check reinstall with retained CRDs before changing the chart or server."
+    if [[ $mode == --changed ]]; then
+      echo "::warning file=$component::$message"
+    else
+      echo "$message" >&2
+      exit 1
+    fi
   fi
 done
