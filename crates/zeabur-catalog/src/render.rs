@@ -224,26 +224,35 @@ impl Cache {
 )]
 pub(crate) fn crds_of(output: &[u8]) -> Result<String, String> {
     let text = std::str::from_utf8(output).map_err(|e| e.to_string())?;
-    let mut found = String::new();
-    let mut chunks = vec![String::new()];
+    // A file of `crds/` is copied as it is, so it may start with `---` or hold several documents:
+    // the `# Source:` line before it names every document up to the next one.
+    let mut from_crds = false;
+    let mut chunks = vec![(false, String::new())];
     for line in text.lines() {
         if line == "---" {
-            chunks.push(String::new());
-        } else if let Some(chunk) = chunks.last_mut() {
-            chunk.push_str(line);
-            chunk.push('\n');
-        }
-    }
-    for chunk in chunks {
-        let source = chunk.lines().find_map(|l| l.strip_prefix("# Source: "));
-        if !source.is_some_and(from_crds_dir) {
+            chunks.push((from_crds, String::new()));
             continue;
         }
-        for doc in documents(chunk.as_bytes())? {
+        if let Some(source) = line.strip_prefix("# Source: ") {
+            from_crds = from_crds_dir(source);
+            if let Some(chunk) = chunks.last_mut() {
+                chunk.0 = from_crds;
+            }
+        }
+        if let Some(chunk) = chunks.last_mut() {
+            chunk.1.push_str(line);
+            chunk.1.push('\n');
+        }
+    }
+    let mut found = String::new();
+    for (_, chunk) in chunks.into_iter().filter(|(from_crds, _)| *from_crds) {
+        let docs = documents(chunk.as_bytes())?;
+        for doc in &docs {
             let is_crd = matches!(
-                &doc,
+                doc,
                 Value::Object(object)
-                    if object.get("kind").and_then(Value::as_str) == Some(CustomResourceDefinition::KIND)
+                    if object.get("kind").and_then(Value::as_str)
+                        == Some(CustomResourceDefinition::KIND)
             );
             if !is_crd {
                 return Err(
@@ -251,9 +260,11 @@ pub(crate) fn crds_of(output: &[u8]) -> Result<String, String> {
                 );
             }
         }
-        found.push_str("---\n");
-        found.push_str(chunk.trim_matches('\n'));
-        found.push('\n');
+        if !docs.is_empty() {
+            found.push_str("---\n");
+            found.push_str(chunk.trim_matches('\n'));
+            found.push('\n');
+        }
     }
     Ok(found)
 }
@@ -949,13 +960,19 @@ mod tests {
             "---\n# Source: web/charts/crds/templates/job.yaml\napiVersion: batch/v1\nkind: Job\n\
              metadata:\n  name: j\n",
         );
+        // Helm copies a file of `crds/` as it is: this one starts with `---` and holds two CRDs.
+        let out = format!(
+            "{out}---\n# Source: web/crds/d.yaml\n---\n{}---\n{}",
+            crd("x", "d").trim_start_matches("---\n# Source: x\n"),
+            crd("x", "e").trim_start_matches("---\n# Source: x\n"),
+        );
         let found = crds_of(out.as_bytes()).unwrap();
         let names: Vec<_> = documents(found.as_bytes())
             .unwrap()
             .into_iter()
             .map(|d| d["metadata"]["name"].as_str().unwrap().to_owned())
             .collect();
-        assert_eq!(names, ["a", "b", "c"]);
+        assert_eq!(names, ["a", "b", "c", "d", "e"]);
         assert_eq!(crds_of(b"").unwrap(), "");
         assert_eq!(
             crds_of(b"---\n# Source: web/templates/x.yaml\nkind: Job\n").unwrap(),
