@@ -711,3 +711,83 @@ fn a_skipped_release_with_older_crds_is_refused() {
         );
     }
 }
+
+/// A CRD `name` with the versions `spec` and the stored versions `stored`.
+fn crd_storing(name: &str, spec: &[&str], stored: &[&str]) -> DynamicObject {
+    let versions: Vec<Value> = spec
+        .iter()
+        .map(|v| json!({"name": v, "served": true, "storage": true}))
+        .collect();
+    object(json!({
+        "apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition",
+        "metadata": {"name": name},
+        "spec": {"group": "example.com", "scope": "Cluster",
+                 "names": {"kind": "Example", "plural": "examples"}, "versions": versions},
+        "status": {"storedVersions": stored},
+    }))
+}
+
+/// Given a live CRD that stores `v1beta1` and a new CRD without that version, when the write is
+/// checked, then it is refused with the dropped version. A new CRD that keeps every stored
+/// version passes, and so does one that adds a version.
+#[test]
+fn a_crd_that_drops_a_stored_version_is_refused() {
+    let live = crd_storing(
+        "examples.example.com",
+        &["v1beta1", "v1"],
+        &["v1beta1", "v1"],
+    );
+    assert_eq!(
+        refuse_dropped_stored_versions(
+            "suc",
+            &crd_storing("examples.example.com", &["v1"], &[]),
+            &live
+        ),
+        Err(PlanError::StoredVersionDropped {
+            component: "suc".to_owned(),
+            crd: "examples.example.com".to_owned(),
+            versions: vec!["v1beta1".to_owned()],
+        })
+    );
+    for kept in [&["v1beta1", "v1"][..], &["v1beta1", "v1", "v2"]] {
+        assert_eq!(
+            refuse_dropped_stored_versions(
+                "suc",
+                &crd_storing("examples.example.com", kept, &[]),
+                &live
+            ),
+            Ok(())
+        );
+    }
+}
+
+/// Given a live CRD of a component's CRD release that stores a version the release lacks, when
+/// the install is planned, then it is refused. When the stored version is one the release has,
+/// the plan writes the CRD.
+#[test]
+fn an_install_over_a_crd_with_a_dropped_stored_version_is_refused() {
+    let put = |stored: &[&str]| {
+        let cluster = k3s(true);
+        let mut live = crd_storing("plans.upgrade.cattle.io", &["v1", "v0"], stored);
+        live.metadata.labels = Some(BTreeMap::from([
+            (COMPONENT.to_owned(), "system-upgrade-controller".to_owned()),
+            (MANAGED_BY.to_owned(), MANAGED_BY_ZEABUR.to_owned()),
+        ]));
+        cluster.put(&erase::<CustomResourceDefinition>(), live);
+        plan(
+            &cluster,
+            Action::Install,
+            "system-upgrade-controller",
+            &Values::new(),
+        )
+    };
+    assert_eq!(
+        put(&["v0", "v1alpha1"]),
+        Err(PlanError::StoredVersionDropped {
+            component: "system-upgrade-controller".to_owned(),
+            crd: "plans.upgrade.cattle.io".to_owned(),
+            versions: vec!["v0".to_owned(), "v1alpha1".to_owned()],
+        })
+    );
+    assert!(put(&["v1"]).is_ok());
+}
