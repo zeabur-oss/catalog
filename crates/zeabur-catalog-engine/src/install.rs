@@ -1682,17 +1682,23 @@ mod tests {
         assert_eq!(
             steps,
             [
-                ("crds", vec!["Namespace", "CustomResourceDefinition"]),
+                (
+                    "crds",
+                    vec!["Namespace", "Secret", "CustomResourceDefinition"]
+                ),
                 ("controller", vec!["Secret", "Deployment"]),
             ]
         );
         let namespace = &install.steps[0].objects[0].object;
         assert_eq!(label(namespace, Level::ENFORCE), Some("privileged"));
-        // A release of CRDs alone has no ApplySet: a CRD is never pruned.
+        // A release of CRDs alone keeps its parent with no members: a CRD is never pruned.
+        let crds = &install.steps[0].objects;
         assert!(
-            (install.steps[0].objects.iter())
+            crds.iter()
                 .all(|d| label(&d.object, applyset::PART_OF).is_none())
         );
+        let parent = crds[1].object.metadata.annotations.as_ref().unwrap();
+        assert_eq!(parent[applyset::GROUP_KINDS], "");
         let deployment = &install.steps[1].objects[1];
         assert!(label(&deployment.object, applyset::PART_OF).is_some());
         assert_eq!(label(&deployment.object, RELEASE), Some("controller"));
@@ -2112,7 +2118,9 @@ mod tests {
             prerequisite.skip_if_present,
             ["httproutes.gateway.networking.k8s.io"]
         );
-        let crd = &prerequisite.objects[0].object;
+        // The CRD release keeps an ApplySet parent with no members.
+        assert_eq!(kind(&prerequisite.objects[0].object), "Secret");
+        let crd = &prerequisite.objects[1].object;
         assert_eq!(kind(crd), "CustomResourceDefinition");
         assert_eq!(label(crd, COMPONENT), Some("traefik"));
         assert_eq!(kind(&config.objects[0].object), HelmChartConfig::KIND);

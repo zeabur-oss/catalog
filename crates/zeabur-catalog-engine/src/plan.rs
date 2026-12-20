@@ -27,12 +27,13 @@
 //!
 //! A removal first writes again the releases the component added values to, then deletes, in
 //! reverse order, the members no step writes and the objects the engine wrote, except namespaces
-//! and CRDs: deleting a `HelmChart` makes helm-controller uninstall its release, and what the
-//! catalog lists as `leftovers` stays. Deleting a CRD deletes every object of its kind, including
-//! ones a person or another component made, so the CRDs the engine wrote are added to the
-//! leftovers, along with the namespaces the plan keeps. The engine refuses removal while an
-//! installed component needs this one, while objects of its custom resources exist outside its
-//! namespaces, or while volumes use its CSI drivers [installers].
+//! and CRDs. An ApplySet parent is deleted only once a plan finds no other members, so a member
+//! that is still terminating is found again: deleting a `HelmChart` makes helm-controller uninstall
+//! its release, and what the catalog lists as `leftovers` stays. Deleting a CRD deletes every
+//! object of its kind, including ones a person or another component made, so the CRDs the engine
+//! wrote are added to the leftovers, along with the namespaces the plan keeps. The engine refuses
+//! removal while an installed component needs this one, while objects of its custom resources exist
+//! outside its namespaces, or while volumes use its CSI drivers [installers].
 //!
 //! The person's layer of a chart release goes into the `spec.values` of the release's
 //! `HelmChartConfig`, which helm-controller merges over the `HelmChart`'s values
@@ -948,57 +949,9 @@ impl<'a> World<'a> {
             .await?;
         let mut steps: Vec<StepPlan> = rewrites.into_iter().map(|p| p.step).collect();
         for step in own.iter().rev().chain(&emptied) {
-            let own_places: Vec<Place> =
-                step.objects.iter().filter_map(|d| self.place(d)).collect();
-            let (_, mut progress, mut writes) = self.prune(cluster, step, &own_places).await?;
-            ours_found |= !writes.is_empty();
-            for desired in step.objects.iter().rev() {
-                if kind(&desired.object) == Namespace::KIND {
-                    if let Some(name) = &desired.object.metadata.name {
-                        leftovers.push(format!("namespaces/{name}"));
-                    }
-                    continue;
-                }
-                let Some(place) = self.place(desired) else {
-                    continue;
-                };
-                let found = read(cluster, &place)
-                    .await?
-                    .filter(|o| ours(&o.metadata, &step.component));
-                // A release whose layer was never written has no settings config to delete.
-                if desired.field_manager == SETTINGS_FIELD_MANAGER && found.is_none() {
-                    continue;
-                }
-                if place.resource.kind == CustomResourceDefinition::KIND {
-                    if found.is_some() {
-                        leftovers.push(format!(
-                            "{}/{}",
-                            CustomResourceDefinition::URL_PATH_SEGMENT,
-                            place.name
-                        ));
-                    }
-                    continue;
-                }
-                ours_found |= found.is_some();
-                progress.push(gone(found.as_ref()));
-                let preconditions = delete_preconditions(found);
-                writes.push(Write {
-                    object: desired.object.clone(),
-                    namespace: place.namespace.clone(),
-                    place: Some(place),
-                    op: Op::Delete(preconditions),
-                    warnings: Vec::new(),
-                });
-            }
-            if writes.is_empty() {
-                continue;
-            }
-            steps.push(StepPlan {
-                component: step.component.clone(),
-                release: step.release.clone(),
-                progress: combine(progress),
-                writes,
-            });
+            let (removal, ours) = self.removal_step(cluster, step, &mut leftovers).await?;
+            ours_found |= ours;
+            steps.extend(removal);
         }
         if ours_found {
             self.still_used(cluster, file).await?;
@@ -1267,6 +1220,69 @@ impl<'a> World<'a> {
             component: file.id.clone(),
             users,
         })
+    }
+
+    /// The deletes of one step of a removal, and whether the engine wrote any of its objects.
+    /// Namespaces and the CRDs found go to `leftovers`. `None` when nothing is left to delete.
+    async fn removal_step(
+        &self,
+        cluster: &impl Cluster,
+        step: &Step,
+        leftovers: &mut Vec<String>,
+    ) -> Result<(Option<StepPlan>, bool), PlanError> {
+        let own_places: Vec<Place> = step.objects.iter().filter_map(|d| self.place(d)).collect();
+        let (_, mut progress, mut writes) = self.prune(cluster, step, &own_places).await?;
+        // The parent stays until its other members are gone: it is how a later plan finds them.
+        let extras = !writes.is_empty();
+        let mut ours_found = extras;
+        for desired in step.objects.iter().rev() {
+            if extras && applyset::parent_id(&desired.object.metadata).is_some() {
+                continue;
+            }
+            if kind(&desired.object) == Namespace::KIND {
+                if let Some(name) = &desired.object.metadata.name {
+                    leftovers.push(format!("namespaces/{name}"));
+                }
+                continue;
+            }
+            let Some(place) = self.place(desired) else {
+                continue;
+            };
+            let found = read(cluster, &place)
+                .await?
+                .filter(|o| ours(&o.metadata, &step.component));
+            // A release whose layer was never written has no settings config to delete.
+            if desired.field_manager == SETTINGS_FIELD_MANAGER && found.is_none() {
+                continue;
+            }
+            if place.resource.kind == CustomResourceDefinition::KIND {
+                if found.is_some() {
+                    leftovers.push(format!(
+                        "{}/{}",
+                        CustomResourceDefinition::URL_PATH_SEGMENT,
+                        place.name
+                    ));
+                }
+                continue;
+            }
+            ours_found |= found.is_some();
+            progress.push(gone(found.as_ref()));
+            let preconditions = delete_preconditions(found);
+            writes.push(Write {
+                object: desired.object.clone(),
+                namespace: place.namespace.clone(),
+                place: Some(place),
+                op: Op::Delete(preconditions),
+                warnings: Vec::new(),
+            });
+        }
+        let plan = (!writes.is_empty()).then(|| StepPlan {
+            component: step.component.clone(),
+            release: step.release.clone(),
+            progress: combine(progress),
+            writes,
+        });
+        Ok((plan, ours_found))
     }
 
     /// The objects of `step`, with its ApplySet parent widened by the members to delete, and the

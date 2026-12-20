@@ -835,32 +835,91 @@ fn an_upgrade_deletes_the_members_the_release_no_longer_has() {
     assert_eq!(parent_kinds(step), "Deployment.apps");
 }
 
-/// Given a `ConfigMap` of the controller release that the catalog no longer has, when the removal
-/// is planned, then the release's step deletes it with the release's objects and deletes the
-/// parent last.
-#[test]
-fn a_removal_deletes_every_member_then_the_parent() {
-    let cluster = installed_suc();
-    put_member(&cluster, "old", SUC_ID);
-    list_config_maps(&cluster);
-
-    let removal = plan(&cluster, Action::Remove, SUC_ID, &Values::new()).unwrap();
-    let names: Vec<(&str, &str)> = controller_step(&removal)
-        .writes
-        .iter()
+/// The kinds and names `step` deletes, each with preconditions.
+fn deleted(step: &StepPlan) -> Vec<(&str, &str)> {
+    (step.writes.iter())
         .map(|w| {
             assert!(matches!(w.op, Op::Delete(Some(_))));
             (kind(&w.object), w.object.metadata.name.as_deref().unwrap())
         })
-        .collect();
+        .collect()
+}
+
+/// Given a `ConfigMap` of the controller release that the catalog no longer has, when the removal
+/// is planned, then the release's step deletes it with the release's objects and keeps the
+/// parent, which lists `ConfigMap`s. Once the `ConfigMap` is gone, the next plan deletes the
+/// parent.
+#[test]
+fn a_removal_deletes_the_parent_once_the_other_members_are_gone() {
+    let cluster = installed_suc();
+    let old = put_member(&cluster, "old", SUC_ID);
+    list_config_maps(&cluster);
+
+    let removal = plan(&cluster, Action::Remove, SUC_ID, &Values::new()).unwrap();
     assert_eq!(
-        names,
+        deleted(controller_step(&removal)),
         [
             ("ConfigMap", "old"),
+            ("Deployment", "system-upgrade-controller"),
+        ]
+    );
+
+    let preconditions = Preconditions {
+        uid: old.metadata.uid,
+        resource_version: None,
+    };
+    ready(cluster.delete(
+        &config_maps(),
+        Some(SUC_NAMESPACE),
+        "old",
+        &preconditions,
+        false,
+    ))
+    .unwrap();
+    let removal = plan(&cluster, Action::Remove, SUC_ID, &Values::new()).unwrap();
+    assert_eq!(
+        deleted(controller_step(&removal)),
+        [
             ("Deployment", "system-upgrade-controller"),
             ("Secret", SUC_PARENT),
         ]
     );
+}
+
+/// Given a release whose objects are all gone from the catalog but whose parent lists a
+/// `ConfigMap` it wrote, when the install is planned, then its step keeps the parent and deletes
+/// the `ConfigMap`.
+#[test]
+fn a_release_without_members_still_deletes_the_old_ones() {
+    let cluster = installed_suc();
+    let id = applyset::id("applyset-system-upgrade-controller-crds", SUC_NAMESPACE);
+    let old = cluster.put(
+        &config_maps(),
+        object(json!({
+            "apiVersion": "v1", "kind": "ConfigMap",
+            "metadata": {"name": "old", "namespace": SUC_NAMESPACE, "labels": {
+                applyset::PART_OF: id, COMPONENT: SUC_ID, MANAGED_BY: MANAGED_BY_ZEABUR,
+            }},
+        })),
+    );
+    let secrets = erase::<Secret>();
+    let name = "applyset-system-upgrade-controller-crds";
+    let mut parent = cluster.object(&secrets, Some(SUC_NAMESPACE), name).unwrap();
+    parent
+        .metadata
+        .annotations
+        .get_or_insert_default()
+        .insert(applyset::GROUP_KINDS.to_owned(), "ConfigMap".to_owned());
+    cluster.put(&secrets, parent);
+
+    let upgrade = plan(&cluster, Action::Install, SUC_ID, &Values::new()).unwrap();
+    let step = (upgrade.steps.iter())
+        .find(|s| s.release == "crds")
+        .unwrap();
+    let delete = step.writes.last().unwrap();
+    assert_eq!(delete.object.metadata.name.as_deref(), Some("old"));
+    assert_eq!(delete.object.metadata.uid, old.metadata.uid);
+    assert!(matches!(delete.op, Op::Delete(Some(_))));
 }
 
 /// Given objects an earlier engine wrote, without a parent or the set label, when the install is

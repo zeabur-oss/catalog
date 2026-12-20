@@ -320,7 +320,8 @@ pub(crate) fn release_steps<'a>(
 }
 
 /// The objects of an inline or manifest release as an ApplySet: its parent first, then
-/// `objects`, each member with [`applyset::PART_OF`]. Without a member, `objects` alone.
+/// `objects`, each member with [`applyset::PART_OF`]. A release without a member keeps its
+/// parent, so a plan still finds the members an earlier version of it wrote.
 fn with_parent(
     component: &str,
     release: &str,
@@ -343,9 +344,6 @@ fn with_parent(
             .labels
             .get_or_insert_default()
             .insert(applyset::PART_OF.to_owned(), id.clone());
-    }
-    if kinds.is_empty() {
-        return Ok(objects);
     }
     let parent = dynamic(&applyset::parent(&name, namespace, &kinds, &namespaces))?;
     Ok(std::iter::once(parent).chain(objects).collect())
