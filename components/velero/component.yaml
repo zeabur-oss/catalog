@@ -41,10 +41,10 @@ releases:
   - name: velero
     type: helm
     namespace: velero
-    repo: https://vmware-tanzu.github.io/helm-charts
+    repo: https://velero-io.github.io/helm-chart
     chart: velero
-    version: 12.2.5
-    chartDigest: sha256:faf074aacc580ddffa63e85582cafd54b3dde018442af9623a710a3825f644b8
+    version: 12.2.6
+    chartDigest: sha256:838d35a9b4b1460380b6232dbd0549f26d0a59faae3bbcc0a6d27c3bf26e395f
     values:
       # Pinned by digest; a tag alone can move.
       image:
