@@ -27,6 +27,7 @@ use zeabur_catalog_format::component::{HelmRelease, InlineRelease, Release};
 use zeabur_catalog_format::input::{self, Scalar};
 use zeabur_catalog_format::values::merge as merge_values;
 
+use crate::applyset;
 use crate::inputs::{Resolved, SecretValue, inline_with_inputs};
 use crate::install::{Refusal, broken};
 use crate::namespace::is_system_namespace;
@@ -274,16 +275,27 @@ pub(crate) fn release_steps<'a>(
         match release {
             Release::Helm(chart) => made.extend(chart_objects(chart).map_err(broken)?),
             Release::Inline(inline) => made.extend(
-                inline_objects(file, inline, inputs)
-                    .map_err(broken)?
-                    .into_iter()
-                    .map(|o| (o, FIELD_MANAGER)),
+                with_parent(
+                    &file.id,
+                    name,
+                    release_namespace,
+                    inline_objects(file, inline, inputs).map_err(broken)?,
+                )
+                .map_err(broken)?
+                .into_iter()
+                .map(|o| (o, FIELD_MANAGER)),
             ),
             Release::Manifest(manifest) => made.extend(
-                manifest_objects(&release_namespaces, &manifest.resolved_urls(), manifests)
-                    .map_err(broken)?
-                    .into_iter()
-                    .map(|o| (o, FIELD_MANAGER)),
+                with_parent(
+                    &file.id,
+                    name,
+                    release_namespace,
+                    manifest_objects(&release_namespaces, &manifest.resolved_urls(), manifests)
+                        .map_err(broken)?,
+                )
+                .map_err(broken)?
+                .into_iter()
+                .map(|o| (o, FIELD_MANAGER)),
             ),
             Release::Unknown => {}
         }
@@ -303,6 +315,38 @@ pub(crate) fn release_steps<'a>(
         });
     }
     Ok(steps)
+}
+
+/// The objects of an inline or manifest release as an ApplySet: its parent first, then
+/// `objects`, each member with [`applyset::PART_OF`]. Without a member, `objects` alone.
+fn with_parent(
+    component: &str,
+    release: &str,
+    namespace: &str,
+    mut objects: Vec<DynamicObject>,
+) -> Result<Vec<DynamicObject>, String> {
+    let name = applyset::parent_name(component, release);
+    let id = applyset::id(&name, namespace);
+    let mut kinds = BTreeSet::new();
+    let mut namespaces = BTreeSet::new();
+    for object in &mut objects {
+        let Some(kind) = applyset::GroupKind::of(object).filter(applyset::GroupKind::can_be_member)
+        else {
+            continue;
+        };
+        kinds.insert(kind);
+        namespaces.extend(object.metadata.namespace.clone());
+        object
+            .metadata
+            .labels
+            .get_or_insert_default()
+            .insert(applyset::PART_OF.to_owned(), id.clone());
+    }
+    if kinds.is_empty() {
+        return Ok(objects);
+    }
+    let parent = dynamic(&applyset::parent(&name, namespace, &kinds, &namespaces))?;
+    Ok(std::iter::once(parent).chain(objects).collect())
 }
 
 /// The objects of a manifest release's files at `urls`, without the component's namespaces

@@ -987,6 +987,7 @@ mod tests {
 
     use super::fixture::{fixed_bytes, manifests, snapshot};
     use super::*;
+    use crate::applyset;
     use crate::inputs::{ServiceAddresses, Settings, Values};
     use crate::objects::{COMPONENT, HelmChart, INPUTS, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE};
     use crate::steps::{removal_steps_of, steps_of};
@@ -1556,11 +1557,27 @@ mod tests {
             .iter()
             .map(|d| d.object.metadata.name.as_deref().unwrap())
             .collect();
-        assert_eq!(issuers, ["letsencrypt-staging", "letsencrypt"]);
+        // An inline release is an ApplySet: its parent Secret first, then its members.
         assert_eq!(
-            label(&install.steps[1].objects[0].object, RELEASE),
-            Some("issuers")
+            issuers,
+            [
+                "applyset-cert-manager-issuers",
+                "letsencrypt-staging",
+                "letsencrypt"
+            ]
         );
+        let parent = &install.steps[1].objects[0].object;
+        assert_eq!(kind(parent), "Secret");
+        assert_eq!(parent.metadata.namespace.as_deref(), Some("cert-manager"));
+        let id = applyset::id("applyset-cert-manager-issuers", "cert-manager");
+        assert_eq!(label(parent, applyset::ID), Some(id.as_str()));
+        assert_eq!(
+            parent.metadata.annotations.as_ref().unwrap()[applyset::GROUP_KINDS],
+            "ClusterIssuer.cert-manager.io"
+        );
+        let issuer = &install.steps[1].objects[1].object;
+        assert_eq!(label(issuer, RELEASE), Some("issuers"));
+        assert_eq!(label(issuer, applyset::PART_OF), Some(id.as_str()));
     }
 
     #[test]
@@ -1666,12 +1683,18 @@ mod tests {
             steps,
             [
                 ("crds", vec!["Namespace", "CustomResourceDefinition"]),
-                ("controller", vec!["Deployment"]),
+                ("controller", vec!["Secret", "Deployment"]),
             ]
         );
         let namespace = &install.steps[0].objects[0].object;
         assert_eq!(label(namespace, Level::ENFORCE), Some("privileged"));
-        let deployment = &install.steps[1].objects[0];
+        // A release of CRDs alone has no ApplySet: a CRD is never pruned.
+        assert!(
+            (install.steps[0].objects.iter())
+                .all(|d| label(&d.object, applyset::PART_OF).is_none())
+        );
+        let deployment = &install.steps[1].objects[1];
+        assert!(label(&deployment.object, applyset::PART_OF).is_some());
         assert_eq!(label(&deployment.object, RELEASE), Some("controller"));
         assert_eq!(
             label(&deployment.object, COMPONENT),

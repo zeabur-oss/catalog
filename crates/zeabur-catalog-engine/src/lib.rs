@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 pub mod apply;
+pub mod applyset;
 pub mod cluster;
 pub mod detect;
 pub mod digest;

@@ -65,6 +65,7 @@ use serde_json::{Map, Value};
 use zeabur_catalog_format::common::{Distribution, Generate};
 use zeabur_catalog_format::component::{Health, LabelSelector, Release, SelectorOperator};
 
+use crate::applyset;
 use crate::cluster::{Cluster, ClusterError};
 use crate::detect::{detect, distribution};
 use crate::facts::Facts;
@@ -671,6 +672,10 @@ impl<'a> World<'a> {
         let mut checks: Vec<Check> = Vec::new();
         let mut checked = BTreeSet::new();
         let mut held = false;
+        let places: Vec<Place> = (install.steps.iter())
+            .flat_map(|s| &s.objects)
+            .filter_map(|d| self.place(d))
+            .collect();
         for (i, step) in install.steps.iter().enumerate() {
             let steps_ready = steps.iter().all(|s| s.progress == Progress::Ready);
             let checks_ready = checks.iter().all(|c| c.progress == Progress::Ready);
@@ -684,6 +689,7 @@ impl<'a> World<'a> {
                     steps_ready && checks_ready,
                     &unmigrated,
                     request.take_over,
+                    &places,
                 )
                 .await?;
             if planned.foreign.is_some()
@@ -786,6 +792,13 @@ impl<'a> World<'a> {
     /// An object a `later` step of the plan writes again is also current when it holds that
     /// write: a target written before its contributor and again after it is done once it has
     /// the contributor's values. The `HelmChart` of a release in `unmigrated` is written again.
+    ///
+    /// A member of the step's ApplySet at none of the `places` the plan writes is deleted, after
+    /// the step's writes; the parent lists its kind and namespace until it is gone.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one step and what the plan knows of the others"
+    )]
     async fn install_step(
         &self,
         cluster: &impl Cluster,
@@ -794,6 +807,7 @@ impl<'a> World<'a> {
         earlier_ready: bool,
         unmigrated: &BTreeSet<String>,
         take_over: &[Place],
+        places: &[Place],
     ) -> Result<Planned, PlanError> {
         let mut progress = Vec::new();
         let mut writes = Vec::new();
@@ -801,7 +815,8 @@ impl<'a> World<'a> {
         let mut chart_ours = false;
         let mut foreign = None;
         let moved = unmigrated.contains(&format!("{}/{}", step.component, step.release));
-        for desired in &step.objects {
+        let (objects, extras) = self.prune(cluster, step, places).await?;
+        for desired in &objects {
             let kind = kind(&desired.object);
             let Some(place) = self.place(desired) else {
                 progress.push(if earlier_ready {
@@ -879,6 +894,10 @@ impl<'a> World<'a> {
                 warnings,
             });
         }
+        for (place, found) in extras {
+            progress.push(gone(Some(&found)));
+            writes.push(deletion(place, found));
+        }
         Ok(Planned {
             step: StepPlan {
                 component: step.component.clone(),
@@ -928,6 +947,13 @@ impl<'a> World<'a> {
         for step in own.iter().rev().chain(&emptied) {
             let mut writes = Vec::new();
             let mut progress = Vec::new();
+            let own_places: Vec<Place> =
+                step.objects.iter().filter_map(|d| self.place(d)).collect();
+            for (place, found) in self.prune(cluster, step, &own_places).await?.1 {
+                ours_found = true;
+                progress.push(gone(Some(&found)));
+                writes.push(deletion(place, found));
+            }
             for desired in step.objects.iter().rev() {
                 if kind(&desired.object) == Namespace::KIND {
                     if let Some(name) = &desired.object.metadata.name {
@@ -1149,8 +1175,17 @@ impl<'a> World<'a> {
             let earlier_ready = planned_steps
                 .iter()
                 .all(|s| s.step.progress == Progress::Ready);
+            let places: Vec<Place> = step.objects.iter().filter_map(|d| self.place(d)).collect();
             let planned = self
-                .install_step(cluster, &step, &[], earlier_ready, &unmigrated, take_over)
+                .install_step(
+                    cluster,
+                    &step,
+                    &[],
+                    earlier_ready,
+                    &unmigrated,
+                    take_over,
+                    &places,
+                )
                 .await?;
             if planned.foreign.is_some() {
                 continue;
@@ -1234,6 +1269,79 @@ impl<'a> World<'a> {
             component: file.id.clone(),
             users,
         })
+    }
+
+    /// The objects of `step`, with its ApplySet parent widened by the members to delete, and those
+    /// members: the ones the engine wrote for the component at none of `places`. A step without
+    /// a parent has none.
+    ///
+    /// The members are listed by [`applyset::PART_OF`] in every group-kind the parent on the
+    /// cluster lists or the step writes, across all namespaces. A group-kind the cluster no
+    /// longer serves has none.
+    async fn prune(
+        &self,
+        cluster: &impl Cluster,
+        step: &Step,
+        places: &[Place],
+    ) -> Result<(Vec<Desired>, Vec<(Place, DynamicObject)>), PlanError> {
+        let mut objects = step.objects.clone();
+        let Some(parent) = objects
+            .iter_mut()
+            .find(|d| applyset::parent_id(&d.object.metadata).is_some())
+        else {
+            return Ok((objects, Vec::new()));
+        };
+        let id = applyset::parent_id(&parent.object.metadata)
+            .cloned()
+            .unwrap_or_default();
+        let mut kinds = applyset::group_kinds(&parent.object.metadata);
+        if let Some(place) = self.place(parent)
+            && let Some(found) = read(cluster, &place).await?
+            && ours(&found.metadata, &step.component)
+        {
+            kinds.extend(applyset::group_kinds(&found.metadata));
+        }
+        let selector = format!("{}={id}", applyset::PART_OF);
+        let mut extras = Vec::new();
+        for kind in kinds.iter().filter(|k| k.can_be_member()) {
+            let Some(served) =
+                (self.facts.served.iter()).find(|r| r.group == kind.group && r.kind == kind.kind)
+            else {
+                continue;
+            };
+            let resource = api_resource(served);
+            let listed = match cluster
+                .list_metadata(&resource, None, Some(&selector))
+                .await
+            {
+                Ok(listed) => listed,
+                Err(e) if e.is_not_found() => continue,
+                Err(e) => return Err(read_error(format!("the {kind} objects of {id}"))(e)),
+            };
+            for metadata in listed {
+                let place = Place {
+                    resource: resource.clone(),
+                    namespace: metadata.namespace.clone(),
+                    name: metadata.name.clone().unwrap_or_default(),
+                };
+                if places.iter().any(|p| same_object(p, &place))
+                    || !ours(&metadata, &step.component)
+                {
+                    continue;
+                }
+                extras.push((place, stub(&resource, metadata)));
+            }
+        }
+        let extra_kinds = extras
+            .iter()
+            .filter_map(|(_, o)| applyset::GroupKind::of(o))
+            .collect();
+        let extra_namespaces = extras
+            .iter()
+            .filter_map(|(p, _)| p.namespace.clone())
+            .collect();
+        applyset::widen(&mut parent.object.metadata, &extra_kinds, &extra_namespaces);
+        Ok((objects, extras))
     }
 
     /// Where an object goes: its resource from discovery and its namespace; `None` while the
@@ -1355,6 +1463,37 @@ fn delete_preconditions(found: Option<DynamicObject>) -> Option<Preconditions> {
             uid: o.metadata.uid,
             resource_version: None,
         })
+}
+
+/// The delete of `found`, a member of an ApplySet that no step writes.
+fn deletion(place: Place, found: DynamicObject) -> Write {
+    Write {
+        namespace: place.namespace.clone(),
+        place: Some(place),
+        op: Op::Delete(delete_preconditions(Some(found.clone()))),
+        object: found,
+        warnings: Vec::new(),
+    }
+}
+
+/// An object of `resource` with only `metadata`, as a metadata list answers it.
+fn stub(resource: &ApiResource, metadata: ObjectMeta) -> DynamicObject {
+    DynamicObject {
+        types: Some(kube_core::TypeMeta {
+            api_version: resource.api_version.clone(),
+            kind: resource.kind.clone(),
+        }),
+        metadata,
+        data: Value::Object(Map::new()),
+    }
+}
+
+/// Whether `a` and `b` name one object, at any version of its resource.
+fn same_object(a: &Place, b: &Place) -> bool {
+    a.resource.group == b.resource.group
+        && a.resource.kind == b.resource.kind
+        && a.namespace == b.namespace
+        && a.name == b.name
 }
 
 /// How the caller sends `desired`; `taken` when its place is one the caller takes over.

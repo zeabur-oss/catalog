@@ -8,6 +8,7 @@ use kube_core::DynamicObject;
 use serde::Deserialize;
 use zeabur_catalog_format::values::Values;
 
+use crate::applyset;
 use crate::objects::{
     HelmChart, HelmChartConfig, HelmChartConfigSpec, SETTINGS_FIELD_MANAGER, SOURCE_DIGEST,
 };
@@ -40,14 +41,18 @@ pub enum HoldsError {
 /// The kinds whose content a setting or a catalog release changes are compared: the `spec` of a
 /// `HelmChart` or `HelmChartConfig`, and a Secret's `data`. Other kinds hold it once they exist
 /// with the [`SOURCE_DIGEST`] `desired` has, so an object from another catalog file or another
-/// version of the engine is written again. A step with an object that does not hold it is
-/// written again.
+/// version of the engine is written again. Every kind also needs the ApplySet labels and
+/// annotations `desired` has, and none more [`applyset::holds`]. A step with an object that does
+/// not hold it is written again.
 ///
 /// # Errors
 ///
 /// A `HelmChartConfig` has a `spec`, or a `fieldsV1` of [`SETTINGS_FIELD_MANAGER`], that cannot
 /// be read.
 pub fn holds(desired: &DynamicObject, found: &DynamicObject) -> Result<bool, HoldsError> {
+    if !applyset::holds(&desired.metadata, &found.metadata) {
+        return Ok(false);
+    }
     let field = match desired.types.as_ref().map(|t| t.kind.as_str()) {
         Some(HelmChartConfig::KIND) => {
             // The person's layer: a key that the layer leaves out is removed.
