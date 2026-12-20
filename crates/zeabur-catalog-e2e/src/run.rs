@@ -20,8 +20,8 @@ use zeabur_catalog_engine::steps::dynamic;
 use zeabur_catalog_engine::template::{Options, TEMPLATE_LABEL};
 use zeabur_catalog_format::order;
 use zeabur_catalog_kube::{
-    AppliedTemplate, KubeCluster, Run, apply_template, cache_dir, delete_template, install,
-    install_by_jobs, load_snapshot, manifest, remove, remove_by_jobs, wait_template,
+    AppliedTemplate, KubeCluster, Run, apply_template, cache_dir, delete_template, install_by_jobs,
+    load_snapshot, manifest, remove_by_jobs, wait_template,
 };
 
 use crate::checks::{Context, SMOKE, condition, deadline};
@@ -201,18 +201,10 @@ impl Trial<'_> {
                 health: fixture.health,
                 // An e2e run does not wait for Let's Encrypt.
                 acme_registration: false,
-                on_step: None,
             };
-            match job_image() {
-                Some(image) => install_by_jobs(self.ctx.cluster, &run, id, &image)
-                    .await
-                    .map_err(|error| format!("installing {id} through its Job: {error}"))?,
-                None => {
-                    install(self.ctx.cluster, &run, id)
-                        .await
-                        .map_err(|error| format!("installing {id}: {error}"))?;
-                }
-            }
+            install_by_jobs(self.ctx.cluster, &run, id, &job_image()?)
+                .await
+                .map_err(|error| format!("installing {id}: {error}"))?;
             if measure && let Some(observation) = &mut self.observation {
                 let component = &self
                     .snapshot
@@ -258,28 +250,19 @@ impl Trial<'_> {
             health: true,
             // An e2e run does not wait for Let's Encrypt.
             acme_registration: false,
-            on_step: None,
         };
         let removal = Run {
             given: &Values::new(),
             deadline: deadline(600),
             ..install_run
         };
-        if let Some(image) = job_image() {
-            remove_by_jobs(self.ctx.cluster, &removal, id, &image)
-                .await
-                .map_err(|error| format!("removing {id} before the reinstall: {error}"))?;
-            install_by_jobs(self.ctx.cluster, &install_run, id, &image)
-                .await
-                .map_err(|error| format!("installing {id} again: {error}"))?;
-        } else {
-            remove(self.ctx.cluster, &removal, id)
-                .await
-                .map_err(|error| format!("removing {id} before the reinstall: {error}"))?;
-            install(self.ctx.cluster, &install_run, id)
-                .await
-                .map_err(|error| format!("installing {id} again: {error}"))?;
-        }
+        let image = job_image()?;
+        remove_by_jobs(self.ctx.cluster, &removal, id, &image)
+            .await
+            .map_err(|error| format!("removing {id} before the reinstall: {error}"))?;
+        install_by_jobs(self.ctx.cluster, &install_run, id, &image)
+            .await
+            .map_err(|error| format!("installing {id} again: {error}"))?;
         Ok(())
     }
 
@@ -397,13 +380,12 @@ spec: {selfSigned: {}}
                 health: true,
                 // An e2e run does not wait for Let's Encrypt.
                 acme_registration: false,
-                on_step: None,
             };
             let removed = match job_image() {
-                Some(image) => remove_by_jobs(self.ctx.cluster, &run, id, &image).await,
-                None => remove(self.ctx.cluster, &run, id)
+                Ok(image) => remove_by_jobs(self.ctx.cluster, &run, id, &image)
                     .await
-                    .map(|plan| plan.leftovers),
+                    .map_err(|e| e.to_string()),
+                Err(error) => Err(error),
             };
             match removed {
                 Ok(stays) => leftovers.extend(stays),
@@ -414,9 +396,10 @@ spec: {selfSigned: {}}
     }
 }
 
-/// The component Job image to install and remove through, as Zeabur does (#961).
-fn job_image() -> Option<String> {
-    std::env::var("ZEABUR_CATALOG_JOB_IMAGE").ok()
+/// The component Job image to install and remove through, as Zeabur does.
+fn job_image() -> std::result::Result<String, String> {
+    std::env::var("ZEABUR_CATALOG_JOB_IMAGE")
+        .map_err(|_unset| "set ZEABUR_CATALOG_JOB_IMAGE to the component Job image".to_owned())
 }
 
 /// Looks up a template or names its decode error.

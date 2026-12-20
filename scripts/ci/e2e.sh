@@ -67,17 +67,20 @@ else
   start_host "$distribution"
 fi
 
-# ZEABUR_CATALOG_JOB_IMAGE_ARCHIVE=<nix build .#catalog-job-image> installs every component
-# through its component Job of that image, as Zeabur does, instead of step by step.
-if [[ -n ${ZEABUR_CATALOG_JOB_IMAGE_ARCHIVE:-} ]]; then
-  if [[ $distribution != kind ]]; then
-    echo "ZEABUR_CATALOG_JOB_IMAGE_ARCHIVE needs kind" >&2
-    exit 2
-  fi
-  gzip -dc "$ZEABUR_CATALOG_JOB_IMAGE_ARCHIVE" >"$work/catalog-job.tar"
-  kind load image-archive "$work/catalog-job.tar" --name "$cluster"
-  export ZEABUR_CATALOG_JOB_IMAGE=catalog-job:0.0.0
-fi
+# Components install through the component Job, as in Zeabur, so the cluster needs its image.
+# ZEABUR_CATALOG_JOB_IMAGE_ARCHIVE names an archive already built.
+archive=${ZEABUR_CATALOG_JOB_IMAGE_ARCHIVE:-$(nix build .#catalog-job-image --no-link --print-out-paths)}
+gzip -dc "$archive" >"$work/catalog-job.tar"
+case "$distribution" in
+  kind) kind load image-archive "$work/catalog-job.tar" --name "$cluster" ;;
+  k3s) sudo k3s ctr images import "$work/catalog-job.tar" ;;
+  rke2)
+    sudo /var/lib/rancher/rke2/bin/ctr --address /run/k3s/containerd/containerd.sock \
+      --namespace k8s.io images import "$work/catalog-job.tar"
+    ;;
+  kubesolo) gzip -dc "$archive" | sudo /usr/local/bin/kubesolo --import-images=/var/lib/kubesolo ;;
+esac
+export ZEABUR_CATALOG_JOB_IMAGE=catalog-job:0.0.0
 
 cargo_command=(cargo)
 if command -v kache >/dev/null; then

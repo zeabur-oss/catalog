@@ -6,9 +6,6 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `template`: the objects of a template for one namespace. It follows
   [the rules for clients](https://github.com/zeabur-oss/catalog/blob/main/docs/reference/template-clients.mdx),
   and the tests run the cases in `conformance/template/`.
-- `apply`: the next step of a plan, written to the cluster: namespaces first, a dry run before
-  each write, deletes with a `uid` precondition, and each write's `uid`, `resourceVersion` and
-  `generation`.
 - `cluster`: the calls the engine makes to a cluster, which the caller implements over its own
   client: discovery, reads, Secret values, server-side apply, forced only where the caller takes
   fields over, the apply of the person's layer and deletes with preconditions.

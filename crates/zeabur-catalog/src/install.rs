@@ -10,13 +10,12 @@ use k8s_openapi::jiff::SignedDuration;
 use serde::de::DeserializeOwned;
 use tokio::runtime::Runtime;
 use tokio::time::Instant;
-use zeabur_catalog_engine::apply::Applied;
 use zeabur_catalog_engine::inputs::Values;
-use zeabur_catalog_engine::plan::{Action, StepPlan};
+use zeabur_catalog_engine::plan::Action;
 use zeabur_catalog_engine::snapshot::Snapshot;
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::input::Scalar;
-use zeabur_catalog_kube::{KubeCluster, Run, apply_template, install, remove};
+use zeabur_catalog_kube::{KubeCluster, Run, apply_template, install_by_jobs, remove_by_jobs};
 
 use crate::{CacheArgs, api, output, render};
 
@@ -33,6 +32,9 @@ pub(crate) struct ClusterArgs {
     api: Option<PathBuf>,
     #[command(flatten)]
     cache: CacheArgs,
+    /// The image of the component Job. Defaults to the one the API names.
+    #[arg(long)]
+    job_image: Option<String>,
     /// The components or templates, in order.
     #[arg(required = true)]
     ids: Vec<String>,
@@ -77,69 +79,77 @@ pub(crate) fn install_command(root: &Path, args: InstallArgs) -> Result<(), Stri
     } else {
         BTreeMap::new()
     };
-    with_cluster(root, cluster, |cluster, snapshot, cache, ids| async move {
-        if template {
-            for id in ids {
-                let file = snapshot.templates.get(&id).ok_or_else(|| {
-                    snapshot
-                        .template_problems
-                        .get(&id)
-                        .cloned()
-                        .unwrap_or_else(|| format!("unknown template {id}"))
-                })?;
-                let options = template::Options {
-                    namespace: namespace.as_deref().unwrap_or(&id),
-                    inputs: &inputs,
-                };
-                apply_template(
+    with_cluster(
+        root,
+        cluster,
+        |cluster, snapshot, cache, ids, image| async move {
+            if template {
+                for id in ids {
+                    let file = snapshot.templates.get(&id).ok_or_else(|| {
+                        snapshot
+                            .template_problems
+                            .get(&id)
+                            .cloned()
+                            .unwrap_or_else(|| format!("unknown template {id}"))
+                    })?;
+                    let options = template::Options {
+                        namespace: namespace.as_deref().unwrap_or(&id),
+                        inputs: &inputs,
+                    };
+                    apply_template(
+                        &cluster,
+                        &id,
+                        &file.template,
+                        &file.manifests,
+                        options,
+                        &[],
+                        deadline(timeout)?,
+                    )
+                    .await
+                    .map_err(|e| format!("{id}: {e}"))?;
+                    output::print(&format!("applied template {id} in {}", options.namespace));
+                }
+                Ok(())
+            } else {
+                components(
                     &cluster,
-                    &id,
-                    &file.template,
-                    &file.manifests,
-                    options,
-                    &[],
-                    deadline(timeout)?,
+                    &snapshot,
+                    &cache,
+                    (&ids, &values),
+                    image.as_deref(),
+                    timeout,
+                    Action::Install,
                 )
                 .await
-                .map_err(|e| format!("{id}: {e}"))?;
-                output::print(&format!("applied template {id} in {}", options.namespace));
             }
-            Ok(())
-        } else {
-            components(
-                &cluster,
-                &snapshot,
-                &cache,
-                &ids,
-                &values,
-                timeout,
-                Action::Install,
-            )
-            .await
-        }
-    })
+        },
+    )
 }
 
 pub(crate) fn remove_command(root: &Path, args: ClusterArgs) -> Result<(), String> {
     let timeout = duration(DEFAULT_TIMEOUT)?;
-    with_cluster(root, args, |cluster, snapshot, cache, ids| async move {
-        components(
-            &cluster,
-            &snapshot,
-            &cache,
-            &ids,
-            &Values::new(),
-            timeout,
-            Action::Remove,
-        )
-        .await
-    })
+    with_cluster(
+        root,
+        args,
+        |cluster, snapshot, cache, ids, image| async move {
+            components(
+                &cluster,
+                &snapshot,
+                &cache,
+                (&ids, &Values::new()),
+                image.as_deref(),
+                timeout,
+                Action::Remove,
+            )
+            .await
+        },
+    )
 }
 
 fn with_cluster<F>(
     root: &Path,
     args: ClusterArgs,
-    run: impl FnOnce(KubeCluster, Snapshot, render::Cache, Vec<String>) -> F,
+    run: impl FnOnce(KubeCluster, Snapshot, render::Cache, Vec<String>, Option<String>) -> F,
 ) -> Result<(), String>
 where
     F: Future<Output = Result<(), String>>,
@@ -151,7 +161,7 @@ where
         let cluster = KubeCluster::from_kubeconfig(args.kubeconfig)
             .await
             .map_err(|e| e.to_string())?;
-        run(cluster, snapshot, cache, args.ids).await
+        run(cluster, snapshot, cache, args.ids, args.job_image).await
     })
 }
 
@@ -159,11 +169,15 @@ async fn components(
     cluster: &KubeCluster,
     snapshot: &Snapshot,
     cache: &render::Cache,
-    ids: &[String],
-    values: &Values,
+    request: (&[String], &Values),
+    job_image: Option<&str>,
     timeout: Duration,
     action: Action,
 ) -> Result<(), String> {
+    let (ids, values) = request;
+    let image = job_image
+        .or(snapshot.index.catalog.job_image.as_deref())
+        .ok_or("no component Job image: pass --job-image, or read the API of a release")?;
     for id in ids {
         if let Some(problem) = snapshot.problems.get(id) {
             return Err(format!("{id}: {problem}"));
@@ -175,35 +189,26 @@ async fn components(
             deadline: deadline(timeout)?,
             health: true,
             acme_registration: true,
-            on_step: Some(step_written),
         };
-        let result = match action {
-            Action::Install => install(cluster, &run, id).await,
-            Action::Remove => remove(cluster, &run, id).await,
-        };
-        let plan = result.map_err(|e| format!("{id}: {e}"))?;
         match action {
-            Action::Install => output::print(&format!("installed {id}")),
+            Action::Install => {
+                install_by_jobs(cluster, &run, id, image)
+                    .await
+                    .map_err(|e| format!("{id}: {e}"))?;
+                output::print(&format!("installed {id}"));
+            }
             Action::Remove => {
-                let leftovers = if plan.leftovers.is_empty() {
-                    "none".to_owned()
-                } else {
-                    plan.leftovers.join(", ")
-                };
-                output::print(&format!("removed {id} (leftovers: {leftovers})"));
+                let leftovers = remove_by_jobs(cluster, &run, id, image)
+                    .await
+                    .map_err(|e| format!("{id}: {e}"))?;
+                output::print(&format!(
+                    "removed {id} (leftovers: {})",
+                    leftovers.join(", ")
+                ));
             }
         }
     }
     Ok(())
-}
-
-fn step_written(step: &StepPlan, applied: &Applied) {
-    output::print(&format!("wrote step {}/{}", step.component, step.release));
-    for object in &applied.written {
-        for warning in &object.written.warnings {
-            output::info(warning);
-        }
-    }
 }
 
 fn duration(value: &str) -> Result<Duration, String> {

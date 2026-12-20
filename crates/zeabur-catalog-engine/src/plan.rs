@@ -4,10 +4,9 @@
 //! checks. It reads the cluster through [`Cluster`] and the [`Facts`] of [`crate::facts::facts`],
 //! and writes nothing but the dry runs that ask kube-apiserver for its warnings.
 //!
-//! An install is the steps of [`install::install`]. A release often needs the one before it
-//! (cert-manager's `ClusterIssuers` need its CRDs), so the caller writes one step at a time, the
-//! first step that is not ready, with [`crate::apply::apply_next`], and plans again until every
-//! step and health check is ready.
+//! An install is the steps of [`install::install`], which the preview shows. The component Jobs
+//! of [`World::component_jobs`] write them: a release often needs the one before it
+//! (cert-manager's `ClusterIssuers` need its CRDs), so each Job runs its releases in order.
 //! A component's health checks run once its steps are ready, and the next component's steps wait
 //! for them: a chart can need the webhook of an operator installed before it. While they wait,
 //! the plan is [`Plan::held`]. Steps of the same component do not wait for its checks. A release

@@ -1,6 +1,5 @@
 #![doc = include_str!("../README.md")]
 
-pub mod apply;
 pub mod cluster;
 pub mod detect;
 pub mod digest;
@@ -10,7 +9,6 @@ pub mod inputs;
 pub mod install;
 pub mod installed;
 pub mod job;
-pub mod job_failure;
 pub mod kube_version;
 pub mod namespace;
 pub mod objects;
