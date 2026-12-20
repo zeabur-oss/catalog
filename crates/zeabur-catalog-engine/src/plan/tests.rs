@@ -465,6 +465,43 @@ fn only_the_places_taken_over_are_forced() {
     assert_eq!(forced, [&chart]);
 }
 
+/// Whether the plan writes Velero's `HelmChart` with `spec.forceConflicts`.
+fn force_conflicts(plan: &Plan) -> bool {
+    let chart = (plan.steps.iter()).flat_map(|s| &s.writes).find(|w| {
+        kind(&w.object) == HelmChart::KIND && w.object.metadata.name.as_deref() == Some("velero")
+    });
+    let chart = chart.unwrap().object.clone().try_parse::<HelmChart>();
+    chart.unwrap().spec.force_conflicts
+}
+
+/// Given an install whose caller takes over Velero's `HelmChart`, when it is planned, then the
+/// chart has `spec.forceConflicts: true`, so Helm forces its own writes; a plan without the
+/// take-over leaves the field out.
+#[test]
+fn a_chart_taken_over_forces_the_conflicts_of_helm() {
+    let cluster = k3s(true);
+    let first = plan(&cluster, Action::Install, "velero", &velero_given()).unwrap();
+    assert!(!force_conflicts(&first));
+    let chart = (first.steps.iter())
+        .find_map(|s| crate::job_failure::chart(s).filter(|p| p.name == "velero"))
+        .unwrap()
+        .clone();
+
+    let taken = std::slice::from_ref(&chart);
+    let install =
+        plan_taking_over(&cluster, Action::Install, "velero", &velero_given(), taken).unwrap();
+    assert!(force_conflicts(&install));
+
+    // Once Helm ran with it, a plan without the take-over does not write the chart again only
+    // to drop the field: helm-controller would run Helm once more for nothing.
+    write(&cluster, &install, &["velero"]);
+    let after = plan(&cluster, Action::Install, "velero", &velero_given()).unwrap();
+    let step = (after.steps.iter())
+        .find(|s| crate::job_failure::chart(s).is_some_and(|p| p.name == "velero"))
+        .unwrap();
+    assert_ne!(step.progress, Progress::Pending);
+}
+
 /// Given VictoriaLogs, whose `logs` release is inline with a `storageClass` input, when its
 /// install is planned, then the release's settings are marked inline and their schema is the
 /// inputs' JSON Schema, which takes no other value.

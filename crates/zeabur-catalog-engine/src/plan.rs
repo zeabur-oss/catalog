@@ -157,7 +157,8 @@ pub struct Request<'a> {
     /// The files of [`World::downloads`], checked with [`crate::steps::verify`].
     pub manifests: &'a Manifests,
     /// The places whose fields the caller takes over from other managers: their
-    /// [`Op::Apply`] is forced. Empty forces nothing.
+    /// [`Op::Apply`] is forced, and a `HelmChart` among them gets `spec.forceConflicts`, so
+    /// Helm's own writes are forced too ([`crate::job_failure::chart`]). Empty forces nothing.
     pub take_over: &'a [Place],
 }
 
@@ -822,7 +823,7 @@ impl<'a> World<'a> {
             if let Some(namespace) = &place.namespace {
                 body.metadata.namespace = Some(namespace.clone());
             }
-            let write_op = op(desired, take_over.contains(&place));
+            let write_op = op(desired, taken(&mut body, &place, take_over));
             let mut found = read(cluster, &place).await?;
             if kind == Secret::KIND
                 && let Some(found) = found.as_mut()
@@ -1358,6 +1359,26 @@ fn delete_preconditions(found: Option<DynamicObject>) -> Option<Preconditions> {
 }
 
 /// How the caller sends `desired`; `taken` when its place is one the caller takes over.
+/// Whether the caller takes over `place`.
+///
+/// A `HelmChart` taken over gets `spec.forceConflicts: true`, so helm-controller runs Helm with
+/// `--force-conflicts` and Helm's own server-side applies take the fields that other managers
+/// own [helm-controller]. A plan without the take-over leaves the field out, so the next write
+/// of the chart drops it.
+///
+/// [helm-controller]: https://github.com/k3s-io/helm-controller/blob/v0.17.11/pkg/apis/helm.cattle.io/v1/types.go
+fn taken(body: &mut DynamicObject, place: &Place, take_over: &[Place]) -> bool {
+    let taken = take_over.contains(place);
+    if taken
+        && place.resource.kind == HelmChart::KIND
+        && let Value::Object(fields) = &mut body.data
+        && let Some(Value::Object(spec)) = fields.get_mut("spec")
+    {
+        spec.insert("forceConflicts".to_owned(), Value::Bool(true));
+    }
+    taken
+}
+
 fn op(desired: &Desired, taken: bool) -> Op {
     if desired.field_manager == SETTINGS_FIELD_MANAGER {
         Op::ApplySettings

@@ -3,7 +3,8 @@
 //! helm-controller runs `klipper-helm` in a Job. The Job's condition only says that it ran out of
 //! retries; Helm's error exists in the log of its Pods, and Kubernetes removes the Pods and their
 //! events soon after. This module reads the newest Pod while it exists and gives it to
-//! [`zeabur_catalog_engine::job_failure`], which keeps only a category of the error.
+//! [`zeabur_catalog_engine::job_failure`], which keeps only a category of the error and, for a
+//! field conflict, the object, the managers and the fields.
 //!
 //! The caller needs the `get` and `list` verbs on `pods` and the `get` verb on `pods/log` in the
 //! `kube-system` namespace.
@@ -15,7 +16,7 @@ use kube::Api;
 use kube::api::LogParams;
 use kube_core::params::ListParams;
 use zeabur_catalog_engine::job_failure::{
-    Cause, condition, decide, describe, image_pull_failed, newest,
+    Cause, Conflict, condition, conflict, decide, describe, image_pull_failed, newest,
 };
 use zeabur_catalog_engine::objects::{CHART_NAMESPACE, HelmChart, HelmChartConfig};
 use zeabur_catalog_engine::plan::StepPlan;
@@ -27,20 +28,25 @@ const LOG_BYTES: i64 = 16 * 1024;
 /// The most lines of a Pod's log that are read, counted from the end.
 const LOG_LINES: i64 = 100;
 
-/// The cause of a failed step, from the Pods of its Job.
-async fn cause(pods: &Api<Pod>, job: &str) -> Cause {
+/// The cause of a failed step, from the Pods of its Job, and the conflict its log names.
+async fn cause(pods: &Api<Pod>, job: &str) -> (Cause, Option<Conflict>) {
     let list = pods
         .list(&ListParams::default().labels(&format!("job-name={job}")))
         .await;
     let Ok(list) = list else {
-        return Cause::Unreadable;
+        return (Cause::Unreadable, None);
     };
     let pod = newest(&list.items);
     let log = match pod.filter(|p| !image_pull_failed(p)) {
         Some(pod) => read_log(pods, pod).await,
         None => None,
     };
-    decide(pod, log.as_deref())
+    let cause = decide(pod, log.as_deref());
+    let found = log
+        .as_deref()
+        .filter(|_| cause == Cause::FieldConflict)
+        .and_then(conflict);
+    (cause, found)
 }
 
 /// The tail of the Pod's log, or `None` when it cannot be read.
@@ -68,5 +74,7 @@ pub(crate) async fn explain(cluster: &KubeCluster, step: &StepPlan) -> Option<St
     let pods: Api<Pod> = Api::namespaced(cluster.client().clone(), CHART_NAMESPACE);
     let job = jobs.get_opt(&name).await.ok()?;
     let (reason, at) = job.as_ref().map_or((None, None), condition);
-    Some(describe(&name, reason, at, cause(&pods, &name).await))
+    let (cause, conflict) = cause(&pods, &name).await;
+    let why = describe(&name, reason, at, cause);
+    Some(conflict.map_or_else(|| why.clone(), |c| format!("{why}: {c}")))
 }

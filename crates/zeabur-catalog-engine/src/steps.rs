@@ -484,6 +484,7 @@ pub fn chart_object(
             target_namespace: Some(chart.namespace.to_owned()),
             failure_policy: Some(FailurePolicy::Abort),
             values_content,
+            force_conflicts: false,
         },
         status: None,
     })

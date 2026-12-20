@@ -113,6 +113,9 @@ pub struct HelmChartSpec {
     /// The values, as YAML.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub values_content: Option<String>,
+    /// Helm forces its server-side applies (`--force-conflicts`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub force_conflicts: bool,
 }
 
 /// `HelmChart.spec.failurePolicy`.
