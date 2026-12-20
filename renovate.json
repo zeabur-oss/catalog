@@ -138,6 +138,13 @@
   ],
   "packageRules": [
     {
+      "description": "Review Velero chart, server and AWS plugin together for CRD compatibility on reinstall",
+      "matchFileNames": ["components/velero/component.yaml"],
+      "matchDatasources": ["helm", "docker"],
+      "groupName": "Velero chart and images",
+      "automerge": false
+    },
+    {
       "description": "The kind node, k3s and RKE2 follow one Kubernetes minor; a minor bump changes them together",
       "matchPackageNames": [
         "kindest/node",

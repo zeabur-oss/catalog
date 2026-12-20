@@ -47,6 +47,19 @@ Removing Velero deletes its Deployment. Backups and restores stop. The CRDs, and
 
 ## Troubleshooting
 
+### Reinstall fails with a conflict on spec.versions
+
+Helm installs the CRDs bundled in the chart before the upgrade hook runs.
+A previous installation can leave CRDs owned by `velero-cli`. If the chart
+ships a different schema, Helm can fail before the hook can update it.
+Keep the CRDs and the backup objects. Compare the chart with the server
+version before retrying. Deleting a CRD removes its custom resources.
+
+After rendering the catalog, run `bash scripts/ci/velero-crds.sh` to compare
+the bundled version lists with the schemas embedded in the pinned CLI.
+A difference flags a review, including changes to descriptions and printer
+columns. It does not prove a conflict on a particular cluster.
+
 ### A backup fails because there is no location
 
 `kubectl -n velero get backupstoragelocations` lists nothing until a location is set. Pick a destination on the Backups page, or create one as shown above.

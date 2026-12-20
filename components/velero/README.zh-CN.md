@@ -47,6 +47,17 @@ kubectl -n velero get secret velero-backup-key -o yaml > velero-backup-key.yaml
 
 ## 故障排除
 
+### 重新安装时 spec.versions 发生冲突
+
+Helm 先安装 Chart 自带的 CRD，再执行升级钩子。如果上次安装留下了由
+`velero-cli` 管理的 CRD，且 Chart 自带的结构不同，Helm 可能在执行钩子前
+就失败。请保留 CRD 和备份对象，核对 Chart 与服务端版本后再重试。
+删除 CRD 也会删除该类型的自定义资源。
+
+生成 catalog 部署清单后，运行 `bash scripts/ci/velero-crds.sh`，
+即可比较自带的版本列表和指定 CLI 版本的结构。检查也会列出说明文字和
+显示列的差异，是否冲突仍需根据集群现状判断。
+
 ### 没有存储位置，备份失败
 
 设置存储位置之前，`kubectl -n velero get backupstoragelocations` 什么都不会列出。在备份页面选一个目的地，或照上面的方式创建一个。
