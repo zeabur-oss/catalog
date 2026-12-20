@@ -17,33 +17,6 @@ provides: {capability: volume-backup}
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 releases:
-  - name: k8up-crds
-    type: manifest
-    namespace: k8up-system
-    # Helm creates the chart's crds/ once and never upgrades it; these are the same files at the chart's tag.
-    urls:
-      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_archives.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_backups.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_checks.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_podconfigs.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_prebackuppods.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_prunes.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_restores.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_schedules.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_snapshots.yaml
-    # renovate: datasource=github-tags depName=k8up-io/k8up extractVersion=^k8up-(?<version>.+)$
-    version: 4.10.1
-    urlDigests:
-      - sha256:00efc3072c28d22b056587b308c0022a78f5d97ef9298589fecbf1139eda8489
-      - sha256:117ce1a1a571d67b7a1aeb8389b4c31526f4fe96f420cc1eb5ac37d8e0e9e12c
-      - sha256:57312d717f25eb6a16016644d759d6cc04a4af4fdc8a401f59c2c1d490a36794
-      - sha256:8246296be01111e85ae2fc5f0721b05f0bed8a320e3917a6fff01716a55b82d2
-      - sha256:cc5be08243522eec080e722946675106d110d7f34ba11cde04f64893e93a519c
-      - sha256:fefd2cc5fb46424a328073096b336a785810b5b7e19f55c75fa1c146853334c3
-      - sha256:a16d5869c4d97a7618f0a8d9c617cbed7537071f38f758f9f8f3645ae5d54ce4
-      - sha256:9951322265935210623c2190557adb1cc24798fdfe763dbabfe32a50506fc194
-      - sha256:881b82feaefca9e8041af9116e9f4d31e77b897cafadef161d47e2f7f77a84ac
-
   - name: k8up
     type: helm
     namespace: k8up-system

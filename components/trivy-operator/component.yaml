@@ -17,40 +17,6 @@ provides: {capability: vulnerability-scanning}
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 releases:
-  - name: trivy-operator-crds
-    type: manifest
-    namespace: trivy-system
-    # Helm creates the chart's crds/ once and never upgrades it. The chart copies these files from the
-    # operator's own tag, which is the chart's appVersion.
-    urls:
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clustercompliancereports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clusterconfigauditreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clusterinfraassessmentreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clusterrbacassessmentreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clustersbomreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clustervulnerabilityreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_configauditreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_exposedsecretreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_infraassessmentreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_rbacassessmentreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_sbomreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_vulnerabilityreports.yaml
-    # renovate: datasource=github-tags depName=aquasecurity/trivy-operator extractVersion=^v(?<version>.+)$
-    version: 0.37.0
-    urlDigests:
-      - sha256:43d7eee869b4ecccf92abbc023799fe7373504fec0766ee07f75f86cae0771dd
-      - sha256:8f65fcf11110b9b1d32b8c9b346649a9e6337d149988977b7927c330507d5fe9
-      - sha256:5fcca8034198a2da7b367f781ab8c179ee8245b18628bc2e484a08dd994c6ff8
-      - sha256:f55d6fa1da58032c313e1118ca4677bf251ef7d10c23b828783793a1395f6bdb
-      - sha256:468e94b5bf636770fbcf91b5641a10a5fe1e028061d767be4f49341fb196df59
-      - sha256:f1eca94b114aeaddbf98398ab4bfb7dbf91b03f00ca150327d71eb4e89103157
-      - sha256:f897f1d0e53f6a74f09b400e9c883c2c3d893eb540a0467b3f5bc9e8e7ca2e1c
-      - sha256:8a6ec97078f86a20bd3ab28dcaf74afdde25d4ab6ff2f5820ccd51626a6b77af
-      - sha256:3da034233fd1235d596363efddfb34124831089fa349b0534fada0be4d0c924d
-      - sha256:2c3c1b937acf022182a11dbeddc122bd82632e28022b55bc8dc10626ab60529a
-      - sha256:dfcba10c6676523bd5df03857b118d70b5077da5b5d1882bb5dbe8d1a5663ad3
-      - sha256:9d5315dba7a0545c3fe78cbc44a9b70a10e011ad55232d297fc8a54b04aca3c8
-
   - name: trivy-operator
     type: helm
     namespace: trivy-system

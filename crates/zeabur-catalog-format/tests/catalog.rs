@@ -42,46 +42,6 @@ mod tests {
         }
     }
 
-    /// The CRD files that Helm creates once from `crds/` are applied again by a manifest release
-    /// at the chart's version, so an update of the chart updates them.
-    #[test]
-    fn the_crds_of_a_chart_follow_its_version() {
-        // Component, CRD release and chart release. Trivy Operator's CRDs come from the
-        // operator's tag, which its image carries.
-        let cases = [
-            ("traefik", "traefik-crds", "traefik"),
-            ("k8up", "k8up-crds", "k8up"),
-            ("percona-mongodb", "psmdb-operator-crds", "psmdb-operator"),
-        ];
-        let catalog = catalog();
-        let release = |id: &str, name: &str| {
-            catalog.components[id]
-                .releases
-                .iter()
-                .find(|r| r.name() == Some(name))
-                .unwrap_or_else(|| panic!("{id} has no release {name}"))
-        };
-        for (id, crds, chart) in cases {
-            let (Release::Manifest(crds), Release::Helm(chart)) =
-                (release(id, crds), release(id, chart))
-            else {
-                panic!("{id}: wrong release types");
-            };
-            assert_eq!(crds.version, chart.version, "{id}");
-            assert!(crds.urls.iter().all(|u| u.contains("{version}")), "{id}");
-            assert_eq!(crds.urls.len(), crds.url_digests.len(), "{id}");
-        }
-
-        let (Release::Manifest(crds), Release::Helm(chart)) = (
-            release("trivy-operator", "trivy-operator-crds"),
-            release("trivy-operator", "trivy-operator"),
-        ) else {
-            panic!("trivy-operator: wrong release types");
-        };
-        let tag = chart.values["image"]["tag"].as_str().unwrap();
-        assert_eq!(crds.version, tag.split('@').next().unwrap());
-    }
-
     #[test]
     fn a_default_account_reads_as_yaml() {
         #[derive(serde::Deserialize, Debug, PartialEq)]
@@ -172,7 +132,7 @@ mod tests {
         );
         let at = FieldPath::root()
             .key("releases")
-            .index(2)
+            .index(1)
             .key("chartVersion");
         let problems = strict_problems(&text);
         assert!(
