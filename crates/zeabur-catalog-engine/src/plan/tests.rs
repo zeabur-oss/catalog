@@ -7,13 +7,14 @@ use std::collections::BTreeMap;
 
 use k8s_openapi::api::apps::v1::Deployment;
 use k8s_openapi::api::core::v1::Node;
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::{FieldsV1, ManagedFieldsEntry};
 use serde_json::json;
 
 use super::*;
 use crate::cluster::fake::{FakeCluster, ready};
 use crate::facts::facts;
 use crate::install::fixture::{fixed_bytes, manifests, snapshot};
-use crate::job::ReleaseSpec;
+use crate::job::{ReleaseSpec, Step};
 
 fn object(value: Value) -> DynamicObject {
     serde_json::from_value(value).unwrap()
@@ -1042,4 +1043,78 @@ fn a_removal_job_waits_for_a_packaged_target_to_take_its_new_config() {
         .unwrap()[0];
     let spec: crate::job::Spec = serde_json::from_str(argument).unwrap();
     assert_eq!(spec.settle, ["traefik"]);
+}
+
+/// A cluster with Velero installed through a `HelmChart`, before components had Jobs, with a
+/// limit set on its `HelmChartConfig` by `kubectl`.
+fn velero_by_helm_chart() -> FakeCluster {
+    let cluster = k3s(true);
+    let install = plan(&cluster, Action::Install, "velero", &velero_given()).unwrap();
+    write(&cluster, &install, &["velero"]);
+    let configs = erase::<HelmChartConfig>();
+    let mut config = cluster
+        .object(&configs, Some(CHART_NAMESPACE), "velero")
+        .unwrap();
+    config.data["spec"]["values"]["resources"] = json!({"limits": {"memory": "1Gi"}});
+    config.metadata.managed_fields = Some(vec![
+        ManagedFieldsEntry {
+            manager: Some(SETTINGS_FIELD_MANAGER.to_owned()),
+            operation: Some("Apply".to_owned()),
+            fields_v1: Some(FieldsV1(
+                json!({"f:spec": {"f:values": {"f:configuration": {}}}}),
+            )),
+            ..ManagedFieldsEntry::default()
+        },
+        ManagedFieldsEntry {
+            manager: Some("kubectl".to_owned()),
+            operation: Some("Apply".to_owned()),
+            fields_v1: Some(FieldsV1(
+                json!({"f:spec": {"f:values": {"f:resources": {"f:limits": {"f:memory": {}}}}}}),
+            )),
+            ..ManagedFieldsEntry::default()
+        },
+    ]);
+    cluster.put(&configs, config);
+    cluster
+}
+
+/// Given Velero installed through a `HelmChart`, when its Job is planned, then the Job takes the
+/// release over from helm-controller first and deletes the `HelmChart` last, and what `kubectl`
+/// set in the config is its Overrides Secret.
+#[test]
+fn a_job_takes_over_a_release_a_helm_chart_installed() {
+    let cluster = velero_by_helm_chart();
+    let jobs = component_jobs(&cluster, "velero", &Values::new());
+    let velero = jobs.iter().find(|j| j.component == "velero").unwrap();
+    let ReleaseSpec::Helm(chart) = &velero.spec.releases[0] else {
+        panic!("{:?}", velero.spec.releases[0]);
+    };
+    assert_eq!(chart.helm_chart.as_deref(), Some("velero"));
+    let steps = velero.spec.releases[0].steps();
+    assert_eq!(steps.first(), Some(&Step::Adopt));
+    assert_eq!(steps.last(), Some(&Step::Retire));
+    let (overrides, _) = secret_text(velero, "velero-velero-overrides", VALUES_KEY);
+    assert!(overrides.contains("memory: 1Gi"), "{overrides}");
+    assert!(!overrides.contains("configuration"), "{overrides}");
+    let (person, _) = secret_text(velero, "velero-velero-person", VALUES_KEY);
+    assert!(person.contains("configuration"), "{person}");
+    assert!(!person.contains("memory"), "{person}");
+}
+
+/// Given Velero installed through a `HelmChart`, when its removal Job is planned, then the Job
+/// takes the release over before it uninstalls it, and deletes the `HelmChart` after.
+#[test]
+fn a_removal_job_takes_over_a_release_a_helm_chart_installed() {
+    let cluster = velero_by_helm_chart();
+    let removal = removal_job(&cluster, "velero").unwrap();
+    let chart = removal
+        .spec
+        .remove
+        .iter()
+        .find(|r| matches!(r, ReleaseSpec::Helm(_)))
+        .unwrap();
+    assert_eq!(
+        chart.removal_steps(),
+        [Step::Adopt, Step::Uninstall, Step::Retire]
+    );
 }

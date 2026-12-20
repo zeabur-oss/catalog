@@ -106,15 +106,20 @@ fn spec_of(object: &DynamicObject) -> Result<HelmChartConfigSpec, HoldsError> {
 /// [ssa]: https://kubernetes.io/docs/reference/using-api/server-side-apply/#field-management
 fn layer_holds(layer: &Values, found: &DynamicObject) -> Result<bool, HoldsError> {
     let found_values = spec_of(found)?.values.unwrap_or_default();
-    let Some(entries) = found.metadata.managed_fields.as_ref() else {
+    if found.metadata.managed_fields.is_none() {
         return Ok(&found_values == layer);
-    };
+    }
     if !values_cover(&found_values, layer) {
         return Ok(false);
     }
+    let owned = settings_paths(found)?;
+    Ok(owned.iter().all(|path| in_layer(layer, path)))
+}
+
+/// The paths under `spec.values` that [`SETTINGS_FIELD_MANAGER`] owns.
+fn settings_paths(found: &DynamicObject) -> Result<Vec<Vec<String>>, HoldsError> {
     let mut owned = Vec::new();
-    for entry in entries
-        .iter()
+    for entry in (found.metadata.managed_fields.iter().flatten())
         .filter(|e| e.manager.as_deref() == Some(SETTINGS_FIELD_MANAGER))
     {
         let Some(fields) = &entry.fields_v1 else {
@@ -129,7 +134,64 @@ fn layer_holds(layer: &Values, found: &DynamicObject) -> Result<bool, HoldsError
             values.leaves(&mut Vec::new(), &mut owned);
         }
     }
-    Ok(owned.iter().all(|path| in_layer(layer, path)))
+    Ok(owned)
+}
+
+/// The `spec.values` of a `HelmChartConfig` the engine wrote, as the person's layer, what
+/// [`SETTINGS_FIELD_MANAGER`] owns, and the rest, which someone else set. Without field
+/// managers, all of it is the person's.
+///
+/// # Errors
+///
+/// The spec or the managed fields cannot be read.
+pub(super) fn split_config_values(found: &DynamicObject) -> Result<(Values, Values), HoldsError> {
+    let mut rest = spec_of(found)?.values.unwrap_or_default();
+    if found.metadata.managed_fields.is_none() {
+        return Ok((rest, Values::new()));
+    }
+    let mut person = Values::new();
+    for path in settings_paths(found)? {
+        if let Some(value) = take_at(&mut rest, &path) {
+            insert_at(&mut person, &path, value);
+        }
+    }
+    Ok((person, rest))
+}
+
+/// Takes the value at `path` out of `values`, and drops the mappings it leaves empty.
+fn take_at(values: &mut Values, path: &[String]) -> Option<serde_json::Value> {
+    match path {
+        [] => None,
+        [leaf] => values.remove(leaf),
+        [key, rest @ ..] => {
+            let serde_json::Value::Object(child) = values.get_mut(key)? else {
+                return None;
+            };
+            let taken = take_at(child, rest);
+            if child.is_empty() {
+                values.remove(key);
+            }
+            taken
+        }
+    }
+}
+
+/// Puts `value` at `path` below `values`, making the mappings on the way.
+fn insert_at(values: &mut Values, path: &[String], value: serde_json::Value) {
+    match path {
+        [] => {}
+        [leaf] => {
+            values.insert(leaf.clone(), value);
+        }
+        [key, rest @ ..] => {
+            let child = values
+                .entry(key.clone())
+                .or_insert_with(|| serde_json::Value::Object(Values::new()));
+            if let serde_json::Value::Object(map) = child {
+                insert_at(map, rest, value);
+            }
+        }
+    }
 }
 
 /// Whether the layer has a value at `path`: a key of the layer, then keys of the mappings below.
@@ -416,6 +478,52 @@ mod tests {
         let mut found = chart.clone();
         found.data["spec"]["valuesContent"] = json!("a: 1\n");
         assert!(held(&chart, &found));
+    }
+
+    /// Given a `HelmChartConfig` the person and `kubectl` both set, when the engine moves it into
+    /// the Job's values Secrets, then the person's keys and the rest part by field manager.
+    #[test]
+    fn a_config_splits_into_the_persons_layer_and_the_rest() {
+        let mut found = object(json!({
+            "apiVersion": "helm.cattle.io/v1", "kind": "HelmChartConfig",
+            "metadata": {"name": "velero", "namespace": "kube-system"},
+            "spec": {"values": {
+                "configuration": {"bucket": "backups", "region": "x"},
+                "resources": {"limits": {"memory": "1Gi"}},
+            }},
+        }));
+        let (person, rest) = split_config_values(&found).unwrap();
+        assert_eq!(Value::Object(person), found.data["spec"]["values"]);
+        assert!(rest.is_empty());
+
+        found.metadata.managed_fields = Some(vec![
+            ManagedFieldsEntry {
+                manager: Some(SETTINGS_FIELD_MANAGER.to_owned()),
+                operation: Some("Apply".to_owned()),
+                fields_v1: Some(FieldsV1(
+                    json!({"f:spec": {"f:values": {"f:configuration": {"f:bucket": {}}}}}),
+                )),
+                ..ManagedFieldsEntry::default()
+            },
+            ManagedFieldsEntry {
+                manager: Some("kubectl".to_owned()),
+                operation: Some("Apply".to_owned()),
+                fields_v1: Some(FieldsV1(json!({"f:spec": {"f:values": {
+                    "f:configuration": {"f:region": {}},
+                    "f:resources": {"f:limits": {"f:memory": {}}},
+                }}}))),
+                ..ManagedFieldsEntry::default()
+            },
+        ]);
+        let (person, rest) = split_config_values(&found).unwrap();
+        assert_eq!(
+            Value::Object(person),
+            json!({"configuration": {"bucket": "backups"}})
+        );
+        assert_eq!(
+            Value::Object(rest),
+            json!({"configuration": {"region": "x"}, "resources": {"limits": {"memory": "1Gi"}}})
+        );
     }
 
     /// Given a `fieldsV1` of the settings manager with a key of no kind, when the plan compares

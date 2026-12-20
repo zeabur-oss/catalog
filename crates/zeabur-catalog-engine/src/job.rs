@@ -131,6 +131,18 @@ impl ReleaseSpec {
     #[must_use]
     pub const fn steps(&self) -> &'static [Step] {
         match self {
+            Self::Helm(ChartSpec {
+                helm_chart: Some(_),
+                ..
+            }) => &[
+                Step::Adopt,
+                Step::Pull,
+                Step::Template,
+                Step::Crds,
+                Step::Upgrade,
+                Step::Wait,
+                Step::Retire,
+            ],
             Self::Helm(_) => &[
                 Step::Pull,
                 Step::Template,
@@ -157,6 +169,10 @@ impl ReleaseSpec {
     #[must_use]
     pub const fn removal_steps(&self) -> &'static [Step] {
         match self {
+            Self::Helm(ChartSpec {
+                helm_chart: Some(_),
+                ..
+            }) => &[Step::Adopt, Step::Uninstall, Step::Retire],
             Self::Helm(_) => &[Step::Uninstall],
             Self::Inline(_) | Self::Manifest(_) => &[Step::Prune],
         }
@@ -196,6 +212,11 @@ pub struct ChartSpec {
     pub chart_digest: String,
     /// The values files, in the order `helm upgrade -f` merges them.
     pub values: Vec<String>,
+    /// The `HelmChart`, and its `HelmChartConfig`, in `kube-system` that the engine wrote for
+    /// the release before it installed through a Job: the Job takes the release over from
+    /// helm-controller and deletes them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub helm_chart: Option<String>,
 }
 
 /// An inline release.
@@ -239,6 +260,9 @@ pub struct ManifestFile {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Step {
+    /// The `helmcharts.helm.cattle.io/unmanaged` annotation on the release's `HelmChart` and
+    /// its finalizer cleared, so helm-controller leaves the release alone and runs no uninstall.
+    Adopt,
     /// `helm pull` and the digest check.
     Pull,
     /// The download of a manifest release's files and their SHA-256 check.
@@ -257,6 +281,9 @@ pub enum Step {
     Uninstall,
     /// The deletion of an `ApplySet`'s members, except namespaces and CRDs, then of its parent.
     Prune,
+    /// The deletion of the release's `HelmChart`, after [`Step::Adopt`] again, its
+    /// `HelmChartConfig` and the `ClusterRoleBinding` helm-controller made for it.
+    Retire,
 }
 
 impl Step {
@@ -264,6 +291,7 @@ impl Step {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::Adopt => "adopt",
             Self::Pull => "pull",
             Self::Fetch => "fetch",
             Self::Template => "template",
@@ -273,6 +301,7 @@ impl Step {
             Self::Wait => "wait",
             Self::Uninstall => "uninstall",
             Self::Prune => "prune",
+            Self::Retire => "retire",
         }
     }
 }
@@ -887,6 +916,7 @@ fn chart_release(
                 .iter()
                 .map(|layer| layer.path(component, &chart.name))
                 .collect(),
+            helm_chart: None,
         }),
     ))
 }
@@ -1001,6 +1031,24 @@ fn catalog_secret(component: &str, release: &str, namespace: &str, data: (&str, 
         )])),
         ..Secret::default()
     }
+}
+
+/// The Secret of `layer` of a chart release as an object the engine writes before the Job.
+pub(crate) fn values_secret_object(
+    component: &str,
+    release: &str,
+    layer: Layer,
+    namespace: &str,
+    values: &Values,
+) -> Result<Desired, Refusal> {
+    Ok(Desired {
+        object: dynamic(&values_secret(
+            component, release, layer, namespace, values,
+        )?)
+        .map_err(broken(component))?,
+        namespace: namespace.to_owned(),
+        field_manager: FIELD_MANAGER,
+    })
 }
 
 /// The Secret of `layer` of a chart release, with `values` under [`VALUES_KEY`].
@@ -1330,6 +1378,7 @@ mod tests {
                         "/values/cert-manager/cert-manager/person.yaml".to_owned(),
                         "/values/cert-manager/cert-manager/overrides.yaml".to_owned(),
                     ],
+                    helm_chart: None,
                 }),
                 ReleaseSpec::Inline(ObjectsSpec {
                     name: "issuers".to_owned(),

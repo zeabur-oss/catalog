@@ -18,7 +18,7 @@ use zeabur_catalog_engine::job::{
     conflicts, manifest_objects, object_refs,
 };
 use zeabur_catalog_engine::objects::{
-    CHART_VERSION, COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR,
+    CHART_NAMESPACE, CHART_VERSION, COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR,
 };
 
 use crate::tool::{capture, stream};
@@ -202,6 +202,61 @@ fn delete_values(component: &str) -> Result<(), String> {
     .map(drop)
 }
 
+/// Marks the `HelmChart` `name` unmanaged and clears its finalizer, so helm-controller neither
+/// acts on it nor uninstalls the release when it is deleted.
+fn adopt(name: &str) -> Result<(), String> {
+    let patch = r#"{"metadata":{"annotations":{"helmcharts.helm.cattle.io/unmanaged":"true"},"finalizers":null}}"#;
+    let found = capture(Command::new("kubectl").args([
+        "get",
+        "--ignore-not-found",
+        "--output=name",
+        "--namespace",
+        CHART_NAMESPACE,
+        "helmcharts.helm.cattle.io",
+        name,
+    ]))?;
+    if found.iter().all(u8::is_ascii_whitespace) {
+        return Ok(());
+    }
+    capture(Command::new("kubectl").args([
+        "patch",
+        "--namespace",
+        CHART_NAMESPACE,
+        "helmcharts.helm.cattle.io",
+        name,
+        "--type=merge",
+        "--patch",
+        patch,
+    ]))
+    .map(drop)
+}
+
+/// Deletes the `HelmChart` `name` after [`adopt`], its `HelmChartConfig` and the
+/// `ClusterRoleBinding` helm-controller bound to `cluster-admin` for it.
+fn retire(name: &str) -> Result<(), String> {
+    adopt(name)?;
+    for resource in [
+        "helmcharts.helm.cattle.io",
+        "helmchartconfigs.helm.cattle.io",
+    ] {
+        capture(Command::new("kubectl").args([
+            "delete",
+            "--ignore-not-found",
+            "--namespace",
+            CHART_NAMESPACE,
+            resource,
+            name,
+        ]))?;
+    }
+    capture(Command::new("kubectl").args([
+        "delete",
+        "--ignore-not-found",
+        "clusterrolebinding",
+        &format!("helm-{CHART_NAMESPACE}-{name}"),
+    ]))
+    .map(drop)
+}
+
 /// The labels of the Helm release's Secrets, by which the engine finds the releases it
 /// installed and their chart version. The component is the release's own, also when a
 /// contributor's Job upgrades it.
@@ -236,6 +291,20 @@ impl Release<'_> {
     fn step(&mut self, step: Step) -> Result<(), String> {
         fs::create_dir_all(&self.dir).map_err(|e| format!("{}: {e}", self.dir.display()))?;
         match (self.of, step) {
+            (
+                ReleaseSpec::Helm(ChartSpec {
+                    helm_chart: Some(name),
+                    ..
+                }),
+                Step::Adopt,
+            ) => adopt(name),
+            (
+                ReleaseSpec::Helm(ChartSpec {
+                    helm_chart: Some(name),
+                    ..
+                }),
+                Step::Retire,
+            ) => retire(name),
             (ReleaseSpec::Helm(chart), Step::Pull) => self.pull(chart),
             (ReleaseSpec::Helm(chart), Step::Template) => self.template_chart(chart),
             (ReleaseSpec::Helm(_), Step::Crds) => self.crds(),
@@ -269,14 +338,31 @@ impl Release<'_> {
                 |line| self.message(Step::Uninstall, line),
             ),
             (ReleaseSpec::Inline(_) | ReleaseSpec::Manifest(_), Step::Prune) => self.prune(),
-            (ReleaseSpec::Helm(_), Step::Fetch | Step::Apply | Step::Prune)
+            (
+                ReleaseSpec::Helm(ChartSpec {
+                    helm_chart: None, ..
+                }),
+                Step::Adopt | Step::Retire,
+            )
+            | (ReleaseSpec::Helm(_), Step::Fetch | Step::Apply | Step::Prune)
             | (
                 ReleaseSpec::Inline(_),
-                Step::Pull | Step::Fetch | Step::Crds | Step::Upgrade | Step::Uninstall,
+                Step::Adopt
+                | Step::Pull
+                | Step::Fetch
+                | Step::Crds
+                | Step::Upgrade
+                | Step::Uninstall
+                | Step::Retire,
             )
             | (
                 ReleaseSpec::Manifest(_),
-                Step::Pull | Step::Crds | Step::Upgrade | Step::Uninstall,
+                Step::Adopt
+                | Step::Pull
+                | Step::Crds
+                | Step::Upgrade
+                | Step::Uninstall
+                | Step::Retire,
             ) => Err(format!(
                 "a {} release has no step {}",
                 kind(self.of),
@@ -628,6 +714,7 @@ mod tests {
                 env!("CARGO_MANIFEST_PATH").to_owned(),
                 "/values/web/person.yaml".to_owned(),
             ],
+            helm_chart: None,
         };
         let files: Vec<&String> = values_files(&chart).collect();
         assert_eq!(files, [env!("CARGO_MANIFEST_PATH")]);
@@ -645,6 +732,7 @@ mod tests {
             version: "39.0.0".to_owned(),
             chart_digest: String::new(),
             values: Vec::new(),
+            helm_chart: None,
         };
         let labels = release_labels(&traefik);
         assert!(labels.contains(&format!("{COMPONENT}=traefik,")));

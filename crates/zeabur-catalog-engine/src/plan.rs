@@ -76,8 +76,8 @@ use crate::inputs::{
 use crate::install::{self, Install, PackagedChart, Refusal, Target, Warning};
 use crate::installed::{InstallSource, semver, written};
 use crate::job::{
-    self as component, ComponentJob, JobTarget, Layer, VALUES_KEY, component_job, job_name,
-    upgrade_contributed,
+    self as component, ComponentJob, JobTarget, Layer, ReleaseSpec, VALUES_KEY, component_job,
+    job_name, upgrade_contributed,
 };
 use crate::objects::{
     CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, HelmChart, HelmChartConfig, INPUTS, MANAGED_BY,
@@ -621,6 +621,7 @@ impl<'a> World<'a> {
                     );
                 }
             }
+            self.adopt(cluster, &mut planned, target).await?;
             jobs.push(planned);
         }
         Ok(jobs)
@@ -712,7 +713,73 @@ impl<'a> World<'a> {
         if !planned.spec.settle.is_empty() {
             planned.job = component::job(&planned.spec, target).map_err(install::broken(id))?;
         }
+        self.adopt(cluster, &mut planned, target).await?;
         Ok(planned)
+    }
+
+    /// The `spec.values` of the `HelmChartConfig` `name` the engine wrote for `component`, split
+    /// into the person's layer and the rest; `None` when there is none.
+    async fn config_values(
+        &self,
+        cluster: &impl Cluster,
+        component: &str,
+        name: &str,
+    ) -> Result<Option<(Map<String, Value>, Map<String, Value>)>, PlanError> {
+        let found = cluster
+            .get(&erase::<HelmChartConfig>(), Some(CHART_NAMESPACE), name)
+            .await
+            .map_err(read_error(format!("HelmChartConfig {name}")))?
+            .filter(|o| ours(&o.metadata, component));
+        Ok(found.map(|f| holds::split_config_values(&f)).transpose()?)
+    }
+
+    /// Makes each chart release of `planned` with a `HelmChart` or `HelmChartConfig` the engine
+    /// wrote retire them in the Job, [`ChartSpec::helm_chart`]. While the `HelmChart` is there,
+    /// what someone else set in the config goes into the release's Overrides Secret; once it is
+    /// gone, an earlier Job wrote that Secret.
+    async fn adopt(
+        &self,
+        cluster: &impl Cluster,
+        planned: &mut ComponentJob,
+        target: &JobTarget<'_>,
+    ) -> Result<(), PlanError> {
+        let written = written(&self.facts.cluster);
+        let mut adopted = false;
+        for release in planned
+            .spec
+            .releases
+            .iter_mut()
+            .chain(&mut planned.spec.remove)
+        {
+            let ReleaseSpec::Helm(chart) = release else {
+                continue;
+            };
+            let name = chart.release_name.clone();
+            let chart_ours =
+                written.get(&format!("{CHART_NAMESPACE}/{name}")) == Some(&chart.component);
+            let config = self.config_values(cluster, &chart.component, &name).await?;
+            if !chart_ours && config.is_none() {
+                continue;
+            }
+            chart.helm_chart = Some(name);
+            adopted = true;
+            if let Some((_, overrides)) = config.filter(|_| chart_ours)
+                && !overrides.is_empty()
+            {
+                planned.objects.push(component::values_secret_object(
+                    &chart.component,
+                    &chart.name,
+                    Layer::Overrides,
+                    target.namespace,
+                    &overrides,
+                )?);
+            }
+        }
+        if adopted {
+            planned.job = component::job(&planned.spec, target)
+                .map_err(install::broken(&planned.component))?;
+        }
+        Ok(())
     }
 
     /// Refuses the removal of `id` while another installed component needs it.
@@ -729,10 +796,11 @@ impl<'a> World<'a> {
     }
 
     /// What earlier installs of `components` wrote: the Person Secret of each chart release in
-    /// `job_namespace`, else the `spec.values` of its `HelmChartConfig`, the [`INPUTS`] of each
+    /// `job_namespace`, else the person's part of its `HelmChartConfig`, the [`INPUTS`] of each
     /// inline release, and the keys of each Secret, where the engine wrote them for the component.
-    /// A release whose layer the caller's [`Moved`] changes goes into the second set, as
-    /// `component/release`.
+    /// A release whose layer the plan writes again goes into the second set, as
+    /// `component/release`: one the caller's [`Moved`] changes, and one a Job reads from a Person
+    /// Secret that is not there yet.
     async fn kept(
         &self,
         cluster: &impl Cluster,
@@ -760,12 +828,16 @@ impl<'a> World<'a> {
                     }
                     None => None,
                 };
-                let mut layer = match person {
-                    Some(layer) => layer,
-                    None => find::<HelmChartConfig>(cluster, Some(CHART_NAMESPACE), name, id)
-                        .await?
-                        .and_then(|c| c.spec.values)
-                        .unwrap_or_default(),
+                let mut layer = if let Some(layer) = person {
+                    layer
+                } else {
+                    let (layer, _) =
+                        (self.config_values(cluster, id, name).await?).unwrap_or_default();
+                    // A Job reads the layer from the Person Secret, which this plan writes.
+                    if job_namespace.is_some() && !layer.is_empty() {
+                        unmigrated.insert(format!("{id}/{}", release.name));
+                    }
+                    layer
                 };
                 let chart = find::<HelmChart>(cluster, Some(CHART_NAMESPACE), name, id).await?;
                 if let Some(chart) = chart
