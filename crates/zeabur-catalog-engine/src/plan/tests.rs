@@ -622,6 +622,36 @@ fn cert_manager_namespace(labels: &Value, warnings: &[&str]) -> Write {
         .clone()
 }
 
+/// Given a `cert-manager` namespace without a level whose Pods break `restricted`, when
+/// cert-manager's Job is planned, then the Job leaves the namespace without a level, as the
+/// install step does.
+#[test]
+fn a_job_keeps_the_level_of_a_namespace_whose_pods_break_the_declared_one() {
+    let cluster = k3s(true);
+    cluster.put(
+        &erase::<Namespace>(),
+        object(json!({"apiVersion": "v1", "kind": "Namespace",
+                      "metadata": {"name": "cert-manager"}})),
+    );
+    cluster.warn_apply(
+        &erase::<Namespace>(),
+        None,
+        "cert-manager",
+        vec![BREAKS_RESTRICTED.to_owned()],
+    );
+    let jobs = component_jobs(&cluster, "cert-manager", &Values::new());
+    let namespace = jobs
+        .iter()
+        .flat_map(|j| &j.objects)
+        .find(|d| {
+            kind(&d.object) == Namespace::KIND
+                && d.object.metadata.name.as_deref() == Some("cert-manager")
+        })
+        .unwrap();
+    let labels = namespace.object.metadata.labels.clone().unwrap_or_default();
+    assert_eq!(labels.get(Level::ENFORCE), None);
+}
+
 fn enforce(write: &Write) -> Option<&str> {
     let labels = write.object.metadata.labels.as_ref()?;
     labels.get(Level::ENFORCE).map(String::as_str)

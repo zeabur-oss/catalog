@@ -75,6 +75,16 @@ pub async fn install_by_jobs(
         complete(cluster, &planned.component, run.deadline).await?;
     }
     if run.health {
+        // The Jobs may have installed the kinds the checks read.
+        let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
+        let world = World::new(
+            run.snapshot,
+            &facts,
+            &labels,
+            &extra,
+            &|_, _, _, _| None,
+            Timestamp::now(),
+        );
         healthy(cluster, &world, component, run.deadline).await?;
     }
     Ok(())

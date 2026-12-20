@@ -623,6 +623,7 @@ impl<'a> World<'a> {
                 }
             }
             self.adopt(cluster, &mut planned, target).await?;
+            keep_levels(cluster, &mut planned.objects).await?;
             jobs.push(planned);
         }
         Ok(jobs)
@@ -1994,6 +1995,38 @@ fn combine(progress: Vec<Progress>) -> Progress {
 /// [k8s-psa-namespace]: https://kubernetes.io/docs/concepts/security/pod-security-admission/#pod-security-admission-labels-for-namespaces
 fn breaks_level(warning: &str) -> bool {
     warning.contains("violate the new PodSecurity enforce level")
+}
+
+/// Keeps the `enforce` level of each namespace in `objects` whose Pods break the level the
+/// component declares, as an install step does.
+async fn keep_levels(cluster: &impl Cluster, objects: &mut [Desired]) -> Result<(), PlanError> {
+    let namespaces = erase::<Namespace>();
+    for desired in objects
+        .iter_mut()
+        .filter(|d| kind(&d.object) == Namespace::KIND)
+    {
+        let Some(name) = desired.object.metadata.name.clone() else {
+            continue;
+        };
+        let Some(found) = cluster
+            .get(&namespaces, None, &name)
+            .await
+            .map_err(read_error(format!("Namespace {name}")))?
+        else {
+            continue;
+        };
+        if !relabels(&desired.object, &found) {
+            continue;
+        }
+        let warnings = cluster
+            .apply(&namespaces, &desired.object, true, true)
+            .await
+            .map_or_else(|_refused| Vec::new(), |written| written.warnings);
+        if warnings.iter().any(|w| breaks_level(w)) {
+            keep_level(&mut desired.object.metadata, &found.metadata);
+        }
+    }
+    Ok(())
 }
 
 /// Keeps the namespace's `enforce` label as it is found, or leaves it out when there is none:
