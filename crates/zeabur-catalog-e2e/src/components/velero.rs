@@ -85,7 +85,7 @@ async fn check(ctx: &mut Context<'_>) -> Result {
 }
 
 /// The server starts again over the chart's CRDs that the removal kept, and reads the store.
-async fn after_reinstall(ctx: &mut Context<'_>) -> Result {
+async fn after_reinstall(ctx: &Context<'_>) -> Result {
     ctx.until(
         Some("velero"),
         "backupstoragelocations.velero.io/default",
