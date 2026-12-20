@@ -75,7 +75,16 @@ pub async fn install_by_jobs(
         complete(cluster, &planned.component, run.deadline).await?;
     }
     if run.health {
-        // The Jobs may have installed the kinds the checks read.
+        healthy(cluster, run, component).await?;
+    }
+    Ok(())
+}
+
+/// Waits until the health checks of `component` pass, and fails on the first that fails. Each
+/// poll reads discovery again: the Jobs may have installed the kinds the checks read.
+async fn healthy(cluster: &KubeCluster, run: &Run<'_>, component: &str) -> Result<(), RunError> {
+    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+    loop {
         let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
         let world = World::new(
             run.snapshot,
@@ -85,19 +94,6 @@ pub async fn install_by_jobs(
             &|_, _, _, _| None,
             Timestamp::now(),
         );
-        healthy(cluster, &world, component, run.deadline).await?;
-    }
-    Ok(())
-}
-
-/// Waits until the health checks of `component` pass, and fails on the first that fails.
-async fn healthy(
-    cluster: &KubeCluster,
-    world: &World<'_>,
-    component: &str,
-    deadline: Instant,
-) -> Result<(), RunError> {
-    loop {
         let checks = world.health(cluster, component).await?;
         if let Some((check, reason)) = checks.iter().find_map(|c| match &c.progress {
             Progress::Failed(reason) => Some((c, reason)),
@@ -111,7 +107,7 @@ async fn healthy(
         if checks.iter().all(|c| c.progress == Progress::Ready) {
             return Ok(());
         }
-        if Instant::now() >= deadline {
+        if Instant::now() >= run.deadline {
             return Err(RunError::Deadline(format!("checks of {component}")));
         }
         sleep(Duration::from_secs(2)).await;

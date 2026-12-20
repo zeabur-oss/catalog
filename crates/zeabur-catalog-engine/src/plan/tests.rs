@@ -592,6 +592,34 @@ fn a_release_installed_elsewhere_is_refused_when_another_release_is_ours() {
     );
 }
 
+/// Given a `VLSingle` that someone else made with the name of VictoriaLogs' inline object, when
+/// VictoriaLogs' Jobs are planned, then they are refused, as the install is.
+#[test]
+fn a_job_is_refused_when_an_inline_object_is_someone_elses() {
+    let vlsingle = served(
+        "operator.victoriametrics.com",
+        "v1",
+        "vlsingles",
+        "VLSingle",
+        true,
+    );
+    let cluster = k3s_serving(true, vec![vlsingle]);
+    cluster.put(
+        &ApiResource::from_gvk_with_plural(
+            &kube_core::GroupVersionKind::gvk("operator.victoriametrics.com", "v1", "VLSingle"),
+            "vlsingles",
+        ),
+        object(
+            json!({"apiVersion": "operator.victoriametrics.com/v1", "kind": "VLSingle",
+                      "metadata": {"name": "victoria-logs", "namespace": "observability"}}),
+        ),
+    );
+    assert!(matches!(
+        try_component_jobs(&cluster, "victoria-logs", &Values::new()),
+        Err(PlanError::Foreign { .. })
+    ));
+}
+
 const BREAKS_RESTRICTED: &str = "existing pods in namespace \"cert-manager\" violate the new \
                                  PodSecurity enforce level \"restricted:latest\"";
 

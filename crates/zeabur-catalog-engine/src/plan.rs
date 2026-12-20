@@ -540,6 +540,8 @@ impl<'a> World<'a> {
             return Err(refusal.into());
         }
         self.refuse_job_releases_elsewhere(&install.steps)?;
+        self.refuse_foreign(cluster, &install.steps, request.take_over)
+            .await?;
         let version = &self.snapshot.index.catalog.version;
         let mut earlier: BTreeSet<String> = self
             .written
@@ -1052,6 +1054,39 @@ impl<'a> World<'a> {
             missing,
             ours,
         })
+    }
+
+    /// Refuses the Jobs when an object of an inline or manifest release exists and the engine did
+    /// not write it for that component, unless the person takes it over, as an install step does.
+    async fn refuse_foreign(
+        &self,
+        cluster: &impl Cluster,
+        steps: &[Step],
+        take_over: &[Place],
+    ) -> Result<(), PlanError> {
+        for step in steps {
+            for desired in &step.objects {
+                let kind = kind(&desired.object);
+                if [Namespace::KIND, HelmChart::KIND, HelmChartConfig::KIND].contains(&kind) {
+                    continue;
+                }
+                let Some(place) = self.place(desired) else {
+                    continue;
+                };
+                if take_over.contains(&place) {
+                    continue;
+                }
+                if let Some(found) = read(cluster, &place).await?
+                    && !ours(&found.metadata, &step.component)
+                {
+                    return Err(PlanError::Foreign {
+                        component: step.component.clone(),
+                        object: format!("{kind} {}", place.name),
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 
     /// [`Self::refuse_releases_elsewhere`] for the Jobs: a release is the engine's when its
