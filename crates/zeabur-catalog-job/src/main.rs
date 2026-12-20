@@ -110,11 +110,12 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
 }
 
 /// The labels of the Helm release's Secrets, by which the engine finds the releases it
-/// installed and their chart version.
-fn release_labels(component: &str, chart: &ChartSpec) -> String {
+/// installed and their chart version. The component is the release's own, also when a
+/// contributor's Job upgrades it.
+fn release_labels(chart: &ChartSpec) -> String {
     format!(
-        "{MANAGED_BY}={MANAGED_BY_ZEABUR},{COMPONENT}={component},{CHART_VERSION}={}",
-        chart.version
+        "{MANAGED_BY}={MANAGED_BY_ZEABUR},{COMPONENT}={},{CHART_VERSION}={}",
+        chart.component, chart.version
     )
 }
 
@@ -258,7 +259,7 @@ impl Release<'_> {
             ])
             .args(self.force())
             .arg("--labels")
-            .arg(release_labels(&self.spec.component, chart));
+            .arg(release_labels(chart));
         for file in values_files(chart) {
             command.arg("--values").arg(file);
         }
@@ -476,6 +477,23 @@ mod tests {
         };
         let files: Vec<&String> = values_files(&chart).collect();
         assert_eq!(files, [env!("CARGO_MANIFEST_PATH")]);
+    }
+
+    #[test]
+    fn a_release_is_labelled_with_its_own_component_whichever_job_upgrades_it() {
+        let traefik = ChartSpec {
+            component: "traefik".to_owned(),
+            name: "traefik".to_owned(),
+            release_name: "traefik".to_owned(),
+            namespace: "kube-system".to_owned(),
+            chart: "traefik".to_owned(),
+            repo: None,
+            version: "39.0.0".to_owned(),
+            chart_digest: String::new(),
+            values: Vec::new(),
+        };
+        let labels = release_labels(&traefik);
+        assert!(labels.contains(&format!("{COMPONENT}=traefik,")));
     }
 
     #[test]
