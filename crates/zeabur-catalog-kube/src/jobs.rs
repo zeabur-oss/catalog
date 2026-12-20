@@ -37,57 +37,52 @@ pub async fn install_by_jobs(
     image: &str,
 ) -> Result<(), RunError> {
     access(cluster).await?;
-    let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
-    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
-    let world = World::new(
-        run.snapshot,
-        &facts,
-        &labels,
-        &extra,
-        &|_, _, _, _| None,
-        Timestamp::now(),
-    );
-    let world = if run.acme_registration {
-        world
-    } else {
-        world.without_acme_registration()
-    };
-    let manifests = downloads(run, &world.downloads(Action::Install, component)?)?;
-    let request = Request {
-        action: Action::Install,
-        component,
-        given: run.given,
-        manifests: &manifests,
-        take_over: &[],
-    };
     let target = JobTarget {
         namespace: NAMESPACE,
         service_account: SERVICE_ACCOUNT,
         image,
     };
-    let jobs = world
-        .component_jobs(cluster, &request, &target, &mut random)
-        .await?;
-    for planned in &jobs {
-        written(&start(cluster, planned, false).await?, &planned.component)?;
-    }
-    for planned in &jobs {
-        complete(cluster, &planned.component, run.deadline).await?;
-    }
-    // The components it needs have checks too, which their Jobs do not wait for.
-    for planned in jobs.iter().filter(|_| run.health) {
-        healthy(cluster, run, &planned.component).await?;
-    }
-    Ok(())
-}
-
-/// Refuses a start that found the component's Job still running: its end is not this run's.
-fn written(started: &Started, component: &str) -> Result<(), RunError> {
-    match started {
-        Started::Written(_) => Ok(()),
-        Started::Running => Err(RunError::Progress(format!(
-            "the Job of {component} still runs; try again when it finishes"
-        ))),
+    'plan: loop {
+        let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
+        let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+        let world = World::new(
+            run.snapshot,
+            &facts,
+            &labels,
+            &extra,
+            &|_, _, _, _| None,
+            Timestamp::now(),
+        );
+        let world = if run.acme_registration {
+            world
+        } else {
+            world.without_acme_registration()
+        };
+        let manifests = downloads(run, &world.downloads(Action::Install, component)?)?;
+        let request = Request {
+            action: Action::Install,
+            component,
+            given: run.given,
+            manifests: &manifests,
+            take_over: &[],
+        };
+        let jobs = world
+            .component_jobs(cluster, &request, &target, &mut random)
+            .await?;
+        for planned in &jobs {
+            if let Started::Running(_) = start(cluster, planned, false).await? {
+                finish(cluster, &planned.component, run.deadline).await?;
+                continue 'plan;
+            }
+        }
+        for planned in &jobs {
+            complete(cluster, &planned.component, run.deadline).await?;
+        }
+        // The components it needs have checks too, which their Jobs do not wait for.
+        for planned in jobs.iter().filter(|_| run.health) {
+            healthy(cluster, run, &planned.component).await?;
+        }
+        return Ok(());
     }
 }
 
@@ -140,38 +135,43 @@ pub async fn remove_by_jobs(
     image: &str,
 ) -> Result<Vec<String>, RunError> {
     access(cluster).await?;
-    let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
-    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
-    let world = World::new(
-        run.snapshot,
-        &facts,
-        &labels,
-        &extra,
-        &|_, _, _, _| None,
-        Timestamp::now(),
-    );
-    let world = if run.acme_registration {
-        world
-    } else {
-        world.without_acme_registration()
-    };
-    let manifests = downloads(run, &world.downloads(Action::Remove, component)?)?;
-    let request = Request {
-        action: Action::Remove,
-        component,
-        given: run.given,
-        manifests: &manifests,
-        take_over: &[],
-    };
     let target = JobTarget {
         namespace: NAMESPACE,
         service_account: SERVICE_ACCOUNT,
         image,
     };
-    let planned = world
-        .component_removal_job(cluster, &request, &target)
-        .await?;
-    written(&start(cluster, &planned, false).await?, component)?;
+    loop {
+        let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
+        let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+        let world = World::new(
+            run.snapshot,
+            &facts,
+            &labels,
+            &extra,
+            &|_, _, _, _| None,
+            Timestamp::now(),
+        );
+        let world = if run.acme_registration {
+            world
+        } else {
+            world.without_acme_registration()
+        };
+        let manifests = downloads(run, &world.downloads(Action::Remove, component)?)?;
+        let request = Request {
+            action: Action::Remove,
+            component,
+            given: run.given,
+            manifests: &manifests,
+            take_over: &[],
+        };
+        let planned = world
+            .component_removal_job(cluster, &request, &target)
+            .await?;
+        match start(cluster, &planned, false).await? {
+            Started::Running(_) => finish(cluster, component, run.deadline).await?,
+            Started::Written(_) => break,
+        }
+    }
     complete(cluster, component, run.deadline).await?;
     let mut leftovers = vec![
         "customresourcedefinitions".to_owned(),
@@ -187,6 +187,17 @@ pub async fn remove_by_jobs(
         );
     }
     Ok(leftovers)
+}
+
+/// Waits until the Job of `component` that another caller started finishes, either way.
+async fn finish(cluster: &KubeCluster, component: &str, deadline: Instant) -> Result<(), RunError> {
+    let resource = ApiResource::erase::<Job>(&());
+    let name = zeabur_catalog_engine::job::job_name(component);
+    until(cluster, &resource, Some(NAMESPACE), &name, deadline, |o| {
+        finished(o).is_some()
+    })
+    .await?;
+    Ok(())
 }
 
 /// Waits until the Job of `component` is Complete, or answers its outcome when it failed.
@@ -306,19 +317,4 @@ async fn access(cluster: &KubeCluster) -> Result<(), RunError> {
         .await
         .map_err(apply_error("the Job ClusterRoleBinding"))?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use zeabur_catalog_engine::cluster::Written;
-
-    use super::*;
-
-    /// Given a start that found the component's Job running, when the run goes on, then it fails
-    /// rather than wait for that Job and report its end as its own.
-    #[test]
-    fn a_start_that_finds_the_job_running_is_refused() {
-        assert!(written(&Started::Running, "crowdsec").is_err());
-        assert!(written(&Started::Written(Written::default()), "crowdsec").is_ok());
-    }
 }

@@ -39,6 +39,7 @@ use crate::install::{Refusal, broken};
 use crate::objects::{
     COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE, SETTINGS_FIELD_MANAGER,
 };
+use crate::plan::Action;
 use crate::snapshot::ComponentFile;
 use crate::steps::{
     Desired, downloads_of, dynamic, inline_objects, mark, namespace_and_secrets, objects_of, stamp,
@@ -89,6 +90,8 @@ pub struct ComponentJob {
 pub struct Spec {
     /// The component.
     pub component: String,
+    /// Whether the Job installs the component or removes it.
+    pub action: Action,
     /// Its `sourceDigest`, which the Job writes on the objects of manifest releases.
     pub source_digest: String,
     /// The catalog release, which the Job writes on the objects of manifest releases.
@@ -597,12 +600,8 @@ pub fn component_job(
 ) -> Result<ComponentJob, Refusal> {
     let broken = broken(&file.id);
     let mut objects = namespace_and_secrets(file, catalog_version, inputs, namespace_labels)?;
-    let namespaces: Vec<String> = file
-        .declaration
-        .releases
-        .iter()
-        .filter_map(Release::namespace)
-        .map(str::to_owned)
+    let namespaces: Vec<String> = (file.declaration.releases.iter())
+        .filter_map(|r| r.namespace().map(str::to_owned))
         .collect();
     let mut releases = Vec::new();
     for release in &file.declaration.releases {
@@ -680,6 +679,7 @@ pub fn component_job(
     let spec = Spec {
         component: file.id.clone(),
         source_digest: file.source_digest.clone(),
+        action: Action::Install,
         catalog_version: catalog_version.to_owned(),
         releases,
         remove: Vec::new(),
@@ -757,8 +757,9 @@ pub fn object_refs(text: &str) -> Result<Vec<ObjectRef>, String> {
 /// What [`start`] did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Started {
-    /// The Job of the component still runs: nothing was written.
-    Running,
+    /// The Job of the component still runs, to install or to remove it: nothing was written.
+    /// The caller waits until it finishes and plans again.
+    Running(Action),
     /// The Job was written.
     Written(Written),
 }
@@ -768,8 +769,9 @@ pub enum Started {
 /// The Job is the component's lock. It deletes the finished Job of the same name with its `uid`
 /// as the precondition, so of two callers only one goes on, and writes the new Job suspended.
 /// Only then it writes the objects (namespaces first, each dry-run before it is written), and
-/// at last lets the Job run. With `force_conflicts`, the Job takes over the fields another field
-/// manager owns.
+/// at last lets the Job run. When an object fails, it deletes the suspended Job by its `uid`, so
+/// the component is not locked. With `force_conflicts`, the Job takes over the fields another
+/// field manager owns.
 ///
 /// # Errors
 ///
@@ -788,7 +790,7 @@ pub async fn start(
             .and_then(serde_json::from_value)
             .map_err(|e| ClusterError::Decode(e.to_string()))?;
         if !finished(&job) {
-            return Ok(Started::Running);
+            return Ok(Started::Running(running_action(&job)?));
         }
         let preconditions = Preconditions {
             uid: object.metadata.uid,
@@ -799,7 +801,9 @@ pub async fn start(
             .await
         {
             Ok(_) => {}
-            Err(e) if e.is_not_found() || e.is_conflict() => return Ok(Started::Running),
+            Err(e) if e.is_not_found() || e.is_conflict() => {
+                return Ok(Started::Running(planned.spec.action));
+            }
             Err(e) => return Err(e),
         }
     }
@@ -822,14 +826,32 @@ pub async fn start(
     }
     let suspended = job_object(&job, true)?;
     cluster.apply(&jobs, &suspended, false, true).await?;
-    cluster.apply(&jobs, &suspended, false, false).await?;
-    let (namespaces, rest): (Vec<&Desired>, Vec<&Desired>) =
-        planned.objects.iter().partition(|d| {
-            d.object
-                .types
-                .as_ref()
-                .is_some_and(|t| t.kind == "Namespace")
-        });
+    let locked = cluster.apply(&jobs, &suspended, false, false).await?;
+    if let Err(error) = write_objects(cluster, &planned.objects).await {
+        let preconditions = Preconditions {
+            uid: locked.uid,
+            resource_version: None,
+        };
+        cluster
+            .delete(&jobs, namespace, name, &preconditions, false)
+            .await?;
+        return Err(error);
+    }
+    Ok(Started::Written(
+        cluster
+            .apply(&jobs, &job_object(&job, false)?, false, false)
+            .await?,
+    ))
+}
+
+/// Writes `objects`, namespaces first, each group dry-run before it is written.
+async fn write_objects(cluster: &impl Cluster, objects: &[Desired]) -> Result<(), ClusterError> {
+    let (namespaces, rest): (Vec<&Desired>, Vec<&Desired>) = objects.iter().partition(|d| {
+        d.object
+            .types
+            .as_ref()
+            .is_some_and(|t| t.kind == "Namespace")
+    });
     for group in <[_; 2]>::from((namespaces, rest)) {
         for dry_run in [true, false] {
             for desired in &group {
@@ -842,11 +864,21 @@ pub async fn start(
             }
         }
     }
-    Ok(Started::Written(
-        cluster
-            .apply(&jobs, &job_object(&job, false)?, false, false)
-            .await?,
-    ))
+    Ok(())
+}
+
+/// The action of a Job that runs, from the [`Spec`] in its container's argument.
+fn running_action(job: &Job) -> Result<Action, ClusterError> {
+    let argument = job
+        .spec
+        .as_ref()
+        .and_then(|s| s.template.spec.as_ref())
+        .and_then(|s| s.containers.first())
+        .and_then(|c| c.args.as_ref()?.first())
+        .ok_or_else(|| ClusterError::Decode("the component Job has no argument".to_owned()))?;
+    serde_json::from_str::<Spec>(argument)
+        .map(|spec| spec.action)
+        .map_err(|e| ClusterError::Decode(format!("the argument of the component Job: {e}")))
 }
 
 /// `job` as an object to apply, suspended or not.
@@ -971,6 +1003,7 @@ pub(crate) fn removal_job(
     let spec = Spec {
         component: file.id.clone(),
         source_digest: file.source_digest.clone(),
+        action: Action::Remove,
         catalog_version: catalog_version.to_owned(),
         releases: Vec::new(),
         remove,
@@ -1247,6 +1280,7 @@ fn container(image: &str, argument: String) -> Container {
 #[cfg(test)]
 mod tests {
     use k8s_openapi::api::core::v1::Namespace;
+    use kube_core::Status;
     use serde_json::json;
 
     use super::*;
@@ -1301,9 +1335,30 @@ mod tests {
             DynamicObject::new("zeabur-components", &namespaces),
         );
         cluster.put(&ApiResource::erase::<Job>(&()), job_with(None));
-        let started = ready(start(&cluster, &cert_manager(), false)).unwrap();
-        assert_eq!(started, Started::Running);
+        let mut removal = cert_manager();
+        removal.spec.action = Action::Remove;
+        let started = ready(start(&cluster, &removal, false)).unwrap();
+        assert_eq!(started, Started::Running(Action::Install));
         assert_eq!(sent(&cluster), []);
+    }
+
+    #[test]
+    fn a_job_whose_objects_fail_is_deleted_so_the_component_is_not_locked() {
+        let cluster = FakeCluster::new("v1.36.5+k3s1", Vec::new());
+        let namespaces = ApiResource::erase::<Namespace>(&());
+        cluster.put(
+            &namespaces,
+            DynamicObject::new("zeabur-components", &namespaces),
+        );
+        let refusal = Status::failure("denied by policy", "Invalid").with_code(422);
+        cluster.fail_apply(&namespaces, None, "cert-manager", refusal.clone());
+        let started = ready(start(&cluster, &cert_manager(), false));
+        assert_eq!(started, Err(refusal.into()));
+        let jobs = ApiResource::erase::<Job>(&());
+        assert_eq!(
+            cluster.object(&jobs, Some("zeabur-components"), "component-cert-manager"),
+            None
+        );
     }
 
     #[test]
@@ -1519,6 +1574,7 @@ mod tests {
     fn a_manifest_release_leaves_out_the_namespace_the_plan_writes_and_marks_the_rest() {
         let spec = Spec {
             component: "system-upgrade-controller".to_owned(),
+            action: Action::Install,
             source_digest: "h1:abc".to_owned(),
             catalog_version: "0.7.18".to_owned(),
             releases: Vec::new(),

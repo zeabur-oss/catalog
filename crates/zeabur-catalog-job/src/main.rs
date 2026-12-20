@@ -766,6 +766,7 @@ fn hex(bytes: &[u8]) -> String {
 mod tests {
     use k8s_openapi::api::core::v1::Secret;
     use kube_core::ApiResource;
+    use zeabur_catalog_engine::plan::Action;
 
     use super::*;
 
@@ -820,6 +821,7 @@ mod tests {
     fn a_release_stops_at_its_first_failed_step_and_reports_it() {
         let spec = Spec {
             component: "web".to_owned(),
+            action: Action::Install,
             source_digest: String::new(),
             catalog_version: String::new(),
             remove: Vec::new(),
@@ -886,6 +888,7 @@ mod tests {
     fn conflicts_are_read_from_every_line_a_step_said() {
         let spec = Spec {
             component: "web".to_owned(),
+            action: Action::Install,
             source_digest: String::new(),
             catalog_version: String::new(),
             releases: Vec::new(),
