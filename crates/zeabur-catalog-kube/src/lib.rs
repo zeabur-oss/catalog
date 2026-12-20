@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 mod cluster;
+mod failure;
 mod local;
 mod run;
 mod template;
