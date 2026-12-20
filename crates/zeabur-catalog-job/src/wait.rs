@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use zeabur_catalog_engine::job::ObjectRef;
 use zeabur_catalog_engine::objects::{CHART_NAMESPACE, HelmChart, HelmChartConfig};
-use zeabur_catalog_engine::progress::{Progress, config_progress, explain};
+use zeabur_catalog_engine::progress::{Progress, acme_issuer, config_progress, explain};
 use zeabur_catalog_engine::readiness::Status;
 
 use crate::tool::capture;
@@ -40,6 +40,7 @@ pub(crate) enum Read {
 pub(crate) fn until_current(
     expected: &[ObjectRef],
     namespace: &str,
+    acme_registration: bool,
     deadline: Instant,
     mut waiting: impl FnMut(&ObjectRef, &str),
 ) -> Result<(), String> {
@@ -56,7 +57,13 @@ pub(crate) fn until_current(
             )?;
             objects.extend(found(&listed)?);
         }
-        let pending = match read(expected, namespace, &objects, Timestamp::now()) {
+        let pending = match read(
+            expected,
+            namespace,
+            &objects,
+            acme_registration,
+            Timestamp::now(),
+        ) {
             Read::Current => return Ok(()),
             Read::Failed(why) => return Err(why),
             Read::Waiting(pending) => pending,
@@ -250,11 +257,13 @@ pub(crate) fn found(listed: &[u8]) -> Result<Vec<DynamicObject>, String> {
 }
 
 /// Whether each of `expected` is Current among `found`: an object without a namespace is in
-/// `namespace` when its kind is namespaced.
+/// `namespace` when its kind is namespaced. Without `acme_registration`, an ACME issuer is
+/// Current at once.
 pub(crate) fn read(
     expected: &[ObjectRef],
     namespace: &str,
     found: &[DynamicObject],
+    acme_registration: bool,
     now: Timestamp,
 ) -> Read {
     let mut pending = Vec::new();
@@ -273,6 +282,9 @@ pub(crate) fn read(
             pending.push((object.clone(), "not found".to_owned()));
             continue;
         };
+        if !acme_registration && acme_issuer(group, &object.kind, matching) {
+            continue;
+        }
         match explain(group, &object.kind, matching, now) {
             Some((Status::Current, _)) => {}
             Some((Status::InProgress, why)) => pending.push((object.clone(), why)),
@@ -344,6 +356,38 @@ mod tests {
         assert!(matches!(job_state(None), JobState::Failed(_)));
     }
 
+    /// Given an ACME issuer whose account has not registered, when the Job waits for it, then it
+    /// waits only while the cluster can reach the ACME server.
+    #[test]
+    fn an_acme_issuer_waits_for_registration_only_when_asked() {
+        let issuer = ObjectRef {
+            api_version: "cert-manager.io/v1".to_owned(),
+            kind: "ClusterIssuer".to_owned(),
+            namespace: None,
+            name: "letsencrypt".to_owned(),
+        };
+        let listed = objects(&json!({"apiVersion": "v1", "kind": "List", "items": [{
+            "apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
+            "metadata": {"name": "letsencrypt"},
+            "spec": {"acme": {"server": "https://acme.example.test"}},
+            "status": {"conditions": [{"type": "Ready", "status": "False", "reason": "Pending"}]},
+        }]}));
+        assert!(matches!(
+            read(
+                std::slice::from_ref(&issuer),
+                "",
+                &listed,
+                true,
+                Timestamp::UNIX_EPOCH
+            ),
+            Read::Waiting(_)
+        ));
+        assert!(matches!(
+            read(&[issuer], "", &listed, false, Timestamp::UNIX_EPOCH),
+            Read::Current
+        ));
+    }
+
     #[test]
     fn objects_are_read_by_kind_and_namespace() {
         let role = ObjectRef {
@@ -370,7 +414,7 @@ mod tests {
         let listed = objects(&json!({"apiVersion": "v1", "kind": "List",
                                      "items": [deployment(1)]}));
         assert_eq!(
-            read(&[web()], "app", &listed, Timestamp::UNIX_EPOCH),
+            read(&[web()], "app", &listed, true, Timestamp::UNIX_EPOCH),
             Read::Current
         );
     }
@@ -378,13 +422,20 @@ mod tests {
     #[test]
     fn an_object_not_ready_or_not_found_waits_with_its_reason() {
         let listed = objects(&deployment(0));
-        let Read::Waiting(pending) = read(&[web()], "app", &listed, Timestamp::UNIX_EPOCH) else {
+        let Read::Waiting(pending) = read(&[web()], "app", &listed, true, Timestamp::UNIX_EPOCH)
+        else {
             panic!("not waiting");
         };
         assert_eq!(pending[0].0, web());
         assert_ne!(pending[0].1, "");
         assert_eq!(
-            read(&[web()], "app", &found(b"").unwrap(), Timestamp::UNIX_EPOCH),
+            read(
+                &[web()],
+                "app",
+                &found(b"").unwrap(),
+                true,
+                Timestamp::UNIX_EPOCH
+            ),
             Read::Waiting(vec![(web(), "not found".to_owned())])
         );
     }
@@ -393,7 +444,7 @@ mod tests {
     fn an_object_of_another_namespace_is_not_the_one_expected() {
         let listed = objects(&deployment(1));
         assert_eq!(
-            read(&[web()], "other", &listed, Timestamp::UNIX_EPOCH),
+            read(&[web()], "other", &listed, true, Timestamp::UNIX_EPOCH),
             Read::Waiting(vec![(web(), "not found".to_owned())])
         );
     }

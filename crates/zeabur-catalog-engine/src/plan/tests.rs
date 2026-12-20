@@ -586,6 +586,10 @@ fn a_release_installed_elsewhere_is_refused_when_another_release_is_ours() {
         plan(&cluster, Action::Install, id, &Values::new()),
         Err(PlanError::ReleaseElsewhere(id.to_owned()))
     );
+    assert_eq!(
+        try_component_jobs(&cluster, id, &Values::new()).map(|_| ()),
+        Err(PlanError::ReleaseElsewhere(id.to_owned()))
+    );
 }
 
 const BREAKS_RESTRICTED: &str = "existing pods in namespace \"cert-manager\" violate the new \
@@ -782,8 +786,17 @@ const TARGET: JobTarget<'static> = JobTarget {
 
 /// The Jobs that install `component` on `cluster` as it is now.
 fn component_jobs(cluster: &FakeCluster, component: &str, given: &Values) -> Vec<ComponentJob> {
+    try_component_jobs(cluster, component, given).unwrap()
+}
+
+/// The Jobs that install `component`, or why the plan refuses them.
+fn try_component_jobs(
+    cluster: &FakeCluster,
+    component: &str,
+    given: &Values,
+) -> Result<Vec<ComponentJob>, PlanError> {
     let snapshot = snapshot();
-    let facts = ready(facts(cluster)).unwrap();
+    let facts = ready(facts(cluster)).map_err(read_error("the facts"))?;
     let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
     let world = World::new(
         &snapshot,
@@ -801,7 +814,7 @@ fn component_jobs(cluster: &FakeCluster, component: &str, given: &Values) -> Vec
         take_over: &[],
     };
     let mut random = fixed_bytes;
-    ready(world.component_jobs(cluster, &request, &TARGET, &mut random)).unwrap()
+    ready(world.component_jobs(cluster, &request, &TARGET, &mut random))
 }
 
 /// The text of `key` of the Secret `name` that `planned` writes, with its field manager.

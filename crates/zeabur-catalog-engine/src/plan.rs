@@ -540,6 +540,7 @@ impl<'a> World<'a> {
         if let Some(refusal) = install.missing() {
             return Err(refusal.into());
         }
+        self.refuse_job_releases_elsewhere(&install.steps)?;
         let version = &self.snapshot.index.catalog.version;
         let mut earlier: BTreeSet<String> = self
             .written
@@ -582,6 +583,7 @@ impl<'a> World<'a> {
                 .iter()
                 .map(|j: &ComponentJob| job_name(&j.component))
                 .collect();
+            planned.spec.skip_acme_registration = !self.acme_registration;
             planned.job = component::job(&planned.spec, target).map_err(install::broken(id))?;
             earlier.insert(id.clone());
             for c in &file.declaration.contributes {
@@ -1050,6 +1052,28 @@ impl<'a> World<'a> {
             missing,
             ours,
         })
+    }
+
+    /// [`Self::refuse_releases_elsewhere`] for the Jobs: a release is the engine's when its
+    /// `HelmChart` or its Helm release carries the component's labels.
+    fn refuse_job_releases_elsewhere(&self, steps: &[Step]) -> Result<(), PlanError> {
+        let written = written(&self.facts.cluster);
+        let charts: BTreeSet<(String, String)> = (steps.iter())
+            .filter(|step| {
+                let Some(file) = self.snapshot.components.get(&step.component) else {
+                    return false;
+                };
+                (file.declaration.releases.iter().filter_map(Release::helm))
+                    .filter(|r| r.name == step.release)
+                    .any(|r| {
+                        [CHART_NAMESPACE, r.namespace.as_str()].iter().any(|ns| {
+                            written.get(&format!("{ns}/{}", r.helm_name())) == Some(&step.component)
+                        })
+                    })
+            })
+            .map(|step| (step.component.clone(), step.release.clone()))
+            .collect();
+        self.refuse_releases_elsewhere(steps, &charts)
     }
 
     /// Refuses a Helm release of the same name that no `HelmChart` of the engine made: removing

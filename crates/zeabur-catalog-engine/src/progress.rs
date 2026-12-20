@@ -136,11 +136,7 @@ pub(crate) fn component_object_progress(
     now: Timestamp,
     acme_registration: bool,
 ) -> Progress {
-    if group == "cert-manager.io"
-        && matches!(kind, "ClusterIssuer" | "Issuer")
-        && object.metadata.deletion_timestamp.is_none()
-        && parsed::<Issuer>(object).is_some_and(|issuer| issuer.spec.acme.is_some())
-    {
+    if acme_issuer(group, kind, object) {
         return if acme_registration {
             condition_progress(kind, object, "Ready")
         } else {
@@ -148,6 +144,15 @@ pub(crate) fn component_object_progress(
         };
     }
     object_progress(group, kind, Some(object), now)
+}
+
+/// Whether `object` is a cert-manager issuer that registers an account with an ACME server.
+#[must_use]
+pub fn acme_issuer(group: &str, kind: &str, object: &DynamicObject) -> bool {
+    group == "cert-manager.io"
+        && matches!(kind, "ClusterIssuer" | "Issuer")
+        && object.metadata.deletion_timestamp.is_none()
+        && parsed::<Issuer>(object).is_some_and(|issuer| issuer.spec.acme.is_some())
 }
 
 /// The spec of a cert-manager issuer.

@@ -112,6 +112,10 @@ pub struct Spec {
     /// Take over the fields another field manager owns (`--force-conflicts`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub force_conflicts: bool,
+    /// Count an ACME issuer as Current before its account registers: for a cluster that cannot
+    /// reach the ACME server.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skip_acme_registration: bool,
 }
 
 /// One release of a [`Spec`].
@@ -678,6 +682,7 @@ pub fn component_job(
         settle: Vec::new(),
         after: Vec::new(),
         force_conflicts: false,
+        skip_acme_registration: false,
     };
     let job = job(&spec, target).map_err(broken)?;
     Ok(ComponentJob {
@@ -968,6 +973,7 @@ pub(crate) fn removal_job(
         settle: Vec::new(),
         after: Vec::new(),
         force_conflicts: false,
+        skip_acme_registration: false,
     };
     Ok(ComponentJob {
         component: file.id.clone(),
@@ -1498,6 +1504,7 @@ mod tests {
             settle: Vec::new(),
             after: Vec::new(),
             force_conflicts: false,
+            skip_acme_registration: false,
         };
         let release = ManifestSpec {
             name: "controller".to_owned(),

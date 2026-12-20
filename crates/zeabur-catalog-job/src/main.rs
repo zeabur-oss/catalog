@@ -576,6 +576,7 @@ impl Release<'_> {
         wait::until_current(
             expected,
             self.of.namespace(),
+            !self.spec.skip_acme_registration,
             Instant::now() + RELEASE_TIMEOUT,
             |object, why| {
                 output::emit(&Event::Waiting {
@@ -756,6 +757,7 @@ mod tests {
             )],
             after: Vec::new(),
             force_conflicts: false,
+            skip_acme_registration: false,
         };
         let work = std::env::temp_dir().join(format!("catalog-job-{}", std::process::id()));
         let outcome = run(&spec, &work);
@@ -777,6 +779,7 @@ mod tests {
             settle: Vec::new(),
             after: Vec::new(),
             force_conflicts: false,
+            skip_acme_registration: false,
         };
         let of = ReleaseSpec::Inline(zeabur_catalog_engine::job::ObjectsSpec {
             name: "objects".to_owned(),
