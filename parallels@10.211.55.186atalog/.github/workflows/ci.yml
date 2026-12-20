@@ -1,0 +1,202 @@
+# Each check job runs scripts/ci/<job>.sh in the Nix dev shell, the same as locally. The check
+# job runs zeabur-catalog check, render (with the template lint) and a
+# server-side dry run on a local API server. The dry run also covers an upgrade from the pull
+# request's base. Then it runs nix build .#release. Rulesets require check / ok.
+# docs runs the website's check of docs/ (locally: bun scripts/docs-check.ts
+# <this checkout> in the website).
+# smoke runs in the merge queue: it installs and smoke tests what changed since the queue's base,
+# and what installs it, in groups. A merge group that changes no component or
+# template has an empty matrix and skips the job, so require smoke-ok, which fails only when a
+# smoke job failed. CONTRIBUTING.md lists what each tier checks.
+# full is e2e.yml, which release.yml calls once a day.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  schedule:
+    - cron: "30 17 * * *" # every job on main, which also keeps main's caches warm
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Space-separated catalog test names, such as component::velero
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops its older run; a push to main does not stop the schedule.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@268f8b9e4f044aa402cf3a01710c76fcac14c786 # main
+      - name: Lint
+        run: nix develop -c scripts/ci/lint.sh
+
+  rust:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@268f8b9e4f044aa402cf3a01710c76fcac14c786 # main
+      - name: Rust
+        run: nix develop -c scripts/ci/rust.sh
+
+  check:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The history of origin/main, to find the merge-base to dry-run an upgrade from.
+          fetch-depth: 0
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@268f8b9e4f044aa402cf3a01710c76fcac14c786 # main
+      - name: Check the catalog
+        run: nix develop -c scripts/ci/check.sh
+
+  release:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@268f8b9e4f044aa402cf3a01710c76fcac14c786 # main
+      - name: Build the release
+        run: nix develop -c scripts/ci/release.sh
+        env:
+          CI_ARTIFACTS: ${{ runner.temp }}/ci-artifacts
+      - name: Upload the release files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/ci-artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The hashes in config/kubernetes.yaml against GitHub's digests of the pinned releases.
+  pins:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@268f8b9e4f044aa402cf3a01710c76fcac14c786 # main
+      - name: Check the pinned hashes
+        run: nix develop -c scripts/ci/pins.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  docs:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: zeabur-oss/website/.github/actions/docs-check@94fd317409dd1ddc8c5a65e9b221aa21c49b65fe # main
+
+  ok:
+    name: check / ok
+    if: always()
+    needs: [lint, rust, check, release, pins, docs]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
+
+  smoke-matrix:
+    if: github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.tests != '')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@268f8b9e4f044aa402cf3a01710c76fcac14c786 # main
+      - name: Select catalog tests
+        id: list
+        env:
+          BASE: ${{ github.event.merge_group.base_sha }}
+          TESTS: ${{ inputs.tests }}
+        run: |
+          if [[ -n "$TESTS" ]]; then
+            read -ra tests <<< "$TESTS"
+            (( ${#tests[@]} > 0 ))
+            matrix=$(nix develop -c cargo run --locked -p zeabur-catalog -- e2e-list -- "${tests[@]}")
+          else
+            matrix=$(nix develop -c cargo run --locked -p zeabur-catalog -- e2e-list --since "$BASE")
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  smoke:
+    needs: [smoke-matrix]
+    if: needs.smoke-matrix.result == 'success' && fromJSON(needs.smoke-matrix.outputs.matrix).include[0]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.smoke-matrix.outputs.matrix).include }}
+    name: smoke ${{ matrix.tests }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@268f8b9e4f044aa402cf3a01710c76fcac14c786 # main
+      - name: Restore the downloads
+        uses: ./.github/actions/downloads
+      - name: iSCSI module for Longhorn
+        if: contains(matrix.tests, 'longhorn')
+        run: sudo modprobe iscsi_tcp
+      - name: e2e
+        env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          read -ra tests <<< "$TESTS"
+          nix develop -c scripts/ci/e2e.sh "${tests[@]}"
+
+  # A skipped smoke job counts as passed here.
+  smoke-ok:
+    if: always()
+    needs: [smoke-matrix, smoke]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a smoke job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

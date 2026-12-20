@@ -1,0 +1,10 @@
+description: A component without detection.crds can't be told apart, so it is unknown.
+components:
+  - id: traefik
+    provides: {capability: ingress}
+served:
+  - {group: traefik.io, resource: ingressroutes}
+requires: [{component: traefik}, {capability: ingress}]
+want:
+  traefik: unknown
+  ingress: unknown

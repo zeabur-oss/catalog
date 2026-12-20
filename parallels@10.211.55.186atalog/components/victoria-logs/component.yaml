@@ -1,0 +1,133 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# Keeps and searches log history with low memory and disk use. It is Apache-2.0,
+# unlike Loki, and runs on the VictoriaMetrics operator.
+apiVersion: catalog.zeabur.com/v3
+kind: Component
+metadata:
+  name: VictoriaLogs
+  summary: Keeps and searches logs.
+  locales:
+    zh-TW:
+      summary: "保存並搜尋日誌。"
+    zh-CN:
+      summary: "保存并搜索日志。"
+  license: Apache-2.0
+  homepage: https://docs.victoriametrics.com/victorialogs/
+resources:
+  work:
+    - name: load
+      # Peak over idle of vlsingle and vlagent on K3s with 12 project namespaces of 36 pods
+      # logging every 100 ms and three loops of 1 h range queries: 81 MiB over 53 MiB. With
+      # Traefik and kube-system logging every 10 ms the work was about 45 MiB.
+      use: {memory: 64Mi}
+
+provides: {capability: logs}
+distributions: [k3s, rke2, kubesolo]
+kubeVersion: ">=1.34.0-0"
+requires: [{component: victoria-metrics-operator}]
+
+releases:
+  - name: logs
+    type: inline
+    namespace: observability
+    inputs:
+      - name: storageClass
+        label: Storage class
+        description: The StorageClass of the log volume. Leave it empty for the cluster's default.
+        locales:
+          zh-TW: {label: 儲存類別, description: "日誌磁碟區用的 StorageClass。留空就用叢集的預設值。"}
+          zh-CN: {label: 存储类, description: "日志卷用的 StorageClass。留空就用集群的默认值。"}
+        required: false
+        schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+        patches:
+          - target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
+            patch:
+              - {op: add, path: /spec/storage/storageClassName, value: $value}
+      - name: memoryLimit
+        label: Memory limit
+        description: The memory limit of the log store, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled. Leave it empty for the default.
+        locales:
+          zh-TW: {label: 記憶體上限, description: "日誌儲存服務的記憶體上限，例如 512Mi 或 1Gi。服務因 OOMKilled 重啟時請調高。留空就用預設值。"}
+          zh-CN: {label: 内存上限, description: "日志存储服务的内存上限，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。留空就用默认值。"}
+        required: false
+        schema: {type: string, maxLength: 12, pattern: '^[1-9][0-9]*(Mi|Gi)$'}
+        patches:
+          - target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
+            patch:
+              - {op: add, path: /spec/resources/limits/memory, value: $value}
+    manifests: |
+      # The log store.
+      apiVersion: operator.victoriametrics.com/v1
+      kind: VLSingle
+      metadata:
+        name: victoria-logs
+        namespace: observability
+      spec:
+        # Two weeks, or less when the volume reaches 8GiB of its 10Gi.
+        retentionPeriod: 14d
+        retentionMaxDiskSpaceUsageBytes: 8GiB
+        storage:
+          resources:
+            requests: {storage: 10Gi}
+        extraArgs:
+          # Caches follow the memory limit, so raising the limit raises them too.
+          memory.allowedPercent: "30"
+          search.maxConcurrentRequests: "2"
+          defaultParallelReaders: "2"
+        resources:
+          requests: {cpu: 50m, memory: 64Mi}
+          limits: {memory: 384Mi}
+      ---
+      # One collector per node, reading container logs.
+      apiVersion: operator.victoriametrics.com/v1
+      kind: VLAgent
+      metadata:
+        name: collector
+        namespace: observability
+      spec:
+        k8sCollector:
+          enabled: true
+          # Their lines are noise that shares the 8GiB budget with the project logs, and
+          # observability would feed the collector's own errors back.
+          excludeFilter: kubernetes.pod_namespace:in(kube-system, kube-public, kube-node-lease, observability)
+        # Namespace, pod and container suffice; labels add cardinality. The
+        # operator (v0.75.0) passes no flag for k8sCollector.includePodLabels:
+        # false, and vlagent's default is true.
+        extraArgs:
+          kubernetesCollector.includePodLabels: "false"
+          # kube-apiserver's audit log, under the /var/lib the collector already mounts
+          # read-only. K3s and RKE2 write it in their own directory, and only
+          # control-plane nodes have the file. Rotated backups are followed, not read again.
+          fileCollector.glob: /var/lib/rancher/*/server/logs/audit.log
+          fileCollector.extraFields: '{"app":"kube-apiserver-audit","node":"%{NODE_NAME}"}'
+          fileCollector.streamFields: app,node
+          fileCollector.timeField: stageTimestamp
+          fileCollector.msgField: requestURI
+          envflag.enable: "true"
+        extraEnvs:
+          - name: NODE_NAME
+            valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        remoteWriteSettings:
+          queues: 1
+          # What the node keeps while the log store is down.
+          maxDiskUsagePerURL: 512MiB
+        remoteWrite:
+          - url: http://vlsingle-victoria-logs.observability.svc:9428/internal/insert
+        resources:
+          requests: {cpu: 20m, memory: 16Mi}
+          limits: {memory: 128Mi}
+
+detection:
+  crds: [vlsingles.operator.victoriametrics.com]
+  helmCharts: [victoria-logs-single, victoria-logs-collector]
+  workloads:
+    - kind: Deployment
+      labels: {app.kubernetes.io/name: vlsingle}
+    - kind: StatefulSet
+      labels: {app.kubernetes.io/name: victoria-logs-single}
+
+security:
+  summary: The collector reads pod metadata, node log files and kube-apiserver's audit log.
+  podSecurity: privileged
+
+leftovers: [persistentvolumeclaims]

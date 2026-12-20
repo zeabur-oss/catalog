@@ -1,0 +1,27 @@
+---
+title: 授權
+description: 檢視 Zeabur Catalog 的工具、元件與範本授權，以及貢獻時使用的授權聲明。
+---
+
+使用 Zeabur Catalog 的工具、元件或範本時，請先檢視各自的授權資訊，確認適用的授權條款。工具與原創檔案採用 `Apache-2.0`。上游專案、應用程式、映像檔與 chart 各自保留原有授權，並在 `metadata.license` 標示。
+
+## 元件授權
+
+元件的 `metadata.license` 必須使用 OSI 核准的 SPDX 授權識別碼。允許使用的識別碼列在 [config/licenses.yaml](../../../config/licenses.yaml)。
+
+以下來源可用授權列在 `optInOnly` 清單中，可作為例外使用：
+
+| 元件 | 授權 |
+| --- | --- |
+| Dragonfly | `BUSL-1.1` |
+| Percona Server for MongoDB | `SSPL-1.0` |
+
+這些授權沒有經過 OSI 核准，但元件一定要有人選了才會安裝，所以允許使用。
+
+## 範本授權標示
+
+如果範本打包的軟體採用來源可用授權，例如 `BUSL-1.1` 或 SSPL，就要在 `template.yaml` 開頭的註解寫出準確的授權名稱，並附上授權連結。範本不能要求使用者輸入字串來表示同意授權。
+
+## 貢獻聲明
+
+貢獻採用 [Developer Certificate of Origin](https://developercertificate.org/)。貢獻方式請見 [CONTRIBUTING.md](../../../CONTRIBUTING.md)。

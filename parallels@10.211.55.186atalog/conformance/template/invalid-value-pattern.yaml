@@ -1,0 +1,31 @@
+description: A string matches the pattern. JSON Schema reads a pattern unanchored, so each pattern starts with ^ and ends with $.
+id: app
+template:
+  metadata: {version: "1.0.0"}
+  services: [{name: app}]
+  inputs:
+    - name: adminEmail
+      required: true
+      schema: {type: string, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$'}
+      patches:
+        - target: {kind: ConfigMap, name: app}
+          patch: [{op: replace, path: /data/admin, value: $value}]
+    - name: members
+      required: false
+      schema: {type: integer, enum: [1, 3], default: 1}
+      patches:
+        - target: {kind: ConfigMap, name: app}
+          patch: [{op: replace, path: /data/members, value: $value}]
+    - {name: password, generate: {type: random, bytes: 32, encoding: base64url}, secretRef: {name: app-secrets, key: password}, schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}}
+manifests: |
+  apiVersion: v1
+  kind: ConfigMap
+  metadata: {name: app}
+  data:
+    admin: admin@example.com
+    members: 1
+options:
+  namespace: shop
+  inputs: {adminEmail: "me@example.com and more"}
+want:
+  error: {code: invalid-value, input: adminEmail}

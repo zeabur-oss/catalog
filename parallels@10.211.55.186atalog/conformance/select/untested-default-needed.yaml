@@ -1,0 +1,27 @@
+description: >
+  A component the installer adds and that is not tested on the distribution
+  stays a default, with a warning, when a component that enable names needs it.
+components:
+  - id: victoria-logs
+    provides: {capability: logs}
+    distributions: [k3s, rke2, kubesolo]
+    testedOn:
+      - {distribution: k3s, platforms: [linux/amd64]}
+      - {distribution: rke2, platforms: [linux/amd64]}
+    installOrder: [victoria-metrics-operator, victoria-logs]
+  - id: victoria-metrics-operator
+    provides: {capability: observability-operator}
+    distributions: [k3s, rke2, kubesolo]
+    testedOn:
+      - {distribution: k3s, platforms: [linux/amd64]}
+config:
+  distribution: rke2
+  platform: linux/amd64
+  add: [victoria-metrics-operator]
+  enable: [victoria-logs]
+want:
+  components:
+    - {id: victoria-metrics-operator, why: default}
+    - {id: victoria-logs, why: enabled}
+  warnings:
+    - {kind: untested, component: victoria-metrics-operator, distribution: rke2}

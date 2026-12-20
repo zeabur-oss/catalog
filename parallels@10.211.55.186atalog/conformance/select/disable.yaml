@@ -1,0 +1,40 @@
+description: >
+  disable takes out a component the installer adds, by its capability or its
+  id. Naming a known component that is not chosen is not an error.
+components:
+  - id: traefik
+    provides: {capability: ingress}
+    distributions: [k3s, rke2, kubesolo]
+    testedOn:
+      - {distribution: k3s, platforms: [linux/amd64]}
+      - {distribution: rke2, platforms: [linux/amd64]}
+      - {distribution: kubesolo, platforms: [linux/amd64]}
+  - id: victoria-logs
+    provides: {capability: logs}
+    distributions: [k3s, rke2, kubesolo]
+    testedOn:
+      - {distribution: k3s, platforms: [linux/amd64]}
+      - {distribution: rke2, platforms: [linux/amd64]}
+      - {distribution: kubesolo, platforms: [linux/amd64]}
+  - id: metrics-server
+    provides: {capability: metrics}
+    distributions: [k3s, rke2, kubesolo]
+    testedOn:
+      - {distribution: k3s, platforms: [linux/amd64]}
+      - {distribution: rke2, platforms: [linux/amd64]}
+      - {distribution: kubesolo, platforms: [linux/amd64]}
+  - id: gatus
+    provides: {capability: uptime-probes}
+    distributions: [k3s, rke2, kubesolo]
+    testedOn:
+      - {distribution: k3s, platforms: [linux/amd64]}
+      - {distribution: rke2, platforms: [linux/amd64]}
+      - {distribution: kubesolo, platforms: [linux/amd64]}
+config:
+  distribution: k3s
+  platform: linux/amd64
+  add: [traefik, victoria-logs, metrics-server]
+  disable: [logs, metrics-server, uptime-probes]
+want:
+  components:
+    - {id: traefik, why: default}

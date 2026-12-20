@@ -1,0 +1,6 @@
+[test-groups.catalog-kubernetes]
+max-threads = 1
+
+[[profile.default.overrides]]
+filter = 'package(zeabur-catalog-e2e) & binary(kubernetes)'
+test-group = 'catalog-kubernetes'

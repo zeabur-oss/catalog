@@ -1,0 +1,34 @@
+description: An add operation sets a field that the file leaves out.
+id: app
+template:
+  metadata: {version: "1.0.0"}
+  services: [{name: app}]
+  inputs:
+    - name: storageClass
+      required: false
+      schema: {type: string}
+      patches:
+        - target: {kind: PersistentVolumeClaim, name: data}
+          patch: [{op: add, path: /spec/storageClassName, value: $value}]
+manifests: |
+  apiVersion: v1
+  kind: PersistentVolumeClaim
+  metadata: {name: data}
+  spec:
+    accessModes: [ReadWriteOnce]
+    resources: {requests: {storage: 1Gi}}
+options:
+  namespace: shop
+  inputs: {storageClass: fast}
+want:
+  objects:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: data
+        namespace: shop
+        labels: {app.kubernetes.io/instance: app, app.kubernetes.io/version: "1.0.0", templates.zeabur.com/template: app}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 1Gi}}
+        storageClassName: fast

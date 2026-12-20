@@ -1,0 +1,9 @@
+description: When discovery fails, every name is unknown.
+components:
+  - id: cloudnative-pg
+    provides: {capability: databases}
+    detection: {crds: [clusters.postgresql.cnpg.io]}
+requires: [{component: cloudnative-pg}, {capability: databases}]
+want:
+  cloudnative-pg: unknown
+  databases: unknown

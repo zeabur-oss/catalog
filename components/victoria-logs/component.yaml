@@ -20,6 +20,11 @@ resources:
       # logging every 100 ms and three loops of 1 h range queries: 81 MiB over 53 MiB. With
       # Traefik and kube-system logging every 10 ms the work was about 45 MiB.
       use: {memory: 64Mi}
+      # Catch-up is the peak, not the steady state. Tested on kind with v1.55.0, 14d and 10Gi:
+      # six collectors replaying 1.8 to 3.6 million lines over 13 days (60k to 600k lines/s),
+      # then 120k new streams (4k/s), then 3k lines/s. Up to 60k lines/s the working set
+      # peaked at 223Mi and 384Mi held. At 240k lines/s and more, 384Mi and 512Mi were
+      # OOMKilled (up to 6 restarts) and 768Mi held, with a working set of 643Mi.
 
 provides: {capability: logs}
 distributions: [k3s, rke2, kubesolo]
@@ -76,7 +81,7 @@ releases:
           defaultParallelReaders: "2"
         resources:
           requests: {cpu: 50m, memory: 64Mi}
-          limits: {memory: 384Mi}
+          limits: {memory: 768Mi}
       ---
       # One collector per node, reading container logs.
       apiVersion: operator.victoriametrics.com/v1

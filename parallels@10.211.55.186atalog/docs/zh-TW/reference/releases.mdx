@@ -1,0 +1,159 @@
+---
+title: 版本與 API
+description: 從靜態 API 讀取 catalog、固定 Zeabur Catalog 版本並驗證 Sigstore 簽章，或從指定 commit 建置版本檔案。
+---
+
+Release 工作流程 每天執行一次：`main` 的檔案和最新版本不同，且變更部分的 e2e 通過時，就發布 `main`。每個版本都有 `bundle.tar.gz`、`api-v3.tar.gz`，以及 `SHA256SUMS` 和對應的 Sigstore 簽章套件，並把 API 發布到 `https://oss-catalog.zeabur.com/v3/`。步驟見[版本如何發布](#版本如何發布)。Zeabur Catalog 的版本號是這個儲存庫的發布編號，只會往上加。版本更新可能改變 `bundle.tar.gz` 和儲存庫裡的檔案，但 `v3/` 的 API 只會照 [API](#api) 一節所說的方式變更，所以讀得懂 `v3` 的工具讀得懂 `v3` 上的每個版本。`v2/` 保留 API 主版本 2 的最後一個版本，也就是 v0.7.x；`v1/` 保留主版本 1 的最後一個版本，也就是 v0.6.x。
+
+## 版本檔案
+
+兩個封存檔各有一個用途：
+
+| 檔案 | 用途 | 內容 |
+| --- | --- | --- |
+| `api-v3.tar.gz` | catalog 本身，供工具讀取。 | 這個版本的 [API](#api)，放在 `v3/` 下。 |
+| `bundle.tar.gz` | 測試套件，工具用來測試自己的讀取程式。 | `conformance/`（[安裝工具案例](installers.mdx)和[範本用戶端案例](template-clients.mdx)）、`crosscheck.json`（catalog 自己對每個範本的渲染結果），以及放在 `schema/` 下的對應 schema。 |
+
+元件、範本和量測資料只從 `api-v3.tar.gz` 讀取。要測試讀取程式，就拿同一版本的 `bundle.tar.gz`，逐一跑過其中的案例，並比對渲染結果。`bundle.tar.gz` 不含任何元件、範本或量測檔案。
+
+`SHA256SUMS` 列出其他每個檔案的雜湊值，並附有 cosign 無金鑰 Sigstore 簽章套件 `SHA256SUMS.sigstore.json`。每個檔案也都有 GitHub 建置來源證明（build provenance attestation）。
+
+從 v0.5.2 起，每個版本都由 `zeabur-oss/catalog` 的 `release.yml` 工作流程簽署。簽章會記錄該工作流程與 tag。
+
+## API
+
+API 是一組靜態 JSON 檔案，存放各元件的宣告、渲染結果、e2e 量測資料，以及原樣的各個範本，不存總量或元件通過測試的發行版等計算結果。這些結果由讀取工具自行算出，做法見[安裝工具如何選擇和安裝元件](installers.mdx#安裝工具要算出的清單)。
+
+| 路徑 | 內容 | Schema |
+| --- | --- | --- |
+| `v3/catalog.json` | 版本的 `version` 和 `commit`、Kubernetes 版本、固定版本的 `distributions`，以及各元件和各範本的 `id` 和 `sourceDigest`。 | [`catalog.schema.json`](../../../schema/v3/catalog.schema.json) |
+| `v3/components/<id>.json` | 一個元件的 `id`、`sourceDigest`、`declaration`、`render`、`measurements`，以及有 README 的語言 `readmes`。 | [`component-file.schema.json`](../../../schema/v3/component-file.schema.json) |
+| `v3/templates/<id>.json` | 一個範本的 `id`、`sourceDigest`、`template`、`manifests`、`measurements`，以及有 README 的語言 `readmes`。 | [`template-file.schema.json`](../../../schema/v3/template-file.schema.json) |
+| `v3/components/<id>/README.md`、`v3/templates/<id>/README.md` | 元件或範本的 README，檔名和儲存庫裡相同：`en` 是 `README.md`，`readmes` 裡的其他語言是 `README.<語言>.md`。 | |
+| `v3/schema/` | 上面的 schema，宣告的 schema `component.schema.json`，以及 `template` 的 schema `template.schema.json`。 | |
+
+Schema 定義資料格式，由 `crates/zeabur-catalog-format` 的 Rust 型別產生。每個版本的所有檔案都通過對應 schema 的檢查。
+
+- `declaration` 是[元件檔案](component-format.mdx)原有的內容，改用 JSON 表示。
+- `sourceDigest` 是元件目錄除了 README 以外的雜湊值，也就是 `component.yaml` 的雜湊值。量測紀錄的 `sourceDigest` 相同，就表示量測的是這個檔案。
+- `render` 是 `helm template` 用各元件的 Rust 測試資料和所有 `contributes` 的設定值渲染出的內容，使用的 `kubernetesVersion` 是 catalog 測試的最新 Kubernetes 版本。`workloads` 列出各 Deployment、StatefulSet 和 DaemonSet 的 `release`、`namespace`、`name`、`kind`、`replicas`，以及 `containers` 和 `initContainers` 的 `requests` 與 `limits`。StatefulSet 另有 `volumeClaimTemplates` 的 `storage`。DaemonSet 沒有 `replicas`，在每個節點上各執行一個 Pod。`persistentVolumeClaims` 列出元件渲染出的 PVC 及其 `storage`。
+- `measurements` 列出 e2e 執行這個元件的每個環境。
+- `template` 是 `template.yaml` 原有的內容，改用 JSON 表示。見[範本檔案格式](template-format.mdx)。
+- `manifests` 是 `manifests.yaml` 原有的文字，整份放在一個字串裡。這樣能保留註解。它是一般的 Kubernetes YAML，`template` 的輸入會修補裡面的物件。
+- 範本的 `sourceDigest` 是整個範本目錄的雜湊值，包含 `template.yaml` 和 `manifests.yaml`，不含 README，所以只改 README 不會改變雜湊值。
+
+`https://oss-catalog.zeabur.com/v3/` 永遠提供 API 主版本 3 的最新版本，不論 Zeabur Catalog 的版本號是多少。`v3` 裡的變更只會新增，例如新增欄位、值或檔案，不會移除欄位、改變欄位的型別，也不會把欄位改成必填。會造成這類變更時，就在另一個路徑發布 `v4`，`v3` 則保留最後一個提供它的版本。CI 會用最新發布版本的 schema 和新版本自己的 schema 檢查新版本的每個檔案，有檔案不通過就失敗。讀取工具會略過不認得的欄位，也會處理不認得的值，所以新欄位和新值都能通過已發布的 schema。讀取工具依賴的是資料，所以要持續通過的是資料，schema 的文字可以改變。第一個從 Rust 型別產生 schema 的版本是新的比對基準：這個版本的 schema 改了 `$defs` 的名稱，用 `oneOf` 寫列舉值，數量只接受字串，而目錄裡的每個元件和範本都同時通過這些 schema 和之前的 schema。讀取工具略過不認得的欄位，遇到不認得的值則照下表處理：
+
+| 欄位 | 遇到不認得的值 |
+| --- | --- |
+| `releases[].type`、`security.podSecurity` | 不提供這個元件。 |
+| 範本的 `inputs[].generate.type`，元件的 `secrets[].generate.type` 和 `releases[].generated[].generate.type` | 不產生這個值。需要這個值的元件或範本無法安裝。 |
+| `distributions`、`detection.addons[].distribution`、量測紀錄的 `distribution`、`render` 裡工作負載的 `kind` | 略過這一項。 |
+| 元件或範本的 `architectures` | 略過這一項。清單裡沒有讀取端認得的項目時，讀取端認得的架構都不允許。 |
+| 量測紀錄的 `result` | 視為沒通過。 |
+
+每筆量測紀錄用 `distribution`（`kind`、`k3s`、`rke2` 或 `kubesolo`）、`nodes`（叢集的節點數，1 或 3）、`platform`、`kubernetesVersion` 和 `distributionVersion` 指出是哪個環境，其中 `distributionVersion` 是裝在主機上的發行版版本。`result` 是 `passed` 或 `failed`，`sourceDigest` 是該次執行安裝的元件檔案雜湊值，`dependencies` 則以 ID 列出該次執行先裝的每個元件的 `sourceDigest`。`addOns` 以名稱列出該次執行在主機上裝的每個附加元件的固定版本。`versions` 列出該次執行安裝的每個 release 的版本。
+
+```json
+"measurements": [
+  {
+    "distribution": "kind",
+    "nodes": 1,
+    "platform": {"os": "linux", "architecture": "amd64"},
+    "kubernetesVersion": "v1.37.0",
+    "result": "passed",
+    "sourceDigest": "h1:4RtmKjCcpt+eWwv4Imw1vsdJNJMTxzw/PJ1fBh0+Fzg=",
+    "pods": [{"workload": "traefik", "kind": "Deployment", "memory": "22Mi", "cpu": "3m"}],
+    "versions": [{"release": "traefik", "version": "41.7.1"}],
+    "measuredOn": "2026-11-03"
+  }
+]
+```
+
+通過測試的紀錄有 `pods`，每個工作負載一列，內容是 `workload` 名稱、`kind`，以及其中一個 Pod 的閒置用量 `memory` 和 `cpu`。兩者都是 Kubernetes 的數量寫法，例如 `22Mi`、`3m`，記憶體取整到 MiB，CPU 取整到 millicore。工作負載指 Deployment、StatefulSet、DaemonSet 或單獨的 Pod，Job 則記在控制器底下。這些列涵蓋元件自己的 Namespace 裡實際執行的 Pod，包含 operator 建立的 Pod。要算總量，就把每一列的用量乘上 `render` 裡該工作負載的 `replicas`，再加總。排程器依請求量放置 Pod，所以安裝工具會把 `render` 裡的記憶體請求量加總，和節點可分配的記憶體比較。
+
+## 讀取工具信任什麼
+
+讀取 API 的工具信任 HTTPS 來源 `oss-catalog.zeabur.com`。這些檔案不會逐個簽章。鏡像是另一個來源，只有工具的設定寫明信任鏡像，才會信任。要信任某個版本而不是某個來源時，驗證 `SHA256SUMS`，這份檔案涵蓋 `api-v3.tar.gz`，做法見[下方](#驗證並讀取版本)。
+
+## 驗證並讀取版本
+
+<Steps>
+
+<Step>
+
+### 固定版本並驗證簽章
+
+工具先固定要使用的版本，再驗證檔案。先把檔案下載到新建的私有目錄，以下指令驗證 `SHA256SUMS` 的簽章，再核對其中列出的檔案。需要 cosign 3.0.5 或更新版本：
+
+```sh
+tag=vX.Y.Z
+cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity "https://github.com/zeabur-oss/catalog/.github/workflows/release.yml@refs/tags/$tag" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+若要改為檢查來源證明，請執行 `gh attestation verify api-v3.tar.gz --repo zeabur-oss/catalog --signer-workflow zeabur-oss/catalog/.github/workflows/release.yml`。
+
+v0.5.1 及之前的版本由 `zeabur-oss/.github` 的 `release.yml` 簽署，驗證時改用 `--certificate-identity-regexp '^https://github\.com/zeabur-oss/\.github/\.github/workflows/release\.yml@'`，加上 `--certificate-github-workflow-repository zeabur-oss/catalog` 和 `--certificate-github-workflow-ref "refs/tags/$tag"`；來源證明則用 `--signer-workflow zeabur-oss/.github/.github/workflows/release.yml`。
+
+</Step>
+
+<Step>
+
+### 讀取版本並產生安裝內容
+
+驗證後，工具解壓縮 `api-v3.tar.gz`，按 [API](#api) 的格式讀取。
+
+安裝元件時，工具先執行 `detection`，再列出可安裝的元件。接著，工具向使用者取得各元件的 `settings` 和設了 `required` 的 secret，依[安裝順序](installers.mdx#安裝順序)產生安裝內容，再將 `contributes` 合併到對應目標。挑選元件的規則見[安裝工具如何選擇和安裝元件](installers.mdx)。
+
+部署範本時，工具先檢查叢集是否符合 `requires` 列出的所有需求，再向使用者取得範本輸入值。工具會將其餘自動產生的值寫入 Secret，接著用輸入值修補 `manifests.yaml` 的物件，套用到專案的 Namespace。
+
+部署步驟請見[部署範本](../get-started/deploy-a-template.mdx)。
+
+</Step>
+
+</Steps>
+
+## 版本如何發布
+
+`.github/workflows/release.yml` 每天在 `main` 上執行一次：
+
+1. `main` 的檔案和最新版本 tag 相同時就停止。
+2. 對過時的元件和範本跑完整的 e2e：kind 1 節點和 3 節點、k3s、RKE2、KubeSolo。過時指的是最新版本裡沒有對應目前輸入的通過測量。有 job 失敗時，不發布任何東西，並開啟或更新「The daily release failed」issue。隔天會再試一次。
+3. 把新的測量和最新版本的測量合併，再由 zeabur-oss-bot 用最新版本的 patch + 1 為 `main` 上測過的 commit 打 tag。tag 不會指向還沒通過測試的元件或範本。
+4. tag 會再執行一次這個工作流程：只從有簽章的 Nix 快取（例如 cache.nixos.org）取得套件，其餘從原始碼建置。合併後的測量以 `measurements.tar.gz` 放進發布檔案。接著簽署並證明 `SHA256SUMS`，用已合併 pull request 的標題作為說明發布版本，再把 API 發布到 `/v3/`。
+
+維護者也可以手動發布：
+
+- **次版本。** 在 `main` 上執行 Release 工作流程，並填入 `version`，例如 `v0.8.0`。這個版本必須在最新版本之後。
+- **回復。** 在較早版本的 tag 上執行 Release 工作流程：`gh workflow run release.yml --ref vX.Y.Z`。工作流程會把那個版本的 API 重新發布到 `/v3/`。v0.7.1 之前的版本，`release.yml` 沒有這一步，請改執行 `gh workflow run pages --ref vX.Y.Z`。
+
+## 從 commit 建置版本檔案
+
+在任一 commit 上執行以下指令：
+
+```sh
+nix build .#release
+nix build .#api
+```
+
+`nix build .#release` 建置的 `bundle.tar.gz` 包含：
+
+- `crosscheck.json`
+- `conformance/`
+- `schema/v3/select-case.schema.json` 和 `schema/v3/template-case.schema.json`
+- `LICENSE`
+- `README.md`
+
+`bundle.tar.gz` 含有其他檔案時，`scripts/ci/release.sh` 會失敗。
+
+`nix build .#api` 將 API 建置到 `result/v3/`，並用對應的 schema 檢查每個檔案。Nix 直接讀取各元件的 `component.yaml`，以 `chartDigest` 驗證 HTTP chart 壓縮檔，以 `urlDigests` 驗證各個 manifest 檔案。若是 OCI chart，Nix 先以 `chartDigest` 驗證登錄庫提供的 manifest，再用其中的摘要驗證 chart 所在的圖層。 `.#charts` 將這些檔案組成快取，供 API 離線渲染。Nix 求值時會使用 import from derivation 讀取 YAML 中的版本資訊及驗證過的 OCI manifest。Renovate 只需更新元件檔案。`scripts/ci/release.sh <version> <dir>` 會按發布版本的方式，將 API 打包成 `api-v3.tar.gz`。
+
+這些指令會建置出沒有測量的 0.0.0 版。版本號只在 tag 上，測量只在 `measurements.tar.gz` 裡。`scripts/ci/release.sh <version> <dir>` 建置時會把 `VERSION` 和 `measurements/` 加進 Git 暫存區給 Nix 讀。要建置出與發布檔案逐位元組相同的檔案，在該版本的 tag 上執行：
+
+```sh
+scripts/ci/release-measurements.sh vX.Y.Z
+scripts/ci/release.sh vX.Y.Z out
+```

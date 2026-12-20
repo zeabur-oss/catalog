@@ -1,0 +1,114 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: searxng
+data:
+  settings.yml: |
+    use_default_settings: true
+    general:
+      instance_name: SearXNG
+    server:
+      bind_address: 0.0.0.0
+      port: 8080
+      limiter: false
+      public_instance: false
+      image_proxy: true
+    search:
+      formats: [html, json]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: searxng
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/searxng/
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: searxng}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: searxng, templates.zeabur.com/template: searxng}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 977
+        runAsGroup: 977
+        fsGroup: 977
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: searxng
+          image: searxng/searxng:2026.12.6-fb4f59582@sha256:64f0f6704d451030105159e37ed0fc68facbdddfd94bed09efefaf63ea99353a
+          env:
+            - {name: DOMAIN, value: 'example.com'}
+            - {name: SEARXNG_BASE_URL, value: 'https://$(DOMAIN)/'}
+            - name: SEARXNG_SECRET
+              valueFrom:
+                secretKeyRef: {name: app-secrets, key: signing-key}
+            - {name: FORCE_OWNERSHIP, value: 'false'}
+            - {name: GRANIAN_HOST, value: '0.0.0.0'}
+          ports: [{name: http, containerPort: 8080}]
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 1000m, memory: 1Gi}
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - {name: config, mountPath: /etc/searxng, readOnly: true}
+            - {name: cache, mountPath: /var/cache/searxng}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap: {name: searxng}
+        - name: cache
+          emptyDir: {sizeLimit: 256Mi}
+        - name: tmp
+          emptyDir: {sizeLimit: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: searxng
+spec:
+  selector: {app.kubernetes.io/name: searxng}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: searxng
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [example.com]
+      secretName: searxng-tls
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: searxng
+                port: {name: http}

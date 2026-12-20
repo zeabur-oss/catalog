@@ -1,0 +1,59 @@
+# The database pod needs no Kubernetes API, so its token is not mounted.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: 'mariadb-workload'
+automountServiceAccountToken: false
+---
+# The operator generates both passwords into the Secrets <name>-root and
+# <name>-app, key password. The image runs as 999.
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: MariaDB
+metadata:
+  name: 'mariadb'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mariadb/
+spec:
+  podMetadata:
+    labels:
+      templates.zeabur.com/template: mariadb
+  # The input version: an image pinned by digest.
+  image: 'docker.io/mariadb:12.3.4@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba'
+  # The webhook refuses more than one replica without spec.replication, and
+  # replication with one, and a template has no conditions. More members are an
+  # edit of both fields after install.
+  replicas: 1
+  # updateStrategy stays at the operator's default, ReplicasFirstPrimaryLast: when
+  # the image changes, the replicas restart one at a time and the primary last.
+  rootPasswordSecretKeyRef:
+    name: 'mariadb-root'
+    key: password
+    generate: true
+  database: app
+  username: app
+  passwordSecretKeyRef:
+    name: 'mariadb-app'
+    key: password
+    generate: true
+  serviceAccountName: 'mariadb-workload'
+  storage:
+    size: '10Gi'
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+  resources:
+    requests:
+      cpu: '100m'
+      memory: '512Mi'
+    limits:
+      cpu: '1'
+      memory: '512Mi'

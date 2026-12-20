@@ -1,0 +1,174 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: simplehub-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: simplehub
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/simplehub/
+spec:
+  serviceName: simplehub
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: simplehub
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: simplehub
+        app.kubernetes.io/name: simplehub
+    spec:
+      automountServiceAccountToken: false
+      # The image's user appuser is 100:101.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        fsGroup: 101
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      # The image's start script runs `npx prisma db push`, which also tries
+      # to regenerate the client in the read-only node_modules. This container
+      # only updates the SQLite schema with the bundled Prisma CLI, offline.
+      initContainers:
+      - name: migrate
+        image: ghcr.io/jwy87/simplehub:0.1.0@sha256:c2ca38ec571c5988b4c30642097b65cf8ea8f8d2f2a4280aef6463b9e8348a8c
+        command: [node_modules/.bin/prisma, db, push, --skip-generate]
+        securityContext: &restricted
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        env: &base
+        - name: DATABASE_URL
+          value: file:/app/data/db.sqlite
+        - name: HOME
+          value: /tmp
+        - name: CHECKPOINT_DISABLE
+          value: '1'
+        - name: PRISMA_HIDE_UPDATE_MESSAGE
+          value: '1'
+        volumeMounts: &mounts
+        - name: data
+          mountPath: /app/data
+        - name: tmp
+          mountPath: /tmp
+      containers:
+      - name: simplehub
+        image: ghcr.io/jwy87/simplehub:0.1.0@sha256:c2ca38ec571c5988b4c30642097b65cf8ea8f8d2f2a4280aef6463b9e8348a8c
+        command: [node, src/server.js]
+        ports:
+        - name: http
+          containerPort: 3000
+        securityContext: *restricted
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: '1'
+            memory: 512Mi
+        env:
+        - name: ADMIN_EMAIL
+          value: 'admin@example.com'
+        - name: DATABASE_URL
+          value: file:/app/data/db.sqlite
+        - name: HOME
+          value: /tmp
+        - name: NODE_ENV
+          value: production
+        - name: PORT
+          value: '3000'
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: simplehub-secrets
+              key: admin-password
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: simplehub-secrets
+              key: jwt-secret
+        - name: ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: simplehub-secrets
+              key: encryption-key
+        volumeMounts: *mounts
+        startupProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 20
+          failureThreshold: 6
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: simplehub-data
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: simplehub
+spec:
+  selector:
+    app.kubernetes.io/name: simplehub
+  ports:
+  - name: http
+    port: 3000
+    targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: simplehub
+  annotations:
+    cert-manager.io/cluster-issuer: 'letsencrypt'
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: ['example.com']
+    secretName: simplehub-tls
+  rules:
+  - host: 'example.com'
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: simplehub
+            port:
+              number: 3000

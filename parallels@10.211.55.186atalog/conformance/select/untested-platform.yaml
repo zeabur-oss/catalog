@@ -1,0 +1,25 @@
+description: >
+  testedOn lists the platforms where a distribution passed. A component the
+  installer adds, whose test passed on k3s for amd64 only, is installed on k3s
+  for arm64 with a warning.
+components:
+  - id: traefik
+    provides: {capability: ingress}
+    distributions: [k3s, rke2, kubesolo]
+    testedOn:
+      - {distribution: k3s, platforms: [linux/amd64, linux/arm64]}
+  - id: victoria-logs
+    provides: {capability: logs}
+    distributions: [k3s, rke2, kubesolo]
+    testedOn:
+      - {distribution: k3s, platforms: [linux/amd64]}
+config:
+  distribution: k3s
+  platform: linux/arm64
+  add: [traefik, victoria-logs]
+want:
+  components:
+    - {id: traefik, why: default}
+    - {id: victoria-logs, why: default}
+  warnings:
+    - {kind: untested, component: victoria-logs, distribution: k3s}

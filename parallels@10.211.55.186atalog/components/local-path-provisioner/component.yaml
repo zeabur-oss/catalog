@@ -1,0 +1,143 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# Volumes on the disk of the node that runs the pod: a hostPath directory per
+# claim, with no network hop and no replication. Light enough for a single-node
+# cluster, where it fits a database that replicates itself or is backed up
+# elsewhere. k3s and KubeSolo already ship it as `local-path`; this component
+# is for clusters that do not (RKE2, or k3s started with `--disable=local-storage`)
+# or that want the storage class chosen and tuned from the catalog.
+apiVersion: catalog.zeabur.com/v3
+kind: Component
+metadata:
+  name: Local Path Provisioner
+  summary: Stores each volume on the disk of one node. Light, but with no copy on another node.
+  locales:
+    zh-TW:
+      summary: "把每個磁碟區存在單一節點的磁碟上。很輕量，但沒有其他節點的副本。"
+    zh-CN:
+      summary: "把每个卷存在单个节点的磁盘上。很轻量，但没有其他节点的副本。"
+  license: Apache-2.0
+  homepage: https://github.com/rancher/local-path-provisioner
+provides: {capability: local-storage}
+kubeVersion: ">=1.34.0-0"
+distributions: [k3s, rke2, kubesolo]
+
+releases:
+  - name: local-path-provisioner
+    type: helm
+    namespace: local-path-provisioner
+    chart: oci://ghcr.io/rancher/local-path-provisioner/charts/local-path-provisioner
+    version: 0.0.39
+    chartDigest: sha256:e60afaea935d8b9dfa11f2a30b3ccacf5479afe56de8c342493186392d442295
+    values:
+      # One name for every object, so they never clash with the add-on of k3s
+      # or KubeSolo, whose objects are named local-path-provisioner-role and so on.
+      fullnameOverride: local-path-provisioner
+      # One provisioner process; two would race to create the same volume.
+      replicaCount: 1
+      image:
+        # Pinned by digest; a tag alone can move.
+        repository: docker.io/rancher/local-path-provisioner
+        tag: v0.0.38@sha256:fda898fc822433e0e6372c66eca1959c135d666a1677123782b6ce5364a2769c
+      helperImage:
+        # The Pods that create and remove a volume's directory; the chart's latest has no digest.
+        repository: docker.io/library/busybox
+        tag: 1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+      # The upstream creates the class `local-path`. The provisioner name differs
+      # from the `rancher.io/local-path` of k3s, so two provisioners never claim
+      # the same volume.
+      storageClass:
+        create: true
+        name: local-path
+        # A volume binds to the node of the first pod that uses it, which then
+        # always runs there.
+        volumeBindingMode: WaitForFirstConsumer
+        # Not the default class: k3s ships its own default, and two default
+        # classes make the class of a claim without one unclear.
+        defaultClass: false
+        # The chart's default: a deleted claim frees its disk space.
+        reclaimPolicy: Delete
+      nodePathMap:
+        # Every node, since no node is listed by name.
+        - node: DEFAULT_PATH_FOR_NON_LISTED_NODES
+          # k3s's own storage directory, which k3s nodes always have.
+          paths: [/var/lib/rancher/k3s/storage]
+      # The provisioner only calls the API server; the helper Pods that touch
+      # the disk keep the chart's defaults (root, hostPath).
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      securityContext:
+        # Pod Security restricted, for the provisioner container only.
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+      resources:
+        # It watches claims and volumes and holds little state.
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 128Mi}
+    # The values a person may change. A person sets a list as a whole, since
+    # Helm replaces a list and does not merge it.
+    settings:
+      type: object
+      properties:
+        nodePathMap:
+          type: array
+          description: >
+            The directories where volumes are stored, by node. Each node not
+            listed by name uses the entry DEFAULT_PATH_FOR_NON_LISTED_NODES.
+          items:
+            type: object
+            required: [node, paths]
+            properties:
+              node:
+                type: string
+                description: >
+                  The name of a node, or DEFAULT_PATH_FOR_NON_LISTED_NODES for
+                  every node not listed by name.
+              paths:
+                type: array
+                minItems: 1
+                items:
+                  type: string
+                  pattern: "^/"
+                  description: >
+                    A directory on the node where volumes are stored, as an
+                    absolute path. k3s keeps its own volumes in
+                    /var/lib/rancher/k3s/storage. Use /var/lib/rancher/rke2/storage
+                    on RKE2, or another path on a disk with enough room.
+                    Existing volumes stay where they are when you change it.
+        storageClass:
+          type: object
+          properties:
+            defaultClass:
+              type: boolean
+              description: >
+                Make local-path the default StorageClass, so claims without a
+                class use it. Leave it false where another default class
+                exists, such as the one k3s ships.
+            reclaimPolicy:
+              type: string
+              enum: [Delete, Retain]
+              description: >
+                What happens to a volume's data when its claim is deleted:
+                Delete removes the directory, Retain leaves it on the node for
+                you to remove.
+
+detection:
+  helmCharts: [local-path-provisioner]
+  workloads:
+    - kind: Deployment
+      labels: {app.kubernetes.io/name: local-path-provisioner}
+    # The manifest of upstream and the add-on of k3s and KubeSolo.
+    - kind: Deployment
+      labels: {app: local-path-provisioner}
+
+security:
+  summary: >
+    ClusterRole: reads nodes, ConfigMaps, Pods and StorageClasses; reads and
+    updates PersistentVolumeClaims; creates, updates and deletes
+    PersistentVolumes. Role in its namespace: creates and deletes Pods. Those
+    helper Pods run as root with a hostPath mount of the data directory of a
+    node, so the namespace is privileged.
+  podSecurity: privileged

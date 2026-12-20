@@ -1,0 +1,26 @@
+description: >
+  A component that enable names installs the components it needs, with a
+  warning for each one not tested on the distribution.
+components:
+  - id: victoria-logs
+    provides: {capability: logs}
+    distributions: [k3s, rke2, kubesolo]
+    testedOn:
+      - {distribution: k3s, platforms: [linux/amd64]}
+      - {distribution: rke2, platforms: [linux/amd64]}
+    installOrder: [victoria-metrics-operator, victoria-logs]
+  - id: victoria-metrics-operator
+    provides: {capability: observability-operator}
+    distributions: [k3s, rke2, kubesolo]
+    testedOn:
+      - {distribution: k3s, platforms: [linux/amd64]}
+config:
+  distribution: rke2
+  platform: linux/amd64
+  enable: [victoria-logs]
+want:
+  components:
+    - {id: victoria-metrics-operator, why: dependency}
+    - {id: victoria-logs, why: enabled}
+  warnings:
+    - {kind: untested, component: victoria-metrics-operator, distribution: rke2}
