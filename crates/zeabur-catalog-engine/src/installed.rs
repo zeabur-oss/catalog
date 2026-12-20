@@ -287,15 +287,14 @@ pub fn written(facts: &ClusterFacts) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// The steps of the component `id` that have not started: its chart releases with no
-/// `HelmChart` the engine wrote for them.
+/// The steps of the component `id` that have not started: its chart releases with neither a
+/// `HelmChart` the engine wrote nor a Helm release a component Job labelled.
 ///
 /// A release whose `skipIfPresent` CRDs all exist is left out, as the install leaves it out.
 #[must_use]
 pub fn unstarted(id: &str, component: &Component, facts: &ClusterFacts) -> Vec<String> {
-    let started: BTreeSet<&str> = facts
-        .k3s_helm_chart_labels
-        .values()
+    let started: BTreeSet<&str> = (facts.k3s_helm_chart_labels.values())
+        .chain(facts.helm_release_labels.values())
         .filter(|labels| {
             labels
                 .get(MANAGED_BY)
@@ -476,6 +475,25 @@ mod tests {
         let left = unstarted("cert-manager", &cert_manager, &facts);
         assert!(!left.contains(&first));
         assert_eq!(left.len(), all.len() - 1);
+        // A Helm release a component Job labelled starts its release too.
+        let labelled = |release: &str| -> BTreeMap<String, String> {
+            [
+                (MANAGED_BY.to_owned(), MANAGED_BY_ZEABUR.to_owned()),
+                (COMPONENT.to_owned(), "cert-manager".to_owned()),
+                (RELEASE.to_owned(), release.to_owned()),
+            ]
+            .into()
+        };
+        facts.k3s_helm_chart_labels.clear();
+        for name in &all {
+            facts
+                .helm_release_labels
+                .insert(format!("cert-manager/{name}"), labelled(name));
+        }
+        assert_eq!(
+            unstarted("cert-manager", &cert_manager, &facts),
+            Vec::<String>::new()
+        );
         // A chart of another component does not start this one.
         assert_eq!(
             unstarted("traefik", &component("traefik"), &facts),

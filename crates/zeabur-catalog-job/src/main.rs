@@ -19,6 +19,7 @@ use zeabur_catalog_engine::job::{
 };
 use zeabur_catalog_engine::objects::{
     CHART_NAMESPACE, CHART_VERSION, COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR,
+    RELEASE,
 };
 
 use crate::tool::{capture, stream};
@@ -262,8 +263,8 @@ fn retire(name: &str) -> Result<(), String> {
 /// contributor's Job upgrades it.
 fn release_labels(chart: &ChartSpec) -> String {
     format!(
-        "{MANAGED_BY}={MANAGED_BY_ZEABUR},{COMPONENT}={},{CHART_VERSION}={}",
-        chart.component, chart.version
+        "{MANAGED_BY}={MANAGED_BY_ZEABUR},{COMPONENT}={},{RELEASE}={},{CHART_VERSION}={}",
+        chart.component, chart.name, chart.version
     )
 }
 
@@ -735,7 +736,7 @@ mod tests {
             helm_chart: None,
         };
         let labels = release_labels(&traefik);
-        assert!(labels.contains(&format!("{COMPONENT}=traefik,")));
+        assert!(labels.contains(&format!("{COMPONENT}=traefik,{RELEASE}=traefik,")));
     }
 
     #[test]
