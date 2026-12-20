@@ -1,0 +1,185 @@
+//! Installs a component through the component Jobs of the engine, as Zeabur does.
+
+use std::collections::BTreeMap;
+
+use k8s_openapi::api::batch::v1::Job;
+use k8s_openapi::api::core::v1::{Namespace, Pod, ServiceAccount};
+use k8s_openapi::api::rbac::v1::{ClusterRoleBinding, RoleRef, Subject};
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
+use k8s_openapi::jiff::Timestamp;
+use kube::Api;
+use kube::api::{ListParams, Patch, PatchParams};
+use kube_core::{ApiResource, DynamicObject};
+use tokio::time::timeout_at;
+use zeabur_catalog_engine::job::{JobTarget, Outcome, start};
+use zeabur_catalog_engine::objects::FIELD_MANAGER;
+use zeabur_catalog_engine::plan::{Action, Request, World};
+
+use crate::run::{downloads, random};
+use crate::{KubeCluster, Run, RunError, until};
+
+/// The namespace of the Jobs, as Zeabur's chart makes it.
+pub(crate) const NAMESPACE: &str = "zeabur-components";
+/// The ServiceAccount of the Jobs, as Zeabur's chart makes it.
+pub(crate) const SERVICE_ACCOUNT: &str = "zeabur-component-job";
+
+/// Installs `component` and the components it needs, each through its Job of `image`.
+///
+/// # Errors
+///
+/// A cluster call, the plan or a Job fails, or a Job does not finish by the deadline.
+pub async fn install_by_jobs(
+    cluster: &KubeCluster,
+    run: &Run<'_>,
+    component: &str,
+    image: &str,
+) -> Result<(), RunError> {
+    access(cluster).await?;
+    let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
+    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+    let world = World::new(
+        run.snapshot,
+        &facts,
+        &labels,
+        &extra,
+        &|_, _, _, _| None,
+        Timestamp::now(),
+    );
+    let manifests = downloads(run, &world.downloads(Action::Install, component)?)?;
+    let request = Request {
+        action: Action::Install,
+        component,
+        given: run.given,
+        manifests: &manifests,
+        take_over: &[],
+    };
+    let target = JobTarget {
+        namespace: NAMESPACE,
+        service_account: SERVICE_ACCOUNT,
+        image,
+    };
+    let jobs = world
+        .component_jobs(cluster, &request, &target, &mut random)
+        .await?;
+    for planned in &jobs {
+        start(cluster, planned, false).await?;
+    }
+    let resource = ApiResource::erase::<Job>(&());
+    for planned in &jobs {
+        let name = zeabur_catalog_engine::job::job_name(&planned.component);
+        let job = until(
+            cluster,
+            &resource,
+            Some(NAMESPACE),
+            &name,
+            run.deadline,
+            |o| finished(o).is_some(),
+        )
+        .await?;
+        if finished(&job) != Some(true) {
+            let outcome = timeout_at(run.deadline, outcome(cluster, &name))
+                .await
+                .map_err(|_elapsed| RunError::Deadline(format!("reading Job {name}")))??;
+            return Err(RunError::Progress(format!("Job {name}: {outcome:?}")));
+        }
+    }
+    Ok(())
+}
+
+/// `Some(true)` when the Job is Complete, `Some(false)` when it failed, `None` while it runs.
+fn finished(object: &DynamicObject) -> Option<bool> {
+    let job: Job = serde_json::to_value(object)
+        .and_then(serde_json::from_value)
+        .ok()?;
+    let conditions = job.status?.conditions?;
+    let holds = |kind: &str| {
+        conditions
+            .iter()
+            .any(|c| c.type_ == kind && c.status == "True")
+    };
+    if holds("Complete") {
+        Some(true)
+    } else if holds("Failed") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// The outcome in the termination message of the Job's Pod.
+async fn outcome(cluster: &KubeCluster, job: &str) -> Result<Outcome, RunError> {
+    let pods: Api<Pod> = Api::namespaced(cluster.client().clone(), NAMESPACE);
+    let list = pods
+        .list(&ListParams::default().labels(&format!("job-name={job}")))
+        .await
+        .map_err(|e| RunError::Progress(format!("listing the Pods of Job {job}: {e}")))?;
+    let message = list
+        .items
+        .iter()
+        .filter_map(|p| p.status.as_ref()?.container_statuses.as_ref())
+        .flatten()
+        .find_map(|s| s.state.as_ref()?.terminated.as_ref()?.message.clone())
+        .ok_or_else(|| {
+            RunError::Progress(format!("Job {job} failed without a termination message"))
+        })?;
+    serde_json::from_str(&message)
+        .map_err(|e| RunError::Progress(format!("Job {job}: {e}: {message}")))
+}
+
+/// The namespace, ServiceAccount and binding that Zeabur's chart gives the Jobs.
+async fn access(cluster: &KubeCluster) -> Result<(), RunError> {
+    let client = cluster.client().clone();
+    let params = PatchParams::apply(FIELD_MANAGER).force();
+    let apply_error =
+        |what: &'static str| move |e: kube::Error| RunError::Progress(format!("{what}: {e}"));
+    let namespace = Namespace {
+        metadata: ObjectMeta {
+            name: Some(NAMESPACE.to_owned()),
+            labels: Some(BTreeMap::from([(
+                "pod-security.kubernetes.io/enforce".to_owned(),
+                "restricted".to_owned(),
+            )])),
+            ..ObjectMeta::default()
+        },
+        ..Namespace::default()
+    };
+    Api::<Namespace>::all(client.clone())
+        .patch(NAMESPACE, &params, &Patch::Apply(&namespace))
+        .await
+        .map_err(apply_error("the Job namespace"))?;
+    let account = ServiceAccount {
+        metadata: ObjectMeta {
+            name: Some(SERVICE_ACCOUNT.to_owned()),
+            namespace: Some(NAMESPACE.to_owned()),
+            ..ObjectMeta::default()
+        },
+        automount_service_account_token: Some(false),
+        ..ServiceAccount::default()
+    };
+    Api::<ServiceAccount>::namespaced(client.clone(), NAMESPACE)
+        .patch(SERVICE_ACCOUNT, &params, &Patch::Apply(&account))
+        .await
+        .map_err(apply_error("the Job ServiceAccount"))?;
+    let binding = ClusterRoleBinding {
+        metadata: ObjectMeta {
+            name: Some(SERVICE_ACCOUNT.to_owned()),
+            ..ObjectMeta::default()
+        },
+        role_ref: RoleRef {
+            api_group: "rbac.authorization.k8s.io".to_owned(),
+            kind: "ClusterRole".to_owned(),
+            name: "cluster-admin".to_owned(),
+        },
+        subjects: Some(vec![Subject {
+            kind: "ServiceAccount".to_owned(),
+            name: SERVICE_ACCOUNT.to_owned(),
+            namespace: Some(NAMESPACE.to_owned()),
+            ..Subject::default()
+        }]),
+    };
+    Api::<ClusterRoleBinding>::all(client)
+        .patch(SERVICE_ACCOUNT, &params, &Patch::Apply(&binding))
+        .await
+        .map_err(apply_error("the Job ClusterRoleBinding"))?;
+    Ok(())
+}

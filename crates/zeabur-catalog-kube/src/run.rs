@@ -213,7 +213,7 @@ async fn reconcile(
     }
 }
 
-fn downloads(run: &Run<'_>, downloads: &[Download]) -> Result<Manifests, RunError> {
+pub(crate) fn downloads(run: &Run<'_>, downloads: &[Download]) -> Result<Manifests, RunError> {
     let mut verified = Manifests::new();
     let mut digests = BTreeMap::new();
     for download in downloads {
