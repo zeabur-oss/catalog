@@ -32,6 +32,16 @@
       "datasourceTemplate": "github-releases"
     },
     {
+      "description": "The tag of a chart's crds/ files in a manifest release; it moves with the chart, in the pull request of the component file",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^components/.+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\n\\s+version: (?<currentValue>\\S+)"
+      ]
+    },
+    {
       "description": "Traefik plugins pinned in contributed values",
       "customType": "regex",
       "managerFilePatterns": [
