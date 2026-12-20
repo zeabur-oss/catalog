@@ -90,7 +90,8 @@ fn main() -> ExitCode {
 }
 
 /// Waits for the Jobs of [`Spec::after`], then installs the releases of `spec` and removes those
-/// of [`Spec::remove`], in order, and stops at the first failed step. A failure that names fields
+/// of [`Spec::remove`], in order, and stops at the first failed step. A removal ends by deleting
+/// the component's values Secrets. A failure that names fields
 /// another field manager owns is [`Outcome::Conflicts`].
 fn run(spec: &Spec, work: &Path) -> Outcome {
     for job in &spec.after {
@@ -153,7 +154,28 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
             });
         }
     }
+    if !spec.remove.is_empty()
+        && let Err(message) = delete_values(&spec.component)
+    {
+        return Outcome::Failed {
+            release: spec.component.clone(),
+            step: Step::Prune,
+            message,
+        };
+    }
     Outcome::Done
+}
+
+/// Deletes the values Secrets of `component` in the Job's own namespace, the last step of a
+/// removal. A failed removal keeps them for the next run.
+fn delete_values(component: &str) -> Result<(), String> {
+    capture(Command::new("kubectl").args([
+        "delete",
+        "secret",
+        "--ignore-not-found",
+        &format!("--selector={COMPONENT}={component}"),
+    ]))
+    .map(drop)
 }
 
 /// The labels of the Helm release's Secrets, by which the engine finds the releases it

@@ -4,16 +4,16 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use k8s_openapi::api::batch::v1::Job;
-use k8s_openapi::api::core::v1::{Namespace, Pod, Secret, ServiceAccount};
+use k8s_openapi::api::core::v1::{Namespace, Pod, ServiceAccount};
 use k8s_openapi::api::rbac::v1::{ClusterRoleBinding, RoleRef, Subject};
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::jiff::Timestamp;
 use kube::Api;
-use kube::api::{DeleteParams, ListParams, Patch, PatchParams};
+use kube::api::{ListParams, Patch, PatchParams};
 use kube_core::{ApiResource, DynamicObject};
 use tokio::time::{Instant, sleep, timeout_at};
 use zeabur_catalog_engine::job::{JobTarget, Outcome, start};
-use zeabur_catalog_engine::objects::{COMPONENT, FIELD_MANAGER};
+use zeabur_catalog_engine::objects::FIELD_MANAGER;
 use zeabur_catalog_engine::plan::{Action, Request, World};
 use zeabur_catalog_engine::progress::Progress;
 
@@ -103,7 +103,7 @@ async fn healthy(
     }
 }
 
-/// Removes `component` through its removal Job of `image`, then deletes its values Secrets.
+/// Removes `component` through its removal Job of `image`, which deletes its values Secrets.
 ///
 /// Answers what stays, as a removal plan lists it: the component's `leftovers`, its release
 /// namespaces, CRDs and the Job namespace.
@@ -145,13 +145,6 @@ pub async fn remove_by_jobs(
         .await?;
     start(cluster, &planned, false).await?;
     complete(cluster, component, run.deadline).await?;
-    Api::<Secret>::namespaced(cluster.client().clone(), NAMESPACE)
-        .delete_collection(
-            &DeleteParams::default(),
-            &ListParams::default().labels(&format!("{COMPONENT}={component}")),
-        )
-        .await
-        .map_err(|e| RunError::Progress(format!("deleting the values Secrets: {e}")))?;
     let mut leftovers = vec![
         "customresourcedefinitions".to_owned(),
         format!("namespaces/{NAMESPACE}"),

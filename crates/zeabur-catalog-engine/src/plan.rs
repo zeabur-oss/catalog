@@ -627,8 +627,8 @@ impl<'a> World<'a> {
     /// The Job that removes `request`'s component: it first upgrades each installed chart the
     /// component contributes to without its values, then removes its releases in reverse order.
     /// A chart the distribution packages gets its `HelmChartConfig` without them, written before
-    /// the Job. Namespaces, CRDs and the values Secrets stay; the caller deletes the Secrets
-    /// labelled with the component in the Job's namespace once the Job is Complete.
+    /// the Job. Namespaces and CRDs stay; the Job ends by deleting the component's values
+    /// Secrets.
     ///
     /// # Errors
     ///

@@ -925,7 +925,7 @@ fn a_removal_job_upgrades_the_target_without_the_values_then_removes_in_reverse(
         .collect();
     assert_eq!(upgraded, ["traefik"]);
     let (values, _) = secret_text(&removal, "traefik-traefik-catalog", VALUES_KEY);
-    assert!(!values.contains("crowdsec-bouncer"), "{values}");
+    assert!(!values.contains("crowdsec-bouncer"));
     let mut removed: Vec<&str> = removal.spec.remove.iter().map(ReleaseSpec::name).collect();
     removed.reverse();
     let releases: Vec<&str> = snapshot.components["crowdsec"]
