@@ -9,6 +9,7 @@ pub mod facts;
 pub mod inputs;
 pub mod install;
 pub mod installed;
+pub mod job_failure;
 pub mod kube_version;
 pub mod namespace;
 pub mod objects;

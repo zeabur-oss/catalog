@@ -26,7 +26,7 @@ use zeabur_catalog_engine::snapshot::Snapshot;
 use zeabur_catalog_engine::steps::{self, Download, Manifests};
 use zeabur_catalog_engine::template::RenderError;
 
-use crate::KubeCluster;
+use crate::{KubeCluster, failure};
 
 /// The inputs and deadline of an install or removal.
 pub struct Run<'a> {
@@ -177,7 +177,7 @@ async fn reconcile(
         if plan.done {
             return Ok(plan);
         }
-        check_failures(&plan)?;
+        check_failures(cluster, run.deadline, &plan).await?;
         state = plan_state(&plan, component);
         let applied = timeout_at(run.deadline, apply::apply_next(cluster, &plan))
             .await
@@ -240,11 +240,20 @@ pub(crate) fn random(bytes: &mut [u8]) -> Result<(), String> {
     getrandom::fill(bytes).map_err(|e| e.to_string())
 }
 
-fn check_failures(plan: &Plan) -> Result<(), RunError> {
+async fn check_failures(
+    cluster: &KubeCluster,
+    deadline: Instant,
+    plan: &Plan,
+) -> Result<(), RunError> {
     for step in &plan.steps {
         if let Progress::Failed(reason) = &step.progress {
+            let why = timeout_at(deadline, failure::explain(cluster, step))
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| reason.clone());
             return Err(RunError::Progress(format!(
-                "step {}/{} failed: {reason}",
+                "step {}/{} failed: {why}",
                 step.component, step.release
             )));
         }
