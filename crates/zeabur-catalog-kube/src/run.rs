@@ -20,7 +20,7 @@ use zeabur_catalog_engine::cluster::ClusterError;
 use zeabur_catalog_engine::facts::{Facts, facts};
 use zeabur_catalog_engine::inputs::Values;
 use zeabur_catalog_engine::objects::{CHART_NAMESPACE, HelmChart, HelmChartConfig};
-use zeabur_catalog_engine::plan::{Action, Plan, PlanError, Request, StepPlan, World};
+use zeabur_catalog_engine::plan::{Action, Place, Plan, PlanError, Request, StepPlan, World};
 use zeabur_catalog_engine::progress::{Progress, health_resource};
 use zeabur_catalog_engine::snapshot::Snapshot;
 use zeabur_catalog_engine::steps::{self, Download, Manifests};
@@ -45,6 +45,28 @@ pub struct Run<'a> {
     pub acme_registration: bool,
     /// Called after each step that writes to the cluster.
     pub on_step: Option<fn(&StepPlan, &Applied)>,
+    /// The objects whose fields another field manager owns that the run takes over. Nothing else
+    /// is forced.
+    pub take_over: &'a [TakeOver],
+}
+
+/// An object whose conflicting fields a run takes over, named as `kubectl` names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TakeOver {
+    /// The object's kind.
+    pub kind: String,
+    /// Its name.
+    pub name: String,
+    /// Its namespace; `None` for a cluster-scoped object.
+    pub namespace: Option<String>,
+}
+
+impl TakeOver {
+    fn names(&self, place: &Place) -> bool {
+        self.kind == place.resource.kind
+            && self.name == place.name
+            && self.namespace == place.namespace
+    }
 }
 
 impl fmt::Debug for Run<'_> {
@@ -158,14 +180,23 @@ async fn reconcile(
             if manifests.is_none() {
                 manifests = Some(downloads(run, &world.downloads(action, component)?)?);
             }
-            let request = Request {
+            let mut request = Request {
                 action,
                 component,
                 given: run.given,
                 manifests: manifests.get_or_insert_with(Manifests::new),
                 take_over: &[],
             };
-            let plan = world.plan(cluster, &request, &mut random).await?;
+            let mut plan = world.plan(cluster, &request, &mut random).await?;
+            let taken: Vec<Place> = (plan.steps.iter().flat_map(|s| &s.writes))
+                .filter_map(|w| w.place.as_ref())
+                .filter(|place| run.take_over.iter().any(|t| t.names(place)))
+                .cloned()
+                .collect();
+            if !taken.is_empty() {
+                request.take_over = &taken;
+                plan = world.plan(cluster, &request, &mut random).await?;
+            }
             Ok::<_, RunError>((plan, facts))
         })
         .await

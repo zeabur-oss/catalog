@@ -16,7 +16,7 @@ use zeabur_catalog_engine::plan::{Action, StepPlan};
 use zeabur_catalog_engine::snapshot::Snapshot;
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::input::Scalar;
-use zeabur_catalog_kube::{KubeCluster, Run, apply_template, install, remove};
+use zeabur_catalog_kube::{KubeCluster, Run, TakeOver, apply_template, install, remove};
 
 use crate::{CacheArgs, api, output, render};
 
@@ -54,6 +54,27 @@ pub(crate) struct InstallArgs {
     /// The namespace of a single template. Defaults to the template ID.
     #[arg(long, requires = "template")]
     namespace: Option<String>,
+    /// Take over the fields of an object that another field manager owns, as `Kind/name` or
+    /// `Kind/namespace/name`. Nothing else is forced. Repeat it for each object.
+    #[arg(long, value_name = "OBJECT", value_parser = take_over)]
+    take_over: Vec<TakeOver>,
+}
+
+fn take_over(object: &str) -> Result<TakeOver, String> {
+    let parts: Vec<&str> = object.split('/').collect();
+    let (kind, namespace, name) = match parts[..] {
+        [kind, name] => (kind, None, name),
+        [kind, namespace, name] => (kind, Some(namespace), name),
+        _ => return Err("expected Kind/name or Kind/namespace/name".to_owned()),
+    };
+    if [kind, name].contains(&"") || namespace == Some("") {
+        return Err("expected Kind/name or Kind/namespace/name".to_owned());
+    }
+    Ok(TakeOver {
+        kind: kind.to_owned(),
+        name: name.to_owned(),
+        namespace: namespace.map(str::to_owned),
+    })
 }
 
 pub(crate) fn install_command(root: &Path, args: InstallArgs) -> Result<(), String> {
@@ -63,6 +84,7 @@ pub(crate) fn install_command(root: &Path, args: InstallArgs) -> Result<(), Stri
         template,
         namespace,
         values: file,
+        take_over,
     } = args;
     if namespace.is_some() && cluster.ids.len() != 1 {
         return Err("--namespace requires a single template ID".to_owned());
@@ -111,7 +133,10 @@ pub(crate) fn install_command(root: &Path, args: InstallArgs) -> Result<(), Stri
                 &snapshot,
                 &cache,
                 &ids,
-                &values,
+                Inputs {
+                    values: &values,
+                    take_over: &take_over,
+                },
                 timeout,
                 Action::Install,
             )
@@ -128,7 +153,10 @@ pub(crate) fn remove_command(root: &Path, args: ClusterArgs) -> Result<(), Strin
             &snapshot,
             &cache,
             &ids,
-            &Values::new(),
+            Inputs {
+                values: &Values::new(),
+                take_over: &[],
+            },
             timeout,
             Action::Remove,
         )
@@ -155,12 +183,18 @@ where
     })
 }
 
+/// What a person gives an install.
+struct Inputs<'a> {
+    values: &'a Values,
+    take_over: &'a [TakeOver],
+}
+
 async fn components(
     cluster: &KubeCluster,
     snapshot: &Snapshot,
     cache: &render::Cache,
     ids: &[String],
-    values: &Values,
+    inputs: Inputs<'_>,
     timeout: Duration,
     action: Action,
 ) -> Result<(), String> {
@@ -170,12 +204,13 @@ async fn components(
         }
         let run = Run {
             snapshot,
-            given: values,
+            given: inputs.values,
             manifests: &|download| cache.download(&download.url),
             deadline: deadline(timeout)?,
             health: true,
             acme_registration: true,
             on_step: Some(step_written),
+            take_over: inputs.take_over,
         };
         let result = match action {
             Action::Install => install(cluster, &run, id).await,
@@ -242,4 +277,30 @@ fn snapshot(root: &Path, from: Option<&Path>, cache: &render::Cache) -> Result<S
     // A checkout is no release; a release's version and measurements are in its files.
     api::write(root, "0.0.0", &api::commit(root)?, &dir, cache)?;
     zeabur_catalog_kube::load_snapshot(&dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Given a take-over named by kind, name and an optional namespace, when it is parsed, then
+    /// the parts are kept; anything else is refused.
+    #[test]
+    fn a_take_over_names_one_object() {
+        let crd = take_over("CustomResourceDefinition/ingressroutes.traefik.io").unwrap();
+        assert_eq!(crd.namespace, None);
+        assert_eq!(crd.name, "ingressroutes.traefik.io");
+        let map = take_over("ConfigMap/demo/settings").unwrap();
+        assert_eq!(map.namespace.as_deref(), Some("demo"));
+        for bad in [
+            "",
+            "ConfigMap",
+            "ConfigMap/",
+            "/name",
+            "a/b/c/d",
+            "ConfigMap//name",
+        ] {
+            assert!(take_over(bad).is_err(), "{bad}");
+        }
+    }
 }

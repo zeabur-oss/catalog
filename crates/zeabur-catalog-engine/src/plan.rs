@@ -838,7 +838,7 @@ impl<'a> World<'a> {
             }
             let mut found = read(cluster, &place).await?;
             let adopted = found.as_ref().is_some_and(|f| made_by_helm(kind, f));
-            let write_op = op(desired, adopted || take_over.contains(&place));
+            let write_op = op(desired, take_over.contains(&place));
             if kind == Secret::KIND
                 && let Some(found) = found.as_mut()
                 && let Some(namespace) = &place.namespace
@@ -1536,7 +1536,8 @@ async fn skipped(cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError>
 
 /// Whether `found` is a CRD that Helm created from a chart's `crds/`: Helm 4 by server-side apply,
 /// Helm 3 by a create that records an update. Helm never upgrades it, so the CRD release of the
-/// same component takes it over and writes it again.
+/// same component writes it. It is not foreign, and the apply is not forced: the person takes
+/// over the fields of `helm` that conflict.
 fn made_by_helm(kind: &str, found: &DynamicObject) -> bool {
     kind == CustomResourceDefinition::KIND
         && found

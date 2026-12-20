@@ -793,37 +793,68 @@ fn an_install_over_a_crd_with_a_dropped_stored_version_is_refused() {
     assert!(put(&["v1"]).is_ok());
 }
 
-/// Given a CRD of a component's CRD release that Helm created, by apply or by create, when the
-/// install is planned, then the plan takes it over with a forced write. A CRD that another
-/// manager made is still refused.
-#[test]
-fn a_crd_that_helm_made_is_taken_over() {
-    let planned = |manager: &str, operation: &str| {
-        let cluster = k3s(true);
-        let mut live = crd_storing("plans.upgrade.cattle.io", &["v1"], &["v1"]);
-        live.metadata.managed_fields = Some(vec![ManagedFieldsEntry {
-            manager: Some(manager.to_owned()),
-            operation: Some(operation.to_owned()),
-            ..ManagedFieldsEntry::default()
-        }]);
-        cluster.put(&erase::<CustomResourceDefinition>(), live);
-        plan(
-            &cluster,
-            Action::Install,
-            "system-upgrade-controller",
-            &Values::new(),
-        )
-    };
-    for operation in ["Apply", "Update"] {
-        let plan = planned("helm", operation).unwrap();
-        let crd = (plan.steps.iter())
+/// Plans the install of a component over a CRD that `manager` created, taking it over if `take`.
+fn plan_over_crd(manager: &str, operation: &str, take: bool) -> Result<Plan, PlanError> {
+    let cluster = k3s(true);
+    let mut live = crd_storing("plans.upgrade.cattle.io", &["v1"], &["v1"]);
+    live.metadata.managed_fields = Some(vec![ManagedFieldsEntry {
+        manager: Some(manager.to_owned()),
+        operation: Some(operation.to_owned()),
+        ..ManagedFieldsEntry::default()
+    }]);
+    cluster.put(&erase::<CustomResourceDefinition>(), live);
+    let component = "system-upgrade-controller";
+    let places = if take {
+        let first = plan(&cluster, Action::Install, component, &Values::new())?;
+        (first.steps.iter())
             .flat_map(|s| &s.writes)
-            .find(|w| w.object.metadata.name.as_deref() == Some("plans.upgrade.cattle.io"))
-            .unwrap();
-        assert_eq!(crd.op, Op::Apply { force: true });
+            .filter(|w| w.object.metadata.name.as_deref() == Some("plans.upgrade.cattle.io"))
+            .filter_map(|w| w.place.clone())
+            .collect()
+    } else {
+        Vec::new()
+    };
+    plan_taking_over(
+        &cluster,
+        Action::Install,
+        component,
+        &Values::new(),
+        &places,
+    )
+}
+
+fn crd_op(plan: &Plan) -> Op {
+    (plan.steps.iter())
+        .flat_map(|s| &s.writes)
+        .find(|w| w.object.metadata.name.as_deref() == Some("plans.upgrade.cattle.io"))
+        .unwrap()
+        .op
+        .clone()
+}
+
+/// Given a CRD that Helm created, by apply or by create, when the install is planned, then the
+/// plan applies it without force: a person takes over the fields of `helm` first.
+#[test]
+fn a_crd_that_helm_made_is_applied_without_force() {
+    for operation in ["Apply", "Update"] {
+        let plan = plan_over_crd("helm", operation, false).unwrap();
+        assert_eq!(crd_op(&plan), Op::Apply { force: false });
     }
+}
+
+/// Given the same CRD and a take-over of its place, when the install is planned, then the
+/// plan forces the apply there.
+#[test]
+fn a_taken_over_crd_that_helm_made_is_forced() {
+    let plan = plan_over_crd("helm", "Apply", true).unwrap();
+    assert_eq!(crd_op(&plan), Op::Apply { force: true });
+}
+
+/// Given a CRD that another manager created, when the install is planned, then it is refused.
+#[test]
+fn a_crd_that_another_manager_made_is_refused() {
     assert!(matches!(
-        planned("kubectl", "Apply"),
+        plan_over_crd("kubectl", "Apply", false),
         Err(PlanError::Foreign { .. })
     ));
 }
