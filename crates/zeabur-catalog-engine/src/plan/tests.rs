@@ -1204,11 +1204,9 @@ fn a_job_takes_over_a_release_a_helm_chart_installed() {
     assert!(!person.contains("memory"));
 }
 
-/// Given Traefik installed through a `HelmChart` with a setting the person made, when
-/// `crowdsec`'s Job takes Traefik over, then the setting is Traefik's Person Secret, written as
-/// the settings field manager, unless an earlier Job already wrote that Secret.
-#[test]
-fn a_contributor_job_keeps_the_persons_layer_of_the_target_it_takes_over() {
+/// k3s with Traefik installed through a `HelmChart`, with `logs.general.level: DEBUG` that the
+/// person set.
+fn traefik_by_helm_chart() -> FakeCluster {
     let cluster = k3s(true);
     let Value::Object(layer) = json!({"logs": {"general": {"level": "DEBUG"}}}) else {
         unreachable!()
@@ -1234,10 +1232,23 @@ fn a_contributor_job_keeps_the_persons_layer_of_the_target_it_takes_over() {
         ..ManagedFieldsEntry::default()
     }]);
     cluster.put(&configs, config);
+    cluster
+}
 
+/// Given Traefik installed through a `HelmChart` with a setting the person made, when the Jobs
+/// of `crowdsec` take Traefik over, then the setting is Traefik's Person Secret, written as the
+/// settings field manager, and `crowdsec`'s Job does not write it again once an earlier Job did.
+#[test]
+fn a_contributor_job_keeps_the_persons_layer_of_the_target_it_takes_over() {
+    let cluster = traefik_by_helm_chart();
     let jobs = component_jobs(&cluster, "crowdsec", &Values::new());
-    let crowdsec = jobs.iter().find(|j| j.component == "crowdsec").unwrap();
-    let (person, manager) = secret_text(crowdsec, "traefik-traefik-person", VALUES_KEY);
+    let writer = (jobs.iter())
+        .find(|j| {
+            (j.objects.iter())
+                .any(|d| d.object.metadata.name.as_deref() == Some("traefik-traefik-person"))
+        })
+        .unwrap();
+    let (person, manager) = secret_text(writer, "traefik-traefik-person", VALUES_KEY);
     assert!(person.contains("DEBUG"));
     assert_eq!(manager, SETTINGS_FIELD_MANAGER);
 
@@ -1254,6 +1265,51 @@ fn a_contributor_job_keeps_the_persons_layer_of_the_target_it_takes_over() {
             .any(|d| d.object.metadata.name.as_deref() == Some("traefik-traefik-person")),
         "the config's older settings replaced the Person Secret an earlier Job wrote"
     );
+}
+
+/// Given Traefik installed through a `HelmChart` with a setting the person made, when the person
+/// installs `crowdsec` with a new Traefik setting, then Traefik's own Job writes the new setting
+/// and `crowdsec`'s Job does not write the config's older one over it.
+#[test]
+fn a_contributor_job_keeps_the_person_secret_an_earlier_job_of_the_plan_writes() {
+    let cluster = traefik_by_helm_chart();
+    let Value::Object(layer) = json!({"logs": {"general": {"level": "ERROR"}}}) else {
+        unreachable!()
+    };
+    let given = Values::from([(
+        "traefik".to_owned(),
+        Settings {
+            releases: BTreeMap::from([("traefik".to_owned(), layer)]),
+            secrets: BTreeMap::new(),
+        },
+    )]);
+    let jobs = component_jobs(&cluster, "crowdsec", &given);
+    let traefik = jobs.iter().find(|j| j.component == "traefik").unwrap();
+    let (person, _) = secret_text(traefik, "traefik-traefik-person", VALUES_KEY);
+    assert!(person.contains("ERROR"));
+    let crowdsec = jobs.iter().find(|j| j.component == "crowdsec").unwrap();
+    assert!(
+        !crowdsec
+            .objects
+            .iter()
+            .any(|d| d.object.metadata.name.as_deref() == Some("traefik-traefik-person")),
+        "the config's older settings replaced the Person Secret of Traefik's Job"
+    );
+}
+
+/// Given Traefik installed through a `HelmChart` with a setting the person made, and `crowdsec`
+/// that contributes to it, when `crowdsec` is removed, then the Job that upgrades Traefik without
+/// the contribution keeps the setting in Traefik's Person Secret.
+#[test]
+fn a_removal_keeps_the_persons_layer_of_the_target_it_upgrades() {
+    let cluster = traefik_by_helm_chart();
+    let install = plan(&cluster, Action::Install, "crowdsec", &Values::new()).unwrap();
+    let components: Vec<&str> = install.components.iter().map(String::as_str).collect();
+    write(&cluster, &install, &components);
+    let removal = removal_job(&cluster, "crowdsec").unwrap();
+    let (person, manager) = secret_text(&removal, "traefik-traefik-person", VALUES_KEY);
+    assert!(person.contains("DEBUG"));
+    assert_eq!(manager, SETTINGS_FIELD_MANAGER);
 }
 
 /// Given a removal of Velero that stopped after it deleted the `HelmChart` and the Helm release,

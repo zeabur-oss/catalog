@@ -629,7 +629,7 @@ impl<'a> World<'a> {
                     );
                 }
             }
-            self.adopt(cluster, &mut planned, target).await?;
+            self.adopt(cluster, &mut planned, &jobs, target).await?;
             keep_planned_levels(&mut planned.objects, &plan.steps);
             jobs.push(planned);
         }
@@ -734,7 +734,7 @@ impl<'a> World<'a> {
         if !planned.spec.settle.is_empty() {
             planned.job = component::job(&planned.spec, target).map_err(install::broken(id))?;
         }
-        self.adopt(cluster, &mut planned, target).await?;
+        self.adopt(cluster, &mut planned, &[], target).await?;
         Ok(planned)
     }
 
@@ -758,11 +758,13 @@ impl<'a> World<'a> {
     /// wrote retire them in the Job, [`crate::job::ChartSpec::helm_chart`]. While the `HelmChart`
     /// is there, what someone else set in the config goes into the release's Overrides Secret,
     /// and for a contributed target what the person set goes into its Person Secret; once it is
-    /// gone, an earlier Job wrote them.
+    /// gone, an earlier Job wrote them. A Person Secret that one of the `earlier` Jobs of the
+    /// same plan writes holds the newer settings.
     async fn adopt(
         &self,
         cluster: &impl Cluster,
         planned: &mut ComponentJob,
+        earlier: &[ComponentJob],
         target: &JobTarget<'_>,
     ) -> Result<(), PlanError> {
         let written = written(&self.facts.cluster);
@@ -791,7 +793,10 @@ impl<'a> World<'a> {
             // The Job's own component gets its person's layer from the plan's settings, and a
             // Person Secret an earlier Job wrote holds newer settings than the config.
             let person_secret = Layer::Person.secret_name(&chart.component, &chart.name);
+            let in_plan = (earlier.iter().flat_map(|j| &j.objects))
+                .any(|d| d.object.metadata.name.as_deref() == Some(person_secret.as_str()));
             let keep_person = chart.component == planned.component
+                || in_plan
                 || cluster
                     .get(&erase::<Secret>(), Some(target.namespace), &person_secret)
                     .await
