@@ -1,0 +1,31 @@
+description: A value keeps its JSON type, so an integer input writes a number.
+id: app
+template:
+  metadata: {version: "1.0.0"}
+  services: [{name: app}]
+  inputs:
+    - name: members
+      required: false
+      schema: {type: integer, enum: [1, 3, 5], default: 1}
+      patches:
+        - target: {group: apps, kind: StatefulSet, name: app}
+          patch: [{op: replace, path: /spec/replicas, value: $value}]
+manifests: |
+  apiVersion: apps/v1
+  kind: StatefulSet
+  metadata: {name: app}
+  spec:
+    replicas: 1
+options:
+  namespace: shop
+  inputs: {members: 3}
+want:
+  objects:
+    - apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: app
+        namespace: shop
+        labels: {app.kubernetes.io/instance: app, app.kubernetes.io/version: "1.0.0", templates.zeabur.com/template: app}
+      spec:
+        replicas: 3

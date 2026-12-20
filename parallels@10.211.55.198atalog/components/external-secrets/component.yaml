@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# Copies values from an external secret store, such as OpenBao, Vault, 1Password
+# or AWS Secrets Manager, into Kubernetes Secrets and keeps them in sync.
+# Optional: it does nothing until you add a SecretStore.
+apiVersion: catalog.zeabur.com/v3
+kind: Component
+metadata:
+  name: External Secrets Operator
+  summary: Copies secrets from a store such as Vault or 1Password into the cluster and keeps them in sync.
+  locales:
+    zh-TW:
+      summary: "把 Vault、1Password 等外部儲存的機密複製進叢集，並保持同步。"
+    zh-CN:
+      summary: "把 Vault、1Password 等外部存储的密钥复制进集群，并保持同步。"
+  license: Apache-2.0
+  homepage: https://external-secrets.io
+provides: {capability: external-secrets}
+distributions: [k3s, rke2, kubesolo]
+kubeVersion: ">=1.19.0-0"
+requires: [{capability: certificates}]
+
+releases:
+  - name: external-secrets
+    type: helm
+    namespace: external-secrets
+    repo: https://charts.external-secrets.io
+    chart: external-secrets
+    version: 2.15.0
+    chartDigest: sha256:ed94d41cc67e392ea45e370345eb491b0fdc21387f1aaaefcf8e2e6c85089e1d
+    values:
+      # Pinned by digest; the chart's tag alone can move.
+      image:
+        repository: ghcr.io/external-secrets/external-secrets
+        tag: v2.15.0@sha256:6888f243e5f8f7592c6d7fae2a5547c9e33531441b47b53807b9093b25a00e31
+      # Off in the chart. Both use the health server on port 8082.
+      livenessProbe:
+        enabled: true
+      # Ready once the controller has synced its caches.
+      readinessProbe:
+        enabled: true
+      webhook:
+        # The same image as the controller.
+        image:
+          repository: ghcr.io/external-secrets/external-secrets
+          tag: v2.15.0@sha256:6888f243e5f8f7592c6d7fae2a5547c9e33531441b47b53807b9093b25a00e31
+        # Off in the chart. /healthz on port 8081.
+        livenessProbe:
+          enabled: true
+        # cert-manager issues the webhook certificate and injects its CA, so
+        # the cert controller and its cluster-wide webhook RBAC are not needed.
+        certManager:
+          enabled: true
+          cert:
+            issuerRef:
+              group: cert-manager.io
+              kind: Issuer
+              name: external-secrets-selfsigned
+        # Validates CRD writes only.
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {cpu: 100m, memory: 128Mi}
+      # cert-manager issues the webhook certificate instead.
+      certController:
+        create: false
+      extraObjects:
+        # Signs the webhook certificate; nothing else uses it.
+        - apiVersion: cert-manager.io/v1
+          kind: Issuer
+          metadata:
+            name: external-secrets-selfsigned
+            namespace: external-secrets
+          spec:
+            selfSigned: {}
+      resources:
+        # Caches ExternalSecrets and the Secrets it owns.
+        requests: {cpu: 10m, memory: 64Mi}
+        limits: {cpu: 200m, memory: 256Mi}
+
+detection:
+  helmCharts: [external-secrets]
+  crds: [externalsecrets.external-secrets.io]
+  workloads:
+    - kind: Deployment
+      labels: {app.kubernetes.io/name: external-secrets}
+
+security:
+  summary: >
+    ClusterRole: reads, creates, updates and deletes Secrets in every
+    namespace; creates ServiceAccount tokens in every namespace (for
+    SecretStores that authenticate as a ServiceAccount); reads ConfigMaps,
+    ServiceAccounts and its own CRDs; reads and updates Namespaces; creates
+    Events. The webhook has no RBAC. The chart aggregates read access to its
+    CRDs into view, and write access into edit and admin.
+  podSecurity: restricted
+
+health:
+  - name: controller
+    resource: {apiVersion: apps/v1, kind: Deployment, namespace: external-secrets, name: external-secrets}
+    timeout: 60s
+    advice: No secret is synced from its store until the External Secrets controller runs. Check its pods with kubectl -n external-secrets get pods.
+  - name: webhook
+    resource: {apiVersion: apps/v1, kind: Deployment, namespace: external-secrets, name: external-secrets-webhook}
+    timeout: 60s
+    advice: Stores and external secrets can't be created or changed until the External Secrets webhook runs. Check its pods with kubectl -n external-secrets get pods.

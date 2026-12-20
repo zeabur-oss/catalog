@@ -1,0 +1,1193 @@
+//! The component Job, which installs the releases of one component in order.
+//!
+//! It runs the upstream tools, `helm` for a chart and `kubectl apply --applyset --prune` for
+//! inline and manifest objects, and waits for each release to be Current by kstatus.
+//!
+//! The engine plans the Job and the objects it reads: the release namespaces, the Secrets of the
+//! component's keys, and one Catalog values Secret per release in the Job's namespace. The
+//! `zeabur-catalog-job` program in the Job reads its [`Spec`], writes one [`Event`] per line to
+//! the Pod log and its [`Outcome`] to the termination message [termination].
+//!
+//! The Job has a fixed name per component, [`job_name`], so kube-apiserver refuses a second one
+//! while one exists, and only one Helm process touches a component at a time.
+//!
+//! [termination]: https://kubernetes.io/docs/tasks/debug/debug-application/determine-reason-pod-failure/#customizing-the-termination-message
+
+use std::collections::BTreeMap;
+
+use k8s_openapi::ByteString;
+use k8s_openapi::api::batch::v1::{Job, JobSpec};
+use k8s_openapi::api::core::v1::{
+    Capabilities, Container, EmptyDirVolumeSource, EnvVar, KeyToPath, PodSecurityContext, PodSpec,
+    PodTemplateSpec, ProjectedVolumeSource, ResourceRequirements, SeccompProfile, Secret,
+    SecretProjection, SecurityContext, Volume, VolumeMount, VolumeProjection,
+};
+use k8s_openapi::apimachinery::pkg::api::resource::Quantity;
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
+use kube_core::params::Preconditions;
+use kube_core::{ApiResource, DynamicObject, GroupVersionKind};
+use serde::{Deserialize, Serialize};
+use zeabur_catalog_format::Contributions;
+use zeabur_catalog_format::component::Release;
+use zeabur_catalog_format::values::merge as merge_values;
+
+use crate::cluster::{Cluster, ClusterError, Written};
+use crate::inputs::Resolved;
+use crate::install::{Refusal, broken};
+use crate::objects::{COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE};
+use crate::snapshot::ComponentFile;
+use crate::steps::{
+    Desired, downloads_of, dynamic, inline_objects, mark, namespace_and_secrets, objects_of, stamp,
+    yaml_values,
+};
+
+/// Where the Job mounts the values Secrets: `<release>/catalog.yaml` and, for an inline release,
+/// `<release>/objects.yaml`.
+pub const VALUES_DIR: &str = "/values";
+/// The key of a Catalog Secret that holds a chart release's values.
+pub const VALUES_KEY: &str = "values.yaml";
+/// The key of a Catalog Secret that holds an inline release's objects.
+pub const OBJECTS_KEY: &str = "objects.yaml";
+/// How long kube-apiserver keeps a finished Job and its Pod log, in seconds: one day.
+pub const TTL_SECONDS: i32 = 86_400;
+/// The user the Job runs as: no user of the image, and not root.
+const RUN_AS: i64 = 65_532;
+
+/// What the caller gives the Job.
+#[derive(Debug, Clone, Copy)]
+pub struct JobTarget<'a> {
+    /// The namespace of the Job and its values Secrets; only cluster administrators read it.
+    pub namespace: &'a str,
+    /// The ServiceAccount the Job runs as, bound to `cluster-admin`.
+    pub service_account: &'a str,
+    /// The `zeabur-catalog-job` image, by digest.
+    pub image: &'a str,
+}
+
+/// The Job of one component and the objects it reads.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ComponentJob {
+    /// The component.
+    pub component: String,
+    /// What to server-side apply before the Job, in order: the release namespaces, the Secrets
+    /// of the component's keys and the Catalog values Secrets.
+    pub objects: Vec<Desired>,
+    /// The Job, created once every object is written. A finished Job of the same name is deleted
+    /// first.
+    pub job: Job,
+    /// What the Job runs, also in its container's arguments.
+    pub spec: Spec,
+}
+
+/// What the Job runs: the releases of one component, in the catalog's order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Spec {
+    /// The component.
+    pub component: String,
+    /// Its `sourceDigest`, which the Job writes on the objects of manifest releases.
+    pub source_digest: String,
+    /// The catalog release, which the Job writes on the objects of manifest releases.
+    pub catalog_version: String,
+    /// The releases.
+    pub releases: Vec<ReleaseSpec>,
+    /// The Jobs, in the Job's own namespace, that must be Complete before the first release: the
+    /// components before this one in the same install.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<String>,
+    /// Take over the fields another field manager owns (`--force-conflicts`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub force_conflicts: bool,
+}
+
+/// One release of a [`Spec`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum ReleaseSpec {
+    /// A Helm chart.
+    Helm(ChartSpec),
+    /// The objects of the catalog file, in [`OBJECTS_KEY`] of the release's Catalog Secret.
+    Inline(ObjectsSpec),
+    /// The objects of files at URLs.
+    Manifest(ManifestSpec),
+}
+
+impl ReleaseSpec {
+    /// The steps the Job runs for the release, in order.
+    #[must_use]
+    pub const fn steps(&self) -> &'static [Step] {
+        match self {
+            Self::Helm(_) => &[
+                Step::Pull,
+                Step::Template,
+                Step::Crds,
+                Step::Upgrade,
+                Step::Wait,
+            ],
+            Self::Inline(_) => &[Step::Template, Step::Apply, Step::Wait],
+            Self::Manifest(_) => &[Step::Fetch, Step::Template, Step::Apply, Step::Wait],
+        }
+    }
+
+    /// The release's name in the component file.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Helm(r) => &r.name,
+            Self::Inline(r) => &r.name,
+            Self::Manifest(r) => &r.name,
+        }
+    }
+
+    /// The release's namespace.
+    #[must_use]
+    pub fn namespace(&self) -> &str {
+        match self {
+            Self::Helm(r) => &r.namespace,
+            Self::Inline(r) => &r.namespace,
+            Self::Manifest(r) => &r.namespace,
+        }
+    }
+}
+
+/// A chart release.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChartSpec {
+    /// The release's name in the component file.
+    pub name: String,
+    /// The Helm release name.
+    pub release_name: String,
+    /// The release's namespace.
+    pub namespace: String,
+    /// `oci://registry/path/chart`, or the chart's name in `repo`.
+    pub chart: String,
+    /// The HTTP chart repository.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
+    /// The chart version.
+    pub version: String,
+    /// The OCI manifest digest, or the SHA-256 of the chart archive.
+    pub chart_digest: String,
+    /// The values files, in the order `helm upgrade -f` merges them.
+    pub values: Vec<String>,
+}
+
+/// An inline release.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObjectsSpec {
+    /// The release's name in the component file.
+    pub name: String,
+    /// The release's namespace.
+    pub namespace: String,
+    /// The file of its objects.
+    pub file: String,
+}
+
+/// A manifest release.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManifestSpec {
+    /// The release's name in the component file.
+    pub name: String,
+    /// The release's namespace.
+    pub namespace: String,
+    /// The files, each with the hex SHA-256 the catalog lists.
+    pub files: Vec<ManifestFile>,
+    /// The namespaces the plan writes with their Pod Security labels: a file's own Namespace
+    /// object of one of them is left out.
+    pub namespaces: Vec<String>,
+}
+
+/// One file of a manifest release.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManifestFile {
+    /// Its URL.
+    pub url: String,
+    /// The hex SHA-256 the catalog lists for it.
+    pub sha256: String,
+}
+
+/// A step of a release in the Job.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Step {
+    /// `helm pull` and the digest check.
+    Pull,
+    /// The download of a manifest release's files and their SHA-256 check.
+    Fetch,
+    /// The objects the release writes: `helm template`, or the files.
+    Template,
+    /// The server-side apply of a chart's `crds/` as field manager `helm`.
+    Crds,
+    /// `helm upgrade --install`.
+    Upgrade,
+    /// `kubectl apply --server-side --applyset --prune`.
+    Apply,
+    /// The wait until every object is Current by kstatus.
+    Wait,
+}
+
+impl Step {
+    /// Its name in events.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pull => "pull",
+            Self::Fetch => "fetch",
+            Self::Template => "template",
+            Self::Crds => "crds",
+            Self::Upgrade => "upgrade",
+            Self::Apply => "apply",
+            Self::Wait => "wait",
+        }
+    }
+}
+
+/// An object a release writes.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObjectRef {
+    /// Its `apiVersion`.
+    pub api_version: String,
+    /// Its kind.
+    pub kind: String,
+    /// Its namespace; `None` for a cluster-scoped object.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub namespace: Option<String>,
+    /// Its name.
+    pub name: String,
+}
+
+impl std::fmt::Display for ObjectRef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.namespace {
+            Some(namespace) => write!(f, "{} {namespace}/{}", self.kind, self.name),
+            None => write!(f, "{} {}", self.kind, self.name),
+        }
+    }
+}
+
+/// One line of the Job's Pod log.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "event", rename_all = "camelCase")]
+pub enum Event {
+    /// A step started.
+    Started {
+        /// The release.
+        release: String,
+        /// The step.
+        step: Step,
+        /// When, RFC 3339.
+        time: String,
+    },
+    /// A step finished.
+    Done {
+        /// The release.
+        release: String,
+        /// The step.
+        step: Step,
+        /// When, RFC 3339.
+        time: String,
+    },
+    /// A step failed, and the Job stops.
+    Error {
+        /// The release.
+        release: String,
+        /// The step.
+        step: Step,
+        /// When, RFC 3339.
+        time: String,
+        /// Why.
+        message: String,
+    },
+    /// A line of `helm` or `kubectl` output.
+    Message {
+        /// The release.
+        release: String,
+        /// The step.
+        step: Step,
+        /// The line.
+        message: String,
+    },
+    /// The objects a release writes.
+    Objects {
+        /// The release.
+        release: String,
+        /// The objects.
+        objects: Vec<ObjectRef>,
+    },
+    /// An object that is not Current yet, and why; again whenever the reason changes.
+    Waiting {
+        /// The release.
+        release: String,
+        /// The object.
+        object: ObjectRef,
+        /// Why it is not Current.
+        message: String,
+    },
+    /// A Job of [`Spec::after`] that is not Complete yet; again whenever the reason changes.
+    Blocked {
+        /// The Job.
+        job: String,
+        /// Why it is not Complete.
+        message: String,
+    },
+}
+
+/// The Job's result, in its termination message.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "result", rename_all = "camelCase")]
+pub enum Outcome {
+    /// Every release is installed and Current.
+    Done,
+    /// A step failed.
+    Failed {
+        /// The release.
+        release: String,
+        /// The step.
+        step: Step,
+        /// Why: the last lines of the tool's output, or the object that failed.
+        message: String,
+    },
+    /// A write would change fields another field manager owns. A take-over runs the Job again
+    /// with `--force-conflicts`.
+    Conflicts {
+        /// The release.
+        release: String,
+        /// The step.
+        step: Step,
+        /// The fields.
+        conflicts: Vec<Conflict>,
+    },
+    /// A Job of [`Spec::after`] failed or is gone, so no release started.
+    Blocked {
+        /// The Job.
+        job: String,
+        /// Why.
+        message: String,
+    },
+}
+
+/// A field of an object that another field manager owns.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Conflict {
+    /// The object.
+    pub object: ObjectRef,
+    /// The field, as kube-apiserver names it (`.spec.replicas`).
+    pub field: String,
+    /// The field manager that owns it.
+    pub manager: String,
+}
+
+/// The fixed name of a component's Job.
+#[must_use]
+pub fn job_name(component: &str) -> String {
+    format!("component-{component}")
+}
+
+/// The name of the Catalog values Secret of a release.
+#[must_use]
+pub fn catalog_secret_name(component: &str, release: &str) -> String {
+    format!("{component}-{release}-catalog")
+}
+
+/// The name of an inline or manifest release's `ApplySet` parent Secret, in the release's
+/// namespace.
+#[must_use]
+pub fn applyset_name(component: &str, release: &str) -> String {
+    format!("applyset-{component}-{release}")
+}
+
+/// The Job of `file` and the objects it reads, with the person's settings and the Secret keys in
+/// `inputs` and the values `contributions` adds to its chart releases.
+///
+/// Each namespace gets `namespace_labels` too.
+///
+/// # Errors
+///
+/// A release does not read, or the catalog lists no digest for a file.
+pub fn component_job(
+    file: &ComponentFile,
+    catalog_version: &str,
+    inputs: &Resolved,
+    contributions: &Contributions,
+    namespace_labels: &BTreeMap<String, String>,
+    target: &JobTarget<'_>,
+) -> Result<ComponentJob, Refusal> {
+    let broken = broken(&file.id);
+    let mut objects = namespace_and_secrets(file, catalog_version, inputs, namespace_labels)?;
+    let namespaces: Vec<String> = file
+        .declaration
+        .releases
+        .iter()
+        .filter_map(Release::namespace)
+        .map(str::to_owned)
+        .collect();
+    let mut releases = Vec::new();
+    for release in &file.declaration.releases {
+        let (name, data, spec) = match release {
+            Release::Helm(chart) => {
+                let mut values = chart.values.clone();
+                merge_values(&mut values, contributions.to(&file.id, &chart.name));
+                let catalog = path(&chart.name, "catalog.yaml");
+                (
+                    &chart.name,
+                    (VALUES_KEY, yaml_values(&values).map_err(broken)?),
+                    ReleaseSpec::Helm(ChartSpec {
+                        name: chart.name.clone(),
+                        release_name: chart.helm_name().to_owned(),
+                        namespace: chart.namespace.clone(),
+                        chart: chart.chart.clone(),
+                        repo: chart.repo.clone(),
+                        version: chart.version.clone(),
+                        chart_digest: chart.chart_digest.clone(),
+                        values: vec![catalog],
+                    }),
+                )
+            }
+            Release::Inline(inline) => {
+                let mut documents = Vec::new();
+                for mut object in inline_objects(file, inline, inputs).map_err(broken)? {
+                    mark(&mut object.metadata, file, &inline.name, catalog_version);
+                    documents
+                        .push(serde_saphyr::to_string(&object).map_err(|e| broken(e.to_string()))?);
+                }
+                (
+                    &inline.name,
+                    (OBJECTS_KEY, documents.join("---\n")),
+                    ReleaseSpec::Inline(ObjectsSpec {
+                        name: inline.name.clone(),
+                        namespace: inline.namespace.clone(),
+                        file: path(&inline.name, "objects.yaml"),
+                    }),
+                )
+            }
+            Release::Manifest(manifest) => {
+                releases.push(ReleaseSpec::Manifest(ManifestSpec {
+                    name: manifest.name.clone(),
+                    namespace: manifest.namespace.clone(),
+                    files: downloads_of(&file.id, manifest)?
+                        .into_iter()
+                        .map(|d| ManifestFile {
+                            url: d.url,
+                            sha256: d.sha256,
+                        })
+                        .collect(),
+                    namespaces: namespaces.clone(),
+                }));
+                continue;
+            }
+            Release::Unknown => {
+                return Err(broken(
+                    "it has a release of a type this version does not know".to_owned(),
+                ));
+            }
+        };
+        objects.push(Desired {
+            object: dynamic(&catalog_secret(&file.id, name, target.namespace, data))
+                .map_err(broken)?,
+            namespace: target.namespace.to_owned(),
+            field_manager: FIELD_MANAGER,
+        });
+        releases.push(spec);
+    }
+    let spec = Spec {
+        component: file.id.clone(),
+        source_digest: file.source_digest.clone(),
+        catalog_version: catalog_version.to_owned(),
+        releases,
+        after: Vec::new(),
+        force_conflicts: false,
+    };
+    let job = job(&spec, target).map_err(broken)?;
+    Ok(ComponentJob {
+        component: file.id.clone(),
+        objects,
+        job,
+        spec,
+    })
+}
+
+/// The objects of a manifest release's files, `texts`, as one YAML stream for `kubectl apply`:
+/// without a Namespace object that the plan writes, and labelled and annotated like the objects
+/// the engine writes.
+///
+/// # Errors
+///
+/// A file is not a YAML stream of objects with a kind and a name.
+pub fn manifest_objects(
+    spec: &Spec,
+    release: &ManifestSpec,
+    texts: &[String],
+) -> Result<String, String> {
+    let mut documents = Vec::new();
+    for text in texts {
+        for mut object in objects_of(text)? {
+            let namespace = object.types.as_ref().is_some_and(|t| t.kind == "Namespace");
+            if namespace
+                && release
+                    .namespaces
+                    .iter()
+                    .any(|n| object.metadata.name.as_deref() == Some(n))
+            {
+                continue;
+            }
+            stamp(
+                &mut object.metadata,
+                &spec.component,
+                &release.name,
+                &spec.source_digest,
+                &spec.catalog_version,
+            );
+            documents.push(serde_saphyr::to_string(&object).map_err(|e| e.to_string())?);
+        }
+    }
+    Ok(documents.join("---\n"))
+}
+
+/// The objects of a YAML stream, such as `helm template` writes.
+///
+/// # Errors
+///
+/// The text is not a YAML stream of objects with a kind and a name.
+pub fn object_refs(text: &str) -> Result<Vec<ObjectRef>, String> {
+    Ok(objects_of(text)?
+        .into_iter()
+        .filter_map(|o| {
+            let types = o.types?;
+            Some(ObjectRef {
+                api_version: types.api_version,
+                kind: types.kind,
+                namespace: o.metadata.namespace,
+                name: o.metadata.name?,
+            })
+        })
+        .collect())
+}
+
+/// What [`start`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Started {
+    /// The Job of the component still runs: nothing was written.
+    Running,
+    /// The Job was written.
+    Written(Written),
+}
+
+/// Starts `planned`, unless its Job still runs.
+///
+/// It writes the objects (namespaces first, each dry-run before it is written), deletes the
+/// finished Job of the same name with its `uid` as the precondition, and writes the Job. With
+/// `force_conflicts`, the Job takes over the fields another field manager owns.
+///
+/// # Errors
+///
+/// A read, a write or its dry run fails. A Job that is still being deleted fails the write with
+/// `409 Conflict`; the caller starts again.
+pub async fn start(
+    cluster: &impl Cluster,
+    planned: &ComponentJob,
+    force_conflicts: bool,
+) -> Result<Started, ClusterError> {
+    let jobs = ApiResource::erase::<Job>(&());
+    let namespace = planned.job.metadata.namespace.as_deref();
+    let name = planned.job.metadata.name.as_deref().unwrap_or_default();
+    let previous = cluster.get(&jobs, namespace, name).await?;
+    let previous = match previous {
+        Some(object) => {
+            let job: Job = serde_json::to_value(&object)
+                .and_then(serde_json::from_value)
+                .map_err(|e| ClusterError::Decode(e.to_string()))?;
+            if !finished(&job) {
+                return Ok(Started::Running);
+            }
+            object.metadata.uid
+        }
+        None => None,
+    };
+    let (namespaces, rest): (Vec<&Desired>, Vec<&Desired>) =
+        planned.objects.iter().partition(|d| {
+            d.object
+                .types
+                .as_ref()
+                .is_some_and(|t| t.kind == "Namespace")
+        });
+    for group in <[_; 2]>::from((namespaces, rest)) {
+        for dry_run in [true, false] {
+            for desired in &group {
+                let (resource, object) = placed(desired)?;
+                cluster.apply(&resource, &object, false, dry_run).await?;
+            }
+        }
+    }
+    if let Some(uid) = previous {
+        let preconditions = Preconditions {
+            uid: Some(uid),
+            resource_version: None,
+        };
+        match cluster
+            .delete(&jobs, namespace, name, &preconditions, false)
+            .await
+        {
+            Ok(_) => {}
+            Err(e) if e.is_not_found() => {}
+            Err(e) => return Err(e),
+        }
+    }
+    let mut job = planned.job.clone();
+    if force_conflicts {
+        let spec = Spec {
+            force_conflicts,
+            ..planned.spec.clone()
+        };
+        let argument =
+            serde_json::to_string(&spec).map_err(|e| ClusterError::Decode(e.to_string()))?;
+        if let Some(container) = job
+            .spec
+            .as_mut()
+            .and_then(|s| s.template.spec.as_mut())
+            .and_then(|s| s.containers.first_mut())
+        {
+            container.args = Some(vec![argument]);
+        }
+    }
+    let object: DynamicObject = serde_json::to_value(&job)
+        .and_then(serde_json::from_value)
+        .map_err(|e| ClusterError::Decode(e.to_string()))?;
+    cluster.apply(&jobs, &object, false, true).await?;
+    Ok(Started::Written(
+        cluster.apply(&jobs, &object, false, false).await?,
+    ))
+}
+
+/// The Job has a `Complete` or `Failed` condition that is `True`.
+fn finished(job: &Job) -> bool {
+    job.status
+        .as_ref()
+        .and_then(|s| s.conditions.as_ref())
+        .is_some_and(|conditions| {
+            conditions
+                .iter()
+                .any(|c| matches!(c.type_.as_str(), "Complete" | "Failed") && c.status == "True")
+        })
+}
+
+/// The resource of `desired` and the object with its namespace.
+fn placed(desired: &Desired) -> Result<(ApiResource, DynamicObject), ClusterError> {
+    let types = desired
+        .object
+        .types
+        .as_ref()
+        .ok_or_else(|| ClusterError::Decode("an object without a kind".to_owned()))?;
+    let gvk = GroupVersionKind::try_from(types).map_err(|e| ClusterError::Decode(e.to_string()))?;
+    let resource = ApiResource::from_gvk(&gvk);
+    let mut object = desired.object.clone();
+    if types.kind != "Namespace" && object.metadata.namespace.is_none() {
+        object.metadata.namespace = Some(desired.namespace.clone());
+    }
+    Ok((resource, object))
+}
+
+fn path(release: &str, file: &str) -> String {
+    format!("{VALUES_DIR}/{release}/{file}")
+}
+
+fn labels(component: &str) -> BTreeMap<String, String> {
+    BTreeMap::from([
+        (MANAGED_BY.to_owned(), MANAGED_BY_ZEABUR.to_owned()),
+        (COMPONENT.to_owned(), component.to_owned()),
+    ])
+}
+
+fn catalog_secret(component: &str, release: &str, namespace: &str, data: (&str, String)) -> Secret {
+    let mut labels = labels(component);
+    labels.insert(RELEASE.to_owned(), release.to_owned());
+    Secret {
+        metadata: ObjectMeta {
+            name: Some(catalog_secret_name(component, release)),
+            namespace: Some(namespace.to_owned()),
+            labels: Some(labels),
+            ..ObjectMeta::default()
+        },
+        data: Some(BTreeMap::from([(
+            data.0.to_owned(),
+            ByteString(data.1.into_bytes()),
+        )])),
+        ..Secret::default()
+    }
+}
+
+/// The Job that runs `spec`: no retry, since a failed Job runs again as a whole, and a Pod that
+/// meets the restricted Pod Security Standard.
+pub(crate) fn job(spec: &Spec, target: &JobTarget<'_>) -> Result<Job, String> {
+    let argument = serde_json::to_string(spec).map_err(|e| e.to_string())?;
+    let sources = spec
+        .releases
+        .iter()
+        .filter_map(|release| {
+            let key = match release {
+                ReleaseSpec::Helm(_) => VALUES_KEY,
+                ReleaseSpec::Inline(_) => OBJECTS_KEY,
+                ReleaseSpec::Manifest(_) => return None,
+            };
+            let file = if key == VALUES_KEY {
+                "catalog.yaml"
+            } else {
+                "objects.yaml"
+            };
+            Some(VolumeProjection {
+                secret: Some(SecretProjection {
+                    name: catalog_secret_name(&spec.component, release.name()),
+                    items: Some(vec![KeyToPath {
+                        key: key.to_owned(),
+                        path: format!("{}/{file}", release.name()),
+                        mode: None,
+                    }]),
+                    optional: Some(false),
+                }),
+                ..VolumeProjection::default()
+            })
+        })
+        .collect();
+    let labels = labels(&spec.component);
+    Ok(Job {
+        metadata: ObjectMeta {
+            name: Some(job_name(&spec.component)),
+            namespace: Some(target.namespace.to_owned()),
+            labels: Some(labels.clone()),
+            ..ObjectMeta::default()
+        },
+        spec: Some(JobSpec {
+            backoff_limit: Some(0),
+            ttl_seconds_after_finished: Some(TTL_SECONDS),
+            template: PodTemplateSpec {
+                metadata: Some(ObjectMeta {
+                    labels: Some(labels),
+                    ..ObjectMeta::default()
+                }),
+                spec: Some(PodSpec {
+                    restart_policy: Some("Never".to_owned()),
+                    service_account_name: Some(target.service_account.to_owned()),
+                    // The ServiceAccount may turn the token off for every other Pod.
+                    automount_service_account_token: Some(true),
+                    security_context: Some(PodSecurityContext {
+                        run_as_non_root: Some(true),
+                        run_as_user: Some(RUN_AS),
+                        run_as_group: Some(RUN_AS),
+                        seccomp_profile: Some(SeccompProfile {
+                            type_: "RuntimeDefault".to_owned(),
+                            localhost_profile: None,
+                        }),
+                        ..PodSecurityContext::default()
+                    }),
+                    containers: vec![container(target.image, argument)],
+                    volumes: Some(vec![
+                        Volume {
+                            name: "values".to_owned(),
+                            projected: Some(ProjectedVolumeSource {
+                                sources: Some(sources),
+                                default_mode: None,
+                            }),
+                            ..Volume::default()
+                        },
+                        Volume {
+                            name: "tmp".to_owned(),
+                            empty_dir: Some(EmptyDirVolumeSource::default()),
+                            ..Volume::default()
+                        },
+                    ]),
+                    ..PodSpec::default()
+                }),
+            },
+            ..JobSpec::default()
+        }),
+        status: None,
+    })
+}
+
+/// The container of the Job, with `spec` as its argument.
+fn container(image: &str, argument: String) -> Container {
+    Container {
+        name: "job".to_owned(),
+        image: Some(image.to_owned()),
+        args: Some(vec![argument]),
+        // Helm and kubectl keep their caches under HOME.
+        env: Some(vec![EnvVar {
+            name: "HOME".to_owned(),
+            value: Some("/tmp".to_owned()),
+            value_from: None,
+        }]),
+        resources: Some(ResourceRequirements {
+            requests: Some(BTreeMap::from([
+                ("cpu".to_owned(), Quantity("50m".to_owned())),
+                ("memory".to_owned(), Quantity("128Mi".to_owned())),
+            ])),
+            limits: Some(BTreeMap::from([(
+                "memory".to_owned(),
+                Quantity("512Mi".to_owned()),
+            )])),
+            ..ResourceRequirements::default()
+        }),
+        security_context: Some(SecurityContext {
+            allow_privilege_escalation: Some(false),
+            read_only_root_filesystem: Some(true),
+            capabilities: Some(Capabilities {
+                drop: Some(vec!["ALL".to_owned()]),
+                add: None,
+            }),
+            ..SecurityContext::default()
+        }),
+        volume_mounts: Some(vec![
+            VolumeMount {
+                name: "values".to_owned(),
+                mount_path: VALUES_DIR.to_owned(),
+                read_only: Some(true),
+                ..VolumeMount::default()
+            },
+            VolumeMount {
+                name: "tmp".to_owned(),
+                mount_path: "/tmp".to_owned(),
+                ..VolumeMount::default()
+            },
+        ]),
+        ..Container::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use k8s_openapi::api::core::v1::Namespace;
+    use serde_json::json;
+
+    use super::*;
+    use crate::cluster::fake::{self, FakeCluster, ready};
+    use crate::install::fixture::snapshot;
+
+    const TARGET: JobTarget<'static> = JobTarget {
+        namespace: "zeabur-components",
+        service_account: "zeabur-component-job",
+        image: "ghcr.io/zeabur-oss/catalog-job@sha256:0123",
+    };
+
+    fn cert_manager() -> ComponentJob {
+        let snapshot = snapshot();
+        component_job(
+            &snapshot.components["cert-manager"],
+            "0.7.18",
+            &Resolved::default(),
+            &Contributions::default(),
+            &BTreeMap::new(),
+            &TARGET,
+        )
+        .unwrap()
+    }
+
+    fn job_with(condition: Option<&str>) -> DynamicObject {
+        let mut job = cert_manager().job;
+        job.status = condition.map(|c| k8s_openapi::api::batch::v1::JobStatus {
+            conditions: Some(vec![k8s_openapi::api::batch::v1::JobCondition {
+                type_: c.to_owned(),
+                status: "True".to_owned(),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        });
+        serde_json::from_value(serde_json::to_value(job).unwrap()).unwrap()
+    }
+
+    /// Each write the cluster got, as `(kind, name, dry_run)`.
+    fn sent(cluster: &FakeCluster) -> Vec<(String, String, bool)> {
+        (cluster.writes().into_iter())
+            .map(|w| (w.kind, w.name, w.dry_run))
+            .collect()
+    }
+
+    #[test]
+    fn a_running_job_is_left_alone_and_nothing_is_written() {
+        let cluster = FakeCluster::new("v1.36.5+k3s1", Vec::new());
+        let namespaces = ApiResource::erase::<Namespace>(&());
+        cluster.put(
+            &namespaces,
+            DynamicObject::new("zeabur-components", &namespaces),
+        );
+        cluster.put(&ApiResource::erase::<Job>(&()), job_with(None));
+        let started = ready(start(&cluster, &cert_manager(), false)).unwrap();
+        assert_eq!(started, Started::Running);
+        assert_eq!(sent(&cluster), []);
+    }
+
+    #[test]
+    fn a_finished_job_is_deleted_by_its_uid_after_the_objects_and_written_again() {
+        let cluster = FakeCluster::new("v1.36.5+k3s1", Vec::new());
+        let jobs = ApiResource::erase::<Job>(&());
+        let namespaces = ApiResource::erase::<Namespace>(&());
+        cluster.put(
+            &namespaces,
+            DynamicObject::new("zeabur-components", &namespaces),
+        );
+        let old = cluster.put(&jobs, job_with(Some("Failed")));
+        let started = ready(start(&cluster, &cert_manager(), true)).unwrap();
+        assert!(matches!(started, Started::Written(_)), "{started:?}");
+        let writes = sent(&cluster);
+        let real: Vec<(&str, &str)> = writes
+            .iter()
+            .filter(|(_, _, dry_run)| !dry_run)
+            .map(|(kind, name, _)| (kind.as_str(), name.as_str()))
+            .collect();
+        assert_eq!(real.first(), Some(&("Namespace", "cert-manager")));
+        assert_eq!(
+            real[real.len() - 2..],
+            [
+                ("Job", "component-cert-manager"),
+                ("Job", "component-cert-manager")
+            ]
+        );
+        let deleted = cluster
+            .writes()
+            .into_iter()
+            .find(|w| w.op == fake::Op::Delete)
+            .unwrap();
+        assert_eq!(deleted.name, "component-cert-manager");
+        let new = cluster
+            .object(&jobs, Some("zeabur-components"), "component-cert-manager")
+            .unwrap();
+        assert_ne!(new.metadata.uid, old.metadata.uid);
+        let new: Job = serde_json::from_value(serde_json::to_value(new).unwrap()).unwrap();
+        let argument = &new.spec.unwrap().template.spec.unwrap().containers[0]
+            .args
+            .clone()
+            .unwrap()[0];
+        let spec: Spec = serde_json::from_str(argument).unwrap();
+        assert!(spec.force_conflicts);
+    }
+
+    fn secret(job: &ComponentJob, name: &str) -> Secret {
+        let object = job
+            .objects
+            .iter()
+            .find(|d| d.object.metadata.name.as_deref() == Some(name))
+            .unwrap();
+        serde_json::from_value(serde_json::to_value(&object.object).unwrap()).unwrap()
+    }
+
+    fn text(secret: &Secret, key: &str) -> String {
+        String::from_utf8(secret.data.as_ref().unwrap()[key].0.clone()).unwrap()
+    }
+
+    #[test]
+    fn the_job_runs_the_spec_of_its_first_argument_as_the_callers_service_account() {
+        let planned = cert_manager();
+        let job = &planned.job;
+        assert_eq!(job.metadata.name.as_deref(), Some("component-cert-manager"));
+        assert_eq!(job.metadata.namespace.as_deref(), Some("zeabur-components"));
+        assert_eq!(
+            job.metadata.labels.as_ref().unwrap()[COMPONENT],
+            "cert-manager"
+        );
+        let pod = job.spec.as_ref().unwrap().template.spec.as_ref().unwrap();
+        assert_eq!(
+            pod.service_account_name.as_deref(),
+            Some("zeabur-component-job")
+        );
+        assert_eq!(pod.automount_service_account_token, Some(true));
+        let container = &pod.containers[0];
+        assert_eq!(container.image.as_deref(), Some(TARGET.image));
+        let spec: Spec = serde_json::from_str(&container.args.as_ref().unwrap()[0]).unwrap();
+        assert_eq!(spec, planned.spec);
+        assert_eq!(
+            spec.releases,
+            [
+                ReleaseSpec::Helm(ChartSpec {
+                    name: "cert-manager".to_owned(),
+                    release_name: "cert-manager".to_owned(),
+                    namespace: "cert-manager".to_owned(),
+                    chart: "oci://quay.io/jetstack/charts/cert-manager".to_owned(),
+                    repo: None,
+                    version: "v1.21.3".to_owned(),
+                    chart_digest:
+                        "sha256:e482675aec32862d323a9218293ff7de81192337998615e4378c56498473f240"
+                            .to_owned(),
+                    values: vec!["/values/cert-manager/catalog.yaml".to_owned()],
+                }),
+                ReleaseSpec::Inline(ObjectsSpec {
+                    name: "issuers".to_owned(),
+                    namespace: "cert-manager".to_owned(),
+                    file: "/values/issuers/objects.yaml".to_owned(),
+                }),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_pod_meets_the_restricted_pod_security_standard() {
+        let planned = cert_manager();
+        let template = planned.job.spec.unwrap().template;
+        let refusal = crate::pod_security::check(
+            zeabur_catalog_format::common::PodSecurity::Restricted,
+            &template.metadata.unwrap_or_default(),
+            &template.spec.unwrap(),
+        );
+        assert_eq!(refusal, None);
+    }
+
+    #[test]
+    fn each_file_of_the_spec_is_a_key_of_a_catalog_secret_the_job_mounts() {
+        let planned = cert_manager();
+        let pod = planned.job.spec.clone().unwrap().template.spec.unwrap();
+        let mounted: Vec<String> = pod.volumes.unwrap()[0]
+            .projected
+            .as_ref()
+            .unwrap()
+            .sources
+            .as_ref()
+            .unwrap()
+            .iter()
+            .flat_map(|s| {
+                let projection = s.secret.as_ref().unwrap();
+                let data = secret(&planned, &projection.name).data.unwrap();
+                let items = projection.items.as_ref().unwrap();
+                assert!(items.iter().all(|i| data.contains_key(&i.key)));
+                items
+                    .iter()
+                    .map(|i| format!("{VALUES_DIR}/{}", i.path))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert_eq!(
+            mounted,
+            [
+                "/values/cert-manager/catalog.yaml",
+                "/values/issuers/objects.yaml"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_catalog_secrets_hold_the_chart_values_and_the_marked_inline_objects() {
+        let planned = cert_manager();
+        let values = text(
+            &secret(&planned, "cert-manager-cert-manager-catalog"),
+            VALUES_KEY,
+        );
+        assert!(
+            values.contains("enableCertificateOwnerRef: true"),
+            "{values}"
+        );
+        let objects = text(
+            &secret(&planned, "cert-manager-issuers-catalog"),
+            OBJECTS_KEY,
+        );
+        let objects = objects_of(&objects).unwrap();
+        let names: Vec<_> = objects
+            .iter()
+            .filter_map(|o| o.metadata.name.as_deref())
+            .collect();
+        assert_eq!(names, ["letsencrypt-staging", "letsencrypt"]);
+        assert!(objects.iter().all(|o| {
+            let labels = o.metadata.labels.as_ref().unwrap();
+            labels[COMPONENT] == "cert-manager" && labels[RELEASE] == "issuers"
+        }));
+    }
+
+    #[test]
+    fn the_namespace_comes_before_the_secrets_the_job_reads() {
+        let planned = cert_manager();
+        let order: Vec<(&str, &str)> = planned
+            .objects
+            .iter()
+            .map(|d| {
+                (
+                    d.object.types.as_ref().unwrap().kind.as_str(),
+                    d.object.metadata.name.as_deref().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            order,
+            [
+                ("Namespace", "cert-manager"),
+                ("Secret", "cert-manager-cert-manager-catalog"),
+                ("Secret", "cert-manager-issuers-catalog"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_manifest_release_leaves_out_the_namespace_the_plan_writes_and_marks_the_rest() {
+        let spec = Spec {
+            component: "system-upgrade-controller".to_owned(),
+            source_digest: "h1:abc".to_owned(),
+            catalog_version: "0.7.18".to_owned(),
+            releases: Vec::new(),
+            after: Vec::new(),
+            force_conflicts: false,
+        };
+        let release = ManifestSpec {
+            name: "controller".to_owned(),
+            namespace: "system-upgrade".to_owned(),
+            files: Vec::new(),
+            namespaces: vec!["system-upgrade".to_owned()],
+        };
+        let file = "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: system-upgrade\n---\n\
+                    apiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: suc\n";
+        let out = manifest_objects(&spec, &release, &[file.to_owned()]).unwrap();
+        let objects = objects_of(&out).unwrap();
+        let names: Vec<_> = objects
+            .iter()
+            .filter_map(|o| o.metadata.name.as_deref())
+            .collect();
+        assert_eq!(names, ["suc"]);
+        let metadata = &objects[0].metadata;
+        assert_eq!(
+            metadata.labels.as_ref().unwrap()[COMPONENT],
+            "system-upgrade-controller"
+        );
+        assert_eq!(
+            metadata.annotations.as_ref().unwrap()[crate::objects::SOURCE_DIGEST],
+            "h1:abc"
+        );
+    }
+
+    #[test]
+    fn events_and_outcomes_have_the_shape_readers_parse() {
+        let event = Event::Started {
+            release: "cert-manager".to_owned(),
+            step: Step::Upgrade,
+            time: "2026-12-21T00:00:00Z".to_owned(),
+        };
+        assert_eq!(
+            serde_json::to_value(&event).unwrap(),
+            json!({"event": "started", "release": "cert-manager", "step": "upgrade",
+                   "time": "2026-12-21T00:00:00Z"})
+        );
+        let outcome = Outcome::Conflicts {
+            release: "issuers".to_owned(),
+            step: Step::Apply,
+            conflicts: vec![Conflict {
+                object: ObjectRef {
+                    api_version: "cert-manager.io/v1".to_owned(),
+                    kind: "ClusterIssuer".to_owned(),
+                    namespace: None,
+                    name: "letsencrypt".to_owned(),
+                },
+                field: ".spec.acme.email".to_owned(),
+                manager: "kubectl-edit".to_owned(),
+            }],
+        };
+        assert_eq!(
+            serde_json::to_value(&outcome).unwrap(),
+            json!({"result": "conflicts", "release": "issuers", "step": "apply",
+                   "conflicts": [{"object": {"apiVersion": "cert-manager.io/v1",
+                                             "kind": "ClusterIssuer", "name": "letsencrypt"},
+                                  "field": ".spec.acme.email", "manager": "kubectl-edit"}]})
+        );
+        assert_eq!(
+            serde_json::from_value::<Outcome>(json!({"result": "done"})).unwrap(),
+            Outcome::Done
+        );
+    }
+}

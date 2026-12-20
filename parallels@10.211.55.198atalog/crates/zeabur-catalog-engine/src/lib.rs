@@ -1,0 +1,26 @@
+#![doc = include_str!("../README.md")]
+
+pub mod apply;
+pub mod cluster;
+pub mod detect;
+pub mod digest;
+pub mod dns;
+pub mod facts;
+pub mod inputs;
+pub mod install;
+pub mod installed;
+pub mod job;
+pub mod job_failure;
+pub mod kube_version;
+pub mod namespace;
+pub mod objects;
+pub mod plan;
+pub mod pod_security;
+pub mod progress;
+pub mod quantity;
+pub mod readiness;
+pub mod services;
+pub mod settings;
+pub mod snapshot;
+pub mod steps;
+pub mod template;

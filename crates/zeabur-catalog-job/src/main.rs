@@ -169,6 +169,7 @@ impl Release<'_> {
         if dir.exists() {
             fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
+        fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let mut command = helm(&chart.namespace);
         command.arg("pull");
         match &chart.repo {

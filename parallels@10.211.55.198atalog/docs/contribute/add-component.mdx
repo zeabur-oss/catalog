@@ -1,0 +1,63 @@
+---
+title: Add a component
+description: Create a component file, pass local checks, and submit a pull request with signed-off commits.
+---
+
+Choose a capability and an upstream project, create a component file, run local checks, and submit a pull request. When you're done, you'll have a component file that passes the checks and a pull request.
+
+## Before you begin
+
+- Use `nix develop` to get Rust, Helm, kubectl, kubeconform, etcd, kube-apiserver, and kind.
+- `smoke` and `full` checks also require Docker on Linux.
+
+<Steps>
+
+<Step>
+
+### Choose a capability and an upstream project
+
+Choose a capability (a category of functionality) and an upstream project with an OSI-approved license. Prefer CNCF or Kubernetes SIG projects.
+
+A license that isn't OSI-approved, such as `SSPL-1.0`, must appear in `optInOnly` in [`config/licenses.yaml`](../../config/licenses.yaml).
+
+</Step>
+
+<Step>
+
+### Create a component file
+
+Use a similar component as a reference to create `components/<id>/component.yaml`, and its READMEs next to it. The ID is the upstream's name, such as `traefik`. Name the capability in `provides`, such as `provides: {capability: ingress}`.
+
+Specify one set of values for each release in `values`. The same values install on clusters with one or three nodes. Add a comment that explains each choice. Describe configurable values in `settings` and Secret keys in `secrets`. See [Settings, generated values and Secrets](../reference/component-format.mdx#settings-generated-values-and-secrets).
+
+Add `crates/zeabur-catalog-e2e/src/components/<id>.rs` when the default install, health and removal test needs test values, node setup or a functional check. Register the file in `src/components.rs`.
+
+</Step>
+
+<Step>
+
+### Run local checks
+
+Run the following commands:
+
+```sh
+cargo run -p zeabur-catalog -- check         # schema, license, references, comments
+cargo run -p zeabur-catalog -- render        # helm template + kubeconform
+scripts/ci/check.sh                          # what every pull request runs
+```
+
+On a Linux machine or VM with Docker, run `nix develop -c scripts/ci/e2e.sh component::<id>`.
+
+`validate` checks the schema, license, references, and comments. `render` runs `helm template` and kubeconform. Every pull request runs the `check` tier.
+
+</Step>
+
+<Step>
+
+### Submit a pull request
+
+Use `git commit -s` to create a signed-off commit, then open a pull request.
+
+</Step>
+
+</Steps>

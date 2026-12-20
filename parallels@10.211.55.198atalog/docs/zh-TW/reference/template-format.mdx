@@ -1,0 +1,133 @@
+---
+title: 範本檔案格式
+description: 撰寫範本檔案時，如何設定 template.yaml 欄位、輸入怎麼修補 manifests.yaml，以及兩者的規則。
+---
+
+範本是每個專案各自安裝，同一個範本可以裝很多次。元件則在整個叢集只安裝一次，所有專案共用。
+
+範本包含 `template.yaml` 和 `manifests.yaml`。`manifests.yaml` 是一般的 Kubernetes YAML，`kubectl apply` 可以直接套用。`template.yaml` 定義範本資訊和輸入，每個輸入都有描述值的 JSON Schema，以及把值寫進物件的 JSON Patch 操作。
+
+## template.yaml
+
+以下是精簡範例。完整欄位請查閱[範本 schema](../../../schema/v3/template.schema.json)。範本需要符合哪些要求，請參考[範本標準](./template-standards.mdx)。
+
+```yaml
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: PostgreSQL
+  # renovate: depName=ghcr.io/cloudnative-pg/postgresql
+  version: "18-standard-trixie"     # the tag of the main image in manifests.yaml,
+                                    # or of the image of the default of an input,
+                                    # or, with an image catalog, the default of the input version
+                                    # or, for a Dragonfly without an image, the major of dragonflyImage
+  summary: A PostgreSQL 18 database.
+  locales:
+    zh-TW: {summary: "PostgreSQL 18 資料庫。"}
+    zh-CN: {summary: "PostgreSQL 18 数据库。"}
+  license: PostgreSQL AND Apache-2.0
+  # From n8n: each LicenseRef- id in license needs the URL of its text.
+  # licenseUrls: {LicenseRef-n8n-sustainable-use: https://docs.n8n.io/sustainable-use-license/}
+  homepage: https://www.postgresql.org/
+  docs: https://www.postgresql.org/docs/18/   # upstream usage docs
+
+requires: [{component: cloudnative-pg}]
+
+inputs:
+  - name: version                 # the person installing gives it
+    label: PostgreSQL version
+    description: The major version.
+    locales:
+      zh-TW: {label: PostgreSQL 版本, description: "主版本。"}
+      zh-CN: {label: PostgreSQL 版本, description: "主版本。"}
+    required: false
+    schema: {type: integer, enum: [16, 17, 18, 19], default: 18}
+    patches:
+      - target: {group: postgresql.cnpg.io, kind: Cluster, name: postgresql}
+        patch:
+          - {op: replace, path: /spec/imageCatalogRef/major, value: $value}
+  # From n8n: the installer generates this value into a Secret in the
+  # template's namespace, so secretRef names no namespace.
+  # - name: encryptionKey
+  #   description: Deploy-time random secret; preserve it across upgrades.
+  #   generate: {type: random, bytes: 32, encoding: base64url}
+  #   secretRef: {name: n8n-secrets, key: encryption-key}
+  #   schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security: {...}      # summary, risks with mitigations, unauthenticated and baseline services
+```
+
+額外的輸入、前置物件與功能檢查放在 `crates/zeabur-catalog-e2e/src/templates/<id>.rs`。請見[範本標準](./template-standards.mdx)。
+
+`architectures` 列出範本能執行的 CPU 架構：`amd64` 或 `arm64`，規則和[元件的 `architectures`](./component-format.mdx) 相同。沒有這個欄位時，範本能在 catalog 測試的每個架構上執行。例如 Mattermost 的映像檔沒有 `arm64` 映像，所以 `templates/mattermost/template.yaml` 寫了 `architectures: [amd64]`，範本的 Deployment 和 Job 也都有 `nodeSelector: {kubernetes.io/arch: amd64}`。
+
+## 服務
+
+`template.yaml` 不列出服務。`templates/<id>.json` 發布的 `services` 由目錄從 `manifests.yaml` 讀出：
+
+- 每個 Deployment 和 StatefulSet 都是一個服務，名稱是 `metadata.name`。
+- operator 的每個資料庫也是一個服務：CloudNativePG `Cluster`（連接埠 `postgresql`，5432）、`Dragonfly`（`redis`，6379）、`MariaDB`（`database`，3306）、MOCO `MySQLCluster`（`mysql`，3306）、`PerconaServerMongoDB`（`mongodb`，27017）和 SeaweedFS `Seaweed`（`s3-http`，8333）。服務的資源取自資料庫物件的 spec，`Seaweed` 則是 master、volume、filer 和 S3 伺服器四部分的總和。
+- 服務的連接埠，是選取這個服務的 Pod 的 Service 上的具名連接埠。
+- 服務的資源，是所有容器和原生 sidecar（`restartPolicy: Always` 的 init 容器）的請求與上限的總和。schema 不接受的數量（例如 `1.5Gi` 或 `100u`）會無條件進位，寫成整數位元組（`1536Mi`）或整數毫核（`1m`）。
+- 服務的 `podSecurity`，是 Pod 能通過的最嚴格 Pod Security 等級。
+
+如果 manifests 無法這樣讀出服務，範本 lint 會拒絕：Service 沒有選取任何 Deployment 或 StatefulSet、Service 連接埠沒有名稱或對不到容器連接埠、Ingress 或 HTTPRoute 的主機名稱對不到任何服務，或兩個服務同名。
+
+Pod 以 `restricted` 等級執行。如果服務需要 `baseline`，請把這個服務的 Deployment 或 StatefulSet 的 `metadata.name` 加進 `security.baseline`，並加上一項風險說明原因：
+
+```yaml
+security:
+  baseline: [dify-sandbox]
+```
+
+## manifests.yaml
+
+`manifests.yaml` 寫的是 `kubectl apply` 能直接套用的物件：
+
+- 每個值都是能運作的值，例如網域寫 `example.com`，磁碟區寫 `5Gi`。檔案裡沒有 `{{ }}` 欄位。
+- 物件都不寫 `metadata.namespace`，由安裝工具設定每個物件的命名空間。
+- 物件之間用固定名稱互相參照，例如 Service `postgresql-rw`。
+- 字串裡要用到輸入值時，從容器的環境變數讀，寫成 `$(NAME)`。Kubernetes 會展開 `command`、`args` 和 `env` 值裡的 `$(NAME)`。例如 Ghost 寫了 `env: [{name: DOMAIN, value: example.com}, {name: url, value: https://$(DOMAIN)}]`，輸入 `domain` 會換掉 `DOMAIN` 的值。容器需要命名空間時，用 `fieldRef: {fieldPath: metadata.namespace}` 取得。
+- 渲染後的物件要參照 Secret 取得自動產生的值，不能直接包含這些值。
+
+## 輸入
+
+輸入用 `schema` 描述它的值，用 `patches` 把值寫進物件。自動產生的輸入改用 `generate` 和 `secretRef`，不修補任何物件。
+
+`schema` 是 JSON Schema，只能用這些關鍵字：`type`（`string`、`integer` 或 `boolean`）、`enum`、`pattern`、`maxLength`、`minimum`、`maximum` 和 `default`。`pattern` 以 `^` 開頭、`$` 結尾，語法限於[用戶端如何渲染範本](template-clients.mdx)列出的部分。有 `enum` 的輸入，表單會顯示成選項清單。
+
+每個修補有 `target` 和 `patch`。`target` 用 `group`（核心群組不寫）、`version`（不限版本時不寫）、`kind` 和 `metadata.name` 指定 `manifests.yaml` 裡的一個物件；`patch` 是一串 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 操作。操作的 `value` 寫字串 `$value` 時，代表輸入的值，型別照輸入的型別。字串 `value` 裡也可以夾著 `$value`，例如 `$value-auth` 或 `moco-$value-primary`，這時換成值的文字。清單或對應裡的 `$value` 不會換掉，`zeabur-catalog check` 也不接受。
+
+- 沒有提供的輸入，或提供空字串的輸入，不套用任何修補，物件保留 `manifests.yaml` 寫的內容。
+- 輸入的 `default` 就是物件在它取代的每個路徑上原本的值，`zeabur-catalog check` 會檢查這點。字串裡夾著 `$value` 時，物件上的值是把 `$value` 換成預設值後的字串。沒有可用預設值的選填輸入（例如 `storageClass`）不寫 `default`，用 `add` 加上欄位。
+- 每個 target 都指向 `manifests.yaml` 裡剛好一個物件，以檔案原本的寫法為準，不受其他修補影響。某個輸入改了物件名稱，其他輸入的 target 仍用原本的名稱找到它。
+- 修補也可以指向自動產生輸入的 Secret，寫成 `{kind: Secret, name: <secretRef 的名稱>}`，而且只能取代它的 `/metadata/name`。用戶端會把產生的值寫進改名後的 Secret。
+- 名為 `name` 的輸入是這次部署的名稱。同一個命名空間可以有同一個範本的兩次部署，只要名稱不同，所以這個輸入要改掉每個物件和自動產生的 Secret 的名稱，也要改每個選擇器；物件寫的內容就是預設名稱下的可用值。測試會用兩個名稱渲染每個範本，確認兩份結果沒有共用的物件、Secret 或選擇器。
+- 名為 `domain` 的輸入是應用程式的網域，名為 `clusterIssuer` 的輸入是 cert-manager `ClusterIssuer` 的名稱。用戶端可以替使用者先填好。
+
+## 輸入分組
+
+表單把輸入分成幾個區塊顯示。`groups` 列出區塊，輸入用 `group` 指定自己在哪一塊：
+
+```yaml
+groups:
+  - name: email
+    label: Email
+    description: The SMTP server that Ghost sends mail through.
+    locales:
+      zh-TW: {label: 寄信, description: "Ghost 寄信用的 SMTP 伺服器。"}
+      zh-CN: {label: 发信, description: "Ghost 发信用的 SMTP 服务器。"}
+inputs:
+  - name: smtpHost
+    group: email
+    ...
+```
+
+- 沒寫 `group` 的輸入是第一塊，接著照 `groups` 列的順序排各組。
+- 每組都有不超過 40 個字元的 `label` 和 `description`，英文和 `config/locales.yaml` 的每種語言都要寫。
+- `group` 要是 `groups` 裡有的名稱，每組至少要有一個輸入。不認得的組、沒有輸入的組、兩組同名，`zeabur-catalog check` 都會擋下。
+- 自動產生的輸入不寫 `group`。
+
+[元件](component-format.mdx)的 inline release 也能寫 `inputs`，規則相同，但不能寫 `group`。
+
+渲染前的檢查和每個物件都會加上的 label，見[用戶端如何渲染範本](template-clients.mdx)。

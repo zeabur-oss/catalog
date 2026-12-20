@@ -1,0 +1,16 @@
+description: enable installs a component by its id.
+components:
+  - id: gatus
+    provides: {capability: uptime-probes}
+    distributions: [k3s, rke2, kubesolo]
+    testedOn:
+      - {distribution: k3s, platforms: [linux/amd64]}
+      - {distribution: rke2, platforms: [linux/amd64]}
+      - {distribution: kubesolo, platforms: [linux/amd64]}
+config:
+  distribution: kubesolo
+  platform: linux/amd64
+  enable: [gatus]
+want:
+  components:
+    - {id: gatus, why: enabled}

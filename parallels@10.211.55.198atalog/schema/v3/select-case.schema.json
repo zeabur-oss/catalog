@@ -1,0 +1,458 @@
+{
+  "$defs": {
+    "Candidate": {
+      "additionalProperties": false,
+      "description": "What selection reads of a component, with the `testedOn` and `installOrder` worked out.",
+      "properties": {
+        "distributions": {
+          "description": "The distributions it runs on.",
+          "items": {
+            "$ref": "#/$defs/Distribution"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "id": {
+          "description": "Its id.",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "installOrder": {
+          "description": "What installing it installs, in order; left out means the component alone.",
+          "items": {
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "provides": {
+          "$ref": "#/$defs/Provides",
+          "description": "The capability it provides."
+        },
+        "testedOn": {
+          "description": "Where it passed its test.",
+          "items": {
+            "$ref": "#/$defs/TestedOn"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "distributions",
+        "testedOn"
+      ],
+      "type": "object"
+    },
+    "Chosen": {
+      "additionalProperties": false,
+      "description": "A component to install.",
+      "properties": {
+        "id": {
+          "description": "Its id.",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "why": {
+          "$ref": "#/$defs/Why",
+          "description": "Why it is installed."
+        }
+      },
+      "required": [
+        "id",
+        "why"
+      ],
+      "type": "object"
+    },
+    "Config": {
+      "additionalProperties": false,
+      "description": "The cluster and the lists of the installer and the person.",
+      "properties": {
+        "add": {
+          "default": [],
+          "description": "What the installer installs.",
+          "items": {
+            "pattern": "^[a-z0-9-]+$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "disable": {
+          "default": [],
+          "description": "What the person turns off, by id or capability.",
+          "items": {
+            "pattern": "^[a-z0-9-]+$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "distribution": {
+          "$ref": "#/$defs/Distribution",
+          "description": "The distribution."
+        },
+        "enable": {
+          "default": [],
+          "description": "What the person turns on, by id or capability.",
+          "items": {
+            "pattern": "^[a-z0-9-]+$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "platform": {
+          "description": "The platform of the nodes, such as `linux/amd64`.",
+          "pattern": "^[a-z0-9]+/[a-z0-9]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "distribution",
+        "platform"
+      ],
+      "type": "object"
+    },
+    "Distribution": {
+      "description": "A host distribution of Kubernetes that a component runs on.",
+      "oneOf": [
+        {
+          "const": "k3s",
+          "description": "K3s.",
+          "type": "string"
+        },
+        {
+          "const": "rke2",
+          "description": "RKE2.",
+          "type": "string"
+        },
+        {
+          "const": "kubesolo",
+          "description": "KubeSolo.",
+          "type": "string"
+        }
+      ]
+    },
+    "Expected": {
+      "additionalProperties": false,
+      "description": "What a case expects. A list or map left out is empty.",
+      "not": {
+        "required": [
+          "error",
+          "components"
+        ]
+      },
+      "properties": {
+        "components": {
+          "default": [],
+          "description": "In install order.",
+          "items": {
+            "$ref": "#/$defs/Chosen"
+          },
+          "type": "array"
+        },
+        "error": {
+          "$ref": "#/$defs/SelectError",
+          "default": null,
+          "description": "The error, instead of a selection."
+        },
+        "leftOut": {
+          "additionalProperties": {
+            "$ref": "#/$defs/LeftOut"
+          },
+          "default": {},
+          "description": "By id.",
+          "propertyNames": {
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "type": "object"
+        },
+        "warnings": {
+          "default": [],
+          "description": "In any order.",
+          "items": {
+            "$ref": "#/$defs/Warning"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "LeftOut": {
+      "description": "Why a chosen component is taken out.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Its `distributions` do not list the cluster's.",
+          "properties": {
+            "distributions": {
+              "description": "What it runs on.",
+              "items": {
+                "$ref": "#/$defs/Distribution"
+              },
+              "type": "array",
+              "uniqueItems": true
+            },
+            "reason": {
+              "const": "distributions",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason",
+            "distributions"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Provides": {
+      "additionalProperties": false,
+      "description": "What a component offers other software in the cluster.",
+      "minProperties": 1,
+      "properties": {
+        "capability": {
+          "default": null,
+          "description": "The capability it offers, such as `logs`.",
+          "pattern": "^[a-z0-9-]+$",
+          "type": "string"
+        },
+        "registry": {
+          "$ref": "#/$defs/Registry",
+          "default": null,
+          "description": "An OCI registry in the cluster that nodes pull from."
+        }
+      },
+      "type": "object"
+    },
+    "Registry": {
+      "additionalProperties": false,
+      "description": "An OCI registry in the cluster that nodes pull from.",
+      "properties": {
+        "caSecretRef": {
+          "$ref": "#/$defs/SecretRef",
+          "description": "The Secret key of the CA that signs its serving certificate.",
+          "required": [
+            "namespace"
+          ]
+        },
+        "host": {
+          "description": "The `host:port` that images name.",
+          "pattern": "^[a-z0-9.-]+:[0-9]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "caSecretRef"
+      ],
+      "type": "object"
+    },
+    "SecretRef": {
+      "additionalProperties": false,
+      "description": "A key of a Secret.\n\nA component's reference names the namespace. A template's reference does not: the Secret is\nin the template's namespace. The schema of each format holds this.",
+      "properties": {
+        "key": {
+          "description": "The key.",
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "type": "string"
+        },
+        "name": {
+          "description": "The Secret's name.",
+          "pattern": "^[a-z0-9][a-z0-9.-]*$",
+          "type": "string"
+        },
+        "namespace": {
+          "description": "The Secret's namespace. A component gives it; a template leaves it out.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "key"
+      ],
+      "type": "object"
+    },
+    "SelectError": {
+      "description": "Why nothing is installed.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A name is no component id or capability.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            },
+            "name": {
+              "description": "The name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A chosen component needs one that is disabled or left out.",
+          "properties": {
+            "component": {
+              "description": "The chosen component.",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "dependency": {
+              "description": "What it needs.",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "kind": {
+              "const": "needs-disabled",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "component",
+            "dependency"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TestedOn": {
+      "additionalProperties": false,
+      "description": "A distribution where a component passed its test, with the platforms it passed on.",
+      "properties": {
+        "distribution": {
+          "$ref": "#/$defs/Distribution",
+          "description": "The distribution."
+        },
+        "platforms": {
+          "description": "The platforms, such as `linux/amd64`.",
+          "items": {
+            "pattern": "^[a-z0-9]+/[a-z0-9]+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "distribution",
+        "platforms"
+      ],
+      "type": "object"
+    },
+    "Warning": {
+      "description": "Something the person should know about the selection.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A component to install did not pass its test on the distribution and platform.",
+          "properties": {
+            "component": {
+              "description": "The component.",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "distribution": {
+              "$ref": "#/$defs/Distribution",
+              "description": "The distribution."
+            },
+            "kind": {
+              "const": "untested",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "component",
+            "distribution"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An enabled component is left out.",
+          "properties": {
+            "component": {
+              "description": "The component.",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "kind": {
+              "const": "left-out",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "component"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Why": {
+      "description": "Why a component is installed.",
+      "oneOf": [
+        {
+          "const": "default",
+          "description": "The installer adds it.",
+          "type": "string"
+        },
+        {
+          "const": "enabled",
+          "description": "The person enables it.",
+          "type": "string"
+        },
+        {
+          "const": "dependency",
+          "description": "A chosen component needs it.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "https://oss-catalog.zeabur.com/v3/schema/select-case.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A case of `conformance/select/`: a small catalog, a configuration and what an installer\nchooses.",
+  "properties": {
+    "components": {
+      "description": "The catalog.",
+      "items": {
+        "$ref": "#/$defs/Candidate"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "config": {
+      "$ref": "#/$defs/Config",
+      "description": "The configuration."
+    },
+    "description": {
+      "description": "The rule the case checks.",
+      "type": "string"
+    },
+    "want": {
+      "$ref": "#/$defs/Expected",
+      "description": "The selection, or the error."
+    }
+  },
+  "required": [
+    "description",
+    "components",
+    "config",
+    "want"
+  ],
+  "title": "A case of conformance/select/",
+  "type": "object"
+}

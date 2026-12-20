@@ -1,0 +1,153 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# Serves Gateway API and Ingress, and hosts the CrowdSec bouncer. Ingress NGINX
+# was retired in March 2026.
+apiVersion: catalog.zeabur.com/v3
+kind: Component
+metadata:
+  name: Traefik Proxy
+  summary: Routes traffic from your domains to your services.
+  locales:
+    zh-TW:
+      summary: "把網域的流量導向你的服務。"
+    zh-CN:
+      summary: "把域名的流量转发到你的服务。"
+  license: MIT
+  homepage: https://traefik.io/traefik/
+provides: {capability: ingress}
+distributions: [k3s, rke2, kubesolo]
+kubeVersion: ">=1.30.0-0"
+releases:
+  - name: gateway-api-crds
+    type: manifest
+    namespace: kube-system
+    # Traefik 3.8 needs Gateway API v1.7.0; the chart lacks these CRDs.
+    skipIfPresent: [httproutes.gateway.networking.k8s.io]
+    urls:
+      - https://github.com/kubernetes-sigs/gateway-api/releases/download/{version}/standard-install.yaml
+    version: v1.7.0
+    urlDigests:
+      - sha256:4e2602c4cbe1afbc394d86f4ac6522e1a5263b01133bba1e40a6d1a549e753a1
+
+  - name: traefik
+    type: helm
+    namespace: traefik
+    chart: oci://ghcr.io/traefik/helm/traefik
+    version: 43.3.0
+    chartDigest: sha256:ca730af0458d30a9a453eec0a75f6e344058652c755a05e95b59e4f3151206b6
+    values:
+      # Pinned by digest; a tag alone can move.
+      image:
+        repository: traefik
+        tag: v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+      providers:
+        kubernetesGateway:
+          # Route web services with HTTPRoute.
+          enabled: true
+        kubernetesIngress:
+          # Many charts still ship Ingress objects.
+          enabled: true
+        kubernetesCRD:
+          # Middleware objects, such as the CrowdSec bouncer.
+          enabled: true
+          # No references to other namespaces.
+          allowCrossNamespace: false
+          # Only the traefik namespace can set the default TLS store.
+          defaultTLSResourcesNamespace: traefik
+      gatewayClass:
+        # Gateways reference GatewayClass "traefik".
+        enabled: true
+        name: traefik
+      gateway:
+        # Gateways and listeners are created per domain, not by the chart.
+        enabled: false
+      api:
+        # Unauthenticated surface; not needed.
+        dashboard: false
+      service:
+        spec:
+          # Skip source NAT so Traefik sees client addresses (CrowdSec, rate
+          # limits, logs); only nodes running Traefik serve traffic.
+          externalTrafficPolicy: Local
+      accessLog:
+        # JSON access logs for metrics, log search and CrowdSec.
+        enabled: true
+        format: json
+        fields:
+          # Keep only the fields below; secrets live in headers and queries.
+          defaultMode: drop
+          names:
+            ClientHost: keep
+            RequestHost: keep
+            RequestMethod: keep
+            RequestPath: keep
+            RequestProtocol: keep
+            DownstreamStatus: keep
+            DownstreamContentSize: keep
+            RequestContentSize: keep
+            Duration: keep
+            RouterName: keep
+            StartUTC: keep
+          headers:
+            # Headers carry cookies and bearer tokens.
+            defaultMode: drop
+          queryParameters:
+            # Query strings carry OAuth codes and signed-URL secrets.
+            defaultMode: drop
+      deployment:
+        # A second copy gains nothing on one node.
+        replicas: 1
+      resources:
+        # Idles near 40Mi; the limit contains leaks.
+        requests: {cpu: 50m, memory: 64Mi}
+        limits: {memory: 256Mi}
+    # The values a person may change.
+    settings:
+      type: object
+      properties:
+        deployment:
+          type: object
+          properties:
+            kind:
+              enum: [Deployment, DaemonSet]
+              description: >
+                DaemonSet runs Traefik on every node. With
+                externalTrafficPolicy Local, only nodes that run Traefik
+                serve traffic, so a load balancer in front of every node
+                needs it.
+            replicas:
+              type: integer
+              minimum: 1
+              description: Pods of Traefik when it runs as a Deployment.
+
+detection:
+  gatewayControllers: [traefik.io/gateway-controller]
+  ingressControllers: [traefik.io/ingress-controller]
+  crds: [ingressroutes.traefik.io, middlewares.traefik.io]
+  helmCharts: [traefik]
+  addons:
+    - {distribution: k3s, name: traefik}
+    - {distribution: rke2, name: rke2-traefik}
+  workloads:
+    - kind: Deployment
+      labels: {app.kubernetes.io/name: traefik}
+    - kind: DaemonSet
+      labels: {app.kubernetes.io/name: traefik}
+
+security:
+  summary: Reads Services, Secrets and routes cluster-wide; writes route status.
+  podSecurity: restricted
+
+# The chart's crds/ directory: Helm never deletes it.
+leftovers: [customresourcedefinitions]
+
+health:
+  - name: controller
+    # Pods, not deployment/traefik: a person can run it as a DaemonSet.
+    resource: {apiVersion: v1, kind: Pod, namespace: traefik, selector: {matchLabels: {app.kubernetes.io/name: traefik}}}
+    timeout: 60s
+    advice: No route is served until Traefik runs. Check its pods with kubectl -n traefik get pods.
+  - name: gateway-class-accepted
+    resource: {apiVersion: gateway.networking.k8s.io/v1, kind: GatewayClass, name: traefik}
+    condition: Accepted
+    timeout: 60s
+    advice: Traefik hasn't accepted its GatewayClass. Read the reason with kubectl describe gatewayclass traefik.

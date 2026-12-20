@@ -1,0 +1,440 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# Keeps metrics history and evaluates alerts with a fraction of Prometheus'
+# memory. Its Alertmanager sends the alerts of every VMRule in the cluster:
+# each namespace's VMAlertmanagerConfig routes that namespace's alerts.
+apiVersion: catalog.zeabur.com/v3
+kind: Component
+metadata:
+  name: VictoriaMetrics (k8s stack)
+  summary: Keeps metrics history and sends alerts to each project's notification channels.
+  locales:
+    zh-TW:
+      summary: "保存指標歷史，並把警示送到各專案的通知管道。"
+    zh-CN:
+      summary: "保存指标历史，并把告警发到各项目的通知渠道。"
+  license: Apache-2.0
+  homepage: https://victoriametrics.com
+resources:
+  work:
+    - name: load
+      # Peak over idle of vmsingle, vmagent, vmalert, alertmanager and the exporters on KubeSolo,
+      # with 10 pods logging every 100 ms and repeated 1 h range queries.
+      use: {memory: 100Mi}
+
+provides: {capability: metrics}
+distributions: [k3s, rke2, kubesolo]
+kubeVersion: ">=1.25.0-0"
+requires: [{component: victoria-metrics-operator}]
+
+releases:
+  - name: k8s-stack
+    type: helm
+    namespace: observability
+    releaseName: vm
+    chart: oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-k8s-stack
+    version: 0.100.2
+    chartDigest: sha256:10048f346ee832f80c363a91db88ab5ef874db20f2ba7f4875fee5be9ca47245
+    values:
+      prometheus-node-exporter:
+        # Pinned by digest; a tag alone can move. The chart joins registry and
+        # repository. registry comes second, so Renovate reads both.
+        image:
+          repository: prometheus/node-exporter
+          registry: quay.io
+          tag: v1.12.1@sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0
+        # The chart compares this version, not the tag above, with semver; any
+        # release from 1.4.0 on renders the same.
+        version: 1.12.1
+        # Node disk use (node_filesystem_*) has no other source.
+        enabled: true
+        # Replaces the chart's defaultArgs: node-exporter rejects a repeated singleton flag.
+        # The chart's excludes plus containerd's per-pod shm mounts (k3s keeps them under /run/k3s).
+        # /var/lib/kubelet itself stays visible; only mounts below it are dropped.
+        defaultArgs:
+          - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|run/k3s/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+          - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tracefs)$
+        extraArgs:
+          # Only the collectors the default node-exporter, node and kubernetes rules query.
+          - --collector.disable-defaults
+          - --collector.filesystem
+          - --collector.cpu
+          - --collector.meminfo
+          - --collector.loadavg
+          - --collector.vmstat
+          - --collector.diskstats
+          - --collector.netdev
+          - --collector.netclass
+          - --collector.filefd
+          - --collector.conntrack
+          - --collector.timex
+          - --collector.mdadm
+          - --collector.bonding
+          - --collector.textfile
+        resources:
+          # One small exporter per node, idles near 16Mi.
+          requests: {cpu: 10m, memory: 16Mi}
+          limits: {memory: 64Mi}
+      kubeApiServer:
+        # Its histograms are ~half of all series; its alert rules go with it.
+        enabled: false
+      kubelet:
+        vmScrape:
+          spec:
+            metricRelabelConfigs:
+              # Chart defaults: UIDs and cgroup ids only multiply series.
+              - action: labeldrop
+                regex: (uid)
+              - action: labeldrop
+                regex: (id|name)
+              # The kubelet also exports API server and storage histograms (~45% of series on k3s).
+              - action: drop
+                source_labels: [__name__]
+                regex: .+_bucket|(apiserver|etcd|kine|rest_client|workqueue|scheduler|authentication|authorization|aggregator|admission|watch_cache|storage)_.+
+      syncJob:
+        # Pinned by digest; a tag alone can move.
+        image:
+          repository: ghcr.io/victoriametrics/sync-job
+          tag: v0.0.20@sha256:ebd9bb386c9efed68bbcc81941f796c30a0080dae810c6cd4f0033b74513fdda
+      victoria-metrics-operator:
+        # The operator is its own component, shared with logs.
+        enabled: false
+      grafana:
+        # Grafana adds ~150Mi; install it separately if needed.
+        enabled: false
+      defaultDashboards:
+        # Dashboards only matter with Grafana.
+        enabled: false
+      kube-state-metrics:
+        # Maps pods to workloads and exposes requests, limits and object state.
+        enabled: true
+        # Only the objects needed to map pods to workloads. Idles near 40Mi.
+        resources:
+          requests: {cpu: 10m, memory: 64Mi}
+        collectors: [pods, replicasets, deployments, statefulsets, daemonsets, jobs, cronjobs, nodes, persistentvolumeclaims, namespaces]
+        # Pinned by digest; a tag alone can move. The chart joins registry and
+        # repository. registry comes second, so Renovate reads both.
+        image:
+          repository: kube-state-metrics/kube-state-metrics
+          registry: registry.k8s.io
+          tag: v2.20.0@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b
+        metricLabelsAllowlist:
+          # Pods: map pods to apps. Jobs and namespaces: every label, so alert
+          # rules can select them by label. kube_job_labels and
+          # kube_namespace_labels have one series per object whatever the labels.
+          - pods=[app.kubernetes.io/name,app.kubernetes.io/component]
+          - jobs=[*]
+          - namespaces=[*]
+        rbac:
+          # Read the objects the custom resource metrics below come from.
+          extraRules:
+            - apiGroups: [builder.zeabur.com]
+              resources: [buildruns]
+              verbs: [list, watch]
+            - apiGroups: [postgresql.cnpg.io]
+              resources: [clusters, backups]
+              verbs: [list, watch]
+            - apiGroups: [psmdb.percona.com]
+              resources: [perconaservermongodbs, perconaservermongodbbackups]
+              verbs: [list, watch]
+            - apiGroups: [k8up.io]
+              resources: [backups]
+              verbs: [list, watch]
+            - apiGroups: [velero.io]
+              resources: [backups]
+              verbs: [list, watch]
+            - apiGroups: [cert-manager.io]
+              resources: [certificates]
+              verbs: [list, watch]
+        customResourceState:
+          # The status of builds, databases, backups and certificates as metrics,
+          # for alert rules. A kind that is not
+          # installed adds nothing. One series for each object: a Build keeps at
+          # most its historyLimit of BuildRuns, Velero and K8up delete old
+          # backups, but CloudNativePG and Percona keep every Backup object.
+          # The scrape below drops their successful backups.
+          enabled: true
+          config:
+            kind: CustomResourceStateMetrics
+            spec:
+              resources:
+                - groupVersionKind: {group: builder.zeabur.com, version: v1alpha1, kind: BuildRun}
+                  metricNamePrefix: kube_customresource_builder_buildrun
+                  labelsFromPath:
+                    namespace: [metadata, namespace]
+                    buildrun: [metadata, name]
+                    build: [spec, buildRef]
+                    phase: [status, phase]
+                    reason: [status, reason]
+                  metrics:
+                    - name: completion_time
+                      help: When the BuildRun finished; absent while it runs.
+                      errorLogV: 5
+                      each:
+                        type: Gauge
+                        gauge: {path: [status, completionTime]}
+                - groupVersionKind: {group: postgresql.cnpg.io, version: v1, kind: Cluster}
+                  metricNamePrefix: kube_customresource_cnpg_cluster
+                  labelsFromPath:
+                    namespace: [metadata, namespace]
+                    cluster: [metadata, name]
+                  metrics:
+                    - name: phase
+                      help: The CloudNativePG cluster's phase.
+                      each:
+                        type: Info
+                        info:
+                          labelsFromPath:
+                            phase: [status, phase]
+                - groupVersionKind: {group: postgresql.cnpg.io, version: v1, kind: Backup}
+                  metricNamePrefix: kube_customresource_cnpg_backup
+                  labelsFromPath:
+                    namespace: [metadata, namespace]
+                    backup: [metadata, name]
+                    cluster: [spec, cluster, name]
+                    phase: [status, phase]
+                  metrics:
+                    - name: created
+                      help: When the Backup was created, by its phase.
+                      each:
+                        type: Gauge
+                        gauge: {path: [metadata, creationTimestamp]}
+                - groupVersionKind: {group: psmdb.percona.com, version: v1, kind: PerconaServerMongoDB}
+                  metricNamePrefix: kube_customresource_psmdb
+                  labelsFromPath:
+                    namespace: [metadata, namespace]
+                    cluster: [metadata, name]
+                  metrics:
+                    - name: state
+                      help: The MongoDB cluster's state.
+                      each:
+                        type: Info
+                        info:
+                          labelsFromPath:
+                            state: [status, state]
+                - groupVersionKind: {group: psmdb.percona.com, version: v1, kind: PerconaServerMongoDBBackup}
+                  metricNamePrefix: kube_customresource_psmdb_backup
+                  labelsFromPath:
+                    namespace: [metadata, namespace]
+                    backup: [metadata, name]
+                    cluster: [spec, clusterName]
+                    state: [status, state]
+                  metrics:
+                    - name: created
+                      help: When the backup was created, by its state.
+                      each:
+                        type: Gauge
+                        gauge: {path: [metadata, creationTimestamp]}
+                - groupVersionKind: {group: k8up.io, version: v1, kind: Backup}
+                  metricNamePrefix: kube_customresource_k8up_backup
+                  labelsFromPath:
+                    namespace: [metadata, namespace]
+                    backup: [metadata, name]
+                  metrics:
+                    - name: condition_time
+                      help: When each condition of the Backup last changed, by type and reason.
+                      each:
+                        type: Gauge
+                        gauge:
+                          path: [status, conditions]
+                          labelsFromPath:
+                            type: [type]
+                            reason: [reason]
+                          valueFrom: [lastTransitionTime]
+                - groupVersionKind: {group: velero.io, version: v1, kind: Backup}
+                  metricNamePrefix: kube_customresource_velero_backup
+                  labelsFromPath:
+                    namespace: [metadata, namespace]
+                    backup: [metadata, name]
+                    phase: [status, phase]
+                  metrics:
+                    - name: created
+                      help: When the Velero backup was created, by its phase.
+                      each:
+                        type: Gauge
+                        gauge: {path: [metadata, creationTimestamp]}
+                - groupVersionKind: {group: cert-manager.io, version: v1, kind: Certificate}
+                  metricNamePrefix: kube_customresource_certmanager_certificate
+                  labelsFromPath:
+                    namespace: [metadata, namespace]
+                    certificate: [metadata, name]
+                  metrics:
+                    - name: not_after
+                      help: When the issued certificate expires.
+                      errorLogV: 5
+                      each:
+                        type: Gauge
+                        gauge: {path: [status, notAfter]}
+                    - name: condition
+                      help: The Certificate's conditions, 1 when true.
+                      each:
+                        type: Gauge
+                        gauge:
+                          path: [status, conditions]
+                          labelsFromPath:
+                            type: [type]
+                          valueFrom: [status]
+        vmScrape:
+          spec:
+            endpoints:
+              # The chart's endpoint, plus two drops. The rules read failed
+              # backups only. Each successful backup adds one series.
+              - port: http
+                honorLabels: true
+                metricRelabelConfigs:
+                  - action: labeldrop
+                    regex: (uid|container_id|image_id)
+                  - action: drop
+                    if: '{__name__="kube_customresource_cnpg_backup_created", phase="completed"}'
+                  - action: drop
+                    if: '{__name__="kube_customresource_psmdb_backup_created", state="ready"}'
+      alertmanager:
+        spec:
+          # Each project keeps its channels in VMAlertmanagerConfigs. The operator
+          # then routes a config only its own namespace's alerts, and refuses one
+          # that reads files from the Alertmanager pod.
+          disableNamespaceMatcher: false
+          arbitraryFSAccessThroughSMs:
+            deny: true
+          # Routes alerts to configured receivers. Idles near 24Mi.
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+      vmalert:
+        spec:
+          # Evaluates the default alert rules. Idles near 40Mi.
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {memory: 128Mi}
+      vmsingle:
+        spec:
+          # One size for every cluster: the operator won't grow a local-path
+          # claim or shrink any, and then stops updating vmsingle. local-path
+          # ignores the size; on Longhorn, grow the claim when the history no
+          # longer fits.
+          storage:
+            resources:
+              requests: {storage: 5Gi}
+          # A week of history on one node.
+          retentionPeriod: 7d
+          # Idles near 150Mi with 35 pods.
+          resources:
+            requests: {cpu: 50m, memory: 224Mi}
+            limits: {memory: 512Mi}
+      vmagent:
+        spec:
+          # 30s cuts scrape cost by a third versus the chart's 20s.
+          scrapeInterval: 30s
+          # Small scrape set on one node. Idles near 85Mi.
+          resources:
+            requests: {cpu: 20m, memory: 128Mi}
+            limits: {memory: 256Mi}
+      kubeControllerManager:
+        # Embedded in k3s; nothing to scrape.
+        enabled: false
+      kubeScheduler:
+        # Embedded in k3s; nothing to scrape.
+        enabled: false
+      kubeEtcd:
+        # k3s single-node uses SQLite (kine), not etcd.
+        enabled: false
+    # The values a person may change. vmsingle's claim has no class in the
+    # values, so it takes the cluster's default class.
+    settings:
+      type: object
+      properties:
+        vmsingle:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                storage:
+                  type: object
+                  properties:
+                    storageClassName:
+                      type: string
+                      minLength: 1
+                      description: >
+                        The StorageClass of the metrics volume. Leave it unset
+                        for the cluster's default class. With Longhorn,
+                        longhorn-local keeps one copy on the node of the pod
+                        instead of copying every write to other nodes; lost
+                        metrics are scraped again. It applies to a new claim
+                        only; the operator leaves the class of an existing
+                        claim as it is.
+
+  - name: alertmanager-access
+    type: inline
+    namespace: observability
+    manifests: |
+      # Only the alert senders and the scraper reach Alertmanager. Without
+      # this, any pod could post alerts with another project's namespace, or
+      # silence them. kubectl port-forward does not pass through
+      # NetworkPolicies, so it still works.
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: vmalertmanager-senders-only
+        namespace: observability
+      spec:
+        podSelector:
+          matchLabels: {app.kubernetes.io/name: vmalertmanager}
+        policyTypes: [Ingress]
+        ingress:
+          - from:
+              - podSelector:
+                  matchLabels: {app.kubernetes.io/name: vmalert}
+            ports:
+              - {port: 9093, protocol: TCP}
+          - from:
+              - namespaceSelector:
+                  matchLabels: {kubernetes.io/metadata.name: falco}
+                podSelector:
+                  matchLabels: {app.kubernetes.io/name: falcosidekick}
+            ports:
+              - {port: 9093, protocol: TCP}
+          - from:
+              - podSelector:
+                  matchLabels: {app.kubernetes.io/name: vmagent}
+            ports:
+              - {port: 9093, protocol: TCP}
+              - {port: 8435, protocol: TCP}
+          # Replicas gossip silences and notification state.
+          - from:
+              - podSelector:
+                  matchLabels: {app.kubernetes.io/name: vmalertmanager}
+            ports:
+              - {port: 9094, protocol: TCP}
+              - {port: 9094, protocol: UDP}
+
+contributes:
+  - target: {component: falco, release: falco}
+    values:
+      falcosidekick:
+        config:
+          alertmanager:
+            # Falco alerts go to the cluster's channels only: they carry
+            # command lines from every namespace.
+            hostport: http://vmalertmanager-vm-victoria-metrics-k8s-stack.observability.svc:9093
+            # The chart's default is the v1 API, which Alertmanager 0.27 removed.
+            endpoint: /api/v2/alerts
+            # Notices are frequent and rarely need action.
+            minimumpriority: warning
+            # A Falco alert has no end. It ends 10 minutes after the last one.
+            expireafter: "600"
+            # The namespace label routes the alert to the cluster's channels;
+            # the pod's namespace stays in k8s_ns_name.
+            extralabels: "namespace:observability,zeabur_event:runtime-security,zeabur_kind:event"
+
+detection:
+  crds: [vmsingles.operator.victoriametrics.com]
+  helmCharts: [victoria-metrics-k8s-stack]
+
+security:
+  summary: >
+    Manages VictoriaMetrics objects, scrapes pods in all namespaces, and reads
+    builds, databases, backups and certificates in all namespaces for alerts.
+    node-exporter reads the host's /proc and /sys on the host network.
+  podSecurity: privileged
+
+leftovers: [persistentvolumeclaims]
