@@ -2958,6 +2958,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "zeabur-catalog-job"
+version = "0.5.6"
+dependencies = [
+ "k8s-openapi",
+ "kube-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "zeabur-catalog-engine",
+]
+
+[[package]]
 name = "zeabur-catalog-kube"
 version = "0.5.6"
 dependencies = [

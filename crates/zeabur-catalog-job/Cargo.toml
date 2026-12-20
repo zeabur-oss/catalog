@@ -1,0 +1,20 @@
+[package]
+name = "zeabur-catalog-job"
+description = "Zeabur Catalog: the program of the component Job, which runs helm and kubectl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+k8s-openapi.workspace = true
+kube-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+zeabur-catalog-engine.workspace = true

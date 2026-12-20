@@ -523,6 +523,26 @@ pub fn manifest_objects(
     Ok(documents.join("---\n"))
 }
 
+/// The objects of a YAML stream, such as `helm template` writes.
+///
+/// # Errors
+///
+/// The text is not a YAML stream of objects with a kind and a name.
+pub fn object_refs(text: &str) -> Result<Vec<ObjectRef>, String> {
+    Ok(objects_of(text)?
+        .into_iter()
+        .filter_map(|o| {
+            let types = o.types?;
+            Some(ObjectRef {
+                api_version: types.api_version,
+                kind: types.kind,
+                namespace: o.metadata.namespace,
+                name: o.metadata.name?,
+            })
+        })
+        .collect())
+}
+
 fn path(release: &str, file: &str) -> String {
     format!("{VALUES_DIR}/{release}/{file}")
 }

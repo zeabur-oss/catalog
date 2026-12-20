@@ -166,8 +166,36 @@ struct IssuerSpec {
 
 /// The kstatus answer for `object`; `None` when it does not parse as its kind.
 fn kstatus(group: &str, kind: &str, object: &DynamicObject, now: Timestamp) -> Option<Progress> {
+    let (status, why) = explain(group, kind, object, now)?;
     let name = object.metadata.name.as_deref().unwrap_or_default();
-    let answer = |explained: Explained<'_>| progress(kind, name, explained);
+    Some(match status {
+        Status::Current => Progress::Ready,
+        Status::InProgress => Progress::Waiting,
+        Status::Failed => Progress::Failed(format!("{kind} {name}: {why}")),
+    })
+}
+
+/// The kstatus status of `object` of `group` and `kind`, and why in words: the condition that
+/// decided it, or the kstatus reason. `None` when it does not parse as its kind.
+///
+/// The built-in kinds that [`crate::readiness`] knows follow the rule of their kind, a CRD
+/// follows `Established`, and the rest follow the generic rule.
+#[must_use]
+pub fn explain(
+    group: &str,
+    kind: &str,
+    object: &DynamicObject,
+    now: Timestamp,
+) -> Option<(Status, String)> {
+    let answer = |explained: Explained<'_>| {
+        (
+            explained.readiness.status,
+            explained.cause.map_or_else(
+                || explained.readiness.reason.to_string(),
+                |cause| cause.to_string(),
+            ),
+        )
+    };
     Some(match (group, kind) {
         ("apps", "Deployment") => answer(readiness::deployment(&parsed(object)?).into()),
         ("apps", "StatefulSet") => answer(readiness::stateful_set(&parsed(object)?).into()),
