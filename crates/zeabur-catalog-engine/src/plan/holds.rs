@@ -6,10 +6,11 @@ use k8s_openapi::Resource as _;
 use k8s_openapi::api::core::v1::Secret;
 use kube_core::DynamicObject;
 use serde::Deserialize;
-use zeabur_catalog_format::values::Values;
+use zeabur_catalog_format::values::{Values, merge};
 
 use crate::objects::{
-    HelmChart, HelmChartConfig, HelmChartConfigSpec, SETTINGS_FIELD_MANAGER, SOURCE_DIGEST,
+    FIELD_MANAGER, HelmChart, HelmChartConfig, HelmChartConfigSpec, SETTINGS_FIELD_MANAGER,
+    SOURCE_DIGEST,
 };
 
 /// An object whose content the plan cannot read as the type of its kind.
@@ -139,23 +140,68 @@ fn settings_paths(found: &DynamicObject) -> Result<Vec<Vec<String>>, HoldsError>
 
 /// The `spec.values` of a `HelmChartConfig` the engine wrote, as the person's layer, what
 /// [`SETTINGS_FIELD_MANAGER`] owns, and the rest, which someone else set. Without field
-/// managers, all of it is the person's.
+/// managers, all of it is the person's. A `spec.valuesContent` that a manager other than
+/// [`FIELD_MANAGER`] set is in the rest, under its `spec.values`.
 ///
 /// # Errors
 ///
-/// The spec or the managed fields cannot be read.
+/// The spec, its `valuesContent` or the managed fields cannot be read.
 pub(super) fn split_config_values(found: &DynamicObject) -> Result<(Values, Values), HoldsError> {
-    let mut rest = spec_of(found)?.values.unwrap_or_default();
-    if found.metadata.managed_fields.is_none() {
-        return Ok((rest, Values::new()));
-    }
+    let spec = spec_of(found)?;
+    let content = match &spec.values_content {
+        Some(yaml) if content_set_elsewhere(found)? => {
+            serde_saphyr::from_str::<Option<Values>>(yaml)
+                .map_err(|e| HoldsError::Spec {
+                    name: found.metadata.name.clone().unwrap_or_default(),
+                    message: e.to_string(),
+                })?
+                .unwrap_or_default()
+        }
+        _ => Values::new(),
+    };
+    let mut rest = spec.values.unwrap_or_default();
     let mut person = Values::new();
-    for path in settings_paths(found)? {
-        if let Some(value) = take_at(&mut rest, &path) {
-            insert_at(&mut person, &path, value);
+    if found.metadata.managed_fields.is_none() {
+        std::mem::swap(&mut person, &mut rest);
+    } else {
+        for path in settings_paths(found)? {
+            if let Some(value) = take_at(&mut rest, &path) {
+                insert_at(&mut person, &path, value);
+            }
         }
     }
-    Ok((person, rest))
+    let mut below = content;
+    merge(&mut below, rest);
+    Ok((person, below))
+}
+
+/// Whether a field manager other than [`FIELD_MANAGER`] set `spec.valuesContent`, or the object
+/// has no managed fields to tell.
+fn content_set_elsewhere(found: &DynamicObject) -> Result<bool, HoldsError> {
+    let Some(entries) = &found.metadata.managed_fields else {
+        return Ok(true);
+    };
+    for entry in entries {
+        if entry.manager.as_deref() == Some(FIELD_MANAGER) {
+            continue;
+        }
+        let Some(fields) = &entry.fields_v1 else {
+            continue;
+        };
+        let set = FieldSet::deserialize(&fields.0).map_err(|e| HoldsError::FieldsV1 {
+            name: found.metadata.name.clone().unwrap_or_default(),
+            manager: entry.manager.clone().unwrap_or_default(),
+            message: e.to_string(),
+        })?;
+        if set
+            .field("spec")
+            .and_then(|spec| spec.field("valuesContent"))
+            .is_some()
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Takes the value at `path` out of `values`, and drops the mappings it leaves empty.
@@ -523,6 +569,49 @@ mod tests {
         assert_eq!(
             Value::Object(rest),
             json!({"configuration": {"region": "x"}, "resources": {"limits": {"memory": "1Gi"}}})
+        );
+    }
+
+    /// Given a `HelmChartConfig` whose `valuesContent` the engine wrote, and one whose
+    /// `valuesContent` `kubectl` set, when the engine moves them into the Job's values Secrets,
+    /// then only `kubectl`'s YAML stays, under the rest of `spec.values`.
+    #[test]
+    fn a_config_keeps_the_values_content_someone_else_set() {
+        let mut found = object(json!({
+            "apiVersion": "helm.cattle.io/v1", "kind": "HelmChartConfig",
+            "metadata": {"name": "traefik", "namespace": "kube-system"},
+            "spec": {
+                "values": {"logs": {"access": {"enabled": false}}},
+                "valuesContent": "logs:\n  access:\n    enabled: true\n    format: json\n",
+            },
+        }));
+        let entry = |manager: &str, fields: Value| ManagedFieldsEntry {
+            manager: Some(manager.to_owned()),
+            operation: Some("Apply".to_owned()),
+            fields_v1: Some(FieldsV1(fields)),
+            ..ManagedFieldsEntry::default()
+        };
+        let values = json!({"f:spec": {"f:values": {"f:logs": {"f:access": {"f:enabled": {}}}}}});
+        let content = json!({"f:spec": {"f:valuesContent": {}}});
+
+        found.metadata.managed_fields = Some(vec![
+            entry("kubectl", values.clone()),
+            entry(FIELD_MANAGER, content.clone()),
+        ]);
+        let (_, rest) = split_config_values(&found).unwrap();
+        assert_eq!(
+            Value::Object(rest),
+            json!({"logs": {"access": {"enabled": false}}})
+        );
+
+        found.metadata.managed_fields = Some(vec![
+            entry("kubectl", values),
+            entry("kubectl-edit", content),
+        ]);
+        let (_, rest) = split_config_values(&found).unwrap();
+        assert_eq!(
+            Value::Object(rest),
+            json!({"logs": {"access": {"enabled": false, "format": "json"}}})
         );
     }
 
