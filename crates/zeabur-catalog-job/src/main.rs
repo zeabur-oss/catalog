@@ -24,6 +24,8 @@ use crate::tool::{capture, stream};
 const WORK: &str = "/tmp/work";
 /// How long `helm upgrade` and the wait of one release may take.
 const RELEASE_TIMEOUT: Duration = Duration::from_mins(10);
+/// How long the Job waits for the Jobs of the components before it.
+const AFTER_TIMEOUT: Duration = Duration::from_hours(1);
 /// The field manager of `helm`, which writes a chart's `crds/` as Helm itself would.
 const HELM_FIELD_MANAGER: &str = "helm";
 
@@ -49,8 +51,23 @@ fn main() -> ExitCode {
     }
 }
 
-/// Runs every release of `spec` in order and stops at the first failed step.
+/// Waits for the Jobs of [`Spec::after`], then runs every release of `spec` in order and stops at
+/// the first failed step.
 fn run(spec: &Spec, work: &Path) -> Outcome {
+    for job in &spec.after {
+        let blocked = wait::until_complete(job, Instant::now() + AFTER_TIMEOUT, |why| {
+            output::emit(&Event::Blocked {
+                job: job.clone(),
+                message: why.to_owned(),
+            });
+        });
+        if let Err(message) = blocked {
+            return Outcome::Blocked {
+                job: job.clone(),
+                message,
+            };
+        }
+    }
     for release in &spec.releases {
         let name = release.name();
         let mut state = Release {
@@ -462,6 +479,7 @@ mod tests {
                     file: "/nonexistent/objects.yaml".to_owned(),
                 },
             )],
+            after: Vec::new(),
             force_conflicts: false,
         };
         let work = std::env::temp_dir().join(format!("catalog-job-{}", std::process::id()));

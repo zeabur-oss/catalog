@@ -52,7 +52,10 @@ fn fitted(outcome: &Outcome) -> Outcome {
             Outcome::Conflicts { conflicts, .. } if over > 0 && !conflicts.is_empty() => {
                 conflicts.pop();
             }
-            Outcome::Done | Outcome::Failed { .. } | Outcome::Conflicts { .. } => {
+            Outcome::Done
+            | Outcome::Failed { .. }
+            | Outcome::Conflicts { .. }
+            | Outcome::Blocked { .. } => {
                 return outcome;
             }
         }

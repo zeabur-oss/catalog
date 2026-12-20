@@ -91,6 +91,10 @@ pub struct Spec {
     pub catalog_version: String,
     /// The releases.
     pub releases: Vec<ReleaseSpec>,
+    /// The Jobs, in the Job's own namespace, that must be Complete before the first release: the
+    /// components before this one in the same install.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<String>,
     /// Take over the fields another field manager owns (`--force-conflicts`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub force_conflicts: bool,
@@ -324,6 +328,13 @@ pub enum Event {
         /// Why it is not Current.
         message: String,
     },
+    /// A Job of [`Spec::after`] that is not Complete yet; again whenever the reason changes.
+    Blocked {
+        /// The Job.
+        job: String,
+        /// Why it is not Complete.
+        message: String,
+    },
 }
 
 /// The Job's result, in its termination message.
@@ -350,6 +361,13 @@ pub enum Outcome {
         step: Step,
         /// The fields.
         conflicts: Vec<Conflict>,
+    },
+    /// A Job of [`Spec::after`] failed or is gone, so no release started.
+    Blocked {
+        /// The Job.
+        job: String,
+        /// Why.
+        message: String,
     },
 }
 
@@ -482,6 +500,7 @@ pub fn component_job(
         source_digest: file.source_digest.clone(),
         catalog_version: catalog_version.to_owned(),
         releases,
+        after: Vec::new(),
         force_conflicts: false,
     };
     let job = job(&spec, target).map_err(broken)?;
@@ -704,7 +723,7 @@ fn catalog_secret(component: &str, release: &str, namespace: &str, data: (&str, 
 
 /// The Job that runs `spec`: no retry, since a failed Job runs again as a whole, and a Pod that
 /// meets the restricted Pod Security Standard.
-fn job(spec: &Spec, target: &JobTarget<'_>) -> Result<Job, String> {
+pub(crate) fn job(spec: &Spec, target: &JobTarget<'_>) -> Result<Job, String> {
     let argument = serde_json::to_string(spec).map_err(|e| e.to_string())?;
     let sources = spec
         .releases
@@ -1104,6 +1123,7 @@ mod tests {
             source_digest: "h1:abc".to_owned(),
             catalog_version: "0.7.18".to_owned(),
             releases: Vec::new(),
+            after: Vec::new(),
             force_conflicts: false,
         };
         let release = ManifestSpec {

@@ -6,6 +6,7 @@ use std::process::Command;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use k8s_openapi::api::batch::v1::Job;
 use k8s_openapi::jiff::Timestamp;
 use kube_core::DynamicObject;
 use serde::Deserialize;
@@ -71,6 +72,85 @@ pub(crate) fn until_current(
         }
         sleep(INTERVAL);
     }
+}
+
+/// Reads the Job `name` in the Job's own namespace until it is Complete, calling `blocked`
+/// whenever the reason it is not changes.
+///
+/// # Errors
+///
+/// The Job failed or is gone, a read fails, or `deadline` passes first.
+pub(crate) fn until_complete(
+    name: &str,
+    deadline: Instant,
+    mut blocked: impl FnMut(&str),
+) -> Result<(), String> {
+    let mut told = String::new();
+    loop {
+        let listed = capture(Command::new("kubectl").args([
+            "get",
+            "job",
+            name,
+            "--ignore-not-found",
+            "--output=json",
+        ]))?;
+        let job = if listed.iter().all(u8::is_ascii_whitespace) {
+            None
+        } else {
+            Some(serde_json::from_slice::<Job>(&listed).map_err(|e| e.to_string())?)
+        };
+        let why = match job_state(job.as_ref()) {
+            JobState::Complete => return Ok(()),
+            JobState::Failed(why) => return Err(why),
+            JobState::Running(why) => why,
+        };
+        if why != told {
+            blocked(&why);
+            told = why;
+        }
+        if Instant::now() >= deadline {
+            return Err(format!("Job {name} is not Complete in time: {told}"));
+        }
+        sleep(INTERVAL);
+    }
+}
+
+/// Where a Job of [`zeabur_catalog_engine::job::Spec::after`] is.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum JobState {
+    Complete,
+    Running(String),
+    Failed(String),
+}
+
+/// The state of `job` by its `Complete` and `Failed` conditions; a Job that is gone has failed,
+/// since it will never complete.
+pub(crate) fn job_state(job: Option<&Job>) -> JobState {
+    let Some(job) = job else {
+        return JobState::Failed("the Job is gone".to_owned());
+    };
+    let conditions = job
+        .status
+        .as_ref()
+        .and_then(|s| s.conditions.as_deref())
+        .unwrap_or_default();
+    let holds = |kind: &str| {
+        conditions
+            .iter()
+            .find(|c| c.type_ == kind && c.status == "True")
+    };
+    if holds("Complete").is_some() {
+        return JobState::Complete;
+    }
+    if let Some(failed) = holds("Failed") {
+        return JobState::Failed(
+            failed
+                .message
+                .clone()
+                .unwrap_or_else(|| "the Job failed".to_owned()),
+        );
+    }
+    JobState::Running("the Job runs".to_owned())
 }
 
 /// The objects of `kubectl get --output=json`: one object, a `List`, or nothing.
@@ -163,6 +243,27 @@ mod tests {
 
     fn objects(value: &Value) -> Vec<DynamicObject> {
         found(value.to_string().as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn a_job_before_this_one_blocks_until_it_is_complete_and_fails_it_when_it_failed() {
+        let job = |kind: &str| -> Job {
+            serde_json::from_value(json!({
+                "metadata": {"name": "component-cert-manager"},
+                "status": {"conditions": [{"type": kind, "status": "True", "message": "backoff"}]}
+            }))
+            .unwrap()
+        };
+        assert_eq!(job_state(Some(&job("Complete"))), JobState::Complete);
+        assert_eq!(
+            job_state(Some(&job("Failed"))),
+            JobState::Failed("backoff".to_owned())
+        );
+        assert!(matches!(
+            job_state(Some(&job("Suspended"))),
+            JobState::Running(_)
+        ));
+        assert!(matches!(job_state(None), JobState::Failed(_)));
     }
 
     #[test]

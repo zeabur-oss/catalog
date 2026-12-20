@@ -73,7 +73,7 @@ use crate::inputs::{
 };
 use crate::install::{self, Install, PackagedChart, Refusal, Target, Warning};
 use crate::installed::{InstallSource, semver, written};
-use crate::job::{ComponentJob, JobTarget, component_job};
+use crate::job::{self as component, ComponentJob, JobTarget, component_job, job_name};
 use crate::objects::{
     CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, HelmChart, HelmChartConfig, INPUTS, MANAGED_BY,
     MANAGED_BY_ZEABUR, SETTINGS_FIELD_MANAGER, ServedResource,
@@ -513,7 +513,8 @@ impl<'a> World<'a> {
 
     /// The component Jobs of the install `request`, one per component in install order, with the
     /// objects each reads: the components it needs that the cluster lacks, then the one asked
-    /// for. The caller writes a Job once the one before it is done. A release left out by
+    /// for. Each Job waits for the Jobs before it ([`crate::job::Spec::after`]), so the caller
+    /// starts them all at once. A release left out by
     /// `skipIfPresent` is not in its Job.
     ///
     /// # Errors
@@ -562,14 +563,20 @@ impl<'a> World<'a> {
                     .cloned()
                     .collect(),
             };
-            jobs.push(component_job(
+            let mut planned = component_job(
                 &file,
                 version,
                 &inputs,
                 &install::contributions_of(self.snapshot, &earlier),
                 self.namespace_labels,
                 target,
-            )?);
+            )?;
+            planned.spec.after = jobs
+                .iter()
+                .map(|j: &ComponentJob| job_name(&j.component))
+                .collect();
+            planned.job = component::job(&planned.spec, target).map_err(install::broken(id))?;
+            jobs.push(planned);
             earlier.insert(id.clone());
         }
         Ok(jobs)

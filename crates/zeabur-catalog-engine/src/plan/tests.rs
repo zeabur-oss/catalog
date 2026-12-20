@@ -711,3 +711,61 @@ fn a_skipped_release_with_older_crds_is_refused() {
         );
     }
 }
+
+/// Given an add-on that needs KEDA on a cluster without it, when its Jobs are planned, then
+/// KEDA's Job comes first and the add-on's Job waits for it, so the caller starts both at once.
+#[test]
+fn the_job_of_a_component_waits_for_the_jobs_of_the_components_it_needs() {
+    let cluster = k3s(true);
+    let snapshot = snapshot();
+    let facts = ready(facts(&cluster)).unwrap();
+    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+    let world = World::new(
+        &snapshot,
+        &facts,
+        &labels,
+        &extra,
+        &|_, _, _, _| None,
+        Timestamp::UNIX_EPOCH,
+    );
+    let request = Request {
+        action: Action::Install,
+        component: "keda-http-add-on",
+        given: &Values::new(),
+        manifests: &manifests(),
+        take_over: &[],
+    };
+    let target = JobTarget {
+        namespace: "zeabur-components",
+        service_account: "zeabur-component-job",
+        image: "ghcr.io/zeabur-oss/catalog-job@sha256:0123",
+    };
+    let mut random = fixed_bytes;
+    let jobs = ready(world.component_jobs(&cluster, &request, &target, &mut random)).unwrap();
+    let order: Vec<(&str, &[String])> = jobs
+        .iter()
+        .map(|j| (j.component.as_str(), j.spec.after.as_slice()))
+        .collect();
+    assert_eq!(
+        order,
+        [
+            ("keda", &[][..]),
+            ("keda-http-add-on", &["component-keda".to_owned()][..])
+        ]
+    );
+    let add_on = &jobs[1].job;
+    let argument = &add_on
+        .spec
+        .as_ref()
+        .unwrap()
+        .template
+        .spec
+        .as_ref()
+        .unwrap()
+        .containers[0]
+        .args
+        .as_ref()
+        .unwrap()[0];
+    let spec: crate::job::Spec = serde_json::from_str(argument).unwrap();
+    assert_eq!(spec, jobs[1].spec);
+}
