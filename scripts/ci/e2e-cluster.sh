@@ -116,8 +116,11 @@ start_k3s() {
   download "https://github.com/k3s-io/k3s/releases/download/$tag/$file" "$(pin ".k3s.sha256.$arch")" "$work/k3s"
   download "https://raw.githubusercontent.com/k3s-io/k3s/$tag/install.sh" "$(pin '.k3s.installScript')" "$work/install.sh"
   sudo install -m 0755 "$work/k3s" /usr/local/bin/k3s
-  # The catalog installs Traefik and metrics-server itself.
-  sudo env INSTALL_K3S_SKIP_DOWNLOAD=true INSTALL_K3S_EXEC='server --disable=traefik,metrics-server' sh "$work/install.sh"
+  # The catalog installs Traefik and metrics-server itself, unless the run keeps the packaged
+  # Traefik.
+  local disable=traefik,metrics-server
+  if [[ ${ZEABUR_CATALOG_PACKAGED_TRAEFIK:-} == true ]]; then disable=metrics-server; fi
+  sudo env INSTALL_K3S_SKIP_DOWNLOAD=true INSTALL_K3S_EXEC="server --disable=$disable" sh "$work/install.sh"
   host_ready /etc/rancher/k3s/k3s.yaml
   rollout kube-system coredns
   rollout kube-system local-path-provisioner
@@ -125,12 +128,13 @@ start_k3s() {
 }
 
 start_rke2() {
-  local arch=$1 version tag local_path
+  local arch=$1 version tag local_path ingress=none
   version=$(pin '.rke2.version')
   tag=${version//+/%2B}
   download "https://github.com/rancher/rke2/releases/download/$tag/rke2.linux-$arch.tar.gz" \
     "$(pin ".rke2.sha256.$arch")" "$work/rke2.tar.gz"
-  printf 'ingress-controller: none\ndisable: [rke2-metrics-server]\n' > "$work/rke2.yaml"
+  if [[ ${ZEABUR_CATALOG_PACKAGED_TRAEFIK:-} == true ]]; then ingress=traefik; fi
+  printf 'ingress-controller: %s\ndisable: [rke2-metrics-server]\n' "$ingress" > "$work/rke2.yaml"
   sudo tar -xzf "$work/rke2.tar.gz" -C /usr/local
   sudo install -D -m 0600 "$work/rke2.yaml" /etc/rancher/rke2/config.yaml
   sudo systemctl daemon-reload

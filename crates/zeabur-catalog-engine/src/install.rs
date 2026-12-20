@@ -9,8 +9,9 @@
 //! its inputs. Every plan computes them, so upgrading a release keeps what others add to it.
 //! Installing a contributor adds a step that writes its target again: the `HelmChart` the engine
 //! wrote, or, for a chart the distribution packages, a `HelmChartConfig` of the same name
-//! [k3s-config]. If the upstream chart major matches the catalog chart major, the config merges
-//! the target's values and contributions in that order. Otherwise the engine refuses the change.
+//! [k3s-config]. If the upstream chart major matches the catalog chart major, the config holds
+//! the contributions only: the distribution keeps its own values, such as how its Service is
+//! exposed. Otherwise the engine refuses the change.
 //! Removing the last contribution writes an empty config to restore the distribution's
 //! defaults. The caller waits for helm-controller to apply it before removing the contributor's
 //! objects, then deletes the config. A contribution to a component that is not installed waits
@@ -30,7 +31,6 @@ use serde_json::{Map, Value};
 use zeabur_catalog_format::Contributions;
 use zeabur_catalog_format::common::{Architecture, Reference};
 use zeabur_catalog_format::component::Release;
-use zeabur_catalog_format::values::merge as merge_values;
 
 use crate::inputs::{
     InputError, InputState, Inputs, ReleaseSettings, Resolved, SecretValue, fixed_addresses,
@@ -772,9 +772,7 @@ fn rewrite(
                 catalog: r.version.clone(),
             });
         }
-        let mut values = r.values.clone();
-        merge_values(&mut values, added);
-        values_content(&values)
+        values_content(&added)
             .map_err(broken(component))?
             .unwrap_or_default()
     };
@@ -2005,7 +2003,7 @@ mod tests {
     }
 
     #[test]
-    fn a_packaged_target_of_the_same_major_gets_merged_values() {
+    fn a_packaged_target_of_the_same_major_gets_only_the_contributions() {
         let mut snapshot = snapshot();
         contributing(
             &mut snapshot,
@@ -2034,14 +2032,11 @@ mod tests {
             label(&last.objects[0].object, MANAGED_BY),
             Some(MANAGED_BY_ZEABUR)
         );
-        let values = values_of(last);
+        // The distribution keeps its own values; the config holds the contribution alone.
         assert_eq!(
-            values["image"]["keda"]["repository"],
-            "ghcr.io/kedacore/keda"
+            values_of(last),
+            serde_json::json!({"resources": {"operator": {"requests": {"cpu": "30m"}}}})
         );
-        let requests = &values["resources"]["operator"]["requests"];
-        assert_eq!(requests["memory"], "64Mi");
-        assert_eq!(requests["cpu"], "30m");
         // The engine's write never names the person's layer.
         assert_eq!(config.spec.values, None);
         assert_eq!(last.objects[0].field_manager, FIELD_MANAGER);
@@ -2093,7 +2088,10 @@ mod tests {
         assert_eq!(kind(crd), "CustomResourceDefinition");
         assert_eq!(label(crd, COMPONENT), Some("traefik"));
         assert_eq!(kind(&config.objects[0].object), HelmChartConfig::KIND);
-        assert_eq!(values_of(config)["gatewayClass"]["enabled"], true);
+        assert_eq!(
+            values_of(config),
+            serde_json::json!({"accessLog": {"enabled": true}})
+        );
 
         let steps = without(
             &snapshot,

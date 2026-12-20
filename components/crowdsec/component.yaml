@@ -206,15 +206,34 @@ contributes:
           http:
             # Same as web.
             middlewares: [crowdsec-bouncer@kubernetescrd]
+      # A Traefik that the distribution packages gets only these values.
       accessLog:
+        enabled: true
+        format: json
         fields:
+          defaultMode: drop
           names:
             # CrowdSec's scenarios key on the client address.
             ClientHost: keep
+            RequestHost: keep
+            RequestMethod: keep
+            RequestPath: keep
+            RequestProtocol: keep
+            DownstreamStatus: keep
+            DownstreamContentSize: keep
+            RequestContentSize: keep
+            Duration: keep
+            RouterName: keep
+            StartUTC: keep
           headers:
+            # Headers carry cookies and bearer tokens.
+            defaultMode: drop
             names:
               # Bot scenarios match on the user agent.
               User-Agent: keep
+          queryParameters:
+            # Query strings carry OAuth codes and signed-URL secrets.
+            defaultMode: drop
 
 detection:
   helmCharts: [crowdsec]

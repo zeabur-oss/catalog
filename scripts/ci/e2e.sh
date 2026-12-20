@@ -11,6 +11,11 @@ case "$distribution/$nodes" in
   kind/1|kind/3|k3s/1|rke2/1|kubesolo/1) ;;
   *) echo "Unsupported cluster profile: $distribution with $nodes nodes" >&2; exit 2 ;;
 esac
+# ZEABUR_CATALOG_PACKAGED_TRAEFIK=true keeps the Traefik that k3s or rke2 packages.
+if [[ ${ZEABUR_CATALOG_PACKAGED_TRAEFIK:-} == true && $distribution != k3s && $distribution != rke2 ]]; then
+  echo "Only k3s and rke2 package Traefik" >&2
+  exit 2
+fi
 if [[ $distribution != kind || $nodes != 1 ]]; then
   export ZEABUR_CATALOG_DISTRIBUTION="$distribution"
 fi
