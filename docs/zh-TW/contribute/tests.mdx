@@ -206,6 +206,8 @@ Tailscale 要有 OAuth 憑證才會就緒。只有指定這個元件或入選的
 
 接著，測試會用和 kind 相同的設定值，對每個元件執行 `full`。元件的 `distributions` 沒有列出這個發行版時，就不會在上面測試。範本不在這些發行版上測試。
 
+設定 `ZEABUR_CATALOG_PACKAGED_TRAEFIK=true` 時，k3s 和 RKE2 會保留內建的 Traefik。`full` 會在這兩個發行版上用這個模式各跑一次 `component::crowdsec`，讓 CrowdSec 的貢獻寫進附加元件的 `HelmChartConfig`。檢查會透過附加元件自己的 Service 送出一個請求，再到 Traefik 的 JSON 存取記錄裡找到它。這些測試不記錄量測結果。
+
 量測結果與 kind 的結果放在一起，`nodes` 為 `1`，`distribution` 是發行版，`distributionVersion` 是發行版的版本，例如 `v1.37.2+k3s1`。測試失敗時，該環境會改成 `result: failed`。叢集啟動失敗時，不會產生觀測結果。
 
 每個測量環境都有 `sourceDigest`，記錄那次執行裝的元件檔案（範本則是 `template.yaml` 和 `manifests.yaml`）的雜湊值，`dependencies` 則記錄先裝的每個元件的 `sourceDigest`。API 在各元件的量測資料旁發布該元件的 `sourceDigest`。只有在某個發行版和平台上通過測試的紀錄，其雜湊值與元件目前的值相同時，安裝工具才算這個元件[通過該環境的測試](../reference/installers.mdx#通過測試的環境)。元件檔案一改（包括裡面的 release 版本），在新檔案通過測試之前，都算未通過測試。在某個平台上測試失敗後，該平台也算未通過測試，等下一次在該平台上通過才恢復。

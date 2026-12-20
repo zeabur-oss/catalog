@@ -218,7 +218,7 @@ health:
 
 带 `skipIfPresent` 的 release，在列出的 CRD 全都已经存在时会跳过，例如集群上已有其他安装装好的 Gateway API CRD。`releaseName` 用在 Helm release 名称与 `name` 不同的时候。
 
-`contributes` 会把配置值加到另一个组件的 release。`target` 写明组件和 release，`values` 放配置值。组件本身要有一个 `helm` release：安装工具靠 Helm release 找出自己装过的组件，每次写入目标时再把这些组件的配置值加回去。
+`contributes` 会把配置值加到另一个组件的 release。`target` 写明组件和 release，`values` 放配置值。组件本身要有一个 `helm` release：安装工具靠 Helm release 找出自己装过的组件，每次写入目标时再把这些组件的配置值加回去。目标是发行版内置的附加组件（`detection.addons`）时，安装工具只把贡献的配置值写进和附加组件同名的 `HelmChartConfig`。附加组件保留自己的配置值，例如 Service 的对外方式，所以贡献要写齐自己需要的每个配置值。
 
 ```yaml
 contributes:

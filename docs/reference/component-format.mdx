@@ -218,7 +218,7 @@ health:
 
 A release with `skipIfPresent` is skipped when every CRD it lists already exists, such as Gateway API CRDs that another installation put on the cluster. `releaseName` sets the Helm release name when it differs from `name`.
 
-`contributes` adds values to a release of another component. `target` names the component and its release, and `values` holds the values. The component needs a `helm` release of its own: an installer finds the components it installed by their Helm releases, and adds their values again each time it writes the target.
+`contributes` adds values to a release of another component. `target` names the component and its release, and `values` holds the values. The component needs a `helm` release of its own: an installer finds the components it installed by their Helm releases, and adds their values again each time it writes the target. When the target is an add-on that the distribution packages (`detection.addons`), the installer writes only the contributions, into a `HelmChartConfig` with the add-on's name. The add-on keeps its own values, such as how its Service is exposed, so a contribution states every value it needs.
 
 ```yaml
 contributes:

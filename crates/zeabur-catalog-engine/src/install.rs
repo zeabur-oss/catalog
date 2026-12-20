@@ -9,8 +9,8 @@
 //! its inputs. Every plan computes them, so upgrading a release keeps what others add to it.
 //! Installing a contributor adds a step that writes its target again: the `HelmChart` the engine
 //! wrote, or, for a chart the distribution packages, a `HelmChartConfig` of the same name
-//! [k3s-config]. If the upstream chart major matches the catalog chart major, the config merges
-//! the target's values and contributions in that order. Otherwise the engine refuses the change.
+//! [k3s-config]. The config holds the contributions only: the distribution keeps its own values,
+//! such as how its Service is exposed.
 //! Removing the last contribution writes an empty config to restore the distribution's
 //! defaults. The caller waits for helm-controller to apply it before removing the contributor's
 //! objects, then deletes the config. A contribution to a component that is not installed waits
@@ -30,13 +30,11 @@ use serde_json::{Map, Value};
 use zeabur_catalog_format::Contributions;
 use zeabur_catalog_format::common::{Architecture, Reference};
 use zeabur_catalog_format::component::Release;
-use zeabur_catalog_format::values::merge as merge_values;
 
 use crate::inputs::{
     InputError, InputState, Inputs, ReleaseSettings, Resolved, SecretValue, fixed_addresses,
     inline_settings, resolve, secret_key,
 };
-use crate::installed::semver;
 use crate::objects::{
     CATALOG_VERSION, CHART_NAMESPACE, FIELD_MANAGER, HelmChartConfig, HelmChartConfigSpec,
     SETTINGS_FIELD_MANAGER,
@@ -54,18 +52,15 @@ use crate::steps::{
 pub struct PackagedChart {
     name: String,
     config_owned_elsewhere: bool,
-    upstream_version: Option<String>,
 }
 
 impl PackagedChart {
-    /// Read the upstream version from the packaged version, if known.
+    /// The packaged chart `name`.
     #[must_use]
-    pub fn new(name: String, version: Option<&str>) -> Self {
+    pub const fn new(name: String) -> Self {
         Self {
             name,
             config_owned_elsewhere: false,
-            upstream_version: version
-                .map(|v| v.split_once("+up").map_or(v, |(_, up)| up).to_owned()),
         }
     }
 
@@ -258,19 +253,6 @@ pub enum Refusal {
     /// No component provides a capability it needs.
     #[error("no component of Zeabur Catalog provides {0}")]
     NoProvider(String),
-    /// The packaged chart has a different or unknown major version.
-    #[error(
-        "The cluster packages {component} as chart {packaged}, and Zeabur Catalog writes its \
-         values for chart {catalog}."
-    )]
-    PackagedChartVersion {
-        /// The target component.
-        component: String,
-        /// The packaged chart's upstream version, or `unknown`.
-        packaged: String,
-        /// The catalog chart version.
-        catalog: String,
-    },
 }
 
 impl From<InputError> for Refusal {
@@ -359,7 +341,6 @@ fn contributions_of(snapshot: &Snapshot, contributors: &BTreeSet<String>) -> Con
 /// - [`components`] refuses the request.
 /// - A catalog file does not read.
 /// - A file of `manifests` is missing.
-/// - The major version of a packaged chart does not match.
 /// - `random` fails.
 pub fn install(
     snapshot: &Snapshot,
@@ -684,8 +665,7 @@ fn check(file: &ComponentFile, target: &Target<'_>) -> Result<(), Refusal> {
 ///
 /// # Errors
 ///
-/// A release or contribution does not read, a manifest file is missing, or a packaged chart's
-/// major does not match.
+/// A release or contribution does not read, or a manifest file is missing.
 pub fn without(
     snapshot: &Snapshot,
     id: &str,
@@ -754,27 +734,17 @@ fn rewrite(
     let values_content = if added.is_empty() {
         String::new()
     } else {
-        let r = file
+        if file
             .declaration
             .release(release)
             .and_then(Release::helm)
-            .ok_or_else(|| broken(component)(format!("{release} is not a Helm release")))?;
-        let upstream = chart.upstream_version.as_deref();
-        let packaged_major = upstream.and_then(semver).map(|(major, ..)| major);
-        let catalog_major = semver(&r.version).map(|(major, ..)| major);
-        if packaged_major.is_none() || packaged_major != catalog_major {
-            return Err(Refusal::PackagedChartVersion {
-                component: component.to_owned(),
-                packaged: upstream
-                    .filter(|v| !v.is_empty())
-                    .unwrap_or("unknown")
-                    .to_owned(),
-                catalog: r.version.clone(),
-            });
+            .is_none()
+        {
+            return Err(broken(component)(format!(
+                "{release} is not a Helm release"
+            )));
         }
-        let mut values = r.values.clone();
-        merge_values(&mut values, added);
-        values_content(&values)
+        values_content(&added)
             .map_err(broken(component))?
             .unwrap_or_default()
     };
@@ -2005,7 +1975,7 @@ mod tests {
     }
 
     #[test]
-    fn a_packaged_target_of_the_same_major_gets_merged_values() {
+    fn a_packaged_target_gets_only_the_contributions() {
         let mut snapshot = snapshot();
         contributing(
             &mut snapshot,
@@ -2015,7 +1985,7 @@ mod tests {
         let mut cluster = Cluster::new(&["keda"], &[]);
         cluster.packaged.insert(
             "keda".to_owned(),
-            PackagedChart::new("rke2-keda".to_owned(), Some("100.21.101+up2.21.1")),
+            PackagedChart::new("rke2-keda".to_owned()),
         );
         let install = install(
             &snapshot,
@@ -2034,14 +2004,11 @@ mod tests {
             label(&last.objects[0].object, MANAGED_BY),
             Some(MANAGED_BY_ZEABUR)
         );
-        let values = values_of(last);
+        // The distribution keeps its own values; the config holds the contribution alone.
         assert_eq!(
-            values["image"]["keda"]["repository"],
-            "ghcr.io/kedacore/keda"
+            values_of(last),
+            serde_json::json!({"resources": {"operator": {"requests": {"cpu": "30m"}}}})
         );
-        let requests = &values["resources"]["operator"]["requests"];
-        assert_eq!(requests["memory"], "64Mi");
-        assert_eq!(requests["cpu"], "30m");
         // The engine's write never names the person's layer.
         assert_eq!(config.spec.values, None);
         assert_eq!(last.objects[0].field_manager, FIELD_MANAGER);
@@ -2066,7 +2033,7 @@ mod tests {
         let mut cluster = Cluster::new(&["traefik", "cert-manager"], &["cert-manager"]);
         cluster.packaged.insert(
             "traefik".to_owned(),
-            PackagedChart::new("traefik".to_owned(), Some("42.4.1")),
+            PackagedChart::new("traefik".to_owned()),
         );
         let install = install(
             &snapshot,
@@ -2093,7 +2060,10 @@ mod tests {
         assert_eq!(kind(crd), "CustomResourceDefinition");
         assert_eq!(label(crd, COMPONENT), Some("traefik"));
         assert_eq!(kind(&config.objects[0].object), HelmChartConfig::KIND);
-        assert_eq!(values_of(config)["gatewayClass"]["enabled"], true);
+        assert_eq!(
+            values_of(config),
+            serde_json::json!({"accessLog": {"enabled": true}})
+        );
 
         let steps = without(
             &snapshot,
@@ -2111,43 +2081,13 @@ mod tests {
     }
 
     #[test]
-    fn a_packaged_target_with_a_different_or_unknown_major_refuses_contributions() {
-        let mut snapshot = snapshot();
-        contributing(&mut snapshot, "cloudnative-pg", "b: cnpg");
-        let mut cluster = Cluster::new(&["keda"], &[]);
-        for (version, expected) in [
-            (Some("2.20.101+up1.20.1"), "1.20.1"),
-            (Some("invalid"), "invalid"),
-            (None, "unknown"),
-        ] {
-            cluster.packaged.insert(
-                "keda".to_owned(),
-                PackagedChart::new("rke2-keda".to_owned(), version),
-            );
-            let refusal = install(
-                &snapshot,
-                "cloudnative-pg",
-                &cluster.target(),
-                &manifests(),
-                none(),
-            )
-            .unwrap_err();
-            assert!(
-                matches!(&refusal, Refusal::PackagedChartVersion { component, packaged, catalog }
-                    if component == "keda" && packaged == expected && catalog == "2.21.1"),
-                "{refusal}"
-            );
-        }
-    }
-
-    #[test]
     fn removing_the_last_contributor_clears_a_packaged_targets_values() {
         let mut snapshot = snapshot();
         contributing(&mut snapshot, "cloudnative-pg", "b: cnpg");
         let mut cluster = Cluster::new(&["keda", "cloudnative-pg"], &["cloudnative-pg"]);
         cluster.packaged.insert(
             "keda".to_owned(),
-            PackagedChart::new("rke2-keda".to_owned(), None),
+            PackagedChart::new("rke2-keda".to_owned()),
         );
         let without = without(
             &snapshot,

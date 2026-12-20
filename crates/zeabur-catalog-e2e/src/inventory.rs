@@ -134,6 +134,7 @@ pub(crate) async fn check(
             .then(|| object.name.split_once('.').map(|(_, group)| group))
             .flatten();
         if !declared(object, allowed)
+            && !revision_of_earlier_release(object, before)
             && !group
                 .into_iter()
                 .chain(api_service_group)
@@ -153,6 +154,19 @@ pub(crate) async fn check(
         .into());
     }
     Ok(())
+}
+
+/// A new revision of a Helm release that was there before the test, such as an add-on the
+/// distribution packages: Helm keeps one Secret per revision.
+fn revision_of_earlier_release(object: &Object, before: &BTreeSet<Object>) -> bool {
+    let release = |o: &Object| {
+        (o.resource == "secrets")
+            .then(|| o.name.strip_prefix("sh.helm.release.v1."))
+            .flatten()
+            .and_then(|rest| rest.rsplit_once(".v"))
+            .map(|(release, _)| (o.namespace.clone(), release.to_owned()))
+    };
+    release(object).is_some_and(|r| before.iter().any(|b| release(b).as_ref() == Some(&r)))
 }
 
 /// Waits for test volumes whose claims are gone while their drivers can still remove them.
@@ -272,4 +286,36 @@ fn declared(object: &Object, allowed: &BTreeSet<String>) -> bool {
         || short == "secrets" && allowed.contains(&format!("{}/{}", object.namespace, object.name))
         || !object.namespace.is_empty()
             && allowed.contains(&format!("namespaces/{}", object.namespace))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn release_object(namespace: &str, name: &str) -> Object {
+        Object {
+            resource: "secrets".to_owned(),
+            namespace: namespace.to_owned(),
+            name: name.to_owned(),
+        }
+    }
+
+    #[test]
+    fn only_new_revisions_of_a_release_from_before_the_test_are_history() {
+        let before = BTreeSet::from([release_object(
+            "kube-system",
+            "sh.helm.release.v1.traefik.v1",
+        )]);
+        assert!(revision_of_earlier_release(
+            &release_object("kube-system", "sh.helm.release.v1.traefik.v2"),
+            &before
+        ));
+        for leftover in [
+            release_object("kube-system", "sh.helm.release.v1.crowdsec.v1"),
+            release_object("default", "sh.helm.release.v1.traefik.v2"),
+            release_object("kube-system", "traefik"),
+        ] {
+            assert!(!revision_of_earlier_release(&leftover, &before));
+        }
+    }
 }

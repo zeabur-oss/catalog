@@ -1,13 +1,16 @@
 //! Test data for crowdsec.
 
+use std::time::Duration;
+
 use k8s_openapi::api::batch::v1::Job;
-use k8s_openapi::api::core::v1::Pod;
-use kube::Api;
-use kube::api::ListParams;
+use k8s_openapi::api::core::v1::{Pod, Service};
+use kube::api::{ListParams, LogParams};
+use kube::{Api, ResourceExt as _};
+use tokio::time::{Instant, sleep};
 use zeabur_catalog_engine::steps::dynamic;
 
 use super::ComponentTest;
-use crate::checks::{Context, typed};
+use crate::checks::{Context, Http, deadline, typed};
 use crate::{Result, S3};
 
 /// The test fixture and its functional check.
@@ -53,7 +56,70 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     ctx.all(Some("crowdsec"), "pod", AGENTS, 480, |o| {
         typed::<Pod>(o, ready)
     })
-    .await
+    .await?;
+    traefik_logs_requests(ctx).await
+}
+
+/// The Traefik Services a cluster can have: the catalog's, then K3s's and RKE2's packaged one.
+const TRAEFIK: [(&str, &str); 3] = [
+    ("traefik", "traefik"),
+    ("kube-system", "traefik"),
+    ("kube-system", "rke2-traefik"),
+];
+
+/// Traefik serves a request through the bouncer and writes it to the JSON access log that the
+/// agents read.
+async fn traefik_logs_requests(ctx: &mut Context<'_>) -> Result {
+    const PATH: &str = "/catalog-e2e-crowdsec";
+    let mut found = None;
+    for (namespace, name) in TRAEFIK {
+        let services = Api::<Service>::namespaced(ctx.cluster.client().clone(), namespace);
+        if let Some(service) = services.get_opt(name).await? {
+            found = Some((namespace, service));
+            break;
+        }
+    }
+    let (namespace, service) = found.ok_or("no Traefik Service")?;
+    let smoke = std::mem::replace(&mut ctx.namespace, namespace.to_owned());
+    let name = service.name_any();
+    let served = Http {
+        service: &name,
+        port: 80,
+        path: PATH,
+        post: None,
+        status: 404,
+        contains: "",
+    }
+    .check(ctx, 180)
+    .await;
+    ctx.namespace = smoke;
+    served?;
+    let selector = service
+        .spec
+        .and_then(|spec| spec.selector)
+        .ok_or("Traefik Service has no selector")?;
+    let selector = (selector.iter())
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect::<Vec<_>>()
+        .join(",");
+    let pods = Api::<Pod>::namespaced(ctx.cluster.client().clone(), namespace);
+    let line = format!("\"RequestPath\":\"{PATH}\"");
+    let end = deadline(60);
+    loop {
+        for pod in pods.list(&ListParams::default().labels(&selector)).await? {
+            let logs = pods.logs(&pod.name_any(), &LogParams::default()).await?;
+            if logs
+                .lines()
+                .any(|l| l.starts_with('{') && l.contains(&line))
+            {
+                return Ok(());
+            }
+        }
+        if Instant::now() >= end {
+            return Err(format!("no Traefik Pod in {namespace} logged {PATH} as JSON").into());
+        }
+        sleep(Duration::from_secs(2)).await;
+    }
 }
 
 /// Whether the Pod reports the Ready condition.
