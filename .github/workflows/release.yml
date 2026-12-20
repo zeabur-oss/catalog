@@ -126,7 +126,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@268f8b9e4f044aa402cf3a01710c76fcac14c786 # main
+        uses: zeabur-oss/.github/actions/ci-setup@9e90898ebe0f151d11f50b79c8ce7982c62f5630 # main
         with:
           nix-cache: false
       - name: Download the observations
@@ -191,7 +191,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@268f8b9e4f044aa402cf3a01710c76fcac14c786 # main
+        uses: zeabur-oss/.github/actions/ci-setup@9e90898ebe0f151d11f50b79c8ce7982c62f5630 # main
         with:
           nix-cache: false
       - name: Find the run that tested the tag
@@ -251,7 +251,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@268f8b9e4f044aa402cf3a01710c76fcac14c786 # main
+        uses: zeabur-oss/.github/actions/ci-setup@9e90898ebe0f151d11f50b79c8ce7982c62f5630 # main
         with:
           nix-cache: false
       - name: Install the packages
