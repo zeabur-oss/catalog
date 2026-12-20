@@ -16,7 +16,9 @@ use zeabur_catalog_engine::job::{
     ChartSpec, Event, ManifestSpec, ObjectRef, Outcome, ReleaseSpec, Spec, Step, applyset_name,
     manifest_objects, object_refs,
 };
-use zeabur_catalog_engine::objects::FIELD_MANAGER;
+use zeabur_catalog_engine::objects::{
+    CHART_VERSION, COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR,
+};
 
 use crate::tool::{capture, stream};
 
@@ -105,6 +107,15 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
         }
     }
     Outcome::Done
+}
+
+/// The labels of the Helm release's Secrets, by which the engine finds the releases it
+/// installed and their chart version.
+fn release_labels(component: &str, chart: &ChartSpec) -> String {
+    format!(
+        "{MANAGED_BY}={MANAGED_BY_ZEABUR},{COMPONENT}={component},{CHART_VERSION}={}",
+        chart.version
+    )
 }
 
 fn now() -> String {
@@ -245,7 +256,9 @@ impl Release<'_> {
                 "--timeout",
                 &format!("{}s", RELEASE_TIMEOUT.as_secs()),
             ])
-            .args(self.force());
+            .args(self.force())
+            .arg("--labels")
+            .arg(release_labels(&self.spec.component, chart));
         for file in values_files(chart) {
             command.arg("--values").arg(file);
         }

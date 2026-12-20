@@ -42,6 +42,9 @@ pub struct ClusterFacts {
     ///
     /// [helm-secrets]: https://github.com/helm/helm/blob/main/pkg/storage/driver/secrets.go
     pub helm_releases: BTreeSet<String>,
+    /// The labels of each Helm release's latest Secret, as `namespace/release` → labels. A
+    /// component Job labels its releases with the component and the chart version.
+    pub helm_release_labels: BTreeMap<String, BTreeMap<String, String>>,
     /// k3s `HelmChart` objects (`kube-system/traefik`, …), as `namespace/name` → chart.
     pub k3s_helm_charts: BTreeMap<String, String>,
     /// The `spec.version` of those `HelmChart` objects that name one, as `namespace/name` →
@@ -156,6 +159,7 @@ pub async fn facts(cluster: &impl Cluster) -> Result<Facts, ClusterError> {
             (!chart.is_empty()).then(|| (key(&c.metadata), chart))
         })
         .collect();
+    found.helm_release_labels = release_labels(&releases);
     // The `name` label is the release's name; the chart is only in the encoded record.
     found.helm_releases = releases
         .into_iter()
@@ -333,6 +337,33 @@ fn chart_labels(charts: &[HelmChart]) -> BTreeMap<String, BTreeMap<String, Strin
         .collect()
 }
 
+/// The labels of the Secret of each Helm release's latest revision, by `namespace/release`.
+fn release_labels(secrets: &[ObjectMeta]) -> BTreeMap<String, BTreeMap<String, String>> {
+    let revision = |labels: &BTreeMap<String, String>| {
+        labels
+            .get("version")
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or_default()
+    };
+    let mut found: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for secret in secrets {
+        let Some(labels) = &secret.labels else {
+            continue;
+        };
+        let Some(name) = labels.get("name") else {
+            continue;
+        };
+        let key = format!("{}/{name}", secret.namespace.as_deref().unwrap_or_default());
+        if found
+            .get(&key)
+            .is_none_or(|old| revision(old) < revision(labels))
+        {
+            found.insert(key, labels.clone());
+        }
+    }
+    found
+}
+
 /// The `spec.version` of each `HelmChart` that names one, by `namespace/name`.
 fn chart_versions(charts: &[HelmChart]) -> BTreeMap<String, String> {
     charts
@@ -445,6 +476,27 @@ mod tests {
                                 "labels": {"helm.sh/chart": "victoria-metrics-single-0.9.0"}}}),
         );
         cluster
+    }
+
+    #[test]
+    fn a_release_has_the_labels_of_its_latest_revision() {
+        let secret = |revision: &str, component: &str| ObjectMeta {
+            namespace: Some("cert-manager".to_owned()),
+            labels: Some(
+                [
+                    ("name".to_owned(), "cert-manager".to_owned()),
+                    ("version".to_owned(), revision.to_owned()),
+                    ("component".to_owned(), component.to_owned()),
+                ]
+                .into(),
+            ),
+            ..ObjectMeta::default()
+        };
+        let labels = release_labels(&[secret("10", "new"), secret("9", "old")]);
+        assert_eq!(
+            labels["cert-manager/cert-manager"].get("component"),
+            Some(&"new".to_owned())
+        );
     }
 
     fn names(names: &[&str]) -> BTreeSet<String> {

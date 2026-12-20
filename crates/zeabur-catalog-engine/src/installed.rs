@@ -39,7 +39,7 @@ use zeabur_catalog_format::common::Distribution;
 use zeabur_catalog_format::component::{Component, Release};
 
 use crate::facts::ClusterFacts;
-use crate::objects::{COMPONENT, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE};
+use crate::objects::{CHART_VERSION, COMPONENT, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE};
 
 /// How a component was installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -200,7 +200,9 @@ pub fn installation(
         .find_map(|(key, written)| (written == id).then_some(key))
     {
         found.source = InstallSource::Zeabur;
-        found.version = facts.k3s_helm_chart_versions.get(&key).cloned();
+        found.version = (facts.k3s_helm_chart_versions.get(&key))
+            .or_else(|| facts.helm_release_labels.get(&key)?.get(CHART_VERSION))
+            .cloned();
         found.upgrade = found
             .version
             .as_deref()
@@ -266,13 +268,16 @@ pub fn installation(
     found
 }
 
-/// The components with a `HelmChart` the engine wrote, as `namespace/name` → component. Each is
+/// The components the engine installed, as `namespace/name` → component.
+///
+/// Each has a `HelmChart` the engine wrote or a Helm release a component Job labelled, and is
 /// installed or being installed by the engine, whatever detection finds.
 #[must_use]
 pub fn written(facts: &ClusterFacts) -> BTreeMap<String, String> {
     facts
         .k3s_helm_chart_labels
         .iter()
+        .chain(&facts.helm_release_labels)
         .filter(|(_, labels)| {
             labels
                 .get(MANAGED_BY)
@@ -377,6 +382,24 @@ mod tests {
         facts
             .k3s_helm_chart_versions
             .insert(key, "v1.21.3".to_owned());
+        let written = found("cert-manager", &facts, Distribution::K3s);
+        assert_eq!(written.source, InstallSource::Zeabur);
+        assert_eq!(written.version.as_deref(), Some("v1.21.3"));
+    }
+
+    #[test]
+    fn a_helm_release_a_component_job_labelled_is_the_engines() {
+        let mut facts = ClusterFacts::default();
+        facts.crds.insert("certificates.cert-manager.io".to_owned());
+        facts.helm_release_labels.insert(
+            "cert-manager/cert-manager".to_owned(),
+            [
+                (MANAGED_BY.to_owned(), MANAGED_BY_ZEABUR.to_owned()),
+                (COMPONENT.to_owned(), "cert-manager".to_owned()),
+                (CHART_VERSION.to_owned(), "v1.21.3".to_owned()),
+            ]
+            .into(),
+        );
         let written = found("cert-manager", &facts, Distribution::K3s);
         assert_eq!(written.source, InstallSource::Zeabur);
         assert_eq!(written.version.as_deref(), Some("v1.21.3"));

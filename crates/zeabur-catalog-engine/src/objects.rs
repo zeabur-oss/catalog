@@ -20,6 +20,8 @@ pub const RELEASE: &str = "catalog.zeabur.com/release";
 pub const SOURCE_DIGEST: &str = "catalog.zeabur.com/source-digest";
 /// The annotation naming the catalog release an object was written from.
 pub const CATALOG_VERSION: &str = "catalog.zeabur.com/version";
+/// The label of a Helm release a component Job writes that names its chart version.
+pub const CHART_VERSION: &str = "catalog.zeabur.com/chart-version";
 /// The annotation on each object of an inline release with inputs: a JSON object of each input's
 /// name to the value the person gave, which a later install reads back.
 pub const INPUTS: &str = "catalog.zeabur.com/inputs";
