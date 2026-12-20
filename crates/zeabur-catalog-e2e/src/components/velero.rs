@@ -45,6 +45,7 @@ pub(super) fn test(store: &S3) -> ComponentTest {
         },
         s3: true,
         check: Some(|ctx| Box::pin(check(ctx))),
+        reinstall: Some(|ctx| Box::pin(after_reinstall(ctx))),
         ..ComponentTest::default()
     }
 }
@@ -78,24 +79,20 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     ctx.apply::<Job>(BACKUP_KEY).await?;
     ctx.ready(Some("velero"), "job/smoke-backup-key", 180)
         .await?;
-    // A reinstall in the same cluster finds the chart's CRDs and keeps their objects.
+    // Paused, so it starts no backup; the reinstall must keep it.
     ctx.apply_custom(SCHEDULE).await?;
-    let backup = ctx.uid(Some("velero"), "backups.velero.io/smoke").await?;
-    let schedule = ctx.uid(Some("velero"), "schedules.velero.io/smoke").await?;
-    ctx.reinstall("velero").await?;
-    if ctx.uid(Some("velero"), "backups.velero.io/smoke").await? != backup
-        || ctx.uid(Some("velero"), "schedules.velero.io/smoke").await? != schedule
-    {
-        return Err("the reinstall replaced the Backup or the Schedule".into());
-    }
+    Ok(())
+}
+
+/// The server starts again over the chart's CRDs that the removal kept, and reads the store.
+async fn after_reinstall(ctx: &mut Context<'_>) -> Result {
     ctx.until(
         Some("velero"),
         "backupstoragelocations.velero.io/default",
         180,
         |o| field(o, "/status/phase", "Available"),
     )
-    .await?;
-    Ok(())
+    .await
 }
 
 /// `Backup` applied for backup.
@@ -107,7 +104,7 @@ spec:
   ttl: 1h0m0s
 ";
 
-/// `Schedule` kept across a reinstall; paused, so it starts no backup.
+/// `Schedule` applied for the reinstall.
 const SCHEDULE: &str = r"apiVersion: velero.io/v1
 kind: Schedule
 metadata: {name: smoke, namespace: velero}

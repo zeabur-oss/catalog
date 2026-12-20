@@ -21,6 +21,9 @@ pub(crate) struct ComponentTest {
     pub(crate) security: &'static str,
     /// The functional check after installation.
     pub(crate) check: Option<Check>,
+    /// After `check`, the trial removes the component and installs it again in the same
+    /// cluster, checks that the objects `check` applied keep their `uid`, then runs this.
+    pub(crate) reinstall: Option<Check>,
 }
 
 impl Default for ComponentTest {
@@ -32,6 +35,7 @@ impl Default for ComponentTest {
             health: true,
             security: "baseline",
             check: None,
+            reinstall: None,
         }
     }
 }

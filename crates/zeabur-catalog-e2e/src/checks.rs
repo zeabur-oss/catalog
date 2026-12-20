@@ -3,7 +3,6 @@
 mod requests;
 
 use std::collections::BTreeMap;
-use std::path::Path;
 use std::time::Duration;
 
 use futures_util::{StreamExt as _, TryStreamExt as _};
@@ -18,14 +17,12 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tokio::time::{Instant, timeout_at};
 use zeabur_catalog_engine::cluster::Cluster as _;
-use zeabur_catalog_engine::inputs::Values;
 use zeabur_catalog_engine::objects::{FIELD_MANAGER, ServedResource};
 use zeabur_catalog_engine::plan::Place;
-use zeabur_catalog_engine::snapshot::Snapshot;
-use zeabur_catalog_engine::steps::{Download, dynamic};
-use zeabur_catalog_kube::{KubeCluster, Run, install, manifest, ready, remove, until};
+use zeabur_catalog_engine::steps::dynamic;
+use zeabur_catalog_kube::{KubeCluster, ready, until};
 
-use crate::{Result, S3, components};
+use crate::{Result, S3};
 
 /// Namespace for component check objects.
 pub(crate) const SMOKE: &str = "catalog-smoke";
@@ -38,10 +35,6 @@ type Written = (Place, String);
 pub(crate) struct Context<'a> {
     /// The disposable cluster.
     pub(crate) cluster: &'a KubeCluster,
-    /// Catalog data from the static API.
-    snapshot: &'a Snapshot,
-    /// Manifest cache shared with the CLI.
-    cache: &'a Path,
     /// The namespace of the current check.
     pub(crate) namespace: String,
     /// The S3 store when the subject needs one.
@@ -54,11 +47,9 @@ pub(crate) struct Context<'a> {
 
 impl<'a> Context<'a> {
     /// Starts with placeholder values and no recorded writes.
-    pub(crate) fn new(cluster: &'a KubeCluster, snapshot: &'a Snapshot, cache: &'a Path) -> Self {
+    pub(crate) fn new(cluster: &'a KubeCluster) -> Self {
         Self {
             cluster,
-            snapshot,
-            cache,
             namespace: SMOKE.to_owned(),
             store: S3::placeholder(),
             objects: Vec::new(),
@@ -138,42 +129,22 @@ impl<'a> Context<'a> {
         Ok(())
     }
 
-    /// Removes the component and installs it again with its test settings, in the same cluster.
-    pub(crate) async fn reinstall(&self, id: &str) -> Result {
-        let fetch = |download: &Download| manifest(self.cache, false, &download.url);
-        let given = Values::from([(id.to_owned(), components::test(id, &self.store).settings)]);
-        let install_run = Run {
-            snapshot: self.snapshot,
-            given: &given,
-            manifests: &fetch,
-            deadline: deadline(900),
-            health: true,
-            // An e2e run does not wait for Let's Encrypt.
-            acme_registration: false,
-            on_step: None,
-        };
-        let removal = Run {
-            given: &Values::new(),
-            deadline: deadline(600),
-            ..install_run
-        };
-        remove(self.cluster, &removal, id)
-            .await
-            .map_err(|error| format!("removing {id}: {error}"))?;
-        install(self.cluster, &install_run, id)
-            .await
-            .map_err(|error| format!("installing {id} again: {error}"))?;
+    /// Fails unless every fixture object the check applied still exists with the same `uid`.
+    pub(crate) async fn kept(&self) -> Result {
+        for (place, uid) in &self.objects {
+            let api = self
+                .cluster
+                .api(&place.resource, place.namespace.as_deref());
+            let now = api.get_opt(&place.name).await?;
+            if now.and_then(|o| o.uid()).as_deref() != Some(uid.as_str()) {
+                return Err(format!(
+                    "{} {} did not survive the reinstall",
+                    place.resource.kind, place.name
+                )
+                .into());
+            }
+        }
         Ok(())
-    }
-
-    /// The `metadata.uid` of an object named as `kind/name`.
-    pub(crate) async fn uid(&self, namespace: Option<&str>, object: &str) -> Result<String> {
-        let (kind, name) = object.split_once('/').ok_or("expected kind/name")?;
-        let place = self.place(kind, namespace, name).await?;
-        let api = self
-            .cluster
-            .api(&place.resource, place.namespace.as_deref());
-        Ok(api.get(name).await?.uid().ok_or("object has no UID")?)
     }
 
     /// Waits for the engine's readiness for an object named as `kind/name`.
