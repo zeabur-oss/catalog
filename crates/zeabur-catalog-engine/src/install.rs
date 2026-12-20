@@ -320,7 +320,10 @@ pub fn components(
 }
 
 /// What `contributors` of `snapshot` add to other components' releases.
-fn contributions_of(snapshot: &Snapshot, contributors: &BTreeSet<String>) -> Contributions {
+pub(crate) fn contributions_of(
+    snapshot: &Snapshot,
+    contributors: &BTreeSet<String>,
+) -> Contributions {
     Contributions::of(
         &snapshot.components,
         contributors.iter().map(String::as_str),

@@ -69,10 +69,11 @@ use crate::cluster::{Cluster, ClusterError};
 use crate::detect::{detect, distribution};
 use crate::facts::Facts;
 use crate::inputs::{
-    Inputs, ServiceAddresses, Settings, Values, input_secrets, lookup, secret_key,
+    Inputs, Resolved, ServiceAddresses, Settings, Values, input_secrets, lookup, secret_key,
 };
 use crate::install::{self, Install, PackagedChart, Refusal, Target, Warning};
 use crate::installed::{InstallSource, semver, written};
+use crate::job::{ComponentJob, JobTarget, component_job};
 use crate::objects::{
     CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, HelmChart, HelmChartConfig, INPUTS, MANAGED_BY,
     MANAGED_BY_ZEABUR, SETTINGS_FIELD_MANAGER, ServedResource,
@@ -508,6 +509,70 @@ impl<'a> World<'a> {
             Action::Install => self.install(cluster, request, random).await,
             Action::Remove => self.remove(cluster, request).await,
         }
+    }
+
+    /// The component Jobs of the install `request`, one per component in install order, with the
+    /// objects each reads: the components it needs that the cluster lacks, then the one asked
+    /// for. The caller writes a Job once the one before it is done. A release left out by
+    /// `skipIfPresent` is not in its Job.
+    ///
+    /// # Errors
+    ///
+    /// A refusal of [`World::plan`], a required Secret key without a value or values that fail a
+    /// release's `settings`, and a read of the cluster that fails.
+    pub async fn component_jobs(
+        &self,
+        cluster: &impl Cluster,
+        request: &Request<'_>,
+        target: &JobTarget<'_>,
+        random: &mut (impl FnMut(&mut [u8]) -> Result<(), String> + Send),
+    ) -> Result<Vec<ComponentJob>, PlanError> {
+        self.refuse_installed_elsewhere(request.component)?;
+        let (install, _) = self.engine_install(cluster, request, random).await?;
+        if let Some(refusal) = install.missing() {
+            return Err(refusal.into());
+        }
+        let version = &self.snapshot.index.catalog.version;
+        let mut earlier: BTreeSet<String> = self
+            .written
+            .iter()
+            .filter(|c| !install.components.contains(c))
+            .cloned()
+            .collect();
+        let mut jobs = Vec::new();
+        for id in &install.components {
+            let Some(file) = self.snapshot.components.get(id) else {
+                continue;
+            };
+            let mut file = file.clone();
+            file.declaration.releases.retain(|r| {
+                install.steps.iter().any(|s| {
+                    s.component == *id
+                        && Some(s.release.as_str()) == r.name()
+                        && s.objects.iter().any(|d| kind(&d.object) != Namespace::KIND)
+                })
+            });
+            let inputs = Resolved {
+                releases: (install.settings.iter())
+                    .filter(|r| r.component == *id)
+                    .cloned()
+                    .collect(),
+                secrets: (install.secrets.iter())
+                    .filter(|s| s.component == *id)
+                    .cloned()
+                    .collect(),
+            };
+            jobs.push(component_job(
+                &file,
+                version,
+                &inputs,
+                &install::contributions_of(self.snapshot, &earlier),
+                self.namespace_labels,
+                target,
+            )?);
+            earlier.insert(id.clone());
+        }
+        Ok(jobs)
     }
 
     /// What earlier installs of `components` wrote: the `spec.values` of the `HelmChartConfig`

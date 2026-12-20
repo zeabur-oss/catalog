@@ -23,7 +23,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 use zeabur_catalog_format::Contributions;
-use zeabur_catalog_format::component::{HelmRelease, InlineRelease, Release};
+use zeabur_catalog_format::component::{HelmRelease, InlineRelease, ManifestRelease, Release};
 use zeabur_catalog_format::input::{self, Scalar};
 use zeabur_catalog_format::values::merge as merge_values;
 
@@ -84,25 +84,31 @@ pub struct Desired {
 pub fn downloads(file: &ComponentFile) -> Result<Vec<Download>, Refusal> {
     let mut downloads = Vec::new();
     for release in &file.declaration.releases {
-        let Release::Manifest(release) = release else {
-            continue;
-        };
-        for (index, url) in release.resolved_urls().into_iter().enumerate() {
-            let Some(sha256) = release
-                .url_digests
-                .get(index)
-                .and_then(|d| d.strip_prefix("sha256:"))
-            else {
-                return Err(Refusal::Broken {
-                    component: file.id.clone(),
-                    message: format!("it lists no sha256 digest for {url}"),
-                });
-            };
-            downloads.push(Download {
-                url,
-                sha256: sha256.to_ascii_lowercase(),
-            });
+        if let Release::Manifest(release) = release {
+            downloads.extend(downloads_of(&file.id, release)?);
         }
+    }
+    Ok(downloads)
+}
+
+/// The files of one manifest release of the component `id`.
+pub(crate) fn downloads_of(id: &str, release: &ManifestRelease) -> Result<Vec<Download>, Refusal> {
+    let mut downloads = Vec::new();
+    for (index, url) in release.resolved_urls().into_iter().enumerate() {
+        let Some(sha256) = release
+            .url_digests
+            .get(index)
+            .and_then(|d| d.strip_prefix("sha256:"))
+        else {
+            return Err(Refusal::Broken {
+                component: id.to_owned(),
+                message: format!("it lists no sha256 digest for {url}"),
+            });
+        };
+        downloads.push(Download {
+            url,
+            sha256: sha256.to_ascii_lowercase(),
+        });
     }
     Ok(downloads)
 }
@@ -303,6 +309,55 @@ pub(crate) fn release_steps<'a>(
         });
     }
     Ok(steps)
+}
+
+/// The namespaces of `file`'s releases, with their Pod Security labels and `namespace_labels`,
+/// then the Secrets of its keys that have a value in `inputs`, each the object of the first
+/// release in its namespace, or of the first release.
+pub(crate) fn namespace_and_secrets(
+    file: &ComponentFile,
+    catalog_version: &str,
+    inputs: &Resolved,
+    namespace_labels: &BTreeMap<String, String>,
+) -> Result<Vec<Desired>, Refusal> {
+    let broken = broken(&file.id);
+    let level = Level::of(file.declaration.security.pod_security)
+        .ok_or_else(|| broken("its Pod Security level is unknown".to_owned()))?;
+    let releases: Vec<(&str, &str)> = file
+        .declaration
+        .releases
+        .iter()
+        .filter_map(|r| Some((r.name()?, r.namespace()?)))
+        .collect();
+    let mut objects = Vec::new();
+    let mut seen = BTreeSet::new();
+    for (_, name) in &releases {
+        if seen.insert(*name)
+            && let Some(namespace) = namespace(name, level, namespace_labels)
+        {
+            objects.push(Desired {
+                object: dynamic(&namespace).map_err(broken)?,
+                namespace: String::new(),
+                field_manager: FIELD_MANAGER,
+            });
+        }
+    }
+    for secret in secrets(&inputs.secrets) {
+        let at = secret.metadata.namespace.clone().unwrap_or_default();
+        let release = releases
+            .iter()
+            .find(|(_, n)| *n == at)
+            .or_else(|| releases.first())
+            .map_or("", |(r, _)| *r);
+        let mut object = dynamic(&secret).map_err(broken)?;
+        mark(&mut object.metadata, file, release, catalog_version);
+        objects.push(Desired {
+            object,
+            namespace: at,
+            field_manager: FIELD_MANAGER,
+        });
+    }
+    Ok(objects)
 }
 
 /// The objects of a manifest release's files at `urls`, without the component's namespaces
@@ -518,7 +573,7 @@ fn helm_chart(release: &HelmRelease, values: &Map<String, Value>) -> Result<Helm
 /// with them as [`INPUTS`]. Without its values in `inputs`, as for a removal, or with values that
 /// have problems, which [`crate::install::Install::missing`] refuses, the objects as the file
 /// writes them.
-fn inline_objects(
+pub(crate) fn inline_objects(
     file: &ComponentFile,
     release: &InlineRelease,
     inputs: &Resolved,
@@ -579,7 +634,7 @@ pub(crate) fn input_holders(file: &ComponentFile) -> Vec<(String, Desired)> {
 
 /// The objects of a YAML stream: a manifest release's files, which hold any kind. The documents
 /// are read as values, an untyped edge, then become the plan's [`DynamicObject`]s.
-fn objects_of(text: &str) -> Result<Vec<DynamicObject>, String> {
+pub(crate) fn objects_of(text: &str) -> Result<Vec<DynamicObject>, String> {
     let documents: Vec<Value> = serde_saphyr::from_multiple(text).map_err(|e| e.to_string())?;
     let mut objects = Vec::new();
     for document in documents.into_iter().filter(|d| !d.is_null()) {
@@ -608,9 +663,27 @@ pub(crate) fn mark(
     release: &str,
     catalog_version: &str,
 ) {
-    label_release(metadata, &file.id, release);
+    stamp(
+        metadata,
+        &file.id,
+        release,
+        &file.source_digest,
+        catalog_version,
+    );
+}
+
+/// Labels an object as the release `release` of `component` and annotates it with the
+/// component file's `source_digest` and the catalog release.
+pub fn stamp(
+    metadata: &mut ObjectMeta,
+    component: &str,
+    release: &str,
+    source_digest: &str,
+    catalog_version: &str,
+) {
+    label_release(metadata, component, release);
     metadata.annotations.get_or_insert_default().extend([
-        (SOURCE_DIGEST.to_owned(), file.source_digest.clone()),
+        (SOURCE_DIGEST.to_owned(), source_digest.to_owned()),
         (CATALOG_VERSION.to_owned(), catalog_version.to_owned()),
     ]);
 }
