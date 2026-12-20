@@ -1148,6 +1148,44 @@ fn a_removal_job_waits_for_a_packaged_target_to_take_its_new_config() {
     assert_eq!(spec.settle, ["traefik"]);
 }
 
+/// Given the Traefik k3s packages, with the `HelmChartConfig` an install of `crowdsec` labelled
+/// as Traefik's, when Traefik's removal Job is planned, then it leaves the distribution's
+/// `HelmChart` alone.
+#[test]
+fn a_removal_job_leaves_a_packaged_chart_with_an_engine_config() {
+    let cluster = k3s(true);
+    cluster.put(
+        &erase::<HelmChart>(),
+        serde_json::from_value(json!({
+            "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+            "metadata": {"name": "traefik", "namespace": "kube-system"},
+            "spec": {"chart": "https://%{KUBERNETES_API}%/static/charts/traefik-41.6.101+up41.6.1.tgz"}
+        }))
+        .unwrap(),
+    );
+    cluster.put(
+        &erase::<HelmChartConfig>(),
+        serde_json::from_value(json!({
+            "apiVersion": "helm.cattle.io/v1", "kind": "HelmChartConfig",
+            "metadata": {"name": "traefik", "namespace": "kube-system", "labels": {
+                MANAGED_BY: MANAGED_BY_ZEABUR, COMPONENT: "traefik",
+            }},
+            "spec": {"valuesContent": "logs: {}\n"}
+        }))
+        .unwrap(),
+    );
+    let removal = removal_job(&cluster, "traefik").unwrap();
+    assert!(
+        !removal
+            .spec
+            .remove
+            .iter()
+            .any(|r| matches!(r, ReleaseSpec::Helm(_))),
+        "{:?}",
+        removal.spec.remove
+    );
+}
+
 /// A cluster with Velero installed through a `HelmChart`, before components had Jobs, with a
 /// limit set on its `HelmChartConfig` by `kubectl`.
 fn velero_by_helm_chart() -> FakeCluster {

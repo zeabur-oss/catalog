@@ -661,15 +661,15 @@ impl<'a> World<'a> {
         self.refuse_needed(id)?;
         self.still_used(cluster, file).await?;
         let written = written(&self.facts.cluster);
-        // A removal that stopped after it retired the HelmChart leaves the config to retire.
+        // A removal that stopped after it retired the HelmChart leaves the config to retire. A
+        // config of a chart the distribution packages has the distribution's HelmChart.
         let mut configs = BTreeSet::new();
         for chart in file.declaration.releases.iter().filter_map(Release::helm) {
-            if self
-                .config_values(cluster, id, chart.helm_name())
-                .await?
-                .is_some()
+            let name = chart.helm_name();
+            if self.config_values(cluster, id, name).await?.is_some()
+                && !chart_exists(cluster, name).await?
             {
-                configs.insert(chart.helm_name());
+                configs.insert(name);
             }
         }
         let ours = |chart: &HelmRelease| {
@@ -782,7 +782,7 @@ impl<'a> World<'a> {
             let chart_ours =
                 written.get(&format!("{CHART_NAMESPACE}/{name}")) == Some(&chart.component);
             let config = self.config_values(cluster, &chart.component, &name).await?;
-            if !chart_ours && config.is_none() {
+            if !chart_ours && (config.is_none() || chart_exists(cluster, &name).await?) {
                 continue;
             }
             chart.helm_chart = Some(name);
@@ -1975,6 +1975,15 @@ fn ours(metadata: &ObjectMeta, component: &str) -> bool {
                     .and_then(|l| l.get(MANAGED_BY))
                     .is_some_and(|m| m == MANAGED_BY_ZEABUR)
         })
+}
+
+/// Whether the `HelmChart` `name` is on the cluster, whoever wrote it.
+async fn chart_exists(cluster: &impl Cluster, name: &str) -> Result<bool, PlanError> {
+    let found = cluster
+        .get(&erase::<HelmChart>(), Some(CHART_NAMESPACE), name)
+        .await
+        .map_err(read_error(format!("HelmChart {name}")))?;
+    Ok(found.is_some())
 }
 
 /// How far deleting `found` has come.
