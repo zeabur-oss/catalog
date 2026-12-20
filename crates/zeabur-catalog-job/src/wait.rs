@@ -1,7 +1,6 @@
 //! The wait until every object of a release is Current by kstatus.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 use std::process::Command;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -30,14 +29,13 @@ pub(crate) enum Read {
     Failed(String),
 }
 
-/// Reads the objects of `file` until each of `expected` is Current, calling `waiting` whenever
+/// Reads `expected` until each is Current, calling `waiting` whenever
 /// the reason an object waits changes.
 ///
 /// # Errors
 ///
 /// An object fails, a read fails, or `deadline` passes first.
 pub(crate) fn until_current(
-    file: &Path,
     expected: &[ObjectRef],
     namespace: &str,
     deadline: Instant,
@@ -45,14 +43,18 @@ pub(crate) fn until_current(
 ) -> Result<(), String> {
     let mut told: BTreeMap<ObjectRef, String> = BTreeMap::new();
     loop {
-        let listed = capture(
-            Command::new("kubectl")
-                .args(["get", "--ignore-not-found", "--output=json", "--namespace"])
-                .arg(namespace)
-                .arg("--filename")
-                .arg(file),
-        )?;
-        let pending = match read(expected, namespace, &found(&listed)?, Timestamp::now()) {
+        let mut objects = Vec::new();
+        for (resource, object_namespace, names) in queries(expected, namespace) {
+            let listed = capture(
+                Command::new("kubectl")
+                    .args(["get", "--ignore-not-found", "--output=json", "--namespace"])
+                    .arg(object_namespace)
+                    .arg(resource)
+                    .args(names),
+            )?;
+            objects.extend(found(&listed)?);
+        }
+        let pending = match read(expected, namespace, &objects, Timestamp::now()) {
             Read::Current => return Ok(()),
             Read::Failed(why) => return Err(why),
             Read::Waiting(pending) => pending,
@@ -151,6 +153,31 @@ pub(crate) fn job_state(job: Option<&Job>) -> JobState {
         );
     }
     JobState::Running("the Job runs".to_owned())
+}
+
+/// One `kubectl get` per resource and namespace: the resource as `Kind.version.group`, the
+/// namespace (the release's for an object that names none; kubectl ignores it for a
+/// cluster-scoped kind), and the names.
+fn queries<'a>(
+    expected: &'a [ObjectRef],
+    namespace: &'a str,
+) -> Vec<(String, &'a str, Vec<&'a str>)> {
+    let mut queries: BTreeMap<(String, &str), Vec<&str>> = BTreeMap::new();
+    for object in expected {
+        let resource = match object.api_version.split_once('/') {
+            Some((group, version)) => format!("{}.{version}.{group}", object.kind),
+            None => object.kind.clone(),
+        };
+        let at = object.namespace.as_deref().unwrap_or(namespace);
+        queries
+            .entry((resource, at))
+            .or_default()
+            .push(&object.name);
+    }
+    queries
+        .into_iter()
+        .map(|((resource, at), names)| (resource, at, names))
+        .collect()
 }
 
 /// The objects of `kubectl get --output=json`: one object, a `List`, or nothing.
@@ -264,6 +291,27 @@ mod tests {
             JobState::Running(_)
         ));
         assert!(matches!(job_state(None), JobState::Failed(_)));
+    }
+
+    #[test]
+    fn objects_are_read_by_kind_and_namespace() {
+        let role = ObjectRef {
+            api_version: "rbac.authorization.k8s.io/v1".to_owned(),
+            kind: "Role".to_owned(),
+            namespace: Some("kube-system".to_owned()),
+            name: "leader".to_owned(),
+        };
+        assert_eq!(
+            queries(&[web(), role], "app"),
+            [
+                ("Deployment.v1.apps".to_owned(), "app", vec!["web"]),
+                (
+                    "Role.v1.rbac.authorization.k8s.io".to_owned(),
+                    "kube-system",
+                    vec!["leader"]
+                ),
+            ]
+        );
     }
 
     #[test]

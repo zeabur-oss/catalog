@@ -136,9 +136,8 @@ impl Release<'_> {
             (ReleaseSpec::Helm(chart), Step::Wait) => {
                 let manifest =
                     capture(helm(&chart.namespace).args(["get", "manifest", &chart.release_name]))?;
-                let file = self.write("manifest.yaml", &manifest)?;
                 let installed = object_refs(&String::from_utf8_lossy(&manifest))?;
-                self.wait(&file, &installed)
+                self.wait(&installed)
             }
             (ReleaseSpec::Inline(inline), Step::Template) => {
                 self.objects = Some(PathBuf::from(&inline.file));
@@ -148,9 +147,8 @@ impl Release<'_> {
             (ReleaseSpec::Manifest(_), Step::Template) => self.list(),
             (ReleaseSpec::Inline(_) | ReleaseSpec::Manifest(_), Step::Apply) => self.apply(),
             (ReleaseSpec::Inline(_) | ReleaseSpec::Manifest(_), Step::Wait) => {
-                let file = self.objects_file()?;
                 let listed = self.listed.clone();
-                self.wait(&file, &listed)
+                self.wait(&listed)
             }
             (ReleaseSpec::Helm(_), Step::Fetch | Step::Apply)
             | (ReleaseSpec::Inline(_), Step::Pull | Step::Fetch | Step::Crds | Step::Upgrade)
@@ -319,10 +317,9 @@ impl Release<'_> {
         )
     }
 
-    fn wait(&self, file: &Path, expected: &[ObjectRef]) -> Result<(), String> {
+    fn wait(&self, expected: &[ObjectRef]) -> Result<(), String> {
         let release = self.of.name();
         wait::until_current(
-            file,
             expected,
             self.of.namespace(),
             Instant::now() + RELEASE_TIMEOUT,
