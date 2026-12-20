@@ -502,6 +502,33 @@ fn a_chart_taken_over_forces_the_conflicts_of_helm() {
     assert_ne!(step.progress, Progress::Pending);
 }
 
+/// Given `crowdsec` installed, whose plan writes Traefik's `HelmChart` again with its values, when
+/// the caller takes over that chart, then Traefik's own step is pending: the later write holds
+/// the values but not `spec.forceConflicts`, so the chart is written again with it.
+#[test]
+fn a_chart_written_again_later_is_pending_until_it_has_the_take_over() {
+    let cluster = k3s(true);
+    let install = plan(&cluster, Action::Install, "crowdsec", &Values::new()).unwrap();
+    let components: Vec<&str> = install.components.iter().map(String::as_str).collect();
+    write(&cluster, &install, &components);
+    let traefik = |plan: &Plan| {
+        (plan.steps.iter())
+            .find(|s| s.component == "traefik" && s.release == "traefik")
+            .unwrap()
+            .clone()
+    };
+    let chart = crate::job_failure::chart(&traefik(&install))
+        .unwrap()
+        .clone();
+
+    let again = plan(&cluster, Action::Install, "crowdsec", &Values::new()).unwrap();
+    assert_ne!(traefik(&again).progress, Progress::Pending);
+    let taken = std::slice::from_ref(&chart);
+    let forced =
+        plan_taking_over(&cluster, Action::Install, "crowdsec", &Values::new(), taken).unwrap();
+    assert_eq!(traefik(&forced).progress, Progress::Pending);
+}
+
 /// Given VictoriaLogs, whose `logs` release is inline with a `storageClass` input, when its
 /// install is planned, then the release's settings are marked inline and their schema is the
 /// inputs' JSON Schema, which takes no other value.

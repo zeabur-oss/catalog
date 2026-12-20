@@ -857,14 +857,18 @@ impl<'a> World<'a> {
                     foreign.get_or_insert_with(|| format!("{kind} {}", place.name));
                 }
             }
-            let again = later
-                .iter()
-                .flat_map(|s| &s.objects)
-                .rev()
-                .find(|d| self.place(d).as_ref() == Some(&place));
+            // The later write is sent with the same take-over, so a chart it covers still lacks
+            // `forceConflicts`.
+            let again = (later.iter().flat_map(|s| &s.objects).rev())
+                .find(|d| self.place(d).as_ref() == Some(&place))
+                .map(|d| {
+                    let mut object = d.object.clone();
+                    taken(&mut object, &place, take_over);
+                    object
+                });
             let pending = match &found {
                 Some(_) if moved && kind == HelmChart::KIND => true,
-                Some(found) => lacks(&body, again.map(|d| &d.object), found)?,
+                Some(found) => lacks(&body, again.as_ref(), found)?,
                 None => false,
             };
             progress.push(if pending {
@@ -1358,7 +1362,6 @@ fn delete_preconditions(found: Option<DynamicObject>) -> Option<Preconditions> {
         })
 }
 
-/// How the caller sends `desired`; `taken` when its place is one the caller takes over.
 /// Whether the caller takes over `place`.
 ///
 /// A `HelmChart` taken over gets `spec.forceConflicts: true`, so helm-controller runs Helm with
@@ -1379,6 +1382,7 @@ fn taken(body: &mut DynamicObject, place: &Place, take_over: &[Place]) -> bool {
     taken
 }
 
+/// How the caller sends `desired`; `taken` when its place is one the caller takes over.
 fn op(desired: &Desired, taken: bool) -> Op {
     if desired.field_manager == SETTINGS_FIELD_MANAGER {
         Op::ApplySettings
