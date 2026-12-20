@@ -24,11 +24,14 @@ use k8s_openapi::api::core::v1::{
 };
 use k8s_openapi::apimachinery::pkg::api::resource::Quantity;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
+use kube_core::params::Preconditions;
+use kube_core::{ApiResource, DynamicObject, GroupVersionKind};
 use serde::{Deserialize, Serialize};
 use zeabur_catalog_format::Contributions;
 use zeabur_catalog_format::component::Release;
 use zeabur_catalog_format::values::merge as merge_values;
 
+use crate::cluster::{Cluster, ClusterError, Written};
 use crate::inputs::Resolved;
 use crate::install::{Refusal, broken};
 use crate::objects::{COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE};
@@ -88,6 +91,9 @@ pub struct Spec {
     pub catalog_version: String,
     /// The releases.
     pub releases: Vec<ReleaseSpec>,
+    /// Take over the fields another field manager owns (`--force-conflicts`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub force_conflicts: bool,
 }
 
 /// One release of a [`Spec`].
@@ -476,6 +482,7 @@ pub fn component_job(
         source_digest: file.source_digest.clone(),
         catalog_version: catalog_version.to_owned(),
         releases,
+        force_conflicts: false,
     };
     let job = job(&spec, target).map_err(broken)?;
     Ok(ComponentJob {
@@ -541,6 +548,129 @@ pub fn object_refs(text: &str) -> Result<Vec<ObjectRef>, String> {
             })
         })
         .collect())
+}
+
+/// What [`start`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Started {
+    /// The Job of the component still runs: nothing was written.
+    Running,
+    /// The Job was written.
+    Written(Written),
+}
+
+/// Starts `planned`, unless its Job still runs.
+///
+/// It writes the objects (namespaces first, each dry-run before it is written), deletes the
+/// finished Job of the same name with its `uid` as the precondition, and writes the Job. With
+/// `force_conflicts`, the Job takes over the fields another field manager owns.
+///
+/// # Errors
+///
+/// A read, a write or its dry run fails. A Job that is still being deleted fails the write with
+/// `409 Conflict`; the caller starts again.
+pub async fn start(
+    cluster: &impl Cluster,
+    planned: &ComponentJob,
+    force_conflicts: bool,
+) -> Result<Started, ClusterError> {
+    let jobs = ApiResource::erase::<Job>(&());
+    let namespace = planned.job.metadata.namespace.as_deref();
+    let name = planned.job.metadata.name.as_deref().unwrap_or_default();
+    let previous = cluster.get(&jobs, namespace, name).await?;
+    let previous = match previous {
+        Some(object) => {
+            let job: Job = serde_json::to_value(&object)
+                .and_then(serde_json::from_value)
+                .map_err(|e| ClusterError::Decode(e.to_string()))?;
+            if !finished(&job) {
+                return Ok(Started::Running);
+            }
+            object.metadata.uid
+        }
+        None => None,
+    };
+    let (namespaces, rest): (Vec<&Desired>, Vec<&Desired>) =
+        planned.objects.iter().partition(|d| {
+            d.object
+                .types
+                .as_ref()
+                .is_some_and(|t| t.kind == "Namespace")
+        });
+    for group in <[_; 2]>::from((namespaces, rest)) {
+        for dry_run in [true, false] {
+            for desired in &group {
+                let (resource, object) = placed(desired)?;
+                cluster.apply(&resource, &object, false, dry_run).await?;
+            }
+        }
+    }
+    if let Some(uid) = previous {
+        let preconditions = Preconditions {
+            uid: Some(uid),
+            resource_version: None,
+        };
+        match cluster
+            .delete(&jobs, namespace, name, &preconditions, false)
+            .await
+        {
+            Ok(_) => {}
+            Err(e) if e.is_not_found() => {}
+            Err(e) => return Err(e),
+        }
+    }
+    let mut job = planned.job.clone();
+    if force_conflicts {
+        let spec = Spec {
+            force_conflicts,
+            ..planned.spec.clone()
+        };
+        let argument =
+            serde_json::to_string(&spec).map_err(|e| ClusterError::Decode(e.to_string()))?;
+        if let Some(container) = job
+            .spec
+            .as_mut()
+            .and_then(|s| s.template.spec.as_mut())
+            .and_then(|s| s.containers.first_mut())
+        {
+            container.args = Some(vec![argument]);
+        }
+    }
+    let object: DynamicObject = serde_json::to_value(&job)
+        .and_then(serde_json::from_value)
+        .map_err(|e| ClusterError::Decode(e.to_string()))?;
+    cluster.apply(&jobs, &object, false, true).await?;
+    Ok(Started::Written(
+        cluster.apply(&jobs, &object, false, false).await?,
+    ))
+}
+
+/// The Job has a `Complete` or `Failed` condition that is `True`.
+fn finished(job: &Job) -> bool {
+    job.status
+        .as_ref()
+        .and_then(|s| s.conditions.as_ref())
+        .is_some_and(|conditions| {
+            conditions
+                .iter()
+                .any(|c| matches!(c.type_.as_str(), "Complete" | "Failed") && c.status == "True")
+        })
+}
+
+/// The resource of `desired` and the object with its namespace.
+fn placed(desired: &Desired) -> Result<(ApiResource, DynamicObject), ClusterError> {
+    let types = desired
+        .object
+        .types
+        .as_ref()
+        .ok_or_else(|| ClusterError::Decode("an object without a kind".to_owned()))?;
+    let gvk = GroupVersionKind::try_from(types).map_err(|e| ClusterError::Decode(e.to_string()))?;
+    let resource = ApiResource::from_gvk(&gvk);
+    let mut object = desired.object.clone();
+    if types.kind != "Namespace" && object.metadata.namespace.is_none() {
+        object.metadata.namespace = Some(desired.namespace.clone());
+    }
+    Ok((resource, object))
 }
 
 fn path(release: &str, file: &str) -> String {
@@ -711,9 +841,11 @@ fn container(image: &str, argument: String) -> Container {
 
 #[cfg(test)]
 mod tests {
+    use k8s_openapi::api::core::v1::Namespace;
     use serde_json::json;
 
     use super::*;
+    use crate::cluster::fake::{self, FakeCluster, ready};
     use crate::install::fixture::snapshot;
 
     const TARGET: JobTarget<'static> = JobTarget {
@@ -733,6 +865,85 @@ mod tests {
             &TARGET,
         )
         .unwrap()
+    }
+
+    fn job_with(condition: Option<&str>) -> DynamicObject {
+        let mut job = cert_manager().job;
+        job.status = condition.map(|c| k8s_openapi::api::batch::v1::JobStatus {
+            conditions: Some(vec![k8s_openapi::api::batch::v1::JobCondition {
+                type_: c.to_owned(),
+                status: "True".to_owned(),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        });
+        serde_json::from_value(serde_json::to_value(job).unwrap()).unwrap()
+    }
+
+    /// Each write the cluster got, as `(kind, name, dry_run)`.
+    fn sent(cluster: &FakeCluster) -> Vec<(String, String, bool)> {
+        (cluster.writes().into_iter())
+            .map(|w| (w.kind, w.name, w.dry_run))
+            .collect()
+    }
+
+    #[test]
+    fn a_running_job_is_left_alone_and_nothing_is_written() {
+        let cluster = FakeCluster::new("v1.36.5+k3s1", Vec::new());
+        let namespaces = ApiResource::erase::<Namespace>(&());
+        cluster.put(
+            &namespaces,
+            DynamicObject::new("zeabur-components", &namespaces),
+        );
+        cluster.put(&ApiResource::erase::<Job>(&()), job_with(None));
+        let started = ready(start(&cluster, &cert_manager(), false)).unwrap();
+        assert_eq!(started, Started::Running);
+        assert_eq!(sent(&cluster), []);
+    }
+
+    #[test]
+    fn a_finished_job_is_deleted_by_its_uid_after_the_objects_and_written_again() {
+        let cluster = FakeCluster::new("v1.36.5+k3s1", Vec::new());
+        let jobs = ApiResource::erase::<Job>(&());
+        let namespaces = ApiResource::erase::<Namespace>(&());
+        cluster.put(
+            &namespaces,
+            DynamicObject::new("zeabur-components", &namespaces),
+        );
+        let old = cluster.put(&jobs, job_with(Some("Failed")));
+        let started = ready(start(&cluster, &cert_manager(), true)).unwrap();
+        assert!(matches!(started, Started::Written(_)), "{started:?}");
+        let writes = sent(&cluster);
+        let real: Vec<(&str, &str)> = writes
+            .iter()
+            .filter(|(_, _, dry_run)| !dry_run)
+            .map(|(kind, name, _)| (kind.as_str(), name.as_str()))
+            .collect();
+        assert_eq!(real.first(), Some(&("Namespace", "cert-manager")));
+        assert_eq!(
+            real[real.len() - 2..],
+            [
+                ("Job", "component-cert-manager"),
+                ("Job", "component-cert-manager")
+            ]
+        );
+        let deleted = cluster
+            .writes()
+            .into_iter()
+            .find(|w| w.op == fake::Op::Delete)
+            .unwrap();
+        assert_eq!(deleted.name, "component-cert-manager");
+        let new = cluster
+            .object(&jobs, Some("zeabur-components"), "component-cert-manager")
+            .unwrap();
+        assert_ne!(new.metadata.uid, old.metadata.uid);
+        let new: Job = serde_json::from_value(serde_json::to_value(new).unwrap()).unwrap();
+        let argument = &new.spec.unwrap().template.spec.unwrap().containers[0]
+            .args
+            .clone()
+            .unwrap()[0];
+        let spec: Spec = serde_json::from_str(argument).unwrap();
+        assert!(spec.force_conflicts);
     }
 
     fn secret(job: &ComponentJob, name: &str) -> Secret {
@@ -893,6 +1104,7 @@ mod tests {
             source_digest: "h1:abc".to_owned(),
             catalog_version: "0.7.18".to_owned(),
             releases: Vec::new(),
+            force_conflicts: false,
         };
         let release = ManifestSpec {
             name: "controller".to_owned(),

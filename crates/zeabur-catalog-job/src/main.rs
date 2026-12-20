@@ -211,7 +211,8 @@ impl Release<'_> {
                     &format!("--field-manager={HELM_FIELD_MANAGER}"),
                     "--filename",
                 ])
-                .arg(&file),
+                .arg(&file)
+                .args(self.force()),
             |line| self.message(Step::Crds, line),
         )
     }
@@ -224,9 +225,11 @@ impl Release<'_> {
             .arg(&archive)
             .args([
                 "--skip-crds",
+                "--server-side=true",
                 "--timeout",
                 &format!("{}s", RELEASE_TIMEOUT.as_secs()),
-            ]);
+            ])
+            .args(self.force());
         for file in values_files(chart) {
             command.arg("--values").arg(file);
         }
@@ -292,7 +295,8 @@ impl Release<'_> {
                     self.of.namespace(),
                     "--filename",
                 ])
-                .arg(&file),
+                .arg(&file)
+                .args(self.force()),
             |line| self.message(Step::Apply, line),
         )
     }
@@ -312,6 +316,16 @@ impl Release<'_> {
                 });
             },
         )
+    }
+
+    /// `--force-conflicts` when the Spec takes over fields another manager owns; `helm` and
+    /// `kubectl` both name it so.
+    const fn force(&self) -> &'static [&'static str] {
+        if self.spec.force_conflicts {
+            &["--force-conflicts"]
+        } else {
+            &[]
+        }
     }
 
     fn chart(&self) -> Result<PathBuf, String> {
@@ -448,6 +462,7 @@ mod tests {
                     file: "/nonexistent/objects.yaml".to_owned(),
                 },
             )],
+            force_conflicts: false,
         };
         let work = std::env::temp_dir().join(format!("catalog-job-{}", std::process::id()));
         let outcome = run(&spec, &work);
