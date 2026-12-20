@@ -172,7 +172,28 @@ pub(super) fn split_config_values(found: &DynamicObject) -> Result<(Values, Valu
     }
     let mut below = content;
     merge(&mut below, rest);
+    // The Job applies Overrides after Person, and the person's values won over the rest.
+    let mut paths = Vec::new();
+    leaf_paths(&person, &mut Vec::new(), &mut paths);
+    for path in paths {
+        take_at(&mut below, &path);
+    }
     Ok((person, below))
+}
+
+/// The paths of the values in `values` that are not mappings.
+fn leaf_paths(values: &Values, path: &mut Vec<String>, out: &mut Vec<Vec<String>>) {
+    for (key, value) in values {
+        path.push(key.clone());
+        if let serde_json::Value::Object(child) = value
+            && !child.is_empty()
+        {
+            leaf_paths(child, path, out);
+        } else {
+            out.push(path.clone());
+        }
+        path.pop();
+    }
 }
 
 /// Whether a field manager other than [`FIELD_MANAGER`] set `spec.valuesContent`, or the object
@@ -574,7 +595,8 @@ mod tests {
 
     /// Given a `HelmChartConfig` whose `valuesContent` the engine wrote, and one whose
     /// `valuesContent` `kubectl` set, when the engine moves them into the Job's values Secrets,
-    /// then only `kubectl`'s YAML stays, under the rest of `spec.values`.
+    /// then only `kubectl`'s YAML stays, under the rest of `spec.values`, and without the paths
+    /// the person set, which the Job's Overrides would otherwise override.
     #[test]
     fn a_config_keeps_the_values_content_someone_else_set() {
         let mut found = object(json!({
