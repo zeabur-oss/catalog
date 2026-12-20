@@ -580,9 +580,11 @@ pub enum Started {
 
 /// Starts `planned`, unless its Job still runs.
 ///
-/// It writes the objects (namespaces first, each dry-run before it is written), deletes the
-/// finished Job of the same name with its `uid` as the precondition, and writes the Job. With
-/// `force_conflicts`, the Job takes over the fields another field manager owns.
+/// The Job is the component's lock. It deletes the finished Job of the same name with its `uid`
+/// as the precondition, so of two callers only one goes on, and writes the new Job suspended.
+/// Only then it writes the objects (namespaces first, each dry-run before it is written), and
+/// at last lets the Job run. With `force_conflicts`, the Job takes over the fields another field
+/// manager owns.
 ///
 /// # Errors
 ///
@@ -596,37 +598,15 @@ pub async fn start(
     let jobs = ApiResource::erase::<Job>(&());
     let namespace = planned.job.metadata.namespace.as_deref();
     let name = planned.job.metadata.name.as_deref().unwrap_or_default();
-    let previous = cluster.get(&jobs, namespace, name).await?;
-    let previous = match previous {
-        Some(object) => {
-            let job: Job = serde_json::to_value(&object)
-                .and_then(serde_json::from_value)
-                .map_err(|e| ClusterError::Decode(e.to_string()))?;
-            if !finished(&job) {
-                return Ok(Started::Running);
-            }
-            object.metadata.uid
+    if let Some(object) = cluster.get(&jobs, namespace, name).await? {
+        let job: Job = serde_json::to_value(&object)
+            .and_then(serde_json::from_value)
+            .map_err(|e| ClusterError::Decode(e.to_string()))?;
+        if !finished(&job) {
+            return Ok(Started::Running);
         }
-        None => None,
-    };
-    let (namespaces, rest): (Vec<&Desired>, Vec<&Desired>) =
-        planned.objects.iter().partition(|d| {
-            d.object
-                .types
-                .as_ref()
-                .is_some_and(|t| t.kind == "Namespace")
-        });
-    for group in <[_; 2]>::from((namespaces, rest)) {
-        for dry_run in [true, false] {
-            for desired in &group {
-                let (resource, object) = placed(desired)?;
-                cluster.apply(&resource, &object, false, dry_run).await?;
-            }
-        }
-    }
-    if let Some(uid) = previous {
         let preconditions = Preconditions {
-            uid: Some(uid),
+            uid: object.metadata.uid,
             resource_version: None,
         };
         match cluster
@@ -634,7 +614,7 @@ pub async fn start(
             .await
         {
             Ok(_) => {}
-            Err(e) if e.is_not_found() => {}
+            Err(e) if e.is_not_found() || e.is_conflict() => return Ok(Started::Running),
             Err(e) => return Err(e),
         }
     }
@@ -655,13 +635,40 @@ pub async fn start(
             container.args = Some(vec![argument]);
         }
     }
-    let object: DynamicObject = serde_json::to_value(&job)
-        .and_then(serde_json::from_value)
-        .map_err(|e| ClusterError::Decode(e.to_string()))?;
-    cluster.apply(&jobs, &object, false, true).await?;
+    let suspended = job_object(&job, true)?;
+    cluster.apply(&jobs, &suspended, false, true).await?;
+    cluster.apply(&jobs, &suspended, false, false).await?;
+    let (namespaces, rest): (Vec<&Desired>, Vec<&Desired>) =
+        planned.objects.iter().partition(|d| {
+            d.object
+                .types
+                .as_ref()
+                .is_some_and(|t| t.kind == "Namespace")
+        });
+    for group in <[_; 2]>::from((namespaces, rest)) {
+        for dry_run in [true, false] {
+            for desired in &group {
+                let (resource, object) = placed(desired)?;
+                cluster.apply(&resource, &object, false, dry_run).await?;
+            }
+        }
+    }
     Ok(Started::Written(
-        cluster.apply(&jobs, &object, false, false).await?,
+        cluster
+            .apply(&jobs, &job_object(&job, false)?, false, false)
+            .await?,
     ))
+}
+
+/// `job` as an object to apply, suspended or not.
+fn job_object(job: &Job, suspend: bool) -> Result<DynamicObject, ClusterError> {
+    let mut job = job.clone();
+    if let Some(spec) = job.spec.as_mut() {
+        spec.suspend = Some(suspend);
+    }
+    serde_json::to_value(&job)
+        .and_then(serde_json::from_value)
+        .map_err(|e| ClusterError::Decode(e.to_string()))
 }
 
 /// The Job has a `Complete` or `Failed` condition that is `True`.
@@ -921,7 +928,7 @@ mod tests {
     }
 
     #[test]
-    fn a_finished_job_is_deleted_by_its_uid_after_the_objects_and_written_again() {
+    fn a_finished_job_is_deleted_by_its_uid_and_written_suspended_before_the_objects() {
         let cluster = FakeCluster::new("v1.36.5+k3s1", Vec::new());
         let jobs = ApiResource::erase::<Job>(&());
         let namespaces = ApiResource::erase::<Namespace>(&());
@@ -938,14 +945,15 @@ mod tests {
             .filter(|(_, _, dry_run)| !dry_run)
             .map(|(kind, name, _)| (kind.as_str(), name.as_str()))
             .collect();
-        assert_eq!(real.first(), Some(&("Namespace", "cert-manager")));
         assert_eq!(
-            real[real.len() - 2..],
+            real[..3],
             [
                 ("Job", "component-cert-manager"),
-                ("Job", "component-cert-manager")
+                ("Job", "component-cert-manager"),
+                ("Namespace", "cert-manager")
             ]
         );
+        assert_eq!(real.last(), Some(&("Job", "component-cert-manager")));
         let deleted = cluster
             .writes()
             .into_iter()
@@ -957,7 +965,9 @@ mod tests {
             .unwrap();
         assert_ne!(new.metadata.uid, old.metadata.uid);
         let new: Job = serde_json::from_value(serde_json::to_value(new).unwrap()).unwrap();
-        let argument = &new.spec.unwrap().template.spec.unwrap().containers[0]
+        let new = new.spec.unwrap();
+        assert_eq!(new.suspend, Some(false));
+        let argument = &new.template.spec.unwrap().containers[0]
             .args
             .clone()
             .unwrap()[0];

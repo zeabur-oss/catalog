@@ -1376,6 +1376,23 @@ impl<'a> World<'a> {
         Ok(chart_progress(&chart, job.as_ref()))
     }
 
+    /// The health checks of `component`, read as after its releases are ready: what a caller
+    /// waits for once the component's Job is Complete.
+    ///
+    /// # Errors
+    ///
+    /// A read of the cluster fails.
+    pub async fn health(
+        &self,
+        cluster: &impl Cluster,
+        component: &str,
+    ) -> Result<Vec<Check>, PlanError> {
+        match self.snapshot.components.get(component) {
+            Some(file) => self.checks(cluster, file, true).await,
+            None => Ok(Vec::new()),
+        }
+    }
+
     /// The health checks of `file`: read once its steps are `ready`, pending before.
     async fn checks(
         &self,

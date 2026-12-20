@@ -769,3 +769,30 @@ fn the_job_of_a_component_waits_for_the_jobs_of_the_components_it_needs() {
     let spec: crate::job::Spec = serde_json::from_str(argument).unwrap();
     assert_eq!(spec, jobs[1].spec);
 }
+
+/// Given KEDA's Job Complete and its Deployments not there yet, when the caller reads KEDA's
+/// health, then its checks wait, and pass once the Deployments are available.
+#[test]
+fn the_health_of_a_component_is_read_as_after_its_releases() {
+    let cluster = k3s(true);
+    let health = || {
+        let snapshot = snapshot();
+        let facts = ready(facts(&cluster)).unwrap();
+        let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+        let world = World::new(
+            &snapshot,
+            &facts,
+            &labels,
+            &extra,
+            &|_, _, _, _| None,
+            Timestamp::UNIX_EPOCH,
+        );
+        let checks = ready(world.health(&cluster, "keda")).unwrap();
+        checks.into_iter().map(|c| c.progress).collect::<Vec<_>>()
+    };
+    assert_eq!(health(), [Progress::Waiting, Progress::Waiting]);
+    for name in ["keda-operator", "keda-admission-webhooks"] {
+        cluster.put(&erase::<Deployment>(), deployment("keda", name));
+    }
+    assert_eq!(health(), [Progress::Ready, Progress::Ready]);
+}

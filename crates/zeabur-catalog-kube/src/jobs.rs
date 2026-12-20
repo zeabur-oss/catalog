@@ -1,6 +1,7 @@
 //! Installs a component through the component Jobs of the engine, as Zeabur does.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use k8s_openapi::api::batch::v1::Job;
 use k8s_openapi::api::core::v1::{Namespace, Pod, ServiceAccount};
@@ -10,10 +11,11 @@ use k8s_openapi::jiff::Timestamp;
 use kube::Api;
 use kube::api::{ListParams, Patch, PatchParams};
 use kube_core::{ApiResource, DynamicObject};
-use tokio::time::timeout_at;
+use tokio::time::{Instant, sleep, timeout_at};
 use zeabur_catalog_engine::job::{JobTarget, Outcome, start};
 use zeabur_catalog_engine::objects::FIELD_MANAGER;
 use zeabur_catalog_engine::plan::{Action, Request, World};
+use zeabur_catalog_engine::progress::Progress;
 
 use crate::run::{downloads, random};
 use crate::{KubeCluster, Run, RunError, until};
@@ -83,7 +85,38 @@ pub async fn install_by_jobs(
             return Err(RunError::Progress(format!("Job {name}: {outcome:?}")));
         }
     }
+    if run.health {
+        healthy(cluster, &world, component, run.deadline).await?;
+    }
     Ok(())
+}
+
+/// Waits until the health checks of `component` pass, and fails on the first that fails.
+async fn healthy(
+    cluster: &KubeCluster,
+    world: &World<'_>,
+    component: &str,
+    deadline: Instant,
+) -> Result<(), RunError> {
+    loop {
+        let checks = world.health(cluster, component).await?;
+        if let Some((check, reason)) = checks.iter().find_map(|c| match &c.progress {
+            Progress::Failed(reason) => Some((c, reason)),
+            Progress::Ready | Progress::Pending | Progress::Waiting => None,
+        }) {
+            return Err(RunError::Progress(format!(
+                "check {component}/{} failed: {reason}",
+                check.name
+            )));
+        }
+        if checks.iter().all(|c| c.progress == Progress::Ready) {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(RunError::Deadline(format!("checks of {component}")));
+        }
+        sleep(Duration::from_secs(2)).await;
+    }
 }
 
 /// `Some(true)` when the Job is Complete, `Some(false)` when it failed, `None` while it runs.
