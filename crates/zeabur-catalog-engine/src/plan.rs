@@ -854,11 +854,7 @@ impl<'a> World<'a> {
                     serde_json::to_value(values).unwrap_or_default(),
                 );
             }
-            if kind == CustomResourceDefinition::KIND
-                && let Some(found) = &found
-            {
-                refuse_dropped_stored_versions(&step.component, &body, found)?;
-            }
+            refuse_dropped_stored_versions(&step.component, &body, found.as_ref())?;
             let mut warnings = Vec::new();
             if let Some(found) = &found {
                 if kind == Namespace::KIND {
@@ -1543,8 +1539,11 @@ async fn skipped(cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError>
 fn refuse_dropped_stored_versions(
     component: &str,
     new: &DynamicObject,
-    found: &DynamicObject,
+    found: Option<&DynamicObject>,
 ) -> Result<(), PlanError> {
+    let Some(found) = found.filter(|_| kind(new) == CustomResourceDefinition::KIND) else {
+        return Ok(());
+    };
     let (Ok(new_crd), Ok(live)) = (
         parse::<CustomResourceDefinition>(new),
         parse::<CustomResourceDefinition>(found),

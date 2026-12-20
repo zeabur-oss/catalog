@@ -741,7 +741,7 @@ fn a_crd_that_drops_a_stored_version_is_refused() {
         refuse_dropped_stored_versions(
             "suc",
             &crd_storing("examples.example.com", &["v1"], &[]),
-            &live
+            Some(&live)
         ),
         Err(PlanError::StoredVersionDropped {
             component: "suc".to_owned(),
@@ -754,7 +754,7 @@ fn a_crd_that_drops_a_stored_version_is_refused() {
             refuse_dropped_stored_versions(
                 "suc",
                 &crd_storing("examples.example.com", kept, &[]),
-                &live
+                Some(&live)
             ),
             Ok(())
         );

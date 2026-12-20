@@ -204,6 +204,7 @@ impl Trial<'_> {
                     // An e2e run does not wait for Let's Encrypt.
                     acme_registration: false,
                     on_step: None,
+                    take_over: &[],
                 },
                 id,
             )
@@ -255,6 +256,7 @@ impl Trial<'_> {
             // An e2e run does not wait for Let's Encrypt.
             acme_registration: false,
             on_step: None,
+            take_over: &[],
         };
         let removal = Run {
             given: &Values::new(),
@@ -387,6 +389,7 @@ spec: {selfSigned: {}}
                     // An e2e run does not wait for Let's Encrypt.
                     acme_registration: false,
                     on_step: None,
+                    take_over: &[],
                 },
                 id,
             )

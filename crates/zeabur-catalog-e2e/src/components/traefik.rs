@@ -23,6 +23,7 @@ pub(super) fn test(_store: &S3) -> ComponentTest {
             .into(),
             secrets: std::collections::BTreeMap::new(),
         },
+        reinstall: Some(|_| Box::pin(async { Ok(()) })),
         ..ComponentTest::default()
     }
 }
