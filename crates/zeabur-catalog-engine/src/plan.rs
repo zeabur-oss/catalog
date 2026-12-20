@@ -394,7 +394,7 @@ impl<'a> World<'a> {
             .filter_map(|i| {
                 Some((
                     i.component.clone(),
-                    PackagedChart::new(i.packaged_chart.clone()?, i.version.as_deref()),
+                    PackagedChart::new(i.packaged_chart.clone()?),
                 ))
             })
             .collect();
