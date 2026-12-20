@@ -823,10 +823,7 @@ fn the_person_layer_is_a_values_file_after_the_catalog_values() {
     let jobs = component_jobs(&k3s(true), "velero", &velero_given());
     let velero = jobs.iter().find(|j| j.component == "velero").unwrap();
     let (person, manager) = secret_text(velero, "velero-velero-person", VALUES_KEY);
-    assert!(
-        person.contains("s3Url: https://minio.minio:9000"),
-        "{person}"
-    );
+    assert!(person.contains("s3Url: https://minio.minio:9000"));
     assert_eq!(manager, SETTINGS_FIELD_MANAGER);
     let crate::job::ReleaseSpec::Helm(chart) = &velero.spec.releases[0] else {
         panic!("{:?}", velero.spec.releases[0]);
@@ -861,5 +858,5 @@ fn a_contributor_job_ends_with_the_upgrade_of_its_target() {
         ("traefik", "traefik")
     );
     let (values, _) = secret_text(crowdsec, "traefik-traefik-catalog", VALUES_KEY);
-    assert!(values.contains("crowdsec-bouncer"), "{values}");
+    assert!(values.contains("crowdsec-bouncer"));
 }
