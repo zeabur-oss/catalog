@@ -8,7 +8,6 @@ use crate::{Result, S3};
 pub(super) fn test(_store: &S3) -> ComponentTest {
     ComponentTest {
         check: Some(|ctx| Box::pin(check(ctx))),
-        reinstall: Some(|_| Box::pin(async { Ok(()) })),
         ..ComponentTest::default()
     }
 }
