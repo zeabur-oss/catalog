@@ -75,6 +75,27 @@ mod tests {
         );
     }
 
+    /// Renovate moves Velero's image and its CRDs in one pull request; a split would install CRDs
+    /// of another release than the server's.
+    #[test]
+    fn velero_crds_are_the_release_of_its_image() {
+        let catalog = catalog();
+        let releases = &catalog.components["velero"].releases;
+        let crds = releases
+            .iter()
+            .find_map(|r| match r {
+                Release::Manifest(r) if r.name == "crds" => Some(r),
+                _ => None,
+            })
+            .unwrap();
+        let chart = releases.iter().find_map(Release::helm).unwrap();
+        let tag = chart.values["image"]["tag"].as_str().unwrap();
+        assert_eq!(
+            tag.split_once('@').map(|(tag, _)| tag),
+            Some(&*crds.version)
+        );
+    }
+
     fn traefik() -> String {
         let path =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../components/traefik/component.yaml");

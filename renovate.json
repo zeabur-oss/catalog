@@ -32,6 +32,17 @@
       "datasourceTemplate": "github-releases"
     },
     {
+      "description": "Manifests from a tag of a GitHub repository, such as Velero's CRDs. Renovate cannot read their urlDigests: zeabur-catalog render prints the new ones",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^components/.+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "- https://raw\\.githubusercontent\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/\\{version\\}/\\S+\\n\\s+version: (?<currentValue>v\\d\\S*)"
+      ],
+      "datasourceTemplate": "github-tags"
+    },
+    {
       "description": "Traefik plugins pinned in contributed values",
       "customType": "regex",
       "managerFilePatterns": [
@@ -201,12 +212,13 @@
       "minimumReleaseAge": "0 days"
     },
     {
-      "description": "Manifests and Traefik plugins from GitHub releases carry a version; urlDigests holds the digest of a manifest",
+      "description": "Manifests and Traefik plugins from GitHub releases and tags carry a version; urlDigests holds the digest of a manifest",
       "matchFileNames": [
         "components/**"
       ],
       "matchDatasources": [
-        "github-releases"
+        "github-releases",
+        "github-tags"
       ],
       "pinDigests": false
     },
