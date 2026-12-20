@@ -100,7 +100,8 @@ mod tests;
 pub use holds::{HoldsError, holds, lacks};
 
 /// Install or remove.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Action {
     /// Install the component and the ones it needs.
     Install,

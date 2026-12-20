@@ -10,9 +10,10 @@ use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::jiff::Timestamp;
 use kube::Api;
 use kube::api::{ListParams, Patch, PatchParams};
+use kube::runtime::wait::await_condition;
 use kube_core::{ApiResource, DynamicObject};
 use tokio::time::{Instant, sleep, timeout_at};
-use zeabur_catalog_engine::job::{JobTarget, Outcome, start};
+use zeabur_catalog_engine::job::{JobTarget, Outcome, Started, start};
 use zeabur_catalog_engine::objects::FIELD_MANAGER;
 use zeabur_catalog_engine::plan::{Action, Request, World};
 use zeabur_catalog_engine::progress::Progress;
@@ -37,42 +38,47 @@ pub async fn install_by_jobs(
     image: &str,
 ) -> Result<(), RunError> {
     access(cluster).await?;
-    let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
-    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
-    let world = World::new(
-        run.snapshot,
-        &facts,
-        &labels,
-        &extra,
-        &|_, _, _, _| None,
-        Timestamp::now(),
-    );
-    let manifests = downloads(run, &world.downloads(Action::Install, component)?)?;
-    let request = Request {
-        action: Action::Install,
-        component,
-        given: run.given,
-        manifests: &manifests,
-        take_over: &[],
-    };
     let target = JobTarget {
         namespace: NAMESPACE,
         service_account: SERVICE_ACCOUNT,
         image,
     };
-    let jobs = world
-        .component_jobs(cluster, &request, &target, &mut random)
-        .await?;
-    for planned in &jobs {
-        start(cluster, planned, false).await?;
+    'plan: loop {
+        let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
+        let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+        let world = World::new(
+            run.snapshot,
+            &facts,
+            &labels,
+            &extra,
+            &|_, _, _, _| None,
+            Timestamp::now(),
+        );
+        let manifests = downloads(run, &world.downloads(Action::Install, component)?)?;
+        let request = Request {
+            action: Action::Install,
+            component,
+            given: run.given,
+            manifests: &manifests,
+            take_over: &[],
+        };
+        let jobs = world
+            .component_jobs(cluster, &request, &target, &mut random)
+            .await?;
+        for planned in &jobs {
+            if let Started::Running(_) = start(cluster, planned, false).await? {
+                finish(cluster, &planned.component, run.deadline).await?;
+                continue 'plan;
+            }
+        }
+        for planned in &jobs {
+            complete(cluster, &planned.component, run.deadline).await?;
+        }
+        if run.health {
+            healthy(cluster, &world, component, run.deadline).await?;
+        }
+        return Ok(());
     }
-    for planned in &jobs {
-        complete(cluster, &planned.component, run.deadline).await?;
-    }
-    if run.health {
-        healthy(cluster, &world, component, run.deadline).await?;
-    }
-    Ok(())
 }
 
 /// Waits until the health checks of `component` pass, and fails on the first that fails.
@@ -117,33 +123,39 @@ pub async fn remove_by_jobs(
     component: &str,
     image: &str,
 ) -> Result<Vec<String>, RunError> {
-    let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
-    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
-    let world = World::new(
-        run.snapshot,
-        &facts,
-        &labels,
-        &extra,
-        &|_, _, _, _| None,
-        Timestamp::now(),
-    );
-    let manifests = downloads(run, &world.downloads(Action::Remove, component)?)?;
-    let request = Request {
-        action: Action::Remove,
-        component,
-        given: run.given,
-        manifests: &manifests,
-        take_over: &[],
-    };
+    access(cluster).await?;
     let target = JobTarget {
         namespace: NAMESPACE,
         service_account: SERVICE_ACCOUNT,
         image,
     };
-    let planned = world
-        .component_removal_job(cluster, &request, &target)
-        .await?;
-    start(cluster, &planned, false).await?;
+    loop {
+        let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
+        let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+        let world = World::new(
+            run.snapshot,
+            &facts,
+            &labels,
+            &extra,
+            &|_, _, _, _| None,
+            Timestamp::now(),
+        );
+        let manifests = downloads(run, &world.downloads(Action::Remove, component)?)?;
+        let request = Request {
+            action: Action::Remove,
+            component,
+            given: run.given,
+            manifests: &manifests,
+            take_over: &[],
+        };
+        let planned = world
+            .component_removal_job(cluster, &request, &target)
+            .await?;
+        match start(cluster, &planned, false).await? {
+            Started::Running(_) => finish(cluster, component, run.deadline).await?,
+            Started::Written(_) => break,
+        }
+    }
     complete(cluster, component, run.deadline).await?;
     let mut leftovers = vec![
         "customresourcedefinitions".to_owned(),
@@ -159,6 +171,26 @@ pub async fn remove_by_jobs(
         );
     }
     Ok(leftovers)
+}
+
+/// Waits until the Job of `component` that another caller started finishes, either way, or is
+/// gone: a caller deletes its own Job when it cannot write the Job's objects.
+async fn finish(cluster: &KubeCluster, component: &str, deadline: Instant) -> Result<(), RunError> {
+    let resource = ApiResource::erase::<Job>(&());
+    let name = zeabur_catalog_engine::job::job_name(component);
+    let wait = await_condition(
+        cluster.api(&resource, Some(NAMESPACE)),
+        &name,
+        |o: Option<&DynamicObject>| o.is_none_or(|o| finished(o).is_some()),
+    );
+    timeout_at(deadline, wait)
+        .await
+        .map_err(|_elapsed| RunError::Deadline(format!("Job {name}")))?
+        .map_err(|e| RunError::Watch {
+            what: format!("Job {name}"),
+            error: e.to_string(),
+        })?;
+    Ok(())
 }
 
 /// Waits until the Job of `component` is Complete, or answers its outcome when it failed.
