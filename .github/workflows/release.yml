@@ -6,8 +6,9 @@ name: Release
 # patch + 1, or the version of a manual run) to that tested commit of main; the merged
 # measurements stay in this run as the artifact release-measurements, which the tag's message
 # names. The tag runs this workflow again: it builds the files, measurements.tar.gz among them,
-# with only signed Nix caches, signs and attests SHA256SUMS, publishes the release and its API
-# under /v<N>/. A failed run opens or updates an issue with the failed jobs.
+# with only signed Nix caches, publishes the component Job image ghcr.io/zeabur-oss/catalog-job
+# by digest (named in catalog.json), signs and attests SHA256SUMS, publishes the release and its
+# API under /v<N>/. A failed run opens or updates an issue with the failed jobs.
 # Manual run on a release tag (gh workflow run release.yml --ref vX.Y.Z): publish its API again,
 # such as to roll back.
 on:
@@ -173,8 +174,76 @@ jobs:
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           git -c "http.https://github.com/.extraheader=$auth" push origin "refs/tags/$VERSION"
 
+  # The component Job image of the tag, built natively for each architecture.
+  image:
+    if: github.event_name == 'push'
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@268f8b9e4f044aa402cf3a01710c76fcac14c786 # main
+        with:
+          nix-cache: false
+      - name: Build the image
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir image
+          cp "$(nix build .#catalog-job-image --no-link --print-out-paths)" "image/catalog-job-$ARCH.tar"
+      - name: Upload the image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.arch }}
+          path: image
+          if-no-files-found: error
+          retention-days: 7
+
+  # Publishes the image by digest; build names it in catalog.json.
+  image-publish:
+    needs: [image]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    defaults:
+      run:
+        shell: nix develop --command bash -eo pipefail {0}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@268f8b9e4f044aa402cf3a01710c76fcac14c786 # main
+        with:
+          nix-cache: false
+      - name: Download the images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          path: image
+          merge-multiple: true
+      - name: Publish the image
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        run: echo "image=$(scripts/ci/release-image.sh "$VERSION" image)" >> "$GITHUB_OUTPUT"
+
   build:
     if: github.event_name == 'push'
+    needs: [image-publish]
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
@@ -221,6 +290,7 @@ jobs:
       - name: Build the bundle, the static API and the measurements
         env:
           VERSION: ${{ github.ref_name }}
+          JOB_IMAGE: ${{ needs.image-publish.outputs.image }}
         run: scripts/ci/release.sh "$VERSION" assets
       - name: Upload the assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -390,7 +460,7 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   report:
-    needs: [plan, e2e-kind, e2e-hosts, tag, build, publish, pages]
+    needs: [plan, e2e-kind, e2e-hosts, tag, image, image-publish, build, publish, pages]
     if: failure()
     runs-on: ubuntu-slim
     timeout-minutes: 5
