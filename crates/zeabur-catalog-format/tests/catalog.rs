@@ -81,13 +81,10 @@ mod tests {
     fn velero_crds_are_the_release_of_its_image() {
         let catalog = catalog();
         let releases = &catalog.components["velero"].releases;
-        let crds = releases
-            .iter()
-            .find_map(|r| match r {
-                Release::Manifest(r) if r.name == "crds" => Some(r),
-                _ => None,
-            })
-            .unwrap();
+        let Some(Release::Manifest(crds)) = releases.iter().find(|r| r.name() == Some("crds"))
+        else {
+            panic!("velero has no manifest release named crds");
+        };
         let chart = releases.iter().find_map(Release::helm).unwrap();
         let tag = chart.values["image"]["tag"].as_str().unwrap();
         assert_eq!(
