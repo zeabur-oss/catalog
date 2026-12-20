@@ -510,7 +510,9 @@ impl<'a> World<'a> {
         random: &mut (impl FnMut(&mut [u8]) -> Result<(), String> + Send),
     ) -> Result<Plan, PlanError> {
         match request.action {
-            Action::Install => self.install(cluster, request, random).await,
+            Action::Install => {
+                (self.install(cluster, request, None, random).await).map(|(plan, _)| plan)
+            }
             Action::Remove => self.remove(cluster, request).await,
         }
     }
@@ -532,42 +534,45 @@ impl<'a> World<'a> {
         target: &JobTarget<'_>,
         random: &mut (impl FnMut(&mut [u8]) -> Result<(), String> + Send),
     ) -> Result<Vec<ComponentJob>, PlanError> {
-        self.refuse_installed_elsewhere(request.component)?;
-        let (install, _) = self
-            .engine_install(cluster, request, Some(target.namespace), random)
+        let (plan, steps) = self
+            .install(cluster, request, Some(target.namespace), random)
             .await?;
-        if let Some(refusal) = install.missing() {
+        if let Some(refusal) = plan.missing {
             return Err(refusal.into());
         }
-        self.refuse_job_releases_elsewhere(&install.steps)?;
-        self.refuse_foreign(cluster, &install.steps, request.take_over)
-            .await?;
+        // A step the plan leaves out, a config someone else owns, is not written.
+        let steps: Vec<Step> = (steps.into_iter())
+            .filter(|s| {
+                (plan.steps.iter()).any(|p| p.component == s.component && p.release == s.release)
+            })
+            .collect();
+        let (components, settings, secrets) = (plan.components, plan.settings, plan.secrets);
         let version = &self.snapshot.index.catalog.version;
         let mut earlier: BTreeSet<String> = self
             .written
             .iter()
-            .filter(|c| !install.components.contains(c))
+            .filter(|c| !components.contains(c))
             .cloned()
             .collect();
         let mut jobs = Vec::new();
-        for (i, id) in install.components.iter().enumerate() {
+        for (i, id) in components.iter().enumerate() {
             let Some(file) = self.snapshot.components.get(id) else {
                 continue;
             };
             let mut file = file.clone();
             file.declaration.releases.retain(|r| {
-                install.steps.iter().any(|s| {
+                steps.iter().any(|s| {
                     s.component == *id
                         && Some(s.release.as_str()) == r.name()
                         && s.objects.iter().any(|d| kind(&d.object) != Namespace::KIND)
                 })
             });
             let inputs = Resolved {
-                releases: (install.settings.iter())
+                releases: (settings.iter())
                     .filter(|r| r.component == *id)
                     .cloned()
                     .collect(),
-                secrets: (install.secrets.iter())
+                secrets: (secrets.iter())
                     .filter(|s| s.component == *id)
                     .cloned()
                     .collect(),
@@ -591,7 +596,7 @@ impl<'a> World<'a> {
                 let to = &c.target.component;
                 // A target installed later takes the values in its own Job, and a later
                 // contributor upgrades it once for all.
-                let later = install.components.get(i + 1..).unwrap_or_default();
+                let later = components.get(i + 1..).unwrap_or_default();
                 let again = |o: &String| {
                     self.snapshot.components.get(o).is_some_and(|f| {
                         f.declaration
@@ -616,8 +621,7 @@ impl<'a> World<'a> {
                 } else {
                     // A chart the distribution packages takes the values in its HelmChartConfig.
                     planned.objects.extend(
-                        install
-                            .steps
+                        steps
                             .iter()
                             .filter(|s| s.component == *to)
                             .flat_map(|s| s.objects.iter().cloned()),
@@ -625,7 +629,7 @@ impl<'a> World<'a> {
                 }
             }
             self.adopt(cluster, &mut planned, target).await?;
-            keep_levels(cluster, &mut planned.objects).await?;
+            keep_planned_levels(&mut planned.objects, &plan.steps);
             jobs.push(planned);
         }
         Ok(jobs)
@@ -964,16 +968,24 @@ impl<'a> World<'a> {
         Ok(())
     }
 
+    /// The install plan of `request`, and the steps it checked. With `job_namespace`, the person's
+    /// layers are read from the Person Secrets of the component Jobs there, which need no
+    /// `HelmChartConfig`.
     async fn install(
         &self,
         cluster: &impl Cluster,
         request: &Request<'_>,
+        job_namespace: Option<&str>,
         random: &mut (impl FnMut(&mut [u8]) -> Result<(), String> + Send),
-    ) -> Result<Plan, PlanError> {
+    ) -> Result<(Plan, Vec<Step>), PlanError> {
         let id = request.component;
         self.refuse_installed_elsewhere(id)?;
-        let (install, unmigrated) = self.engine_install(cluster, request, None, random).await?;
-        self.refuse_without_config_values(&install)?;
+        let (install, unmigrated) = self
+            .engine_install(cluster, request, job_namespace, random)
+            .await?;
+        if job_namespace.is_none() {
+            self.refuse_without_config_values(&install)?;
+        }
         let missing = install.missing();
         let mut steps: Vec<StepPlan> = Vec::new();
         let mut ours = false;
@@ -1040,7 +1052,7 @@ impl<'a> World<'a> {
             }
         }
         let done = ready && checks.iter().all(|c| c.progress == Progress::Ready);
-        Ok(Plan {
+        let plan = Plan {
             action: Action::Install,
             components: install.components,
             steps,
@@ -1053,73 +1065,26 @@ impl<'a> World<'a> {
             held,
             missing,
             ours,
-        })
+        };
+        Ok((plan, install.steps))
     }
 
-    /// Refuses the Jobs when an object of an inline or manifest release exists and the engine did
-    /// not write it for that component, unless the person takes it over, as an install step does.
-    async fn refuse_foreign(
-        &self,
-        cluster: &impl Cluster,
-        steps: &[Step],
-        take_over: &[Place],
-    ) -> Result<(), PlanError> {
-        for step in steps {
-            for desired in &step.objects {
-                let kind = kind(&desired.object);
-                if [Namespace::KIND, HelmChart::KIND, HelmChartConfig::KIND].contains(&kind) {
-                    continue;
-                }
-                let Some(place) = self.place(desired) else {
-                    continue;
-                };
-                if take_over.contains(&place) {
-                    continue;
-                }
-                if let Some(found) = read(cluster, &place).await?
-                    && !ours(&found.metadata, &step.component)
-                {
-                    return Err(PlanError::Foreign {
-                        component: step.component.clone(),
-                        object: format!("{kind} {}", place.name),
-                    });
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// [`Self::refuse_releases_elsewhere`] for the Jobs: a release is the engine's when its
-    /// `HelmChart` or its Helm release carries the component's labels.
-    fn refuse_job_releases_elsewhere(&self, steps: &[Step]) -> Result<(), PlanError> {
-        let written = written(&self.facts.cluster);
-        let charts: BTreeSet<(String, String)> = (steps.iter())
-            .filter(|step| {
-                let Some(file) = self.snapshot.components.get(&step.component) else {
-                    return false;
-                };
-                (file.declaration.releases.iter().filter_map(Release::helm))
-                    .filter(|r| r.name == step.release)
-                    .any(|r| {
-                        [CHART_NAMESPACE, r.namespace.as_str()].iter().any(|ns| {
-                            written.get(&format!("{ns}/{}", r.helm_name())) == Some(&step.component)
-                        })
-                    })
-            })
-            .map(|step| (step.component.clone(), step.release.clone()))
-            .collect();
-        self.refuse_releases_elsewhere(steps, &charts)
-    }
-
-    /// Refuses a Helm release of the same name that no `HelmChart` of the engine made: removing
-    /// the chart would uninstall someone else's release. `charts` are the steps, as
-    /// `(component, release)`, whose `HelmChart` the engine wrote: each release is checked on its
-    /// own, as a component can have one release from the engine and another from `helm`.
+    /// Refuses a Helm release of the same name that the engine did not make: removing the chart
+    /// would uninstall someone else's release. `charts` are the steps, as `(component, release)`,
+    /// whose `HelmChart` the engine wrote; a release a component Job installed carries the
+    /// component's labels. Each release is checked on its own, as a component can have one
+    /// release from the engine and another from `helm`.
     fn refuse_releases_elsewhere(
         &self,
         steps: &[Step],
         charts: &BTreeSet<(String, String)>,
     ) -> Result<(), PlanError> {
+        let written = written(&self.facts.cluster);
+        let labelled = |step: &Step, r: &HelmRelease| {
+            [CHART_NAMESPACE, r.namespace.as_str()]
+                .iter()
+                .any(|ns| written.get(&format!("{ns}/{}", r.helm_name())) == Some(&step.component))
+        };
         let elsewhere = steps.iter().find(|step| {
             let Some(file) = self.snapshot.components.get(&step.component) else {
                 return false;
@@ -1133,6 +1098,7 @@ impl<'a> World<'a> {
                     .filter_map(Release::helm)
                     .any(|r| {
                         r.name == step.release
+                            && !labelled(step, r)
                             && self.facts.cluster.helm_releases.contains(&format!(
                                 "{}/{}",
                                 r.namespace,
@@ -2032,36 +1998,25 @@ fn breaks_level(warning: &str) -> bool {
     warning.contains("violate the new PodSecurity enforce level")
 }
 
-/// Keeps the `enforce` level of each namespace in `objects` whose Pods break the level the
-/// component declares, as an install step does.
-async fn keep_levels(cluster: &impl Cluster, objects: &mut [Desired]) -> Result<(), PlanError> {
-    let namespaces = erase::<Namespace>();
+/// Gives each namespace in `objects` the labels the plan's `steps` write: a namespace whose Pods
+/// break the level the component declares keeps its level.
+fn keep_planned_levels(objects: &mut [Desired], steps: &[StepPlan]) {
     for desired in objects
         .iter_mut()
         .filter(|d| kind(&d.object) == Namespace::KIND)
     {
-        let Some(name) = desired.object.metadata.name.clone() else {
-            continue;
-        };
-        let Some(found) = cluster
-            .get(&namespaces, None, &name)
-            .await
-            .map_err(read_error(format!("Namespace {name}")))?
-        else {
-            continue;
-        };
-        if !relabels(&desired.object, &found) {
-            continue;
-        }
-        let warnings = cluster
-            .apply(&namespaces, &desired.object, true, true)
-            .await
-            .map_or_else(|_refused| Vec::new(), |written| written.warnings);
-        if warnings.iter().any(|w| breaks_level(w)) {
-            keep_level(&mut desired.object.metadata, &found.metadata);
+        let planned = (steps.iter().flat_map(|s| &s.writes)).find(|w| {
+            kind(&w.object) == Namespace::KIND
+                && w.object.metadata.name == desired.object.metadata.name
+        });
+        if let Some(planned) = planned {
+            desired
+                .object
+                .metadata
+                .labels
+                .clone_from(&planned.object.metadata.labels);
         }
     }
-    Ok(())
 }
 
 /// Keeps the namespace's `enforce` label as it is found, or leaves it out when there is none:

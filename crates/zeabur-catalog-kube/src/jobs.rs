@@ -74,8 +74,9 @@ pub async fn install_by_jobs(
     for planned in &jobs {
         complete(cluster, &planned.component, run.deadline).await?;
     }
-    if run.health {
-        healthy(cluster, run, component).await?;
+    // The components it needs have checks too, which their Jobs do not wait for.
+    for planned in jobs.iter().filter(|_| run.health) {
+        healthy(cluster, run, &planned.component).await?;
     }
     Ok(())
 }

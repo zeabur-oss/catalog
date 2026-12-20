@@ -12,7 +12,9 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use zeabur_catalog_engine::job::ObjectRef;
 use zeabur_catalog_engine::objects::{CHART_NAMESPACE, HelmChart, HelmChartConfig};
-use zeabur_catalog_engine::progress::{Progress, acme_issuer, config_progress, explain};
+use zeabur_catalog_engine::progress::{
+    Progress, acme_issuer, component_object_progress, config_progress, explain,
+};
 use zeabur_catalog_engine::readiness::Status;
 
 use crate::tool::capture;
@@ -257,8 +259,8 @@ pub(crate) fn found(listed: &[u8]) -> Result<Vec<DynamicObject>, String> {
 }
 
 /// Whether each of `expected` is Current among `found`: an object without a namespace is in
-/// `namespace` when its kind is namespaced. Without `acme_registration`, an ACME issuer is
-/// Current at once.
+/// `namespace` when its kind is namespaced. An ACME issuer follows the engine's rule: with
+/// `acme_registration` it waits for its `Ready` condition, else it is Current at once.
 pub(crate) fn read(
     expected: &[ObjectRef],
     namespace: &str,
@@ -282,7 +284,17 @@ pub(crate) fn read(
             pending.push((object.clone(), "not found".to_owned()));
             continue;
         };
-        if !acme_registration && acme_issuer(group, &object.kind, matching) {
+        if acme_issuer(group, &object.kind, matching) {
+            match component_object_progress(group, &object.kind, matching, now, acme_registration) {
+                Progress::Ready => {}
+                Progress::Failed(why) => return Read::Failed(format!("{object}: {why}")),
+                Progress::Pending | Progress::Waiting => {
+                    pending.push((
+                        object.clone(),
+                        "its ACME account is not registered".to_owned(),
+                    ));
+                }
+            }
             continue;
         }
         match explain(group, &object.kind, matching, now) {
@@ -356,8 +368,8 @@ mod tests {
         assert!(matches!(job_state(None), JobState::Failed(_)));
     }
 
-    /// Given an ACME issuer whose account has not registered, when the Job waits for it, then it
-    /// waits only while the cluster can reach the ACME server.
+    /// Given an ACME issuer whose account has not registered, or that has no status yet, when the
+    /// Job waits for it, then it waits only while the cluster can reach the ACME server.
     #[test]
     fn an_acme_issuer_waits_for_registration_only_when_asked() {
         let issuer = ObjectRef {
@@ -383,8 +395,23 @@ mod tests {
             Read::Waiting(_)
         ));
         assert!(matches!(
-            read(&[issuer], "", &listed, false, Timestamp::UNIX_EPOCH),
+            read(
+                std::slice::from_ref(&issuer),
+                "",
+                &listed,
+                false,
+                Timestamp::UNIX_EPOCH
+            ),
             Read::Current
+        ));
+        let new = objects(&json!({
+            "apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
+            "metadata": {"name": "letsencrypt"},
+            "spec": {"acme": {"server": "https://acme.example.test"}},
+        }));
+        assert!(matches!(
+            read(&[issuer], "", &new, true, Timestamp::UNIX_EPOCH),
+            Read::Waiting(_)
         ));
     }
 

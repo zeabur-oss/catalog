@@ -126,10 +126,13 @@ pub fn object_progress(
     kstatus(group, kind, object, now).unwrap_or(Progress::Waiting)
 }
 
-/// Progress of a component's applied object. An ACME issuer is ready when its `Ready` condition is
-/// `True`, after its account registers. Without `acme_registration` it is ready at once: for a
-/// cluster that cannot reach the ACME server.
-pub(crate) fn component_object_progress(
+/// Progress of a component's applied object.
+///
+/// An ACME issuer is ready when its `Ready` condition is `True`, after its account registers.
+/// Without `acme_registration` it is ready at once: for a cluster that cannot reach the ACME
+/// server.
+#[must_use]
+pub fn component_object_progress(
     group: &str,
     kind: &str,
     object: &DynamicObject,
