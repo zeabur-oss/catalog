@@ -39,32 +39,64 @@
             pkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION)
           else
             "0.0.0";
+        # The image of the component Job, by digest: scripts/ci/release.sh stages JOB_IMAGE for a
+        # release, after the release workflow published the image.
+        jobImage =
+          if builtins.pathExists ./JOB_IMAGE then
+            pkgs.lib.removeSuffix "\n" (builtins.readFile ./JOB_IMAGE)
+          else
+            null;
         rustPlatform = pkgs.makeRustPlatform {
           cargo = rustToolchain;
           rustc = rustToolchain;
         };
-        zeabur-catalog = rustPlatform.buildRustPackage {
-          pname = "zeabur-catalog";
-          inherit version;
-          # Catalog data changes do not require recompiling the CLI.
-          src = pkgs.lib.fileset.toSource {
-            root = ./.;
-            fileset = pkgs.lib.fileset.unions [
-              ./.cargo
-              ./Cargo.toml
-              ./Cargo.lock
-              ./crates
+        # One binary of the workspace. Catalog data changes do not require recompiling it.
+        binary =
+          name:
+          rustPlatform.buildRustPackage {
+            pname = name;
+            inherit version;
+            src = pkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = pkgs.lib.fileset.unions [
+                ./.cargo
+                ./Cargo.toml
+                ./Cargo.lock
+                ./crates
+              ];
+            };
+            cargoLock.lockFile = ./Cargo.lock;
+            cargoBuildFlags = [
+              "-p"
+              name
+            ];
+            # kube's rustls uses aws-lc-rs; nixpkgs' cargo hook links aws-lc-sys to the system AWS-LC.
+            nativeBuildInputs = [ pkgs.pkg-config ];
+            buildInputs = [ pkgs.aws-lc ];
+            doCheck = false;
+          };
+        zeabur-catalog = binary "zeabur-catalog";
+        zeabur-catalog-job = binary "zeabur-catalog-job";
+        # The image of the component Job: the program with the helm, kubectl and curl of
+        # flake.lock. It runs as 65532, the user the Job's Pod names.
+        catalog-job-image = pkgs.dockerTools.buildLayeredImage {
+          name = "catalog-job";
+          tag = version;
+          contents = [
+            zeabur-catalog-job
+            pkgs.kubernetes-helm
+            pkgs.kubectl
+            pkgs.curl
+            pkgs.cacert
+          ];
+          config = {
+            Entrypoint = [ "/bin/zeabur-catalog-job" ];
+            User = "65532:65532";
+            Env = [
+              "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"
+              "HOME=/tmp"
             ];
           };
-          cargoLock.lockFile = ./Cargo.lock;
-          cargoBuildFlags = [
-            "-p"
-            "zeabur-catalog"
-          ];
-          # kube's rustls uses aws-lc-rs; nixpkgs' cargo hook links aws-lc-sys to the system AWS-LC.
-          nativeBuildInputs = [ pkgs.pkg-config ];
-          buildInputs = [ pkgs.aws-lc ];
-          doCheck = false;
         };
         # The commit the static API names. A build from a dirty checkout names its HEAD, as
         # `git rev-parse HEAD` does.
@@ -89,6 +121,7 @@
               chmod -R u+w $TMPDIR/cache
               cd ${self}
               zeabur-catalog api --version ${version} --commit ${commit} \
+                ${pkgs.lib.optionalString (jobImage != null) "--job-image ${jobImage}"} \
                 --cache $TMPDIR/cache --offline --out $out
             '';
         # The check tier runs this API server with etcd and no nodes. Keep its minor
@@ -137,6 +170,7 @@
         packages = {
           inherit
             zeabur-catalog
+            zeabur-catalog-job
             kube-apiserver
             charts
             api
@@ -155,7 +189,8 @@
             mkdir $out
             cp bundle.tar.gz $out/
           '';
-        };
+        }
+        // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux { inherit catalog-job-image; };
 
         devShells.default = pkgs.mkShell {
           inputsFrom = [ oss.devShells.${system}.base ];

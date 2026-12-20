@@ -9,6 +9,9 @@
 # latest published release's api-v<N>.tar.gz and of each release in config/readers.txt, which
 # released Zeabur reads the API with; a breaking change goes to v<N+1>, which has none yet.
 #
+# A release names the image of the component Job that the release workflow published,
+# $JOB_IMAGE (image@sha256:<digest>), in catalog.json. CI builds that image instead.
+#
 #   scripts/ci/release.sh [<version> <dir>]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -23,9 +26,12 @@ else
   [[ -d measurements ]] || { echo "no measurements/ to release" >&2; exit 1; }
   # Nix builds from the files that git tracks: stage the version that .#api names and the
   # measurements it publishes, for this build only.
+  [[ ${JOB_IMAGE:-} =~ ^[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]] ||
+    { echo "JOB_IMAGE is not an image by digest: ${JOB_IMAGE:-}" >&2; exit 1; }
   printf '%s\n' "${1#v}" >VERSION
-  git add --force VERSION measurements
-  trap 'rm -r "$published"; git rm -rq --cached VERSION measurements; rm VERSION' EXIT
+  printf '%s\n' "$JOB_IMAGE" >JOB_IMAGE
+  git add --force VERSION JOB_IMAGE measurements
+  trap 'rm -r "$published"; git rm -rq --cached VERSION JOB_IMAGE measurements; rm VERSION JOB_IMAGE' EXIT
 fi
 mkdir -p "$out"
 dir=$(cd "$out" && pwd)
@@ -37,6 +43,9 @@ if [[ $# != 0 ]]; then
   cargo run --locked -p zeabur-catalog -- render
 fi
 nix build .#release
+if [[ $# == 0 ]]; then
+  nix build .#catalog-job-image --no-link
+fi
 install -m 644 result/bundle.tar.gz "$dir/bundle.tar.gz"
 # The bundle is the test kit only; readers take components, templates and measurements from the API.
 kit='^(crosscheck\.json|conformance/.*|schema/v3/(select|template)-case\.schema\.json|LICENSE|README\.md)$'

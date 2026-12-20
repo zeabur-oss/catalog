@@ -52,6 +52,14 @@ pub struct CatalogRelease {
     /// The Git commit.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::COMMIT)))]
     pub commit: String,
+    /// The image of the component Job for this release, by its digest. A build outside a
+    /// release has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(regex(pattern = crate::schema::pattern::IMAGE_DIGEST))
+    )]
+    pub job_image: Option<String>,
 }
 
 /// The release of a distribution that e2e installs on the host.

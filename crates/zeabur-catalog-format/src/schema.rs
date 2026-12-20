@@ -79,6 +79,8 @@ pub(crate) mod pattern {
         "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(([KMGTPE]i)|[numkMGTPE]|([eE][+-]?[0-9]+))?$";
     /// A Git commit.
     pub(crate) const COMMIT: &str = "^[0-9a-f]{40}$";
+    /// An image by its digest: `ghcr.io/zeabur-oss/catalog-job@sha256:<hex>`.
+    pub(crate) const IMAGE_DIGEST: &str = "^[^@\\s]+@sha256:[0-9a-f]{64}$";
     /// An `os/architecture`.
     pub(crate) const PLATFORM: &str = "^[a-z0-9]+/[a-z0-9]+$";
 }

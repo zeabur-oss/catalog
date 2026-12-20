@@ -44,6 +44,9 @@ enum Command {
         /// The Git commit the API names; by default the checkout's `HEAD`.
         #[arg(long)]
         commit: Option<String>,
+        /// The image of the component Job for this release, by its digest.
+        #[arg(long)]
+        job_image: Option<String>,
         #[command(flatten)]
         cache: CacheArgs,
         /// Read charts and manifests only from the cache, and fail on one that is not in it.
@@ -170,11 +173,12 @@ fn main() -> ExitCode {
             version,
             out,
             commit,
+            job_image,
             cache,
             offline,
         } => cache
             .open(offline)
-            .and_then(|cache| api(&version, &out, commit, &cache)),
+            .and_then(|cache| api(&version, &out, commit, job_image.as_deref(), &cache)),
         Command::Fetch { cache } => cache
             .open(false)
             .and_then(|cache| render::fetch(root, &cache)),
@@ -248,6 +252,7 @@ fn api(
     version: &str,
     out: &Path,
     commit: Option<String>,
+    job_image: Option<&str>,
     cache: &render::Cache,
 ) -> Result<(), String> {
     let dir = out.join(format!("v{}", api::MAJOR));
@@ -256,7 +261,7 @@ fn api(
         Some(commit) => commit,
         None => api::commit(root)?,
     };
-    api::write(root, version, &commit, &dir, cache)?;
+    api::write(root, version, &commit, job_image, &dir, cache)?;
     report(&api::check(
         &dir,
         &api::Schemas::read(&dir.join("schema"))?,

@@ -9,6 +9,11 @@
           "pattern": "^[0-9a-f]{40}$",
           "type": "string"
         },
+        "jobImage": {
+          "description": "The image of the component Job for this release, by its digest. A build outside a\nrelease has none.",
+          "pattern": "^[^@\\s]+@sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
         "version": {
           "description": "`0.5.6`.",
           "minLength": 1,

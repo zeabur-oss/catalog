@@ -240,6 +240,6 @@ fn snapshot(root: &Path, from: Option<&Path>, cache: &render::Cache) -> Result<S
         .map_err(|e| format!("cannot create a directory for the checkout API: {e}"))?;
     let dir = temp.path().join(version_dir);
     // A checkout is no release; a release's version and measurements are in its files.
-    api::write(root, "0.0.0", &api::commit(root)?, &dir, cache)?;
+    api::write(root, "0.0.0", &api::commit(root)?, None, &dir, cache)?;
     zeabur_catalog_kube::load_snapshot(&dir)
 }

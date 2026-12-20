@@ -102,6 +102,7 @@ pub(crate) fn write(
     root: &Path,
     version: &str,
     commit: &str,
+    job_image: Option<&str>,
     dir: &Path,
     cache: &Cache,
 ) -> Result<(), String> {
@@ -122,6 +123,7 @@ pub(crate) fn write(
         catalog: CatalogRelease {
             version: version.to_owned(),
             commit: commit.to_owned(),
+            job_image: job_image.map(str::to_owned),
         },
         kubernetes: kubernetes.clone(),
         distributions: [
@@ -659,6 +661,7 @@ kubesolo: {version: v1.3.0}
                 &root,
                 "0.5.0",
                 &"a".repeat(40),
+                Some("ghcr.io/zeabur-oss/catalog-job@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
                 &root.join("out/v3"),
                 &cache,
             )
