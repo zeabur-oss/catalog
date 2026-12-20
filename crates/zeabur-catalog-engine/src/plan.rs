@@ -788,10 +788,17 @@ impl<'a> World<'a> {
             let Some((person, overrides)) = config.filter(|_| chart_ours) else {
                 continue;
             };
-            // The Job's own component gets its person's layer from the plan's settings.
-            let contributed = chart.component != planned.component;
+            // The Job's own component gets its person's layer from the plan's settings, and a
+            // Person Secret an earlier Job wrote holds newer settings than the config.
+            let person_secret = Layer::Person.secret_name(&chart.component, &chart.name);
+            let keep_person = chart.component == planned.component
+                || cluster
+                    .get(&erase::<Secret>(), Some(target.namespace), &person_secret)
+                    .await
+                    .map_err(read_error(format!("Secret {person_secret}")))?
+                    .is_some();
             for (layer, values) in [(Layer::Person, person), (Layer::Overrides, overrides)] {
-                if values.is_empty() || (layer == Layer::Person && !contributed) {
+                if values.is_empty() || (layer == Layer::Person && keep_person) {
                     continue;
                 }
                 planned.objects.push(component::values_secret_object(

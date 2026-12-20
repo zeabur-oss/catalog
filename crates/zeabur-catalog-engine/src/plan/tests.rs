@@ -1206,7 +1206,7 @@ fn a_job_takes_over_a_release_a_helm_chart_installed() {
 
 /// Given Traefik installed through a `HelmChart` with a setting the person made, when
 /// `crowdsec`'s Job takes Traefik over, then the setting is Traefik's Person Secret, written as
-/// the settings field manager.
+/// the settings field manager, unless an earlier Job already wrote that Secret.
 #[test]
 fn a_contributor_job_keeps_the_persons_layer_of_the_target_it_takes_over() {
     let cluster = k3s(true);
@@ -1240,6 +1240,20 @@ fn a_contributor_job_keeps_the_persons_layer_of_the_target_it_takes_over() {
     let (person, manager) = secret_text(crowdsec, "traefik-traefik-person", VALUES_KEY);
     assert!(person.contains("DEBUG"));
     assert_eq!(manager, SETTINGS_FIELD_MANAGER);
+
+    let secrets = erase::<Secret>();
+    let mut written = DynamicObject::new("traefik-traefik-person", &secrets);
+    written.metadata.namespace = Some(TARGET.namespace.to_owned());
+    cluster.put(&secrets, written);
+    let jobs = component_jobs(&cluster, "crowdsec", &Values::new());
+    let crowdsec = jobs.iter().find(|j| j.component == "crowdsec").unwrap();
+    assert!(
+        !crowdsec
+            .objects
+            .iter()
+            .any(|d| d.object.metadata.name.as_deref() == Some("traefik-traefik-person")),
+        "the config's older settings replaced the Person Secret an earlier Job wrote"
+    );
 }
 
 /// Given a removal of Velero that stopped after it deleted the `HelmChart` and the Helm release,
