@@ -33,33 +33,33 @@ releases:
     namespace: traefik
     # Helm creates the chart's crds/ once and never upgrades it; these are the same files at the chart's tag.
     urls:
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_accesscontrolpolicies.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_aiservices.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_apiauths.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_apibundles.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_apicatalogitems.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_apiplans.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_apiportalauths.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_apiportals.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_apiratelimits.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_apis.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_apiversions.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_contentitems.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_managedapplications.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_managedsubscriptions.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/hub.traefik.io_uplinks.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/traefik.io_ingressroutes.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/traefik.io_ingressroutetcps.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/traefik.io_ingressrouteudps.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/traefik.io_middlewares.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/traefik.io_middlewaretcps.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/traefik.io_serverstransports.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/traefik.io_serverstransporttcps.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/traefik.io_tlsoptions.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/traefik.io_tlsstores.yaml
-      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/{version}/traefik/crds/traefik.io_traefikservices.yaml
-    # renovate: datasource=github-tags depName=traefik/traefik-helm-chart
-    version: v43.3.0
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_accesscontrolpolicies.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_aiservices.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_apiauths.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_apibundles.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_apicatalogitems.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_apiplans.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_apiportalauths.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_apiportals.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_apiratelimits.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_apis.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_apiversions.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_contentitems.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_managedapplications.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_managedsubscriptions.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/hub.traefik.io_uplinks.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/traefik.io_ingressroutes.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/traefik.io_ingressroutetcps.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/traefik.io_ingressrouteudps.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/traefik.io_middlewares.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/traefik.io_middlewaretcps.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/traefik.io_serverstransports.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/traefik.io_serverstransporttcps.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/traefik.io_tlsoptions.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/traefik.io_tlsstores.yaml
+      - https://raw.githubusercontent.com/traefik/traefik-helm-chart/v{version}/traefik/crds/traefik.io_traefikservices.yaml
+    # renovate: datasource=github-tags depName=traefik/traefik-helm-chart extractVersion=^v(?<version>.+)$
+    version: 43.3.0
     urlDigests:
       - sha256:29e98a2d0ddee773aa4224d4e73e42254f3e0e86cf66146923606438b4d3a5e5
       - sha256:b201fe88518a49fc90c6226b2ce5c9aa74c782df19db34a45d96860435f1ca54

@@ -1534,14 +1534,17 @@ async fn skipped(cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError>
     Ok(true)
 }
 
-/// Whether `found` is a CRD that Helm created from a chart's `crds/` by server-side apply. Helm
-/// never upgrades it, so the CRD release of the same component takes it over and writes it again.
+/// Whether `found` is a CRD that Helm created from a chart's `crds/`: Helm 4 by server-side apply,
+/// Helm 3 by a create that records an update. Helm never upgrades it, so the CRD release of the
+/// same component takes it over and writes it again.
 fn made_by_helm(kind: &str, found: &DynamicObject) -> bool {
     kind == CustomResourceDefinition::KIND
-        && found.metadata.managed_fields.iter().flatten().any(|m| {
-            m.manager.as_deref() == Some(HELM_FIELD_MANAGER)
-                && m.operation.as_deref() == Some("Apply")
-        })
+        && found
+            .metadata
+            .managed_fields
+            .iter()
+            .flatten()
+            .any(|m| m.manager.as_deref() == Some(HELM_FIELD_MANAGER))
 }
 
 /// The field manager of Helm's server-side apply.

@@ -22,17 +22,17 @@ releases:
     namespace: k8up-system
     # Helm creates the chart's crds/ once and never upgrades it; these are the same files at the chart's tag.
     urls:
-      - https://raw.githubusercontent.com/k8up-io/k8up/{version}/charts/k8up/crds/k8up.io_archives.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/{version}/charts/k8up/crds/k8up.io_backups.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/{version}/charts/k8up/crds/k8up.io_checks.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/{version}/charts/k8up/crds/k8up.io_podconfigs.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/{version}/charts/k8up/crds/k8up.io_prebackuppods.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/{version}/charts/k8up/crds/k8up.io_prunes.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/{version}/charts/k8up/crds/k8up.io_restores.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/{version}/charts/k8up/crds/k8up.io_schedules.yaml
-      - https://raw.githubusercontent.com/k8up-io/k8up/{version}/charts/k8up/crds/k8up.io_snapshots.yaml
+      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_archives.yaml
+      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_backups.yaml
+      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_checks.yaml
+      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_podconfigs.yaml
+      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_prebackuppods.yaml
+      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_prunes.yaml
+      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_restores.yaml
+      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_schedules.yaml
+      - https://raw.githubusercontent.com/k8up-io/k8up/k8up-{version}/charts/k8up/crds/k8up.io_snapshots.yaml
     # renovate: datasource=github-tags depName=k8up-io/k8up extractVersion=^k8up-(?<version>.+)$
-    version: k8up-4.10.1
+    version: 4.10.1
     urlDigests:
       - sha256:00efc3072c28d22b056587b308c0022a78f5d97ef9298589fecbf1139eda8489
       - sha256:117ce1a1a571d67b7a1aeb8389b4c31526f4fe96f420cc1eb5ac37d8e0e9e12c

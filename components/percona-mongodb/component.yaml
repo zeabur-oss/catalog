@@ -26,9 +26,9 @@ releases:
     namespace: psmdb-operator
     # Helm creates the chart's crds/ once and never upgrades it; this is the same file at the chart's tag.
     urls:
-      - https://raw.githubusercontent.com/percona/percona-helm-charts/{version}/charts/psmdb-operator/crds/crd.yaml
+      - https://raw.githubusercontent.com/percona/percona-helm-charts/psmdb-operator-{version}/charts/psmdb-operator/crds/crd.yaml
     # renovate: datasource=github-tags depName=percona/percona-helm-charts extractVersion=^psmdb-operator-(?<version>.+)$
-    version: psmdb-operator-1.23.2
+    version: 1.23.2
     urlDigests:
       - sha256:a0ff45ad02075380e5a968d5cf30a96c950ccee7cfef4be557fd8695473e66fe
 

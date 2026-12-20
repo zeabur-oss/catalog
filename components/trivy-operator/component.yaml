@@ -23,20 +23,20 @@ releases:
     # Helm creates the chart's crds/ once and never upgrades it. The chart copies these files from the
     # operator's own tag, which is the chart's appVersion.
     urls:
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/{version}/deploy/helm/crds/aquasecurity.github.io_clustercompliancereports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/{version}/deploy/helm/crds/aquasecurity.github.io_clusterconfigauditreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/{version}/deploy/helm/crds/aquasecurity.github.io_clusterinfraassessmentreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/{version}/deploy/helm/crds/aquasecurity.github.io_clusterrbacassessmentreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/{version}/deploy/helm/crds/aquasecurity.github.io_clustersbomreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/{version}/deploy/helm/crds/aquasecurity.github.io_clustervulnerabilityreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/{version}/deploy/helm/crds/aquasecurity.github.io_configauditreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/{version}/deploy/helm/crds/aquasecurity.github.io_exposedsecretreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/{version}/deploy/helm/crds/aquasecurity.github.io_infraassessmentreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/{version}/deploy/helm/crds/aquasecurity.github.io_rbacassessmentreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/{version}/deploy/helm/crds/aquasecurity.github.io_sbomreports.yaml
-      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/{version}/deploy/helm/crds/aquasecurity.github.io_vulnerabilityreports.yaml
-    # renovate: datasource=github-tags depName=aquasecurity/trivy-operator
-    version: v0.37.0
+      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clustercompliancereports.yaml
+      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clusterconfigauditreports.yaml
+      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clusterinfraassessmentreports.yaml
+      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clusterrbacassessmentreports.yaml
+      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clustersbomreports.yaml
+      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clustervulnerabilityreports.yaml
+      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_configauditreports.yaml
+      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_exposedsecretreports.yaml
+      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_infraassessmentreports.yaml
+      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_rbacassessmentreports.yaml
+      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_sbomreports.yaml
+      - https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_vulnerabilityreports.yaml
+    # renovate: datasource=github-tags depName=aquasecurity/trivy-operator extractVersion=^v(?<version>.+)$
+    version: 0.37.0
     urlDigests:
       - sha256:43d7eee869b4ecccf92abbc023799fe7373504fec0766ee07f75f86cae0771dd
       - sha256:8f65fcf11110b9b1d32b8c9b346649a9e6337d149988977b7927c330507d5fe9
