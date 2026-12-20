@@ -836,8 +836,9 @@ impl<'a> World<'a> {
             if let Some(namespace) = &place.namespace {
                 body.metadata.namespace = Some(namespace.clone());
             }
-            let write_op = op(desired, take_over.contains(&place));
             let mut found = read(cluster, &place).await?;
+            let adopted = found.as_ref().is_some_and(|f| made_by_helm(kind, f));
+            let write_op = op(desired, adopted || take_over.contains(&place));
             if kind == Secret::KIND
                 && let Some(found) = found.as_mut()
                 && let Some(namespace) = &place.namespace
@@ -867,7 +868,7 @@ impl<'a> World<'a> {
                 } else if ours(&found.metadata, &step.component) {
                     ours_found = true;
                     chart_ours |= kind == HelmChart::KIND;
-                } else {
+                } else if !adopted {
                     foreign.get_or_insert_with(|| format!("{kind} {}", place.name));
                 }
             }
@@ -1532,6 +1533,19 @@ async fn skipped(cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError>
     }
     Ok(true)
 }
+
+/// Whether `found` is a CRD that Helm created from a chart's `crds/` by server-side apply. Helm
+/// never upgrades it, so the CRD release of the same component takes it over and writes it again.
+fn made_by_helm(kind: &str, found: &DynamicObject) -> bool {
+    kind == CustomResourceDefinition::KIND
+        && found.metadata.managed_fields.iter().flatten().any(|m| {
+            m.manager.as_deref() == Some(HELM_FIELD_MANAGER)
+                && m.operation.as_deref() == Some("Apply")
+        })
+}
+
+/// The field manager of Helm's server-side apply.
+const HELM_FIELD_MANAGER: &str = "helm";
 
 /// Refuses a write of the CRD `new` over the live CRD `found` when it drops a version that
 /// `found` lists in `status.storedVersions`: the API server holds objects at that version, and

@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use k8s_openapi::api::apps::v1::Deployment;
 use k8s_openapi::api::core::v1::Node;
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::ManagedFieldsEntry;
 use serde_json::json;
 
 use super::*;
@@ -790,4 +791,34 @@ fn an_install_over_a_crd_with_a_dropped_stored_version_is_refused() {
         })
     );
     assert!(put(&["v1"]).is_ok());
+}
+
+/// Given a CRD of a component's CRD release that Helm created by server-side apply, when the
+/// install is planned, then the plan takes it over with a forced write. A CRD that another
+/// manager made is still refused.
+#[test]
+fn a_crd_that_helm_made_is_taken_over() {
+    let planned = |manager: &str| {
+        let cluster = k3s(true);
+        let mut live = crd_storing("plans.upgrade.cattle.io", &["v1"], &["v1"]);
+        live.metadata.managed_fields = Some(vec![ManagedFieldsEntry {
+            manager: Some(manager.to_owned()),
+            operation: Some("Apply".to_owned()),
+            ..ManagedFieldsEntry::default()
+        }]);
+        cluster.put(&erase::<CustomResourceDefinition>(), live);
+        plan(
+            &cluster,
+            Action::Install,
+            "system-upgrade-controller",
+            &Values::new(),
+        )
+    };
+    let plan = planned("helm").unwrap();
+    let crd = (plan.steps.iter())
+        .flat_map(|s| &s.writes)
+        .find(|w| w.object.metadata.name.as_deref() == Some("plans.upgrade.cattle.io"))
+        .unwrap();
+    assert_eq!(crd.op, Op::Apply { force: true });
+    assert!(matches!(planned("kubectl"), Err(PlanError::Foreign { .. })));
 }
