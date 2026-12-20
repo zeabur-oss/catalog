@@ -18,14 +18,21 @@
 //! [`install`] describes. The engine never changes a `HelmChartConfig` it did not write: the
 //! plan warns, with the values to add, and leaves it as it is.
 //!
+//! An inline or manifest release is an ApplySet, as [`crate::applyset`] describes. The plan lists
+//! its members on the cluster, and the release's step deletes, after its writes, each member the
+//! engine wrote for the component that no step of the plan writes. Each delete holds to the
+//! object's `uid`. The parent keeps listing their group-kinds and namespaces until a later plan
+//! finds them gone. Objects that an earlier engine wrote without the set label are labelled by
+//! the first plan and are not deleted.
+//!
 //! A removal first writes again the releases the component added values to, then deletes, in
-//! reverse order, the objects the engine wrote, except namespaces and CRDs: deleting a
-//! `HelmChart` makes helm-controller uninstall its release, and what the catalog lists as
-//! `leftovers` stays. Deleting a CRD deletes every object of its kind, including ones a person or
-//! another component made, so the CRDs the engine wrote are added to the leftovers, along with
-//! the namespaces the plan keeps. The engine refuses removal while an installed component needs
-//! this one, while objects of its custom resources exist outside its namespaces, or while volumes
-//! use its CSI drivers [installers].
+//! reverse order, the members no step writes and the objects the engine wrote, except namespaces
+//! and CRDs: deleting a `HelmChart` makes helm-controller uninstall its release, and what the
+//! catalog lists as `leftovers` stays. Deleting a CRD deletes every object of its kind, including
+//! ones a person or another component made, so the CRDs the engine wrote are added to the
+//! leftovers, along with the namespaces the plan keeps. The engine refuses removal while an
+//! installed component needs this one, while objects of its custom resources exist outside its
+//! namespaces, or while volumes use its CSI drivers [installers].
 //!
 //! The person's layer of a chart release goes into the `spec.values` of the release's
 //! `HelmChartConfig`, which helm-controller merges over the `HelmChart`'s values
@@ -809,13 +816,12 @@ impl<'a> World<'a> {
         take_over: &[Place],
         places: &[Place],
     ) -> Result<Planned, PlanError> {
-        let mut progress = Vec::new();
         let mut writes = Vec::new();
         let mut ours_found = false;
         let mut chart_ours = false;
         let mut foreign = None;
         let moved = unmigrated.contains(&format!("{}/{}", step.component, step.release));
-        let (objects, extras) = self.prune(cluster, step, places).await?;
+        let (objects, mut progress, mut deletes) = self.prune(cluster, step, places).await?;
         for desired in &objects {
             let kind = kind(&desired.object);
             let Some(place) = self.place(desired) else {
@@ -894,10 +900,7 @@ impl<'a> World<'a> {
                 warnings,
             });
         }
-        for (place, found) in extras {
-            progress.push(gone(Some(&found)));
-            writes.push(deletion(place, found));
-        }
+        writes.append(&mut deletes);
         Ok(Planned {
             step: StepPlan {
                 component: step.component.clone(),
@@ -945,15 +948,10 @@ impl<'a> World<'a> {
             .await?;
         let mut steps: Vec<StepPlan> = rewrites.into_iter().map(|p| p.step).collect();
         for step in own.iter().rev().chain(&emptied) {
-            let mut writes = Vec::new();
-            let mut progress = Vec::new();
             let own_places: Vec<Place> =
                 step.objects.iter().filter_map(|d| self.place(d)).collect();
-            for (place, found) in self.prune(cluster, step, &own_places).await?.1 {
-                ours_found = true;
-                progress.push(gone(Some(&found)));
-                writes.push(deletion(place, found));
-            }
+            let (_, mut progress, mut writes) = self.prune(cluster, step, &own_places).await?;
+            ours_found |= !writes.is_empty();
             for desired in step.objects.iter().rev() {
                 if kind(&desired.object) == Namespace::KIND {
                     if let Some(name) = &desired.object.metadata.name {
@@ -1271,9 +1269,9 @@ impl<'a> World<'a> {
         })
     }
 
-    /// The objects of `step`, with its ApplySet parent widened by the members to delete, and those
-    /// members: the ones the engine wrote for the component at none of `places`. A step without
-    /// a parent has none.
+    /// The objects of `step`, with its ApplySet parent widened by the members to delete, and the
+    /// progress and deletes of those members: the ones the engine wrote for the component at none
+    /// of `places`. A step without a parent has none.
     ///
     /// The members are listed by [`applyset::PART_OF`] in every group-kind the parent on the
     /// cluster lists or the step writes, across all namespaces. A group-kind the cluster no
@@ -1283,13 +1281,13 @@ impl<'a> World<'a> {
         cluster: &impl Cluster,
         step: &Step,
         places: &[Place],
-    ) -> Result<(Vec<Desired>, Vec<(Place, DynamicObject)>), PlanError> {
+    ) -> Result<(Vec<Desired>, Vec<Progress>, Vec<Write>), PlanError> {
         let mut objects = step.objects.clone();
         let Some(parent) = objects
             .iter_mut()
             .find(|d| applyset::parent_id(&d.object.metadata).is_some())
         else {
-            return Ok((objects, Vec::new()));
+            return Ok((objects, Vec::new(), Vec::new()));
         };
         let id = applyset::parent_id(&parent.object.metadata)
             .cloned()
@@ -1341,7 +1339,8 @@ impl<'a> World<'a> {
             .filter_map(|(p, _)| p.namespace.clone())
             .collect();
         applyset::widen(&mut parent.object.metadata, &extra_kinds, &extra_namespaces);
-        Ok((objects, extras))
+        let (progress, deletes) = extras.into_iter().map(deletion).unzip();
+        Ok((objects, progress, deletes))
     }
 
     /// Where an object goes: its resource from discovery and its namespace; `None` while the
@@ -1465,15 +1464,17 @@ fn delete_preconditions(found: Option<DynamicObject>) -> Option<Preconditions> {
         })
 }
 
-/// The delete of `found`, a member of an ApplySet that no step writes.
-fn deletion(place: Place, found: DynamicObject) -> Write {
-    Write {
+/// The delete of `found`, a member of an ApplySet that no step writes, and how far it has come.
+fn deletion((place, found): (Place, DynamicObject)) -> (Progress, Write) {
+    let progress = gone(Some(&found));
+    let write = Write {
         namespace: place.namespace.clone(),
         place: Some(place),
         op: Op::Delete(delete_preconditions(Some(found.clone()))),
         object: found,
         warnings: Vec::new(),
-    }
+    };
+    (progress, write)
 }
 
 /// An object of `resource` with only `metadata`, as a metadata list answers it.

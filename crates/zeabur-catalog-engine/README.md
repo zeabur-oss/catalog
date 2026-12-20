@@ -9,6 +9,8 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `apply`: the next step of a plan, written to the cluster: namespaces first, a dry run before
   each write, deletes with a `uid` precondition, and each write's `uid`, `resourceVersion` and
   `generation`.
+- `applyset`: the kubectl ApplySet of an inline or manifest release: its parent Secret, the
+  label on each member and the group-kinds and namespaces the parent lists.
 - `cluster`: the calls the engine makes to a cluster, which the caller implements over its own
   client: discovery, reads, Secret values, server-side apply, forced only where the caller takes
   fields over, the apply of the person's layer and deletes with preconditions.
@@ -31,7 +33,7 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `plan`: an install or a removal of one component against a cluster: each step's writes and
   state, the health checks that hold the next component, the refusals, and what a removal leaves.
   The person's layer is its own kind of write. Another write is forced only at a place the
-  caller takes over.
+  caller takes over. An upgrade deletes the ApplySet members its releases no longer hold.
 - `pod_security`: the Pod Security Standards checks of Pod Security Admission, with its messages,
   and the levels as namespace labels name them.
 - `progress`: how far a chart, an object or a health check has come.

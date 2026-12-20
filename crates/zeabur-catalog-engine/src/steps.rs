@@ -2,7 +2,9 @@
 //!
 //! A step holds the objects to server-side apply: the release's namespace with its Pod Security
 //! labels, then a K3s/RKE2 `HelmChart` for a chart [k3s-helm], or the objects of an inline
-//! release or of a manifest release's files. A step waits for the one before it, because a
+//! release or of a manifest release's files. The step of an inline or manifest release starts
+//! with its ApplySet parent, and each of its objects but namespaces and CRDs carries the set
+//! label, as [`crate::applyset`] describes. A step waits for the one before it, because a
 //! release often uses the CRDs of an earlier one.
 //!
 //! The engine does no I/O: the caller downloads the files of each [`Download`], checks them with
