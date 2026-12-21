@@ -53,6 +53,8 @@ kubectl apply --server-side --field-manager zeabur -f reloader.yaml
 
 `zeabur` 這個 field manager 表示物件是 catalog 的工具寫的，之後 Zeabur 開源版才能管理這個元件。`helm` 格式則執行印出的指令；`flux` 和 `argocd` 格式則把輸出提交到叢集讀取的儲存庫。
 
+有些匯出的內容含有 chart 的 CRD 才會新增的種類，例如 cert-manager 的 `ClusterIssuer`。第一次安裝時，`kubectl apply` 會寫入 `HelmChart`，並對這些物件回報 `no matches for kind`，因為 helm-controller 還沒裝好 CRD。照下一步等到 Job 是 `Complete`、Pod 都在執行，再把同樣的 `kubectl diff` 和 `kubectl apply` 執行一次。套用兩次是安全的。
+
 </Step>
 
 <Step>

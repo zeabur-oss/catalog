@@ -59,7 +59,13 @@ kubectl -n kube-system delete helmchartconfig reloader
 kubectl -n kube-system delete helmchart reloader
 ```
 
-如果用 Flux 或 Argo CD 安装，改从仓库移除文件，让它们清理。除非要连卷和 Secret 一起删掉，否则不要删导出内容里的 namespace 对象。
+如果用 Flux 或 Argo CD 安装，改从仓库移除文件，让它们清理。
+
+导出的内容可能还有 chart 以外的对象：例如 Longhorn 的 `longhorn-local` StorageClass 和它的 NetworkPolicy。这些也要删。保留 `Namespace` 对象、CRD、Secret 和 `leftovers`。要删的对象文件，就是把导出内容去掉这些文档后剩下的：
+
+```sh
+kubectl delete -f objects-to-delete.yaml
+```
 
 </Step>
 

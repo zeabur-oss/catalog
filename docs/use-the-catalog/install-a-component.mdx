@@ -53,6 +53,8 @@ kubectl apply --server-side --field-manager zeabur -f reloader.yaml
 
 The `zeabur` field manager marks the objects as written by the catalog's tools, so Zeabur OSS can manage the component later. For the `helm` format, run the printed commands. For `flux` and `argocd`, commit the output to the repository the cluster reads.
 
+Some exports hold objects of a kind that the chart's CRDs add, such as the `ClusterIssuer` objects of cert-manager. On a first install, `kubectl apply` writes the chart's `HelmChart` and reports `no matches for kind` for those objects, because helm-controller hasn't installed the CRDs yet. Wait until the Job is `Complete` and the pods run, as the next step shows, then run the same `kubectl diff` and `kubectl apply` again. Applying twice is safe.
+
 </Step>
 
 <Step>

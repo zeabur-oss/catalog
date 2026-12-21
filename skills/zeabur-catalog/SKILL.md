@@ -25,7 +25,7 @@ Steps: [install-a-component](https://github.com/zeabur-oss/catalog/blob/main/doc
 2. If the file names a `requires` component the cluster lacks, install it first.
 3. Ask for the format: `helmchart` on K3s and RKE2, `flux` or `argocd` when the cluster is managed by them, else `helm`.
 4. Run `kubectl get helmchart -n kube-system <name>`. If it exists and `app.kubernetes.io/managed-by` is not `zeabur`, someone else owns it: stop and ask.
-5. Diff, apply, then check that the Job `helm-install-<name>` is `Complete` and the pods run.
+5. Diff and apply. A first install can report `no matches for kind` for objects of the chart's CRDs: wait for the Job, then diff and apply again. Check that the Job `helm-install-<name>` is `Complete` and the pods run.
 
 ## Change settings
 
@@ -50,7 +50,7 @@ Steps: [upgrade](https://github.com/zeabur-oss/catalog/blob/main/docs/use-the-ca
 Steps: [remove](https://github.com/zeabur-oss/catalog/blob/main/docs/use-the-catalog/remove.mdx).
 
 1. Refuse to go on while another installed component needs it, objects of its custom resources exist outside its namespaces, or volumes use its CSI drivers. Name them.
-2. Delete the `HelmChartConfig`, then the `HelmChart`. Keep the namespace, CRDs, Secrets, volumes and the `leftovers` of the component file; list them for the person and delete one only on their word.
+2. Delete the objects of the export that are not Namespaces, CRDs or Secrets (a StorageClass or NetworkPolicy of an inline release too), then the `HelmChartConfig` and the `HelmChart`. Keep the namespace, CRDs, Secrets, volumes and the `leftovers` of the component file; list them for the person and delete one only on their word.
 3. A template's `kubectl delete -f` deletes its volumes and data: ask first, and name the volumes.
 
 ## When a Job fails

@@ -59,7 +59,13 @@ kubectl -n kube-system delete helmchartconfig reloader
 kubectl -n kube-system delete helmchart reloader
 ```
 
-If you installed with Flux or Argo CD, remove the files from the repository instead, and let it prune. Don't delete the namespace object that the export printed unless you want its volumes and Secrets gone.
+If you installed with Flux or Argo CD, remove the files from the repository instead, and let it prune.
+
+The export may also hold objects that are not in the chart: for example, Longhorn's `longhorn-local` StorageClass and its NetworkPolicy. Delete each of them too. Keep the `Namespace` objects, the CRDs, the Secrets and the `leftovers`. A file of what to delete is the export without those documents:
+
+```sh
+kubectl delete -f objects-to-delete.yaml
+```
 
 </Step>
 
