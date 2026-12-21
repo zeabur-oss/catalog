@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
     reason = "a CRD is an object whose schema has any shape"
 )]
 use serde_json::Value;
+use zeabur_catalog_format::component::Release;
+use zeabur_catalog_format::problem::{FieldPath, Problems, RenderProblem};
 
 use super::documents;
 
@@ -60,6 +62,59 @@ fn from_crds_dir(source: &str) -> bool {
     })
 }
 
+/// The CRDs of the charts and the objects of the manifest releases of one component, on the oldest
+/// Kubernetes version.
+#[derive(Default)]
+#[expect(
+    clippy::disallowed_types,
+    reason = "a CRD is an object whose schema has any shape"
+)]
+pub(super) struct Seen {
+    charts: BTreeMap<String, Vec<Value>>,
+    releases: BTreeMap<String, Vec<Value>>,
+}
+
+#[expect(
+    clippy::disallowed_types,
+    reason = "a CRD is an object whose schema has any shape"
+)]
+impl Seen {
+    /// Notes the render `objects` of `release` named `name`, whose parsed documents are `docs`.
+    pub(super) fn note(
+        &mut self,
+        release: &Release,
+        name: &str,
+        objects: &[u8],
+        docs: &[Value],
+    ) -> Result<(), String> {
+        match release {
+            Release::Helm(_) => {
+                self.charts.insert(name.to_owned(), crds_of(objects)?);
+            }
+            Release::Manifest(_) => {
+                self.releases.insert(name.to_owned(), docs.to_vec());
+            }
+            Release::Inline(_) | Release::Unknown => {}
+        }
+        Ok(())
+    }
+
+    /// Adds a problem for each chart whose `<chart>-crds` release differs from its `crds/`.
+    pub(super) fn problems(&self, found: &mut Problems) {
+        for (chart, crds) in &self.charts {
+            let release = format!("{chart}-crds");
+            if let Some(listed) = self.releases.get(&release)
+                && let Some(message) = difference(crds, listed)
+            {
+                found.push(
+                    FieldPath::root(),
+                    RenderProblem::CrdRelease { release, message },
+                );
+            }
+        }
+    }
+}
+
 /// What differs between the CRDs of the chart and the objects of its CRD release, or `None`.
 #[expect(
     clippy::disallowed_types,
@@ -70,7 +125,10 @@ pub(super) fn difference(chart: &[Value], release: &[Value]) -> Option<String> {
         docs.iter()
             .map(|d| {
                 let name = d
-                    .pointer("/metadata/name")
+                    .as_object()
+                    .and_then(|o| o.get("metadata"))
+                    .and_then(Value::as_object)
+                    .and_then(|m| m.get("name"))
                     .and_then(Value::as_str)
                     .unwrap_or_default();
                 (name.to_owned(), d.clone())
@@ -119,6 +177,10 @@ mod tests {
         )
     }
 
+    #[expect(
+        clippy::disallowed_types,
+        reason = "a CRD is an object whose schema has any shape"
+    )]
     fn names(docs: &[Value]) -> Vec<&str> {
         docs.iter()
             .map(|d| d["metadata"]["name"].as_str().unwrap())
@@ -148,7 +210,7 @@ mod tests {
             names(&crds_of(out.as_bytes()).unwrap()),
             ["a", "b", "c", "d", "e"]
         );
-        assert!(crds_of(b"").unwrap().is_empty());
+        assert_eq!(crds_of(b"").unwrap().len(), 0);
     }
 
     /// Given the CRDs of a chart and the objects of its CRD release, when they are compared, then

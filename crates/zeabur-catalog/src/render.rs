@@ -10,7 +10,7 @@ mod crd_releases;
 mod registry;
 pub(crate) mod template;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -325,8 +325,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         let mut webhook = false;
         let mut crds = Vec::new();
         let mut rendered = Vec::new(); // on the oldest version, for `architectures`
-        let mut chart_crds = BTreeMap::new(); // by Helm release, on the oldest version
-        let mut crd_releases = BTreeMap::new(); // by release name, on the oldest version
+        let mut seen = crd_releases::Seen::default();
         for release in accounts.iter().chain(&component.releases) {
             let name = release.name().unwrap_or_default();
             for version in &versions {
@@ -361,25 +360,11 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                         continue;
                     }
                 };
-                if versions.first() == Some(version) {
-                    match release {
-                        Release::Helm(_) => match crd_releases::crds_of(&objects) {
-                            Ok(crds) => {
-                                chart_crds.insert(name.to_owned(), crds);
-                            }
-                            Err(message) => {
-                                let on = on.clone();
-                                found.push(
-                                    FieldPath::root(),
-                                    RenderProblem::NotYaml { on, message },
-                                );
-                            }
-                        },
-                        Release::Manifest(_) => {
-                            crd_releases.insert(name.to_owned(), docs.clone());
-                        }
-                        Release::Inline(_) | Release::Unknown => {}
-                    }
+                if versions.first() == Some(version)
+                    && let Err(message) = seen.note(release, name, &objects, &docs)
+                {
+                    let on = on.clone();
+                    found.push(FieldPath::root(), RenderProblem::NotYaml { on, message });
                 }
                 webhook |= docs.iter().any(is_webhook);
                 crds.extend(docs.iter().filter_map(crd_scope));
@@ -402,17 +387,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                 }
             }
         }
-        for (chart, crds) in &chart_crds {
-            let release = format!("{chart}-crds");
-            if let Some(listed) = crd_releases.get(&release)
-                && let Some(message) = crd_releases::difference(crds, listed)
-            {
-                found.push(
-                    FieldPath::root(),
-                    RenderProblem::CrdRelease { release, message },
-                );
-            }
-        }
+        seen.problems(&mut found);
         architecture_problems(&cache, &component.architectures, &rendered, &mut found);
         whole_render_problems(component, webhook, &crds, &mut found);
         problems.extend(found.into_vec());
