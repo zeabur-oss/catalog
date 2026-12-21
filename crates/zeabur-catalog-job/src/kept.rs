@@ -48,6 +48,13 @@ pub(crate) fn changed(job: &Values, now: &Values) -> Values {
         .filter_map(|(key, value)| {
             let kept = match (job.get(key), value) {
                 (_, Value::Null) => return None,
+                (None, Value::Object(value)) => {
+                    let inner = changed(&Values::new(), value);
+                    if inner.is_empty() {
+                        return None;
+                    }
+                    Value::Object(inner)
+                }
                 (Some(Value::Object(was)), Value::Object(value)) => {
                     let inner = changed(was, value);
                     if inner.is_empty() {
@@ -146,6 +153,8 @@ mod tests {
             "args": ["--a", "--b"],
             "resources": {"limits": {"memory": "1Gi"}},
             "nulled": null,
+            "feature": {"enabled": null, "name": "a"},
+            "empty": {"enabled": null},
         }));
         let kept = changed(&job, &now);
         assert_eq!(
@@ -154,11 +163,17 @@ mod tests {
                 "image": {"tag": "1.1"},
                 "args": ["--a", "--b"],
                 "resources": {"limits": {"memory": "1Gi"}},
+                "feature": {"name": "a"},
             })
         );
         assert_eq!(
             paths(&kept),
-            ["args", "image.tag", "resources.limits.memory"]
+            [
+                "args",
+                "feature.name",
+                "image.tag",
+                "resources.limits.memory"
+            ]
         );
         let mut overrides = map(json!({"image": {"repository": "mirror"}, "args": ["--c"]}));
         merge(&mut overrides, kept);
@@ -168,6 +183,7 @@ mod tests {
                 "image": {"repository": "mirror", "tag": "1.1"},
                 "args": ["--a", "--b"],
                 "resources": {"limits": {"memory": "1Gi"}},
+                "feature": {"name": "a"},
             })
         );
     }
