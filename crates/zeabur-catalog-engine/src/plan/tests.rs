@@ -856,6 +856,17 @@ fn a_contributor_job_ends_with_the_upgrade_of_its_target() {
         (chart.component.as_str(), chart.name.as_str()),
         ("traefik", "traefik")
     );
-    let (values, _) = secret_text(crowdsec, "traefik-traefik-catalog", VALUES_KEY);
+    let (values, _) = secret_text(
+        crowdsec,
+        "component-crowdsec-traefik-traefik-catalog",
+        VALUES_KEY,
+    );
     assert!(values.contains("crowdsec-bouncer"));
+    assert!(
+        !crowdsec
+            .objects
+            .iter()
+            .any(|d| d.object.metadata.name.as_deref() == Some("traefik-traefik-catalog")),
+        "the contributor's Job changed the Secret that Traefik's own Job reads"
+    );
 }
