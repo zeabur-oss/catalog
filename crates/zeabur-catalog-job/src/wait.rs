@@ -151,21 +151,27 @@ pub(crate) fn until_settled(name: &str, deadline: Instant) -> Result<(), String>
 
 /// The object `name` of `resource` in `kube-system`, `None` when it does not exist.
 fn get<T: DeserializeOwned>(resource: &str, name: &str) -> Result<Option<T>, String> {
-    let listed = capture(Command::new("kubectl").args([
-        "get",
-        "--ignore-not-found",
-        "--output=json",
-        "--namespace",
-        CHART_NAMESPACE,
-        resource,
-        name,
-    ]))?;
+    let listed = capture(Command::new("kubectl").args(get_args(resource, name)))?;
     if listed.iter().all(u8::is_ascii_whitespace) {
         return Ok(None);
     }
     serde_json::from_slice(&listed)
         .map(Some)
         .map_err(|e| e.to_string())
+}
+
+/// The arguments of [`get`]. The `managedFields` stay: they tell when a config was written.
+const fn get_args<'a>(resource: &'a str, name: &'a str) -> [&'a str; 8] {
+    [
+        "get",
+        "--ignore-not-found",
+        "--output=json",
+        "--show-managed-fields=true",
+        "--namespace",
+        CHART_NAMESPACE,
+        resource,
+        name,
+    ]
 }
 
 /// Where a Job of [`zeabur_catalog_engine::job::Spec::after`] is.
@@ -297,6 +303,14 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+
+    #[test]
+    fn a_settling_read_keeps_the_managed_fields_that_date_the_config() {
+        assert!(
+            get_args("helmchartconfigs.helm.cattle.io", "traefik")
+                .contains(&"--show-managed-fields=true")
+        );
+    }
 
     fn deployment(ready: i32) -> Value {
         json!({
