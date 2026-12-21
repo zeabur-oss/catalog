@@ -13,7 +13,7 @@ Open **Cluster** → **Components**, click **Install** on a component and follow
 
 ### Before you begin
 
-- Install `kubectl` and a `zeaburctl` of the same version as your Zeabur OSS. `zeaburctl` holds the components of the catalog release that Zeabur OSS bundles.
+- Install `kubectl` and a `zeaburctl` of the same version as your Zeabur OSS. `zeaburctl` prints the objects from the catalog version that your Zeabur OSS ships.
 - Use a cluster that runs helm-controller. K3s and RKE2 run it. On another cluster, the Zeabur OSS chart can install it, or you can use the `helm`, `flux` or `argocd` format below.
 - On K3s and RKE2, Traefik and metrics-server may be packaged by the distribution. See [Packaged components](packaged-components.mdx) before you install the catalog's copy.
 

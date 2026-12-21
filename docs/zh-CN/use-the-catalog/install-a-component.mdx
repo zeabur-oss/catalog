@@ -13,7 +13,7 @@ description: 在 Zeabur 开源版安装 catalog 的组件，或用 zeaburctl 输
 
 ### 开始前
 
-- 安装 `kubectl`，以及和你的 Zeabur 开源版同版本的 `zeaburctl`。`zeaburctl` 包含 Zeabur 开源版所附 catalog 版本的组件。
+- 安装 `kubectl`，以及和你的 Zeabur 开源版同版本的 `zeaburctl`。`zeaburctl` 会输出你的 Zeabur 开源版所附 catalog 版本的对象。
 - 使用有运行 helm-controller 的集群。K3s 和 RKE2 都有。其他集群可以用 Zeabur 开源版的 chart 安装它，或改用下面的 `helm`、`flux`、`argocd` 格式。
 - K3s 和 RKE2 可能已内置 Traefik 和 metrics-server。安装 catalog 的版本前，先看[内置组件](packaged-components.mdx)。
 
