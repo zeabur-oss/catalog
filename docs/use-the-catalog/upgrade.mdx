@@ -67,7 +67,7 @@ The catalog applies a chart's CRDs before the chart, so each upgrade brings them
 
 Helm doesn't. Helm installs the CRDs in a chart's `crds/` directory on the first install and never changes them after that, so a `helm upgrade` and a K3s/RKE2 `HelmChart` on its own leave the old CRDs. Argo CD only renders the chart with `helm template` and syncs everything it renders, CRDs included, so it needs no extra step. In the other cases, when you upgrade by hand, read the chart's upgrade notes for CRD changes and apply the new CRDs with `kubectl apply --server-side` before you apply the new chart version.
 
-A CRD that Helm created has Helm as its field manager. When the catalog installed the chart itself, it takes those fields over on upgrade, since both writers are the catalog. When someone else installed the chart, kube-apiserver reports a conflict with `helm`, and you take the fields over on purpose, one CRD at a time.
+A CRD that Helm created has Helm as its field manager. When the catalog installed the chart itself, it takes those fields over on upgrade, since both writers are the catalog. If a person or another tool also changed those CRDs, it asks first, as for any other conflict. When someone else installed the chart, kube-apiserver reports a conflict with `helm`, and you take the fields over on purpose, one CRD at a time.
 
 ## Roll back
 
