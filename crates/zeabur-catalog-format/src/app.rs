@@ -718,6 +718,15 @@ pub fn file_problems(app: &App, files: &BTreeMap<String, String>, found: &mut Pr
                     .index(n)
                     .key("patches")
                     .index(p);
+                let generated_secret = target.kind == "Secret"
+                    && target.group.is_none()
+                    && app.inputs.iter().any(|i| {
+                        i.generate.is_some()
+                            && i.secret_ref.as_ref().is_some_and(|s| s.name == target.name)
+                    });
+                if generated_secret {
+                    continue;
+                }
                 let Some(object) =
                     crate::input::target(&objects, target).and_then(|o| objects.get(o))
                 else {
