@@ -74,7 +74,8 @@ use crate::inputs::{
 use crate::install::{self, Install, PackagedChart, Refusal, Target, Warning};
 use crate::installed::{InstallSource, semver, written};
 use crate::job::{
-    self as component, ComponentJob, JobTarget, component_job, job_name, upgrade_contributed,
+    self as component, ComponentJob, JobTarget, component_job, configure_packaged, job_name,
+    upgrade_contributed,
 };
 use crate::objects::{
     CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, HelmChart, HelmChartConfig, INPUTS, MANAGED_BY,
@@ -615,13 +616,15 @@ impl<'a> World<'a> {
                     )?;
                 } else {
                     // A chart the distribution packages takes the values in its HelmChartConfig.
-                    planned.objects.extend(
-                        install
-                            .steps
-                            .iter()
+                    configure_packaged(
+                        &mut planned,
+                        to,
+                        &c.target.release,
+                        (install.steps.iter())
                             .filter(|s| s.component == *to)
-                            .flat_map(|s| s.objects.iter().cloned()),
-                    );
+                            .flat_map(|s| s.objects.iter()),
+                        target,
+                    )?;
                 }
             }
             jobs.push(planned);

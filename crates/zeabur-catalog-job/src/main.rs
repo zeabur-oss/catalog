@@ -13,8 +13,8 @@ use k8s_openapi::jiff::Timestamp;
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use zeabur_catalog_engine::job::{
-    ChartSpec, Event, ManifestSpec, ObjectRef, Outcome, ReleaseSpec, Spec, Step, applyset_name,
-    manifest_objects, object_refs,
+    ChartSpec, ConfigSpec, Event, ManifestSpec, ObjectRef, ObjectsSpec, Outcome, ReleaseSpec, Spec,
+    Step, applyset_name, manifest_objects, object_refs,
 };
 use zeabur_catalog_engine::objects::{
     CHART_VERSION, COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR,
@@ -151,10 +151,15 @@ impl Release<'_> {
                 let installed = object_refs(&String::from_utf8_lossy(&manifest))?;
                 self.wait(&installed)
             }
-            (ReleaseSpec::Inline(inline), Step::Template) => {
-                self.objects = Some(PathBuf::from(&inline.file));
+            (
+                ReleaseSpec::Inline(ObjectsSpec { file, .. })
+                | ReleaseSpec::Config(ConfigSpec { file, .. }),
+                Step::Template,
+            ) => {
+                self.objects = Some(PathBuf::from(file));
                 self.list()
             }
+            (ReleaseSpec::Config(_), Step::Apply) => self.configure(),
             (ReleaseSpec::Manifest(manifest), Step::Fetch) => self.fetch(manifest),
             (ReleaseSpec::Manifest(_), Step::Template) => self.list(),
             (ReleaseSpec::Inline(_) | ReleaseSpec::Manifest(_), Step::Apply) => self.apply(),
@@ -164,7 +169,11 @@ impl Release<'_> {
             }
             (ReleaseSpec::Helm(_), Step::Fetch | Step::Apply)
             | (ReleaseSpec::Inline(_), Step::Pull | Step::Fetch | Step::Crds | Step::Upgrade)
-            | (ReleaseSpec::Manifest(_), Step::Pull | Step::Crds | Step::Upgrade) => Err(format!(
+            | (ReleaseSpec::Manifest(_), Step::Pull | Step::Crds | Step::Upgrade)
+            | (
+                ReleaseSpec::Config(_),
+                Step::Pull | Step::Fetch | Step::Crds | Step::Upgrade | Step::Wait,
+            ) => Err(format!(
                 "a {} release has no step {}",
                 kind(self.of),
                 step.as_str()
@@ -331,6 +340,23 @@ impl Release<'_> {
         )
     }
 
+    /// `kubectl apply` of a packaged chart's `HelmChartConfig`, outside any `ApplySet`.
+    fn configure(&self) -> Result<(), String> {
+        let file = self.objects_file()?;
+        stream(
+            Command::new("kubectl")
+                .args([
+                    "apply",
+                    "--server-side",
+                    &format!("--field-manager={FIELD_MANAGER}"),
+                    "--filename",
+                ])
+                .arg(&file)
+                .args(self.force()),
+            |line| self.message(Step::Apply, line),
+        )
+    }
+
     fn wait(&self, expected: &[ObjectRef]) -> Result<(), String> {
         let release = self.of.name();
         wait::until_current(
@@ -396,6 +422,7 @@ const fn kind(release: &ReleaseSpec) -> &'static str {
         ReleaseSpec::Helm(_) => "helm",
         ReleaseSpec::Inline(_) => "inline",
         ReleaseSpec::Manifest(_) => "manifest",
+        ReleaseSpec::Config(_) => "config",
     }
 }
 
@@ -502,13 +529,11 @@ mod tests {
             component: "web".to_owned(),
             source_digest: String::new(),
             catalog_version: String::new(),
-            releases: vec![ReleaseSpec::Inline(
-                zeabur_catalog_engine::job::ObjectsSpec {
-                    name: "objects".to_owned(),
-                    namespace: "web".to_owned(),
-                    file: "/nonexistent/objects.yaml".to_owned(),
-                },
-            )],
+            releases: vec![ReleaseSpec::Inline(ObjectsSpec {
+                name: "objects".to_owned(),
+                namespace: "web".to_owned(),
+                file: "/nonexistent/objects.yaml".to_owned(),
+            })],
             after: Vec::new(),
             force_conflicts: false,
         };

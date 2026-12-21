@@ -871,6 +871,85 @@ fn a_contributor_job_ends_with_the_upgrade_of_its_target() {
     );
 }
 
+/// Given the Traefik k3s packages, when `crowdsec`'s Job is planned, then Traefik's
+/// `HelmChartConfig` with the bouncer is not written before the Job: the Job writes it after
+/// `crowdsec`'s own releases, so k3s never enables the bouncer middleware before it exists.
+#[test]
+fn a_contributor_job_writes_a_packaged_targets_config_after_its_releases() {
+    let cluster = k3s(true);
+    cluster.put(
+        &erase::<HelmChart>(),
+        object(json!({
+            "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+            "metadata": {"name": "traefik", "namespace": CHART_NAMESPACE},
+            "spec": {"chart": "https://%{KUBERNETES_API}%/static/charts/traefik-41.6.101+up41.6.1.tgz"}
+        })),
+    );
+
+    let jobs = component_jobs(&cluster, "crowdsec", &Values::new());
+    let crowdsec = jobs.iter().find(|j| j.component == "crowdsec").unwrap();
+    assert!(
+        !crowdsec
+            .objects
+            .iter()
+            .any(|d| kind(&d.object) == HelmChartConfig::KIND),
+        "Traefik's config is written before crowdsec's releases"
+    );
+    let snapshot = snapshot();
+    let releases: Vec<&str> = snapshot.components["crowdsec"]
+        .declaration
+        .releases
+        .iter()
+        .filter_map(Release::name)
+        .collect();
+    let (own, last) = crowdsec.spec.releases.split_at(releases.len());
+    assert_eq!(
+        own.iter()
+            .map(crate::job::ReleaseSpec::name)
+            .collect::<Vec<_>>(),
+        releases
+    );
+    let [crate::job::ReleaseSpec::Config(config)] = last else {
+        panic!("{last:?}");
+    };
+    assert_eq!(
+        (config.component.as_str(), config.name.as_str()),
+        ("traefik", "traefik")
+    );
+    let (text, _) = secret_text(
+        crowdsec,
+        "component-crowdsec-traefik-traefik-catalog",
+        crate::job::OBJECTS_KEY,
+    );
+    assert!(text.contains("kind: HelmChartConfig"));
+    assert!(text.contains("crowdsec-bouncer"));
+    let pod = crowdsec
+        .job
+        .spec
+        .as_ref()
+        .unwrap()
+        .template
+        .spec
+        .as_ref()
+        .unwrap();
+    let volumes = pod.volumes.as_ref().unwrap();
+    let mounted = (volumes[0]
+        .projected
+        .as_ref()
+        .unwrap()
+        .sources
+        .as_ref()
+        .unwrap())
+    .iter()
+    .filter_map(|p| p.secret.as_ref())
+    .any(|s| {
+        s.name == "component-crowdsec-traefik-traefik-catalog"
+            && s.items.as_ref().unwrap()[0].path == "traefik/traefik/objects.yaml"
+    });
+    assert!(mounted);
+    assert_eq!(config.file, "/values/traefik/traefik/objects.yaml");
+}
+
 /// Given Falco installed through a `HelmChart` with a layer in its `HelmChartConfig`, when the Job
 /// of `victoria-metrics`, which does not need Falco, is planned, then its upgrade of Falco keeps
 /// the layer with the contribution.

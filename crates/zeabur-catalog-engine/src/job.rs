@@ -6,7 +6,7 @@
 //! The engine plans the Job and the objects it reads: the release namespaces, the Secrets of the
 //! component's keys, and the values Secrets of each release in the Job's namespace, one per
 //! [`Layer`]. A component that contributes values to an installed chart ends its Job with the
-//! upgrade of that chart. The
+//! upgrade of that chart, or with the `HelmChartConfig` of a chart the distribution packages. The
 //! `zeabur-catalog-job` program in the Job reads its [`Spec`], writes one [`Event`] per line to
 //! the Pod log and its [`Outcome`] to the termination message [termination].
 //!
@@ -17,7 +17,6 @@
 
 use std::collections::BTreeMap;
 
-use k8s_openapi::ByteString;
 use k8s_openapi::api::batch::v1::{Job, JobSpec};
 use k8s_openapi::api::core::v1::{
     Capabilities, Container, EmptyDirVolumeSource, EnvVar, KeyToPath, PodSecurityContext, PodSpec,
@@ -26,6 +25,7 @@ use k8s_openapi::api::core::v1::{
 };
 use k8s_openapi::apimachinery::pkg::api::resource::Quantity;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
+use k8s_openapi::{ByteString, Resource as _};
 use kube_core::params::Preconditions;
 use kube_core::{ApiResource, DynamicObject, GroupVersionKind};
 use serde::{Deserialize, Serialize};
@@ -37,7 +37,8 @@ use crate::cluster::{Cluster, ClusterError, Written};
 use crate::inputs::Resolved;
 use crate::install::{Refusal, broken};
 use crate::objects::{
-    COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE, SETTINGS_FIELD_MANAGER,
+    CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, HelmChartConfig, MANAGED_BY, MANAGED_BY_ZEABUR,
+    RELEASE, SETTINGS_FIELD_MANAGER,
 };
 use crate::snapshot::ComponentFile;
 use crate::steps::{
@@ -114,6 +115,10 @@ pub enum ReleaseSpec {
     Inline(ObjectsSpec),
     /// The objects of files at URLs.
     Manifest(ManifestSpec),
+    /// The `HelmChartConfig` of a chart the distribution packages, which a contribution
+    /// changes. It comes after the contributor's own releases, so helm-controller never uses
+    /// values whose objects are not there yet.
+    Config(ConfigSpec),
 }
 
 impl ReleaseSpec {
@@ -130,6 +135,7 @@ impl ReleaseSpec {
             ],
             Self::Inline(_) => &[Step::Template, Step::Apply, Step::Wait],
             Self::Manifest(_) => &[Step::Fetch, Step::Template, Step::Apply, Step::Wait],
+            Self::Config(_) => &[Step::Template, Step::Apply],
         }
     }
 
@@ -140,6 +146,7 @@ impl ReleaseSpec {
             Self::Helm(r) => &r.name,
             Self::Inline(r) => &r.name,
             Self::Manifest(r) => &r.name,
+            Self::Config(r) => &r.name,
         }
     }
 
@@ -150,6 +157,7 @@ impl ReleaseSpec {
             Self::Helm(r) => &r.namespace,
             Self::Inline(r) => &r.namespace,
             Self::Manifest(r) => &r.namespace,
+            Self::Config(_) => CHART_NAMESPACE,
         }
     }
 }
@@ -204,6 +212,19 @@ pub struct ManifestSpec {
     /// The namespaces the plan writes with their Pod Security labels: a file's own Namespace
     /// object of one of them is left out.
     pub namespaces: Vec<String>,
+}
+
+/// The `HelmChartConfig` of a packaged chart.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigSpec {
+    /// The component of the chart: the target of a contribution.
+    pub component: String,
+    /// The chart's release name in the component file.
+    pub name: String,
+    /// The file of the `HelmChartConfig`, which the Job applies server-side as
+    /// [`FIELD_MANAGER`] without an `ApplySet`: the contributor's removal writes it again.
+    pub file: String,
 }
 
 /// One file of a manifest release.
@@ -843,6 +864,55 @@ pub(crate) fn upgrade_contributed(
     Ok(())
 }
 
+/// Adds to `planned` the `objects` that write `release` of `component`, a chart the distribution
+/// packages that `planned`'s component contributes to. Its prerequisites come before the Job,
+/// and the Job ends with its `HelmChartConfig`.
+///
+/// # Errors
+///
+/// An object does not serialize.
+pub(crate) fn configure_packaged<'d>(
+    planned: &mut ComponentJob,
+    component: &str,
+    release: &str,
+    objects: impl Iterator<Item = &'d Desired>,
+    target: &JobTarget<'_>,
+) -> Result<(), Refusal> {
+    let broken = broken(&planned.component);
+    let mut configs = Vec::new();
+    for desired in objects {
+        if desired.object.types.as_ref().map(|t| t.kind.as_str()) == Some(HelmChartConfig::KIND) {
+            configs
+                .push(serde_saphyr::to_string(&desired.object).map_err(|e| broken(e.to_string()))?);
+        } else {
+            planned.objects.push(desired.clone());
+        }
+    }
+    if configs.is_empty() {
+        return Ok(());
+    }
+    let text = configs.join("---\n");
+    let mut secret = catalog_secret(component, release, target.namespace, (OBJECTS_KEY, text));
+    secret.metadata.name =
+        Some(Layer::Catalog.mounted_secret_name(&planned.component, component, release));
+    // The contributor's removal deletes it with its own values Secrets.
+    if let Some(labels) = secret.metadata.labels.as_mut() {
+        labels.insert(COMPONENT.to_owned(), planned.component.clone());
+    }
+    planned.objects.push(Desired {
+        object: dynamic(&secret).map_err(broken)?,
+        namespace: target.namespace.to_owned(),
+        field_manager: FIELD_MANAGER,
+    });
+    planned.spec.releases.push(ReleaseSpec::Config(ConfigSpec {
+        component: component.to_owned(),
+        name: release.to_owned(),
+        file: format!("{VALUES_DIR}/{component}/{release}/{OBJECTS_KEY}"),
+    }));
+    planned.job = job(&planned.spec, target).map_err(broken)?;
+    Ok(())
+}
+
 fn labels(component: &str) -> BTreeMap<String, String> {
     BTreeMap::from([
         (MANAGED_BY.to_owned(), MANAGED_BY_ZEABUR.to_owned()),
@@ -923,6 +993,16 @@ pub(crate) fn job(spec: &Spec, target: &JobTarget<'_>) -> Result<Job, String> {
                 catalog_secret_name(&spec.component, &inline.name),
                 OBJECTS_KEY,
                 &inline.file,
+                false,
+            )),
+            ReleaseSpec::Config(config) => sources.push(projection(
+                Layer::Catalog.mounted_secret_name(
+                    &spec.component,
+                    &config.component,
+                    &config.name,
+                ),
+                OBJECTS_KEY,
+                &config.file,
                 false,
             )),
             ReleaseSpec::Manifest(_) => {}
