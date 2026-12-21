@@ -12,7 +12,7 @@ use kube::Api;
 use kube::api::{ListParams, Patch, PatchParams};
 use kube_core::{ApiResource, DynamicObject};
 use tokio::time::{Instant, sleep, timeout_at};
-use zeabur_catalog_engine::job::{JobTarget, Outcome, start};
+use zeabur_catalog_engine::job::{JobTarget, Outcome, Started, start};
 use zeabur_catalog_engine::objects::FIELD_MANAGER;
 use zeabur_catalog_engine::plan::{Action, Request, World};
 use zeabur_catalog_engine::progress::Progress;
@@ -69,7 +69,7 @@ pub async fn install_by_jobs(
         .component_jobs(cluster, &request, &target, &mut random)
         .await?;
     for planned in &jobs {
-        start(cluster, planned, false).await?;
+        written(&start(cluster, planned, false).await?, &planned.component)?;
     }
     for planned in &jobs {
         complete(cluster, &planned.component, run.deadline).await?;
@@ -79,6 +79,16 @@ pub async fn install_by_jobs(
         healthy(cluster, run, &planned.component).await?;
     }
     Ok(())
+}
+
+/// Refuses a start that found the component's Job still running: its end is not this run's.
+fn written(started: &Started, component: &str) -> Result<(), RunError> {
+    match started {
+        Started::Written(_) => Ok(()),
+        Started::Running => Err(RunError::Progress(format!(
+            "the Job of {component} still runs; try again when it finishes"
+        ))),
+    }
 }
 
 /// Waits until the health checks of `component` pass, and fails on the first that fails. Each
@@ -161,7 +171,7 @@ pub async fn remove_by_jobs(
     let planned = world
         .component_removal_job(cluster, &request, &target)
         .await?;
-    start(cluster, &planned, false).await?;
+    written(&start(cluster, &planned, false).await?, component)?;
     complete(cluster, component, run.deadline).await?;
     let mut leftovers = vec![
         "customresourcedefinitions".to_owned(),
@@ -296,4 +306,19 @@ async fn access(cluster: &KubeCluster) -> Result<(), RunError> {
         .await
         .map_err(apply_error("the Job ClusterRoleBinding"))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use zeabur_catalog_engine::cluster::Written;
+
+    use super::*;
+
+    /// Given a start that found the component's Job running, when the run goes on, then it fails
+    /// rather than wait for that Job and report its end as its own.
+    #[test]
+    fn a_start_that_finds_the_job_running_is_refused() {
+        assert!(written(&Started::Running, "crowdsec").is_err());
+        assert!(written(&Started::Written(Written::default()), "crowdsec").is_ok());
+    }
 }
