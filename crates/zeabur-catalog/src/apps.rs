@@ -10,10 +10,11 @@
     reason = "values, the app's schema.json and the objects of a release are JSON of any shape"
 )]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use jsonschema::paths::LocationSegment;
 use serde::Deserialize;
 use serde_json::Value;
 use zeabur_catalog_format::app::{self, App, Locale, Release, Scope, group_key, path_keys};
@@ -22,7 +23,7 @@ use zeabur_catalog_format::problem::{
     AppProblem, ComponentProblem, FieldPath, Problem, ProblemKind, Problems, SchemaProblem,
 };
 
-use crate::check::{field_path, validator};
+use crate::check::{builtin_scope, field_path, validator};
 use crate::lint::CLUSTER_SCOPED;
 use crate::render::documents;
 
@@ -126,21 +127,23 @@ fn read<T: zeabur_catalog_format::check::Strict>(
     }
 }
 
-/// The app's `schema.json`, after `values` is checked against it. `None` when it is missing or
-/// is no schema, with the problem in `problems`.
+/// The places in `values` that the app's `schema.json` describes, after `values` is checked
+/// against it. `None` when it is missing, is no schema, or `values` does not pass it, with the
+/// problem in `problems` or `found`.
 fn values_schema(
     root: &Path,
     dir: &Path,
     app: &App,
     found: &mut Problems,
     problems: &mut Vec<Problem>,
-) -> Option<SchemaNode> {
+) -> Option<BTreeSet<Vec<String>>> {
     let file = dir.join("schema.json");
     let mut own = Problems::new(&file);
-    let schema = app_schema(&root.join(&file), &mut own);
+    let validator = app_schema(&root.join(&file), &mut own);
     problems.extend(own.into_vec());
-    let (validator, node) = schema?;
+    let validator = validator?;
     let values = Value::Object(app.values.clone());
+    let mut valid = true;
     for error in validator.iter_errors(&values) {
         let message = error.to_string();
         let at = FieldPath::root().key("values");
@@ -148,21 +151,20 @@ fn values_schema(
             at.join(field_path(error.instance_path())),
             SchemaProblem { message },
         );
+        valid = false;
     }
-    Some(node)
+    valid.then(|| described(&validator, &values))
 }
 
-/// The validator of the schema at `path`, and the paths it describes. `None` with the problem
-/// in `found` when it is missing or is no schema.
-fn app_schema(path: &Path, found: &mut Problems) -> Option<(jsonschema::Validator, SchemaNode)> {
+/// The validator of the schema at `path`. `None` with the problem in `found` when it is missing
+/// or is no schema.
+fn app_schema(path: &Path, found: &mut Problems) -> Option<jsonschema::Validator> {
     let Ok(text) = fs::read_to_string(path) else {
         found.push(FieldPath::root(), AppProblem::Missing);
         return None;
     };
-    let parsed = serde_json::from_str::<Value>(&text)
-        .and_then(|schema| SchemaNode::deserialize(&schema).map(|node| (schema, node)));
-    let (schema, node) = match parsed {
-        Ok(parsed) => parsed,
+    let schema: Value = match serde_json::from_str(&text) {
+        Ok(schema) => schema,
         Err(e) => {
             let message = e.to_string();
             found.push(FieldPath::root(), StrictProblem::Decode { message });
@@ -175,7 +177,7 @@ fn app_schema(path: &Path, found: &mut Problems) -> Option<(jsonschema::Validato
         return None;
     }
     match validator(&schema) {
-        Ok(validator) => Some((validator, node)),
+        Ok(validator) => Some(validator),
         Err(message) => {
             found.push(FieldPath::root(), SchemaProblem { message });
             None
@@ -183,8 +185,75 @@ fn app_schema(path: &Path, found: &mut Problems) -> Option<(jsonschema::Validato
     }
 }
 
+/// The keys of a place in an instance.
+fn keys(location: &jsonschema::paths::Location) -> Vec<String> {
+    location
+        .into_iter()
+        .map(|segment| match segment {
+            LocationSegment::Property(key) => key.into_owned(),
+            LocationSegment::Index(index) => index.to_string(),
+        })
+        .collect()
+}
+
+/// The places in `values`, by their keys, that a subschema of the schema applied to as a
+/// property or an item. The applicators report them as annotations [annotations], so `$ref`,
+/// `allOf`, `anyOf`, `oneOf`, `if` and `patternProperties` count as the validator reads them.
+///
+/// [annotations]: https://json-schema.org/draft/2020-12/json-schema-core#section-10.3
+fn described(validator: &jsonschema::Validator, values: &Value) -> BTreeSet<Vec<String>> {
+    let evaluation = validator.evaluate(values);
+    let mut places = BTreeSet::new();
+    for entry in evaluation.iter_annotations() {
+        let at = keys(entry.instance_location);
+        let keyword = entry.schema_location.rsplit('/').next().unwrap_or_default();
+        let annotation = entry.annotations.value();
+        let children: Vec<String> = match keyword {
+            "properties"
+            | "patternProperties"
+            | "additionalProperties"
+            | "unevaluatedProperties" => annotation
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect(),
+            "prefixItems" | "items" | "unevaluatedItems" => {
+                let length = walk_items(values, &at);
+                let count = annotation
+                    .as_u64()
+                    .and_then(|last| usize::try_from(last).ok())
+                    .map_or(length, |last| last.saturating_add(1).min(length));
+                (0..count).map(|i| i.to_string()).collect()
+            }
+            _ => Vec::new(),
+        };
+        for child in children {
+            let mut place = at.clone();
+            place.push(child);
+            places.insert(place);
+        }
+    }
+    places
+}
+
+/// The number of items of the list at `keys` in `values`, 0 when it is no list.
+fn walk_items(values: &Value, keys: &[String]) -> usize {
+    let mut node = values;
+    for key in keys {
+        node = match node {
+            Value::Object(map) => map.get(key),
+            Value::Array(items) => key.parse::<usize>().ok().and_then(|i| items.get(i)),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
+        }
+        .unwrap_or(&Value::Null);
+    }
+    node.as_array().map_or(0, Vec::len)
+}
+
 /// Each form path is in `values` and in `schema.json`, and each group is in `form.groups`.
-fn form_problems(app: &App, schema: Option<&SchemaNode>, found: &mut Problems) {
+fn form_problems(app: &App, described: Option<&BTreeSet<Vec<String>>>, found: &mut Problems) {
     let values = Value::Object(app.values.clone());
     let groups: BTreeSet<&str> = app.form.groups.iter().map(|g| g.name.as_str()).collect();
     for (i, field) in app.form.fields.iter().enumerate() {
@@ -193,7 +262,7 @@ fn form_problems(app: &App, schema: Option<&SchemaNode>, found: &mut Problems) {
         if walk(&values, &keys).is_none() {
             found.push(at.clone().key("path"), AppProblem::NotInValues);
         }
-        if schema.is_some_and(|schema| !schema.covers(&keys)) {
+        if described.is_some_and(|places| !places.contains(&keys)) {
             found.push(at.clone().key("path"), AppProblem::NotInSchema);
         }
         if let Some(group) = &field.group
@@ -262,6 +331,15 @@ struct Object {
 }
 
 impl Object {
+    /// Whether the kind is cluster-scoped, as the template lint or the health check scopes know.
+    fn cluster_scoped(&self) -> bool {
+        let Head {
+            api_version, kind, ..
+        } = &self.head;
+        let group = api_version.rsplit_once('/').map_or("", |(group, _)| group);
+        CLUSTER_SCOPED.contains(&kind.as_str()) || builtin_scope(group, kind) == Some(false)
+    }
+
     /// `<kind>/<name>`.
     fn id(&self) -> String {
         format!("{}/{}", self.head.kind, self.head.metadata.name)
@@ -270,6 +348,8 @@ impl Object {
 
 #[derive(Debug, Default, Deserialize)]
 struct Head {
+    #[serde(default, rename = "apiVersion")]
+    api_version: String,
     #[serde(default)]
     kind: String,
     #[serde(default)]
@@ -337,7 +417,7 @@ fn namespace_problems(app: &App, objects: &[Object], found: &mut Problems) {
                 found.push(releases.clone(), AppProblem::ManyReleases);
             }
             for object in objects {
-                if CLUSTER_SCOPED.contains(&object.head.kind.as_str()) {
+                if object.cluster_scoped() {
                     let at = releases.clone().index(object.release);
                     found.push(
                         at,
@@ -433,94 +513,6 @@ fn walk(value: &Value, keys: &[String]) -> Option<Walked> {
         };
     }
     Some(Walked { by_position })
-}
-
-/// The parts of a JSON Schema (2020-12) that say which paths it describes.
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SchemaNode {
-    #[serde(default, rename = "$ref")]
-    reference: Option<String>,
-    #[serde(default, rename = "$defs")]
-    defs: BTreeMap<String, Subschema>,
-    #[serde(default)]
-    properties: BTreeMap<String, Subschema>,
-    #[serde(default)]
-    additional_properties: Option<Subschema>,
-    #[serde(default)]
-    prefix_items: Vec<Subschema>,
-    #[serde(default)]
-    items: Option<Subschema>,
-    #[serde(default)]
-    all_of: Vec<Subschema>,
-    #[serde(default)]
-    any_of: Vec<Subschema>,
-    #[serde(default)]
-    one_of: Vec<Subschema>,
-}
-
-/// A schema, or `true` or `false`.
-#[derive(Debug, Deserialize)]
-#[serde(untagged)]
-enum Subschema {
-    Bool(bool),
-    Node(Box<SchemaNode>),
-}
-
-/// How deep a path may go through `$ref`s and subschemas, which ends a cycle.
-const MAX_DEPTH: usize = 64;
-
-impl SchemaNode {
-    /// Whether the schema describes the value at `keys`: each key is a property, a position in
-    /// `prefixItems` or `items`, or falls under an `additionalProperties` schema, of the schema
-    /// or of a schema it applies too: a local `$ref` to `#/$defs/<name>`, or one of its `allOf`,
-    /// `anyOf` or `oneOf` subschemas.
-    fn covers(&self, keys: &[String]) -> bool {
-        self.covers_at(self, keys, 0)
-    }
-
-    fn covers_at(&self, node: &Self, keys: &[String], depth: usize) -> bool {
-        if depth > MAX_DEPTH {
-            return false;
-        }
-        let Some((key, rest)) = keys.split_first() else {
-            return true;
-        };
-        let referenced = node.reference.as_deref().and_then(|r| self.definition(r));
-        let composed = node.all_of.iter().chain(&node.any_of).chain(&node.one_of);
-        let applied = referenced
-            .into_iter()
-            .chain(composed.filter_map(|sub| match sub {
-                Subschema::Node(sub) => Some(sub.as_ref()),
-                Subschema::Bool(_) => None,
-            }));
-        if applied
-            .into_iter()
-            .any(|sub| self.covers_at(sub, keys, depth + 1))
-        {
-            return true;
-        }
-        let position = key.parse::<usize>().ok();
-        let next = node
-            .properties
-            .get(key)
-            .or_else(|| position.and_then(|p| node.prefix_items.get(p)))
-            .or_else(|| position.and(node.items.as_ref()))
-            .or(node.additional_properties.as_ref());
-        match next {
-            Some(Subschema::Node(next)) => self.covers_at(next, rest, depth + 1),
-            Some(Subschema::Bool(true)) => rest.is_empty(),
-            Some(Subschema::Bool(false)) | None => false,
-        }
-    }
-
-    /// The schema that `reference`, `#/$defs/<name>`, names.
-    fn definition(&self, reference: &str) -> Option<&Self> {
-        match self.defs.get(reference.strip_prefix("#/$defs/")?)? {
-            Subschema::Node(node) => Some(node),
-            Subschema::Bool(_) => None,
-        }
-    }
 }
 
 #[cfg(test)]
@@ -649,6 +641,20 @@ mod tests {
     }
 
     #[test]
+    fn a_form_path_may_match_a_pattern_property() {
+        let found_problems = problems_with(
+            "proxy",
+            "schema.json",
+            r#""replicas": {"type""#,
+            r#""ignored": {}
+      },
+      "patternProperties": {
+        "^replicas$": {"type""#,
+        );
+        assert_eq!(found_problems, []);
+    }
+
+    #[test]
     fn the_values_pass_the_schema() {
         let found_problems = problems_with("proxy", "app.yaml", "replicas: 1", "replicas: 0");
         let at = FieldPath::root()
@@ -760,6 +766,21 @@ mod tests {
         );
         let at = FieldPath::root().key("releases").index(0);
         let object = "ClusterRole/notes".to_owned();
+        let kind = AppProblem::ClusterScoped { object };
+        assert!(found_problems.contains(&found("notes", "app.yaml", at, kind)));
+    }
+
+    #[test]
+    fn an_app_without_a_namespace_holds_no_gateway_class() {
+        let found_problems = problems_with(
+            "notes",
+            "manifests.yaml",
+            "---\n",
+            "---\napiVersion: gateway.networking.k8s.io/v1\nkind: GatewayClass\nmetadata: {name: \
+             notes}\n---\n",
+        );
+        let at = FieldPath::root().key("releases").index(0);
+        let object = "GatewayClass/notes".to_owned();
         let kind = AppProblem::ClusterScoped { object };
         assert!(found_problems.contains(&found("notes", "app.yaml", at, kind)));
     }
