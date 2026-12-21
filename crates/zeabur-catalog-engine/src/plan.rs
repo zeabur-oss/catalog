@@ -699,6 +699,7 @@ impl<'a> World<'a> {
                     &mut planned,
                     target_file,
                     &c.target.release,
+                    kept.get(to).and_then(|s| s.releases.get(&c.target.release)),
                     &contributions,
                     target,
                 )?,

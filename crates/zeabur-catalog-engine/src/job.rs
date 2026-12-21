@@ -946,7 +946,15 @@ pub(crate) fn removal_job(
         remove.push(match release {
             Release::Helm(chart) if !ours(chart) => continue,
             Release::Helm(chart) => {
-                chart_release(&file.id, chart, &Contributions::default(), target)?.1
+                chart_release(
+                    &file.id,
+                    &file.id,
+                    chart,
+                    None,
+                    &Contributions::default(),
+                    target,
+                )?
+                .1
             }
             Release::Inline(inline) => ReleaseSpec::Inline(ObjectsSpec {
                 name: inline.name.clone(),
