@@ -67,7 +67,7 @@ catalog 会先应用 chart 的 CRD，再应用 chart，所以每次升级都会�
 
 Helm 不会。Helm 只在第一次安装时装 chart `crds/` 目录里的 CRD，之后不再更动，所以 `helm upgrade` 和单独使用的 K3s/RKE2 `HelmChart` 都会留下旧的 CRD。Argo CD 只用 `helm template` 生成内容，并同步生成的所有对象，包括 CRD，所以不需要额外的步骤。其他情况手动升级时，先看 chart 的升级说明有没有 CRD 变更，并在应用新的 chart 版本前，用 `kubectl apply --server-side` 应用新的 CRD。
 
-Helm 创建的 CRD，field manager 是 Helm。catalog 应用内容不同的 CRD 时，kube-apiserver 会报告和 `helm` 冲突。这些字段要由你特意接管，一次一个 CRD，没有你的选择就不会强制应用。
+Helm 创建的 CRD，field manager 是 Helm。chart 是 catalog 自己装的，升级时 catalog 会直接接管这些字段，因为两边都是 catalog 写的。chart 是别人装的，kube-apiserver 会报告和 `helm` 冲突，这时要由你特意接管，一次一个 CRD。
 
 ## 回滚
 
