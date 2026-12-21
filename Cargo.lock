@@ -2964,6 +2964,7 @@ dependencies = [
  "k8s-openapi",
  "kube-core",
  "serde",
+ "serde-saphyr 3.0.0",
  "serde_json",
  "sha2",
  "zeabur-catalog-engine",

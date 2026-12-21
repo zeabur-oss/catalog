@@ -566,7 +566,9 @@ impl Layer {
         }
     }
 
-    fn path(self, component: &str, release: &str) -> String {
+    /// The file of the layer of `component`'s `release` in the Job.
+    #[must_use]
+    pub fn path(self, component: &str, release: &str) -> String {
         format!("{VALUES_DIR}/{component}/{release}/{}.yaml", self.name())
     }
 }

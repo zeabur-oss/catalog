@@ -1,21 +1,27 @@
 #![doc = include_str!("../README.md")]
 
+mod kept;
 mod output;
 mod tool;
 mod wait;
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::{Duration, Instant};
 
+use k8s_openapi::ByteString;
+use k8s_openapi::api::core::v1::Secret;
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::jiff::Timestamp;
 use serde::Deserialize;
+use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 use zeabur_catalog_engine::job::{
-    ChartSpec, ConfigSpec, Event, ManifestSpec, ObjectRef, ObjectsSpec, Outcome, ReleaseSpec, Spec,
-    Step, applyset_name, conflicts, manifest_objects, object_refs,
+    ChartSpec, ConfigSpec, Event, Layer, ManifestSpec, ObjectRef, ObjectsSpec, Outcome, ReleaseSpec,
+    Spec, Step, VALUES_KEY, applyset_name, conflicts, manifest_objects, object_refs,
 };
 use zeabur_catalog_engine::objects::{
     CHART_VERSION, COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR,
@@ -69,6 +75,10 @@ impl ApplySetParent {
 
 /// The field manager of `helm`, which writes a chart's `crds/` as Helm itself would.
 const HELM_FIELD_MANAGER: &str = "helm";
+/// The field manager with which the Job writes an Overrides Secret.
+const JOB_FIELD_MANAGER: &str = "zeabur-catalog-job";
+/// What `helm` says when a release has no revision (`driver.ErrReleaseNotFound`).
+const RELEASE_NOT_FOUND: &str = "release: not found";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -373,8 +383,11 @@ impl Release<'_> {
         )
     }
 
+    /// `helm upgrade --install` with the release's values files, after [`Self::keep_changes`].
     fn upgrade(&self, chart: &ChartSpec) -> Result<(), String> {
         let archive = self.chart()?;
+        let overrides = Layer::Overrides.path(&chart.component, &chart.name);
+        let kept = self.keep_changes(chart)?;
         let mut command = helm(&chart.namespace);
         command
             .args(["upgrade", "--install", &chart.release_name])
@@ -384,14 +397,89 @@ impl Release<'_> {
                 "--server-side=true",
                 "--timeout",
                 &format!("{}s", RELEASE_TIMEOUT.as_secs()),
+                "--description",
+                kept::DESCRIPTION,
             ])
             .args(self.force())
             .arg("--labels")
             .arg(release_labels(chart));
-        for file in values_files(chart) {
+        for file in values_files(chart).filter(|f| kept.is_none() || **f != overrides) {
+            command.arg("--values").arg(file);
+        }
+        if let Some(file) = &kept {
             command.arg("--values").arg(file);
         }
         stream(&mut command, |line| self.message(Step::Upgrade, line))
+    }
+
+    /// Keeps what someone changed with `helm upgrade` since the Job's last upgrade of the
+    /// release in its Overrides Secret, so this upgrade does not undo it, and returns the new
+    /// Overrides file. A release without a revision of the Job keeps nothing.
+    fn keep_changes(&self, chart: &ChartSpec) -> Result<Option<PathBuf>, String> {
+        let history = match capture(helm(&chart.namespace).args([
+            "history",
+            &chart.release_name,
+            "--output=json",
+        ])) {
+            Ok(history) => history,
+            Err(error) if error.contains(RELEASE_NOT_FOUND) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let history: Vec<kept::Revision> =
+            serde_json::from_slice(&history).map_err(|e| format!("helm history: {e}"))?;
+        let Some((deployed, job)) = kept::changed_since_job(&history) else {
+            return Ok(None);
+        };
+        let changed = kept::changed(
+            &release_values(chart, job)?,
+            &release_values(chart, deployed)?,
+        );
+        if changed.is_empty() {
+            return Ok(None);
+        }
+        let paths = kept::paths(&changed);
+        let name = Layer::Overrides.secret_name(&chart.component, &chart.name);
+        let mut overrides = overrides_values(&name)?;
+        kept::merge(&mut overrides, changed);
+        let text = serde_saphyr::to_string(&overrides).map_err(|e| e.to_string())?;
+        let secret = Secret {
+            metadata: ObjectMeta {
+                name: Some(name),
+                labels: Some(BTreeMap::from([
+                    (MANAGED_BY.to_owned(), MANAGED_BY_ZEABUR.to_owned()),
+                    (COMPONENT.to_owned(), chart.component.clone()),
+                    (RELEASE.to_owned(), chart.name.clone()),
+                ])),
+                ..ObjectMeta::default()
+            },
+            data: Some(BTreeMap::from([(
+                VALUES_KEY.to_owned(),
+                ByteString(text.clone().into_bytes()),
+            )])),
+            ..Secret::default()
+        };
+        let object = serde_json::to_vec(&secret).map_err(|e| e.to_string())?;
+        let object = self.write("overrides-secret.json", &object)?;
+        // The new value holds the Secret's own, so taking the field over drops nothing.
+        capture(
+            Command::new("kubectl")
+                .args([
+                    "apply",
+                    "--server-side",
+                    &format!("--field-manager={JOB_FIELD_MANAGER}"),
+                    "--force-conflicts",
+                    "--filename",
+                ])
+                .arg(&object),
+        )?;
+        self.message(
+            Step::Upgrade,
+            &format!(
+                "Kept {} in Overrides: they were changed with helm after the Job's last upgrade",
+                paths.join(", ")
+            ),
+        );
+        self.write("overrides.yaml", text.as_bytes()).map(Some)
     }
 
     /// Downloads each file of a manifest release, checks its SHA-256 and writes the objects.
@@ -597,6 +685,45 @@ fn helm(namespace: &str) -> Command {
 /// person or Zeabur has not written yet is not.
 fn values_files(chart: &ChartSpec) -> impl Iterator<Item = &String> {
     chart.values.iter().filter(|f| Path::new(f).exists())
+}
+
+/// The values `helm upgrade` was given for `revision` of `chart`'s release.
+fn release_values(chart: &ChartSpec, revision: u32) -> Result<Map<String, Value>, String> {
+    let out = capture(helm(&chart.namespace).args([
+        "get",
+        "values",
+        &chart.release_name,
+        "--revision",
+        &revision.to_string(),
+        "--output=json",
+    ]))?;
+    let values: Option<Map<String, Value>> =
+        serde_json::from_slice(&out).map_err(|e| format!("helm get values: {e}"))?;
+    Ok(values.unwrap_or_default())
+}
+
+/// The values of the Overrides Secret `name` in the Job's namespace, as it is now.
+fn overrides_values(name: &str) -> Result<Map<String, Value>, String> {
+    let out = capture(Command::new("kubectl").args([
+        "get",
+        "secret",
+        name,
+        "--ignore-not-found",
+        "--output=json",
+    ]))?;
+    if out.iter().all(u8::is_ascii_whitespace) {
+        return Ok(Map::new());
+    }
+    let secret: Secret = serde_json::from_slice(&out).map_err(|e| format!("Secret {name}: {e}"))?;
+    let Some(ByteString(text)) = secret.data.and_then(|mut d| d.remove(VALUES_KEY)) else {
+        return Ok(Map::new());
+    };
+    if text.iter().all(u8::is_ascii_whitespace) {
+        return Ok(Map::new());
+    }
+    let values: Option<Map<String, Value>> =
+        serde_saphyr::from_slice(&text).map_err(|e| format!("Secret {name}: {e}"))?;
+    Ok(values.unwrap_or_default())
 }
 
 /// The Kubernetes version kube-apiserver reports, for `helm template --kube-version`.
