@@ -319,6 +319,20 @@ pub enum PlanError {
         /// The version of the release.
         needed: String,
     },
+    /// A CRD to write drops a version that the cluster's CRD still lists in
+    /// `status.storedVersions`, so the API server holds objects at it.
+    #[error(
+        "CustomResourceDefinition {crd} of {component} drops {} of its stored versions; migrate its objects to a version that stays, then remove the old version from status.storedVersions",
+        .versions.join(", ")
+    )]
+    StoredVersionDropped {
+        /// The component.
+        component: String,
+        /// The CRD, as `plural.group`.
+        crd: String,
+        /// The stored versions that the new CRD lacks.
+        versions: Vec<String>,
+    },
     /// The install writes a person's layer, and the cluster's `HelmChartConfig` has no
     /// `spec.values`.
     #[error(
@@ -822,8 +836,9 @@ impl<'a> World<'a> {
             if let Some(namespace) = &place.namespace {
                 body.metadata.namespace = Some(namespace.clone());
             }
-            let write_op = op(desired, take_over.contains(&place));
             let mut found = read(cluster, &place).await?;
+            let adopted = found.as_ref().is_some_and(|f| made_by_helm(kind, f));
+            let write_op = op(desired, take_over.contains(&place));
             if kind == Secret::KIND
                 && let Some(found) = found.as_mut()
                 && let Some(namespace) = &place.namespace
@@ -840,6 +855,7 @@ impl<'a> World<'a> {
                     serde_json::to_value(values).unwrap_or_default(),
                 );
             }
+            refuse_dropped_stored_versions(&step.component, &body, found.as_ref())?;
             let mut warnings = Vec::new();
             if let Some(found) = &found {
                 if kind == Namespace::KIND {
@@ -852,7 +868,7 @@ impl<'a> World<'a> {
                 } else if ours(&found.metadata, &step.component) {
                     ours_found = true;
                     chart_ours |= kind == HelmChart::KIND;
-                } else {
+                } else if !adopted {
                     foreign.get_or_insert_with(|| format!("{kind} {}", place.name));
                 }
             }
@@ -1516,6 +1532,68 @@ async fn skipped(cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError>
         }
     }
     Ok(true)
+}
+
+/// Whether `found` is a CRD that Helm created from a chart's `crds/`: Helm 4 by server-side apply,
+/// Helm 3 by a create that records an update. Helm never upgrades it, so the CRD release of the
+/// same component writes it. It is not foreign, and the apply is not forced: the person takes
+/// over the fields of `helm` that conflict.
+fn made_by_helm(kind: &str, found: &DynamicObject) -> bool {
+    kind == CustomResourceDefinition::KIND
+        && found
+            .metadata
+            .managed_fields
+            .iter()
+            .flatten()
+            .any(|m| m.manager.as_deref() == Some(HELM_FIELD_MANAGER))
+}
+
+/// The field manager of Helm's server-side apply.
+const HELM_FIELD_MANAGER: &str = "helm";
+
+/// Refuses a write of the CRD `new` over the live CRD `found` when it drops a version that
+/// `found` lists in `status.storedVersions`: the API server holds objects at that version, and
+/// someone has to migrate them first. A CRD either side of which cannot be read is not checked.
+fn refuse_dropped_stored_versions(
+    component: &str,
+    new: &DynamicObject,
+    found: Option<&DynamicObject>,
+) -> Result<(), PlanError> {
+    let Some(found) = found.filter(|_| kind(new) == CustomResourceDefinition::KIND) else {
+        return Ok(());
+    };
+    let (Ok(new_crd), Ok(live)) = (
+        parse::<CustomResourceDefinition>(new),
+        parse::<CustomResourceDefinition>(found),
+    ) else {
+        return Ok(());
+    };
+    let versions = dropped_stored_versions(&new_crd, &live);
+    if versions.is_empty() {
+        return Ok(());
+    }
+    Err(PlanError::StoredVersionDropped {
+        component: component.to_owned(),
+        crd: live.metadata.name.unwrap_or_default(),
+        versions,
+    })
+}
+
+/// The versions in `live.status.storedVersions` that `new` does not list in `spec.versions`.
+fn dropped_stored_versions(
+    new: &CustomResourceDefinition,
+    live: &CustomResourceDefinition,
+) -> Vec<String> {
+    let stored = live
+        .status
+        .as_ref()
+        .and_then(|s| s.stored_versions.as_deref())
+        .unwrap_or_default();
+    stored
+        .iter()
+        .filter(|v| !new.spec.versions.iter().any(|n| &n.name == *v))
+        .cloned()
+        .collect()
 }
 
 /// The annotations that hold the version of a CRD's project. Gateway API puts its release on

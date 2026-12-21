@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use k8s_openapi::api::apps::v1::Deployment;
 use k8s_openapi::api::core::v1::Node;
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::ManagedFieldsEntry;
 use serde_json::json;
 
 use super::*;
@@ -710,4 +711,150 @@ fn a_skipped_release_with_older_crds_is_refused() {
             "{version}"
         );
     }
+}
+
+/// A CRD `name` with the versions `spec` and the stored versions `stored`.
+fn crd_storing(name: &str, spec: &[&str], stored: &[&str]) -> DynamicObject {
+    let versions: Vec<Value> = spec
+        .iter()
+        .map(|v| json!({"name": v, "served": true, "storage": true}))
+        .collect();
+    object(json!({
+        "apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition",
+        "metadata": {"name": name},
+        "spec": {"group": "example.com", "scope": "Cluster",
+                 "names": {"kind": "Example", "plural": "examples"}, "versions": versions},
+        "status": {"storedVersions": stored},
+    }))
+}
+
+/// Given a live CRD that stores `v1beta1` and a new CRD without that version, when the write is
+/// checked, then it is refused with the dropped version. A new CRD that keeps every stored
+/// version passes, and so does one that adds a version.
+#[test]
+fn a_crd_that_drops_a_stored_version_is_refused() {
+    let live = crd_storing(
+        "examples.example.com",
+        &["v1beta1", "v1"],
+        &["v1beta1", "v1"],
+    );
+    assert_eq!(
+        refuse_dropped_stored_versions(
+            "suc",
+            &crd_storing("examples.example.com", &["v1"], &[]),
+            Some(&live)
+        ),
+        Err(PlanError::StoredVersionDropped {
+            component: "suc".to_owned(),
+            crd: "examples.example.com".to_owned(),
+            versions: vec!["v1beta1".to_owned()],
+        })
+    );
+    for kept in [&["v1beta1", "v1"][..], &["v1beta1", "v1", "v2"]] {
+        assert_eq!(
+            refuse_dropped_stored_versions(
+                "suc",
+                &crd_storing("examples.example.com", kept, &[]),
+                Some(&live)
+            ),
+            Ok(())
+        );
+    }
+}
+
+/// Given a live CRD of a component's CRD release that stores a version the release lacks, when
+/// the install is planned, then it is refused. When the stored version is one the release has,
+/// the plan writes the CRD.
+#[test]
+fn an_install_over_a_crd_with_a_dropped_stored_version_is_refused() {
+    let put = |stored: &[&str]| {
+        let cluster = k3s(true);
+        let mut live = crd_storing("plans.upgrade.cattle.io", &["v1", "v0"], stored);
+        live.metadata.labels = Some(BTreeMap::from([
+            (COMPONENT.to_owned(), "system-upgrade-controller".to_owned()),
+            (MANAGED_BY.to_owned(), MANAGED_BY_ZEABUR.to_owned()),
+        ]));
+        cluster.put(&erase::<CustomResourceDefinition>(), live);
+        plan(
+            &cluster,
+            Action::Install,
+            "system-upgrade-controller",
+            &Values::new(),
+        )
+    };
+    assert_eq!(
+        put(&["v0", "v1alpha1"]),
+        Err(PlanError::StoredVersionDropped {
+            component: "system-upgrade-controller".to_owned(),
+            crd: "plans.upgrade.cattle.io".to_owned(),
+            versions: vec!["v0".to_owned(), "v1alpha1".to_owned()],
+        })
+    );
+    assert!(put(&["v1"]).is_ok());
+}
+
+/// Plans the install of a component over a CRD that `manager` created, taking it over if `take`.
+fn plan_over_crd(manager: &str, operation: &str, take: bool) -> Result<Plan, PlanError> {
+    let cluster = k3s(true);
+    let mut live = crd_storing("plans.upgrade.cattle.io", &["v1"], &["v1"]);
+    live.metadata.managed_fields = Some(vec![ManagedFieldsEntry {
+        manager: Some(manager.to_owned()),
+        operation: Some(operation.to_owned()),
+        ..ManagedFieldsEntry::default()
+    }]);
+    cluster.put(&erase::<CustomResourceDefinition>(), live);
+    let component = "system-upgrade-controller";
+    let places = if take {
+        let first = plan(&cluster, Action::Install, component, &Values::new())?;
+        (first.steps.iter())
+            .flat_map(|s| &s.writes)
+            .filter(|w| w.object.metadata.name.as_deref() == Some("plans.upgrade.cattle.io"))
+            .filter_map(|w| w.place.clone())
+            .collect()
+    } else {
+        Vec::new()
+    };
+    plan_taking_over(
+        &cluster,
+        Action::Install,
+        component,
+        &Values::new(),
+        &places,
+    )
+}
+
+fn crd_op(plan: &Plan) -> Op {
+    (plan.steps.iter())
+        .flat_map(|s| &s.writes)
+        .find(|w| w.object.metadata.name.as_deref() == Some("plans.upgrade.cattle.io"))
+        .unwrap()
+        .op
+        .clone()
+}
+
+/// Given a CRD that Helm created, by apply or by create, when the install is planned, then the
+/// plan applies it without force: a person takes over the fields of `helm` first.
+#[test]
+fn a_crd_that_helm_made_is_applied_without_force() {
+    for operation in ["Apply", "Update"] {
+        let plan = plan_over_crd("helm", operation, false).unwrap();
+        assert_eq!(crd_op(&plan), Op::Apply { force: false });
+    }
+}
+
+/// Given the same CRD and a take-over of its place, when the install is planned, then the
+/// plan forces the apply there.
+#[test]
+fn a_taken_over_crd_that_helm_made_is_forced() {
+    let plan = plan_over_crd("helm", "Apply", true).unwrap();
+    assert_eq!(crd_op(&plan), Op::Apply { force: true });
+}
+
+/// Given a CRD that another manager created, when the install is planned, then it is refused.
+#[test]
+fn a_crd_that_another_manager_made_is_refused() {
+    assert!(matches!(
+        plan_over_crd("kubectl", "Apply", false),
+        Err(PlanError::Foreign { .. })
+    ));
 }

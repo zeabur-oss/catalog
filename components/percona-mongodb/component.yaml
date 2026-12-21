@@ -21,6 +21,16 @@ distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 
 releases:
+  - name: psmdb-operator-crds
+    type: manifest
+    namespace: psmdb-operator
+    # The CRDs in the chart's crds/, which Helm writes once and never upgrades; the check compares them with the chart.
+    urls:
+      - https://raw.githubusercontent.com/percona/percona-helm-charts/psmdb-operator-{version}/charts/psmdb-operator/crds/crd.yaml
+    version: 1.24.0
+    urlDigests:
+      - sha256:cb751279e4478687bc1428523788690f8bf42baafdcdf0ab5270dbb704dad04b
+
   - name: psmdb-operator
     type: helm
     namespace: psmdb-operator
