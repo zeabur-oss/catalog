@@ -1,8 +1,12 @@
 //! What someone changed with `helm upgrade` since the Job's last upgrade of a release, which the
 //! Job keeps in the release's Overrides layer.
+#![expect(clippy::disallowed_types, reason = "Helm values of any chart's shape")]
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
+
+/// The values of a chart release, of the chart's own shape.
+pub(crate) type Values = Map<String, Value>;
 
 /// The description of each revision the Job's `helm upgrade` writes. Helm keeps it per revision;
 /// release labels cannot mark the Job's revisions, because an upgrade merges them.
@@ -10,7 +14,7 @@ pub(crate) const DESCRIPTION: &str = "zeabur-catalog-job";
 
 /// One revision of `helm history --output json`.
 #[derive(Deserialize)]
-pub(crate) struct Revision {
+pub(crate) struct Entry {
     revision: u32,
     status: String,
     #[serde(default)]
@@ -20,7 +24,7 @@ pub(crate) struct Revision {
 /// The deployed revision and the Job's last revision before it, when someone else deployed it.
 /// `None` when the Job deployed it, or when no revision is the Job's. A failed upgrade gets
 /// another description from Helm, and the revision before it stays deployed.
-pub(crate) fn changed_since_job(history: &[Revision]) -> Option<(u32, u32)> {
+pub(crate) fn changed_since_job(history: &[Entry]) -> Option<(u32, u32)> {
     let deployed = (history.iter())
         .filter(|r| r.status == "deployed")
         .max_by_key(|r| r.revision)?;
@@ -39,7 +43,7 @@ pub(crate) fn changed_since_job(history: &[Revision]) -> Option<(u32, u32)> {
 
 /// The paths of `now` that `job` does not have or has with another value, with their values in
 /// `now`. A list is one value, as Helm replaces a list. A null, which removes a key, is left out.
-pub(crate) fn changed(job: &Map<String, Value>, now: &Map<String, Value>) -> Map<String, Value> {
+pub(crate) fn changed(job: &Values, now: &Values) -> Values {
     now.iter()
         .filter_map(|(key, value)| {
             let kept = match (job.get(key), value) {
@@ -60,7 +64,7 @@ pub(crate) fn changed(job: &Map<String, Value>, now: &Map<String, Value>) -> Map
 }
 
 /// Puts each path of `from` into `into`, as `helm upgrade -f` merges a later file.
-pub(crate) fn merge(into: &mut Map<String, Value>, from: Map<String, Value>) {
+pub(crate) fn merge(into: &mut Values, from: Values) {
     for (key, value) in from {
         match (into.get_mut(&key), value) {
             (Some(Value::Object(inner)), Value::Object(from)) => merge(inner, from),
@@ -73,7 +77,7 @@ pub(crate) fn merge(into: &mut Map<String, Value>, from: Map<String, Value>) {
 }
 
 /// The dotted path of each value of `values`.
-pub(crate) fn paths(values: &Map<String, Value>) -> Vec<String> {
+pub(crate) fn paths(values: &Values) -> Vec<String> {
     values
         .iter()
         .flat_map(|(key, value)| match value {
@@ -81,9 +85,36 @@ pub(crate) fn paths(values: &Map<String, Value>) -> Vec<String> {
                 .into_iter()
                 .map(|path| format!("{key}.{path}"))
                 .collect(),
-            _ => vec![key.clone()],
+            Value::Object(_)
+            | Value::Null
+            | Value::Bool(_)
+            | Value::Number(_)
+            | Value::String(_)
+            | Value::Array(_) => vec![key.clone()],
         })
         .collect()
+}
+
+/// The values `helm get values --output json` prints, which is `null` for none.
+pub(crate) fn from_json(text: &[u8]) -> Result<Values, String> {
+    serde_json::from_slice::<Option<Values>>(text)
+        .map(Option::unwrap_or_default)
+        .map_err(|e| e.to_string())
+}
+
+/// The values of a values file, which may be empty.
+pub(crate) fn from_yaml(text: &[u8]) -> Result<Values, String> {
+    if text.iter().all(u8::is_ascii_whitespace) {
+        return Ok(Values::new());
+    }
+    serde_saphyr::from_slice::<Option<Values>>(text)
+        .map(Option::unwrap_or_default)
+        .map_err(|e| e.to_string())
+}
+
+/// `values` as a values file.
+pub(crate) fn to_yaml(values: &Values) -> Result<String, String> {
+    serde_saphyr::to_string(values).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -92,7 +123,7 @@ mod tests {
 
     use super::*;
 
-    fn map(value: Value) -> Map<String, Value> {
+    fn map(value: Value) -> Values {
         let Value::Object(map) = value else {
             panic!("{value}");
         };
@@ -145,7 +176,7 @@ mod tests {
     /// the base, and a history without the Job's revisions keeps nothing.
     #[test]
     fn only_a_revision_someone_else_deployed_after_the_jobs_is_kept() {
-        let revision = |revision, status: &str, description: &str| Revision {
+        let revision = |revision, status: &str, description: &str| Entry {
             revision,
             status: status.to_owned(),
             description: description.to_owned(),

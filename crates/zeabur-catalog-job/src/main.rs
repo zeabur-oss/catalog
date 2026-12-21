@@ -17,7 +17,6 @@ use k8s_openapi::api::core::v1::Secret;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::jiff::Timestamp;
 use serde::Deserialize;
-use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 use zeabur_catalog_engine::job::{
     ChartSpec, ConfigSpec, Event, Layer, ManifestSpec, ObjectRef, ObjectsSpec, Outcome, ReleaseSpec,
@@ -43,7 +42,7 @@ const APPLYSET_PART_OF: &str = "applyset.kubernetes.io/part-of";
 /// The metadata of an `ApplySet` parent that names its members.
 #[derive(Deserialize)]
 struct ApplySetParent {
-    metadata: k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta,
+    metadata: ObjectMeta,
 }
 
 impl ApplySetParent {
@@ -425,7 +424,7 @@ impl Release<'_> {
             Err(error) if error.contains(RELEASE_NOT_FOUND) => return Ok(None),
             Err(error) => return Err(error),
         };
-        let history: Vec<kept::Revision> =
+        let history: Vec<kept::Entry> =
             serde_json::from_slice(&history).map_err(|e| format!("helm history: {e}"))?;
         let Some((deployed, job)) = kept::changed_since_job(&history) else {
             return Ok(None);
@@ -441,7 +440,7 @@ impl Release<'_> {
         let name = Layer::Overrides.secret_name(&chart.component, &chart.name);
         let mut overrides = overrides_values(&name)?;
         kept::merge(&mut overrides, changed);
-        let text = serde_saphyr::to_string(&overrides).map_err(|e| e.to_string())?;
+        let text = kept::to_yaml(&overrides)?;
         let secret = Secret {
             metadata: ObjectMeta {
                 name: Some(name),
@@ -688,7 +687,7 @@ fn values_files(chart: &ChartSpec) -> impl Iterator<Item = &String> {
 }
 
 /// The values `helm upgrade` was given for `revision` of `chart`'s release.
-fn release_values(chart: &ChartSpec, revision: u32) -> Result<Map<String, Value>, String> {
+fn release_values(chart: &ChartSpec, revision: u32) -> Result<kept::Values, String> {
     let out = capture(helm(&chart.namespace).args([
         "get",
         "values",
@@ -697,13 +696,11 @@ fn release_values(chart: &ChartSpec, revision: u32) -> Result<Map<String, Value>
         &revision.to_string(),
         "--output=json",
     ]))?;
-    let values: Option<Map<String, Value>> =
-        serde_json::from_slice(&out).map_err(|e| format!("helm get values: {e}"))?;
-    Ok(values.unwrap_or_default())
+    kept::from_json(&out).map_err(|e| format!("helm get values: {e}"))
 }
 
 /// The values of the Overrides Secret `name` in the Job's namespace, as it is now.
-fn overrides_values(name: &str) -> Result<Map<String, Value>, String> {
+fn overrides_values(name: &str) -> Result<kept::Values, String> {
     let out = capture(Command::new("kubectl").args([
         "get",
         "secret",
@@ -712,18 +709,13 @@ fn overrides_values(name: &str) -> Result<Map<String, Value>, String> {
         "--output=json",
     ]))?;
     if out.iter().all(u8::is_ascii_whitespace) {
-        return Ok(Map::new());
+        return Ok(kept::Values::new());
     }
     let secret: Secret = serde_json::from_slice(&out).map_err(|e| format!("Secret {name}: {e}"))?;
     let Some(ByteString(text)) = secret.data.and_then(|mut d| d.remove(VALUES_KEY)) else {
-        return Ok(Map::new());
+        return Ok(kept::Values::new());
     };
-    if text.iter().all(u8::is_ascii_whitespace) {
-        return Ok(Map::new());
-    }
-    let values: Option<Map<String, Value>> =
-        serde_saphyr::from_slice(&text).map_err(|e| format!("Secret {name}: {e}"))?;
-    Ok(values.unwrap_or_default())
+    kept::from_yaml(&text).map_err(|e| format!("Secret {name}: {e}"))
 }
 
 /// The Kubernetes version kube-apiserver reports, for `helm template --kube-version`.
