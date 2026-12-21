@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/app.schema.json
+# Scales HTTP services on request rate, including to zero; the interceptor holds
+# the first request while the workload wakes.
+apiVersion: catalog.zeabur.com/v4
+kind: App
+
+metadata:
+  name: KEDA HTTP Add-on
+  summary: Scales web services with their traffic, down to zero when idle.
+  locales:
+    zh-TW:
+      summary: "依流量調整網頁服務的副本數，閒置時可降到零。"
+    zh-CN:
+      summary: "按流量调整 Web 服务的副本数，空闲时可缩到零。"
+  license: Apache-2.0
+  homepage: https://github.com/kedacore/http-add-on
+
+scope: cluster
+
+requires: [{component: keda}]
+
+distributions: [k3s, rke2, kubesolo]
+
+kubeVersion: ">=1.23.0-0"
+
+releases:
+  - name: http-add-on
+    type: helm
+    namespace: keda
+    releaseName: keda-add-ons-http
+    repo: https://kedacore.github.io/charts
+    chart: keda-add-ons-http
+    version: 0.16.0
+    chartDigest: sha256:363f7250851f948661f7301c7e3bcb33c2cf19f4e26e2247f71ae61d339abe82
+    # The chart writes each image as <name>:<images.tag> and also puts
+    # images.tag in labels, so no value can add a digest.
+    unpinnedImages:
+      - ghcr.io/kedacore/http-add-on-operator
+      - ghcr.io/kedacore/http-add-on-scaler
+      - ghcr.io/kedacore/http-add-on-interceptor
+    values:
+      # The chart's pod context lacks runAsNonRoot and seccomp, which Pod Security restricted requires.
+      podSecurityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      interceptor:
+        replicas:
+          # Three interceptors add nothing on one node.
+          min: 1
+          max: 3
+        # On one node a PDB only blocks maintenance.
+        pdb:
+          enabled: false
+      scaler:
+        # One scaler is enough on one node.
+        replicas: 1
+
+cluster:
+  provides: {capability: event-autoscaling}
+
+  detection:
+    crds: [httpscaledobjects.http.keda.sh]
+    helmCharts: [keda-add-ons-http]
+    workloads:
+      - kind: Deployment
+        labels: {app.kubernetes.io/component: interceptor, app.kubernetes.io/part-of: keda-add-ons-http}
+
+security:
+  summary: Reads HTTPScaledObjects, Services and EndpointSlices cluster-wide; creates ScaledObjects.
+

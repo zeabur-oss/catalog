@@ -1,0 +1,21 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-local
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+# As the class longhorn.
+reclaimPolicy: Delete
+# The replica is placed on the node of the first attach, and the
+# volume then stays there.
+volumeBindingMode: Immediate
+parameters:
+  # strict-local takes exactly one replica.
+  numberOfReplicas: "1"
+  dataLocality: strict-local
+  # The rest as the class longhorn.
+  staleReplicaTimeout: "30"
+  fsType: ext4
+  disableRevisionCounter: "true"
+  dataEngine: v1
+

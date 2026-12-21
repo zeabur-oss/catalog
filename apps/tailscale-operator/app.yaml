@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/app.schema.json
+# Puts a Service or Ingress on the tailnet with no port open to the internet. An
+# Ingress gets a MagicDNS name with a Let's Encrypt certificate, so a host
+# without a domain still serves trusted HTTPS; a Service is proxied as it is,
+# without TLS. Optional: it needs a Tailscale account, and an Ingress needs
+# HTTPS and MagicDNS enabled on the tailnet.
+apiVersion: catalog.zeabur.com/v4
+kind: App
+
+metadata:
+  name: Tailscale Kubernetes operator
+  summary: Puts services on your tailnet with trusted HTTPS and no port open to the internet.
+  locales:
+    zh-TW:
+      summary: "把服務放上你的 tailnet，提供受信任的 HTTPS，不必對網際網路開放連接埠。"
+    zh-CN:
+      summary: "把服务放到你的 tailnet 上，提供受信任的 HTTPS，无需对互联网开放端口。"
+  license: BSD-3-Clause
+  homepage: https://tailscale.com/kb/1236/kubernetes-operator
+
+scope: cluster
+
+distributions: [k3s, rke2, kubesolo]
+
+kubeVersion: ">=1.34.0-0"
+
+inputs:
+  # The OAuth client a person gives; the operator reads both keys of operator-oauth.
+  - name: clientId
+    label: OAuth client ID
+    description: The operator uses the Tailscale OAuth client with this ID. The client needs write scope for Services, Devices Core and Auth Keys, and the tag tag:k8s-operator. The tailnet policy must make tag:k8s-operator an owner of tag:k8s, the proxies' default tag.
+    locales:
+      zh-TW: {label: OAuth 用戶端 ID, description: "operator 使用這個 ID 的 Tailscale OAuth 用戶端。用戶端要有 Services、Devices Core 和 Auth Keys 的寫入權限，以及標籤 tag:k8s-operator。tailnet 政策要讓 tag:k8s-operator 成為 tag:k8s（代理預設的標籤）的擁有者。"}
+      zh-CN: {label: OAuth 客户端 ID, description: "operator 使用这个 ID 的 Tailscale OAuth 客户端。客户端要有 Services、Devices Core 和 Auth Keys 的写入权限，以及标签 tag:k8s-operator。tailnet 策略要让 tag:k8s-operator 成为 tag:k8s（代理默认的标签）的所有者。"}
+    required: true
+    secretRef: {name: operator-oauth, key: client_id, namespace: tailscale}
+    schema: {type: string}
+  - name: clientSecret
+    label: OAuth client secret
+    description: The operator authenticates with this OAuth client secret.
+    locales:
+      zh-TW: {label: OAuth 用戶端密鑰, description: "operator 用這個 OAuth 用戶端密鑰登入。"}
+      zh-CN: {label: OAuth 客户端密钥, description: "operator 用这个 OAuth 客户端密钥登录。"}
+    required: true
+    secretRef: {name: operator-oauth, key: client_secret, namespace: tailscale}
+    schema: {type: string}
+
+releases:
+  - name: tailscale-operator
+    type: helm
+    namespace: tailscale
+    repo: https://pkgs.tailscale.com/helmcharts
+    chart: tailscale-operator
+    version: 1.106.4
+    chartDigest: sha256:427394975eb10b14398db0e2930d1c0024d70ca80fb326a2a91ab4316703074a
+    values:
+      oauth:
+        # Empty, so the chart renders no Secret; the operator mounts
+        # operator-oauth, which a person gives before install.
+        clientId: ""
+        clientSecret: ""
+      operatorConfig:
+        image:
+          # Pinned by digest; a tag alone can move. Always pulls on every restart.
+          repository: tailscale/k8s-operator
+          tag: v1.106.4@sha256:0851bb0029d3bdf9f94ce94f7f407ab12a5392630effb39a7158d1b63dfcf78a
+          pullPolicy: IfNotPresent
+        resources:
+          # Chart sets none; one controller and one tailnet node.
+          requests: {cpu: 20m, memory: 64Mi}
+          limits: {memory: 256Mi}
+      proxyConfig:
+        # The proxies the operator creates, pinned by digest.
+        image:
+          repository: tailscale/tailscale
+          tag: v1.106.4@sha256:f35eb2bb8142b452a8f3bd04b163406200c3a28cb11437b539efdec9bad23a9c
+      apiServerProxyConfig:
+        # No Kubernetes API proxy and no impersonation ClusterRole.
+        mode: "false"
+        allowImpersonation: "false"
+
+cluster:
+  provides: {capability: remote-access}
+
+  detection:
+    crds: [proxyclasses.tailscale.com, connectors.tailscale.com]
+    helmCharts: [tailscale-operator]
+    ingressControllers: [tailscale.com/ts-ingress]
+
+security:
+  summary: >
+    Creates, updates and deletes Services and Ingresses (and their status) in
+    every namespace; reads nodes and EndpointSlices; manages
+    ValidatingAdmissionPolicies and their bindings. In its own namespace it
+    manages Secrets, ConfigMaps, ServiceAccounts, StatefulSets, Deployments,
+    Roles and RoleBindings. Installs eight CRDs (connectors, dnsconfigs,
+    peerrelays, proxyclasses, proxygrouppolicies, proxygroups, recorders,
+    tailnets) and the IngressClass tailscale.
+  baseline: [operator]
+  risks:
+    - risk: "The operator pod doesn't set the restricted settings: a non-root user, no privilege escalation, all capabilities dropped and a seccomp profile. A flaw in it gives more room on the node than a restricted pod would."
+      mitigation: "It has no host mounts and isn't privileged. Keep the OAuth client to the scopes the operator needs."
+      locales:
+        zh-TW:
+          risk: "Operator 的 Pod沒有套用受限等級的設定：非 root 使用者、禁止提權、移除所有 capability 和 seccomp 設定檔。它出現漏洞時，攻擊者在節點上能做的事會比受限的 Pod 多。"
+          mitigation: "它沒有掛載節點目錄，也不是特權模式。OAuth 用戶端只給 operator 需要的權限範圍。"
+        zh-CN:
+          risk: "Operator 的 Pod没有应用受限级别的设置：非 root 用户、禁止提权、移除所有 capability 和 seccomp 配置。它出现漏洞时，攻击者在节点上能做的事会比受限的 Pod 多。"
+          mitigation: "它没有挂载节点目录，也不是特权模式。OAuth 客户端只给 operator 需要的权限范围。"

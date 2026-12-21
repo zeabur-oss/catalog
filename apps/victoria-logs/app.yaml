@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/app.schema.json
+# Keeps and searches log history with low memory and disk use. It is Apache-2.0,
+# unlike Loki, and runs on the VictoriaMetrics operator.
+apiVersion: catalog.zeabur.com/v4
+kind: App
+
+metadata:
+  name: VictoriaLogs
+  summary: Keeps and searches logs.
+  locales:
+    zh-TW:
+      summary: "保存並搜尋日誌。"
+    zh-CN:
+      summary: "保存并搜索日志。"
+  license: Apache-2.0
+  homepage: https://docs.victoriametrics.com/victorialogs/
+
+scope: cluster
+
+requires: [{component: victoria-metrics-operator}]
+
+distributions: [k3s, rke2, kubesolo]
+
+kubeVersion: ">=1.34.0-0"
+
+inputs:
+  - name: storageClass
+    label: Storage class
+    description: The StorageClass of the log volume. Leave it empty for the cluster's default.
+    locales:
+      zh-TW: {label: 儲存類別, description: "日誌磁碟區用的 StorageClass。留空就用叢集的預設值。"}
+      zh-CN: {label: 存储类, description: "日志卷用的 StorageClass。留空就用集群的默认值。"}
+    required: false
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - release: logs
+        target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
+        patch:
+          - {op: add, path: /spec/storage/storageClassName, value: $value}
+  - name: memoryLimit
+    label: Memory limit
+    description: The memory limit of the log store, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled. Leave it empty for the default.
+    locales:
+      zh-TW: {label: 記憶體上限, description: "日誌儲存服務的記憶體上限，例如 512Mi 或 1Gi。服務因 OOMKilled 重啟時請調高。留空就用預設值。"}
+      zh-CN: {label: 内存上限, description: "日志存储服务的内存上限，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。留空就用默认值。"}
+    required: false
+    schema: {type: string, maxLength: 12, pattern: '^[1-9][0-9]*(Mi|Gi)$'}
+    patches:
+      - release: logs
+        target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
+        patch:
+          - {op: add, path: /spec/resources/limits/memory, value: $value}
+
+releases:
+  - name: logs
+    type: inline
+    namespace: observability
+    file: logs.yaml
+
+cluster:
+
+  provides: {capability: logs}
+
+  detection:
+    crds: [vlsingles.operator.victoriametrics.com]
+    helmCharts: [victoria-logs-single, victoria-logs-collector]
+    workloads:
+      - kind: Deployment
+        labels: {app.kubernetes.io/name: vlsingle}
+      - kind: StatefulSet
+        labels: {app.kubernetes.io/name: victoria-logs-single}
+
+  leftovers: [persistentvolumeclaims]
+
+  resources:
+    work:
+      - name: load
+        # Peak over idle of vlsingle and vlagent on K3s with 12 project namespaces of 36 pods
+        # logging every 100 ms and three loops of 1 h range queries: 81 MiB over 53 MiB. With
+        # Traefik and kube-system logging every 10 ms the work was about 45 MiB.
+        use: {memory: 64Mi}
+        # Catch-up is the peak, not the steady state. Tested on kind with v1.55.0, 14d and 10Gi:
+        # six collectors replaying 1.8 to 3.6 million lines over 13 days (60k to 600k lines/s),
+        # then 120k new streams (4k/s), then 3k lines/s. Up to 60k lines/s the working set
+        # peaked at 223Mi and 384Mi held. At 240k lines/s and more, 384Mi and 512Mi were
+        # OOMKilled (up to 6 restarts) and 768Mi held, with a working set of 643Mi.
+
+security:
+  summary: The collector reads pod metadata, node log files and kube-apiserver's audit log.
+  privileged: [vlagent-collector]
+  risks:
+    - risk: "The collector runs on every node and mounts /var/log and /var/lib of the node. It reads every container log and kube-apiserver's audit log, which can hold tokens, addresses and user names."
+      mitigation: "The mounts are read-only, and the collector only sends the lines to the log store. Don't give other workloads access to the observability namespace."
+      locales:
+        zh-TW:
+          risk: "收集器在每個節點上執行，並掛載節點的 /var/log 和 /var/lib。它會讀每個容器的日誌和 kube-apiserver 的稽核日誌，裡面可能有權杖、位址和使用者名稱。"
+          mitigation: "這些掛載是唯讀的，收集器只會把內容送到日誌儲存服務。請不要讓其他工作負載取得 observability 命名空間的權限。"
+        zh-CN:
+          risk: "收集器在每个节点上运行，并挂载节点的 /var/log 和 /var/lib。它会读每个容器的日志和 kube-apiserver 的审计日志，里面可能有令牌、地址和用户名。"
+          mitigation: "这些挂载是只读的，收集器只会把内容发到日志存储服务。请不要让其他工作负载获得 observability 命名空间的权限。"

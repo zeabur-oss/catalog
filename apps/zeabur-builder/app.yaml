@@ -1,0 +1,437 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/app.schema.json
+# Builds container images from Git in the cluster, with a Dockerfile or
+# Railpack, and keeps them in zot, an OCI registry installed with it, so builds
+# need no external registry account. Zeabur OSS needs it to deploy services from
+# Git. Optional: without it, services deploy from images only. Nodes pull from
+# zot at a fixed ClusterIP that Zeabur picks at first install; the zot-node DaemonSet points
+# each node there and gives it zot's CA.
+apiVersion: catalog.zeabur.com/v4
+kind: App
+
+metadata:
+  name: Zeabur Builder
+  summary: Builds images from your Git repositories and keeps them in the cluster, so services can deploy from Git.
+  locales:
+    zh-TW:
+      summary: "從 Git 儲存庫建置映像檔並存放在叢集裡，讓服務可以從 Git 部署。"
+    zh-CN:
+      summary: "从 Git 仓库构建镜像并存放在集群里，让服务可以从 Git 部署。"
+  license: Apache-2.0
+  homepage: https://github.com/zeabur-oss/builder
+
+scope: cluster
+
+# zot's certificates.
+requires: [{capability: certificates}]
+
+distributions: [k3s, rke2, kubesolo]
+
+kubeVersion: ">=1.34.0-0"
+
+inputs:
+  - name: zotClusterIP
+    description: The fixed ClusterIP of the zot Service, which nodes pull from and its certificate names.
+    generate: {type: clusterIP}
+    schema: {type: string}
+    patches:
+      - release: zot
+        patch: [{op: replace, path: /service/clusterIP, value: $value}]
+  - name: cacheArgs
+    label: Build cache flags
+    description: Flags of the controller for each namespace's build cache. Keep --buildkitd-cache-size=10Gi, or set another size. Add --buildkitd-storage-class=<class> to put the caches on that StorageClass; without it they take the cluster's default class. With Longhorn, longhorn-local keeps one copy on the build node instead of copying every write to other nodes; a lost cache is built again. A namespace's running buildkitd keeps its cache until it scales to zero when idle; the next build then gets a new, empty cache of the new class and size.
+    locales:
+      zh-TW: {label: 建置快取參數, description: "控制器替每個命名空間的建置快取設定的參數。請保留 --buildkitd-cache-size=10Gi，或改成別的大小。加上 --buildkitd-storage-class=<class> 可以把快取放在指定的 StorageClass；沒加就用叢集的預設類別。用 Longhorn 時，longhorn-local 只在建置節點留一份，不會把每次寫入複製到其他節點；快取遺失了就重新建置。命名空間裡執行中的 buildkitd 會保留原本的快取，直到閒置縮到零；下一次建置才會拿到新類別、新大小的空快取。"}
+      zh-CN: {label: 构建缓存参数, description: "控制器为每个命名空间的构建缓存设置的参数。请保留 --buildkitd-cache-size=10Gi，或改成别的大小。加上 --buildkitd-storage-class=<class> 可以把缓存放在指定的 StorageClass；没加就用集群的默认类。用 Longhorn 时，longhorn-local 只在构建节点留一份，不会把每次写入复制到其他节点；缓存丢失了就重新构建。命名空间里运行中的 buildkitd 会保留原来的缓存，直到闲置缩到零；下一次构建才会拿到新类、新大小的空缓存。"}
+    required: false
+    schema: {type: array, items: {type: string, pattern: '^--buildkitd-(cache-size|storage-class)=.+$'}, default: [--buildkitd-cache-size=10Gi]}
+    patches:
+      - release: builder
+        patch: [{op: replace, path: /extraArgs, value: $value}]
+  - name: agentEnabled
+    label: AI Dockerfile builder
+    description: Install the `agent` builder, which asks a model to write a Dockerfile for a repository without one and sends the repository's files to the model provider. Set the provider and the model too, and the model's sign-in under Overrides.
+    locales:
+      zh-TW: {label: AI 撰寫 Dockerfile, description: "安裝 `agent` 建置器，讓模型替沒有 Dockerfile 的儲存庫寫一份，並把儲存庫的檔案送給模型供應商。也要填供應商和模型，模型的登入方式則在覆寫裡設定。"}
+      zh-CN: {label: AI 编写 Dockerfile, description: "安装 `agent` 构建器，让模型为没有 Dockerfile 的仓库写一份，并把仓库的文件发给模型提供商。也要填提供商和模型，模型的登录方式则在覆盖里设置。"}
+    required: false
+    schema: {type: boolean, default: false}
+    patches:
+      - release: builder
+        patch: [{op: replace, path: /agent/enabled, value: $value}]
+  - name: agentProvider
+    label: Model provider
+    description: The model provider by its name in Rig, such as anthropic, openai, gcp.gemini or openrouter. It sets the endpoint and the API format.
+    locales:
+      zh-TW: {label: 模型供應商, description: "模型供應商在 Rig 裡的名稱，例如 anthropic、openai、gcp.gemini 或 openrouter。它決定端點和 API 格式。"}
+      zh-CN: {label: 模型提供商, description: "模型提供商在 Rig 里的名称，例如 anthropic、openai、gcp.gemini 或 openrouter。它决定端点和 API 格式。"}
+    required: false
+    schema: {type: string, maxLength: 253}
+    patches:
+      - release: builder
+        patch: [{op: add, path: /agent/provider, value: $value}]
+  - name: agentModel
+    label: Model
+    description: The model as the provider names it, such as claude-opus-5-5. Pick one that supports tool calls.
+    locales:
+      zh-TW: {label: 模型, description: "供應商使用的模型名稱，例如 claude-opus-5-5。請選支援工具呼叫的模型。"}
+      zh-CN: {label: 模型, description: "提供商使用的模型名称，例如 claude-opus-5-5。请选支持工具调用的模型。"}
+    required: false
+    schema: {type: string, maxLength: 253}
+    patches:
+      - release: builder
+        patch: [{op: add, path: /agent/model, value: $value}]
+  - name: agentBaseUrl
+    label: Model endpoint
+    description: Another endpoint of the same API, such as a proxy or a server you run. Leave it empty for the provider's own.
+    locales:
+      zh-TW: {label: 模型端點, description: "同一種 API 的其他端點，例如代理或自己架的伺服器。留空就用供應商自己的端點。"}
+      zh-CN: {label: 模型端点, description: "同一种 API 的其他端点，例如代理或自己搭的服务器。留空就用提供商自己的端点。"}
+    required: false
+    schema: {type: string, maxLength: 2048}
+    patches:
+      - release: builder
+        patch: [{op: add, path: /agent/baseUrl, value: $value}]
+
+  # Nodes pull from zot over the host network, so the policy can't select
+  # them by Pod. It only limits zot to its registry port; pushes and source
+  # reads need a token.
+releases:
+  - name: network-policies
+    type: inline
+    namespace: zot
+    file: network-policies.yaml
+  # Before the chart: the CA that signs zot-tls, and the key that signs push
+  # tokens.
+  - name: tls
+    type: inline
+    namespace: zot
+    file: tls.yaml
+
+  - name: zot
+    type: helm
+    namespace: zot
+    repo: https://zotregistry.dev/helm-charts
+    chart: zot
+    version: 0.1.139
+    chartDigest: sha256:a3b7cefd23d6e7326ace40f27d619900d4427953d7637d1816b5757b5621a785
+    values:
+      # Pinned by digest; a tag alone can move.
+      image:
+        repository: ghcr.io/project-zot/zot
+        tag: v2.1.24@sha256:d8e106547699efc16c0267d7ff29efd7b17d93ecfc8c3b4d76437c2a690d9030
+      service:
+        # Anyone may pull: never on node ports (the chart's
+        # default is NodePort).
+        type: ClusterIP
+        port: 5000
+        # Empty here: Zeabur writes a free address at first install (see
+        # generated below), and the certificate below names it.
+        clusterIP: ""
+      httpGet:
+        # The probes must speak TLS once zot does.
+        scheme: HTTPS
+      # StatefulSet with a volumeClaimTemplate; images survive restarts.
+      persistence: true
+      pvc:
+        # One size for every cluster: volumeClaimTemplates can't change, so a
+        # new size would stop the upgrade. local-path ignores the size;
+        # on Longhorn, grow the claim when about 20 builds of a few apps no
+        # longer fit.
+        storage: 20Gi
+      # The restricted Pod Security level. The image has no user of its own,
+      # so any UID works; fsGroup gives it the volume and the mounted Secrets.
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      securityContext:
+        # A process gains no privilege that its parent lacks.
+        allowPrivilegeEscalation: false
+        capabilities:
+          # zot binds port 5000 and needs no capability.
+          drop: [ALL]
+      extraObjects:
+        # The serving certificate; the pod starts once its Secret exists.
+        # localhost and 127.0.0.1 let a node pull through a loopback
+        # port-forward; the last address is the fixed ClusterIP, or ::1 when
+        # there is none. zot reloads the certificate when cert-manager renews
+        # it.
+        - apiVersion: cert-manager.io/v1
+          kind: Certificate
+          metadata:
+            name: zot-tls
+            namespace: zot
+          spec:
+            secretName: zot-tls
+            dnsNames:
+              - zot.zot.svc
+              - zot.zot.svc.cluster.local
+              - localhost
+            ipAddresses:
+              - 127.0.0.1
+              - '{{ .Values.service.clusterIP | default "::1" }}'
+            privateKey:
+              algorithm: ECDSA
+              size: 256
+            issuerRef:
+              kind: Issuer
+              name: zot-ca
+        # A node's container runtime cannot resolve zot.zot.svc. On each node,
+        # this points it at the fixed ClusterIP, which kube-proxy routes and
+        # the certificate above names, with zot's CA: a hosts.toml in the
+        # registry directory of K3s, RKE2 or KubeSolo. containerd reads the
+        # file at each pull, so no restart is needed, and the distributions
+        # keep it when they restart. Without a fixed ClusterIP it writes
+        # nothing. The file and the CA stay on the node when zot goes.
+        - apiVersion: apps/v1
+          kind: DaemonSet
+          metadata:
+            name: zot-node
+            namespace: zot
+          spec:
+            selector:
+              matchLabels: {app.kubernetes.io/name: zot-node}
+            template:
+              metadata:
+                labels: {app.kubernetes.io/name: zot-node}
+              spec:
+                automountServiceAccountToken: false
+                # Every node pulls built images, the control plane too.
+                tolerations: [{operator: Exists}]
+                containers:
+                  - name: registry-host
+                    image: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+                    env:
+                      - name: ADDRESS
+                        value: '{{ .Values.service.clusterIP }}'
+                    command: [sh, -c]
+                    args:
+                      - |
+                        set -eu
+                        [ -n "$ADDRESS" ] || exec sleep 2147483647
+                        case "$ADDRESS" in
+                          *:*) at="[$ADDRESS]:5000" ;;
+                          *) at="$ADDRESS:5000" ;;
+                        esac
+                        put() { cmp -s "$1" "$2" && rm "$1" || mv "$1" "$2"; }
+                        while :; do
+                          for d in rancher/k3s/agent/etc/containerd/certs.d \
+                                   rancher/rke2/agent/etc/containerd/certs.d \
+                                   kubesolo/containerd/registry; do
+                            [ -d "/host/${d%/*}" ] || continue
+                            dir="$d/zot.zot.svc:5000"
+                            mkdir -p "/host/$dir"
+                            cp /ca/ca.crt "/host/$dir/.ca.crt"
+                            put "/host/$dir/.ca.crt" "/host/$dir/ca.crt"
+                            printf '%s\n' \
+                              "server = \"https://$at\"" "" \
+                              "[host.\"https://$at\"]" \
+                              '  capabilities = ["pull", "resolve"]' \
+                              "  ca = \"/var/lib/$dir/ca.crt\"" \
+                              > "/host/$dir/.hosts.toml"
+                            put "/host/$dir/.hosts.toml" "/host/$dir/hosts.toml"
+                          done
+                          # Picks up a new CA after cert-manager issues one.
+                          sleep 60
+                        done
+                    securityContext:
+                      # Root owns the registry directories on the node; no
+                      # capability is needed to write as their owner.
+                      runAsUser: 0
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities: {drop: [ALL]}
+                      seccompProfile: {type: RuntimeDefault}
+                    resources:
+                      requests: {cpu: 1m, memory: 4Mi}
+                      limits: {memory: 16Mi}
+                    volumeMounts:
+                      - {name: ca, mountPath: /ca, readOnly: true}
+                      - {name: var-lib, mountPath: /host}
+                volumes:
+                  - name: ca
+                    secret:
+                      secretName: zot-tls
+                      items: [{key: ca.crt, path: ca.crt}]
+                  # The registry directories of the three distributions.
+                  - name: var-lib
+                    hostPath: {path: /var/lib, type: Directory}
+      # The chart stores config in a Secret named zot-config and mounts it at
+      # /etc/zot. configFiles stays empty: the chart refuses both.
+      configFiles:
+        config.json: null
+      # The chart mounts config from its own Secret; no ConfigMap.
+      mountConfig: false
+      # The serving certificate. The pod waits for the Secret.
+      externalSecrets:
+        - secretName: zot-tls
+          mountPath: /tls
+      # Only tls.crt of zot-token-signer, to check tokens: zot never gets
+      # the key that signs them. The pod waits for the Secret.
+      extraVolumes:
+        - name: token
+          secret:
+            secretName: zot-token-signer
+            items:
+              - {key: tls.crt, path: tls.crt}
+      # bearer.cert reads it from here.
+      extraVolumeMounts:
+        - name: token
+          mountPath: /token
+          readOnly: true
+      config:
+        # Referrers and artifactType, which source archives use.
+        distSpecVersion: 1.1.1
+        # No search or UI extensions: they keep an index in memory. No
+        # read/write timeouts: the chart's 60s cuts off large layer pushes.
+        storage:
+          rootDirectory: /var/lib/registry
+          dedupe: true
+          gc: true
+          gcDelay: 2h
+          gcInterval: 1h
+          # Every untagged manifest goes after the delay; per repository, the
+          # 20 most recently pushed tags stay. Builder pushes one tag per
+          # commit, so 20 commits remain to roll back to.
+          retention:
+            delay: 2h
+            policies:
+              - repositories: ["**"]
+                deleteReferrers: true
+                deleteUntagged: true
+                keepTags:
+                  - mostRecentlyPushedCount: 20
+        http:
+          # All interfaces, so the Service reaches the pod.
+          address: 0.0.0.0
+          # The Service port.
+          port: "5000"
+          # The certificate and key from the zot-tls Secret.
+          tls:
+            cert: /tls/tls.crt
+            key: /tls/tls.key
+          # Pushes, deletes and source reads need a token from Zeabur Builder,
+          # signed with the key of zot-token-signer. A token names each
+          # repository exactly, such as team-a/api and team-a/api/source, and
+          # expires. zot checks such a request against the token alone, not
+          # against accessControl. realm is required, but clients send the
+          # token without asking it.
+          auth:
+            bearer:
+              realm: https://zot.zot.svc:5000/zot/auth/token
+              service: zot
+              cert: /token/tls.crt
+          # Requests without a token. zot applies the rule with the longest
+          # pattern, not the union of matches. Everyone pulls images. Nobody
+          # reads source archives (<namespace>/<build>/source).
+          accessControl:
+            repositories:
+              "**":
+                anonymousPolicy: [read]
+              "**/source":
+                policies: []
+        # Requests and errors only.
+        log:
+          level: info
+      resources:
+        # Idles near 50Mi without extensions, 70Mi after a push; pushes stream to disk.
+        requests: {cpu: 20m, memory: 104Mi}
+        limits: {memory: 512Mi}
+
+  - name: builder
+    type: helm
+    namespace: builder-system
+    chart: oci://ghcr.io/zeabur-oss/charts/zeabur-builder
+    version: 0.3.8
+    chartDigest: sha256:5ffd5523b44fa514376e47dcdb9005f595d5f6ae048253c66394080c7aa497df
+    values:
+      registry:
+        # zot above: images go to zot.zot.svc:5000/<namespace>/<build>.
+        host: zot.zot.svc:5000
+        # zot's token signer: each build pushes with a short-lived token for
+        # its own repositories only.
+        tokenSecretRef:
+          namespace: zot
+          name: zot-token-signer
+        # zot's CA. The controller follows this Secret and publishes the CA
+        # alone in builder-system/registry-ca, which buildkitd mounts and
+        # provides.registry.caSecretRef names.
+        caSecretRef:
+          namespace: zot
+          name: zot-tls
+        # The egress policy lets buildkitd reach zot's pods on 5000; every
+        # other private address stays blocked.
+        inCluster:
+          namespace: zot
+          podLabels: {app.kubernetes.io/name: zot}
+          port: 5000
+      resources:
+        # The controller only; each namespace's buildkitd sizes itself. Idles near 6Mi.
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {memory: 256Mi}
+      extraArgs:
+        # Each namespace's build cache. No --buildkitd-storage-class: the
+        # cache claims take the cluster's default class.
+        - --buildkitd-cache-size=10Gi
+      agent:
+        # Off: each Dockerfile it writes costs tokens, and the model reads the
+        # repository. A person turns it on.
+        enabled: false
+
+cluster:
+
+  provides:
+    capability: builds
+    registry:
+      host: zot.zot.svc:5000
+      caSecretRef: {name: registry-ca, key: ca.crt, namespace: builder-system}
+
+  detection:
+    crds: [builds.builder.zeabur.com]
+    helmCharts: [zeabur-builder]
+    workloads:
+      - kind: Deployment
+        labels: {app.kubernetes.io/name: zeabur-builder}
+
+  # zot's volumeClaimTemplate claims outlive the StatefulSet, with every image;
+  # Builder's CRDs stay, with every Build.
+  leftovers: [persistentvolumeclaims, customresourcedefinitions]
+
+  resources:
+    work:
+      - name: build
+        # The build pod, which the controller creates and no render shows. A copy
+        # of buildkitd.resources in the chart. Change it with the chart.
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {cpu: "1", memory: 1Gi}
+        # buildkitd running one small Railpack build, pushing to zot.
+        use: {memory: 500Mi}
+
+security:
+  summary: >
+    Zeabur Builder: a ClusterRole that manages Builds, BuildRuns and Jobs in
+    every namespace; reads Pods, Namespaces and ServiceAccounts; reads,
+    creates, updates and deletes Secrets in every namespace (the Git
+    credentials Builds name, and the copies it puts in build namespaces), and
+    reads the zot token signer.
+    Runs one privileged buildkitd per building namespace in its own namespace,
+    with a user namespace and an egress policy. An admission policy limits the
+    Jobs and StatefulSets it can create. zot: no RBAC, a ServiceAccount without
+    roles; serves the OCI registry API over TLS on port 5000 inside the
+    cluster. zot-node: a DaemonSet that runs as root on every node, without
+    capabilities, and writes zot's address and CA into the container
+    runtime's registry directory under /var/lib.
+  privileged: [zot-node]
+  risks:
+    - risk: "The zot-node pods run as root on every node and mount /var/lib of the node read-write, to write zot's address and CA into the registry directory of the container runtime. A flaw in the pod gives write access to everything under /var/lib."
+      mitigation: "The pod drops all capabilities, has a read-only root filesystem and no service account token, and does one job: it writes two files for each distribution. The image is pinned by digest."
+      locales:
+        zh-TW:
+          risk: "zot-node 的 Pod 在每個節點上以 root 執行，並以可寫入的方式掛載節點的 /var/lib，好把 zot 的位址和 CA 寫進容器執行環境的映像檔登錄目錄。Pod 出現漏洞時，攻擊者就能寫入 /var/lib 底下的所有東西。"
+          mitigation: "這個 Pod 移除了所有 capability，根檔案系統是唯讀的，也沒有 service account 權杖，只做一件事：替每種發行版寫兩個檔案。映像檔用 digest 固定。"
+        zh-CN:
+          risk: "zot-node 的 Pod 在每个节点上以 root 运行，并以可写的方式挂载节点的 /var/lib，好把 zot 的地址和 CA 写进容器运行时的镜像仓库目录。Pod 出现漏洞时，攻击者就能写入 /var/lib 下的所有东西。"
+          mitigation: "这个 Pod 移除了所有 capability，根文件系统是只读的，也没有 service account 令牌，只做一件事：为每种发行版写两个文件。镜像用 digest 固定。"

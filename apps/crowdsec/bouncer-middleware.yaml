@@ -1,0 +1,21 @@
+# Referenced from Traefik's entrypoints as crowdsec-bouncer@kubernetescrd.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: bouncer
+  namespace: crowdsec
+spec:
+  plugin:
+    crowdsec-bouncer:
+      enabled: true
+      # Local copy of decisions; requests never wait on LAPI.
+      crowdsecMode: stream
+      crowdsecLapiScheme: https
+      crowdsecLapiHost: crowdsec-service.crowdsec.svc.cluster.local:8080
+      # The CA from the ca release, which signs the LAPI certificate.
+      crowdsecLapiTlsCertificateAuthority: urn:k8s:secret:crowdsec-lapi-tls:ca.crt
+      # Read from the Secret in the Middleware's namespace.
+      crowdsecLapiKey: urn:k8s:secret:crowdsec-bouncer-key:key
+      # Fail open: if LAPI is unreachable, keep serving traffic.
+      updateMaxFailure: -1
+

@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/app.schema.json
+# One operator runs both the metrics and the logs stack from CRDs, and accepts
+# Prometheus operator objects so existing app manifests keep working.
+apiVersion: catalog.zeabur.com/v4
+kind: App
+
+metadata:
+  name: VictoriaMetrics operator
+  summary: Runs the metrics and log stores.
+  locales:
+    zh-TW:
+      summary: "執行指標與日誌的儲存服務。"
+    zh-CN:
+      summary: "运行指标和日志的存储服务。"
+  license: Apache-2.0
+  homepage: https://docs.victoriametrics.com/operator/
+
+scope: cluster
+
+# cert-manager issues the admission webhook certificate.
+requires: [{capability: certificates}]
+
+distributions: [k3s, rke2, kubesolo]
+
+kubeVersion: ">=1.25.0-0"
+
+releases:
+  - name: operator
+    type: helm
+    namespace: observability
+    releaseName: victoria-metrics-operator
+    chart: oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-operator
+    version: 0.69.0
+    chartDigest: sha256:d5a14921a8ecb46bc593b1101cc539b0d09dc29405f9560937d4a56cdf960cff
+    values:
+      # Pinned by digest; a tag alone can move.
+      image:
+        repository: victoriametrics/operator
+        tag: v0.76.0@sha256:c0655485e33b4bcac00839f4842778fa807a9344d33729684a14f26e5a1e2755
+      # The operator and the cleanup Job share this container context, which lacks a seccomp profile and runAsNonRoot; Pod Security restricted requires both.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      admissionWebhooks:
+        certManager:
+          # cert-manager issues the webhook certificate, so every render is identical.
+          enabled: true
+      crds:
+        # Delete VM objects before uninstall so finalizers don't block the namespace.
+        cleanup:
+          enabled: true
+          # Pinned by digest; a tag alone can move. The chart's default tag
+          # follows the cluster's Kubernetes version.
+          image:
+            repository: registry.k8s.io/kubectl
+            tag: v1.37.4@sha256:ffa73f706fa1bd37dee6b5300670334b0275a8754ac263f7623b1ff51e219c21
+      resources:
+        # The operator idles near 54Mi.
+        requests: {cpu: 10m, memory: 72Mi}
+        limits: {memory: 256Mi}
+      env:
+        # The config reloaders it adds to vmagent, vmalert and Alertmanager idle near 12Mi; its default asks 25Mi each.
+        - {name: VM_CONFIG_RELOADER_REQUEST_MEMORY, value: 16Mi}
+
+cluster:
+  provides: {capability: observability-operator}
+
+  detection:
+    crds: [vmsingles.operator.victoriametrics.com, vlsingles.operator.victoriametrics.com]
+    helmCharts: [victoria-metrics-operator]
+    workloads:
+      - kind: Deployment
+        labels: {app.kubernetes.io/name: victoria-metrics-operator}
+
+  leftovers:
+    # The chart annotates its CRDs helm.sh/resource-policy: keep.
+    - customresourcedefinitions
+    # The cleanup hook's RBAC outlives uninstall.
+    - clusterroles/victoria-metrics-operator-cleanup-hook
+    - clusterrolebindings/victoria-metrics-operator-cleanup-hook
+
+  health:
+    - name: operator
+      resource: {apiVersion: apps/v1, kind: Deployment, namespace: observability, name: victoria-metrics-operator}
+      timeout: 60s
+      advice: VictoriaMetrics and VictoriaLogs objects can't be created or changed until the operator and its webhook run. Check its pods with kubectl -n observability get pods.
+
+security:
+  summary: >
+    Manages VictoriaMetrics and VictoriaLogs objects and their workloads in all
+    namespaces. It can read every Secret, create pods in any namespace, and
+    create ClusterRoles and bindings, so its token equals cluster-admin.
+

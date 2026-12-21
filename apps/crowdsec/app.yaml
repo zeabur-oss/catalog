@@ -1,0 +1,241 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/app.schema.json
+# Blocks brute-force attempts and scanners that show up in Traefik's access
+# logs, for every app behind the ingress. It fails open, and the online API is
+# off by default.
+apiVersion: catalog.zeabur.com/v4
+kind: App
+
+metadata:
+  name: CrowdSec
+  summary: Blocks brute-force attempts and scanners before they reach your services.
+  locales:
+    zh-TW:
+      summary: "在暴力破解和掃描碰到服務之前就擋下來。"
+    zh-CN:
+      summary: "在暴力破解和扫描碰到服务之前就拦下来。"
+  license: MIT
+  homepage: https://www.crowdsec.net
+
+scope: cluster
+
+requires: [{component: traefik}, {capability: certificates}]
+
+distributions: [k3s, rke2, kubesolo]
+
+kubeVersion: ">=1.34.0-0"
+
+inputs:
+  # Zeabur makes each key once, at first install.
+  - name: bouncerKey
+    description: The Traefik bouncer uses this key to call the CrowdSec local API.
+    secretRef: {name: crowdsec-bouncer-key, key: key, namespace: crowdsec}
+    schema: {type: string}
+    generate: {type: random, bytes: 64, encoding: hex}
+  - name: lapiSecret
+    description: The local API (LAPI) signs agent sessions with this shared secret.
+    secretRef: {name: crowdsec-lapi, key: csLapiSecret, namespace: crowdsec}
+    schema: {type: string}
+    generate: {type: random, bytes: 64, encoding: hex}
+  - name: registrationToken
+    description: The chart's LAPI reads this token. Auto-registration is off, so nothing uses it.
+    secretRef: {name: crowdsec-lapi, key: registrationToken, namespace: crowdsec}
+    schema: {type: string}
+    generate: {type: random, bytes: 64, encoding: hex}
+
+  # The chart's own CA has no duration setting, so the CA comes from here.
+releases:
+  - name: ca
+    type: inline
+    namespace: crowdsec
+    file: ca.yaml
+
+  - name: crowdsec
+    type: helm
+    namespace: crowdsec
+    chart: oci://ghcr.io/crowdsecurity/helm-charts/crowdsec
+    version: 0.24.3
+    chartDigest: sha256:cae3cb95b97e0e4de1e19060adf7ebe7ece799b9a0a9620294e2118a9822178b
+    values:
+      # Pinned by digest; a tag alone can move.
+      image:
+        repository: crowdsecurity/crowdsec
+        tag: v1.8.2@sha256:65b74942f7e7ed5c60fde4ac15fc4ba715904c398c8b16dd451f4907d90347d4
+      # The runtime on k3s and mainstream distributions.
+      container_runtime: containerd
+      tls:
+        # Agents sign in with a cert-manager client certificate instead of
+        # registering a machine name, which a restarted Pod would reuse
+        # (crowdsecurity/helm-charts#252).
+        enabled: true
+        certManager:
+          # The ca release.
+          issuerRef: {name: crowdsec-ca, kind: Issuer}
+          # Ten years: CrowdSec agents load their client certificate once
+          # and never reload it (crowdsecurity/crowdsec#2810). Shorten this
+          # once they do.
+          duration: 87600h
+          renewBefore: 720h
+          secretTemplate:
+            # The chart writes an empty secretTemplate without one, which
+            # fails schema validation.
+            labels: {app.kubernetes.io/part-of: crowdsec}
+      config:
+        parsers:
+          s02-enrich:
+            # crowdsecurity/whitelists skips private ranges but not RFC 6598.
+            # Tailscale and source NAT in front of Traefik use it, so a ban
+            # there would block a node and every site behind it.
+            shared-address-space.yaml: |
+              name: zeabur/shared-address-space
+              description: Never ban RFC 6598 shared address space (100.64.0.0/10).
+              whitelist:
+                reason: node, tailnet or source-NAT address
+                cidr: ["100.64.0.0/10"]
+        # Replaces the chart's default, which turns on token registration.
+        # Merged into the image's config.yaml, which keeps its flush max_items
+        # and max_age.
+        config.yaml.local: |
+          db_config:
+            flush:
+              agents_autodelete:
+                # Deletes the machine a restarted agent leaves behind.
+                cert: 7d
+      secrets:
+        externalSecret:
+          # Secrets of the component, not chart-generated, so every render is identical.
+          name: crowdsec-lapi
+      agent:
+        wait_for_lapi:
+          image:
+            # The agent's image has nc; the chart's busybox has no digest.
+            repository: crowdsecurity/crowdsec
+            tag: v1.8.2@sha256:65b74942f7e7ed5c60fde4ac15fc4ba715904c398c8b16dd451f4907d90347d4
+        acquisition:
+          # Traefik's JSON access log: from the catalog, then packaged by k3s
+          # and by RKE2. A pattern without files only logs a warning.
+          - namespace: traefik
+            podName: traefik-*
+            program: traefik
+          - namespace: kube-system
+            podName: traefik-*
+            program: traefik
+          - namespace: kube-system
+            podName: rke2-traefik-*
+            program: traefik
+        env:
+          # Parsers and scenarios for Traefik plus generic HTTP attacks.
+          - name: COLLECTIONS
+            value: crowdsecurity/traefik
+        resources:
+          # Chart asks 250Mi; an idle agent uses under 100Mi.
+          requests: {cpu: 20m, memory: 48Mi}
+          limits: {memory: 192Mi}
+      lapi:
+        env:
+          # No data leaves the cluster unless the user opts in.
+          - name: DISABLE_ONLINE_API
+            value: "true"
+          # Registers the Traefik bouncer with the Secret crowdsec-bouncer-key.
+          - name: BOUNCER_KEY_traefik
+            valueFrom:
+              secretKeyRef: {name: crowdsec-bouncer-key, key: key}
+        persistentVolume:
+          data:
+            # SQLite decisions and bouncer registrations.
+            enabled: true
+          config:
+            # Agents sign in with certificates, and a kept credentials file with a login would clash.
+            enabled: false
+        resources:
+          # Chart asks 500Mi; LAPI on SQLite idles far below.
+          requests: {cpu: 20m, memory: 64Mi}
+          limits: {memory: 256Mi}
+
+  - name: bouncer-middleware
+    type: inline
+    namespace: crowdsec
+    file: bouncer-middleware.yaml
+
+cluster:
+  provides: {capability: intrusion-prevention}
+
+  detection:
+    helmCharts: [crowdsec]
+    workloads:
+      - kind: Deployment
+        labels: {k8s-app: crowdsec, type: lapi}
+
+  contributes:
+    - target: {component: traefik, release: traefik}
+      values:
+        experimental:
+          plugins:
+            # Downloaded from plugins.traefik.io at start.
+            crowdsec-bouncer:
+              moduleName: github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
+              version: v1.8.3
+        ports:
+          web:
+            http:
+              # Every request passes the bouncer; no app opts in.
+              middlewares: [crowdsec-bouncer@kubernetescrd]
+          websecure:
+            http:
+              # Same as web.
+              middlewares: [crowdsec-bouncer@kubernetescrd]
+        # A Traefik that the distribution packages gets only these values.
+        accessLog:
+          enabled: true
+          format: json
+          fields:
+            defaultMode: drop
+            names:
+              # CrowdSec's scenarios key on the client address.
+              ClientHost: keep
+              RequestHost: keep
+              RequestMethod: keep
+              RequestPath: keep
+              RequestProtocol: keep
+              DownstreamStatus: keep
+              DownstreamContentSize: keep
+              RequestContentSize: keep
+              Duration: keep
+              RouterName: keep
+              StartUTC: keep
+            headers:
+              # Headers carry cookies and bearer tokens.
+              defaultMode: drop
+              names:
+                # Bot scenarios match on the user agent.
+                User-Agent: keep
+            queryParameters:
+              # Query strings carry OAuth codes and signed-URL secrets.
+              defaultMode: drop
+
+  leftovers: [persistentvolumeclaims]
+
+security:
+  summary: >
+    The agent reads node log files read-only. Its certificate gives a
+    machine's rights to send and read alerts and to delete decisions.
+  baseline: [crowdsec-lapi]
+  privileged: [crowdsec-agent]
+  risks:
+    - risk: "The agent runs on every node with the node's /var/log mounted, and it runs without the restricted settings. It reads every log file there, which can hold addresses, user names and tokens in URLs."
+      mitigation: "The mount is read-only, and the agent only sends alerts to the local API. Keep the acquisition list to the logs you need."
+      locales:
+        zh-TW:
+          risk: "代理在每個節點上執行，掛載節點的 /var/log，也沒有套用受限等級的設定。它能讀到那裡的每個日誌檔，裡面可能有位址、使用者名稱和網址裡的權杖。"
+          mitigation: "掛載是唯讀的，代理只會把警示送到本機 API。只收集你需要的日誌就好。"
+        zh-CN:
+          risk: "代理在每个节点上运行，挂载节点的 /var/log，也没有应用受限级别的设置。它能读到那里的每个日志文件，里面可能有地址、用户名和网址里的令牌。"
+          mitigation: "挂载是只读的，代理只会把告警发到本地 API。只采集你需要的日志就好。"
+    - risk: "The local API pod doesn't set the restricted settings: a non-root user, no privilege escalation, all capabilities dropped and a seccomp profile. A flaw in it gives more room on the node than a restricted pod would."
+      mitigation: "It has no host mounts and isn't privileged. Only the agents, the bouncer and cluster administrators can call it."
+      locales:
+        zh-TW:
+          risk: "本機 API 的 Pod沒有套用受限等級的設定：非 root 使用者、禁止提權、移除所有 capability 和 seccomp 設定檔。它出現漏洞時，攻擊者在節點上能做的事會比受限的 Pod 多。"
+          mitigation: "它沒有掛載節點目錄，也不是特權模式。只有代理、bouncer 和叢集管理員能呼叫它。"
+        zh-CN:
+          risk: "本地 API 的 Pod没有应用受限级别的设置：非 root 用户、禁止提权、移除所有 capability 和 seccomp 配置。它出现漏洞时，攻击者在节点上能做的事会比受限的 Pod 多。"
+          mitigation: "它没有挂载节点目录，也不是特权模式。只有代理、bouncer 和集群管理员能调用它。"

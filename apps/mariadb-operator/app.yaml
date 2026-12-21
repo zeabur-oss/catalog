@@ -1,0 +1,136 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/app.schema.json
+# Runs MariaDB from a MariaDB object in the tenant's namespace, standalone or
+# replicated, with users, grants and databases as objects and backups to S3. A
+# MySQL-compatible database under an OSI licence.
+apiVersion: catalog.zeabur.com/v4
+kind: App
+
+metadata:
+  name: MariaDB Operator
+  # The operator is MIT; the MariaDB Server images it runs are GPL-2.0.
+  summary: Runs MariaDB databases, a MySQL-compatible choice, with backups to S3.
+  locales:
+    zh-TW:
+      summary: "執行與 MySQL 相容的 MariaDB 資料庫，並備份到 S3。"
+    zh-CN:
+      summary: "运行与 MySQL 兼容的 MariaDB 数据库，并备份到 S3。"
+  license: MIT AND GPL-2.0-only
+  homepage: https://github.com/mariadb-operator/mariadb-operator
+
+scope: cluster
+
+# The webhook's serving certificate comes from cert-manager.
+requires: [{capability: certificates}]
+
+distributions: [k3s, rke2, kubesolo]
+
+kubeVersion: ">=1.26.0-0"
+
+  # Its own chart so CRDs upgrade before the operator, as upstream installs it.
+releases:
+  - name: mariadb-operator-crds
+    type: helm
+    namespace: mariadb-operator
+    repo: https://helm.mariadb.com/mariadb-operator
+    chart: mariadb-operator-crds
+    version: 26.10.2
+    chartDigest: sha256:08c3540473c3e78a130eec47817257c866eab87549d4e6c1a8f7396827e971b0
+
+  - name: mariadb-operator
+    type: helm
+    namespace: mariadb-operator
+    repo: https://helm.mariadb.com/mariadb-operator
+    chart: mariadb-operator
+    version: 26.10.2
+    chartDigest: sha256:db364a229041e55bcd58e79dbdc723a8ff33e2a512c47551d1502cd7b0c75e07
+    values:
+      # Pinned by digest; a tag alone can move.
+      image:
+        repository: ghcr.io/mariadb-operator/mariadb-operator
+        tag: 26.10.2@sha256:f4b1f260a85f52ba54e537eb18ec9f7502aaa5d3234ce84f07cc43481d6a3076
+      crds:
+        # From the mariadb-operator-crds release.
+        enabled: false
+      extraEnv:
+        # With client-go's streaming list, the controllers start 90 s or more late
+        # on a new KubeSolo cluster, often past their cache-sync limit, and the
+        # manager exits.
+        - {name: KUBE_FEATURE_WatchListClient, value: "false"}
+      webhook:
+        # The operator image, pinned by digest.
+        image:
+          repository: ghcr.io/mariadb-operator/mariadb-operator
+          tag: 26.10.2@sha256:f4b1f260a85f52ba54e537eb18ec9f7502aaa5d3234ce84f07cc43481d6a3076
+        cert:
+          certManager:
+            # cert-manager issues the webhook certificate, so the chart's
+            # cert-controller Deployment is not installed.
+            enabled: true
+        # Restricted Pod Security; the chart sets none.
+        podSecurityContext:
+          runAsNonRoot: true
+          seccompProfile: {type: RuntimeDefault}
+        # Restricted Pod Security; the chart sets none.
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        resources:
+          # Only admits MariaDB objects.
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 128Mi}
+      # Restricted Pod Security; the chart sets none.
+      podSecurityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      # Restricted Pod Security; the chart sets none.
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
+      resources:
+        # The chart sets none; grows with MariaDB objects.
+        requests: {cpu: 10m, memory: 64Mi}
+        limits: {memory: 256Mi}
+
+cluster:
+  provides: {capability: databases}
+
+  detection:
+    crds: [mariadbs.k8s.mariadb.com]
+    helmCharts: [mariadb-operator]
+    workloads:
+      - kind: Deployment
+        labels: {app.kubernetes.io/name: mariadb-operator}
+
+  leftovers: [persistentvolumeclaims]
+
+  health:
+    - name: operator
+      resource: {apiVersion: apps/v1, kind: Deployment, namespace: mariadb-operator, name: mariadb-operator}
+      timeout: 60s
+      advice: MariaDB servers aren't created or changed until the MariaDB operator runs. Check its pods with kubectl -n mariadb-operator get pods.
+    - name: webhook
+      resource: {apiVersion: apps/v1, kind: Deployment, namespace: mariadb-operator, name: mariadb-operator-webhook}
+      timeout: 60s
+      advice: MariaDB objects can't be created or changed until the MariaDB operator webhook runs. Check its pods with kubectl -n mariadb-operator get pods.
+
+  # Backups and restores name their MariaDB in spec.mariaDbRef; a Backup with
+  # spec.schedule runs through a CronJob it owns.
+  placement:
+    - apiVersion: k8s.mariadb.com/v1alpha1
+      kind: Backup
+      capability: backups
+      parent:
+        name: {path: spec.mariaDbRef.name, apiVersion: k8s.mariadb.com/v1alpha1, kind: MariaDB}
+      run: {unlessSet: spec.schedule}
+    - apiVersion: k8s.mariadb.com/v1alpha1
+      kind: Restore
+      capability: backups
+      parent:
+        name: {path: spec.mariaDbRef.name, apiVersion: k8s.mariadb.com/v1alpha1, kind: MariaDB}
+      run: {}
+
+security:
+  summary: Manages pods, Services, Secrets, PVCs, Jobs and RBAC for MariaDB objects in every namespace.
+

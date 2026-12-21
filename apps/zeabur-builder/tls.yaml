@@ -1,0 +1,62 @@
+# Signs the CA below; nothing else uses it.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: zot-selfsigned
+  namespace: zot
+spec:
+  selfSigned: {}
+---
+# A CA of its own: no public CA signs *.svc names. Nodes and buildkitd
+# trust ca.crt from the zot-tls Secret; to use a CA you already
+# distribute, point zot-tls at your own issuer instead. Ten years,
+# because every node holds a copy and rotating it means redistributing.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: zot-ca
+  namespace: zot
+spec:
+  isCA: true
+  commonName: zot-ca
+  secretName: zot-ca
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    kind: Issuer
+    name: zot-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: zot-ca
+  namespace: zot
+spec:
+  ca:
+    secretName: zot-ca
+---
+# The key that signs push tokens. Zeabur Builder reads tls.key and signs
+# a short-lived token for each push; zot checks it with tls.crt. Only
+# the key matters, so a renewal keeps it (rotationPolicy: Never). zot
+# reads tls.crt once at start: to rotate the key, delete the Secret
+# zot-token-signer, wait for cert-manager to issue it again, and restart
+# zot.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: zot-token-signer
+  namespace: zot
+spec:
+  commonName: zot-token-signer
+  secretName: zot-token-signer
+  duration: 87600h
+  privateKey:
+    algorithm: Ed25519
+    encoding: PKCS8
+    rotationPolicy: Never
+  issuerRef:
+    kind: Issuer
+    name: zot-selfsigned
+

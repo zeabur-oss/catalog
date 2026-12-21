@@ -1,0 +1,14 @@
+# Alerts carry command lines and file paths, so only namespace admins
+# (the built-in admin role, by aggregation) read their namespace's
+# report. Bind this role in a namespace to let others read it too.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: falco-alert-reader
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+rules:
+  - apiGroups: [wgpolicyk8s.io]
+    resources: [policyreports]
+    verbs: [get, list, watch]
+

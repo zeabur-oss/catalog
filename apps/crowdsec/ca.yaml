@@ -1,0 +1,24 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: {name: crowdsec-selfsigned, namespace: crowdsec}
+spec: {selfSigned: {}}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: crowdsec-ca, namespace: crowdsec}
+spec:
+  isCA: true
+  commonName: crowdsec-ca
+  secretName: crowdsec-ca
+  # Ten years, like the certificates it signs.
+  duration: 87600h
+  renewBefore: 720h
+  privateKey: {algorithm: ECDSA, size: 256}
+  issuerRef: {name: crowdsec-selfsigned, kind: Issuer}
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: {name: crowdsec-ca, namespace: crowdsec}
+spec:
+  ca: {secretName: crowdsec-ca}
+

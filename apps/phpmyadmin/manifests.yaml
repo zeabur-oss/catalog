@@ -1,0 +1,125 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phpmyadmin
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/phpmyadmin/
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app.kubernetes.io/name: phpmyadmin}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: phpmyadmin, templates.zeabur.com/template: phpmyadmin}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 33
+        runAsGroup: 33
+        fsGroup: 33
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: config
+          image: docker.io/phpmyadmin:5.2.3@sha256:fdc649bd0f1aeef696807e6fe26fb727ccb82aea8505cf2740719b0132ab4fcd
+          command:
+            - sh
+            - -ec
+            - |
+              cp -RP /etc/phpmyadmin/. /work/phpmyadmin/
+              cp -RP /etc/apache2/. /work/apache2/
+              printf "<?php\n\$cfg['blowfish_secret'] = '%s';\n" "$BLOWFISH_SECRET" > /work/phpmyadmin/config.secret.inc.php
+              touch /work/phpmyadmin/config.user.inc.php
+              sed -i 's/^Listen 80$/Listen 8080/' /work/apache2/ports.conf
+              sed -i 's/<VirtualHost \*:80>/<VirtualHost *:8080>/' /work/apache2/sites-available/000-default.conf
+          env:
+            - name: BLOWFISH_SECRET
+              valueFrom:
+                secretKeyRef: {name: phpmyadmin-secrets, key: blowfish-secret}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 64Mi}
+          volumeMounts:
+            - {name: etc, mountPath: /work/phpmyadmin, subPath: phpmyadmin}
+            - {name: etc, mountPath: /work/apache2, subPath: apache2}
+      containers:
+        - name: phpmyadmin
+          image: docker.io/phpmyadmin:5.2.3@sha256:fdc649bd0f1aeef696807e6fe26fb727ccb82aea8505cf2740719b0132ab4fcd
+          command: [apache2-foreground]
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: DOMAIN, value: example.com}
+            - {name: PMA_HOST, value: mariadb}
+            - {name: PMA_PORT, value: "3306"}
+            - {name: PMA_ABSOLUTE_URI, value: "https://$(DOMAIN)/"}
+            - {name: UPLOAD_LIMIT, value: 64M}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          startupProbe:
+            httpGet: {path: /, port: http}
+            failureThreshold: 30
+            periodSeconds: 2
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 20
+          volumeMounts:
+            - {name: etc, mountPath: /etc/phpmyadmin, subPath: phpmyadmin, readOnly: true}
+            - {name: etc, mountPath: /etc/apache2, subPath: apache2, readOnly: true}
+            - {name: scratch, mountPath: /sessions, subPath: sessions}
+            - {name: scratch, mountPath: /var/www/html/tmp, subPath: cache}
+            - {name: scratch, mountPath: /var/run/apache2, subPath: run}
+            - {name: scratch, mountPath: /var/lock/apache2, subPath: lock}
+            - {name: scratch, mountPath: /tmp, subPath: tmp}
+      volumes:
+        - name: etc
+          emptyDir: {sizeLimit: 16Mi}
+        - name: scratch
+          emptyDir: {sizeLimit: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: phpmyadmin
+spec:
+  selector: {app.kubernetes.io/name: phpmyadmin}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: phpmyadmin
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [example.com]
+      secretName: phpmyadmin-tls
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: phpmyadmin
+                port: {name: http}

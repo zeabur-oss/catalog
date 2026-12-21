@@ -1,0 +1,259 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/app.schema.json
+# Block storage replicated across nodes: a volume survives losing its node,
+# follows its pod to another node, and can be expanded in place. The values keep
+# one replica and leave local-path the default class; on more nodes, raise
+# defaultSettings.defaultReplicaCount. On one node it still gives expandable
+# volumes and snapshots. The class longhorn-local keeps one replica on the
+# node that runs the pod, for data that needs no copy on another node.
+apiVersion: catalog.zeabur.com/v4
+kind: App
+
+metadata:
+  name: Longhorn
+  summary: Keeps copies of each volume on other nodes, so it survives losing a node.
+  locales:
+    zh-TW:
+      summary: "把每個磁碟區另外複製一份到其他節點，節點故障時資料仍在。"
+    zh-CN:
+      summary: "把每个卷另外复制一份到其他节点，节点故障时数据仍在。"
+  license: Apache-2.0
+  homepage: https://longhorn.io
+
+scope: cluster
+
+# On KubeSolo v1.2.3 its driver deployer never becomes available, and a
+# KubeSolo install has one node, so there is no other node to copy to.
+distributions: [k3s, rke2]
+
+kubeVersion: ">=1.34.0-0"
+
+inputs:
+  # Zeabur suggests the copies and the default class when the node count changes.
+  - name: replicaCount
+    label: Volume copies
+    description: How many copies of each new volume of the class longhorn Longhorn keeps, each on another node. Longhorn suggests 3 with three or more nodes, otherwise 2, and 1 on one node. Existing volumes keep their count; change it on each volume in the Longhorn UI.
+    locales:
+      zh-TW: {label: 磁碟區副本數, description: "longhorn 這個類別的每個新磁碟區要保留幾份副本，每份放在不同節點。三個以上節點時建議 3，兩個節點建議 2，單一節點用 1。已有的磁碟區維持原本的份數，要改請到 Longhorn 介面逐個磁碟區調整。"}
+      zh-CN: {label: 卷副本数, description: "longhorn 这个类的每个新卷要保留几份副本，每份放在不同节点。三个及以上节点时建议 3，两个节点建议 2，单个节点用 1。已有的卷保持原来的份数，要改请到 Longhorn 界面逐个卷调整。"}
+    required: false
+    schema: {type: integer, minimum: 1, maximum: 20, default: 1}
+    patches:
+      - release: longhorn
+        patch: [{op: replace, path: /defaultSettings/defaultReplicaCount, value: $value}]
+  - name: defaultClass
+    label: Default storage class
+    description: Make longhorn the default StorageClass, so claims without a class use it. Leave it off where another default class exists, such as local-path on k3s.
+    locales:
+      zh-TW: {label: 設為預設儲存類別, description: "把 longhorn 設為預設的 StorageClass，沒指定類別的申請就會用它。叢集已有別的預設類別時（例如 k3s 上的 local-path）請保持關閉。"}
+      zh-CN: {label: 设为默认存储类, description: "把 longhorn 设为默认的 StorageClass，没指定类的申请就会用它。集群已有别的默认类时（例如 k3s 上的 local-path）请保持关闭。"}
+    required: false
+    schema: {type: boolean, default: false}
+    patches:
+      - release: longhorn
+        patch: [{op: replace, path: /persistence/defaultClass, value: $value}]
+  - name: attacherReplicas
+    label: Attacher pods
+    description: Pods of the CSI attacher. More than one keeps attaching volumes while a node is down.
+    locales:
+      zh-TW: {label: Attacher Pod 數, description: "CSI attacher 的 Pod 數。多於一個時，節點停機期間仍能掛載磁碟區。"}
+      zh-CN: {label: Attacher Pod 数, description: "CSI attacher 的 Pod 数。多于一个时，节点停机期间仍能挂载卷。"}
+    required: false
+    schema: {type: integer, minimum: 1, default: 1}
+    patches:
+      - release: longhorn
+        patch: [{op: replace, path: /csi/attacherReplicaCount, value: $value}]
+  - name: provisionerReplicas
+    label: Provisioner pods
+    description: Pods of the CSI provisioner. More than one keeps creating volumes while a node is down.
+    locales:
+      zh-TW: {label: Provisioner Pod 數, description: "CSI provisioner 的 Pod 數。多於一個時，節點停機期間仍能建立磁碟區。"}
+      zh-CN: {label: Provisioner Pod 数, description: "CSI provisioner 的 Pod 数。多于一个时，节点停机期间仍能创建卷。"}
+    required: false
+    schema: {type: integer, minimum: 1, default: 1}
+    patches:
+      - release: longhorn
+        patch: [{op: replace, path: /csi/provisionerReplicaCount, value: $value}]
+  - name: resizerReplicas
+    label: Resizer pods
+    description: Pods of the CSI resizer. More than one keeps growing volumes while a node is down.
+    locales:
+      zh-TW: {label: Resizer Pod 數, description: "CSI resizer 的 Pod 數。多於一個時，節點停機期間仍能擴充磁碟區。"}
+      zh-CN: {label: Resizer Pod 数, description: "CSI resizer 的 Pod 数。多于一个时，节点停机期间仍能扩容卷。"}
+    required: false
+    schema: {type: integer, minimum: 1, default: 1}
+    patches:
+      - release: longhorn
+        patch: [{op: replace, path: /csi/resizerReplicaCount, value: $value}]
+  - name: snapshotterReplicas
+    label: Snapshotter pods
+    description: Pods of the CSI snapshotter. More than one keeps taking snapshots while a node is down.
+    locales:
+      zh-TW: {label: Snapshotter Pod 數, description: "CSI snapshotter 的 Pod 數。多於一個時，節點停機期間仍能建立快照。"}
+      zh-CN: {label: Snapshotter Pod 数, description: "CSI snapshotter 的 Pod 数。多于一个时，节点停机期间仍能创建快照。"}
+    required: false
+    schema: {type: integer, minimum: 1, default: 1}
+    patches:
+      - release: longhorn
+        patch: [{op: replace, path: /csi/snapshotterReplicaCount, value: $value}]
+  - name: globalManagerReplicas
+    label: Global manager pods
+    description: Pods of the global manager. One leads and the others wait to take over when its node is down.
+    locales:
+      zh-TW: {label: Global manager Pod 數, description: "global manager 的 Pod 數。一個負責運作，其他的待命，在它的節點停機時接手。"}
+      zh-CN: {label: Global manager Pod 数, description: "global manager 的 Pod 数。一个负责运行，其他的待命，在它的节点停机时接手。"}
+    required: false
+    schema: {type: integer, minimum: 1, default: 1}
+    patches:
+      - release: longhorn
+        patch: [{op: replace, path: /longhornGlobalManager/replicas, value: $value}]
+
+# Every node needs, before install: open-iscsi with iscsid running and the
+# iscsi_tcp module loaded (volumes attach over iSCSI on the node), an NFSv4
+# client for ReadWriteMany volumes and NFS backups, and bash, curl, findmnt,
+# grep, awk, blkid and lsblk. multipathd claims Longhorn's iSCSI disks unless
+# they are blacklisted (https://longhorn.io/kb/troubleshooting-volume-with-multipath/).
+# `longhornctl check preflight` checks a node; each Node object's conditions
+# (kubectl get nodes.longhorn.io) show the same after install.
+#
+# Backups: the velero component sets up file-system backups. They read
+# Longhorn volumes like any other. CSI snapshots need the snapshot
+# CRDs and controller (RKE2 ships them) and a VolumeSnapshotClass for
+# driver.longhorn.io; type "snap" stays on the cluster's own disks, type
+# "bak" needs Longhorn's own backup target, which is left unset here.
+releases:
+  - name: longhorn
+    type: helm
+    namespace: longhorn-system
+    repo: https://charts.longhorn.io
+    chart: longhorn
+    version: 1.13.0
+    chartDigest: sha256:e57f010d2a8bcf0da5b8b03ffecf49c5bc35ddc2663588ce8f22b7567b6133ed
+    values:
+      # Pinned by digest; a tag alone can move.
+      image:
+        longhorn:
+          manager:
+            repository: longhornio/longhorn-manager
+            tag: v1.13.0@sha256:7372f3c59239e9a67c0017b3af32fabdf08c4dcc0631140161da9a47e3b142f0
+          shareManager:
+            repository: longhornio/longhorn-share-manager
+            tag: v1.13.0@sha256:53950f78b7af38b8a943c298cd3020622191a4661a13036f69d83c154cc8690d
+          ui:
+            repository: longhornio/longhorn-ui
+            tag: v1.13.0@sha256:f22fb0254ae50195c1635ce428dfae26375956b3d7bd39640fae8fe33a236023
+      persistence:
+        # 0: the class names no replica count, so each new volume takes
+        # default-replica-count below, which can change at any time. The
+        # chart always writes numberOfReplicas; Longhorn's volume webhook
+        # replaces 0 with that setting (webhook/resources/volume/mutator.go).
+        defaultClassReplicaCount: 0
+        # Volumes outlive their claims only when a person asks for it, as with local-path.
+        reclaimPolicy: Delete
+        # local-path stays the default: on one node it is faster, and
+        # Longhorn is for volumes that need to grow.
+        defaultClass: false
+      defaultSettings:
+        # One node: a second replica would sit on the same disk. It applies
+        # to new volumes only; each volume keeps its own count.
+        defaultReplicaCount: 1
+        # With fewer nodes than replicas, volumes still attach (degraded) and gain
+        # their missing replicas as nodes join, so a volume asking for 3 gives
+        # min(3, nodes) copies.
+        allowVolumeCreationWithDegradedAvailability: true
+        # Spread existing replicas onto nodes that join later.
+        replicaAutoBalance: best-effort
+        # No calls to Longhorn's upgrade server; versions change with the catalog.
+        upgradeChecker: false
+        allowCollectingLonghornUsageMetrics: false
+        # After a Longhorn upgrade, move attached volumes to the new engine one
+        # node at a time; otherwise they stay on the old one until done by hand.
+        concurrentAutomaticEngineUpgradePerNodeLimit: 1
+      longhornUI:
+        # No login: it acts as Longhorn's admin. ClusterIP only (the chart's
+        # default, no Ingress); reach it with kubectl port-forward.
+        replicas: 1
+      longhornManager:
+        resources:
+          # The chart sets none. No limit: killing the manager stalls attach
+          # and detach on its node.
+          requests: {cpu: 25m, memory: 128Mi}
+      csi:
+        # One node: the chart's three replicas of each sidecar gain nothing.
+        attacherReplicaCount: 1
+        provisionerReplicaCount: 1
+        resizerReplicaCount: 1
+        snapshotterReplicaCount: 1
+      longhornGlobalManager:
+        # One node: the chart's three warm standbys gain nothing.
+        replicas: 1
+
+  # One replica on the node that runs the pod, with no copy on another node:
+  # for data that is cheap to lose or that copies itself, such as metrics,
+  # logs, a build cache or a database with its own replicas. It keeps
+  # Longhorn's size limit, expansion and snapshots. When the node is down,
+  # the volume waits for it. StorageClass parameters cannot change; a new
+  # value here needs the class deleted first.
+  - name: local-class
+    type: inline
+    namespace: longhorn-system
+    file: local-class.yaml
+
+  # The UI has no login and the chart's own policies leave it open to every
+  # pod. kubectl port-forward does not pass through NetworkPolicies, so it
+  # still works.
+  - name: ui-policy
+    type: inline
+    namespace: longhorn-system
+    file: ui-policy.yaml
+
+cluster:
+  provides: {capability: replicated-storage}
+
+  detection:
+    crds: [volumes.longhorn.io, engines.longhorn.io]
+    csiDrivers: [driver.longhorn.io]
+    helmCharts: [longhorn]
+    workloads:
+      - kind: DaemonSet
+        labels: {app: longhorn-manager}
+
+  # The manager creates the storage class longhorn-static itself, without an
+  # owner, and Longhorn's uninstall deletes only the class longhorn.
+  leftovers: [storageclasses/longhorn-static]
+
+  health:
+    # Longhorn's own checks of each node: packages, modules, disk space.
+    - name: nodes-ready
+      resource: {apiVersion: longhorn.io/v1beta2, kind: Node, namespace: longhorn-system, selector: {}}
+      condition: Ready
+      timeout: 60s
+      advice: "The message above names what the node lacks for Longhorn, such as open-iscsi, an NFS client or a kernel module. Install it on that node; the check passes once Longhorn finds it."
+
+security:
+  summary: >
+    Privileged pods on every node: they mount /dev, /proc, /boot, /etc and
+    /var/lib/longhorn from the host, run iscsiadm and mount in the host's
+    namespaces, and manage pods, PVs and storage classes cluster-wide. The
+    chart binds the longhorn-support-bundle ServiceAccount to cluster-admin;
+    only support bundle pods mount its token.
+  baseline: [longhorn-driver-deployer, longhorn-global-manager, longhorn-ui, longhorn-post-upgrade, longhorn-uninstall]
+  privileged: [longhorn-manager, longhorn-pre-upgrade]
+  risks:
+    - risk: "The manager pods run privileged on every node and mount /dev, /proc, /boot, /etc and /var/lib/longhorn of the host. The pre-upgrade Job is privileged too, and so are the instance managers that Longhorn starts. A flaw in one gives root on the node and access to the data of every volume."
+      mitigation: "Longhorn is for clusters whose administrators already hold the nodes. Keep it up to date, and don't give other workloads access to the longhorn-system namespace."
+      locales:
+        zh-TW:
+          risk: "Manager 的 Pod 在每個節點上以特權模式執行，並掛載主機的 /dev、/proc、/boot、/etc 和 /var/lib/longhorn。升級前的 Job 也是特權模式，Longhorn 啟動的 instance manager 也一樣。其中一個出現漏洞，攻擊者就能取得節點的 root 權限，並讀到每個磁碟區的資料。"
+          mitigation: "Longhorn 適合節點本來就由管理員掌握的叢集。請保持在最新版，也不要讓其他工作負載取得 longhorn-system 命名空間的權限。"
+        zh-CN:
+          risk: "Manager 的 Pod 在每个节点上以特权模式运行，并挂载主机的 /dev、/proc、/boot、/etc 和 /var/lib/longhorn。升级前的 Job 也是特权模式，Longhorn 启动的 instance manager 也一样。其中一个出现漏洞，攻击者就能获得节点的 root 权限，并读到每个卷的数据。"
+          mitigation: "Longhorn 适合节点本来就由管理员掌握的集群。请保持在最新版，也不要让其他工作负载获得 longhorn-system 命名空间的权限。"
+    - risk: "The driver deployer, global manager, UI and the upgrade and uninstall Jobs doesn't set the restricted settings: a non-root user, no privilege escalation, all capabilities dropped and a seccomp profile. A flaw in it gives more room on the node than a restricted pod would."
+      mitigation: "They have no host mounts and aren't privileged. The UI has no sign-in and is reachable only inside the cluster, so use kubectl port-forward."
+      locales:
+        zh-TW:
+          risk: "Driver deployer、global manager、介面和升級、解除安裝的 Job沒有套用受限等級的設定：非 root 使用者、禁止提權、移除所有 capability 和 seccomp 設定檔。它出現漏洞時，攻擊者在節點上能做的事會比受限的 Pod 多。"
+          mitigation: "它們沒有掛載節點目錄，也不是特權模式。介面沒有登入機制，只能從叢集內連線，請用 kubectl port-forward。"
+        zh-CN:
+          risk: "Driver deployer、global manager、界面和升级、卸载的 Job没有应用受限级别的设置：非 root 用户、禁止提权、移除所有 capability 和 seccomp 配置。它出现漏洞时，攻击者在节点上能做的事会比受限的 Pod 多。"
+          mitigation: "它们没有挂载节点目录，也不是特权模式。界面没有登录机制，只能从集群内访问，请用 kubectl port-forward。"

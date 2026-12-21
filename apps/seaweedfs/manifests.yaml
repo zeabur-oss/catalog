@@ -1,0 +1,82 @@
+# The SeaweedFS servers need no Kubernetes API token.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: 'files-seaweedfs'
+  # Operator 1.0.48 requires this opt-in for a non-default account on the servers.
+  # Keep this account dedicated, without token mounts or RoleBindings.
+  annotations:
+    seaweedfs.com/allow-admin-script: "true"
+automountServiceAccountToken: false
+---
+# The operator runs each server as a StatefulSet (master, volume, filer) or a
+# Deployment (s3). It gives each StatefulSet a rolling update with partition 0,
+# so a new image replaces one Pod at a time; the CR has no field for it.
+# https://github.com/seaweedfs/seaweedfs-operator/blob/1.0.46/internal/controller/controller_volume_statefulset.go
+apiVersion: seaweed.seaweedfs.com/v1
+kind: Seaweed
+metadata:
+  name: 'files'
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/seaweedfs/
+spec:
+  # Pinned by digest. The operator has no default image, and spec.version would
+  # only replace the tag.
+  image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+  labels:
+    templates.zeabur.com/template: seaweedfs
+  volumeServerDiskCount: 1
+  master:
+    replicas: 1
+    # Keeps the cluster's identity and raft log across restarts.
+    persistence:
+      enabled: true
+      resources: {requests: {storage: 1Gi}}
+    # SeaweedFS writes each bucket to volumes of its own and grows 7 at a
+    # time. Small volumes leave free slots for more buckets on a small disk.
+    volumeSizeLimitMB: 100
+    serviceAccountName: 'files-seaweedfs'
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+    podSecurityContext: &pod
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      seccompProfile: {type: RuntimeDefault}
+    containerSecurityContext: &container
+      allowPrivilegeEscalation: false
+      capabilities: {drop: [ALL]}
+  volume:
+    replicas: 1
+    maxVolumeCounts: 100
+    serviceAccountName: 'files-seaweedfs'
+    requests: {cpu: 50m, memory: 128Mi, storage: '10Gi'}
+    limits: {cpu: "1", memory: 512Mi}
+    podSecurityContext: *pod
+    containerSecurityContext: *container
+  filer:
+    replicas: 1
+    # Holds the bucket and object metadata.
+    persistence:
+      enabled: true
+      resources: {requests: {storage: 1Gi}}
+    serviceAccountName: 'files-seaweedfs'
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+    podSecurityContext: *pod
+    containerSecurityContext: *container
+  s3:
+    replicas: 1
+    serviceAccountName: 'files-seaweedfs'
+    # Without an identity, the gateway lets anyone in. This one turns
+    # authentication on from the first start.
+    env:
+      - name: AWS_ACCESS_KEY_ID
+        valueFrom: {secretKeyRef: {name: seaweedfs-secrets, key: access-key}}
+      - name: AWS_SECRET_ACCESS_KEY
+        valueFrom: {secretKeyRef: {name: seaweedfs-secrets, key: secret-key}}
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+    podSecurityContext: *pod
+    containerSecurityContext: *container

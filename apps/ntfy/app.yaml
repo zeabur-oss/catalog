@@ -1,0 +1,113 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/app.schema.json
+apiVersion: catalog.zeabur.com/v4
+kind: App
+
+metadata:
+  name: ntfy
+  # renovate: depName=binwiederhier/ntfy
+  version: "v2.38.4"
+  summary: A push notification server where topics need an account and messages stay on a volume.
+  locales:
+    zh-TW:
+      summary: "推播通知伺服器，主題需要帳號，訊息存在磁碟區。"
+    zh-CN:
+      summary: "推送通知服务器，主题需要账号，消息存在卷上。"
+  license: Apache-2.0 OR GPL-2.0-only
+  homepage: https://ntfy.sh/
+  docs: https://docs.ntfy.sh/config/
+
+scope: project
+
+requires: [{component: traefik}, {component: cert-manager}]
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: StatefulSet, name: ntfy}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: networking.k8s.io, kind: Ingress, name: ntfy}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: ntfy}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: adminPassword
+    description: >-
+      Password of the admin user. It is applied at each start, so change the
+      Secret to rotate it. Generated at installation.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: ntfy-secrets, key: admin-password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+releases:
+  - name: ntfy
+    type: inline
+    file: manifests.yaml
+
+security:
+  summary: >-
+    The container runs as UID 1000 with a read-only filesystem, no Kubernetes
+    token and all extra system privileges removed. Outbound traffic is not
+    limited. Anonymous users cannot read or write topics.
+  locales:
+    zh-TW:
+      summary: "以 UID 1000 執行，檔案系統唯讀，沒有 Kubernetes 權杖，也拿掉了所有額外的系統權限。對外連線沒有限制。匿名使用者不能讀寫主題。"
+    zh-CN:
+      summary: "以 UID 1000 运行，文件系统只读，没有 Kubernetes 令牌，也去掉了所有额外的系统权限。对外连接没有限制。匿名用户不能读写主题。"
+  risks:
+    - risk: By default, ntfy lets anyone publish to and read any topic.
+      mitigation: >-
+        This template sets auth-default-access to deny-all. The admin user can
+        read and write all topics. To create users, access rules and tokens,
+        run ntfy user, ntfy access and ntfy token in the Pod.
+      locales:
+        zh-TW:
+          risk: "ntfy 預設讓任何人都能發佈和讀取任何主題。"
+          mitigation: "這個範本把 auth-default-access 設成 deny-all。admin 使用者可以讀寫所有主題。要建立使用者、存取規則和權杖，請在 Pod 裡執行 ntfy user、ntfy access 和 ntfy token。"
+        zh-CN:
+          risk: "ntfy 默认让任何人都能发布和读取任何主题。"
+          mitigation: "这个模板把 auth-default-access 设成 deny-all。admin 用户可以读写所有主题。要创建用户、访问规则和令牌，请在 Pod 里运行 ntfy user、ntfy access 和 ntfy token。"
+    - risk: >-
+        Instant delivery to the iOS app, Firebase, web push, email and calls
+        are off.
+      mitigation: >-
+        Android and web clients receive messages over their own connection. To
+        use upstream-base-url or another sender, set it in the ntfy
+        configuration.
+      locales:
+        zh-TW:
+          risk: "iOS app 的即時推送、Firebase、網頁推播、電子郵件和電話通知都是關閉的。"
+          mitigation: "Android 和網頁用戶端會用自己的連線收訊息。想用 upstream-base-url 或其他寄送方式，請到 ntfy 設定裡自己加。"
+        zh-CN:
+          risk: "iOS app 的即时推送、Firebase、网页推送、电子邮件和电话通知都是关闭的。"
+          mitigation: "Android 和网页客户端会用自己的连接收消息。想用 upstream-base-url 或其他发送方式，请到 ntfy 设置里自己加。"
+    - risk: Attachments use disk space on the volume.
+      mitigation: >-
+        The attachment cache is limited to 2G in total and 15M per file. The
+        message cache keeps 12 hours of messages.
+      locales:
+        zh-TW:
+          risk: "附件會佔用儲存空間的磁碟。"
+          mitigation: "附件快取總共最多 2G，單一檔案最多 15M。訊息快取只保留 12 小時的訊息。"
+        zh-CN:
+          risk: "附件会占用存储卷的磁盘空间。"
+          mitigation: "附件缓存总共最多 2G，单个文件最多 15M。消息缓存只保留 12 小时的消息。"
+

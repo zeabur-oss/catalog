@@ -1,0 +1,135 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/app.schema.json
+# Flags suspicious runtime behavior (container shells, privilege escalation)
+# from kernel events, and keeps each namespace's recent alerts in a PolicyReport
+# there, readable with namespace admin rights. Optional: it needs a privileged
+# eBPF probe and a kernel with BTF (5.8 or later).
+apiVersion: catalog.zeabur.com/v4
+kind: App
+
+metadata:
+  name: Falco
+  summary: Flags suspicious activity in containers, such as a shell or a privilege escalation.
+  locales:
+    zh-TW:
+      summary: "偵測容器內的可疑行為，例如開啟 shell 或提升權限。"
+    zh-CN:
+      summary: "检测容器内的可疑行为，例如打开 shell 或提升权限。"
+  license: Apache-2.0
+  homepage: https://falco.org
+
+scope: cluster
+
+distributions: [k3s, rke2, kubesolo]
+
+kubeVersion: ">=1.34.0-0"
+
+releases:
+  - name: policy-report-crds
+    type: manifest
+    namespace: falco
+    # Falcosidekick writes wgpolicyk8s.io/v1alpha2 reports; the chart lacks the CRDs.
+    # Kyverno and other report producers may have installed them already.
+    skipIfPresent: [policyreports.wgpolicyk8s.io]
+    urls:
+      - https://raw.githubusercontent.com/kubernetes-retired/wg-policy-prototypes/{version}/policy-report/crd/wgpolicyk8s.io/v1alpha2/wgpolicyk8s.io_policyreports.yaml
+      - https://raw.githubusercontent.com/kubernetes-retired/wg-policy-prototypes/{version}/policy-report/crd/wgpolicyk8s.io/v1alpha2/wgpolicyk8s.io_clusterpolicyreports.yaml
+    # The repository is archived; this is its last commit.
+    version: ed0ca5a1c7788055074c7500915b76fc4518ed33
+    urlDigests:
+      - sha256:04cae1b4158ba59debed7c702e8dee4434d583cff9aa8ab00add54b6a63c56b5
+      - sha256:8bb518a3f12e6cb199c8cc252970d9a8383f419e0b59e8312f4a2c1105710919
+
+  - name: alert-readers
+    type: inline
+    namespace: falco
+    file: alert-readers.yaml
+
+  - name: falco
+    type: helm
+    namespace: falco
+    chart: oci://ghcr.io/falcosecurity/charts/falco
+    version: 9.2.2
+    chartDigest: sha256:08cd4fd501f12b33c8220886a595bb0cc6a6b5bf9713b5fad9e3381148409d6f
+    values:
+      # Pinned by digest; a tag alone can move.
+      image:
+        repository: falcosecurity/falco
+        tag: 0.45.2@sha256:1562a643953f938e02f47319b5214d93a235f11f646d60e9b8a516fd5a64698e
+      driver:
+        # Built-in CO-RE eBPF probe: no kernel module or headers.
+        kind: modern_ebpf
+      falco:
+        # JSON alerts so the log store can index fields.
+        json_output: true
+        json_include_output_property: true
+      falcoctl:
+        # Pinned by digest; a tag alone can move.
+        image:
+          repository: falcosecurity/falcoctl
+          tag: 0.14.3@sha256:2230fb4802aafe09455b58d38f8f1faedd8f09f042e9a18fffd397e63488c023
+        artifact:
+          follow:
+            # Rules change only with chart upgrades; no background downloads.
+            enabled: false
+      falcosidekick:
+        # Forwards alerts to PolicyReports in the namespace they concern.
+        enabled: true
+        # One writer: reports are read, appended to and replaced whole, and a
+        # second replica's concurrent update would be refused and its alert lost.
+        replicaCount: 1
+        image:
+          # The chart's default repository. Renovate reads it to update the tag.
+          repository: falcosecurity/falcosidekick
+          # 2.35.1 writes the alert's time; earlier versions only its seconds
+          # within the minute. Pinned by digest; a tag alone can move.
+          tag: 2.35.1@sha256:a9bb60d2c7742febd912315ca1155839abc0199bf322c58d3adbb8b0849fadb9
+        resources:
+          # Idle most of the time; one report update per alert.
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 128Mi}
+        config:
+          policyreport:
+            enabled: true
+            # The newest 100 alerts per namespace. One alert is about 1.5 KiB and
+            # holds the command line twice. At the upstream 1000, a report passes
+            # the etcd limit of 1.5 MiB, and each later update fails.
+            maxevents: 100
+      resources:
+        # The chart asks 512Mi; one node idles well below that.
+        requests: {cpu: 50m, memory: 128Mi}
+        limits: {memory: 768Mi}
+
+cluster:
+  provides: {capability: runtime-security}
+
+  detection:
+    helmCharts: [falco]
+    workloads:
+      - kind: DaemonSet
+        labels: {app.kubernetes.io/name: falco}
+
+security:
+  summary: >
+    Reads pod and node metadata to enrich alerts; falcosidekick writes
+    PolicyReports in every namespace.
+  baseline: [falco-falcosidekick]
+  privileged: [falco]
+  risks:
+    - risk: "Falco runs privileged on every node and mounts /proc, /etc, /boot, /lib/modules, /usr and the container runtime sockets of the node. A flaw in Falco gives full control of the node."
+      mitigation: "Falco only watches kernel events and sends alerts to Falcosidekick. Keep Falco and its rules up to date, and don't give other workloads access to its namespace."
+      locales:
+        zh-TW:
+          risk: "Falco 在每個節點上以特權模式執行，並掛載節點的 /proc、/etc、/boot、/lib/modules、/usr 和容器執行環境的 socket。Falco 出現漏洞時，攻擊者就能完全控制節點。"
+          mitigation: "Falco 只監看核心事件，再把警示送給 Falcosidekick。請讓 Falco 和它的規則保持在最新版，也不要讓其他工作負載取得它所在命名空間的權限。"
+        zh-CN:
+          risk: "Falco 在每个节点上以特权模式运行，并挂载节点的 /proc、/etc、/boot、/lib/modules、/usr 和容器运行时的 socket。Falco 出现漏洞时，攻击者就能完全控制节点。"
+          mitigation: "Falco 只监视内核事件，再把告警发给 Falcosidekick。请让 Falco 和它的规则保持在最新版，也不要让其他工作负载获得它所在命名空间的权限。"
+    - risk: "Falcosidekick doesn't set the restricted settings: a non-root user, no privilege escalation, all capabilities dropped and a seccomp profile. A flaw in it gives more room on the node than a restricted pod would."
+      mitigation: "It has no host mounts and isn't privileged. It only forwards alerts and writes PolicyReports."
+      locales:
+        zh-TW:
+          risk: "Falcosidekick 沒有套用受限等級的設定：非 root 使用者、禁止提權、移除所有 capability 和 seccomp 設定檔。它出現漏洞時，攻擊者在節點上能做的事會比受限的 Pod 多。"
+          mitigation: "它沒有掛載節點目錄，也不是特權模式，只會轉送警示和寫入 PolicyReport。"
+        zh-CN:
+          risk: "Falcosidekick 没有应用受限级别的设置：非 root 用户、禁止提权、移除所有 capability 和 seccomp 配置。它出现漏洞时，攻击者在节点上能做的事会比受限的 Pod 多。"
+          mitigation: "它没有挂载节点目录，也不是特权模式，只会转发告警和写入 PolicyReport。"

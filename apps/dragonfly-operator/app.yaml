@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/app.schema.json
+# Runs Dragonfly, a Redis-compatible in-memory store, from a Dragonfly object in
+# the tenant's namespace: a primary with replicas, failover, and snapshots to a
+# volume or S3. Dragonfly is source-available, so it is never on by default.
+apiVersion: catalog.zeabur.com/v4
+kind: App
+
+metadata:
+  name: Dragonfly Operator
+  # The operator is Apache-2.0; the Dragonfly images it runs are BUSL-1.1, which
+  # is not OSI-approved.
+  summary: Runs Dragonfly, a Redis-compatible store, with replicas and snapshots, under a licence that is not open source.
+  locales:
+    zh-TW:
+      summary: "執行與 Redis 相容的 Dragonfly，支援副本和快照，但不是開放原始碼授權。"
+    zh-CN:
+      summary: "运行与 Redis 兼容的 Dragonfly，支持副本和快照，但不是开源许可。"
+  license: Apache-2.0 AND BUSL-1.1
+  homepage: https://www.dragonflydb.io/docs/managing-dragonfly/operator/installation
+
+scope: cluster
+
+distributions: [k3s, rke2, kubesolo]
+
+kubeVersion: ">=1.34.0-0"
+
+releases:
+  - name: dragonfly-operator
+    type: helm
+    namespace: dragonfly-operator-system
+    chart: oci://ghcr.io/dragonflydb/dragonfly-operator/helm/dragonfly-operator
+    version: v1.9.0
+    chartDigest: sha256:c1a84b25795fe9254358cf9dd6c216658c89422d1c1e85df86f1d23628116db9
+    values:
+      manager:
+        # Pinned by digest; a tag alone can move.
+        image:
+          repository: docker.dragonflydb.io/dragonflydb/operator
+          tag: v1.9.0@sha256:f8e9af77aaa4d82714eea7cf919c1ae2250eef7502b4cfd9f8a975854d2a00e5
+        resources:
+          # The chart sets none; grows with Dragonfly objects.
+          requests: {cpu: 10m, memory: 64Mi}
+          limits: {memory: 256Mi}
+      rbacProxy:
+        # Pinned by digest; a tag alone can move.
+        image:
+          repository: quay.io/brancz/kube-rbac-proxy
+          tag: v0.23.1@sha256:c280684dd23793fb2f287d1f4efc84b7800b3e01205d770b98694827bfe514cb
+        resources:
+          # Guards the metrics port; the chart asks for 64Mi.
+          requests: {cpu: 5m, memory: 32Mi}
+          limits: {memory: 128Mi}
+      # The image of each Dragonfly without spec.image, pinned by digest; the
+      # operator's own default is v2.0.2. The operator reads it on every
+      # reconcile, so an upgrade restarts those Dragonfly pods on the new image:
+      # replicas first, the master last.
+      dragonflyImage: docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.0@sha256:563b19c32763003629516770f6123fbd04b18eaa4946d24f51394a9239652dfa
+      crds:
+        # The chart's default, stated: CRDs outlive the release, and with them
+        # every Dragonfly object.
+        keep: true
+      # Restricted Pod Security; the chart sets only runAsNonRoot.
+      podSecurityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+
+cluster:
+  provides: {capability: databases}
+
+  detection:
+    crds: [dragonflies.dragonflydb.io]
+    helmCharts: [dragonfly-operator]
+    workloads:
+      - kind: Deployment
+        labels: {app.kubernetes.io/name: dragonfly-operator}
+
+  # crds.keep annotates the CRDs helm.sh/resource-policy: keep.
+  leftovers: [customresourcedefinitions]
+
+security:
+  summary: Manages pods, StatefulSets, Services and PDBs for Dragonfly objects in every namespace.
+

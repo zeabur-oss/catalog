@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/app.schema.json
+# Upgrades k3s or RKE2 and node packages one node at a time from declarative
+# Plans, with cordon, drain and concurrency limits. The catalog installs it from
+# upstream manifests because the Rancher chart lags behind releases.
+apiVersion: catalog.zeabur.com/v4
+kind: App
+
+metadata:
+  name: System Upgrade Controller
+  summary: Upgrades Kubernetes on the nodes, one node at a time.
+  locales:
+    zh-TW:
+      summary: "逐一升級各節點上的 Kubernetes。"
+    zh-CN:
+      summary: "逐个升级各节点上的 Kubernetes。"
+  license: Apache-2.0
+  homepage: https://github.com/rancher/system-upgrade-controller
+
+scope: cluster
+
+# Its Plans replace the k3s or RKE2 binary (rancher/k3s-upgrade, rancher/rke2-upgrade), and its
+# manifest needs a control-plane node label that other distributions (KubeSolo) do not set.
+distributions: [k3s, rke2]
+
+kubeVersion: ">=1.34.0-0"
+
+releases:
+  - name: crds
+    type: manifest
+    namespace: system-upgrade
+    urls:
+      - https://github.com/rancher/system-upgrade-controller/releases/download/{version}/crd.yaml
+    version: v0.21.1
+    urlDigests:
+      - sha256:1393ba034e7691273fc519b721a7f72a0cdbef8c7b051c9e408be96090b8478d
+  - name: controller
+    type: manifest
+    namespace: system-upgrade
+    urls:
+      - https://github.com/rancher/system-upgrade-controller/releases/download/{version}/system-upgrade-controller.yaml
+    version: v0.21.1
+    urlDigests:
+      - sha256:5b46172058b198f8297c9966aacdcd9da2604f740254f0beae74e61b1ad84eac
+
+cluster:
+  # Off by default: a node tool that pins the k3s or RKE2 version puts it back on a node that a Plan
+  # upgraded. Install it for Plans that do not change the Kubernetes version, such as OS package
+  # upgrades, or where nothing else upgrades the nodes.
+  provides: {capability: node-updates}
+
+  detection:
+    crds: [plans.upgrade.cattle.io]
+    helmCharts: [system-upgrade-controller]
+    workloads:
+      - kind: Deployment
+        labels: {upgrade.cattle.io/controller: system-upgrade-controller}
+
+security:
+  summary: Cordons and drains nodes, and creates privileged Jobs that run Plan images on the host.
+  privileged: [system-upgrade-controller]
+  risks:
+    - risk: "The controller mounts /etc/ssl, /etc/pki and /etc/ca-certificates of its node, so it trusts the node's certificate authorities. It also creates privileged Jobs that run on the host and change the node."
+      mitigation: "The three mounts are read-only. A Job runs only for a Plan, so limit who can create Plans, and write each Plan's image and version yourself."
+      locales:
+        zh-TW:
+          risk: "控制器掛載所在節點的 /etc/ssl、/etc/pki 和 /etc/ca-certificates，所以會信任節點上的憑證授權單位。它也會建立在主機上執行、能改動節點的特權 Job。"
+          mitigation: "這三個掛載都是唯讀的。Job 只會因 Plan 而執行，所以請限制誰能建立 Plan，並自己決定每個 Plan 的映像檔和版本。"
+        zh-CN:
+          risk: "控制器挂载所在节点的 /etc/ssl、/etc/pki 和 /etc/ca-certificates，所以会信任节点上的证书颁发机构。它也会创建在主机上运行、能改动节点的特权 Job。"
+          mitigation: "这三个挂载都是只读的。Job 只会因 Plan 而运行，所以请限制谁能创建 Plan，并自己决定每个 Plan 的镜像和版本。"
