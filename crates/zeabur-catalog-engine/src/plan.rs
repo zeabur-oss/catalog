@@ -839,9 +839,10 @@ impl<'a> World<'a> {
             }
             let mut found = read(cluster, &place).await?;
             let adopted = found.as_ref().is_some_and(|f| made_by_helm(kind, f));
+            let helm_only = found.as_ref().is_some_and(only_helm_and_us);
             let write_op = op(
                 desired,
-                take_over.contains(&place) || adopted && chart_is_ours,
+                take_over.contains(&place) || adopted && helm_only && chart_is_ours,
             );
             if kind == Secret::KIND {
                 with_our_values(cluster, &place, &step.component, found.as_mut()).await?;
@@ -1582,7 +1583,8 @@ async fn with_our_values(
 /// Whether `found` is a CRD that Helm created from a chart's `crds/`: Helm 4 by server-side apply,
 /// Helm 3 by a create that records an update. Helm never upgrades it, so the CRD release of the
 /// same component writes it. It is not foreign. The apply is forced only when the engine wrote the
-/// chart's `HelmChart`; otherwise the person takes over the fields of `helm` that conflict.
+/// chart's `HelmChart` and no other manager owns a field of the CRD; otherwise the person takes
+/// over the fields that conflict.
 fn made_by_helm(kind: &str, found: &DynamicObject) -> bool {
     kind == CustomResourceDefinition::KIND
         && found
@@ -1595,6 +1597,17 @@ fn made_by_helm(kind: &str, found: &DynamicObject) -> bool {
 
 /// The field manager of Helm's server-side apply.
 const HELM_FIELD_MANAGER: &str = "helm";
+
+/// Whether the managers of `found` are Helm, the engine and the API server only, so that a forced
+/// apply takes fields from Helm and from no one else.
+fn only_helm_and_us(found: &DynamicObject) -> bool {
+    found.metadata.managed_fields.iter().flatten().all(|m| {
+        matches!(
+            m.manager.as_deref(),
+            Some(HELM_FIELD_MANAGER | FIELD_MANAGER | "kube-apiserver")
+        )
+    })
+}
 
 /// Refuses a write of the CRD `new` over the live CRD `found` when it drops a version that
 /// `found` lists in `status.storedVersions`: the API server holds objects at that version, and

@@ -855,7 +855,7 @@ fn crd_op(plan: &Plan) -> Op {
 /// Plans the install of Velero, whose CRD release `velero-crds` writes `backups.velero.io`, over
 /// that CRD as Helm made it, with the `HelmChart` of the chart as `chart` says: `None` for none,
 /// `Some(true)` for one the engine wrote, `Some(false)` for another's.
-fn plan_velero_crds(chart: Option<bool>) -> Result<Plan, PlanError> {
+fn plan_velero_crds(chart: Option<bool>, others: &[&str]) -> Result<Plan, PlanError> {
     let mut snapshot = snapshot();
     let Release::Manifest(mut crds) =
         snapshot.components["traefik"].declaration.releases[0].clone()
@@ -875,11 +875,16 @@ fn plan_velero_crds(chart: Option<bool>) -> Result<Plan, PlanError> {
     files.insert("https://crds.invalid/velero.yaml".to_owned(), text.into());
     let cluster = k3s(true);
     let mut live = crd_storing("backups.velero.io", &["v1"], &["v1"]);
-    live.metadata.managed_fields = Some(vec![ManagedFieldsEntry {
-        manager: Some("helm".to_owned()),
-        operation: Some("Apply".to_owned()),
-        ..ManagedFieldsEntry::default()
-    }]);
+    live.metadata.managed_fields = Some(
+        std::iter::once(&"helm")
+            .chain(others)
+            .map(|manager| ManagedFieldsEntry {
+                manager: Some((*manager).to_owned()),
+                operation: Some("Apply".to_owned()),
+                ..ManagedFieldsEntry::default()
+            })
+            .collect(),
+    );
     cluster.put(&erase::<CustomResourceDefinition>(), live);
     if let Some(ours) = chart {
         let labels = ours.then(|| {
@@ -919,19 +924,23 @@ fn backups_op(plan: &Plan) -> Op {
 /// Given a CRD that Helm made for a chart, when the install of its component is planned, then the
 /// CRD release forces the apply over a `HelmChart` that the engine wrote. With no `HelmChart` it
 /// does not force it, and a person takes over the fields of `helm`. A `HelmChart` that another
-/// wrote refuses the plan.
+/// wrote refuses the plan. A CRD with fields of another manager is not forced either.
 #[test]
 fn a_crd_that_helm_made_is_forced_only_for_a_chart_the_engine_wrote() {
     assert_eq!(
-        backups_op(&plan_velero_crds(Some(true)).unwrap()),
+        backups_op(&plan_velero_crds(Some(true), &["kube-apiserver"]).unwrap()),
         Op::Apply { force: true }
     );
     assert_eq!(
-        backups_op(&plan_velero_crds(None).unwrap()),
+        backups_op(&plan_velero_crds(None, &[]).unwrap()),
+        Op::Apply { force: false }
+    );
+    assert_eq!(
+        backups_op(&plan_velero_crds(Some(true), &["kubectl-edit"]).unwrap()),
         Op::Apply { force: false }
     );
     assert!(matches!(
-        plan_velero_crds(Some(false)),
+        plan_velero_crds(Some(false), &[]),
         Err(PlanError::Foreign { .. })
     ));
 }
