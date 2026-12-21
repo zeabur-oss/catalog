@@ -23,7 +23,7 @@ use zeabur_catalog_engine::job::{
     Spec, Step, VALUES_KEY, applyset_name, conflicts, manifest_objects, object_refs,
 };
 use zeabur_catalog_engine::objects::{
-    CHART_VERSION, COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR,
+    CHART_VERSION, COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE,
 };
 
 use crate::tool::{capture, stream};
