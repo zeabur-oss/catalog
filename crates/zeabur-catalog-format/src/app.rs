@@ -479,6 +479,13 @@ pub enum AppProblem {
         /// What the reader said.
         error: String,
     },
+    /// A manifest release has not one digest per URL.
+    Digests,
+    /// A patch's target names no object of the file, or more than one.
+    TargetMissing {
+        /// The target.
+        target: String,
+    },
     /// The default of an input is not what the release holds where a patch replaces it.
     DefaultHeld {
         /// The JSON Pointer the patch replaces.
@@ -555,6 +562,13 @@ impl fmt::Display for AppProblem {
             Self::ProjectField { field } => write!(f, "a project app needs metadata.{field}"),
             Self::Default { problem } => {
                 write!(f, "the default does not fit the schema: {problem}")
+            }
+            Self::Digests => f.write_str("a manifest release has one digest per URL, in order"),
+            Self::TargetMissing { target } => {
+                write!(
+                    f,
+                    "the target {target} names no object of the file, or more than one"
+                )
             }
             Self::DefaultHeld { path } => {
                 write!(f, "the default is not what the release holds at {path}")
@@ -691,9 +705,7 @@ pub fn file_problems(app: &App, files: &BTreeMap<String, String>, found: &mut Pr
         }
         for (n, input) in app.inputs.iter().enumerate() {
             let default = input.schema.default.as_ref();
-            let Some(default) = default.filter(|d| input.schema.answer_problem(d).is_none()) else {
-                continue;
-            };
+            let default = default.filter(|d| input.schema.answer_problem(d).is_none());
             for (p, patch) in input.patches.iter().enumerate() {
                 let (Some(target), Some(r)) = (&patch.target, patch_release(app, patch)) else {
                     continue;
@@ -701,17 +713,22 @@ pub fn file_problems(app: &App, files: &BTreeMap<String, String>, found: &mut Pr
                 if r.name() != Some(&inline.name) {
                     continue;
                 }
+                let at = FieldPath::root()
+                    .key("inputs")
+                    .index(n)
+                    .key("patches")
+                    .index(p);
                 let Some(object) =
                     crate::input::target(&objects, target).and_then(|o| objects.get(o))
                 else {
+                    let target = target.to_string();
+                    found.push(at.key("target"), AppProblem::TargetMissing { target });
+                    continue;
+                };
+                let Some(default) = default else {
                     continue;
                 };
                 if let Some(path) = crate::input::default_mismatch(&patch.patch, default, object) {
-                    let at = FieldPath::root()
-                        .key("inputs")
-                        .index(n)
-                        .key("patches")
-                        .index(p);
                     let path = path.to_owned();
                     found.push(at, AppProblem::DefaultHeld { path });
                 }
@@ -792,6 +809,11 @@ pub fn problems(app: &App, found: &mut Problems) {
             }
             (false, None) => found.push(at.clone(), AppProblem::ClusterNamespace),
             _ => {}
+        }
+        if let Release::Manifest(manifest) = release
+            && manifest.urls.len() != manifest.url_digests.len()
+        {
+            found.push(at.clone().key("urlDigests"), AppProblem::Digests);
         }
         if project && release.helm().is_some() {
             found.push(at.key("type"), AppProblem::ProjectHelm);
@@ -1048,6 +1070,23 @@ security:
     }
 
     #[test]
+    fn a_manifest_release_has_a_digest_per_url() {
+        let mut app = read(CLUSTER);
+        app.releases.push(
+            serde_saphyr::from_str(
+                "{name: crds, type: manifest, namespace: traefik, urls: [https://example.com/a.yaml], \
+                 version: v1, urlDigests: []}",
+            )
+            .unwrap(),
+        );
+        app.inputs[0].patches[0].release = Some("traefik".to_owned());
+        assert_eq!(
+            rules(&app),
+            ["releases[2].urlDigests: a manifest release has one digest per URL, in order"]
+        );
+    }
+
+    #[test]
     fn a_default_is_what_the_object_holds() {
         let mut app = read(CLUSTER);
         app.inputs[0].patches[0].release = Some("dashboard".to_owned());
@@ -1065,18 +1104,27 @@ security:
             );
             BTreeMap::from([("dashboard.yaml".to_owned(), text)])
         };
-        let found = |held: &str| {
+        let found = |app: &App, held: &str| {
             let mut found = Problems::new(Path::new("app.yaml"));
-            file_problems(&app, &files(held), &mut found);
+            file_problems(app, &files(held), &mut found);
             found
                 .into_vec()
                 .into_iter()
                 .map(|p| format!("{}: {}", p.at, p.kind))
                 .collect::<Vec<_>>()
         };
-        assert_eq!(found("1"), Vec::<String>::new());
+        assert_eq!(found(&app, "1"), Vec::<String>::new());
+        app.inputs[0].patches[0].target.as_mut().unwrap().name = "other".to_owned();
         assert_eq!(
-            found("2"),
+            found(&app, "1"),
+            [
+                "inputs[0].patches[0].target: the target ConfigMap/other names no object of the \
+              file, or more than one"
+            ]
+        );
+        app.inputs[0].patches[0].target.as_mut().unwrap().name = "dashboard".to_owned();
+        assert_eq!(
+            found(&app, "2"),
             ["inputs[0].patches[0]: the default is not what the release holds at /data/replicas"]
         );
     }
