@@ -492,6 +492,21 @@ mod tests {
             ),
             // An input that patches nothing.
             (json!({"schema": {"type": "string"}}), CONFIG_MAP),
+            // The Secret of a generated input is in the project.
+            (
+                json!({"generate": {"type": "random", "bytes": 32, "encoding": "hex"},
+                       "secretRef": {"name": "s", "key": "k", "namespace": "other"},
+                       "schema": {"type": "string"}}),
+                CONFIG_MAP,
+            ),
+            // A list input is for apps.
+            (
+                port(
+                    json!({"type": "array", "items": {"type": "string"}}),
+                    json!({"op": "replace", "path": "/data/port", "value": "$value"}),
+                ),
+                CONFIG_MAP,
+            ),
         ] {
             assert!(
                 matches!(
@@ -731,6 +746,14 @@ security: {{summary: Serves., locales: {{}}}}
             .unwrap(),
         );
         assert_eq!(template::check_app(&fetched, &files()), Ok(()));
+        let mut nested = fetched.clone();
+        nested.inputs = app(
+            "[{name: mode, label: L, description: D, locales: {zh-TW: {label: L, description: D}}, \
+             schema: {type: string}, patches: [{release: crds, target: {kind: ConfigMap, name: c}, \
+             patch: [{op: add, path: /data, value: {mode: $value}}]}]}]",
+        )
+        .inputs;
+        assert!(template::check_app(&nested, &files()).is_err());
     }
 
     #[test]

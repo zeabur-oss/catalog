@@ -212,6 +212,17 @@ pub fn check(id: &str, template: &Template, manifests: &str) -> Result<(), Rende
     check_groups(&template.groups, &template.inputs).map_err(broken)?;
     let mut secrets = BTreeSet::new();
     for input in &template.inputs {
+        if input
+            .secret_ref
+            .as_ref()
+            .is_some_and(|s| s.namespace.is_some())
+        {
+            return Err(broken(format!(
+                "input {}: a template's Secret is in its project, so its secretRef names no \
+                 namespace",
+                input.name
+            )));
+        }
         if let Some(secret) = &input.secret_ref
             && !secrets.insert((secret.name.as_str(), secret.key.as_str()))
         {
@@ -461,15 +472,15 @@ pub fn check_inputs(inputs: &[Input], releases: &BTreeMap<&str, Held>) -> Result
                 .map_or(only, |release| releases.get(release.as_str()))
                 .ok_or_else(|| format!("input {name}: a patch names no release it can change"))?;
             let (object, secret) = match (held, &patch.target) {
-                (Held::Fetched, Some(_)) => continue,
-                (Held::Values(values), None) => (values, false),
+                (Held::Fetched, Some(_)) => (None, false),
+                (Held::Values(values), None) => (Some(values), false),
                 (Held::Objects(objects), Some(target)) => {
                     let found = match (
                         input::target(objects, target),
                         input::target(&secrets, target),
                     ) {
-                        (Some(index), None) => objects.get(index).map(|o| (o, false)),
-                        (None, Some(index)) => secrets.get(index).map(|o| (o, true)),
+                        (Some(index), None) => objects.get(index).map(|o| (Some(o), false)),
+                        (None, Some(index)) => secrets.get(index).map(|o| (Some(o), true)),
                         _ => None,
                     };
                     found.ok_or_else(|| {
@@ -504,6 +515,7 @@ pub fn check_inputs(inputs: &[Input], releases: &BTreeMap<&str, Held>) -> Result
                     Operation::Replace { path, value }
                         if value.as_str().is_some_and(|v| v.contains(VALUE)) =>
                     {
+                        let Some(object) = object else { continue };
                         let held = object.pointer(path).ok_or_else(|| {
                             format!(
                                 "input {name} replaces {path} of {target}, which it does not hold"
