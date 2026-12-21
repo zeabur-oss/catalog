@@ -236,8 +236,12 @@ security:
     namespaces, and manage pods, PVs and storage classes cluster-wide. The
     chart binds the longhorn-support-bundle ServiceAccount to cluster-admin;
     only support bundle pods mount its token.
-  baseline: [longhorn-driver-deployer, longhorn-global-manager, longhorn-ui, longhorn-post-upgrade, longhorn-uninstall]
-  privileged: [longhorn-manager, longhorn-pre-upgrade]
+  locales:
+    zh-TW:
+      summary: "每個節點上都有特權 Pod：它們從主機掛載 /dev、/proc、/boot、/etc 和 /var/lib/longhorn，在主機的命名空間裡執行 iscsiadm 和 mount，並在整個叢集管理 Pod、PV 和 StorageClass。Chart 把 longhorn-support-bundle ServiceAccount 綁定到 cluster-admin，只有 support bundle 的 Pod 會掛載它的 token。"
+    zh-CN:
+      summary: "每个节点上都有特权 Pod：它们从主机挂载 /dev、/proc、/boot、/etc 和 /var/lib/longhorn，在主机的命名空间里运行 iscsiadm 和 mount，并在整个集群管理 Pod、PV 和 StorageClass。Chart 把 longhorn-support-bundle ServiceAccount 绑定到 cluster-admin，只有 support bundle 的 Pod 会挂载它的 token。"
+  podSecurity: privileged
   risks:
     - risk: "The manager pods run privileged on every node and mount /dev, /proc, /boot, /etc and /var/lib/longhorn of the host. The pre-upgrade Job is privileged too, and so are the instance managers that Longhorn starts. A flaw in one gives root on the node and access to the data of every volume."
       mitigation: "Longhorn is for clusters whose administrators already hold the nodes. Keep it up to date, and don't give other workloads access to the longhorn-system namespace."

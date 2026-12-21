@@ -272,7 +272,7 @@ security:
     zh-CN:
       summary: "应用、Dragonfly、网关和代理的 Pod 都是受限的。沙箱只拿到一个有理由的小例外，使用基线级别的策略。沙箱和代理没有登录机制，所以用 NetworkPolicy 限制谁能调用它们：沙箱只能访问代理和 DNS。其他对外连接没有限制。机密都是自动生成的，Ingress 使用 TLS，PostgreSQL/pgvector 和 Dragonfly 由 operator 管理。"
   unauthenticated: [dify-sandbox, dify-proxy]
-  baseline: [dify-sandbox]
+  podSecurity: baseline
   risks:
     - risk: "The Dragonfly engine uses the BUSL-1.1 license, which is source-available. Its Additional Use Grant excludes offering Dragonfly to third parties as a hosted or managed service or as an in-memory data store product."
       mitigation: "The template description names the license. Use it only within the pinned license grant, or get a separate license. The Apache-2.0 operator does not change the engine's license. The pinned engine version changes to Apache-2.0 on 2030-11-01."

@@ -91,4 +91,9 @@ security:
     Manages VictoriaMetrics and VictoriaLogs objects and their workloads in all
     namespaces. It can read every Secret, create pods in any namespace, and
     create ClusterRoles and bindings, so its token equals cluster-admin.
+  locales:
+    zh-TW:
+      summary: "在所有命名空間管理 VictoriaMetrics 和 VictoriaLogs 物件與它們的工作負載。它能讀取所有 Secret、在任何命名空間建立 Pod，還能建立 ClusterRole 和 binding，所以它的 token 等同 cluster-admin。"
+    zh-CN:
+      summary: "在所有命名空间管理 VictoriaMetrics 和 VictoriaLogs 对象与它们的工作负载。它能读取所有 Secret、在任何命名空间创建 Pod，还能创建 ClusterRole 和 binding，所以它的 token 等同 cluster-admin。"
 

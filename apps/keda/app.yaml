@@ -90,4 +90,9 @@ cluster:
 
 security:
   summary: Reads scale targets and trigger secrets cluster-wide; serves the external metrics API.
+  locales:
+    zh-TW:
+      summary: "在整個叢集讀取縮放目標和觸發器用到的 Secret，並提供外部指標 API。"
+    zh-CN:
+      summary: "在整个集群读取缩放目标和触发器用到的 Secret，并提供外部指标 API。"
 

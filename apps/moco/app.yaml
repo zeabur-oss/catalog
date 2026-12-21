@@ -69,7 +69,12 @@ security:
   summary: >
     Manages pods, StatefulSets, Services, Secrets, PVCs, CronJobs, Jobs and
     Roles for MySQLClusters in every namespace, and copies certificates into them.
-  baseline: [moco-controller]
+  locales:
+    zh-TW:
+      summary: "在每個命名空間管理 MySQLCluster 用到的 Pod、StatefulSet、Service、Secret、PVC、CronJob、Job 和 Role，並把憑證複製進去。"
+    zh-CN:
+      summary: "在每个命名空间管理 MySQLCluster 用到的 Pod、StatefulSet、Service、Secret、PVC、CronJob、Job 和 Role，并把证书复制进去。"
+  podSecurity: baseline
   risks:
     - risk: "The controller doesn't drop all capabilities and sets no seccomp profile, so a flaw in it has more room on the node than in a restricted pod."
       mitigation: "It runs as a non-root user, has no host mounts and isn't privileged. Update MOCO when new versions come out."

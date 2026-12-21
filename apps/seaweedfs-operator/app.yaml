@@ -118,4 +118,9 @@ security:
     Reads and writes pods, StatefulSets, Services, Secrets, PVCs, Jobs and
     Ingresses for Seaweed objects in every namespace, or only in the chosen
     namespaces when clusterWide is off, and calls each cluster's admin API.
+  locales:
+    zh-TW:
+      summary: "讀取和寫入 Seaweed 物件用到的 Pod、StatefulSet、Service、Secret、PVC、Job 和 Ingress，範圍是所有命名空間；關閉 clusterWide 時，只限選定的命名空間。它也會呼叫每個叢集的 admin API。"
+    zh-CN:
+      summary: "读取和写入 Seaweed 对象用到的 Pod、StatefulSet、Service、Secret、PVC、Job 和 Ingress，范围是所有命名空间；关闭 clusterWide 时，只限选定的命名空间。它也会调用每个集群的 admin API。"
 

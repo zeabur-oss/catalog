@@ -133,4 +133,9 @@ cluster:
 
 security:
   summary: Manages pods, Services, Secrets, PVCs, Jobs and RBAC for MariaDB objects in every namespace.
+  locales:
+    zh-TW:
+      summary: "在每個命名空間管理 MariaDB 物件用到的 Pod、Service、Secret、PVC、Job 和 RBAC。"
+    zh-CN:
+      summary: "在每个命名空间管理 MariaDB 对象用到的 Pod、Service、Secret、PVC、Job 和 RBAC。"
 

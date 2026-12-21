@@ -57,7 +57,12 @@ cluster:
 
 security:
   summary: Cordons and drains nodes, and creates privileged Jobs that run Plan images on the host.
-  privileged: [system-upgrade-controller]
+  locales:
+    zh-TW:
+      summary: "封鎖（cordon）並排空（drain）節點，也會建立特權 Job，在主機上執行 Plan 指定的映像檔。"
+    zh-CN:
+      summary: "封锁（cordon）并排空（drain）节点，也会创建特权 Job，在主机上运行 Plan 指定的镜像。"
+  podSecurity: privileged
   risks:
     - risk: "The controller mounts /etc/ssl, /etc/pki and /etc/ca-certificates of its node, so it trusts the node's certificate authorities. It also creates privileged Jobs that run on the host and change the node."
       mitigation: "The three mounts are read-only. A Job runs only for a Plan, so limit who can create Plans, and write each Plan's image and version yourself."

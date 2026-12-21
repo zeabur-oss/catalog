@@ -87,7 +87,12 @@ cluster:
 
 security:
   summary: The collector reads pod metadata, node log files and kube-apiserver's audit log.
-  privileged: [vlagent-collector]
+  locales:
+    zh-TW:
+      summary: "收集器會讀取 Pod 的中繼資料、節點上的日誌檔和 kube-apiserver 的稽核日誌。"
+    zh-CN:
+      summary: "收集器会读取 Pod 的元数据、节点上的日志文件和 kube-apiserver 的审计日志。"
+  podSecurity: privileged
   risks:
     - risk: "The collector runs on every node and mounts /var/log and /var/lib of the node. It reads every container log and kube-apiserver's audit log, which can hold tokens, addresses and user names."
       mitigation: "The mounts are read-only, and the collector only sends the lines to the log store. Don't give other workloads access to the observability namespace."

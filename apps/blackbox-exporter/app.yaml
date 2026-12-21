@@ -72,4 +72,9 @@ cluster:
 
 security:
   summary: Has no API access and only makes outbound probes.
+  locales:
+    zh-TW:
+      summary: "沒有 API 權限，只會對外發出探測請求。"
+    zh-CN:
+      summary: "没有 API 权限，只会向外发出探测请求。"
 

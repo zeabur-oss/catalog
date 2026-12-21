@@ -124,4 +124,9 @@ cluster:
 
 security:
   summary: Writes Secrets in all namespaces and manages webhook CA bundles.
+  locales:
+    zh-TW:
+      summary: "在所有命名空間寫入 Secret，並管理 webhook 的 CA bundle。"
+    zh-CN:
+      summary: "在所有命名空间写入 Secret，并管理 webhook 的 CA bundle。"
 

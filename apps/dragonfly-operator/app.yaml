@@ -79,4 +79,9 @@ cluster:
 
 security:
   summary: Manages pods, StatefulSets, Services and PDBs for Dragonfly objects in every namespace.
+  locales:
+    zh-TW:
+      summary: "在每個命名空間管理 Dragonfly 物件用到的 Pod、StatefulSet、Service 和 PDB。"
+    zh-CN:
+      summary: "在每个命名空间管理 Dragonfly 对象用到的 Pod、StatefulSet、Service 和 PDB。"
 

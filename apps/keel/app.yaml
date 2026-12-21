@@ -106,4 +106,9 @@ security:
     tracked workloads), Namespace and Node; reads, updates and deletes Pods,
     ReplicaSets, ReplicationControllers, Deployments, StatefulSets,
     DaemonSets, Jobs and CronJobs in every namespace.
+  locales:
+    zh-TW:
+      summary: "ClusterRole：讀取、列出和監看所有 Secret（被追蹤工作負載的映像檔倉庫憑證）、Namespace 和 Node；讀取、更新和刪除所有命名空間的 Pod、ReplicaSet、ReplicationController、Deployment、StatefulSet、DaemonSet、Job 和 CronJob。"
+    zh-CN:
+      summary: "ClusterRole：读取、列出和监视所有 Secret（被跟踪工作负载的镜像仓库凭证）、Namespace 和 Node；读取、更新和删除所有命名空间的 Pod、ReplicaSet、ReplicationController、Deployment、StatefulSet、DaemonSet、Job 和 CronJob。"
 

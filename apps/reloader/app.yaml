@@ -77,4 +77,9 @@ security:
     Events. Role in its namespace: lists, reads, watches, creates and updates
     every ConfigMap there, not only its own, and with enableHA the
     leader-election Lease.
+  locales:
+    zh-TW:
+      summary: "ClusterRole：讀取、列出和監看所有 Secret 和 ConfigMap；讀取、更新和修補 Deployment、StatefulSet 和 DaemonSet；建立 Event。自己命名空間裡的 Role：列出、讀取、監看、建立和更新該命名空間的所有 ConfigMap（不只自己的），啟用 enableHA 時還有 leader election 用的 Lease。"
+    zh-CN:
+      summary: "ClusterRole：读取、列出和监视所有 Secret 和 ConfigMap；读取、更新和修补 Deployment、StatefulSet 和 DaemonSet；创建 Event。自己命名空间里的 Role：列出、读取、监视、创建和更新该命名空间的所有 ConfigMap（不只自己的），启用 enableHA 时还有 leader election 用的 Lease。"
 

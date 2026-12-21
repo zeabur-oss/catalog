@@ -43,16 +43,16 @@ inputs:
       zh-TW: {label: 建置快取參數, description: "控制器替每個命名空間的建置快取設定的參數。請保留 --buildkitd-cache-size=10Gi，或改成別的大小。加上 --buildkitd-storage-class=<class> 可以把快取放在指定的 StorageClass；沒加就用叢集的預設類別。用 Longhorn 時，longhorn-local 只在建置節點留一份，不會把每次寫入複製到其他節點；快取遺失了就重新建置。命名空間裡執行中的 buildkitd 會保留原本的快取，直到閒置縮到零；下一次建置才會拿到新類別、新大小的空快取。"}
       zh-CN: {label: 构建缓存参数, description: "控制器为每个命名空间的构建缓存设置的参数。请保留 --buildkitd-cache-size=10Gi，或改成别的大小。加上 --buildkitd-storage-class=<class> 可以把缓存放在指定的 StorageClass；没加就用集群的默认类。用 Longhorn 时，longhorn-local 只在构建节点留一份，不会把每次写入复制到其他节点；缓存丢失了就重新构建。命名空间里运行中的 buildkitd 会保留原来的缓存，直到闲置缩到零；下一次构建才会拿到新类、新大小的空缓存。"}
     required: false
-    schema: {type: array, items: {type: string, pattern: '^--buildkitd-(cache-size|storage-class)=.+$'}, default: [--buildkitd-cache-size=10Gi]}
+    schema: {type: array, items: {type: string, pattern: '^--buildkitd-(cache-size|storage-class)=[!-~]+$'}, default: [--buildkitd-cache-size=10Gi]}
     patches:
       - release: builder
         patch: [{op: replace, path: /extraArgs, value: $value}]
   - name: agentEnabled
     label: AI Dockerfile builder
-    description: Install the `agent` builder, which asks a model to write a Dockerfile for a repository without one and sends the repository's files to the model provider. Set the provider and the model too, and the model's sign-in under Overrides.
+    description: Install the `agent` builder, which asks a model to write a Dockerfile for a repository without one and sends the repository's files to the model provider. Set the provider and the model too. The model signs in with the API key Secret below; for another sign-in method, set agent.auth under Overrides.
     locales:
-      zh-TW: {label: AI 撰寫 Dockerfile, description: "安裝 `agent` 建置器，讓模型替沒有 Dockerfile 的儲存庫寫一份，並把儲存庫的檔案送給模型供應商。也要填供應商和模型，模型的登入方式則在覆寫裡設定。"}
-      zh-CN: {label: AI 编写 Dockerfile, description: "安装 `agent` 构建器，让模型为没有 Dockerfile 的仓库写一份，并把仓库的文件发给模型提供商。也要填提供商和模型，模型的登录方式则在覆盖里设置。"}
+      zh-TW: {label: AI 撰寫 Dockerfile, description: "安裝 `agent` 建置器，讓模型替沒有 Dockerfile 的儲存庫寫一份，並把儲存庫的檔案送給模型供應商。也要填供應商和模型。模型用下方的 API 金鑰 Secret 登入；要用其他登入方式，請在覆寫裡設定 agent.auth。"}
+      zh-CN: {label: AI 编写 Dockerfile, description: "安装 `agent` 构建器，让模型为没有 Dockerfile 的仓库写一份，并把仓库的文件发给模型提供商。也要填提供商和模型。模型用下方的 API 密钥 Secret 登录；要用其他登录方式，请在覆盖里设置 agent.auth。"}
     required: false
     schema: {type: boolean, default: false}
     patches:
@@ -91,6 +91,28 @@ inputs:
     patches:
       - release: builder
         patch: [{op: add, path: /agent/baseUrl, value: $value}]
+  - name: agentApiKeySecret
+    label: API key Secret
+    description: The name of the Secret that holds the model's API key. Each namespace with a Build on the agent builder needs this Secret. It is needed only when the AI Dockerfile builder is on.
+    locales:
+      zh-TW: {label: API 金鑰 Secret, description: "存放模型 API 金鑰的 Secret 名稱。每個有 Build 使用 agent 建置器的命名空間都要有這個 Secret。只有開啟 AI 撰寫 Dockerfile 時才需要。"}
+      zh-CN: {label: API 密钥 Secret, description: "存放模型 API 密钥的 Secret 名称。每个有 Build 使用 agent 构建器的命名空间都要有这个 Secret。只有开启 AI 编写 Dockerfile 时才需要。"}
+    required: false
+    schema: {type: string, pattern: "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", maxLength: 253, default: model-api-key}
+    patches:
+      - release: builder
+        patch: [{op: replace, path: /agent/auth/apiKey/name, value: $value}]
+  - name: agentApiKeySecretKey
+    label: API key Secret key
+    description: The key in that Secret that holds the API key. It is needed only when the AI Dockerfile builder is on.
+    locales:
+      zh-TW: {label: API 金鑰的 Secret 鍵, description: "該 Secret 裡存放 API 金鑰的鍵。只有開啟 AI 撰寫 Dockerfile 時才需要。"}
+      zh-CN: {label: API 密钥的 Secret 键, description: "该 Secret 里存放 API 密钥的键。只有开启 AI 编写 Dockerfile 时才需要。"}
+    required: false
+    schema: {type: string, pattern: "^[-._a-zA-Z0-9]+$", maxLength: 253, default: api-key}
+    patches:
+      - release: builder
+        patch: [{op: replace, path: /agent/auth/apiKey/key, value: $value}]
 
   # Nodes pull from zot over the host network, so the policy can't select
   # them by Pod. It only limits zot to its registry port; pushes and source
@@ -380,6 +402,16 @@ releases:
         # Off: each Dockerfile it writes costs tokens, and the model reads the
         # repository. A person turns it on.
         enabled: false
+        # The chart's own example form: an API key in a Secret that each
+        # namespace with a Build on the agent builder holds. It applies only
+        # when the agent is on.
+        auth:
+          type: apiKey
+          apiKey:
+            # The Secret's name, in each Build's own namespace.
+            name: model-api-key
+            # The Secret key that holds the API key.
+            key: api-key
 
 cluster:
 
@@ -424,7 +456,12 @@ security:
     cluster. zot-node: a DaemonSet that runs as root on every node, without
     capabilities, and writes zot's address and CA into the container
     runtime's registry directory under /var/lib.
-  privileged: [zot-node]
+  locales:
+    zh-TW:
+      summary: "Zeabur Builder：ClusterRole 在每個命名空間管理 Build、BuildRun 和 Job；讀取 Pod、Namespace 和 ServiceAccount；在每個命名空間讀取、建立、更新和刪除 Secret（Build 指定的 Git 憑證，以及它放進建置命名空間的副本），並讀取 zot 的 token 簽署金鑰。它在自己的命名空間，替每個進行建置的命名空間各執行一個特權 buildkitd，並搭配 user namespace 和出站網路政策。一條 admission policy 限制它能建立的 Job 和 StatefulSet。zot：沒有 RBAC，ServiceAccount 沒有任何角色；在叢集內用 TLS 在 5000 連接埠提供 OCI registry API。zot-node：DaemonSet，在每個節點以 root 執行但沒有 capability，並把 zot 的位址和 CA 寫進容器執行環境在 /var/lib 下的 registry 目錄。"
+    zh-CN:
+      summary: "Zeabur Builder：ClusterRole 在每个命名空间管理 Build、BuildRun 和 Job；读取 Pod、Namespace 和 ServiceAccount；在每个命名空间读取、创建、更新和删除 Secret（Build 指定的 Git 凭证，以及它放进构建命名空间的副本），并读取 zot 的 token 签名密钥。它在自己的命名空间，为每个进行构建的命名空间各运行一个特权 buildkitd，并搭配 user namespace 和出站网络策略。一条 admission policy 限制它能创建的 Job 和 StatefulSet。zot：没有 RBAC，ServiceAccount 没有任何角色；在集群内用 TLS 在 5000 端口提供 OCI registry API。zot-node：DaemonSet，在每个节点以 root 运行但没有 capability，并把 zot 的地址和 CA 写进容器运行时在 /var/lib 下的 registry 目录。"
+  podSecurity: privileged
   risks:
     - risk: "The zot-node pods run as root on every node and mount /var/lib of the node read-write, to write zot's address and CA into the registry directory of the container runtime. A flaw in the pod gives write access to everything under /var/lib."
       mitigation: "The pod drops all capabilities, has a read-only root filesystem and no service account token, and does one job: it writes two files for each distribution. The image is pinned by digest."

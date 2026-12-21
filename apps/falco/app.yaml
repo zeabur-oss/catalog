@@ -112,8 +112,12 @@ security:
   summary: >
     Reads pod and node metadata to enrich alerts; falcosidekick writes
     PolicyReports in every namespace.
-  baseline: [falco-falcosidekick]
-  privileged: [falco]
+  locales:
+    zh-TW:
+      summary: "讀取 Pod 和節點的中繼資料，用來補充警示內容；falcosidekick 會在每個命名空間寫入 PolicyReport。"
+    zh-CN:
+      summary: "读取 Pod 和节点的元数据，用来补充告警内容；falcosidekick 会在每个命名空间写入 PolicyReport。"
+  podSecurity: privileged
   risks:
     - risk: "Falco runs privileged on every node and mounts /proc, /etc, /boot, /lib/modules, /usr and the container runtime sockets of the node. A flaw in Falco gives full control of the node."
       mitigation: "Falco only watches kernel events and sends alerts to Falcosidekick. Keep Falco and its rules up to date, and don't give other workloads access to its namespace."

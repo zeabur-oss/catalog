@@ -99,7 +99,12 @@ cluster:
 
 security:
   summary: Watches K8up objects cluster-wide; backup Jobs mount PVCs in their own namespace.
-  baseline: [k8up, k8up-cleanup]
+  locales:
+    zh-TW:
+      summary: "在整個叢集監看 K8up 物件；備份 Job 會掛載所在命名空間的 PVC。"
+    zh-CN:
+      summary: "在整个集群监视 K8up 对象；备份 Job 会挂载所在命名空间的 PVC。"
+  podSecurity: baseline
   risks:
     - risk: "The K8up operator and its cleanup Job doesn't set the restricted settings: a non-root user, no privilege escalation, all capabilities dropped and a seccomp profile. A flaw in it gives more room on the node than a restricted pod would."
       mitigation: "They have no host mounts and aren't privileged. Update K8up when new versions come out."

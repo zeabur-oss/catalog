@@ -96,7 +96,12 @@ security:
     Roles and RoleBindings. Installs eight CRDs (connectors, dnsconfigs,
     peerrelays, proxyclasses, proxygrouppolicies, proxygroups, recorders,
     tailnets) and the IngressClass tailscale.
-  baseline: [operator]
+  locales:
+    zh-TW:
+      summary: "在每個命名空間建立、更新和刪除 Service 和 Ingress（含它們的 status）；讀取 Node 和 EndpointSlice；管理 ValidatingAdmissionPolicy 和它們的 binding。在自己的命名空間管理 Secret、ConfigMap、ServiceAccount、StatefulSet、Deployment、Role 和 RoleBinding。另外安裝八個 CRD（connectors、dnsconfigs、peerrelays、proxyclasses、proxygrouppolicies、proxygroups、recorders、tailnets）和 IngressClass tailscale。"
+    zh-CN:
+      summary: "在每个命名空间创建、更新和删除 Service 和 Ingress（含它们的 status）；读取 Node 和 EndpointSlice；管理 ValidatingAdmissionPolicy 和它们的 binding。在自己的命名空间管理 Secret、ConfigMap、ServiceAccount、StatefulSet、Deployment、Role 和 RoleBinding。另外安装八个 CRD（connectors、dnsconfigs、peerrelays、proxyclasses、proxygrouppolicies、proxygroups、recorders、tailnets）和 IngressClass tailscale。"
+  podSecurity: privileged
   risks:
     - risk: "The operator pod doesn't set the restricted settings: a non-root user, no privilege escalation, all capabilities dropped and a seccomp profile. A flaw in it gives more room on the node than a restricted pod would."
       mitigation: "It has no host mounts and isn't privileged. Keep the OAuth client to the scopes the operator needs."

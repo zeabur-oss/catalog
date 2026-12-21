@@ -109,4 +109,9 @@ security:
     ServiceAccounts and its own CRDs; reads and updates Namespaces; creates
     Events. The webhook has no RBAC. The chart aggregates read access to its
     CRDs into view, and write access into edit and admin.
+  locales:
+    zh-TW:
+      summary: "ClusterRole：讀取、建立、更新和刪除所有命名空間的 Secret；在所有命名空間建立 ServiceAccount token（給以 ServiceAccount 身分驗證的 SecretStore 使用）；讀取 ConfigMap、ServiceAccount 和自己的 CRD；讀取和更新 Namespace；建立 Event。Webhook 沒有 RBAC。Chart 會把它的 CRD 的讀取權限聚合進 view，寫入權限聚合進 edit 和 admin。"
+    zh-CN:
+      summary: "ClusterRole：读取、创建、更新和删除所有命名空间的 Secret；在所有命名空间创建 ServiceAccount token（供以 ServiceAccount 身份验证的 SecretStore 使用）；读取 ConfigMap、ServiceAccount 和自己的 CRD；读取和更新 Namespace；创建 Event。Webhook 没有 RBAC。Chart 会把它的 CRD 的读取权限聚合进 view，写入权限聚合进 edit 和 admin。"
 

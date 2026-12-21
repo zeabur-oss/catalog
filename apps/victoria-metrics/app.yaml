@@ -396,8 +396,12 @@ security:
     Manages VictoriaMetrics objects, scrapes pods in all namespaces, and reads
     builds, databases, backups and certificates in all namespaces for alerts.
     node-exporter reads the host's /proc and /sys on the host network.
-  baseline: [vm-victoria-metrics-k8s-stack-sync-job]
-  privileged: [vm-prometheus-node-exporter]
+  locales:
+    zh-TW:
+      summary: "管理 VictoriaMetrics 物件，抓取所有命名空間的 Pod 指標，並讀取所有命名空間的 build、資料庫、備份和憑證，用於警示。node-exporter 在主機網路上讀取主機的 /proc 和 /sys。"
+    zh-CN:
+      summary: "管理 VictoriaMetrics 对象，抓取所有命名空间的 Pod 指标，并读取所有命名空间的 build、数据库、备份和证书，用于告警。node-exporter 在主机网络上读取主机的 /proc 和 /sys。"
+  podSecurity: privileged
   risks:
     - risk: "node-exporter runs on every node with the host network and host PID namespace, and mounts /proc, /sys and the root filesystem of the node. It can read the process list and the mounts of the node, and it opens a metrics port on the node's address."
       mitigation: "The mounts are read-only, and the exporter runs as a non-root user without capabilities. Only the collectors listed in the values are on. Keep the node's firewall closed to its port from outside the cluster."

@@ -72,4 +72,9 @@ cluster:
 
 security:
   summary: Reads kubelet metrics; registers an aggregated API.
+  locales:
+    zh-TW:
+      summary: "讀取 kubelet 的指標，並註冊一個聚合 API。"
+    zh-CN:
+      summary: "读取 kubelet 的指标，并注册一个聚合 API。"
 

@@ -69,4 +69,9 @@ cluster:
 
 security:
   summary: Reads pods, workloads and metrics in all namespaces; writes VPA status.
+  locales:
+    zh-TW:
+      summary: "讀取所有命名空間的 Pod、工作負載和指標，並寫入 VPA 的 status。"
+    zh-CN:
+      summary: "读取所有命名空间的 Pod、工作负载和指标，并写入 VPA 的 status。"
 

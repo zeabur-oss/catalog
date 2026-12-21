@@ -44,6 +44,39 @@ inputs:
     required: false
     secretRef: {name: velero-ca, key: ca.crt, namespace: velero}
     schema: {type: string}
+  - name: bucket
+    label: Bucket
+    description: The S3 bucket where Velero keeps backups. Needed for backups to work.
+    locales:
+      zh-TW: {label: 儲存桶, description: "Velero 存放備份的 S3 儲存桶。要有它才能備份。"}
+      zh-CN: {label: 存储桶, description: "Velero 存放备份的 S3 存储桶。要有它才能备份。"}
+    required: true
+    schema: {type: string, pattern: "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", maxLength: 63}
+    patches:
+      - release: velero
+        patch: [{op: replace, path: /configuration/backupStorageLocation/0/bucket, value: $value}]
+  - name: region
+    label: Region
+    description: The bucket's region. An S3-compatible store that has no regions accepts us-east-1.
+    locales:
+      zh-TW: {label: 區域, description: "儲存桶所在的區域。沒有區域概念的 S3 相容儲存空間，填 us-east-1 就可以。"}
+      zh-CN: {label: 区域, description: "存储桶所在的区域。没有区域概念的 S3 兼容存储，填 us-east-1 就可以。"}
+    required: true
+    schema: {type: string, pattern: "^[a-z0-9-]+$", maxLength: 63}
+    patches:
+      - release: velero
+        patch: [{op: replace, path: /configuration/backupStorageLocation/0/config/region, value: $value}]
+  - name: endpoint
+    label: S3 endpoint
+    description: The S3 endpoint URL, which must start with https. Every backup is encrypted, and S3 servers refuse that over plain HTTP.
+    locales:
+      zh-TW: {label: S3 端點, description: "S3 端點的網址，必須以 https 開頭。每份備份都會加密，S3 伺服器不接受在純 HTTP 上傳送。"}
+      zh-CN: {label: S3 端点, description: "S3 端点的网址，必须以 https 开头。每份备份都会加密，S3 服务器不接受在纯 HTTP 上传送。"}
+    required: true
+    schema: {type: string, pattern: "^https://[a-zA-Z0-9._~:/%@+-]+$", maxLength: 253}
+    patches:
+      - release: velero
+        patch: [{op: replace, path: /configuration/backupStorageLocation/0/config/s3Url, value: $value}]
   - name: backupKey
     description: The S3 server encrypts every backup object, Secrets included, with this SSE-C key. The AWS plugin needs exactly 32 bytes.
     secretRef: {name: velero-backup-key, key: key, namespace: velero}
@@ -90,9 +123,28 @@ releases:
         useSecret: true
         existingSecret: velero-credentials
       configuration:
-        # No location: Zeabur's Backups page writes one after the install, or
-        # a person sets one in the settings.
-        backupStorageLocation: []
+        backupStorageLocation:
+          - # The location's name; backups refer to it.
+            name: default
+            # Helm keeps the location when a later chart stops rendering it.
+            annotations: {helm.sh/resource-policy: keep}
+            # Velero's S3 plugin talks to any S3-compatible store.
+            provider: aws
+            # Backups without a location use this one.
+            default: true
+            # Velero checks the store's certificate with the Secret velero-ca.
+            caCertRef: {name: velero-ca, key: ca.crt}
+            # Placeholder; the install form sets the bucket that holds the backups.
+            bucket: change-me
+            config:
+              # Placeholder; the install form sets the bucket's region.
+              region: change-me
+              # The bucket goes in the URL path, which every S3-compatible store accepts.
+              s3ForcePathStyle: "true"
+              # The store encrypts each backup with the Secret velero-backup-key (SSE-C).
+              customerKeyEncryptionSecret: velero-backup-key/key
+              # Placeholder; the install form sets the S3 endpoint. It must be https.
+              s3Url: https://change-me.invalid
         # No node agent, so no volume copy.
         defaultVolumesToFsBackup: false
       # CSI snapshots need per-driver setup; use file-system backups instead.
@@ -123,3 +175,8 @@ security:
     Bound to cluster-admin; reads and restores every object. No Pod is
     privileged, and no node agent runs, so backups hold objects but no volume
     files.
+  locales:
+    zh-TW:
+      summary: "綁定到 cluster-admin，能讀取和還原所有物件。沒有 Pod 是特權模式，也沒有執行節點代理程式，所以備份只含物件，不含磁碟區裡的檔案。"
+    zh-CN:
+      summary: "绑定到 cluster-admin，能读取和恢复所有对象。没有 Pod 是特权模式，也没有运行节点代理，所以备份只含对象，不含卷里的文件。"

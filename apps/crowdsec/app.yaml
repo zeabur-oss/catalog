@@ -218,8 +218,12 @@ security:
   summary: >
     The agent reads node log files read-only. Its certificate gives a
     machine's rights to send and read alerts and to delete decisions.
-  baseline: [crowdsec-lapi]
-  privileged: [crowdsec-agent]
+  locales:
+    zh-TW:
+      summary: "Agent 以唯讀方式讀取節點上的日誌檔。它的憑證具備機器的權限，可以傳送和讀取警示，也能刪除 decision。"
+    zh-CN:
+      summary: "Agent 以只读方式读取节点上的日志文件。它的证书具备机器的权限，可以发送和读取告警，也能删除 decision。"
+  podSecurity: privileged
   risks:
     - risk: "The agent runs on every node with the node's /var/log mounted, and it runs without the restricted settings. It reads every log file there, which can hold addresses, user names and tokens in URLs."
       mitigation: "The mount is read-only, and the agent only sends alerts to the local API. Keep the acquisition list to the logs you need."

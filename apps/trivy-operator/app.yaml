@@ -80,4 +80,9 @@ cluster:
 
 security:
   summary: Reads workloads cluster-wide, runs scan Jobs and writes reports next to workloads.
+  locales:
+    zh-TW:
+      summary: "在整個叢集讀取工作負載，執行掃描 Job，並把報告寫在工作負載旁邊。"
+    zh-CN:
+      summary: "在整个集群读取工作负载，运行扫描 Job，并把报告写在工作负载旁边。"
 

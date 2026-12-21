@@ -67,4 +67,9 @@ cluster:
 
 security:
   summary: Reads HTTPScaledObjects, Services and EndpointSlices cluster-wide; creates ScaledObjects.
+  locales:
+    zh-TW:
+      summary: "在整個叢集讀取 HTTPScaledObject、Service 和 EndpointSlice，並建立 ScaledObject。"
+    zh-CN:
+      summary: "在整个集群读取 HTTPScaledObject、Service 和 EndpointSlice，并创建 ScaledObject。"
 

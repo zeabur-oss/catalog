@@ -33,7 +33,7 @@ inputs:
       zh-TW: {label: 磁碟區目錄, description: "每個節點上存放磁碟區的目錄，要寫絕對路徑。k3s 把自己的磁碟區放在 /var/lib/rancher/k3s/storage，RKE2 請用 /var/lib/rancher/rke2/storage，也可以改用空間夠大的磁碟上的其他路徑。改了之後，已有的磁碟區仍留在原處。"}
       zh-CN: {label: 卷目录, description: "每个节点上存放卷的目录，要写绝对路径。k3s 把自己的卷放在 /var/lib/rancher/k3s/storage，RKE2 请用 /var/lib/rancher/rke2/storage，也可以改用空间足够大的磁盘上的其他路径。修改之后，已有的卷仍留在原处。"}
     required: false
-    schema: {type: array, items: {type: string, pattern: '^/'}, default: [/var/lib/rancher/k3s/storage]}
+    schema: {type: array, items: {type: string, pattern: '^/[a-zA-Z0-9._/-]*$'}, default: [/var/lib/rancher/k3s/storage]}
     patches:
       - release: local-path-provisioner
         patch: [{op: replace, path: /nodePathMap/0/paths, value: $value}]
@@ -135,4 +135,19 @@ security:
     PersistentVolumes. Role in its namespace: creates and deletes Pods. Those
     helper Pods run as root with a hostPath mount of the data directory of a
     node, so the namespace is privileged.
-
+  locales:
+    zh-TW:
+      summary: "ClusterRole：讀取 Node、ConfigMap、Pod 和 StorageClass；讀取和更新 PersistentVolumeClaim；建立、更新和刪除 PersistentVolume。自己命名空間裡的 Role：建立和刪除 Pod。這些輔助 Pod 以 root 執行，並掛載節點的資料目錄（hostPath），所以這個命名空間是特權等級。"
+    zh-CN:
+      summary: "ClusterRole：读取 Node、ConfigMap、Pod 和 StorageClass；读取和更新 PersistentVolumeClaim；创建、更新和删除 PersistentVolume。自己命名空间里的 Role：创建和删除 Pod。这些辅助 Pod 以 root 运行，并挂载节点的数据目录（hostPath），所以这个命名空间是特权级别。"
+  podSecurity: privileged
+  risks:
+    - risk: "For each volume, the provisioner starts a helper pod that runs as root with a hostPath mount of the node's storage directory. A flaw in a helper pod, or a changed helper pod template, gives access to the data of every volume on that node."
+      mitigation: "The helper pods run only while a volume is created or deleted, and only mount the storage directory. Don't give other workloads access to this namespace or its ConfigMap."
+      locales:
+        zh-TW:
+          risk: "每建立或刪除一個磁碟區，Provisioner 都會啟動一個輔助 Pod，以 root 執行並掛載節點的儲存目錄（hostPath）。輔助 Pod 出現漏洞，或它的 Pod 範本被改掉，就能存取該節點上所有磁碟區的資料。"
+          mitigation: "輔助 Pod 只在建立或刪除磁碟區時執行，也只掛載儲存目錄。請不要讓其他工作負載取得這個命名空間或它的 ConfigMap 的權限。"
+        zh-CN:
+          risk: "每创建或删除一个卷，Provisioner 都会启动一个辅助 Pod，以 root 运行并挂载节点的存储目录（hostPath）。辅助 Pod 出现漏洞，或它的 Pod 模板被改掉，就能访问该节点上所有卷的数据。"
+          mitigation: "辅助 Pod 只在创建或删除卷时运行，也只挂载存储目录。请不要让其他工作负载获得这个命名空间或它的 ConfigMap 的权限。"

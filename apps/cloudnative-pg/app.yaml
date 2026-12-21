@@ -126,4 +126,9 @@ cluster:
 
 security:
   summary: Manages pods, Services, Secrets and PVCs for Clusters in every namespace.
+  locales:
+    zh-TW:
+      summary: "在每個命名空間管理 Cluster 用到的 Pod、Service、Secret 和 PVC。"
+    zh-CN:
+      summary: "在每个命名空间管理 Cluster 用到的 Pod、Service、Secret 和 PVC。"
 

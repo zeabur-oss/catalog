@@ -164,4 +164,9 @@ cluster:
 
 security:
   summary: Reads Services, Secrets and routes cluster-wide; writes route status.
+  locales:
+    zh-TW:
+      summary: "在整個叢集讀取 Service、Secret 和路由，並寫入路由的 status。"
+    zh-CN:
+      summary: "在整个集群读取 Service、Secret 和路由，并写入路由的 status。"
 

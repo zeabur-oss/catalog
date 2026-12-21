@@ -72,4 +72,9 @@ cluster:
 
 security:
   summary: Manages pods, Services, Secrets and PVCs for MongoDB clusters in every namespace.
+  locales:
+    zh-TW:
+      summary: "在每個命名空間管理 MongoDB 叢集用到的 Pod、Service、Secret 和 PVC。"
+    zh-CN:
+      summary: "在每个命名空间管理 MongoDB 集群用到的 Pod、Service、Secret 和 PVC。"
 
