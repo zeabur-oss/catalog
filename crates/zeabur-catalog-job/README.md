@@ -12,6 +12,8 @@ The program of the component Job that `zeabur-catalog-engine` plans (`job`). It 
   then the wait.
 - A manifest release: its files fetched with `curl` and checked against the catalog's SHA-256,
   then as an inline release.
+- The `HelmChartConfig` of a chart the distribution packages, which a contributor's Job writes
+  after its own releases: `kubectl apply --server-side` without an `ApplySet`.
 
 It writes one JSON `Event` per line to stdout, the Pod log, and the `Outcome` to
 `/dev/termination-log`. The image (`nix build .#catalog-job-image`) holds the program, `helm`,
