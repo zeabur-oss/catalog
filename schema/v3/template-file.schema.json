@@ -1,11 +1,16 @@
 {
   "$defs": {
     "ApiVersion": {
-      "description": "The `apiVersion` of every component and template file.",
+      "description": "The `apiVersion` of every component, template and app file.",
       "oneOf": [
         {
           "const": "catalog.zeabur.com/v3",
           "description": "`catalog.zeabur.com/v3`.",
+          "type": "string"
+        },
+        {
+          "const": "catalog.zeabur.com/v4",
+          "description": "`catalog.zeabur.com/v4`.",
           "type": "string"
         }
       ]
@@ -158,6 +163,16 @@
       ],
       "type": "object"
     },
+    "Format": {
+      "description": "What a string input names.",
+      "oneOf": [
+        {
+          "const": "namespace",
+          "description": "A namespace of the cluster, an RFC 1123 label.",
+          "type": "string"
+        }
+      ]
+    },
     "Generate": {
       "description": "How an installer makes a value instead of asking for it.",
       "oneOf": [
@@ -206,56 +221,30 @@
     },
     "Input": {
       "additionalProperties": false,
-      "description": "A value the person installing gives, or the installer generates into a Secret.",
-      "oneOf": [
-        {
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "required"
-                ]
-              },
-              {
-                "required": [
-                  "patches"
-                ]
-              },
-              {
-                "required": [
-                  "group"
-                ]
-              }
+      "description": "A value the person installing gives, or the installer generates.\n\nA given input has a label and is shown; its value goes through its patches, or into its\n`secretRef`. A generated input is made once and never shown.",
+      "else": {
+        "anyOf": [
+          {
+            "required": [
+              "patches"
             ]
           },
-          "required": [
-            "generate",
-            "secretRef"
-          ]
-        },
-        {
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "generate"
-                ]
-              },
-              {
-                "required": [
-                  "secretRef"
-                ]
-              }
+          {
+            "required": [
+              "secretRef"
             ]
-          },
-          "required": [
-            "required",
-            "label",
-            "locales",
-            "patches"
-          ]
-        }
-      ],
+          }
+        ],
+        "required": [
+          "label",
+          "locales"
+        ]
+      },
+      "if": {
+        "required": [
+          "generate"
+        ]
+      },
       "properties": {
         "description": {
           "description": "What it is, in English.",
@@ -296,7 +285,7 @@
           "type": "string"
         },
         "patches": {
-          "description": "What a value changes in the objects.",
+          "description": "What a value changes in the releases.",
           "items": {
             "$ref": "#/$defs/Patch"
           },
@@ -314,12 +303,7 @@
         "secretRef": {
           "$ref": "#/$defs/SecretRef",
           "default": null,
-          "description": "The Secret key in the template's namespace that a generated value is stored in.",
-          "not": {
-            "required": [
-              "namespace"
-            ]
-          }
+          "description": "The Secret key the value is stored in. A project app's Secret is in its namespace; a\ncluster app's names its namespace."
         }
       },
       "required": [
@@ -327,6 +311,22 @@
         "description",
         "schema"
       ],
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "required"
+              ]
+            },
+            {
+              "required": [
+                "group"
+              ]
+            }
+          ]
+        }
+      },
       "type": "object"
     },
     "InputGroup": {
@@ -579,7 +579,7 @@
     },
     "Patch": {
       "additionalProperties": false,
-      "description": "JSON Patch operations on one object.",
+      "description": "JSON Patch operations on one object, or on the values of a Helm release.",
       "properties": {
         "patch": {
           "description": "The operations. A `value` of `$value` stands for the input's value.",
@@ -589,13 +589,17 @@
           "minItems": 1,
           "type": "array"
         },
+        "release": {
+          "description": "The release, by its name. An app with one release leaves it out.",
+          "pattern": "^[a-z0-9-]+$",
+          "type": "string"
+        },
         "target": {
           "$ref": "#/$defs/Target",
-          "description": "The object, as the file writes it."
+          "description": "The object, as the file writes it. Absent for a Helm release: the patch then changes\nthe release's `values`, before Helm merges anything."
         }
       },
       "required": [
-        "target",
         "patch"
       ],
       "type": "object"
@@ -1158,6 +1162,14 @@
           "minItems": 1,
           "type": "array"
         },
+        "format": {
+          "$ref": "#/$defs/Format",
+          "description": "What a string names. `namespace` lets a form pick a namespace of the cluster."
+        },
+        "items": {
+          "$ref": "#/$defs/ValueSchema",
+          "description": "The schema of each item of an `array`: a string, integer or boolean."
+        },
         "maxLength": {
           "description": "The most characters a string has.",
           "format": "uint32",
@@ -1181,7 +1193,7 @@
         },
         "type": {
           "$ref": "#/$defs/ValueType",
-          "description": "`string`, `integer` or `boolean`."
+          "description": "`string`, `integer`, `boolean`, or `array` of one of them."
         }
       },
       "required": [
@@ -1205,6 +1217,11 @@
         {
           "const": "boolean",
           "description": "`true` or `false`.",
+          "type": "string"
+        },
+        {
+          "const": "array",
+          "description": "A JSON array of `items`.",
           "type": "string"
         }
       ]

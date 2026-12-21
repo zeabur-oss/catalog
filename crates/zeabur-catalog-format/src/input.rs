@@ -20,11 +20,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::common::{Generate, Locales, SecretRef};
 
-/// A value the person installing gives, or the installer generates into a Secret.
+/// A value the person installing gives, or the installer generates.
+///
+/// A given input has a label and is shown; its value goes through its patches, or into its
+/// `secretRef`. A generated input is made once and never shown.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"not": {"anyOf": [{"required": ["required"]}, {"required": ["patches"]}, {"required": ["group"]}]}, "required": ["generate", "secretRef"]}, {"not": {"anyOf": [{"required": ["generate"]}, {"required": ["secretRef"]}]}, "required": ["required", "label", "locales", "patches"]}])))]
+#[cfg_attr(feature = "schema", schemars(extend(
+    "if" = {"required": ["generate"]},
+    "then" = {"not": {"anyOf": [{"required": ["required"]}, {"required": ["group"]}]}},
+    "else" = {"required": ["label", "locales"], "anyOf": [{"required": ["patches"]}, {"required": ["secretRef"]}]}
+)))]
 pub struct Input {
     /// Its name, camelCase.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::INPUT)))]
@@ -51,13 +58,13 @@ pub struct Input {
     /// A deploy needs a value.
     #[serde(default)]
     pub required: bool,
-    /// The Secret key in the template's namespace that a generated value is stored in.
+    /// The Secret key the value is stored in. A project app's Secret is in its namespace; a
+    /// cluster app's names its namespace.
     #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(extend("not" = {"required": ["namespace"]})))]
     pub secret_ref: Option<SecretRef>,
     /// What a value is.
     pub schema: ValueSchema,
-    /// What a value changes in the objects.
+    /// What a value changes in the releases.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub patches: Vec<Patch>,
 }
@@ -83,9 +90,15 @@ pub struct InputLocale {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ValueSchema {
-    /// `string`, `integer` or `boolean`.
+    /// `string`, `integer`, `boolean`, or `array` of one of them.
     #[serde(rename = "type")]
     pub kind: ValueType,
+    /// The schema of each item of an `array`: a string, integer or boolean.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<Box<Self>>,
+    /// What a string names. `namespace` lets a form pick a namespace of the cluster.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<Format>,
     /// The values it may take, in the order a form lists them.
     #[serde(default, rename = "enum", skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
@@ -122,6 +135,17 @@ pub enum ValueType {
     Integer,
     /// `true` or `false`.
     Boolean,
+    /// A JSON array of `items`.
+    Array,
+}
+
+/// What a string input names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum Format {
+    /// A namespace of the cluster, an RFC 1123 label.
+    Namespace,
 }
 
 /// The value of an input.
@@ -182,6 +206,7 @@ impl ValueSchema {
                 .parse()
                 .map(Scalar::Boolean)
                 .map_err(|_err| ValueProblem::Type(ValueType::Boolean)),
+            ValueType::Array => Err(ValueProblem::Type(ValueType::Array)),
         }
     }
 
@@ -243,13 +268,23 @@ pub enum ValueProblem {
     Range,
 }
 
-/// JSON Patch operations on one object.
+/// JSON Patch operations on one object, or on the values of a Helm release.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_field_names,
+    reason = "the file's key is `patch`, as JSON Patch names it"
+)]
 pub struct Patch {
-    /// The object, as the file writes it.
-    pub target: Target,
+    /// The release, by its name. An app with one release leaves it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::NAME)))]
+    pub release: Option<String>,
+    /// The object, as the file writes it. Absent for a Helm release: the patch then changes
+    /// the release's `values`, before Helm merges anything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<Target>,
     /// The operations. A `value` of `$value` stands for the input's value.
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub patch: Vec<Operation>,
@@ -355,6 +390,10 @@ pub enum ApplyError {
         /// What is wrong.
         problem: ValueProblem,
     },
+    /// A patch names no object; it changes the values of a Helm release, which these objects
+    /// are not.
+    #[error("The input {0} patches the values of a Helm release, not these objects.")]
+    Untargeted(String),
     /// A patch names no object, or more than one.
     #[error("The input {input} patches {target}, which the objects do not hold once.")]
     Target {
@@ -383,6 +422,7 @@ impl ApplyError {
             Self::Missing(input)
             | Self::Generated(input)
             | Self::Unknown(input)
+            | Self::Untargeted(input)
             | Self::Value { input, .. }
             | Self::Target { input, .. }
             | Self::Patch { input, .. } => input,
@@ -392,7 +432,10 @@ impl ApplyError {
     /// The file is wrong, not the values.
     #[must_use]
     pub const fn is_internal(&self) -> bool {
-        matches!(self, Self::Target { .. } | Self::Patch { .. })
+        matches!(
+            self,
+            Self::Untargeted(_) | Self::Target { .. } | Self::Patch { .. }
+        )
     }
 }
 
@@ -493,22 +536,22 @@ pub fn apply(
             });
         }
         for patch in &input.patches {
-            let found = match (
-                target(objects, &patch.target),
-                target(&secrets, &patch.target),
-            ) {
+            let Some(at) = &patch.target else {
+                return Err(ApplyError::Untargeted(input.name.clone()));
+            };
+            let found = match (target(objects, at), target(&secrets, at)) {
                 (Some(index), None) => Some(Found::Object(index)),
                 (None, Some(index)) => Some(Found::Secret(index)),
                 _ => None,
             };
             let found = found.ok_or_else(|| ApplyError::Target {
                 input: input.name.clone(),
-                target: Box::new(patch.target.clone()),
+                target: Box::new(at.clone()),
             })?;
-            work.push((input, patch, found, value));
+            work.push((input, patch, at, found, value));
         }
     }
-    for (input, patch, found, value) in work {
+    for (input, patch, at, found, value) in work {
         let object = match found {
             Found::Object(index) => objects.get_mut(index),
             Found::Secret(index) => secrets.get_mut(index),
@@ -518,12 +561,12 @@ pub fn apply(
         };
         let operations = with_value(&patch.patch, value).map_err(|e| ApplyError::Patch {
             input: input.name.clone(),
-            target: Box::new(patch.target.clone()),
+            target: Box::new(at.clone()),
             detail: e.to_string(),
         })?;
         json_patch::patch(object, &operations).map_err(|e| ApplyError::Patch {
             input: input.name.clone(),
-            target: Box::new(patch.target.clone()),
+            target: Box::new(at.clone()),
             detail: e.to_string(),
         })?;
     }

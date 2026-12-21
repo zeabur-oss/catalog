@@ -6,6 +6,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use crate::app::AppProblem;
 use crate::check::StrictProblem;
 use crate::common::{Architecture, LicenseUrlProblem, PodSecurity};
 use crate::order::OrderError;
@@ -59,6 +60,8 @@ pub enum ProblemKind {
     DryRun(DryRunProblem),
     /// The images and workloads of a component or template with `architectures`.
     Architecture(ArchitectureProblem),
+    /// A rule of an app's scope or inputs.
+    App(AppProblem),
 }
 
 impl fmt::Display for ProblemKind {
@@ -76,6 +79,7 @@ impl fmt::Display for ProblemKind {
             Self::Lint(p) => p.fmt(f),
             Self::DryRun(p) => p.fmt(f),
             Self::Architecture(p) => p.fmt(f),
+            Self::App(p) => p.fmt(f),
         }
     }
 }
@@ -143,6 +147,12 @@ impl From<DryRunProblem> for ProblemKind {
 impl From<CompatProblem> for ProblemKind {
     fn from(p: CompatProblem) -> Self {
         Self::Compat(p)
+    }
+}
+
+impl From<AppProblem> for ProblemKind {
+    fn from(p: AppProblem) -> Self {
+        Self::App(p)
     }
 }
 

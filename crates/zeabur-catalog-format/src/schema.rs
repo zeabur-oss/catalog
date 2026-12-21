@@ -1,4 +1,4 @@
-//! The JSON Schemas of `schema/v3/`, generated from the types of this crate.
+//! The JSON Schemas of `schema/`, generated from the types of this crate.
 #![expect(
     clippy::disallowed_types,
     reason = "a JSON Schema is a document of any shape, which the generated schemas are edited as"
@@ -10,24 +10,40 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde_json::{Map, Value, json};
 
 use crate::api::{ComponentFile, Index, TemplateFile};
+use crate::app::App;
 use crate::component::Component;
 use crate::select::SelectCase;
 use crate::template::Template;
 
-/// The address of the published schemas. They name each other by relative `$ref`.
+/// The address of the published schemas of v3. They name each other by relative `$ref`.
 pub const BASE: &str = "https://oss-catalog.zeabur.com/v3/schema/";
 
-/// Each schema of `schema/v3/`: its file name and its text.
+/// The address of the published schemas of v4.
+pub const BASE_V4: &str = "https://oss-catalog.zeabur.com/v4/schema/";
+
+/// Each schema of `schema/`: its path there, such as `v3/component.schema.json`, and its text.
 #[must_use]
-pub fn schemas() -> Vec<(&'static str, String)> {
-    vec![
-        file::<Component>("component.schema.json", "Component"),
-        file::<Template>("template.schema.json", "Template"),
-        file::<Index>("catalog.schema.json", "catalog.json"),
-        file::<ComponentFile>("component-file.schema.json", "components/<id>.json"),
-        file::<TemplateFile>("template-file.schema.json", "templates/<id>.json"),
-        file::<SelectCase>("select-case.schema.json", "A case of conformance/select/"),
-    ]
+pub fn schemas() -> Vec<(String, String)> {
+    let v3 = [
+        file::<Component>(BASE, "component.schema.json", "Component"),
+        file::<Template>(BASE, "template.schema.json", "Template"),
+        file::<Index>(BASE, "catalog.schema.json", "catalog.json"),
+        file::<ComponentFile>(BASE, "component-file.schema.json", "components/<id>.json"),
+        file::<TemplateFile>(BASE, "template-file.schema.json", "templates/<id>.json"),
+        file::<SelectCase>(
+            BASE,
+            "select-case.schema.json",
+            "A case of conformance/select/",
+        ),
+    ];
+    let v4 = [file::<App>(BASE_V4, "app.schema.json", "App")];
+    let v3 = v3
+        .into_iter()
+        .map(|(name, text)| (format!("v3/{name}"), text));
+    let v4 = v4
+        .into_iter()
+        .map(|(name, text)| (format!("v4/{name}"), text));
+    v3.chain(v4).collect()
 }
 
 /// The patterns that the schemas give strings.
@@ -36,6 +52,8 @@ pub(crate) mod pattern {
     pub(crate) const ID: &str = "^[a-z0-9]+(-[a-z0-9]+)*$";
     /// A release, health check or work name, or a capability.
     pub(crate) const NAME: &str = "^[a-z0-9-]+$";
+    /// A file next to `app.yaml`, such as `manifests.yaml`.
+    pub(crate) const FILE: &str = "^[a-z0-9][a-z0-9.-]*\\.yaml$";
     /// An input name.
     pub(crate) const INPUT: &str = "^[a-z][A-Za-z0-9]*$";
     /// A dotted path into Helm values, such as `service.clusterIP` or `args.0`.
@@ -189,14 +207,14 @@ fn inline(value: &mut Value, defs: &Map<String, Value>, inlined: &mut Vec<String
     }
 }
 
-fn file<T: JsonSchema>(name: &'static str, title: &str) -> (&'static str, String) {
+fn file<T: JsonSchema>(base: &str, name: &'static str, title: &str) -> (&'static str, String) {
     let settings = SchemaSettings::draft2020_12();
     let mut schema = settings
         .with_transform(closed)
         .into_generator()
         .into_root_schema_for::<T>();
     inline_variants(&mut schema);
-    schema.insert("$id".to_owned(), format!("{BASE}{name}").into());
+    schema.insert("$id".to_owned(), format!("{base}{name}").into());
     schema.insert("title".to_owned(), title.into());
     (name, format!("{:#}\n", schema.as_value()))
 }

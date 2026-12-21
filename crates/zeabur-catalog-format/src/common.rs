@@ -7,13 +7,16 @@ use std::fmt;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// The `apiVersion` of every component and template file.
+/// The `apiVersion` of every component, template and app file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum ApiVersion {
     /// `catalog.zeabur.com/v3`.
     #[serde(rename = "catalog.zeabur.com/v3")]
     V3,
+    /// `catalog.zeabur.com/v4`.
+    #[serde(rename = "catalog.zeabur.com/v4")]
+    V4,
 }
 
 /// A CPU architecture, as the node label `kubernetes.io/arch` names it.

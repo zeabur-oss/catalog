@@ -1,0 +1,178 @@
+---
+title: App file format
+description: Learn the fields of app.yaml, how inputs patch Helm values and objects, and the rules of each scope.
+---
+
+An app is one upstream project that Zeabur installs. Its `scope` says where:
+
+- A `project` app goes into a project namespace that the person installing picks, and can be installed many times. Zeabur shows it as a template.
+- A `cluster` app goes into the namespaces its releases name, once for the whole cluster, and may hold cluster-scoped objects such as CRDs. Zeabur shows it as a component.
+
+Both scopes use one file, `apps/<id>/app.yaml`, with the same inputs, releases and security fields. The directory name is the ID: lowercase letters, digits and single hyphens. The directory holds `app.yaml`, the files its inline releases name, and its READMEs.
+
+## app.yaml
+
+```yaml
+apiVersion: catalog.zeabur.com/v4
+kind: App
+metadata:
+  name: Traefik Proxy
+  summary: Routes traffic from your domains to your services.
+  locales:
+    zh-TW: {summary: 把網域的流量導向你的服務。}
+    zh-CN: {summary: 把域名的流量转发到你的服务。}
+  license: MIT                          # SPDX
+  homepage: https://traefik.io/traefik/
+  # docs: https://…                     # a project app gives the upstream usage docs
+  # version: "3"                        # and the tag of its main image
+scope: cluster                          # or project
+requires: [{capability: certificates}]  # or {component: <id>}; installed first
+distributions: [k3s, rke2, kubesolo]    # absent: every distribution the catalog tests
+kubeVersion: ">=1.30.0-0"               # absent: every version the catalog tests
+# architectures: [amd64]                # only when it doesn't run on each architecture
+
+groups:
+  - name: scaling
+    label: Scaling
+    description: How many Traefik pods run.
+    locales:
+      zh-TW: {label: 規模, description: 要跑幾個 Traefik Pod。}
+      zh-CN: {label: 规模, description: 要运行几个 Traefik Pod。}
+
+inputs:
+  - name: replicas
+    group: scaling
+    label: Traefik pods
+    description: How many Traefik pods run.
+    locales:
+      zh-TW: {label: Traefik Pod 數, description: 要跑幾個 Traefik Pod。}
+      zh-CN: {label: Traefik Pod 数, description: 要运行几个 Traefik Pod。}
+    schema: {type: integer, minimum: 1, default: 1}
+    patches:
+      - release: traefik                # no target: the patch changes the release's values
+        patch: [{op: replace, path: /deployment/replicas, value: $value}]
+
+releases:                               # installed in order
+  - name: traefik
+    type: helm                          # helm, manifest or inline
+    namespace: traefik                  # a cluster app names it; a project app leaves it out
+    chart: oci://ghcr.io/traefik/helm/traefik
+    version: 42.1.3
+    chartDigest: sha256:…
+    values:
+      deployment:
+        # Every value has a comment saying why.
+        replicas: 1
+  - name: dashboard
+    type: inline
+    namespace: traefik
+    file: dashboard.yaml                # objects in apps/traefik/dashboard.yaml
+
+cluster:                                # only with scope: cluster
+  provides: {capability: ingress}
+  detection: {…}
+  contributes: []
+  leftovers: []
+  health: []
+  placement: []
+  internalCRDs: []
+  resources: {…}
+
+security:
+  summary: …
+  risks: []                             # each with a mitigation and locales
+  unauthenticated: []                   # services with no sign-in of their own
+  baseline: []                          # workloads whose pods need baseline
+  privileged: []                        # workloads whose pods need privileged
+```
+
+For the complete list of fields, see the [app schema](../../schema/v4/app.schema.json).
+
+## Rules by scope
+
+| Rule | `project` | `cluster` |
+|---|---|---|
+| Release `namespace` | Not allowed; the installer picks it | Required |
+| Cluster-scoped objects | Refused | Allowed |
+| Instance names (an input named `name`) | Yes | No |
+| `secretRef.namespace` | Not allowed | Required |
+| `cluster` block | Not allowed | Required, with `detection` |
+| `distributions` and `kubeVersion` | Optional | Required |
+| `metadata.docs` and `metadata.version` | Required | Optional |
+| `security.privileged` | Refused | Allowed, with a risk |
+| `type: helm` release | Refused until the installer supports it | Allowed |
+
+`zeabur-catalog check` holds these rules.
+
+## Releases
+
+- A `helm` release installs a chart: `chart`, `repo` for an HTTP repository, `version`, `chartDigest` and `values`. `releaseName` sets the Helm release name when it differs from `name`. `unpinnedImages` lists images, without tag, that the chart can't pin by digest.
+- A `manifest` release installs the files at `urls`, with `{version}` for `version`, and one `urlDigests` entry for each URL.
+- An `inline` release installs the YAML objects of `file`, a file next to `app.yaml`. The objects are plain Kubernetes YAML with working values, as `kubectl apply` takes them. A project app's objects have no `metadata.namespace`.
+
+A release with `skipIfPresent` is skipped when every CRD it lists already exists.
+
+## Inputs
+
+Inputs are the only way to set a value. Each input has a `name`, a `description` and a `schema`, and is one of these:
+
+- A **given** input is shown on the form. It has a `label` of at most 40 characters, `locales` with the label and description in each language of `config/locales.yaml`, and `required` when an install needs a value. Its value goes through its `patches`, or into the Secret key that its `secretRef` names, or both.
+- A **generated** input is made once, at the first install, and never shown. `generate: {type: random, bytes: 32, encoding: hex}` makes `bytes` random bytes, from 12 to 64, in lowercase `hex` or `base64url` without padding, and stores them in its `secretRef`. `generate: {type: clusterIP}` picks a free address in the cluster's Service CIDR, for a Service with a fixed `ClusterIP`, and its patches put it into the values. A generated input has no `required` and no `group`.
+
+An installer keeps the answers, so a later install that gives none keeps them. An input with a `secretRef` keeps its value in that Secret.
+
+### Schema
+
+`schema` is a JSON Schema with only these keywords: `type` (`string`, `integer`, `boolean` or `array`), `enum`, `pattern`, `maxLength`, `minimum`, `maximum`, `default`, `format` and `items`. A `pattern` starts with `^` and ends with `$`, and uses only the syntax that [How clients render templates](template-clients.mdx) lists. A form shows an input with `enum` as a list of choices.
+
+An `array` input has `items`, the schema of one item: a string, integer or boolean. `format: namespace` names a namespace, an RFC 1123 label, and a form shows a list of them as a project picker:
+
+```yaml
+- name: watchNamespaces
+  label: Namespaces
+  description: The namespaces whose objects the operator manages. Leave it empty for every namespace.
+  locales: {…}
+  schema: {type: array, items: {type: string, format: namespace}}
+  patches:
+    - patch: [{op: replace, path: /watchNamespaces, value: $value}]
+```
+
+### Patches
+
+Each patch has `patch`, a list of [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) operations, and names where they apply:
+
+- `release` names the release. An app with one release leaves it out.
+- A patch without a `target` changes the `values` of a Helm release. A path may go through a list, such as `/configuration/backupStorageLocation/0/bucket`, because the patch changes the catalog's values before Helm merges anything.
+- A patch with a `target` changes one object of an inline or manifest release, by its `group` (left out for the core group), `version` (left out for any), `kind` and `metadata.name`, as the file writes it before any patch applies.
+
+A `value` that is the string `$value` stands for the input's value, of its type. A string `value` may also hold `$value` inside it, such as `$value-auth`, and gets the value as text in its place.
+
+- An input that isn't given, or is given an empty string, applies no patch, so the release keeps what the file says.
+- The `default` of an input is the value at each path that it replaces, and `zeabur-catalog check` checks this. An optional input without a working value, such as `storageClass`, has no default and adds its field with `add`.
+
+What a person changes outside the inputs, with `helm upgrade` or kubectl, Zeabur keeps as the release's Overrides.
+
+### Groups
+
+A form shows the inputs in blocks. `groups` lists the blocks, and an input names one with `group`. The inputs without `group` come first, then the groups in the order that `groups` lists them. Each group has a `label` of at most 40 characters and a `description`, with `locales`.
+
+## Security
+
+`security.summary` says what the app exposes, or what its RBAC lets it do, with its translations in `locales`. Each entry of `risks` has a `risk`, a `mitigation` and their `locales`.
+
+Pods run at the `restricted` Pod Security level. The level of each namespace comes from the rendered pods. A workload whose pods need more names its `metadata.name` in `baseline` or `privileged`, and a risk tells why. Only a cluster app has `privileged` workloads.
+
+`unauthenticated` names the services of a project app with no sign-in or key of their own.
+
+## The cluster block
+
+`cluster` holds what only a cluster app has. Each field works as before:
+
+- `provides`: the `capability` it offers, and a `registry` in the cluster that nodes pull from.
+- `detection`: how to recognise an installation that Zeabur did not make, by CRDs, API services, controllers, Helm charts, workloads and distribution add-ons.
+- `contributes`: values it adds to a Helm release of another app.
+- `leftovers`: what the upstream keeps on uninstall.
+- `health`: read-only checks of an installed app.
+- `placement`: where the objects of its kinds belong in a project.
+- `internalCRDs`: CRDs of `detection.crds` whose objects it writes itself.
+- `resources`: what it needs beyond its measured idle use.

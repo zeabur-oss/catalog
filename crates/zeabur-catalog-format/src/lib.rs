@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 pub mod api;
+pub mod app;
 pub mod check;
 pub mod common;
 pub mod component;
@@ -19,6 +20,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub use crate::app::App;
 pub use crate::component::Component;
 pub use crate::contributions::Contributions;
 pub use crate::template::Template;
@@ -64,6 +66,41 @@ pub struct TemplateDir {
     pub manifests: String,
 }
 
+/// An app directory: `app.yaml` and the text of each file its inline releases name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppDir {
+    /// `app.yaml`.
+    pub app: App,
+    /// The files next to `app.yaml` that inline releases name, by name.
+    pub files: BTreeMap<String, String>,
+}
+
+impl AppDir {
+    /// Reads the app directory `dir` strictly ([`check`]). It holds `app.yaml`, the files its
+    /// inline releases name and its READMEs.
+    ///
+    /// # Errors
+    ///
+    /// A file does not read, `app.yaml` is no valid app, or the directory holds another file.
+    pub fn read(dir: &Path) -> Result<Self, ReadError> {
+        let app: App = check::read(&dir.join("app.yaml"))?;
+        let mut files = BTreeMap::new();
+        for release in &app.releases {
+            if let app::Release::Inline(inline) = release {
+                files.insert(inline.file.clone(), read_text(&dir.join(&inline.file))?);
+            }
+        }
+        let mut allowed: Vec<&str> = files.keys().map(String::as_str).collect();
+        allowed.push("app.yaml");
+        check_files(
+            dir,
+            &allowed,
+            "an app directory holds app.yaml, the files of its inline releases and its READMEs only",
+        )?;
+        Ok(Self { app, files })
+    }
+}
+
 /// The components and templates of a catalog checkout, by id.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Catalog {
@@ -71,6 +108,8 @@ pub struct Catalog {
     pub components: BTreeMap<String, Component>,
     /// `templates/<id>/`.
     pub templates: BTreeMap<String, TemplateDir>,
+    /// `apps/<id>/`.
+    pub apps: BTreeMap<String, AppDir>,
 }
 
 impl Catalog {
@@ -110,6 +149,9 @@ impl Catalog {
                     })?,
                 },
             );
+        }
+        for (id, dir) in dirs(&root.join("apps"))? {
+            catalog.apps.insert(id, AppDir::read(&dir)?);
         }
         Ok(catalog)
     }

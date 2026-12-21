@@ -27,7 +27,7 @@ use zeabur_catalog_format::problem::{
     ComponentProblem, FieldPath, Problem, Problems, QuantityProblem, SchemaProblem, TemplateProblem,
 };
 use zeabur_catalog_format::values::{Values, set_path};
-use zeabur_catalog_format::{Catalog, Component, order};
+use zeabur_catalog_format::{Catalog, Component, app, order};
 
 use crate::{policy, templates};
 
@@ -61,6 +61,14 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
         problems.extend(policy::component_problems(
             &config, root, &dir, component, raw,
         ));
+    }
+    for (id, dir) in &catalog.apps {
+        let mut found = Problems::new(&Path::new("apps").join(id).join("app.yaml"));
+        if !is_id(id) {
+            found.push(FieldPath::root(), ComponentProblem::Id);
+        }
+        app::problems(&dir.app, &mut found);
+        problems.extend(found.into_vec());
     }
     for (id, dir) in &catalog.templates {
         let path = template_file(id);
@@ -99,10 +107,11 @@ fn e2e_file(id: &str) -> PathBuf {
     Path::new("crates/zeabur-catalog-e2e/src/components").join(format!("{id}.rs"))
 }
 
-/// The files of each kind and the schema they pass.
-const SCHEMAS: [(&str, &str, &str); 2] = [
-    ("components", "component.yaml", "component.schema.json"),
-    ("templates", "template.yaml", "template.schema.json"),
+/// The files of each kind and the schema they pass, under `schema/`.
+const SCHEMAS: [(&str, &str, &str); 3] = [
+    ("components", "component.yaml", "v3/component.schema.json"),
+    ("templates", "template.yaml", "v3/template.schema.json"),
+    ("apps", "app.yaml", "v4/app.schema.json"),
 ];
 
 /// The validator of `schema`. It asserts `format`, which Draft 2020-12 only annotates by default.
@@ -129,8 +138,11 @@ fn schema_problems(root: &Path) -> Result<(Vec<Problem>, BTreeMap<PathBuf, Value
     let mut files = BTreeMap::new();
     for (dir, file, schema) in SCHEMAS {
         let validator = schema_validator(root, schema)?;
-        let mut ids: Vec<String> = fs::read_dir(root.join(dir))
-            .map_err(|e| format!("{dir}: {e}"))?
+        let entries = match fs::read_dir(root.join(dir)) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            entries => entries.map_err(|e| format!("{dir}: {e}"))?,
+        };
+        let mut ids: Vec<String> = entries
             .map(|entry| entry.map(|e| e.file_name().to_string_lossy().into_owned()))
             .collect::<Result<_, _>>()
             .map_err(|e| format!("{dir}: {e}"))?;
@@ -158,9 +170,9 @@ fn schema_problems(root: &Path) -> Result<(Vec<Problem>, BTreeMap<PathBuf, Value
     Ok((problems, files))
 }
 
-/// The validator of `schema/v3/<schema>`.
+/// The validator of `schema/<schema>`.
 fn schema_validator(root: &Path, schema: &str) -> Result<jsonschema::Validator, String> {
-    let path = root.join("schema/v3").join(schema);
+    let path = root.join("schema").join(schema);
     let schema: Value =
         serde_json::from_str(&read(&path)?).map_err(|e| format!("{}: {e}", path.display()))?;
     validator(&schema).map_err(|e| format!("{}: {e}", path.display()))
@@ -675,6 +687,64 @@ mod tests {
     }
 
     #[test]
+    fn an_app_passes_its_schema_and_a_given_input_needs_a_label() {
+        let schema: Value =
+            serde_json::from_str(&read(&root().join("schema/v4/app.schema.json")).unwrap())
+                .unwrap();
+        let validator = validator(&schema).unwrap();
+        let mut app: Value = serde_saphyr::from_str(
+            r"
+apiVersion: catalog.zeabur.com/v4
+kind: App
+metadata: {name: Web, summary: A web server., locales: {}, license: MIT, homepage: https://example.com}
+scope: cluster
+distributions: [k3s]
+kubeVersion: '>=1.30.0-0'
+inputs:
+  - name: replicas
+    label: Pods
+    description: How many pods run.
+    locales: {zh-TW: {label: Pod 數, description: 要跑幾個 Pod。}}
+    schema: {type: integer, minimum: 1, default: 1}
+    patches: [{release: web, patch: [{op: replace, path: /replicas, value: $value}]}]
+  - name: namespaces
+    label: Namespaces
+    description: The namespaces it watches.
+    locales: {zh-TW: {label: 命名空間, description: 它看的命名空間。}}
+    schema: {type: array, items: {type: string, format: namespace}}
+    patches: [{release: web, patch: [{op: replace, path: /watch, value: $value}]}]
+  - name: address
+    description: The fixed address of its Service.
+    generate: {type: clusterIP}
+    schema: {type: string}
+    patches: [{release: web, patch: [{op: replace, path: /service/clusterIP, value: $value}]}]
+  - name: token
+    label: Token
+    description: The token it signs in with.
+    locales: {zh-TW: {label: 權杖, description: 它登入用的權杖。}}
+    required: true
+    schema: {type: string}
+    secretRef: {name: web-token, key: token, namespace: web}
+releases:
+  - name: web
+    type: helm
+    namespace: web
+    chart: oci://registry.example.com/web
+    version: 1.0.0
+    chartDigest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+cluster:
+  detection: {helmCharts: [web]}
+security: {summary: Reads nothing.}
+",
+        )
+        .unwrap();
+        let errors: Vec<String> = validator.iter_errors(&app).map(|e| e.to_string()).collect();
+        assert_eq!(errors, Vec::<String>::new());
+        app["inputs"][0]["label"] = Value::Null;
+        assert!(!validator.is_valid(&app));
+    }
+
+    #[test]
     fn the_schemas_assert_formats() {
         let schema: Value =
             serde_json::from_str(&read(&root().join("schema/v3/component.schema.json")).unwrap())
@@ -743,7 +813,7 @@ mod tests {
         assert!(!validator.is_valid(&service));
     }
 
-    /// Whether the file at `path`, with `edit` made to its text, passes `schema/v3/<schema>`.
+    /// Whether the file at `path`, with `edit` made to its text, passes `schema/<schema>`.
     fn valid_with(schema: &str, path: &str, edit: (&str, &str)) -> bool {
         let text = read(&root().join(path)).unwrap();
         assert!(text.contains(edit.0), "{path} has no {:?}", edit.0);
@@ -753,7 +823,10 @@ mod tests {
 
     #[test]
     fn a_component_secret_ref_names_its_namespace() {
-        let (schema, path) = ("component.schema.json", "components/velero/component.yaml");
+        let (schema, path) = (
+            "v3/component.schema.json",
+            "components/velero/component.yaml",
+        );
         let input = "secretRef: {name: velero-credentials, key: cloud, namespace: velero}";
         assert!(valid_with(schema, path, (input, input)));
         let without = "secretRef: {name: velero-credentials, key: cloud}";
@@ -764,18 +837,6 @@ mod tests {
         assert!(valid_with(schema, path, (ca, ca)));
         let without = "caSecretRef: {name: registry-ca, key: ca.crt}";
         assert!(!valid_with(schema, path, (ca, without)));
-    }
-
-    #[test]
-    fn a_template_secret_ref_does_not_name_a_namespace() {
-        let (schema, path) = (
-            "template.schema.json",
-            "templates/browserless/template.yaml",
-        );
-        let input = "secretRef: {name: browserless-secrets, key: token}";
-        assert!(valid_with(schema, path, (input, input)));
-        let with = "secretRef: {name: browserless-secrets, key: token, namespace: other}";
-        assert!(!valid_with(schema, path, (input, with)));
     }
 
     #[test]
@@ -997,7 +1058,7 @@ mod tests {
     #[test]
     fn a_secret_is_required_or_generated_not_both() {
         let (schema, path) = (
-            "component.schema.json",
+            "v3/component.schema.json",
             "components/tailscale-operator/component.yaml",
         );
         let required = "    required: true\n";
@@ -1095,7 +1156,7 @@ mod tests {
         let path = root().join(format!("components/{id}/component.yaml"));
         let mut component: Value = serde_saphyr::from_str(&read(&path).unwrap()).unwrap();
         component[field] = value;
-        schema_validator(root(), "component.schema.json")
+        schema_validator(root(), "v3/component.schema.json")
             .unwrap()
             .is_valid(&component)
     }

@@ -9,6 +9,7 @@
     components: 组件列表
     templates: 模板列表
     distributions: 各 Kubernetes 发行版的差异
+    app-format: 应用文件格式
     component-format: 组件文件格式
     template-format: 模板文件格式
     template-standards: 模板标准

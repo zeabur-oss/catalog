@@ -1,0 +1,178 @@
+---
+title: 應用程式檔案格式
+description: 了解 app.yaml 的欄位、輸入怎麼修補 Helm values 和物件，以及兩種範圍各自的規則。
+---
+
+應用程式是 Zeabur 安裝的一個上游專案。`scope` 決定它裝在哪裡：
+
+- `project` 應用程式裝進安裝的人選的專案 Namespace，可以裝很多次。Zeabur 把它顯示為範本。
+- `cluster` 應用程式裝進它的 release 指定的 Namespace，整個叢集只裝一次，可以包含 CRD 這類叢集範圍的物件。Zeabur 把它顯示為元件。
+
+兩種範圍用同一個檔案 `apps/<id>/app.yaml`，輸入、release 和安全欄位都一樣。目錄名稱就是 ID，只用小寫英文字母、數字和單一連字號。目錄裡放 `app.yaml`、`inline` release 指定的檔案和 README。
+
+## app.yaml
+
+```yaml
+apiVersion: catalog.zeabur.com/v4
+kind: App
+metadata:
+  name: Traefik Proxy
+  summary: Routes traffic from your domains to your services.
+  locales:
+    zh-TW: {summary: 把網域的流量導向你的服務。}
+    zh-CN: {summary: 把域名的流量转发到你的服务。}
+  license: MIT                          # SPDX
+  homepage: https://traefik.io/traefik/
+  # docs: https://…                     # a project app gives the upstream usage docs
+  # version: "3"                        # and the tag of its main image
+scope: cluster                          # or project
+requires: [{capability: certificates}]  # or {component: <id>}; installed first
+distributions: [k3s, rke2, kubesolo]    # absent: every distribution the catalog tests
+kubeVersion: ">=1.30.0-0"               # absent: every version the catalog tests
+# architectures: [amd64]                # only when it doesn't run on each architecture
+
+groups:
+  - name: scaling
+    label: Scaling
+    description: How many Traefik pods run.
+    locales:
+      zh-TW: {label: 規模, description: 要跑幾個 Traefik Pod。}
+      zh-CN: {label: 规模, description: 要运行几个 Traefik Pod。}
+
+inputs:
+  - name: replicas
+    group: scaling
+    label: Traefik pods
+    description: How many Traefik pods run.
+    locales:
+      zh-TW: {label: Traefik Pod 數, description: 要跑幾個 Traefik Pod。}
+      zh-CN: {label: Traefik Pod 数, description: 要运行几个 Traefik Pod。}
+    schema: {type: integer, minimum: 1, default: 1}
+    patches:
+      - release: traefik                # no target: the patch changes the release's values
+        patch: [{op: replace, path: /deployment/replicas, value: $value}]
+
+releases:                               # installed in order
+  - name: traefik
+    type: helm                          # helm, manifest or inline
+    namespace: traefik                  # a cluster app names it; a project app leaves it out
+    chart: oci://ghcr.io/traefik/helm/traefik
+    version: 42.1.3
+    chartDigest: sha256:…
+    values:
+      deployment:
+        # Every value has a comment saying why.
+        replicas: 1
+  - name: dashboard
+    type: inline
+    namespace: traefik
+    file: dashboard.yaml                # objects in apps/traefik/dashboard.yaml
+
+cluster:                                # only with scope: cluster
+  provides: {capability: ingress}
+  detection: {…}
+  contributes: []
+  leftovers: []
+  health: []
+  placement: []
+  internalCRDs: []
+  resources: {…}
+
+security:
+  summary: …
+  risks: []                             # each with a mitigation and locales
+  unauthenticated: []                   # services with no sign-in of their own
+  baseline: []                          # workloads whose pods need baseline
+  privileged: []                        # workloads whose pods need privileged
+```
+
+完整欄位請查閱[應用程式 schema](../../../schema/v4/app.schema.json)。
+
+## 兩種範圍的規則
+
+| 規則 | `project` | `cluster` |
+|---|---|---|
+| release 的 `namespace` | 不可寫，由安裝的人選 | 必填 |
+| 叢集範圍的物件 | 拒絕 | 允許 |
+| 實例名稱（名為 `name` 的輸入） | 可以 | 不可以 |
+| `secretRef.namespace` | 不可寫 | 必填 |
+| `cluster` 區塊 | 不可寫 | 必填，並包含 `detection` |
+| `distributions` 與 `kubeVersion` | 選填 | 必填 |
+| `metadata.docs` 與 `metadata.version` | 必填 | 選填 |
+| `security.privileged` | 拒絕 | 允許，並要寫一項風險 |
+| `type: helm` 的 release | 安裝工具支援前先拒絕 | 允許 |
+
+`zeabur-catalog check` 會檢查這些規則。
+
+## Release
+
+- `helm` release 安裝一個 chart，欄位有 `chart`、HTTP repository 用的 `repo`、`version`、`chartDigest` 和 `values`。Helm release 名稱與 `name` 不同時，用 `releaseName` 設定。`unpinnedImages` 列出 chart 無法用 digest 固定的映像檔，不含 tag。
+- `manifest` release 安裝 `urls` 裡的檔案，網址中的 `{version}` 會換成 `version`，每個網址要有一筆 `urlDigests`。
+- `inline` release 安裝 `file` 裡的 YAML 物件，這個檔案和 `app.yaml` 放在一起。物件是一般的 Kubernetes YAML，值都能直接使用，`kubectl apply` 可以直接套用。`project` 應用程式的物件不寫 `metadata.namespace`。
+
+release 設了 `skipIfPresent` 時，所列的 CRD 全都已存在就會略過。
+
+## 輸入
+
+設定值只能透過輸入。每個輸入都有 `name`、`description` 和 `schema`，並屬於下列其中一種：
+
+- **給定**輸入會顯示在表單上。它有最多 40 個字元的 `label`、含有 `config/locales.yaml` 每個語言的標籤與描述的 `locales`，安裝需要值時再加上 `required`。它的值會經過 `patches`，或寫進 `secretRef` 指定的 Secret key，也可以兩者並用。
+- **產生**輸入在第一次安裝時產生一次，不會顯示。`generate: {type: random, bytes: 32, encoding: hex}` 會產生 `bytes` 個隨機位元組（12 到 64），以小寫 `hex` 或不含補位的 `base64url` 編碼，並存進它的 `secretRef`。`generate: {type: clusterIP}` 會從叢集的 Service CIDR 挑一個沒人用的位址，給固定 `ClusterIP` 的 Service 用，位址由它的 patches 寫進 values。產生輸入沒有 `required` 和 `group`。
+
+安裝工具會保留已填的答案，之後的安裝沒有填值時就沿用。有 `secretRef` 的輸入，值存在那個 Secret 裡。
+
+### Schema
+
+`schema` 是 JSON Schema，只能用這些關鍵字：`type`（`string`、`integer`、`boolean` 或 `array`）、`enum`、`pattern`、`maxLength`、`minimum`、`maximum`、`default`、`format` 和 `items`。`pattern` 以 `^` 開頭、以 `$` 結尾，語法只能用[用戶端怎麼呈現範本](template-clients.mdx)列出的。有 `enum` 的輸入在表單上會顯示成選項清單。
+
+`array` 輸入要有 `items`，也就是單一項目的 schema，可以是字串、整數或布林值。`format: namespace` 表示 Namespace 名稱，也就是 RFC 1123 label，這種清單在表單上會顯示成專案選擇器：
+
+```yaml
+- name: watchNamespaces
+  label: Namespaces
+  description: The namespaces whose objects the operator manages. Leave it empty for every namespace.
+  locales: {…}
+  schema: {type: array, items: {type: string, format: namespace}}
+  patches:
+    - patch: [{op: replace, path: /watchNamespaces, value: $value}]
+```
+
+### Patches
+
+每個 patch 都有 `patch`，是一串 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 操作，再指明套用到哪裡：
+
+- `release` 指定 release。只有一個 release 的應用程式可以省略。
+- 沒有 `target` 的 patch 會修改 Helm release 的 `values`。路徑可以穿過清單，例如 `/configuration/backupStorageLocation/0/bucket`，因為 patch 在 Helm 合併任何內容之前，就先修改了 catalog 的 values。
+- 有 `target` 的 patch 會修改 inline 或 manifest release 的某個物件，依 `group`（核心群組省略）、`version`（任何版本省略）、`kind` 和 `metadata.name` 指定，以檔案寫的內容為準，也就是還沒套用任何 patch 時的樣子。
+
+`value` 是字串 `$value` 時，代表輸入的值，型別不變。字串 `value` 裡也可以含有 `$value`，例如 `$value-auth`，這時會換成文字形式的值。
+
+- 輸入沒有給值，或給了空字串，就不套用 patch，release 維持檔案寫的內容。
+- 輸入的 `default` 要等於它所取代的每個路徑上的值，`zeabur-catalog check` 會檢查。選填而且沒有可用預設值的輸入（例如 `storageClass`）不設 `default`，並用 `add` 加入欄位。
+
+使用者在輸入以外，用 `helm upgrade` 或 kubectl 改的內容，Zeabur 會保留成 release 的 Overrides。
+
+### 群組
+
+表單把輸入分成幾個區塊。`groups` 列出這些區塊，輸入用 `group` 指定所屬區塊。沒有 `group` 的輸入排最前面，接著是各群組，順序和 `groups` 一樣。每個群組都有最多 40 個字元的 `label`、`description` 和 `locales`。
+
+## 安全
+
+`security.summary` 說明應用程式對外開放了什麼，或它的 RBAC 允許它做什麼，翻譯放在 `locales`。`risks` 的每一項都有 `risk`、`mitigation` 和它們的 `locales`。
+
+Pod 以 `restricted` Pod Security 等級執行。每個 Namespace 的等級由算出來的 Pod 決定。Pod 需要更高等級的工作負載，要把它的 `metadata.name` 寫進 `baseline` 或 `privileged`，並用一項風險說明原因。只有 `cluster` 應用程式可以有 `privileged` 工作負載。
+
+`unauthenticated` 列出 `project` 應用程式裡沒有自己登入或金鑰機制的服務。
+
+## cluster 區塊
+
+`cluster` 放只有 `cluster` 應用程式才有的內容。各欄位的作用和以前一樣：
+
+- `provides`：它提供的 `capability`，以及叢集裡供節點拉取映像檔的 `registry`。
+- `detection`：怎麼辨認不是 Zeabur 裝的安裝，依據有 CRD、API service、controller、Helm chart、工作負載和發行版的內建附加元件。
+- `contributes`：它加到其他應用程式 Helm release 的 values。
+- `leftovers`：上游在解除安裝時留下的東西。
+- `health`：對已安裝的應用程式做的唯讀檢查。
+- `placement`：它的各種物件在專案裡歸在哪裡。
+- `internalCRDs`：`detection.crds` 裡由它自己寫入物件的 CRD。
+- `resources`：除了量測到的閒置用量，它還需要的資源。

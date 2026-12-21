@@ -114,7 +114,9 @@ impl RenderError {
             ApplyError::Generated(input) => Self::Generated(input),
             ApplyError::Unknown(input) => Self::UnknownInput(input),
             ApplyError::Value { input, problem } => Self::Value { input, problem },
-            e @ (ApplyError::Target { .. } | ApplyError::Patch { .. }) => Self::Broken {
+            e @ (ApplyError::Untargeted(_)
+            | ApplyError::Target { .. }
+            | ApplyError::Patch { .. }) => Self::Broken {
                 template: id.to_owned(),
                 detail: e.to_string(),
             },
@@ -291,19 +293,20 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
             return Err(format!("input {name} patches nothing"));
         }
         for patch in &input.patches {
+            let target = patch
+                .target
+                .as_ref()
+                .ok_or_else(|| format!("input {name} patches the values of a Helm release"))?;
             let (object, secret) = match (
-                input::target(objects, &patch.target),
-                input::target(&secrets, &patch.target),
+                input::target(objects, target),
+                input::target(&secrets, target),
             ) {
                 (Some(index), None) => (objects.get(index), false),
                 (None, Some(index)) => (secrets.get(index), true),
                 _ => (None, false),
             };
             let object = object.ok_or_else(|| {
-                format!(
-                    "input {name} patches {}, which the objects do not hold once",
-                    patch.target
-                )
+                format!("input {name} patches {target}, which the objects do not hold once")
             })?;
             for operation in &patch.patch {
                 if secret
@@ -319,16 +322,14 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
                     {
                         let held = object.pointer(path).ok_or_else(|| {
                             format!(
-                                "input {name} replaces {path} of {}, which it does not hold",
-                                patch.target
+                                "input {name} replaces {path} of {target}, which it does not hold"
                             )
                         })?;
                         if let Some(default) = &input.schema.default
                             && held != &with_default(value, default)
                         {
                             return Err(format!(
-                                "input {name}: its default is not what {} holds at {path}",
-                                patch.target
+                                "input {name}: its default is not what {target} holds at {path}"
                             ));
                         }
                     }

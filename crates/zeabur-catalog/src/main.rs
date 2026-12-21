@@ -89,7 +89,7 @@ enum Command {
         #[arg(required = true)]
         dirs: Vec<PathBuf>,
     },
-    /// Writes `schema/v3/` from the types of `zeabur-catalog-format`.
+    /// Writes `schema/` from the types of `zeabur-catalog-format`.
     Schema,
     /// Prints, as one JSON object by template ID, the services that the manifests of each
     /// template give, as `templates/<id>.json` publishes them.
@@ -294,7 +294,7 @@ fn services(root: &Path) -> Result<(), String> {
 
 fn schema() -> Result<(), String> {
     for (name, text) in zeabur_catalog_format::schema::schemas() {
-        let path = format!("schema/v3/{name}");
+        let path = format!("schema/{name}");
         std::fs::write(&path, text).map_err(|e| format!("{path}: {e}"))?;
     }
     Ok(())

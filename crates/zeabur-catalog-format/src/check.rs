@@ -19,7 +19,8 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::api::{MeasuredDistribution, MeasurementFile, RunResult};
-use crate::common::{Distribution, Generate, PodSecurity, WorkloadKind};
+use crate::app::{self, App, Scope};
+use crate::common::{ApiVersion, Distribution, Generate, PodSecurity, WorkloadKind};
 use crate::component::{Component, HelmRelease, InlineRelease, ManifestRelease, Release};
 use crate::problem::{FieldPath, Problem, Problems};
 use crate::select::{LeftOut, SelectCase, SelectError, Warning};
@@ -252,6 +253,55 @@ impl Strict for Component {
         for (i, workload) in self.detection.workloads.iter().enumerate() {
             if workload.kind == WorkloadKind::Unknown {
                 let at = root.clone().key("detection").key("workloads").index(i);
+                unknown(problems, at.key("kind"));
+            }
+        }
+    }
+}
+
+impl Strict for App {
+    fn problems(&self, raw: &Value, problems: &mut Problems) {
+        let root = FieldPath::root();
+        if self.api_version != ApiVersion::V4 {
+            unknown(problems, root.clone().key("apiVersion"));
+        }
+        if self.scope == Scope::Unknown {
+            unknown(problems, root.clone().key("scope"));
+        }
+        distributions(
+            &self.distributions,
+            &root.clone().key("distributions"),
+            problems,
+        );
+        inputs(self.inputs.iter().map(|i| i.generate), raw, problems);
+        let releases = paired(&self.releases, raw, "releases", &root, problems);
+        for (i, (release, raw)) in releases.into_iter().enumerate() {
+            let at = root.clone().key("releases").index(i);
+            let skip = &["type"];
+            match release {
+                app::Release::Helm(_) => drop(decode::<app::HelmRelease>(raw, &at, skip, problems)),
+                app::Release::Manifest(_) => {
+                    drop(decode::<app::ManifestRelease>(raw, &at, skip, problems));
+                }
+                app::Release::Inline(_) => {
+                    drop(decode::<app::InlineRelease>(raw, &at, skip, problems));
+                }
+                app::Release::Unknown => unknown(problems, at.key("type")),
+            }
+        }
+        let Some(cluster) = &self.cluster else {
+            return;
+        };
+        let detection = root.key("cluster").key("detection");
+        for (i, addon) in cluster.detection.addons.iter().enumerate() {
+            if addon.distribution == Distribution::Unknown {
+                let at = detection.clone().key("addons").index(i);
+                unknown(problems, at.key("distribution"));
+            }
+        }
+        for (i, workload) in cluster.detection.workloads.iter().enumerate() {
+            if workload.kind == WorkloadKind::Unknown {
+                let at = detection.clone().key("workloads").index(i);
                 unknown(problems, at.key("kind"));
             }
         }
