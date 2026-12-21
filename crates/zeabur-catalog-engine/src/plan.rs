@@ -598,13 +598,18 @@ impl<'a> World<'a> {
                 if let Some(target_file) = self.snapshot.components.get(to)
                     && earlier.contains(to)
                 {
+                    // A target outside the install order has only the layer an earlier install
+                    // kept.
+                    let (kept, _) = self.kept(cluster, std::slice::from_ref(to)).await?;
+                    let settings = (install.settings.iter())
+                        .find(|r| r.component == *to && r.release == c.target.release)
+                        .map(|r| &r.layer)
+                        .or_else(|| kept.get(to)?.releases.get(&c.target.release));
                     upgrade_contributed(
                         &mut planned,
                         target_file,
                         &c.target.release,
-                        (install.settings.iter())
-                            .find(|r| r.component == *to && r.release == c.target.release)
-                            .map(|r| &r.layer),
+                        settings,
                         &install::contributions_of(self.snapshot, &earlier),
                         target,
                     )?;

@@ -879,6 +879,7 @@ pub(crate) mod fixture {
         "traefik",
         "velero",
         "victoria-logs",
+        "victoria-metrics",
         "victoria-metrics-operator",
     ];
 

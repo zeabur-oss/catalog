@@ -870,3 +870,45 @@ fn a_contributor_job_ends_with_the_upgrade_of_its_target() {
         "the contributor's Job changed the Secret that Traefik's own Job reads"
     );
 }
+
+/// Given Falco installed through a `HelmChart` with a layer in its `HelmChartConfig`, when the Job
+/// of `victoria-metrics`, which does not need Falco, is planned, then its upgrade of Falco keeps
+/// the layer with the contribution.
+#[test]
+fn a_contributor_job_keeps_the_layer_of_a_target_outside_its_install() {
+    let cluster = k3s(true);
+    let labels = json!({MANAGED_BY: MANAGED_BY_ZEABUR, COMPONENT: "falco"});
+    cluster.put(
+        &erase::<HelmChart>(),
+        object(json!({
+            "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+            "metadata": {"name": "falco", "namespace": CHART_NAMESPACE, "labels": labels},
+            "spec": {"chart": "oci://ghcr.io/falcosecurity/charts/falco"}
+        })),
+    );
+    cluster.put(
+        &erase::<HelmChartConfig>(),
+        object(json!({
+            "apiVersion": "helm.cattle.io/v1", "kind": "HelmChartConfig",
+            "metadata": {"name": "falco", "namespace": CHART_NAMESPACE, "labels": labels},
+            "spec": {"values": {"collectors": {"kubernetes": {"enabled": false}}}}
+        })),
+    );
+
+    let jobs = component_jobs(&cluster, "victoria-metrics", &Values::new());
+    assert!(!jobs.iter().any(|j| j.component == "falco"));
+    let planned = jobs
+        .iter()
+        .find(|j| j.component == "victoria-metrics")
+        .unwrap();
+    let (values, _) = secret_text(
+        planned,
+        "component-victoria-metrics-falco-falco-catalog",
+        VALUES_KEY,
+    );
+    assert!(
+        values.contains("collectors:\n  kubernetes:\n    enabled: false"),
+        "{values}"
+    );
+    assert!(values.contains("vmalertmanager"));
+}
