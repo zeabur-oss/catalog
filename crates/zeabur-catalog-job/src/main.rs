@@ -472,7 +472,7 @@ mod tests {
             chart_digest: String::new(),
             values: vec![
                 env!("CARGO_MANIFEST_PATH").to_owned(),
-                "/values/web/person.yaml".to_owned(),
+                "/values/web/web/overrides.yaml".to_owned(),
             ],
         };
         let files: Vec<&String> = values_files(&chart).collect();

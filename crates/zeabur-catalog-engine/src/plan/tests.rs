@@ -13,6 +13,7 @@ use super::*;
 use crate::cluster::fake::{FakeCluster, ready};
 use crate::facts::facts;
 use crate::install::fixture::{fixed_bytes, manifests, snapshot};
+use crate::job::VALUES_KEY;
 
 fn object(value: Value) -> DynamicObject {
     serde_json::from_value(value).unwrap()
@@ -815,16 +816,15 @@ fn secret_text<'a>(planned: &'a ComponentJob, name: &str, key: &str) -> (String,
     (String::from_utf8(bytes.0).unwrap(), desired.field_manager)
 }
 
-/// Given a layer the person sets for Velero, when its Job is planned, then the layer is its
-/// Person Secret, written as the settings field manager, and `helm upgrade` reads it after the
-/// Catalog Secret and before the Overrides Secret.
+/// Given a layer the person sets for Velero, when its Job is planned, then the layer is in its
+/// Catalog Secret, and `helm upgrade` reads the Overrides Secret after it.
 #[test]
-fn the_person_layer_is_a_values_file_after_the_catalog_values() {
+fn the_persons_settings_are_in_the_catalog_values() {
     let jobs = component_jobs(&k3s(true), "velero", &velero_given());
     let velero = jobs.iter().find(|j| j.component == "velero").unwrap();
-    let (person, manager) = secret_text(velero, "velero-velero-person", VALUES_KEY);
-    assert!(person.contains("s3Url: https://minio.minio:9000"));
-    assert_eq!(manager, SETTINGS_FIELD_MANAGER);
+    let (catalog, manager) = secret_text(velero, "velero-velero-catalog", VALUES_KEY);
+    assert!(catalog.contains("s3Url: https://minio.minio:9000"));
+    assert_eq!(manager, FIELD_MANAGER);
     let crate::job::ReleaseSpec::Helm(chart) = &velero.spec.releases[0] else {
         panic!("{:?}", velero.spec.releases[0]);
     };
@@ -832,35 +832,9 @@ fn the_person_layer_is_a_values_file_after_the_catalog_values() {
         chart.values,
         [
             "/values/velero/velero/catalog.yaml",
-            "/values/velero/velero/person.yaml",
             "/values/velero/velero/overrides.yaml"
         ]
     );
-}
-
-/// Given Velero's Job started with the person's layer, when Velero is planned again with nothing
-/// given, then the layer is read back from its Person Secret, which needs no write.
-#[test]
-fn the_person_layer_is_read_back_from_its_secret() {
-    let cluster = k3s(true);
-    let namespaces = erase::<Namespace>();
-    cluster.put(
-        &namespaces,
-        DynamicObject::new("zeabur-components", &namespaces),
-    );
-    let first = component_jobs(&cluster, "velero", &velero_given());
-    for planned in &first {
-        ready(crate::job::start(&cluster, planned, false)).unwrap();
-    }
-    let again = component_jobs(&cluster, "velero", &Values::new());
-    let velero = again.iter().find(|j| j.component == "velero").unwrap();
-    let names: Vec<_> = (velero.objects.iter())
-        .filter_map(|d| d.object.metadata.name.as_deref())
-        .collect();
-    assert!(!names.contains(&"velero-velero-person"), "{names:?}");
-    let (catalog, _) = secret_text(velero, "velero-velero-catalog", VALUES_KEY);
-    let (first, _) = secret_text(&first[0], "velero-velero-catalog", VALUES_KEY);
-    assert_eq!(catalog, first);
 }
 
 /// Given Traefik installed, when `crowdsec`'s Job is planned, then it ends with Traefik's chart,

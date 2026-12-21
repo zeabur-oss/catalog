@@ -34,7 +34,7 @@ use zeabur_catalog_format::component::{HelmRelease, Release};
 use zeabur_catalog_format::values::{Values, merge as merge_values};
 
 use crate::cluster::{Cluster, ClusterError, Written};
-use crate::inputs::Resolved;
+use crate::inputs::{ReleaseSettings, Resolved};
 use crate::install::{Refusal, broken};
 use crate::objects::{
     COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE, SETTINGS_FIELD_MANAGER,
@@ -404,22 +404,20 @@ pub fn catalog_secret_name(component: &str, release: &str) -> String {
 /// A values layer of a chart release, in the order `helm upgrade -f` merges them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Layer {
-    /// The catalog's values, the profile and what other components contribute; Zeabur writes it.
+    /// The catalog's values with the person's settings and what other components contribute;
+    /// Zeabur writes it.
     Catalog,
-    /// What the person sets in the page, written as [`SETTINGS_FIELD_MANAGER`].
-    Person,
     /// What a person sets with `kubectl`; Zeabur never writes it.
     Overrides,
 }
 
 impl Layer {
     /// Every layer, in merge order.
-    pub const ALL: [Self; 3] = [Self::Catalog, Self::Person, Self::Overrides];
+    pub const ALL: [Self; 2] = [Self::Catalog, Self::Overrides];
 
     const fn name(self) -> &'static str {
         match self {
             Self::Catalog => "catalog",
-            Self::Person => "person",
             Self::Overrides => "overrides",
         }
     }
@@ -471,25 +469,8 @@ pub fn component_job(
     for release in &file.declaration.releases {
         let (name, data, spec) = match release {
             Release::Helm(chart) => {
-                if let Some(own) = inputs
-                    .releases
-                    .iter()
-                    .find(|r| r.release == chart.name && r.write)
-                {
-                    objects.push(Desired {
-                        object: dynamic(&values_secret(
-                            &file.id,
-                            &chart.name,
-                            Layer::Person,
-                            target.namespace,
-                            &own.layer,
-                        )?)
-                        .map_err(broken)?,
-                        namespace: target.namespace.to_owned(),
-                        field_manager: SETTINGS_FIELD_MANAGER,
-                    });
-                }
-                let (catalog, spec) = chart_release(&file.id, chart, contributions, target)?;
+                let (catalog, spec) =
+                    chart_release(&file.id, chart, &inputs.releases, contributions, target)?;
                 objects.push(catalog);
                 releases.push(spec);
                 continue;
@@ -748,16 +729,23 @@ fn placed(desired: &Desired) -> Result<(ApiResource, DynamicObject), ClusterErro
     Ok((resource, object))
 }
 
-/// The Catalog Secret and the spec of `chart`, a release of `component`, with the values
-/// `contributions` add to it.
+/// The Catalog Secret and the spec of `chart`, a release of `component`: its values with the
+/// person's layer in `settings` over them and the values `contributions` add.
 fn chart_release(
     component: &str,
     chart: &HelmRelease,
+    settings: &[ReleaseSettings],
     contributions: &Contributions,
     target: &JobTarget<'_>,
 ) -> Result<(Desired, ReleaseSpec), Refusal> {
     let broken = broken(component);
     let mut values = chart.values.clone();
+    if let Some(own) = settings
+        .iter()
+        .find(|r| r.component == component && r.release == chart.name)
+    {
+        merge_values(&mut values, own.layer.clone());
+    }
     merge_values(&mut values, contributions.to(component, &chart.name));
     let catalog = values_secret(
         component,
@@ -790,7 +778,8 @@ fn chart_release(
 }
 
 /// Adds to `planned` the upgrade of `release` of `file`, a chart release that `planned`'s
-/// component contributes to, with all of `contributions`: the Job ends with it.
+/// component contributes to, with the person's layer in `settings` and all of `contributions`:
+/// the Job ends with it.
 ///
 /// # Errors
 ///
@@ -799,6 +788,7 @@ pub(crate) fn upgrade_contributed(
     planned: &mut ComponentJob,
     file: &ComponentFile,
     release: &str,
+    settings: &[ReleaseSettings],
     contributions: &Contributions,
     target: &JobTarget<'_>,
 ) -> Result<(), Refusal> {
@@ -813,7 +803,7 @@ pub(crate) fn upgrade_contributed(
             "it has no chart release {release}"
         )));
     };
-    let (catalog, spec) = chart_release(&file.id, chart, contributions, target)?;
+    let (catalog, spec) = chart_release(&file.id, chart, settings, contributions, target)?;
     planned.objects.push(catalog);
     planned.spec.releases.push(spec);
     planned.job = job(&planned.spec, target).map_err(broken(&planned.component))?;
@@ -1169,7 +1159,6 @@ mod tests {
                             .to_owned(),
                     values: vec![
                         "/values/cert-manager/cert-manager/catalog.yaml".to_owned(),
-                        "/values/cert-manager/cert-manager/person.yaml".to_owned(),
                         "/values/cert-manager/cert-manager/overrides.yaml".to_owned(),
                     ],
                 }),
@@ -1223,7 +1212,6 @@ mod tests {
             mounted,
             [
                 "/values/cert-manager/cert-manager/catalog.yaml",
-                "/values/cert-manager/cert-manager/person.yaml",
                 "/values/cert-manager/cert-manager/overrides.yaml",
                 "/values/cert-manager/issuers/objects.yaml"
             ]

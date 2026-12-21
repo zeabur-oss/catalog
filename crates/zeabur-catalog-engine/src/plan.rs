@@ -74,8 +74,7 @@ use crate::inputs::{
 use crate::install::{self, Install, PackagedChart, Refusal, Target, Warning};
 use crate::installed::{InstallSource, semver, written};
 use crate::job::{
-    self as component, ComponentJob, JobTarget, Layer, VALUES_KEY, component_job, job_name,
-    upgrade_contributed,
+    self as component, ComponentJob, JobTarget, component_job, job_name, upgrade_contributed,
 };
 use crate::objects::{
     CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, HelmChart, HelmChartConfig, INPUTS, MANAGED_BY,
@@ -532,9 +531,7 @@ impl<'a> World<'a> {
         random: &mut (impl FnMut(&mut [u8]) -> Result<(), String> + Send),
     ) -> Result<Vec<ComponentJob>, PlanError> {
         self.refuse_installed_elsewhere(request.component)?;
-        let (install, _) = self
-            .engine_install(cluster, request, Some(target.namespace), random)
-            .await?;
+        let (install, _) = self.engine_install(cluster, request, random).await?;
         if let Some(refusal) = install.missing() {
             return Err(refusal.into());
         }
@@ -605,6 +602,7 @@ impl<'a> World<'a> {
                         &mut planned,
                         target_file,
                         &c.target.release,
+                        &install.settings,
                         &install::contributions_of(self.snapshot, &earlier),
                         target,
                     )?;
@@ -624,16 +622,14 @@ impl<'a> World<'a> {
         Ok(jobs)
     }
 
-    /// What earlier installs of `components` wrote: the Person Secret of each chart release in
-    /// `job_namespace`, else the `spec.values` of its `HelmChartConfig`, the [`INPUTS`] of each
-    /// inline release, and the keys of each Secret, where the engine wrote them for the component.
-    /// A release whose layer the caller's [`Moved`] changes goes into the second set, as
-    /// `component/release`.
+    /// What earlier installs of `components` wrote: the `spec.values` of the `HelmChartConfig`
+    /// of each chart release, the [`INPUTS`] of each inline release, and the keys of each Secret,
+    /// where the engine wrote them for the component. A release whose layer the caller's [`Moved`]
+    /// changes goes into the second set, as `component/release`.
     async fn kept(
         &self,
         cluster: &impl Cluster,
         components: &[String],
-        job_namespace: Option<&str>,
     ) -> Result<(Values, BTreeSet<String>), PlanError> {
         let mut kept = Values::new();
         let mut unmigrated = BTreeSet::new();
@@ -644,25 +640,10 @@ impl<'a> World<'a> {
             let mut settings = Settings::default();
             for release in file.declaration.releases.iter().filter_map(Release::helm) {
                 let name = release.helm_name();
-                let person = match job_namespace {
-                    Some(at) => {
-                        let secret = Layer::Person.secret_name(id, &release.name);
-                        our_secret(cluster, at, &secret, id)
-                            .await?
-                            .and_then(|mut data| data.remove(VALUES_KEY))
-                            .map(|text| serde_saphyr::from_slice::<Map<String, Value>>(&text))
-                            .transpose()
-                            .map_err(|e| PlanError::from(install::broken(id)(e.to_string())))?
-                    }
-                    None => None,
-                };
-                let mut layer = match person {
-                    Some(layer) => layer,
-                    None => find::<HelmChartConfig>(cluster, Some(CHART_NAMESPACE), name, id)
-                        .await?
-                        .and_then(|c| c.spec.values)
-                        .unwrap_or_default(),
-                };
+                let mut layer = find::<HelmChartConfig>(cluster, Some(CHART_NAMESPACE), name, id)
+                    .await?
+                    .and_then(|c| c.spec.values)
+                    .unwrap_or_default();
                 let chart = find::<HelmChart>(cluster, Some(CHART_NAMESPACE), name, id).await?;
                 if let Some(chart) = chart
                     && let Some(moved) = (self.moved)(file, &release.name, &chart.metadata, &layer)
@@ -792,7 +773,7 @@ impl<'a> World<'a> {
     ) -> Result<Plan, PlanError> {
         let id = request.component;
         self.refuse_installed_elsewhere(id)?;
-        let (install, unmigrated) = self.engine_install(cluster, request, None, random).await?;
+        let (install, unmigrated) = self.engine_install(cluster, request, random).await?;
         self.refuse_without_config_values(&install)?;
         let missing = install.missing();
         let mut steps: Vec<StepPlan> = Vec::new();
@@ -1134,7 +1115,6 @@ impl<'a> World<'a> {
         &self,
         cluster: &impl Cluster,
         request: &Request<'_>,
-        job_namespace: Option<&str>,
         random: &mut (impl FnMut(&mut [u8]) -> Result<(), String> + Send),
     ) -> Result<(Install, BTreeSet<String>), PlanError> {
         let id = request.component;
@@ -1149,7 +1129,7 @@ impl<'a> World<'a> {
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
-        let (kept, unmigrated) = self.kept(cluster, &written, job_namespace).await?;
+        let (kept, unmigrated) = self.kept(cluster, &written).await?;
         let packaged = self.packaged_targets(cluster, &targets).await?;
         let addresses = self
             .addresses(cluster, &order, request.given, &kept)
@@ -1241,7 +1221,7 @@ impl<'a> World<'a> {
         take_over: &[Place],
     ) -> Result<(Vec<Planned>, Vec<Step>), PlanError> {
         let targets = self.targets(&[id.to_owned()]);
-        let (kept, unmigrated) = self.kept(cluster, &targets, None).await?;
+        let (kept, unmigrated) = self.kept(cluster, &targets).await?;
         let packaged = self.packaged_targets(cluster, &targets).await?;
         let inputs = Inputs {
             given: &Values::new(),
