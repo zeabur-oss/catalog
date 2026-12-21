@@ -20,6 +20,7 @@ use serde_json::Value;
 use zeabur_catalog_e2e::components::release_values_with_test;
 use zeabur_catalog_engine::inputs::{Settings, secret_key};
 use zeabur_catalog_engine::template;
+use zeabur_catalog_format::app::{self, AppProblem};
 use zeabur_catalog_format::check::StrictProblem;
 use zeabur_catalog_format::common::Generate;
 use zeabur_catalog_format::component::{HelmRelease, InlineRelease, Release, Resources};
@@ -27,7 +28,7 @@ use zeabur_catalog_format::problem::{
     ComponentProblem, FieldPath, Problem, Problems, QuantityProblem, SchemaProblem, TemplateProblem,
 };
 use zeabur_catalog_format::values::{Values, set_path};
-use zeabur_catalog_format::{Catalog, Component, app, order};
+use zeabur_catalog_format::{Catalog, Component, order};
 
 use crate::{policy, templates};
 
@@ -68,7 +69,13 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
             found.push(FieldPath::root(), ComponentProblem::Id);
         }
         app::problems(&dir.app, &mut found);
-        app::file_problems(&dir.app, &dir.files, &mut found);
+        let raw = files
+            .get(&Path::new("apps").join(id).join("app.yaml"))
+            .unwrap_or(&null);
+        policy::app_problems(&config, raw, &mut found);
+        if let Err(message) = template::check_app(&dir.app, &dir.files) {
+            found.push(FieldPath::root(), AppProblem::Broken { message });
+        }
         problems.extend(found.into_vec());
     }
     for (id, dir) in &catalog.templates {
@@ -221,7 +228,8 @@ fn inline_inputs(release: &InlineRelease) -> Result<(), String> {
     }
     template::check_groups(&[], &release.inputs)?;
     let objects = template::objects(&release.manifests)?;
-    template::check_inputs(&release.inputs, &objects)
+    let held = BTreeMap::from([("", template::Held::Objects(objects))]);
+    template::check_inputs(&release.inputs, &held)
 }
 
 fn problems_of(catalog: &Catalog, id: &str, component: &Component, found: &mut Problems) {
@@ -735,7 +743,7 @@ releases:
     chartDigest: sha256:0000000000000000000000000000000000000000000000000000000000000000
 cluster:
   detection: {helmCharts: [web]}
-security: {summary: Reads nothing.}
+security: {summary: Reads nothing., locales: {zh-TW: {summary: 什麼都不讀。}}}
 ",
         )
         .unwrap();

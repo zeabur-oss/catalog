@@ -82,8 +82,7 @@ security:
   summary: …
   risks: []                             # each with a mitigation and locales
   unauthenticated: []                   # services with no sign-in of their own
-  baseline: []                          # workloads whose pods need baseline
-  privileged: []                        # workloads whose pods need privileged
+  podSecurity: baseline                 # restricted (default), baseline or privileged
 ```
 
 For the complete list of fields, see the [app schema](../../schema/v4/app.schema.json).
@@ -99,7 +98,7 @@ For the complete list of fields, see the [app schema](../../schema/v4/app.schema
 | `cluster` block | Not allowed | Required, with `detection` |
 | `distributions` and `kubeVersion` | Optional | Required |
 | `metadata.docs` and `metadata.version` | Required | Optional |
-| `security.privileged` | Refused | Allowed, with a risk |
+| `security.podSecurity: privileged` | Refused | Allowed, with a risk |
 | `type: helm` release | Refused until the installer supports it | Allowed |
 
 `zeabur-catalog check` holds these rules.
@@ -160,7 +159,9 @@ A form shows the inputs in blocks. `groups` lists the blocks, and an input names
 
 `security.summary` says what the app exposes, or what its RBAC lets it do, with its translations in `locales`. Each entry of `risks` has a `risk`, a `mitigation` and their `locales`.
 
-Pods run at the `restricted` Pod Security level. The level of each namespace comes from the rendered pods. A workload whose pods need more names its `metadata.name` in `baseline` or `privileged`, and a risk tells why. Only a cluster app has `privileged` workloads.
+Pods run at the Pod Security level that `security.podSecurity` names: `restricted` (the default), `baseline` or `privileged`. The installer writes it on the app's namespaces, and the render check confirms that each rendered pod passes it. A controller may create more pods at run time, such as a Longhorn instance manager, so the level is one for the app, not a list of workloads. Above `restricted`, a risk tells why. A project app is never `privileged`.
+
+`security.summary` has its translations in `security.locales`, in each language of `config/locales.yaml`.
 
 `unauthenticated` names the services of a project app with no sign-in or key of their own.
 

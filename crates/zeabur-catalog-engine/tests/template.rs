@@ -604,3 +604,192 @@ mod tests {
         );
     }
 }
+
+/// The checks an app's inputs and files pass.
+#[cfg(test)]
+mod apps {
+    use std::collections::BTreeMap;
+
+    use zeabur_catalog_engine::template;
+    use zeabur_catalog_format::app::App;
+
+    /// A cluster app with a Helm release `web` and an inline release `extra`, with `inputs`.
+    fn app(inputs: &str) -> App {
+        serde_saphyr::from_str(&format!(
+            r"
+apiVersion: catalog.zeabur.com/v4
+kind: App
+metadata: {{name: Web, summary: Serves., locales: {{}}, license: MIT, homepage: https://example.com}}
+scope: cluster
+distributions: [k3s]
+kubeVersion: '>=1.30.0-0'
+inputs: {inputs}
+releases:
+  - name: web
+    type: helm
+    namespace: web
+    chart: web
+    repo: https://example.com/charts
+    version: 1.0.0
+    chartDigest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    values: {{deployment: {{replicas: 1}}, watch: []}}
+  - {{name: extra, type: inline, namespace: web, file: extra.yaml}}
+cluster: {{detection: {{helmCharts: [web]}}}}
+security: {{summary: Serves., locales: {{}}}}
+"
+        ))
+        .unwrap()
+    }
+
+    fn files() -> BTreeMap<String, String> {
+        BTreeMap::from([(
+            "extra.yaml".to_owned(),
+            "kind: ConfigMap\nmetadata: {name: extra, namespace: web}\ndata: {mode: fast}\n"
+                .to_owned(),
+        )])
+    }
+
+    fn check(inputs: &str) -> Result<(), String> {
+        template::check_app(&app(inputs), &files())
+    }
+
+    const LABEL: &str = "label: L, description: D, locales: {zh-TW: {label: L, description: D}}";
+
+    #[test]
+    fn a_patch_without_a_target_changes_helm_values() {
+        let input = |path: &str, default: &str| {
+            format!(
+                "[{{name: replicas, {LABEL}, schema: {{type: integer{default}}}, patches: \
+                 [{{release: web, patch: [{{op: replace, path: {path}, value: $value}}]}}]}}]"
+            )
+        };
+        assert_eq!(
+            check(&input("/deployment/replicas", ", default: 1")),
+            Ok(())
+        );
+        assert_eq!(check(&input("/deployment/replicas", "")), Ok(()));
+        assert!(
+            check(&input("/deployment/replica", ""))
+                .unwrap_err()
+                .contains("replaces /deployment/replica of the values, which it does not hold")
+        );
+        assert!(
+            check(&input("/deployment/replicas", ", default: 2"))
+                .unwrap_err()
+                .contains("its default is not what the values holds")
+        );
+    }
+
+    #[test]
+    fn a_patch_with_a_target_changes_an_object_of_a_file() {
+        let input = |patch: &str| {
+            format!("[{{name: mode, {LABEL}, schema: {{type: string}}, patches: [{patch}]}}]")
+        };
+        let to = |release: &str, target: &str| {
+            format!(
+                "{{release: {release}, {target}patch: [{{op: replace, path: /data/mode, value: $value}}]}}"
+            )
+        };
+        assert_eq!(
+            check(&input(&to(
+                "extra",
+                "target: {kind: ConfigMap, name: extra}, "
+            ))),
+            Ok(())
+        );
+        assert!(check(&input(&to("extra", ""))).is_err());
+        assert!(
+            check(&input(&to(
+                "web",
+                "target: {kind: ConfigMap, name: extra}, "
+            )))
+            .is_err()
+        );
+        assert!(
+            check(&input(&to(
+                "extra",
+                "target: {kind: ConfigMap, name: other}, "
+            )))
+            .is_err()
+        );
+        assert!(check(&input(&to("gone", ""))).is_err());
+    }
+
+    #[test]
+    fn a_pattern_is_checked_without_a_default() {
+        let input = |pattern: &str| {
+            format!(
+                "[{{name: mode, {LABEL}, schema: {{type: string, pattern: '{pattern}'}}, patches: \
+                 [{{release: extra, target: {{kind: ConfigMap, name: extra}}, patch: \
+                 [{{op: replace, path: /data/mode, value: $value}}]}}]}}]"
+            )
+        };
+        assert_eq!(check(&input("^[a-z]+$")), Ok(()));
+        assert!(check(&input("[")).is_err());
+        assert!(check(&input("[a-z]+")).is_err());
+    }
+
+    #[test]
+    fn a_list_input_takes_scalar_items_and_a_list_default() {
+        let input = |schema: &str| {
+            format!(
+                "[{{name: watch, {LABEL}, schema: {schema}, patches: \
+                 [{{release: web, patch: [{{op: replace, path: /watch, value: $value}}]}}]}}]"
+            )
+        };
+        assert_eq!(
+            check(&input(
+                "{type: array, items: {type: string, format: namespace}, default: []}"
+            )),
+            Ok(())
+        );
+        assert!(check(&input("{type: array}")).is_err());
+        assert!(
+            check(&input(
+                "{type: array, items: {type: integer}, default: [a]}"
+            ))
+            .is_err()
+        );
+        assert!(check(&input("{type: integer, format: namespace}")).is_err());
+    }
+
+    #[test]
+    fn a_generated_input_fills_a_secret_or_patches_an_address() {
+        assert_eq!(
+            check(
+                "[{name: address, description: D, generate: {type: clusterIP}, schema: {type: string}, \
+                 patches: [{release: web, patch: [{op: add, path: /clusterIP, value: $value}]}]}, \
+                 {name: key, description: D, generate: {type: random, bytes: 32, encoding: hex}, \
+                 schema: {type: string}, secretRef: {name: web, key: key, namespace: web}}]"
+            ),
+            Ok(())
+        );
+        assert!(
+            check(
+                "[{name: key, description: D, generate: {type: random, bytes: 32, encoding: hex}, \
+                 schema: {type: string}}]"
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn a_project_app_file_holds_only_namespaced_objects_without_a_namespace() {
+        let mut project = app("[]");
+        project.scope = zeabur_catalog_format::app::Scope::Project;
+        project.releases.remove(0);
+        let with = |text: &str| BTreeMap::from([("extra.yaml".to_owned(), text.to_owned())]);
+        assert!(template::check_app(&project, &files()).is_err());
+        assert_eq!(
+            template::check_app(
+                &project,
+                &with("kind: ConfigMap\nmetadata: {name: extra}\n")
+            ),
+            Ok(())
+        );
+        assert!(
+            template::check_app(&project, &with("kind: ClusterRole\nmetadata: {name: r}\n"))
+                .is_err()
+        );
+    }
+}

@@ -17,6 +17,7 @@ use regex_syntax::ast::{
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
+use zeabur_catalog_format::app::{App, CLUSTER_SCOPED, Release as AppRelease, Scope};
 use zeabur_catalog_format::common::Generate;
 use zeabur_catalog_format::input::{
     self, ApplyError, Input, Operation, Scalar, VALUE, ValueProblem, ValueSchema, ValueType,
@@ -202,7 +203,11 @@ pub fn check(id: &str, template: &Template, manifests: &str) -> Result<(), Rende
             ));
         }
     }
-    check_inputs(&template.inputs, &objects).map_err(broken)?;
+    check_inputs(
+        &template.inputs,
+        &BTreeMap::from([("", Held::Objects(objects))]),
+    )
+    .map_err(broken)?;
     check_groups(&template.groups, &template.inputs).map_err(broken)?;
     let mut secrets = BTreeSet::new();
     for input in &template.inputs {
@@ -227,6 +232,125 @@ pub fn check(id: &str, template: &Template, manifests: &str) -> Result<(), Rende
         }
     }
     Ok(())
+}
+
+/// Checks what installing the app needs of `app.yaml` and the files of its inline releases, by
+/// name in `files`, beyond the rules of its scope.
+///
+/// Release names are unique and a manifest release has one digest per URL. Each inline file is
+/// YAML of objects, and a project app's objects name no namespace and are of no cluster-scoped
+/// kind. The inputs pass [`check_inputs`] against the values of each Helm release and the
+/// objects of each inline release, and [`check_groups`]. A Secret key belongs to one input. A
+/// random input fills a Secret and patches nothing; a clusterIP input patches and has no
+/// Secret.
+///
+/// # Errors
+///
+/// What is wrong.
+pub fn check_app(app: &App, files: &BTreeMap<String, String>) -> Result<(), String> {
+    let mut releases = BTreeMap::new();
+    for release in &app.releases {
+        let Some(name) = release.name() else { continue };
+        let held = match release {
+            AppRelease::Helm(helm) => Some(Held::Values(Value::Object(helm.values.clone()))),
+            AppRelease::Inline(inline) => {
+                let text = files
+                    .get(&inline.file)
+                    .ok_or_else(|| format!("release {name}: no file {}", inline.file))?;
+                let objects = objects(text).map_err(|e| format!("{}: {e}", inline.file))?;
+                if app.scope == Scope::Project {
+                    project_objects(&objects).map_err(|e| format!("{}: {e}", inline.file))?;
+                }
+                Some(Held::Objects(objects))
+            }
+            AppRelease::Manifest(manifest) => {
+                if manifest.urls.len() != manifest.url_digests.len() {
+                    return Err(format!("release {name}: one digest per URL, in order"));
+                }
+                None
+            }
+            AppRelease::Unknown => None,
+        };
+        if releases.contains_key(name) {
+            return Err(format!("duplicate release {name}"));
+        }
+        releases.insert(name, held);
+    }
+    let held: BTreeMap<&str, Held> = releases
+        .into_iter()
+        .filter_map(|(name, held)| Some((name, held?)))
+        .collect();
+    check_inputs(&app.inputs, &held)?;
+    check_groups(&app.groups, &app.inputs)?;
+    let mut secrets = BTreeSet::new();
+    for input in &app.inputs {
+        if let Some(secret) = &input.secret_ref
+            && !secrets.insert((secret.namespace.as_deref(), &secret.name, &secret.key))
+        {
+            return Err(format!(
+                "duplicate Secret key {}/{}",
+                secret.name, secret.key
+            ));
+        }
+        let fits = match input.generate {
+            None => true,
+            Some(Generate::Random { .. }) => {
+                input.secret_ref.is_some()
+                    && input.patches.is_empty()
+                    && input.schema.kind == ValueType::String
+            }
+            Some(Generate::ClusterIp) => input.secret_ref.is_none() && !input.patches.is_empty(),
+            Some(Generate::Unknown) => false,
+        };
+        if !fits || (input.generate.is_some() && input.required) {
+            return Err(format!(
+                "input {}: a random input fills a Secret and patches nothing, a clusterIP input \
+                 patches and has no Secret, and neither is required",
+                input.name
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Checks that the objects of a project app name no namespace and are of no cluster-scoped kind.
+#[expect(clippy::disallowed_types, reason = "the objects are of any kind")]
+fn project_objects(objects: &[Value]) -> Result<(), String> {
+    for object in objects {
+        let Ok(head) = Head::deserialize(object) else {
+            continue;
+        };
+        if head.metadata.namespace.is_some() {
+            return Err(format!(
+                "the object {} has a namespace; the installer sets it",
+                head.metadata.name
+            ));
+        }
+        if CLUSTER_SCOPED.contains(&head.kind.as_str()) {
+            return Err(format!(
+                "the {} {} is cluster-scoped; a project app holds only namespaced objects",
+                head.kind, head.metadata.name
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The `kind`, `metadata.name` and `metadata.namespace` of an object.
+#[derive(Debug, Deserialize)]
+struct Head {
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    metadata: HeadMetadata,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct HeadMetadata {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    namespace: Option<String>,
 }
 
 /// Checks the form groups of a template, or `&[]` for an inline release: names are unique, each
@@ -266,18 +390,35 @@ pub fn check_groups(groups: &[Group], inputs: &[Input]) -> Result<(), String> {
     Ok(())
 }
 
-/// Checks the inputs of a template or an inline release against its `objects`: what
+/// What a release holds for the patches of inputs to change.
+#[expect(
+    clippy::disallowed_types,
+    reason = "Helm values and objects are of any shape, custom resources included"
+)]
+#[derive(Debug, Clone)]
+pub enum Held {
+    /// The values of a Helm release, which a patch without a target changes.
+    Values(Value),
+    /// The objects of a file, which a patch with a target changes.
+    Objects(Vec<Value>),
+}
+
+/// Checks the inputs of a template, an inline release or an app against what each release holds.
+///
+/// `releases` are by name. A patch names its release, or there is one. The rules are what
 /// [`check`] says of inputs that are not generated.
 ///
 /// # Errors
 ///
 /// What is wrong.
 #[expect(
-    clippy::disallowed_types,
     clippy::disallowed_methods,
     reason = "the objects are of any kind, custom resources included"
 )]
-pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
+pub fn check_inputs(inputs: &[Input], releases: &BTreeMap<&str, Held>) -> Result<(), String> {
+    let only = (releases.len() == 1)
+        .then(|| releases.values().next())
+        .flatten();
     let secrets = input::generated_secrets(inputs);
     let mut names = BTreeSet::new();
     for input in inputs {
@@ -286,28 +427,49 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
             return Err(format!("duplicate input {name}"));
         }
         check_schema(&input.schema).map_err(|e| format!("input {name}: {e}"))?;
-        if input.generate.is_some() {
+        if matches!(input.generate, Some(Generate::Random { .. })) {
             continue;
         }
-        if input.patches.is_empty() {
+        if input.patches.is_empty() && input.secret_ref.is_none() {
             return Err(format!("input {name} patches nothing"));
         }
         for patch in &input.patches {
+            let held = patch
+                .release
+                .as_ref()
+                .map_or(only, |release| releases.get(release.as_str()))
+                .ok_or_else(|| format!("input {name}: a patch names no release it can change"))?;
+            let (object, secret) = match (held, &patch.target) {
+                (Held::Values(values), None) => (values, false),
+                (Held::Objects(objects), Some(target)) => {
+                    let found = match (
+                        input::target(objects, target),
+                        input::target(&secrets, target),
+                    ) {
+                        (Some(index), None) => objects.get(index).map(|o| (o, false)),
+                        (None, Some(index)) => secrets.get(index).map(|o| (o, true)),
+                        _ => None,
+                    };
+                    found.ok_or_else(|| {
+                        format!("input {name} patches {target}, which the objects do not hold once")
+                    })?
+                }
+                (Held::Values(_), Some(target)) => {
+                    return Err(format!(
+                        "input {name} patches {target} of a Helm release, whose values a patch \
+                         without a target changes"
+                    ));
+                }
+                (Held::Objects(_), None) => {
+                    return Err(format!(
+                        "input {name} patches the values of a Helm release, and its release is none"
+                    ));
+                }
+            };
             let target = patch
                 .target
                 .as_ref()
-                .ok_or_else(|| format!("input {name} patches the values of a Helm release"))?;
-            let (object, secret) = match (
-                input::target(objects, target),
-                input::target(&secrets, target),
-            ) {
-                (Some(index), None) => (objects.get(index), false),
-                (None, Some(index)) => (secrets.get(index), true),
-                _ => (None, false),
-            };
-            let object = object.ok_or_else(|| {
-                format!("input {name} patches {target}, which the objects do not hold once")
-            })?;
+                .map_or_else(|| "the values".to_owned(), ToString::to_string);
             for operation in &patch.patch {
                 if secret
                     && !matches!(operation, Operation::Replace { path, .. } if path == "/metadata/name")
@@ -361,9 +523,23 @@ fn contains_value(value: &Value) -> bool {
     }
 }
 
-/// Checks that the pattern of `schema` is read the same way by every client and matches whole
-/// values, and that its default and choices fit it.
+/// Checks that the pattern of `schema` is read the same way by every client and fits it.
+///
+/// The pattern matches whole values, and the default and choices fit the schema. Only an
+/// `array` has `items`, of a scalar type, and `format` is on strings.
 fn check_schema(schema: &ValueSchema) -> Result<(), String> {
+    let items = schema.items.as_deref();
+    if (schema.kind == ValueType::Array)
+        != items.is_some_and(|i| i.kind != ValueType::Array && i.items.is_none())
+    {
+        return Err("an array has items, of a string, integer or boolean".to_owned());
+    }
+    if let Some(items) = items {
+        check_schema(items).map_err(|e| format!("its items: {e}"))?;
+    }
+    if schema.format.is_some() && schema.kind != ValueType::String {
+        return Err("a format is for strings".to_owned());
+    }
     if let Some(pattern) = &schema.pattern {
         if schema.kind != ValueType::String {
             return Err("a pattern is for strings".to_owned());

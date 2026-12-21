@@ -123,6 +123,11 @@ const TEMPLATE_SECTIONS: &[(&str, [&str; 4])] = &[
     ("zh-CN", ["简介", "开始使用", "配置", "故障排除"]),
 ];
 
+/// The `locales` maps of an app's raw file that lack a language of `config/locales.yaml`.
+pub(crate) fn app_problems(config: &Config, raw: &Value, found: &mut Problems) {
+    missing_locales(raw, &config.locales, found);
+}
+
 /// The policy problems of the component in `dir` under `root`, read as `component` and as
 /// `raw`.
 pub(crate) fn component_problems(

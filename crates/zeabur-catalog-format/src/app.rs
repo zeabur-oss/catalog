@@ -8,7 +8,6 @@
 //!
 //! [app-format]: https://github.com/zeabur-oss/catalog/blob/main/docs/reference/app-format.mdx
 
-use std::collections::BTreeMap;
 use std::fmt;
 
 #[cfg(feature = "schema")]
@@ -16,10 +15,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::common::{
-    ApiVersion, Architecture, Distribution, Generate, LicenseUrls, Locales, Reference, Summary,
+    ApiVersion, Architecture, Distribution, Generate, LicenseUrls, Locales, PodSecurity, Reference,
+    Summary,
 };
 use crate::component::{Contribution, Detection, Health, Provides, Resources};
-use crate::input::{Input, Patch, ValueProblem, ValueType};
+use crate::input::Input;
 use crate::placement::Placement;
 use crate::problem::{FieldPath, Problems};
 use crate::template::{Group, Risk};
@@ -250,7 +250,6 @@ pub struct Security {
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub summary: String,
     /// The summary in other languages.
-    #[serde(default, skip_serializing_if = "Locales::is_empty")]
     #[cfg_attr(feature = "schema", schemars(extend("propertyNames" = {"type": "string", "pattern": crate::schema::pattern::LOCALE})))]
     pub locales: Locales<Summary>,
     /// Its risks and how each is mitigated.
@@ -260,15 +259,26 @@ pub struct Security {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
     pub unauthenticated: Vec<String>,
-    /// Workloads whose pods run at the `baseline` level, by `metadata.name`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
-    pub baseline: Vec<String>,
-    /// Workloads whose pods run at the `privileged` level, by `metadata.name`. Only a cluster app
-    /// has them.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
-    pub privileged: Vec<String>,
+    /// The Pod Security level the installer writes on the app's namespaces. Every rendered pod
+    /// passes it.
+    #[serde(default = "restricted", skip_serializing_if = "is_restricted")]
+    #[expect(
+        clippy::struct_field_names,
+        reason = "the file's key is podSecurity, as Kubernetes names it"
+    )]
+    pub pod_security: PodSecurity,
+}
+
+const fn restricted() -> PodSecurity {
+    PodSecurity::Restricted
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_restricted(level: &PodSecurity) -> bool {
+    *level == PodSecurity::Restricted
 }
 
 /// One install step of an app, by its `type`.
@@ -469,78 +479,20 @@ pub enum AppProblem {
     },
     /// A cluster app has an input named `name`, which names an instance of a project app.
     ClusterInstance,
-    /// The `default` of an input does not fit its schema.
-    Default {
-        /// Why.
-        problem: ValueProblem,
-    },
-    /// The file of an inline release is no YAML of objects.
-    File {
-        /// What the reader said.
-        error: String,
-    },
-    /// A manifest release has not one digest per URL.
-    Digests,
-    /// A patch's target names no object of the file, or more than one.
-    TargetMissing {
-        /// The target.
-        target: String,
-    },
-    /// The default of an input is not what the release holds where a patch replaces it.
-    DefaultHeld {
-        /// The JSON Pointer the patch replaces.
-        path: String,
-    },
-    /// An object of a project app's inline release is of a cluster-scoped kind.
-    FileClusterScoped {
-        /// The object's `kind`.
-        kind: String,
-        /// The object's `metadata.name`.
-        name: String,
-    },
-    /// An object of a project app's inline release names a namespace.
-    FileNamespace {
-        /// The object's `metadata.name`.
-        name: String,
-    },
-    /// A project app names `privileged` workloads.
+    /// A project app's pods run at `privileged`.
     ProjectPrivileged,
-    /// A workload named in `baseline` or `privileged` has no risk, while the app has none.
+    /// Pods above `restricted` without a risk that says why.
     LevelWithoutRisk,
-    /// A project app's `secretRef` names a namespace, or a cluster app's names none.
+    /// What installing the app needs of its inputs and files is not there.
+    Broken {
+        /// What is wrong.
+        message: String,
+    },
+    /// A `secretRef` names a namespace in a project app, or none in a cluster app.
     SecretNamespace {
-        /// The scope.
+        /// The app's scope.
         scope: Scope,
     },
-    /// Two inputs, releases or groups share a name.
-    Twice {
-        /// The name.
-        name: String,
-    },
-    /// An input names a group the app does not have.
-    UnknownGroup {
-        /// The group.
-        group: String,
-    },
-    /// A patch names a release the app does not have, or names none while the app has more
-    /// than one.
-    PatchRelease {
-        /// The release it names, if any.
-        release: Option<String>,
-    },
-    /// A patch without a `target` names a release that is no Helm release, or a patch with a
-    /// `target` names a Helm release.
-    PatchTarget,
-    /// A shown input has no `label` or `locales`.
-    Unlabelled,
-    /// A shown input has no patch and no `secretRef`, so its value goes nowhere.
-    Unused,
-    /// A generated input has `required` or a `group`, or a random one has no `secretRef`.
-    Generated,
-    /// An input of `type: array` has no scalar `items`, or another type has `items`.
-    Items,
-    /// `format: namespace` is on an input that is no string and no list of strings.
-    Format,
 }
 
 impl fmt::Display for AppProblem {
@@ -550,69 +502,28 @@ impl fmt::Display for AppProblem {
             Self::ProjectNamespace => {
                 f.write_str("a project app names no namespace; the installer picks it")
             }
-            Self::ClusterNamespace => f.write_str("a cluster app names the namespace"),
+            Self::ClusterNamespace => f.write_str("a cluster app's release names its namespace"),
             Self::ProjectHelm => {
                 f.write_str("a project app has no helm release until its installer supports one")
             }
             Self::ProjectCluster => f.write_str("only a cluster app has a cluster block"),
-            Self::ClusterWithoutBlock => {
-                f.write_str("a cluster app needs a cluster block with its detection")
-            }
+            Self::ClusterWithoutBlock => f.write_str("a cluster app has a cluster block"),
             Self::ClusterField { field } => write!(f, "a cluster app needs {field}"),
             Self::ProjectField { field } => write!(f, "a project app needs metadata.{field}"),
-            Self::Default { problem } => {
-                write!(f, "the default does not fit the schema: {problem}")
-            }
-            Self::Digests => f.write_str("a manifest release has one digest per URL, in order"),
-            Self::TargetMissing { target } => {
-                write!(
-                    f,
-                    "the target {target} names no object of the file, or more than one"
-                )
-            }
-            Self::DefaultHeld { path } => {
-                write!(f, "the default is not what the release holds at {path}")
-            }
-            Self::FileClusterScoped { kind, name } => write!(
-                f,
-                "the {kind} {name} is cluster-scoped; a project app holds only namespaced objects"
-            ),
-            Self::File { error } => write!(f, "the file is no YAML of objects: {error}"),
-            Self::FileNamespace { name } => write!(
-                f,
-                "the object {name} names a namespace; a project app's installer picks it"
-            ),
             Self::ClusterInstance => {
                 f.write_str("a cluster app is installed once, so no input names an instance")
             }
-            Self::ProjectPrivileged => f.write_str("a project app has no privileged workloads"),
+            Self::ProjectPrivileged => f.write_str("a project app's pods are not privileged"),
             Self::LevelWithoutRisk => {
-                f.write_str("a workload above restricted needs a risk that says why")
+                f.write_str("pods above restricted need a risk that says why")
             }
+            Self::Broken { message } => f.write_str(message),
             Self::SecretNamespace {
-                scope: Scope::Cluster,
-            } => f.write_str("a cluster app's secretRef names its namespace"),
+                scope: Scope::Project,
+            } => f.write_str("a project app's secretRef names no namespace"),
             Self::SecretNamespace { .. } => {
-                f.write_str("a project app's secretRef names no namespace")
+                f.write_str("a cluster app's secretRef names its namespace")
             }
-            Self::Twice { name } => write!(f, "{name} is named twice"),
-            Self::UnknownGroup { group } => write!(f, "there is no group {group}"),
-            Self::PatchRelease { release: Some(r) } => write!(f, "there is no release {r}"),
-            Self::PatchRelease { release: None } => {
-                f.write_str("the app has more than one release, so a patch names its release")
-            }
-            Self::PatchTarget => f.write_str(
-                "a patch without a target changes the values of a helm release, and a patch \
-                 with a target changes an object of an inline or manifest release",
-            ),
-            Self::Unlabelled => f.write_str("an input a person sees needs a label and locales"),
-            Self::Unused => f.write_str("an input needs a patch or a secretRef"),
-            Self::Generated => f.write_str(
-                "a generated input has no required or group, and random bytes go into a \
-                 secretRef",
-            ),
-            Self::Items => f.write_str("a list input has scalar items, and only a list has items"),
-            Self::Format => f.write_str("format namespace is for a string or a list of strings"),
         }
     }
 }
@@ -634,127 +545,12 @@ pub const CLUSTER_SCOPED: [&str; 12] = [
     "CertificateSigningRequest",
 ];
 
-/// The `kind` and `metadata` of an object of an inline release.
-#[derive(Deserialize)]
-struct Object {
-    #[serde(default)]
-    kind: String,
-    #[serde(default)]
-    metadata: ObjectMetadata,
-}
-
-#[derive(Default, Deserialize)]
-struct ObjectMetadata {
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    namespace: Option<String>,
-}
-
-/// The release a patch of `app` changes: the one it names, or the only one.
-fn patch_release<'a>(app: &'a App, patch: &Patch) -> Option<&'a Release> {
-    match &patch.release {
-        Some(name) => app.release(name),
-        None if app.releases.len() == 1 => app.releases.first(),
-        None => None,
-    }
-}
-
-/// The rules of the files of `app`'s inline releases, by name in `files`, added to `found`.
-///
-/// Each file is YAML of objects; a project app's objects name no namespace and are of no
-/// cluster-scoped kind; and the default of each input is what the objects hold where it patches
-/// them.
-#[expect(
-    clippy::disallowed_types,
-    reason = "an inline release holds Kubernetes objects of any kind, custom resources included"
-)]
-pub fn file_problems(app: &App, files: &BTreeMap<String, String>, found: &mut Problems) {
-    for (i, release) in app.releases.iter().enumerate() {
-        let Release::Inline(inline) = release else {
-            continue;
-        };
-        let at = FieldPath::root().key("releases").index(i).key("file");
-        let Some(text) = files.get(&inline.file) else {
-            continue;
-        };
-        let objects: Vec<serde_json::Value> = match serde_saphyr::from_multiple(text) {
-            Ok(objects) => objects
-                .into_iter()
-                .filter(|o: &serde_json::Value| !o.is_null())
-                .collect(),
-            Err(e) => {
-                let error = e.to_string();
-                found.push(at, AppProblem::File { error });
-                continue;
-            }
-        };
-        if app.scope == Scope::Project {
-            for object in &objects {
-                let Ok(object) = Object::deserialize(object) else {
-                    continue;
-                };
-                let name = object.metadata.name;
-                if object.metadata.namespace.is_some() {
-                    found.push(at.clone(), AppProblem::FileNamespace { name });
-                } else if CLUSTER_SCOPED.contains(&object.kind.as_str()) {
-                    let kind = object.kind;
-                    found.push(at.clone(), AppProblem::FileClusterScoped { kind, name });
-                }
-            }
-        }
-        for (n, input) in app.inputs.iter().enumerate() {
-            let default = input.schema.default.as_ref();
-            let default = default.filter(|d| input.schema.answer_problem(d).is_none());
-            for (p, patch) in input.patches.iter().enumerate() {
-                let (Some(target), Some(r)) = (&patch.target, patch_release(app, patch)) else {
-                    continue;
-                };
-                if r.name() != Some(&inline.name) {
-                    continue;
-                }
-                let at = FieldPath::root()
-                    .key("inputs")
-                    .index(n)
-                    .key("patches")
-                    .index(p);
-                let generated_secret = target.kind == "Secret"
-                    && target.group.is_none()
-                    && app.inputs.iter().any(|i| {
-                        i.generate.is_some()
-                            && i.secret_ref.as_ref().is_some_and(|s| s.name == target.name)
-                    });
-                if generated_secret {
-                    continue;
-                }
-                let Some(object) =
-                    crate::input::target(&objects, target).and_then(|o| objects.get(o))
-                else {
-                    let target = target.to_string();
-                    found.push(at.key("target"), AppProblem::TargetMissing { target });
-                    continue;
-                };
-                let Some(default) = default else {
-                    continue;
-                };
-                if let Some(path) = crate::input::default_mismatch(&patch.patch, default, object) {
-                    let path = path.to_owned();
-                    found.push(at, AppProblem::DefaultHeld { path });
-                }
-            }
-        }
-    }
-}
-
 /// The input of a project app whose value names the instance, so that a namespace holds more
 /// than one.
 pub const INSTANCE: &str = "name";
 
-/// The rules of `app`'s scope and of its inputs, added to `found`.
-#[expect(
-    clippy::too_many_lines,
-    reason = "one pass over the app, rule by rule, as the scope table lists them"
-)]
+/// The rules of `app`'s scope, added to `found`. Its inputs and objects pass the checks that
+/// every catalog file passes.
 pub fn problems(app: &App, found: &mut Problems) {
     let root = FieldPath::root();
     let scope = app.scope;
@@ -778,8 +574,8 @@ pub fn problems(app: &App, found: &mut Problems) {
         if app.cluster.is_some() {
             found.push(root.clone().key("cluster"), AppProblem::ProjectCluster);
         }
-        if !app.security.privileged.is_empty() {
-            let at = root.clone().key("security").key("privileged");
+        if app.security.pod_security == PodSecurity::Privileged {
+            let at = root.clone().key("security").key("podSecurity");
             found.push(at, AppProblem::ProjectPrivileged);
         }
     } else {
@@ -798,20 +594,11 @@ pub fn problems(app: &App, found: &mut Problems) {
             found.push(root.clone(), AppProblem::ClusterField { field });
         }
     }
-    let above_restricted = !app.security.baseline.is_empty() || !app.security.privileged.is_empty();
-    if above_restricted && app.security.risks.is_empty() {
+    if app.security.pod_security != PodSecurity::Restricted && app.security.risks.is_empty() {
         found.push(root.clone().key("security"), AppProblem::LevelWithoutRisk);
     }
-    let mut releases = BTreeMap::new();
     for (i, release) in app.releases.iter().enumerate() {
         let at = root.clone().key("releases").index(i);
-        let Some(name) = release.name() else {
-            continue;
-        };
-        if releases.insert(name, release).is_some() {
-            let name = name.to_owned();
-            found.push(at.clone().key("name"), AppProblem::Twice { name });
-        }
         match (project, release.namespace()) {
             (true, Some(_)) => {
                 found.push(at.clone().key("namespace"), AppProblem::ProjectNamespace);
@@ -819,117 +606,16 @@ pub fn problems(app: &App, found: &mut Problems) {
             (false, None) => found.push(at.clone(), AppProblem::ClusterNamespace),
             _ => {}
         }
-        if let Release::Manifest(manifest) = release
-            && manifest.urls.len() != manifest.url_digests.len()
-        {
-            found.push(at.clone().key("urlDigests"), AppProblem::Digests);
-        }
         if project && release.helm().is_some() {
             found.push(at.key("type"), AppProblem::ProjectHelm);
         }
     }
-    let mut groups = Vec::new();
-    for (i, group) in app.groups.iter().enumerate() {
-        if groups.contains(&group.name.as_str()) {
-            let name = group.name.clone();
-            found.push(
-                root.clone().key("groups").index(i),
-                AppProblem::Twice { name },
-            );
-        }
-        groups.push(&group.name);
-    }
-    let mut names = Vec::new();
     for (i, input) in app.inputs.iter().enumerate() {
-        let at = root.clone().key("inputs").index(i);
-        if names.contains(&input.name.as_str()) {
-            let name = input.name.clone();
-            found.push(at.clone().key("name"), AppProblem::Twice { name });
-        }
-        names.push(&input.name);
-        if let Some(group) = &input.group
-            && !groups.contains(&group.as_str())
-        {
-            let group = group.clone();
-            found.push(at.clone().key("group"), AppProblem::UnknownGroup { group });
-        }
         if let Some(secret) = &input.secret_ref
             && secret.namespace.is_some() == project
         {
-            found.push(
-                at.clone().key("secretRef"),
-                AppProblem::SecretNamespace { scope },
-            );
-        }
-        if let Some(how) = input.generate {
-            let random = matches!(how, Generate::Random { .. });
-            if input.required || input.group.is_some() || (random && input.secret_ref.is_none()) {
-                found.push(at.clone(), AppProblem::Generated);
-            }
-        } else {
-            if input.label.is_none() || input.locales.is_empty() {
-                found.push(at.clone(), AppProblem::Unlabelled);
-            }
-            if input.patches.is_empty() && input.secret_ref.is_none() {
-                found.push(at.clone(), AppProblem::Unused);
-            }
-        }
-        let schema = &input.schema;
-        if let Some(problem) = schema
-            .default
-            .as_ref()
-            .and_then(|d| schema.answer_problem(d))
-        {
-            found.push(
-                at.clone().key("schema").key("default"),
-                AppProblem::Default { problem },
-            );
-        }
-        let scalar_items = schema
-            .items
-            .as_deref()
-            .is_some_and(|items| items.kind != ValueType::Array && items.items.is_none());
-        if (schema.kind == ValueType::Array) != scalar_items {
-            found.push(at.clone().key("schema"), AppProblem::Items);
-        }
-        let strings = match schema.kind {
-            ValueType::String => true,
-            ValueType::Array => schema
-                .items
-                .as_deref()
-                .is_some_and(|items| items.kind == ValueType::String),
-            ValueType::Integer | ValueType::Boolean => false,
-        };
-        let format =
-            schema.format.is_some() || schema.items.as_deref().is_some_and(|i| i.format.is_some());
-        if format && !strings {
-            found.push(at.clone().key("schema"), AppProblem::Format);
-        }
-        for (j, patch) in input.patches.iter().enumerate() {
-            let at = at.clone().key("patches").index(j);
-            let release = match &patch.release {
-                Some(name) => releases.get(name.as_str()).copied(),
-                None if app.releases.len() == 1 => app.releases.first(),
-                None => None,
-            };
-            let Some(release) = release else {
-                let release = patch.release.clone();
-                found.push(at.key("release"), AppProblem::PatchRelease { release });
-                continue;
-            };
-            if patch.target.is_none() != release.helm().is_some() {
-                found.push(at, AppProblem::PatchTarget);
-                continue;
-            }
-            let default = input.schema.default.as_ref();
-            let default = default.filter(|d| input.schema.answer_problem(d).is_none());
-            if let (Some(helm), Some(default)) = (release.helm(), default) {
-                let values = serde_json::Value::Object(helm.values.clone());
-                if let Some(path) = crate::input::default_mismatch(&patch.patch, default, &values) {
-                    let path = path.to_owned();
-                    found.push(at, AppProblem::DefaultHeld { path });
-                }
-            }
+            let at = root.clone().key("inputs").index(i).key("secretRef");
+            found.push(at, AppProblem::SecretNamespace { scope });
         }
     }
 }
@@ -940,7 +626,6 @@ mod tests {
 
     use super::*;
     use crate::check::from_yaml;
-    use crate::input::{Answer, Scalar, Target};
     use crate::problem::{Problem, ProblemKind};
 
     const CLUSTER: &str = r"
@@ -991,7 +676,8 @@ cluster:
   detection: {crds: [ingressroutes.traefik.io]}
 security:
   summary: Reads Ingresses.
-  privileged: [traefik]
+  locales: {zh-TW: {summary: 讀 Ingress。}}
+  podSecurity: privileged
   risks:
     - risk: Runs privileged.
       mitigation: Nothing else runs there.
@@ -1016,132 +702,10 @@ security:
     }
 
     #[test]
-    fn a_list_default_fits_its_items() {
-        let mut app = read(CLUSTER);
-        app.inputs[1].schema.default = Some(Answer::List(Vec::new()));
-        assert_eq!(rules(&app), Vec::<String>::new());
-        app.inputs[1].schema.default = Some(Answer::List(vec![Scalar::String("web".to_owned())]));
-        assert_eq!(
-            rules(&app),
-            ["inputs[1].patches[0]: the default is not what the release holds at /watch"]
-        );
-        app.inputs[1].schema.default = Some(Answer::List(vec![Scalar::Integer(1)]));
-        app.inputs[0].schema.default = Some(Answer::List(Vec::new()));
-        assert_eq!(
-            rules(&app),
-            [
-                "inputs[0].schema.default: the default does not fit the schema: it is not of the \
-                 type Integer",
-                "inputs[1].schema.default: the default does not fit the schema: it is not of the \
-                 type String",
-            ]
-        );
-    }
-
-    #[test]
-    fn a_project_app_file_holds_objects_without_a_namespace() {
-        let mut app = read(CLUSTER);
-        app.scope = Scope::Project;
-        let file = |text: &str| BTreeMap::from([("dashboard.yaml".to_owned(), text.to_owned())]);
-        let mut found = Problems::new(Path::new("app.yaml"));
-        file_problems(
-            &app,
-            &file("kind: Service\nmetadata: {name: web}\n---\n"),
-            &mut found,
-        );
-        file_problems(
-            &app,
-            &file("kind: Service\nmetadata: {name: web, namespace: other}\n"),
-            &mut found,
-        );
-        file_problems(
-            &app,
-            &file("kind: ClusterRole\nmetadata: {name: reader}\n"),
-            &mut found,
-        );
-        file_problems(&app, &file("kind: [\n"), &mut found);
-        let got: Vec<String> = found
-            .into_vec()
-            .into_iter()
-            .map(|p| format!("{}: {}", p.at, p.kind))
-            .collect();
-        assert_eq!(got.len(), 3, "{got:?}");
-        assert_eq!(
-            got[0],
-            "releases[1].file: the object web names a namespace; a project app's installer picks it"
-        );
-        assert_eq!(
-            got[1],
-            "releases[1].file: the ClusterRole reader is cluster-scoped; a project app holds only \
-             namespaced objects"
-        );
-        assert!(got[2].starts_with("releases[1].file: the file is no YAML of objects"));
-    }
-
-    #[test]
-    fn a_manifest_release_has_a_digest_per_url() {
-        let mut app = read(CLUSTER);
-        app.releases.push(
-            serde_saphyr::from_str(
-                "{name: crds, type: manifest, namespace: traefik, urls: [https://example.com/a.yaml], \
-                 version: v1, urlDigests: []}",
-            )
-            .unwrap(),
-        );
-        app.inputs[0].patches[0].release = Some("traefik".to_owned());
-        assert_eq!(
-            rules(&app),
-            ["releases[2].urlDigests: a manifest release has one digest per URL, in order"]
-        );
-    }
-
-    #[test]
-    fn a_default_is_what_the_object_holds() {
-        let mut app = read(CLUSTER);
-        app.inputs[0].patches[0].release = Some("dashboard".to_owned());
-        app.inputs[0].patches[0].target = Some(Target {
-            group: None,
-            version: None,
-            kind: "ConfigMap".to_owned(),
-            name: "dashboard".to_owned(),
-        });
-        app.inputs[0].patches[0].patch =
-            serde_saphyr::from_str("[{op: replace, path: /data/replicas, value: $value}]").unwrap();
-        let files = |held: &str| {
-            let text = format!(
-                "kind: ConfigMap\nmetadata: {{name: dashboard}}\ndata: {{replicas: {held}}}\n"
-            );
-            BTreeMap::from([("dashboard.yaml".to_owned(), text)])
-        };
-        let found = |app: &App, held: &str| {
-            let mut found = Problems::new(Path::new("app.yaml"));
-            file_problems(app, &files(held), &mut found);
-            found
-                .into_vec()
-                .into_iter()
-                .map(|p| format!("{}: {}", p.at, p.kind))
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(found(&app, "1"), Vec::<String>::new());
-        app.inputs[0].patches[0].target.as_mut().unwrap().name = "other".to_owned();
-        assert_eq!(
-            found(&app, "1"),
-            [
-                "inputs[0].patches[0].target: the target ConfigMap/other names no object of the \
-              file, or more than one"
-            ]
-        );
-        app.inputs[0].patches[0].target.as_mut().unwrap().name = "dashboard".to_owned();
-        assert_eq!(
-            found(&app, "2"),
-            ["inputs[0].patches[0]: the default is not what the release holds at /data/replicas"]
-        );
-    }
-
-    #[test]
     fn a_cluster_app_reads_strictly_and_keeps_its_rules() {
         let app = read(CLUSTER);
         assert_eq!(app.scope, Scope::Cluster);
+        assert_eq!(app.security.pod_security, PodSecurity::Privileged);
         assert!(app.known());
         assert_eq!(rules(&app), Vec::<String>::new());
     }
@@ -1156,7 +720,7 @@ security:
             rules(&app),
             [
                 "cluster: only a cluster app has a cluster block",
-                "security.privileged: a project app has no privileged workloads",
+                "security.podSecurity: a project app's pods are not privileged",
                 "releases[0].namespace: a project app names no namespace; the installer picks it",
                 "releases[0].type: a project app has no helm release until its installer supports one",
                 "releases[1].namespace: a project app names no namespace; the installer picks it",
@@ -1166,36 +730,14 @@ security:
     }
 
     #[test]
-    fn a_patch_without_a_target_changes_a_helm_release_only() {
+    fn pods_above_restricted_need_a_risk() {
         let mut app = read(CLUSTER);
-        app.inputs[0].patches[0].release = Some("dashboard".to_owned());
-        app.inputs[1].patches[0].release = None;
-        app.inputs[2].generate = Some(Generate::ClusterIp);
-        app.inputs[2].secret_ref = None;
+        app.security.risks.clear();
         assert_eq!(
             rules(&app),
-            [
-                "inputs[0].patches[0]: a patch without a target changes the values of a helm \
-                 release, and a patch with a target changes an object of an inline or manifest \
-                 release",
-                "inputs[1].patches[0].release: the app has more than one release, so a patch \
-                 names its release",
-            ]
+            ["security: pods above restricted need a risk that says why"]
         );
-    }
-
-    #[test]
-    fn a_list_input_has_scalar_items_and_a_person_sees_a_label() {
-        let mut app = read(CLUSTER);
-        app.inputs[1].schema.items = None;
-        app.inputs[0].label = None;
-        app.inputs[0].schema.format = app.inputs[1].schema.format;
-        assert_eq!(
-            rules(&app),
-            [
-                "inputs[0]: an input a person sees needs a label and locales",
-                "inputs[1].schema: a list input has scalar items, and only a list has items",
-            ]
-        );
+        app.security.pod_security = PodSecurity::Restricted;
+        assert_eq!(rules(&app), Vec::<String>::new());
     }
 }

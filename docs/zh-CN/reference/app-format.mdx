@@ -82,8 +82,7 @@ security:
   summary: …
   risks: []                             # each with a mitigation and locales
   unauthenticated: []                   # services with no sign-in of their own
-  baseline: []                          # workloads whose pods need baseline
-  privileged: []                        # workloads whose pods need privileged
+  podSecurity: baseline                 # restricted (default), baseline or privileged
 ```
 
 完整字段请查阅[应用 schema](../../../schema/v4/app.schema.json)。
@@ -99,7 +98,7 @@ security:
 | `cluster` 块 | 不可写 | 必填，并包含 `detection` |
 | `distributions` 和 `kubeVersion` | 选填 | 必填 |
 | `metadata.docs` 和 `metadata.version` | 必填 | 选填 |
-| `security.privileged` | 拒绝 | 允许，并要写一项风险 |
+| `security.podSecurity: privileged` | 拒绝 | 允许，并要写一项风险 |
 | `type: helm` 的 release | 安装工具支持前先拒绝 | 允许 |
 
 `zeabur-catalog check` 会检查这些规则。
@@ -160,7 +159,9 @@ release 设了 `skipIfPresent` 时，所列的 CRD 全都已存在就会跳过�
 
 `security.summary` 说明应用对外开放了什么，或它的 RBAC 允许它做什么，翻译放在 `locales`。`risks` 的每一项都有 `risk`、`mitigation` 和它们的 `locales`。
 
-Pod 以 `restricted` Pod Security 级别运行。每个 Namespace 的级别由渲染出来的 Pod 决定。Pod 需要更高级别的工作负载，要把它的 `metadata.name` 写进 `baseline` 或 `privileged`，并用一项风险说明原因。只有 `cluster` 应用可以有 `privileged` 工作负载。
+Pod 以 `security.podSecurity` 写的 Pod Security 级别运行：`restricted`（默认）、`baseline` 或 `privileged`。安装工具会把这个级别写在应用的 Namespace 上，渲染检查会确认每个渲染出来的 Pod 都符合。控制器在运行时可能再创建别的 Pod，例如 Longhorn 的 instance manager，所以级别是整个应用一个，不是一份工作负载列表。高于 `restricted` 时，要用一项风险说明原因。`project` 应用不能用 `privileged`。
+
+`security.summary` 的翻译放在 `security.locales`，`config/locales.yaml` 列出的每种语言都要有。
 
 `unauthenticated` 列出 `project` 应用里没有自己登录或密钥机制的服务。
 

@@ -301,14 +301,6 @@
       "additionalProperties": false,
       "description": "What an app exposes, its risks, and the workloads whose pods need more than `restricted`.\n\nThe Pod Security level of each namespace comes from the rendered pods. `baseline` and\n`privileged` name the workloads that need more than `restricted`, and a risk tells why.",
       "properties": {
-        "baseline": {
-          "description": "Workloads whose pods run at the `baseline` level, by `metadata.name`.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array",
-          "uniqueItems": true
-        },
         "locales": {
           "additionalProperties": {
             "$ref": "#/$defs/Summary"
@@ -320,13 +312,9 @@
           },
           "type": "object"
         },
-        "privileged": {
-          "description": "Workloads whose pods run at the `privileged` level, by `metadata.name`. Only a cluster app\nhas them.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array",
-          "uniqueItems": true
+        "podSecurity": {
+          "$ref": "#/$defs/PodSecurity",
+          "description": "The Pod Security level the installer writes on the app's namespaces. Every rendered pod\npasses it."
         },
         "risks": {
           "description": "Its risks and how each is mitigated.",
@@ -350,7 +338,8 @@
         }
       },
       "required": [
-        "summary"
+        "summary",
+        "locales"
       ],
       "type": "object"
     },
@@ -1260,6 +1249,26 @@
         "capability"
       ],
       "type": "object"
+    },
+    "PodSecurity": {
+      "description": "A Pod Security Standard level.",
+      "oneOf": [
+        {
+          "const": "restricted",
+          "description": "`restricted`.",
+          "type": "string"
+        },
+        {
+          "const": "baseline",
+          "description": "`baseline`.",
+          "type": "string"
+        },
+        {
+          "const": "privileged",
+          "description": "`privileged`.",
+          "type": "string"
+        }
+      ]
     },
     "Provides": {
       "additionalProperties": false,
