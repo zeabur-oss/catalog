@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.7.17",
-    "commit": "51c53bc4ace8ed4aa9b05a820cfc71bb0c2b578c"
+    "version": "0.7.18",
+    "commit": "dd52ac9440f495d89b6539a0880c0df9406424f2"
   },
   "kubernetes": [
     "1.34.0",
@@ -38,7 +38,7 @@
     },
     {
       "id": "crowdsec",
-      "sourceDigest": "h1:BqnhuE7hDPlope+EOVPeroyfsLYCyTTuyDTHK8la3pM="
+      "sourceDigest": "h1:Mp/8HJ/7pN4bXOCdD0J563M+/dzmBZear79fQ6KA1Ls="
     },
     {
       "id": "dragonfly-operator",
@@ -58,7 +58,7 @@
     },
     {
       "id": "keda",
-      "sourceDigest": "h1:sdhU9cITy15QX4VIhbsH1fdu+TWv4GNWLga7jiu6/mg="
+      "sourceDigest": "h1:BseYbFWl/9yLET2fqtbcEcGVrrtTTnuUxyfzyvFHcDc="
     },
     {
       "id": "keda-http-add-on",
@@ -118,7 +118,7 @@
     },
     {
       "id": "velero",
-      "sourceDigest": "h1:BQl4VN7w0hCZ0zw5l3NpIiaD7paXpb2OcHu0gMO/LBQ="
+      "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk="
     },
     {
       "id": "vertical-pod-autoscaler",
@@ -126,11 +126,11 @@
     },
     {
       "id": "victoria-logs",
-      "sourceDigest": "h1:c6XUDCd+x+zIsUHlTSOR5zyYn9NXgaauEOhszHlhmUE="
+      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM="
     },
     {
       "id": "victoria-metrics",
-      "sourceDigest": "h1:5QDr7yWcMhoxUJlJFNLePP2rK22J0QR9CT2bt2iTNX4="
+      "sourceDigest": "h1:sI9ttH3eMAPqFX4KTUI3r90zOzQEUQdFZU0URKp4Bdg="
     },
     {
       "id": "victoria-metrics-operator",
@@ -148,7 +148,7 @@
     },
     {
       "id": "browserless",
-      "sourceDigest": "h1:0xIy/ztFO9TomCDCCMbksxDGiU/TRPlpykf3+Jro6Bw="
+      "sourceDigest": "h1:nt82bdzbSsmxFVHZejcuMc3aUglxaWOf/xiE+oe+vd8="
     },
     {
       "id": "caddy",
@@ -288,7 +288,7 @@
     },
     {
       "id": "open-webui",
-      "sourceDigest": "h1:mr1hfpFN9ITxZaa1rgNHahFI63SIkjW3lQV/CheV9KI="
+      "sourceDigest": "h1:A7D8GFs3MuOx6fetikVCmHSdHdvTWbx7+W5rBP3hX4w="
     },
     {
       "id": "openclaw",

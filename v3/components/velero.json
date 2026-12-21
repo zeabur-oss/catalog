@@ -1,6 +1,6 @@
 {
   "id": "velero",
-  "sourceDigest": "h1:BQl4VN7w0hCZ0zw5l3NpIiaD7paXpb2OcHu0gMO/LBQ=",
+  "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -50,10 +50,10 @@
     "releases": [
       {
         "chart": "velero",
-        "chartDigest": "sha256:faf074aacc580ddffa63e85582cafd54b3dde018442af9623a710a3825f644b8",
+        "chartDigest": "sha256:838d35a9b4b1460380b6232dbd0549f26d0a59faae3bbcc0a6d27c3bf26e395f",
         "name": "velero",
         "namespace": "velero",
-        "repo": "https://vmware-tanzu.github.io/helm-charts",
+        "repo": "https://velero-io.github.io/helm-chart",
         "settings": {
           "properties": {
             "configuration": {
@@ -166,11 +166,11 @@
           "deployNodeAgent": false,
           "image": {
             "repository": "docker.io/velero/velero",
-            "tag": "v1.19.0@sha256:da94e0de154f837db0ada37ea0c168428943dab2c872efc10481189925de395f"
+            "tag": "v1.18.2@sha256:37396519f399536e5f01427d723565ae69294ec3fb5625cf1c87c09eaa9de16b"
           },
           "initContainers": [
             {
-              "image": "velero/velero-plugin-for-aws:v1.15.0@sha256:cb8fdbefc54e2d99b124f6611bc8cad31a1e546689dfb2a32c9307339c492750",
+              "image": "velero/velero-plugin-for-aws:v1.14.5@sha256:10e721576fcdad8b3cf2824015f8bab859d86282bb70f4492be80bec00ff5d84",
               "name": "velero-plugin-for-aws",
               "securityContext": {
                 "allowPrivilegeEscalation": false,
@@ -207,7 +207,7 @@
           },
           "snapshotsEnabled": false
         },
-        "version": "12.2.5"
+        "version": "12.2.6"
       }
     ],
     "secrets": [
@@ -291,18 +291,18 @@
         {
           "workload": "velero",
           "kind": "Deployment",
-          "memory": "25Mi",
-          "cpu": "1m"
+          "memory": "24Mi",
+          "cpu": "0"
         }
       ],
       "versions": [
         {
           "release": "velero",
-          "version": "12.2.5"
+          "version": "12.2.6"
         }
       ],
-      "sourceDigest": "h1:BQl4VN7w0hCZ0zw5l3NpIiaD7paXpb2OcHu0gMO/LBQ=",
-      "measuredOn": "2026-12-09"
+      "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk=",
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "k3s",
@@ -318,18 +318,18 @@
         {
           "workload": "velero",
           "kind": "Deployment",
-          "memory": "24Mi",
-          "cpu": "0"
+          "memory": "25Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "velero",
-          "version": "12.2.5"
+          "version": "12.2.6"
         }
       ],
-      "sourceDigest": "h1:BQl4VN7w0hCZ0zw5l3NpIiaD7paXpb2OcHu0gMO/LBQ=",
-      "measuredOn": "2026-12-09"
+      "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk=",
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "kind",
@@ -345,17 +345,17 @@
           "workload": "velero",
           "kind": "Deployment",
           "memory": "23Mi",
-          "cpu": "0"
+          "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "velero",
-          "version": "12.2.5"
+          "version": "12.2.6"
         }
       ],
-      "sourceDigest": "h1:BQl4VN7w0hCZ0zw5l3NpIiaD7paXpb2OcHu0gMO/LBQ=",
-      "measuredOn": "2026-12-09"
+      "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk=",
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "kind",
@@ -370,18 +370,18 @@
         {
           "workload": "velero",
           "kind": "Deployment",
-          "memory": "24Mi",
-          "cpu": "1m"
+          "memory": "23Mi",
+          "cpu": "0"
         }
       ],
       "versions": [
         {
           "release": "velero",
-          "version": "12.2.5"
+          "version": "12.2.6"
         }
       ],
-      "sourceDigest": "h1:BQl4VN7w0hCZ0zw5l3NpIiaD7paXpb2OcHu0gMO/LBQ=",
-      "measuredOn": "2026-12-09"
+      "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk=",
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "kind",
@@ -396,18 +396,18 @@
         {
           "workload": "velero",
           "kind": "Deployment",
-          "memory": "24Mi",
+          "memory": "23Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "velero",
-          "version": "12.2.5"
+          "version": "12.2.6"
         }
       ],
-      "sourceDigest": "h1:BQl4VN7w0hCZ0zw5l3NpIiaD7paXpb2OcHu0gMO/LBQ=",
-      "measuredOn": "2026-12-09"
+      "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk=",
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "kind",
@@ -429,11 +429,11 @@
       "versions": [
         {
           "release": "velero",
-          "version": "12.2.5"
+          "version": "12.2.6"
         }
       ],
-      "sourceDigest": "h1:BQl4VN7w0hCZ0zw5l3NpIiaD7paXpb2OcHu0gMO/LBQ=",
-      "measuredOn": "2026-12-09"
+      "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk=",
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "kubesolo",
@@ -456,14 +456,14 @@
       "versions": [
         {
           "release": "velero",
-          "version": "12.2.5"
+          "version": "12.2.6"
         }
       ],
-      "sourceDigest": "h1:BQl4VN7w0hCZ0zw5l3NpIiaD7paXpb2OcHu0gMO/LBQ=",
+      "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "kubesolo",
@@ -479,21 +479,21 @@
         {
           "workload": "velero",
           "kind": "Deployment",
-          "memory": "24Mi",
+          "memory": "23Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "velero",
-          "version": "12.2.5"
+          "version": "12.2.6"
         }
       ],
-      "sourceDigest": "h1:BQl4VN7w0hCZ0zw5l3NpIiaD7paXpb2OcHu0gMO/LBQ=",
+      "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "rke2",
@@ -509,21 +509,21 @@
         {
           "workload": "velero",
           "kind": "Deployment",
-          "memory": "26Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "velero",
-          "version": "12.2.5"
+          "version": "12.2.6"
         }
       ],
-      "sourceDigest": "h1:BQl4VN7w0hCZ0zw5l3NpIiaD7paXpb2OcHu0gMO/LBQ=",
+      "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk=",
       "addOns": {
         "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "rke2",
@@ -546,14 +546,14 @@
       "versions": [
         {
           "release": "velero",
-          "version": "12.2.5"
+          "version": "12.2.6"
         }
       ],
-      "sourceDigest": "h1:BQl4VN7w0hCZ0zw5l3NpIiaD7paXpb2OcHu0gMO/LBQ=",
+      "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk=",
       "addOns": {
         "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-21"
     }
   ],
   "readmes": [

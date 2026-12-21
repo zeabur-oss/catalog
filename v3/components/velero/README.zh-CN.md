@@ -45,6 +45,20 @@ kubectl -n velero get secret velero-backup-key -o yaml > velero-backup-key.yaml
 
 移除 Velero 会删除它的 Deployment。备份和还原会停止。CRD，以及 BackupStorageLocation、Backup、Schedule、Restore 对象会留在集群里。存储桶里的备份和生成的密钥也都会留着。请保管好密钥，读取旧备份时要用。移除前先让运行中的备份跑完。详见[移除组件](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/components/#移除组件)。
 
+### 彻底移除 Velero
+
+重新安装 Velero 时，如果 Helm 报告 Velero CRD 的字段冲突，例如 `conflict with "velero-cli": .spec.versions`，就需要这样做。如果移除前 Velero 的服务器版本比 chart 新，服务器会写入自己更新的 CRD，移除后这些 CRD 还在，就会出现这种冲突。
+
+删除 CRD 会删除集群里所有 Velero 对象，例如 Backup、Schedule、Restore 和 BackupStorageLocation。存储桶里的备份会保留。
+
+先移除 Velero，再删除它的 CRD：
+
+```sh
+kubectl delete crd -l component=velero
+```
+
+重新安装 Velero，并把存储位置设回同一个存储桶。Velero 会根据存储桶里的备份重新创建 Backup 对象。备份计划需要重新创建。
+
 ## 故障排除
 
 ### 没有存储位置，备份失败

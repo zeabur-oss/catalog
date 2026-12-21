@@ -1,6 +1,6 @@
 {
   "id": "victoria-logs",
-  "sourceDigest": "h1:c6XUDCd+x+zIsUHlTSOR5zyYn9NXgaauEOhszHlhmUE=",
+  "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -92,9 +92,46 @@
               "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
               "type": "string"
             }
+          },
+          {
+            "description": "The memory limit of the log store, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled. Leave it empty for the default.",
+            "label": "Memory limit",
+            "locales": {
+              "zh-CN": {
+                "description": "日志存储服务的内存上限，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。留空就用默认值。",
+                "label": "内存上限"
+              },
+              "zh-TW": {
+                "description": "日誌儲存服務的記憶體上限，例如 512Mi 或 1Gi。服務因 OOMKilled 重啟時請調高。留空就用預設值。",
+                "label": "記憶體上限"
+              }
+            },
+            "name": "memoryLimit",
+            "patches": [
+              {
+                "patch": [
+                  {
+                    "op": "add",
+                    "path": "/spec/resources/limits/memory",
+                    "value": "$value"
+                  }
+                ],
+                "target": {
+                  "group": "operator.victoriametrics.com",
+                  "kind": "VLSingle",
+                  "name": "victoria-logs"
+                }
+              }
+            ],
+            "required": false,
+            "schema": {
+              "maxLength": 12,
+              "pattern": "^[1-9][0-9]*(Mi|Gi)$",
+              "type": "string"
+            }
           }
         ],
-        "manifests": "# The log store.\napiVersion: operator.victoriametrics.com/v1\nkind: VLSingle\nmetadata:\n  name: victoria-logs\n  namespace: observability\nspec:\n  # Two weeks, or less when the volume reaches 8GiB of its 10Gi.\n  retentionPeriod: 14d\n  retentionMaxDiskSpaceUsageBytes: 8GiB\n  storage:\n    resources:\n      requests: {storage: 10Gi}\n  extraArgs:\n    # Caches stop at 128MiB instead of 60% of the limit.\n    memory.allowedBytes: 128MiB\n    search.maxConcurrentRequests: \"2\"\n    defaultParallelReaders: \"2\"\n  resources:\n    requests: {cpu: 50m, memory: 64Mi}\n    limits: {memory: 384Mi}\n---\n# One collector per node, reading container logs.\napiVersion: operator.victoriametrics.com/v1\nkind: VLAgent\nmetadata:\n  name: collector\n  namespace: observability\nspec:\n  k8sCollector:\n    enabled: true\n    # Their lines are noise that shares the 8GiB budget with the project logs, and\n    # observability would feed the collector's own errors back.\n    excludeFilter: kubernetes.pod_namespace:in(kube-system, kube-public, kube-node-lease, observability)\n  # Namespace, pod and container suffice; labels add cardinality. The\n  # operator (v0.75.0) passes no flag for k8sCollector.includePodLabels:\n  # false, and vlagent's default is true.\n  extraArgs:\n    kubernetesCollector.includePodLabels: \"false\"\n    # kube-apiserver's audit log, under the /var/lib the collector already mounts\n    # read-only. K3s and RKE2 write it in their own directory, and only\n    # control-plane nodes have the file. Rotated backups are followed, not read again.\n    fileCollector.glob: /var/lib/rancher/*/server/logs/audit.log\n    fileCollector.extraFields: '{\"app\":\"kube-apiserver-audit\",\"node\":\"%{NODE_NAME}\"}'\n    fileCollector.streamFields: app,node\n    fileCollector.timeField: stageTimestamp\n    fileCollector.msgField: requestURI\n    envflag.enable: \"true\"\n  extraEnvs:\n    - name: NODE_NAME\n      valueFrom: {fieldRef: {fieldPath: spec.nodeName}}\n  remoteWriteSettings:\n    queues: 1\n    # What the node keeps while the log store is down.\n    maxDiskUsagePerURL: 512MiB\n  remoteWrite:\n    - url: http://vlsingle-victoria-logs.observability.svc:9428/internal/insert\n  resources:\n    requests: {cpu: 20m, memory: 16Mi}\n    limits: {memory: 128Mi}\n",
+        "manifests": "# The log store.\napiVersion: operator.victoriametrics.com/v1\nkind: VLSingle\nmetadata:\n  name: victoria-logs\n  namespace: observability\nspec:\n  # Two weeks, or less when the volume reaches 8GiB of its 10Gi.\n  retentionPeriod: 14d\n  retentionMaxDiskSpaceUsageBytes: 8GiB\n  storage:\n    resources:\n      requests: {storage: 10Gi}\n  extraArgs:\n    # Caches follow the memory limit, so raising the limit raises them too.\n    memory.allowedPercent: \"30\"\n    search.maxConcurrentRequests: \"2\"\n    defaultParallelReaders: \"2\"\n  resources:\n    requests: {cpu: 50m, memory: 64Mi}\n    limits: {memory: 768Mi}\n---\n# One collector per node, reading container logs.\napiVersion: operator.victoriametrics.com/v1\nkind: VLAgent\nmetadata:\n  name: collector\n  namespace: observability\nspec:\n  k8sCollector:\n    enabled: true\n    # Their lines are noise that shares the 8GiB budget with the project logs, and\n    # observability would feed the collector's own errors back.\n    excludeFilter: kubernetes.pod_namespace:in(kube-system, kube-public, kube-node-lease, observability)\n  # Namespace, pod and container suffice; labels add cardinality. The\n  # operator (v0.75.0) passes no flag for k8sCollector.includePodLabels:\n  # false, and vlagent's default is true.\n  extraArgs:\n    kubernetesCollector.includePodLabels: \"false\"\n    # kube-apiserver's audit log, under the /var/lib the collector already mounts\n    # read-only. K3s and RKE2 write it in their own directory, and only\n    # control-plane nodes have the file. Rotated backups are followed, not read again.\n    fileCollector.glob: /var/lib/rancher/*/server/logs/audit.log\n    fileCollector.extraFields: '{\"app\":\"kube-apiserver-audit\",\"node\":\"%{NODE_NAME}\"}'\n    fileCollector.streamFields: app,node\n    fileCollector.timeField: stageTimestamp\n    fileCollector.msgField: requestURI\n    envflag.enable: \"true\"\n  extraEnvs:\n    - name: NODE_NAME\n      valueFrom: {fieldRef: {fieldPath: spec.nodeName}}\n  remoteWriteSettings:\n    queues: 1\n    # What the node keeps while the log store is down.\n    maxDiskUsagePerURL: 512MiB\n  remoteWrite:\n    - url: http://vlsingle-victoria-logs.observability.svc:9428/internal/insert\n  resources:\n    requests: {cpu: 20m, memory: 16Mi}\n    limits: {memory: 128Mi}\n",
         "name": "logs",
         "namespace": "observability",
         "type": "inline"
@@ -146,17 +183,17 @@
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "8Mi",
+          "memory": "9Mi",
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:c6XUDCd+x+zIsUHlTSOR5zyYn9NXgaauEOhszHlhmUE=",
+      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "k3s",
@@ -179,16 +216,16 @@
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
           "memory": "8Mi",
-          "cpu": "0"
+          "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:c6XUDCd+x+zIsUHlTSOR5zyYn9NXgaauEOhszHlhmUE=",
+      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "kind",
@@ -196,37 +233,6 @@
       "platform": {
         "os": "linux",
         "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "vlagent-collector",
-          "kind": "DaemonSet",
-          "memory": "7Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "vlsingle-victoria-logs",
-          "kind": "Deployment",
-          "memory": "8Mi",
-          "cpu": "1m"
-        }
-      ],
-      "sourceDigest": "h1:c6XUDCd+x+zIsUHlTSOR5zyYn9NXgaauEOhszHlhmUE=",
-      "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
-        "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
-      },
-      "measuredOn": "2026-12-14"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
       },
       "kubernetesVersion": "v1.37.0",
       "result": "passed",
@@ -241,16 +247,47 @@
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
           "memory": "10Mi",
-          "cpu": "0"
+          "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:c6XUDCd+x+zIsUHlTSOR5zyYn9NXgaauEOhszHlhmUE=",
+      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-21"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vlagent-collector",
+          "kind": "DaemonSet",
+          "memory": "8Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "vlsingle-victoria-logs",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
+      "dependencies": {
+        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
+        "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
+      },
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "kind",
@@ -265,23 +302,23 @@
         {
           "workload": "vlagent-collector",
           "kind": "DaemonSet",
-          "memory": "6Mi",
+          "memory": "7Mi",
           "cpu": "1m"
         },
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "8Mi",
-          "cpu": "1m"
+          "memory": "9Mi",
+          "cpu": "0"
         }
       ],
-      "sourceDigest": "h1:c6XUDCd+x+zIsUHlTSOR5zyYn9NXgaauEOhszHlhmUE=",
+      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "kind",
@@ -306,13 +343,13 @@
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:c6XUDCd+x+zIsUHlTSOR5zyYn9NXgaauEOhszHlhmUE=",
+      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
         "victoria-metrics-operator": "h1:NA+v0A3YTIw/f7vR9c9wS9ULBnBHRw8LeQR/NEW7ZDc="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "kubesolo",
@@ -328,17 +365,17 @@
         {
           "workload": "vlagent-collector",
           "kind": "DaemonSet",
-          "memory": "7Mi",
+          "memory": "8Mi",
           "cpu": "1m"
         },
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "9Mi",
+          "memory": "10Mi",
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:c6XUDCd+x+zIsUHlTSOR5zyYn9NXgaauEOhszHlhmUE=",
+      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
@@ -347,7 +384,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "kubesolo",
@@ -369,11 +406,11 @@
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "9Mi",
-          "cpu": "0"
+          "memory": "8Mi",
+          "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:c6XUDCd+x+zIsUHlTSOR5zyYn9NXgaauEOhszHlhmUE=",
+      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
@@ -382,7 +419,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "rke2",
@@ -398,7 +435,7 @@
         {
           "workload": "vlagent-collector",
           "kind": "DaemonSet",
-          "memory": "7Mi",
+          "memory": "8Mi",
           "cpu": "1m"
         },
         {
@@ -408,7 +445,7 @@
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:c6XUDCd+x+zIsUHlTSOR5zyYn9NXgaauEOhszHlhmUE=",
+      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
@@ -417,7 +454,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-21"
     },
     {
       "distribution": "rke2",
@@ -439,11 +476,11 @@
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "8Mi",
+          "memory": "10Mi",
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:c6XUDCd+x+zIsUHlTSOR5zyYn9NXgaauEOhszHlhmUE=",
+      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
       "dependencies": {
         "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
         "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU=",
@@ -452,7 +489,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.38"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-21"
     }
   ],
   "readmes": [
