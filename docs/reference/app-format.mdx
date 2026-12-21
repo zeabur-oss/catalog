@@ -125,7 +125,7 @@ An installer keeps the answers, so a later install that gives none keeps them. A
 
 `schema` is a JSON Schema with only these keywords: `type` (`string`, `integer`, `boolean` or `array`), `enum`, `pattern`, `maxLength`, `minimum`, `maximum`, `default`, `format` and `items`. A `pattern` starts with `^` and ends with `$`, and uses only the syntax that [How clients render templates](template-clients.mdx) lists. A form shows an input with `enum` as a list of choices.
 
-An `array` input has `items`, the schema of one item: a string, integer or boolean. `format: namespace` names a namespace, an RFC 1123 label, and a form shows a list of them as a project picker:
+An `array` input has `items`, the schema of one item: a string, integer or boolean, and its `default` is a list. `format: namespace` names a namespace, an RFC 1123 label, and a form shows a list of them as a project picker:
 
 ```yaml
 - name: watchNamespaces

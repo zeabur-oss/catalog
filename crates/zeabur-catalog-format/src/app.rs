@@ -19,7 +19,7 @@ use crate::common::{
     ApiVersion, Architecture, Distribution, Generate, LicenseUrls, Locales, Reference, Summary,
 };
 use crate::component::{Contribution, Detection, Health, Provides, Resources};
-use crate::input::{Input, ValueType};
+use crate::input::{Input, ValueProblem, ValueType};
 use crate::placement::Placement;
 use crate::problem::{FieldPath, Problems};
 use crate::template::{Group, Risk};
@@ -469,6 +469,21 @@ pub enum AppProblem {
     },
     /// A cluster app has an input named `name`, which names an instance of a project app.
     ClusterInstance,
+    /// The `default` of an input does not fit its schema.
+    Default {
+        /// Why.
+        problem: ValueProblem,
+    },
+    /// The file of an inline release is no YAML of objects.
+    File {
+        /// What the reader said.
+        error: String,
+    },
+    /// An object of a project app's inline release names a namespace.
+    FileNamespace {
+        /// The object's `metadata.name`.
+        name: String,
+    },
     /// A project app names `privileged` workloads.
     ProjectPrivileged,
     /// A workload named in `baseline` or `privileged` has no risk, while the app has none.
@@ -526,6 +541,14 @@ impl fmt::Display for AppProblem {
             }
             Self::ClusterField { field } => write!(f, "a cluster app needs {field}"),
             Self::ProjectField { field } => write!(f, "a project app needs metadata.{field}"),
+            Self::Default { problem } => {
+                write!(f, "the default does not fit the schema: {problem}")
+            }
+            Self::File { error } => write!(f, "the file is no YAML of objects: {error}"),
+            Self::FileNamespace { name } => write!(
+                f,
+                "the object {name} names a namespace; a project app's installer picks it"
+            ),
             Self::ClusterInstance => {
                 f.write_str("a cluster app is installed once, so no input names an instance")
             }
@@ -557,6 +580,56 @@ impl fmt::Display for AppProblem {
             ),
             Self::Items => f.write_str("a list input has scalar items, and only a list has items"),
             Self::Format => f.write_str("format namespace is for a string or a list of strings"),
+        }
+    }
+}
+
+/// The `metadata` of an object of an inline release.
+#[derive(Deserialize)]
+struct Object {
+    #[serde(default)]
+    metadata: ObjectMetadata,
+}
+
+#[derive(Default, Deserialize)]
+struct ObjectMetadata {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    namespace: Option<String>,
+}
+
+/// The rules of the files of `app`'s inline releases, by name in `files`, added to `found`: each
+/// is YAML of objects, and a project app's objects name no namespace.
+pub fn file_problems(app: &App, files: &BTreeMap<String, String>, found: &mut Problems) {
+    for (i, release) in app.releases.iter().enumerate() {
+        let Release::Inline(inline) = release else {
+            continue;
+        };
+        let at = FieldPath::root().key("releases").index(i).key("file");
+        let Some(text) = files.get(&inline.file) else {
+            continue;
+        };
+        let objects: Vec<Option<Object>> = match serde_saphyr::from_multiple(text) {
+            Ok(objects) => objects,
+            Err(e) => {
+                found.push(
+                    at,
+                    AppProblem::File {
+                        error: e.to_string(),
+                    },
+                );
+                continue;
+            }
+        };
+        if app.scope != Scope::Project {
+            continue;
+        }
+        for object in objects.into_iter().flatten() {
+            if object.metadata.namespace.is_some() {
+                let name = object.metadata.name;
+                found.push(at.clone(), AppProblem::FileNamespace { name });
+            }
         }
     }
 }
@@ -685,6 +758,16 @@ pub fn problems(app: &App, found: &mut Problems) {
             }
         }
         let schema = &input.schema;
+        if let Some(problem) = schema
+            .default
+            .as_ref()
+            .and_then(|d| schema.answer_problem(d))
+        {
+            found.push(
+                at.clone().key("schema").key("default"),
+                AppProblem::Default { problem },
+            );
+        }
         let scalar_items = schema
             .items
             .as_deref()
@@ -730,6 +813,7 @@ mod tests {
 
     use super::*;
     use crate::check::from_yaml;
+    use crate::input::{Answer, Scalar};
     use crate::problem::{Problem, ProblemKind};
 
     const CLUSTER: &str = r"
@@ -802,6 +886,54 @@ security:
                 format!("{}: {}", p.at, p.kind)
             })
             .collect()
+    }
+
+    #[test]
+    fn a_list_default_fits_its_items() {
+        let mut app = read(CLUSTER);
+        app.inputs[1].schema.default = Some(Answer::List(vec![Scalar::String("web".to_owned())]));
+        assert_eq!(rules(&app), Vec::<String>::new());
+        app.inputs[1].schema.default = Some(Answer::List(vec![Scalar::Integer(1)]));
+        app.inputs[0].schema.default = Some(Answer::List(Vec::new()));
+        assert_eq!(
+            rules(&app),
+            [
+                "inputs[0].schema.default: the default does not fit the schema: it is not of the \
+                 type Integer",
+                "inputs[1].schema.default: the default does not fit the schema: it is not of the \
+                 type String",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_project_app_file_holds_objects_without_a_namespace() {
+        let mut app = read(CLUSTER);
+        app.scope = Scope::Project;
+        let file = |text: &str| BTreeMap::from([("dashboard.yaml".to_owned(), text.to_owned())]);
+        let mut found = Problems::new(Path::new("app.yaml"));
+        file_problems(
+            &app,
+            &file("kind: Service\nmetadata: {name: web}\n---\n"),
+            &mut found,
+        );
+        file_problems(
+            &app,
+            &file("kind: Service\nmetadata: {name: web, namespace: other}\n"),
+            &mut found,
+        );
+        file_problems(&app, &file("kind: [\n"), &mut found);
+        let got: Vec<String> = found
+            .into_vec()
+            .into_iter()
+            .map(|p| format!("{}: {}", p.at, p.kind))
+            .collect();
+        assert_eq!(got.len(), 2, "{got:?}");
+        assert_eq!(
+            got[0],
+            "releases[1].file: the object web names a namespace; a project app's installer picks it"
+        );
+        assert!(got[1].starts_with("releases[1].file: the file is no YAML of objects"));
     }
 
     #[test]

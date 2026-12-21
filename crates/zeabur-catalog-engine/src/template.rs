@@ -19,7 +19,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use zeabur_catalog_format::common::Generate;
 use zeabur_catalog_format::input::{
-    self, ApplyError, Input, Operation, Scalar, VALUE, ValueProblem, ValueSchema, ValueType,
+    self, Answer, ApplyError, Input, Operation, Scalar, VALUE, ValueProblem, ValueSchema, ValueType,
 };
 use zeabur_catalog_format::template::{Group, Published};
 use zeabur_catalog_format::{Template, TemplateDir};
@@ -352,7 +352,7 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
 
 /// `value`, a string that holds `$value`, with `default` in its place.
 #[expect(clippy::disallowed_types, reason = "an operation's value is any JSON")]
-fn with_default(value: &Value, default: &Scalar) -> Value {
+fn with_default(value: &Value, default: &Answer) -> Value {
     match value.as_str() {
         Some(VALUE) => serde_json::to_value(default).unwrap_or_default(),
         Some(text) => Value::from(text.replace(VALUE, &default.to_string())),
@@ -385,10 +385,15 @@ fn check_schema(schema: &ValueSchema) -> Result<(), String> {
             return Err("the pattern does not start with ^ and end with $".to_owned());
         }
     }
-    for value in schema.choices.iter().flatten().chain(&schema.default) {
+    for value in schema.choices.iter().flatten() {
         if let Some(problem) = schema.problem(value) {
             return Err(format!("{value}: {problem}"));
         }
+    }
+    if let Some(default) = &schema.default
+        && let Some(problem) = schema.answer_problem(default)
+    {
+        return Err(format!("{default}: {problem}"));
     }
     Ok(())
 }

@@ -19,6 +19,22 @@
       ],
       "type": "object"
     },
+    "Answer": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Scalar",
+          "description": "A string, integer or boolean."
+        },
+        {
+          "description": "The items of an `array` input.",
+          "items": {
+            "$ref": "#/$defs/Scalar"
+          },
+          "type": "array"
+        }
+      ],
+      "description": "A value of an input: a scalar, or a list of scalars for an `array` input."
+    },
     "ApiVersion": {
       "description": "The `apiVersion` of every component, template and app file.",
       "oneOf": [
@@ -1645,8 +1661,8 @@
       "description": "The JSON Schema of an input's value: the keywords of [JSON Schema 2020-12][validation] that\na form shows.\n\n[validation]: https://json-schema.org/draft/2020-12/json-schema-validation",
       "properties": {
         "default": {
-          "$ref": "#/$defs/Scalar",
-          "description": "The value the objects hold when a deploy gives none."
+          "$ref": "#/$defs/Answer",
+          "description": "The value the objects hold when a deploy gives none: a list for an `array` input."
         },
         "enum": {
           "description": "The values it may take, in the order a form lists them.",

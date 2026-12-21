@@ -68,6 +68,7 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
             found.push(FieldPath::root(), ComponentProblem::Id);
         }
         app::problems(&dir.app, &mut found);
+        app::file_problems(&dir.app, &dir.files, &mut found);
         problems.extend(found.into_vec());
     }
     for (id, dir) in &catalog.templates {

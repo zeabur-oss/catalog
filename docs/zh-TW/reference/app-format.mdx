@@ -125,7 +125,7 @@ release 設了 `skipIfPresent` 時，所列的 CRD 全都已存在就會略過�
 
 `schema` 是 JSON Schema，只能用這些關鍵字：`type`（`string`、`integer`、`boolean` 或 `array`）、`enum`、`pattern`、`maxLength`、`minimum`、`maximum`、`default`、`format` 和 `items`。`pattern` 以 `^` 開頭、以 `$` 結尾，語法只能用[用戶端怎麼呈現範本](template-clients.mdx)列出的。有 `enum` 的輸入在表單上會顯示成選項清單。
 
-`array` 輸入要有 `items`，也就是單一項目的 schema，可以是字串、整數或布林值。`format: namespace` 表示 Namespace 名稱，也就是 RFC 1123 label，這種清單在表單上會顯示成專案選擇器：
+`array` 輸入要有 `items`，也就是單一項目的 schema，可以是字串、整數或布林值，`default` 則是一個清單。`format: namespace` 表示 Namespace 名稱，也就是 RFC 1123 label，這種清單在表單上會顯示成專案選擇器：
 
 ```yaml
 - name: watchNamespaces

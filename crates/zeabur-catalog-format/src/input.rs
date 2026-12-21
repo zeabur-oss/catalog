@@ -119,9 +119,9 @@ pub struct ValueSchema {
     /// The largest integer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maximum: Option<i64>,
-    /// The value the objects hold when a deploy gives none.
+    /// The value the objects hold when a deploy gives none: a list for an `array` input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub default: Option<Scalar>,
+    pub default: Option<Answer>,
 }
 
 /// The JSON type of an input's value.
@@ -189,7 +189,42 @@ impl std::fmt::Display for Scalar {
     }
 }
 
+/// A value of an input: a scalar, or a list of scalars for an `array` input.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(untagged)]
+pub enum Answer {
+    /// A string, integer or boolean.
+    Scalar(Scalar),
+    /// The items of an `array` input.
+    List(Vec<Scalar>),
+}
+
+impl std::fmt::Display for Answer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Scalar(value) => value.fmt(f),
+            Self::List(items) => {
+                let items: Vec<String> = items.iter().map(ToString::to_string).collect();
+                write!(f, "[{}]", items.join(", "))
+            }
+        }
+    }
+}
+
 impl ValueSchema {
+    /// Why `answer` does not fit the schema: a list fits an `array` whose `items` each item fits.
+    #[must_use]
+    pub fn answer_problem(&self, answer: &Answer) -> Option<ValueProblem> {
+        match (answer, &self.items) {
+            (Answer::Scalar(value), _) => self.problem(value),
+            (Answer::List(items), Some(schema)) if self.kind == ValueType::Array => {
+                items.iter().find_map(|item| schema.problem(item))
+            }
+            (Answer::List(_), _) => Some(ValueProblem::Type(self.kind)),
+        }
+    }
+
     /// Reads `text`, as a command line or a form gives it, as a value of this type.
     ///
     /// # Errors
