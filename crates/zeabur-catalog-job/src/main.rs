@@ -150,6 +150,7 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
             chart: None,
             objects: None,
             listed: Vec::new(),
+            kept: None,
             said: RefCell::default(),
         };
         for &step in steps {
@@ -237,6 +238,9 @@ struct Release<'a> {
     objects: Option<PathBuf>,
     /// The objects the release writes, from the template step.
     listed: Vec<ObjectRef>,
+    /// The Overrides file with the changes [`Self::keep_changes`] kept, which takes the place
+    /// of the mounted one in the template and upgrade steps.
+    kept: Option<PathBuf>,
     /// Every line the tools of the current step wrote, which a failure keeps only the end of.
     said: RefCell<Vec<String>>,
 }
@@ -343,15 +347,17 @@ impl Release<'_> {
         Ok(())
     }
 
-    /// The objects `helm template` renders, CRDs included, for the release's own values files.
+    /// The objects `helm template` renders, CRDs included, for the release's own values files,
+    /// after [`Self::keep_changes`].
     fn template_chart(&mut self, chart: &ChartSpec) -> Result<(), String> {
         let archive = self.chart()?;
+        self.kept = self.keep_changes(chart)?;
         let mut command = helm(&chart.namespace);
         command
             .args(["template", &chart.release_name])
             .arg(&archive)
             .args(["--include-crds", "--kube-version", &kube_version()?]);
-        for file in values_files(chart) {
+        for file in self.values_files(chart) {
             command.arg("--values").arg(file);
         }
         let rendered = capture(&mut command)?;
@@ -382,11 +388,9 @@ impl Release<'_> {
         )
     }
 
-    /// `helm upgrade --install` with the release's values files, after [`Self::keep_changes`].
+    /// `helm upgrade --install` with the release's values files.
     fn upgrade(&self, chart: &ChartSpec) -> Result<(), String> {
         let archive = self.chart()?;
-        let overrides = Layer::Overrides.path(&chart.component, &chart.name);
-        let kept = self.keep_changes(chart)?;
         let mut command = helm(&chart.namespace);
         command
             .args(["upgrade", "--install", &chart.release_name])
@@ -402,13 +406,22 @@ impl Release<'_> {
             .args(self.force())
             .arg("--labels")
             .arg(release_labels(chart));
-        for file in values_files(chart).filter(|f| kept.is_none() || **f != overrides) {
-            command.arg("--values").arg(file);
-        }
-        if let Some(file) = &kept {
+        for file in self.values_files(chart) {
             command.arg("--values").arg(file);
         }
         stream(&mut command, |line| self.message(Step::Upgrade, line))
+    }
+
+    /// The release's mounted values files, with the kept Overrides file in place of the
+    /// mounted one.
+    fn values_files<'f>(&'f self, chart: &'f ChartSpec) -> Vec<&'f Path> {
+        let overrides = Layer::Overrides.path(&chart.component, &chart.name);
+        let mut files: Vec<&Path> = values_files(chart)
+            .filter(|f| self.kept.is_none() || **f != overrides)
+            .map(Path::new)
+            .collect();
+        files.extend(self.kept.as_deref());
+        files
     }
 
     /// Keeps what someone changed with `helm upgrade` since the Job's last upgrade of the
@@ -472,7 +485,7 @@ impl Release<'_> {
                 .arg(&object),
         )?;
         self.message(
-            Step::Upgrade,
+            Step::Template,
             &format!(
                 "Kept {} in Overrides: they were changed with helm after the Job's last upgrade",
                 paths.join(", ")
@@ -787,6 +800,54 @@ mod tests {
         assert_eq!(files, [env!("CARGO_MANIFEST_PATH")]);
     }
 
+    /// Given changes kept from a `helm upgrade`, the template and upgrade steps both read the
+    /// kept Overrides file in place of the mounted one, last.
+    #[test]
+    fn the_kept_overrides_take_the_place_of_the_mounted_ones() {
+        let manifest = env!("CARGO_MANIFEST_PATH");
+        let chart = ChartSpec {
+            component: "web".to_owned(),
+            name: "web".to_owned(),
+            release_name: "web".to_owned(),
+            namespace: "web".to_owned(),
+            chart: "web".to_owned(),
+            repo: None,
+            version: "1.0.0".to_owned(),
+            chart_digest: String::new(),
+            values: vec![manifest.to_owned(), Layer::Overrides.path("web", "web")],
+        };
+        let spec = Spec {
+            component: "web".to_owned(),
+            action: Action::Install,
+            source_digest: String::new(),
+            catalog_version: String::new(),
+            releases: Vec::new(),
+            remove: Vec::new(),
+            settle: Vec::new(),
+            after: Vec::new(),
+            force_conflicts: false,
+        };
+        let of = ReleaseSpec::Helm(chart.clone());
+        let mut state = Release {
+            spec: &spec,
+            of: &of,
+            dir: PathBuf::new(),
+            chart: None,
+            objects: None,
+            listed: Vec::new(),
+            kept: None,
+            said: RefCell::default(),
+        };
+        state.kept = Some(PathBuf::from("/tmp/work/web/overrides.yaml"));
+        assert_eq!(
+            state.values_files(&chart),
+            [
+                Path::new(manifest),
+                Path::new("/tmp/work/web/overrides.yaml")
+            ]
+        );
+    }
+
     #[test]
     fn a_release_is_labelled_with_its_own_component_whichever_job_upgrades_it() {
         let traefik = ChartSpec {
@@ -855,6 +916,7 @@ mod tests {
             chart: None,
             objects: None,
             listed: Vec::new(),
+            kept: None,
             said: RefCell::default(),
         };
         state.message(

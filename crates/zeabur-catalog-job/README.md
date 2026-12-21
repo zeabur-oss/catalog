@@ -13,9 +13,9 @@ The program of the component Job that `zeabur-catalog-engine` plans (`job`). It 
   current revision, the Job compares its values with those of the Job's last revision and merges
   each path that was added or changed into the release's Overrides Secret,
   `<component>-<release>-overrides` with the key `values.yaml`, as field manager
-  `zeabur-catalog-job`. Then it upgrades with that file and says which paths it kept. A key
-  removed by hand, or set to null, is not kept. A release with no revision of the Job keeps
-  nothing.
+  `zeabur-catalog-job`, before `helm template`. Both `helm template` and `helm upgrade` read
+  that file, and the Job says which paths it kept. A key removed by hand, or set to null, is not
+  kept. A release with no revision of the Job keeps nothing.
 - An inline release: the objects the plan wrote into its Catalog Secret, applied with
   `KUBECTL_APPLYSET=true kubectl apply --server-side --applyset=secret/applyset-<component>-<release> --prune`,
   then the wait.
