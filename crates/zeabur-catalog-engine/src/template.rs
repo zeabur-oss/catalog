@@ -267,7 +267,7 @@ pub fn check_app(app: &App, files: &BTreeMap<String, String>) -> Result<(), Stri
                 if manifest.urls.len() != manifest.url_digests.len() {
                     return Err(format!("release {name}: one digest per URL, in order"));
                 }
-                None
+                Some(Held::Fetched)
             }
             AppRelease::Unknown => None,
         };
@@ -401,6 +401,9 @@ pub enum Held {
     Values(Value),
     /// The objects of a file, which a patch with a target changes.
     Objects(Vec<Value>),
+    /// The objects at the URLs of a manifest release, which a patch with a target changes. They
+    /// are fetched at install, so the patch is checked there.
+    Fetched,
 }
 
 /// Checks the inputs of a template, an inline release or an app against what each release holds.
@@ -440,6 +443,7 @@ pub fn check_inputs(inputs: &[Input], releases: &BTreeMap<&str, Held>) -> Result
                 .map_or(only, |release| releases.get(release.as_str()))
                 .ok_or_else(|| format!("input {name}: a patch names no release it can change"))?;
             let (object, secret) = match (held, &patch.target) {
+                (Held::Fetched, Some(_)) => continue,
                 (Held::Values(values), None) => (values, false),
                 (Held::Objects(objects), Some(target)) => {
                     let found = match (
@@ -460,7 +464,7 @@ pub fn check_inputs(inputs: &[Input], releases: &BTreeMap<&str, Held>) -> Result
                          without a target changes"
                     ));
                 }
-                (Held::Objects(_), None) => {
+                (Held::Objects(_) | Held::Fetched, None) => {
                     return Err(format!(
                         "input {name} patches the values of a Helm release, and its release is none"
                     ));

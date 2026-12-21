@@ -226,6 +226,12 @@ fn inline_inputs(release: &InlineRelease) -> Result<(), String> {
             input.name
         ));
     }
+    if let Some(input) = release.inputs.iter().find(|i| i.patches.is_empty()) {
+        return Err(format!(
+            "{} patches nothing; an inline release writes no Secret",
+            input.name
+        ));
+    }
     template::check_groups(&[], &release.inputs)?;
     let objects = template::objects(&release.manifests)?;
     let held = BTreeMap::from([("", template::Held::Objects(objects))]);
@@ -645,6 +651,31 @@ mod tests {
     use zeabur_catalog_format::problem::ProblemKind;
 
     use super::*;
+
+    #[test]
+    fn an_inline_release_input_patches_its_objects() {
+        let release = |input: &str| -> InlineRelease {
+            serde_saphyr::from_str(&format!(
+                "{{name: r, namespace: n, inputs: [{input}], manifests: \
+                 'kind: ConfigMap\n\nmetadata: {{name: c}}\n\ndata: {{mode: a}}'}}"
+            ))
+            .unwrap()
+        };
+        let base = "name: mode, label: L, description: D, locales: {}, schema: {type: string}";
+        assert_eq!(
+            inline_inputs(&release(&format!(
+                "{{{base}, patches: [{{target: {{kind: ConfigMap, name: c}}, patch: \
+                 [{{op: replace, path: /data/mode, value: $value}}]}}]}}"
+            ))),
+            Ok(())
+        );
+        assert!(
+            inline_inputs(&release(&format!(
+                "{{{base}, secretRef: {{name: s, key: k, namespace: n}}}}"
+            )))
+            .is_err()
+        );
+    }
 
     fn root() -> &'static Path {
         Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))

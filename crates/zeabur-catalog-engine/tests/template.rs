@@ -716,6 +716,24 @@ security: {{summary: Serves., locales: {{}}}}
     }
 
     #[test]
+    fn a_patch_with_a_target_changes_an_object_of_a_manifest_release() {
+        let mut fetched = app(
+            "[{name: mode, label: L, description: D, locales: {zh-TW: {label: L, description: D}}, \
+             schema: {type: string}, patches: [{release: crds, target: {kind: ConfigMap, name: c}, \
+             patch: [{op: replace, path: /data/mode, value: $value}]}]}]",
+        );
+        fetched.releases.push(
+            serde_saphyr::from_str(
+                "{name: crds, type: manifest, namespace: web, version: 1.0.0, \
+                 urls: ['https://example.com/{version}/crds.yaml'], urlDigests: \
+                 ['sha256:0000000000000000000000000000000000000000000000000000000000000000']}",
+            )
+            .unwrap(),
+        );
+        assert_eq!(template::check_app(&fetched, &files()), Ok(()));
+    }
+
+    #[test]
     fn a_pattern_is_checked_without_a_default() {
         let input = |pattern: &str| {
             format!(
