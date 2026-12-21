@@ -1,0 +1,89 @@
+---
+title: 移除
+description: 移除元件或範本，哪些會刪除、哪些會留下，以及為什麼移除可能被拒絕。
+---
+
+移除元件時，會依安裝的相反順序刪除 catalog 寫入的物件。刪除 `HelmChart` 會讓 helm-controller 解除安裝它的 Helm release。
+
+## 會留下什麼
+
+| 留下的內容 | 原因 |
+| --- | --- |
+| 元件的 namespace | 裡面可能有你自己的物件和磁碟區。 |
+| CRD | 刪除 CRD 會刪掉該種類的所有物件，包括你或其他元件建立的。 |
+| catalog 寫入的 Secret | 之後再安裝時會讀回它們的鍵。 |
+| 磁碟區（PersistentVolumeClaim） | 裡面有資料。 |
+| 元件檔案列出的 `leftovers` | 上游 chart 解除安裝後仍保留的東西，例如 CRD。見[`leftovers`](../reference/component-format.mdx)。 |
+
+確定不再需要之後，再手動刪除留下的內容。移除會存放資料的元件，例如 Longhorn，也會刪掉那些資料，所以請先備份。
+
+## 什麼時候會被拒絕
+
+遇到下列情況時，Zeabur 開源版會拒絕移除元件：
+
+- 另一個已安裝的元件需要它，
+- 它的自訂資源物件存在於它的 namespace 之外，或
+- 有磁碟區在使用它的 CSI 驅動程式。
+
+它會告訴你是哪一項。先移除需要它的元件、刪除或搬走那些物件，或搬走磁碟區，再試一次。手動移除時，請自己檢查同樣三項。
+
+## 在 Zeabur 開源版
+
+在元件卡片上按 **管理**，檢查步驟後按 **移除**。見 Zeabur 開源版文件的[檢視與安裝叢集元件](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/components/)。
+
+## 手動移除
+
+<Steps>
+
+<Step>
+
+### 檢查有什麼依賴它
+
+```sh
+kubectl get crd | grep <元件 CRD 的 group>
+kubectl get pvc -A
+```
+
+列出元件自訂資源的物件，以及使用它的磁碟區，先移除或搬走。
+
+</Step>
+
+<Step>
+
+### 刪除設定和 release
+
+刪除 release 同名的 `HelmChartConfig` 和 `HelmChart`。把 `reloader` 換成它的名稱：
+
+```sh
+kubectl -n kube-system delete helmchartconfig reloader
+kubectl -n kube-system delete helmchart reloader
+```
+
+如果用 Flux 或 Argo CD 安裝，改從儲存庫移除檔案，讓它們清理。除非要連磁碟區和 Secret 一起刪掉，否則不要刪匯出內容裡的 namespace 物件。
+
+</Step>
+
+<Step>
+
+### 確認
+
+```sh
+helm list -A
+kubectl -n reloader get all
+```
+
+release 已不見，namespace 裡也沒有工作負載。namespace 本身會留下。
+
+</Step>
+
+</Steps>
+
+## 範本
+
+刪除你套用的檔案裡的物件：
+
+```sh
+kubectl delete -f app.yaml
+```
+
+這會刪掉磁碟區，也就是應用程式的資料。請先備份。

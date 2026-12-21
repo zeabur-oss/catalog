@@ -1,3 +1,4 @@
 # Old path: new path, both without .md. Add a line when a published page moves or is removed.
-deploy-a-template: get-started/deploy-a-template
+deploy-a-template: use-the-catalog/deploy-a-template
+get-started/deploy-a-template: use-the-catalog/deploy-a-template
 template-standards: reference/template-standards

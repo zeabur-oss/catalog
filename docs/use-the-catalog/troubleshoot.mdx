@@ -1,0 +1,77 @@
+---
+title: When something fails
+description: Find why a component's install or upgrade failed, read the helm-controller Job, and try again.
+---
+
+helm-controller installs and upgrades a chart component with a Job named `helm-install-<name>` in `kube-system`, where `<name>` is the name of the `HelmChart`. This page uses `reloader`.
+
+## Find the cause
+
+<Steps>
+
+<Step>
+
+### Read the HelmChart
+
+```sh
+kubectl -n kube-system get helmchart reloader -o jsonpath='{.status}'
+```
+
+`status.jobName` names the Job. The condition `JobCreated` says helm-controller started it.
+
+</Step>
+
+<Step>
+
+### Read the Job
+
+```sh
+kubectl -n kube-system get jobs,pods | grep reloader
+kubectl -n kube-system logs job/helm-install-reloader
+```
+
+The log ends with Helm's error. For example, `values don't meet the specifications of the schema` names a value the chart rejects. A pod that keeps showing `Error` is the Job trying again with growing waits.
+
+</Step>
+
+<Step>
+
+### Read the workloads
+
+When the Job is `Complete` but the component doesn't work, look at the pods of its namespace:
+
+```sh
+kubectl -n reloader get pods
+kubectl -n reloader describe pod <pod>
+```
+
+</Step>
+
+</Steps>
+
+## What `failurePolicy: abort` does
+
+The catalog sets `failurePolicy: abort` on each `HelmChart`. When Helm fails, helm-controller keeps the release as it is, so you can read what failed. Without it, helm-controller's default is to uninstall the release and install it again and you lose the failed state. A failed upgrade leaves the previous release running: `helm list -A` shows it as `deployed` at its old revision.
+
+## Try again
+
+Fix the cause first, then make helm-controller run the Job again:
+
+- **A wrong value:** fix it in the [`HelmChartConfig`](change-settings.mdx) and apply it. A change to the `HelmChart` or the `HelmChartConfig` starts a new Job.
+- **A problem outside the chart**, such as a registry that was unreachable: delete the Job. helm-controller creates it again.
+
+  ```sh
+  kubectl -n kube-system delete job helm-install-reloader
+  ```
+
+The Job is `Complete` and `helm list -A` shows the release as `deployed` when it works.
+
+## Zeabur OSS
+
+In Zeabur OSS, a step that failed shows **Failed** with the message, and an install that stopped shows **Incomplete**. Click **Manage** to go on from where it stopped. See [Common failures](https://oss.zeabur.com/docs/zeabur/cluster/components/#common-failures).
+
+## Other causes
+
+- **No Job at all:** the cluster runs no helm-controller. K3s and RKE2 run one. On another cluster, install it with the Zeabur OSS chart.
+- **KubeSolo:** its admission webhook changes each new Job, so helm-controller replaces it again and again. See [Differences between distributions](../reference/distributions.mdx).
+- **A field changed by another tool:** Zeabur OSS stops and lists the fields and the tool that set them. Move a change you want to keep into the `HelmChartConfig`, then take the fields over.

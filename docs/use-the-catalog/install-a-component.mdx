@@ -1,0 +1,78 @@
+---
+title: Install a component
+description: Install a catalog component in Zeabur OSS, or print its objects with zeaburctl and apply them with kubectl, Helm, Flux or Argo CD.
+---
+
+A component is installed once per cluster. A chart component is a K3s/RKE2 `HelmChart` that helm-controller installs. The objects of an inline or manifest component are applied with server-side apply. To install a template, see [Deploy a template](deploy-a-template.mdx).
+
+## In Zeabur OSS
+
+Open **Cluster** → **Components**, click **Install** on a component and follow the dialog. The [Zeabur OSS docs](https://oss.zeabur.com/docs/zeabur/cluster/components/) give each step. When the component needs another one the cluster lacks, the dialog lists that one first.
+
+## By hand
+
+### Before you begin
+
+- Install `kubectl` and a `zeaburctl` of the same version as your Zeabur OSS. `zeaburctl` holds the components of the catalog release that Zeabur OSS bundles.
+- Use a cluster that runs helm-controller. K3s and RKE2 run it. On another cluster, the Zeabur OSS chart can install it, or you can use the `helm`, `flux` or `argocd` format below.
+- On K3s and RKE2, Traefik and metrics-server may be packaged by the distribution. See [Packaged components](packaged-components.mdx) before you install the catalog's copy.
+
+<Steps>
+
+<Step>
+
+### Print the objects
+
+Replace `reloader` with the component ID:
+
+```sh
+zeaburctl components export reloader > reloader.yaml
+```
+
+The output is a K3s/RKE2 `HelmChart` in `kube-system`. List several IDs to print several components one after another. A value the component needs from you shows as a `<name>` placeholder. Replace each one before you apply the file. For another tool, choose a format with `--format`:
+
+| Format | What it prints |
+| --- | --- |
+| `helmchart` (default) | K3s/RKE2 `HelmChart` objects, which helm-controller installs |
+| `helm` | Shell commands with `helm upgrade --install` |
+| `flux` | Flux sources and `HelmRelease` objects |
+| `argocd` | Argo CD `Application` objects |
+
+The command doesn't connect to the cluster. A component can need another one, named in its `requires`: print and apply the needed one first.
+
+</Step>
+
+<Step>
+
+### Review and apply
+
+```sh
+kubectl diff --server-side --field-manager zeabur -f reloader.yaml
+kubectl apply --server-side --field-manager zeabur -f reloader.yaml
+```
+
+The `zeabur` field manager marks the objects as written by the catalog's tools, so Zeabur OSS can manage the component later. For the `helm` format, run the printed commands. For `flux` and `argocd`, commit the output to the repository the cluster reads.
+
+</Step>
+
+<Step>
+
+### Check the installation
+
+```sh
+kubectl -n kube-system get helmchart reloader
+kubectl -n reloader get pods
+```
+
+helm-controller runs a `helm-install-reloader` Job in `kube-system`, then the pods start. Within a few minutes, each pod shows `Running` in `STATUS`. If the Job fails, see [When something fails](troubleshoot.mdx).
+
+</Step>
+
+</Steps>
+
+Each export ends with the objects that Zeabur adds for the component, such as alert rules. Apply those after the component is installed and its pods are ready.
+
+## Next
+
+- [Change a component's settings](change-settings.mdx)
+- [Upgrade](upgrade.mdx) and [remove](remove.mdx) a component

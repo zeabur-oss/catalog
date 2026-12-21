@@ -1,0 +1,85 @@
+---
+title: Change settings
+description: Change a component's values in Zeabur OSS or in its HelmChartConfig, and why a manual helm upgrade does not last.
+---
+
+A chart component has two layers of values. The catalog's values are in its `HelmChart`. Your values are in a `HelmChartConfig` with the same name in `kube-system`, under `spec.values`. helm-controller merges your layer over the catalog's, as Helm merges values files: maps merge and lists replace.
+
+## In Zeabur OSS
+
+Click **Manage** on the component's card and edit **Values**. Zeabur OSS writes them to the `HelmChartConfig`. See [Change a component's values](https://oss.zeabur.com/docs/zeabur/cluster/components/#change-a-components-values) in the Zeabur OSS docs.
+
+## By hand
+
+<Steps>
+
+<Step>
+
+### Find the chart's name
+
+The `HelmChart` has the name of the release, such as `reloader`. Its upstream values are in the chart's own documentation, and the catalog's choices are in the component's file in [`components/`](../../components/).
+
+```sh
+kubectl -n kube-system get helmchart
+```
+
+</Step>
+
+<Step>
+
+### Write your values
+
+Create or edit the `HelmChartConfig` with the same name. This example raises the memory limit of Reloader:
+
+```yaml
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: reloader
+  namespace: kube-system
+spec:
+  values:
+    reloader:
+      deployment:
+        resources:
+          limits:
+            memory: 512Mi
+```
+
+Apply it with a field manager of your own, and check the change first:
+
+```sh
+kubectl diff --server-side --field-manager me -f reloader-config.yaml
+kubectl apply --server-side --field-manager me -f reloader-config.yaml
+```
+
+If the `HelmChartConfig` exists already, such as one that Zeabur OSS wrote, `kubectl apply --server-side` stops with a conflict on the fields another manager owns. Read the owners with `kubectl -n kube-system get helmchartconfig reloader -o yaml --show-managed-fields`. Zeabur OSS writes `spec.values` as `zeabur-settings`. Keep the keys you didn't write, and add yours to them.
+
+</Step>
+
+<Step>
+
+### Check that helm-controller applied it
+
+helm-controller runs the chart again when the `HelmChartConfig` changes:
+
+```sh
+kubectl -n kube-system get jobs
+kubectl -n reloader get deployment reloader-reloader -o jsonpath='{.spec.template.spec.containers[0].resources.limits.memory}'
+```
+
+The Job `helm-install-reloader` completes, and the second command prints `512Mi`.
+
+</Step>
+
+</Steps>
+
+## Why `helm upgrade` by hand does not last
+
+`helm upgrade` changes the release but not the `HelmChart` or the `HelmChartConfig`. When either object changes later, for example when you [upgrade](upgrade.mdx) the component, helm-controller runs `helm upgrade` again from those two objects, and your manual values are gone. Put each value you want to keep in the `HelmChartConfig`.
+
+Don't edit the `HelmChart`. Zeabur OSS and `zeaburctl components export` write it again with the catalog's values.
+
+## Components that Zeabur adds values to
+
+A component can add values to another one's release: CrowdSec adds a plugin and middlewares to Traefik, for example. Zeabur OSS writes those into the target's release, and writes them again when you install or remove the contributing component. For a chart that the distribution packages, it writes them into a `HelmChartConfig`. Zeabur OSS never changes a `HelmChartConfig` it didn't write: it warns and shows the values to add.

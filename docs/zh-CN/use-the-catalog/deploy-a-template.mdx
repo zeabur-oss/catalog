@@ -33,9 +33,10 @@ kubectl get storageclass
 
 ### 导出并应用模板
 
-将 `<id>` 换成模板 ID，`app` 换成项目：
+将 `<id>` 换成模板 ID，`app` 换成项目。项目的 namespace 必须已经存在。在 Zeabur 开源版先创建项目，或创建一个普通的 namespace：
 
 ```sh
+kubectl create namespace app
 umask 077
 zeaburctl templates export <id> --project app \
   --set domain=app.example.com --set clusterIssuer=letsencrypt --set <name>=<value> > app.yaml
@@ -67,7 +68,7 @@ curl -sI https://app.example.com | head -n 1
 
 ### 升级与回滚
 
-记录每次部署的版本、项目、镜像引用、输入和 Secret 名称。升级前，比较导出的对象差异，阅读当前版本到目标版本之间的所有升级注意事项，完成备份，并先在复制出的环境中演练升级。
+细节见[升级](upgrade.mdx#模板)和[移除](remove.mdx#模板)。记录每次部署的版本、项目、镜像引用、输入和 Secret 名称。升级前，比较导出的对象差异，阅读当前版本到目标版本之间的所有升级注意事项，完成备份，并先在复制出的环境中演练升级。
 
 要将应用回滚到旧版，先确认数据库和存储的兼容性，再应用此前已验证版本的对象。数据库降级通常需要恢复。备份应存放在应用的项目之外。
 

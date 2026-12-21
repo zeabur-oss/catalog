@@ -1,0 +1,72 @@
+---
+title: Packaged components on K3s and RKE2
+description: Change the Traefik that K3s or RKE2 installs, or turn it off to use the catalog's Traefik.
+---
+
+K3s and RKE2 install some components themselves, such as Traefik, as a `HelmChart` in `kube-system`. They run it with the same helm-controller as the catalog's components, so you change it the same way: with a `HelmChartConfig` of the same name and namespace. See the [K3s](https://docs.k3s.io/add-ons/helm) and [RKE2](https://docs.rke2.io/add-ons/helm) docs.
+
+| Distribution | `HelmChart` | Namespace |
+| --- | --- | --- |
+| K3s | `traefik` | `kube-system` |
+| RKE2 | `rke2-traefik` | `kube-system` |
+
+## Change the packaged Traefik
+
+Don't edit the distribution's `HelmChart` or its files in the manifests directory: the distribution writes them again when it starts. Write a `HelmChartConfig` instead. This example makes Traefik trust `X-Forwarded-*` headers on its `web` entry point from a load balancer in `10.0.0.0/8`. On RKE2, set `metadata.name` to `rke2-traefik`.
+
+```yaml
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  values:
+    ports:
+      web:
+        forwardedHeaders:
+          trustedIPs:
+            - 10.0.0.0/8
+```
+
+Replace `10.0.0.0/8` with your load balancer's addresses. Apply it, and check it:
+
+```sh
+kubectl apply --server-side --field-manager me -f traefik-config.yaml
+kubectl -n kube-system get deployment traefik -o jsonpath='{.spec.template.spec.containers[0].args}'
+```
+
+Within a minute, helm-controller runs the chart again, and the arguments include `--entryPoints.web.forwardedHeaders.trustedIPs=10.0.0.0/8`. The chart's values are in its own documentation. RKE2's charts are in the [RKE2 charts repository](https://github.com/rancher/rke2-charts/tree/main/charts).
+
+To undo it, delete the object:
+
+```sh
+kubectl -n kube-system delete helmchartconfig traefik
+```
+
+helm-controller then upgrades the chart with the distribution's values again.
+
+The catalog's own components that add values to Traefik, such as CrowdSec, write them into a `HelmChartConfig` of the same name. Zeabur OSS doesn't change one it didn't write: it warns and shows the values to add. Add them to your `HelmChartConfig`.
+
+## Turn it off to use the catalog's Traefik
+
+The catalog's Traefik writes a `HelmChart` with the same name, and two Traefiks compete for ports 80 and 443. They can't run side by side, so turn the packaged one off on every server first:
+
+- **K3s**: add `traefik` to `disable` in `/etc/rancher/k3s/config.yaml`, then restart `k3s`.
+
+  ```yaml
+  disable:
+    - traefik
+  ```
+
+- **RKE2**: set `ingress-controller: none` in `/etc/rancher/rke2/config.yaml`, then restart `rke2-server`.
+
+<Callout type="warn">
+Turning off the packaged Traefik deletes its CRDs and all IngressRoute and Middleware objects. Ingress traffic stops until the catalog's Traefik runs. Choose a time when an interruption is acceptable.
+</Callout>
+
+Then [install the component](install-a-component.mdx). `zeaburctl components export traefik` starts with these steps as a comment.
+
+The same applies to metrics-server: on K3s, add `metrics-server` to `disable`. On RKE2, add `rke2-metrics-server` to `disable`.
+
+Zeabur OSS shows packaged components on their cards with K3s or RKE2 as their source, and changes only components it installed.

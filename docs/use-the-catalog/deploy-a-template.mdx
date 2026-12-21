@@ -33,9 +33,10 @@ One line has `(default)` after its name, such as `local-path (default)`. If none
 
 ### Export and apply the template
 
-Replace `<id>` with the template ID and `app` with the project:
+Replace `<id>` with the template ID and `app` with the project. The project's namespace must exist. In Zeabur OSS, create the project first, or create a plain namespace:
 
 ```sh
+kubectl create namespace app
 umask 077
 zeaburctl templates export <id> --project app \
   --set domain=app.example.com --set clusterIssuer=letsencrypt --set <name>=<value> > app.yaml
@@ -67,7 +68,7 @@ The first line is the status line, such as `HTTP/2 200`.
 
 ### Upgrade and roll back
 
-Record the version, project, image references, inputs, and Secret names for each deployment. Before you upgrade, compare the exported objects, read all upgrade notes between the current and target versions, complete a backup, and rehearse the upgrade on a copy.
+See [Upgrade](upgrade.mdx#templates) and [Remove](remove.mdx#templates). Record the version, project, image references, inputs, and Secret names for each deployment. Before you upgrade, compare the exported objects, read all upgrade notes between the current and target versions, complete a backup, and rehearse the upgrade on a copy.
 
 To roll back the application, check database and storage compatibility first, then apply the objects of a previously verified release. Database downgrades usually require a restore. Store backups outside the application's project.
 

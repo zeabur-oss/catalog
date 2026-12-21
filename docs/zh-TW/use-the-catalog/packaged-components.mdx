@@ -1,0 +1,72 @@
+---
+title: K3s 與 RKE2 內建的元件
+description: 修改 K3s 或 RKE2 內建的 Traefik，或關掉它改用 catalog 的 Traefik。
+---
+
+K3s 和 RKE2 會自己安裝一些元件，例如 Traefik，形式是 `kube-system` 裡的 `HelmChart`。它們和 catalog 的元件由同一個 helm-controller 執行，所以修改方式也相同：用同名、同 namespace 的 `HelmChartConfig`。見 [K3s](https://docs.k3s.io/add-ons/helm) 和 [RKE2](https://docs.rke2.io/add-ons/helm) 的文件。
+
+| 發行版 | `HelmChart` | Namespace |
+| --- | --- | --- |
+| K3s | `traefik` | `kube-system` |
+| RKE2 | `rke2-traefik` | `kube-system` |
+
+## 修改內建的 Traefik
+
+不要編輯發行版的 `HelmChart`，也不要改 manifests 目錄裡它的檔案：發行版啟動時會重新寫入。改寫一個 `HelmChartConfig`。下面的例子讓 Traefik 信任來自 `10.0.0.0/8` 負載平衡器、送到 `web` 入口點的 `X-Forwarded-*` 標頭。在 RKE2 上，把 `metadata.name` 改成 `rke2-traefik`。
+
+```yaml
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  values:
+    ports:
+      web:
+        forwardedHeaders:
+          trustedIPs:
+            - 10.0.0.0/8
+```
+
+把 `10.0.0.0/8` 換成你的負載平衡器位址。套用並檢查：
+
+```sh
+kubectl apply --server-side --field-manager me -f traefik-config.yaml
+kubectl -n kube-system get deployment traefik -o jsonpath='{.spec.template.spec.containers[0].args}'
+```
+
+一分鐘內，helm-controller 會再執行一次 chart，參數會包含 `--entryPoints.web.forwardedHeaders.trustedIPs=10.0.0.0/8`。chart 的值見它自己的文件；RKE2 的 chart 在 [RKE2 charts 儲存庫](https://github.com/rancher/rke2-charts/tree/main/charts)。
+
+要復原，刪除這個物件：
+
+```sh
+kubectl -n kube-system delete helmchartconfig traefik
+```
+
+helm-controller 之後會用發行版的值再升級一次 chart。
+
+catalog 裡替 Traefik 加值的元件，例如 CrowdSec，會寫進同名的 `HelmChartConfig`。Zeabur 開源版不會改動不是它寫的那一個：它會警告，並列出要加的值。請把它們加進你的 `HelmChartConfig`。
+
+## 關掉內建的 Traefik，改用 catalog 的
+
+catalog 的 Traefik 會寫入同名的 `HelmChart`，而且兩個 Traefik 會搶 80 和 443 連接埠，無法並存。所以先在每台 server 關掉內建的：
+
+- **K3s**：把 `traefik` 加進 `/etc/rancher/k3s/config.yaml` 的 `disable`，再重新啟動 `k3s`。
+
+  ```yaml
+  disable:
+    - traefik
+  ```
+
+- **RKE2**：在 `/etc/rancher/rke2/config.yaml` 設定 `ingress-controller: none`，再重新啟動 `rke2-server`。
+
+<Callout type="warn">
+關掉內建的 Traefik 會刪除它的 CRD，以及所有 IngressRoute 和 Middleware 物件。在 catalog 的 Traefik 啟動前，Ingress 流量會中斷。請選在可以接受中斷的時間。
+</Callout>
+
+接著[安裝元件](install-a-component.mdx)。`zeaburctl components export traefik` 的輸出開頭就有這些步驟的註解。
+
+metrics-server 也一樣：在 K3s 把 `metrics-server` 加進 `disable`；在 RKE2 把 `rke2-metrics-server` 加進 `disable`。
+
+Zeabur 開源版的元件卡片會以 K3s 或 RKE2 標示內建元件的來源，而且只會修改它自己安裝的元件。

@@ -105,7 +105,8 @@ For Zeabur OSS users:
 
 For using the catalog on its own:
 
-- [Deploy a template](docs/get-started/deploy-a-template.mdx)
+- [Install a component](docs/use-the-catalog/install-a-component.mdx), [deploy a template](docs/use-the-catalog/deploy-a-template.mdx), [change settings](docs/use-the-catalog/change-settings.mdx), [upgrade](docs/use-the-catalog/upgrade.mdx), [remove](docs/use-the-catalog/remove.mdx), [packaged components](docs/use-the-catalog/packaged-components.mdx) and [when something fails](docs/use-the-catalog/troubleshoot.mdx)
+- The [`zeabur-catalog` skill](skills/zeabur-catalog/SKILL.md) for a coding agent
 - [Components](docs/reference/components.mdx), [templates](docs/reference/templates.mdx) and [distributions](docs/reference/distributions.mdx)
 - [Component format](docs/reference/component-format.mdx) and [template format](docs/reference/template-format.mdx)
 - [Template standards](docs/reference/template-standards.mdx)

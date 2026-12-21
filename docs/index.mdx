@@ -24,11 +24,15 @@ Without Zeabur OSS, the catalog is tested component and template data for Kubern
 - **Components** are installed once per cluster by cluster administrators. Examples include Ingress, certificates, metrics, and database operators. Each capability specifies the upstream chart, version, configuration, and reasons for those choices.
 - **Templates** are installed into a single Namespace by project members. Examples include n8n, Dify, WordPress, and PostgreSQL. Templates pin images, set resource requests and limits, and run under the Restricted Pod Security Standard where possible. Templates name their required components in `requires`.
 
-### Deploy a template
+### Install, change, upgrade and remove
 
-Verify the release signature, render the template's objects, generate passwords, and apply the objects to the cluster.
+Print a component's or a template's objects with `zeaburctl`, review them and apply them with `kubectl`. Each task has a page.
 
-[Deploy a template with zeaburctl](get-started/deploy-a-template.mdx)
+- [Install a component](use-the-catalog/install-a-component.mdx) and [deploy a template](use-the-catalog/deploy-a-template.mdx)
+- [Change settings](use-the-catalog/change-settings.mdx), [upgrade](use-the-catalog/upgrade.mdx) and [remove](use-the-catalog/remove.mdx)
+- [Packaged components on K3s and RKE2](use-the-catalog/packaged-components.mdx) and [when something fails](use-the-catalog/troubleshoot.mdx)
+
+To have a coding agent do these steps, give it the [`zeabur-catalog` skill](../skills/zeabur-catalog/SKILL.md).
 
 ### See what's available
 

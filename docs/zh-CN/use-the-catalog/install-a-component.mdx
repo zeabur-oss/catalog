@@ -1,0 +1,78 @@
+---
+title: 安装组件
+description: 在 Zeabur 开源版安装 catalog 的组件，或用 zeaburctl 输出对象，再用 kubectl、Helm、Flux 或 Argo CD 应用。
+---
+
+组件在每个集群只安装一次。chart 组件是由 helm-controller 安装的 K3s/RKE2 `HelmChart`；inline 和 manifest 组件的对象则用 server-side apply 应用。要安装模板，请看[部署模板](deploy-a-template.mdx)。
+
+## 在 Zeabur 开源版
+
+打开 **集群** → **组件**，在组件卡片上点击 **安装**，再照对话框操作。每个步骤见 [Zeabur 开源版文档](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/components/)。组件需要集群上还没有的其他组件时，对话框会把那个组件排在前面。
+
+## 手动安装
+
+### 开始前
+
+- 安装 `kubectl`，以及和你的 Zeabur 开源版同版本的 `zeaburctl`。`zeaburctl` 包含 Zeabur 开源版所附 catalog 版本的组件。
+- 使用有运行 helm-controller 的集群。K3s 和 RKE2 都有。其他集群可以用 Zeabur 开源版的 chart 安装它，或改用下面的 `helm`、`flux`、`argocd` 格式。
+- K3s 和 RKE2 可能已内置 Traefik 和 metrics-server。安装 catalog 的版本前，先看[内置组件](packaged-components.mdx)。
+
+<Steps>
+
+<Step>
+
+### 输出对象
+
+把 `reloader` 换成组件 ID：
+
+```sh
+zeaburctl components export reloader > reloader.yaml
+```
+
+输出是 `kube-system` 里的 K3s/RKE2 `HelmChart`。列出多个 ID，会一个接一个输出。组件需要你提供的值会显示为 `<name>` 占位符，应用前先全部换成实际的值。要给其他工具用，用 `--format` 选格式：
+
+| 格式 | 输出的内容 |
+| --- | --- |
+| `helmchart`（默认） | K3s/RKE2 的 `HelmChart` 对象，由 helm-controller 安装 |
+| `helm` | 用 `helm upgrade --install` 的 shell 命令 |
+| `flux` | Flux 的来源和 `HelmRelease` 对象 |
+| `argocd` | Argo CD 的 `Application` 对象 |
+
+这个命令不会连到集群。组件可能需要另一个组件，写在它的 `requires`：先输出并应用被需要的那个。
+
+</Step>
+
+<Step>
+
+### 检查并应用
+
+```sh
+kubectl diff --server-side --field-manager zeabur -f reloader.yaml
+kubectl apply --server-side --field-manager zeabur -f reloader.yaml
+```
+
+`zeabur` 这个 field manager 表示对象是 catalog 的工具写的，之后 Zeabur 开源版才能管理这个组件。`helm` 格式则运行输出的命令；`flux` 和 `argocd` 格式则把输出提交到集群读取的仓库。
+
+</Step>
+
+<Step>
+
+### 确认安装成功
+
+```sh
+kubectl -n kube-system get helmchart reloader
+kubectl -n reloader get pods
+```
+
+helm-controller 会在 `kube-system` 运行 `helm-install-reloader` Job，接着 Pod 启动。几分钟内，每个 Pod 的 `STATUS` 都会是 `Running`。Job 失败时，请看[出问题时](troubleshoot.mdx)。
+
+</Step>
+
+</Steps>
+
+每份输出的结尾是 Zeabur 为组件加的对象，例如警示规则。等组件装好、Pod 都就绪后再应用。
+
+## 接下来
+
+- [修改组件设置](change-settings.mdx)
+- [升级](upgrade.mdx)和[移除](remove.mdx)组件

@@ -1,0 +1,77 @@
+---
+title: 出問題時
+description: 找出元件安裝或升級失敗的原因、讀 helm-controller 的 Job，並重試。
+---
+
+helm-controller 用 `kube-system` 裡名為 `helm-install-<name>` 的 Job 安裝或升級 chart 元件，`<name>` 是 `HelmChart` 的名稱。這一頁以 `reloader` 為例。
+
+## 找出原因
+
+<Steps>
+
+<Step>
+
+### 讀 HelmChart
+
+```sh
+kubectl -n kube-system get helmchart reloader -o jsonpath='{.status}'
+```
+
+`status.jobName` 是 Job 的名稱。`JobCreated` 條件表示 helm-controller 已經啟動它。
+
+</Step>
+
+<Step>
+
+### 讀 Job
+
+```sh
+kubectl -n kube-system get jobs,pods | grep reloader
+kubectl -n kube-system logs job/helm-install-reloader
+```
+
+記錄的最後是 Helm 的錯誤。例如 `values don't meet the specifications of the schema` 表示 chart 不接受某個值。Pod 一直顯示 `Error`，是 Job 在重試，等待時間會越來越長。
+
+</Step>
+
+<Step>
+
+### 讀工作負載
+
+Job 是 `Complete`，但元件不能用時，看它 namespace 裡的 Pod：
+
+```sh
+kubectl -n reloader get pods
+kubectl -n reloader describe pod <pod>
+```
+
+</Step>
+
+</Steps>
+
+## `failurePolicy: abort` 的作用
+
+catalog 在每個 `HelmChart` 設 `failurePolicy: abort`。Helm 失敗時，helm-controller 會讓 release 維持原樣，讓你看到失敗的原因。沒有它時，helm-controller 預設會解除安裝 release 再重新安裝，你就看不到失敗的狀態了。升級失敗時，先前的 release 會繼續執行：`helm list -A` 會顯示它仍是舊的 revision，狀態為 `deployed`。
+
+## 重試
+
+先修好原因，再讓 helm-controller 重新執行 Job：
+
+- **值不對：** 在 [`HelmChartConfig`](change-settings.mdx) 修正後套用。`HelmChart` 或 `HelmChartConfig` 一有變更，就會開始新的 Job。
+- **chart 之外的問題**，例如 registry 暫時連不上：刪除 Job，helm-controller 會再建立一個。
+
+  ```sh
+  kubectl -n kube-system delete job helm-install-reloader
+  ```
+
+成功時，Job 是 `Complete`，`helm list -A` 顯示 release 為 `deployed`。
+
+## 在 Zeabur 開源版
+
+在 Zeabur 開源版，失敗的步驟會顯示 **失敗** 和訊息，中斷的安裝會顯示 **安裝未完成**。按 **管理** 從中斷的地方繼續。見 Zeabur 開源版文件的[檢視與安裝叢集元件](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/components/)。
+
+## 其他原因
+
+- **完全沒有 Job：** 叢集沒有執行 helm-controller。K3s 和 RKE2 有。其他叢集請用 Zeabur 開源版的 chart 安裝它。
+- **KubeSolo：** 它的 admission webhook 會改動每個新的 Job，helm-controller 因此一再重建。見[各發行版的差異](../reference/distributions.mdx)。
+- **欄位被其他工具改過：** Zeabur 開源版會停下，並列出欄位和設定它的工具。想保留的變更先搬進 `HelmChartConfig`，再接管這些欄位。

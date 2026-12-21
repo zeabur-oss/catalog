@@ -33,9 +33,10 @@ kubectl get storageclass
 
 ### 匯出並套用範本
 
-把 `<id>` 換成範本 ID，`app` 換成專案：
+把 `<id>` 換成範本 ID，`app` 換成專案。專案的 namespace 必須已經存在。在 Zeabur 開源版先建立專案，或建立一個一般的 namespace：
 
 ```sh
+kubectl create namespace app
 umask 077
 zeaburctl templates export <id> --project app \
   --set domain=app.example.com --set clusterIssuer=letsencrypt --set <name>=<value> > app.yaml
@@ -67,7 +68,7 @@ curl -sI https://app.example.com | head -n 1
 
 ### 升級與回滾
 
-記錄每次部署的版本、專案、映像檔參照、輸入和 Secret 名稱。升級前，先比較匯出的物件差異，再閱讀目前版本到目標版本之間的所有升級注意事項。接著完成備份，並在複本上演練升級。
+細節見[升級](upgrade.mdx#範本)和[移除](remove.mdx#範本)。記錄每次部署的版本、專案、映像檔參照、輸入和 Secret 名稱。升級前，先比較匯出的物件差異，再閱讀目前版本到目標版本之間的所有升級注意事項。接著完成備份，並在複本上演練升級。
 
 要把應用程式回滾到舊版，先確認資料庫和儲存空間的相容性，再套用先前已驗證版本的物件。資料庫降版通常需要還原。備份應存放在應用程式的專案之外。
 
