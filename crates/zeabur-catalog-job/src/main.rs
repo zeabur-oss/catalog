@@ -11,6 +11,7 @@ use std::process::{Command, ExitCode};
 use std::time::{Duration, Instant};
 
 use k8s_openapi::jiff::Timestamp;
+use kube_core::DynamicObject;
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use zeabur_catalog_engine::job::{
@@ -268,6 +269,19 @@ fn prunable(listed: &str) -> Vec<&str> {
             !r.is_empty()
                 && *r != "namespaces"
                 && *r != "customresourcedefinitions.apiextensions.k8s.io"
+        })
+        .collect()
+}
+
+/// The `(namespace, name)` of each of `found` that is not one of `keep`.
+fn pruned_secrets(found: &[DynamicObject], keep: &[ObjectRef]) -> Vec<(String, String)> {
+    found
+        .iter()
+        .filter_map(|o| Some((o.metadata.namespace.clone()?, o.metadata.name.clone()?)))
+        .filter(|(namespace, name)| {
+            !keep
+                .iter()
+                .any(|k| k.namespace.as_ref() == Some(namespace) && k.name == *name)
         })
         .collect()
 }
@@ -586,7 +600,8 @@ impl Release<'_> {
     }
 
     /// Deletes the objects of a release installed before it had an `ApplySet`: those with the
-    /// release's labels, of every kind the cluster lists, except namespaces and CRDs.
+    /// release's labels, of every kind the cluster lists, except namespaces, CRDs and the
+    /// Secrets of the component's keys ([`Spec::keep`]).
     fn prune_labelled(&self) -> Result<(), String> {
         let listed = capture(Command::new("kubectl").args([
             "api-resources",
@@ -595,19 +610,38 @@ impl Release<'_> {
         ]))?;
         let listed = String::from_utf8_lossy(&listed);
         let kinds = prunable(&listed);
-        if kinds.is_empty() {
+        let selector = format!(
+            "--selector={MANAGED_BY}={MANAGED_BY_ZEABUR},{COMPONENT}={},{RELEASE}={}",
+            self.spec.component,
+            self.of.name()
+        );
+        let (secrets, others): (Vec<&str>, Vec<&str>) =
+            kinds.into_iter().partition(|k| *k == "secrets");
+        if !others.is_empty() {
+            stream(
+                Command::new("kubectl")
+                    .args(["delete", &others.join(","), "--all-namespaces", "--wait"])
+                    .arg(&selector),
+                |line| self.message(Step::Prune, line),
+            )?;
+        }
+        if secrets.is_empty() {
             return Ok(());
         }
-        stream(
+        let found = capture(
             Command::new("kubectl")
-                .args(["delete", &kinds.join(","), "--all-namespaces", "--wait"])
-                .arg(format!(
-                    "--selector={MANAGED_BY}={MANAGED_BY_ZEABUR},{COMPONENT}={},{RELEASE}={}",
-                    self.spec.component,
-                    self.of.name()
-                )),
-            |line| self.message(Step::Prune, line),
-        )
+                .args(["get", "secrets", "--all-namespaces", "--output=json"])
+                .arg(&selector),
+        )?;
+        for (namespace, name) in pruned_secrets(&wait::found(&found)?, &self.spec.keep) {
+            stream(
+                Command::new("kubectl")
+                    .args(["delete", "secret", &name, "--ignore-not-found", "--wait"])
+                    .args(["--namespace", &namespace]),
+                |line| self.message(Step::Prune, line),
+            )?;
+        }
+        Ok(())
     }
 
     fn wait(&self, expected: &[ObjectRef]) -> Result<(), String> {
@@ -730,6 +764,9 @@ fn hex(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use k8s_openapi::api::core::v1::Secret;
+    use kube_core::ApiResource;
+
     use super::*;
 
     #[test]
@@ -797,6 +834,7 @@ mod tests {
             after: Vec::new(),
             force_conflicts: false,
             skip_acme_registration: false,
+            keep: Vec::new(),
         };
         let work = std::env::temp_dir().join(format!("catalog-job-{}", std::process::id()));
         let outcome = run(&spec, &work);
@@ -805,6 +843,36 @@ mod tests {
         };
         assert_eq!((release.as_str(), step), ("objects", Step::Template));
         fs::remove_dir_all(work).unwrap();
+    }
+
+    /// Given the Secrets with a release's labels that an install before the component had Jobs
+    /// wrote, when the release is pruned by labels, then the Secrets of the component's keys stay.
+    #[test]
+    fn a_prune_without_an_applyset_leaves_the_secrets_of_the_keys() {
+        let secret = |namespace: &str, name: &str| {
+            let mut object = DynamicObject::new(name, &ApiResource::erase::<Secret>(&()));
+            object.metadata.namespace = Some(namespace.to_owned());
+            object
+        };
+        let found = [
+            secret("crowdsec", "crowdsec-bouncer-key"),
+            secret("crowdsec", "crowdsec-lapi"),
+            secret("crowdsec", "crowdsec-agent-tls"),
+            secret("other", "crowdsec-lapi"),
+        ];
+        let keep = ["crowdsec-bouncer-key", "crowdsec-lapi"].map(|name| ObjectRef {
+            api_version: "v1".to_owned(),
+            kind: "Secret".to_owned(),
+            namespace: Some("crowdsec".to_owned()),
+            name: name.to_owned(),
+        });
+        assert_eq!(
+            pruned_secrets(&found, &keep),
+            [
+                ("crowdsec".to_owned(), "crowdsec-agent-tls".to_owned()),
+                ("other".to_owned(), "crowdsec-lapi".to_owned()),
+            ]
+        );
     }
 
     #[test]
@@ -826,6 +894,7 @@ mod tests {
             after: Vec::new(),
             force_conflicts: false,
             skip_acme_registration: false,
+            keep: Vec::new(),
         };
         let of = ReleaseSpec::Inline(zeabur_catalog_engine::job::ObjectsSpec {
             name: "objects".to_owned(),

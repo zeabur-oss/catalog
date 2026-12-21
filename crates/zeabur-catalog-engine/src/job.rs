@@ -116,6 +116,10 @@ pub struct Spec {
     /// reach the ACME server.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub skip_acme_registration: bool,
+    /// The Secrets of the component's keys, which a removal leaves: an install before the
+    /// component had Jobs labelled them as a release's, so a prune by labels would find them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keep: Vec<ObjectRef>,
 }
 
 /// One release of a [`Spec`].
@@ -683,12 +687,12 @@ pub fn component_job(
         after: Vec::new(),
         force_conflicts: false,
         skip_acme_registration: false,
+        keep: Vec::new(),
     };
-    let job = job(&spec, target).map_err(broken)?;
     Ok(ComponentJob {
         component: file.id.clone(),
         objects,
-        job,
+        job: job(&spec, target).map_err(broken)?,
         spec,
     })
 }
@@ -974,6 +978,7 @@ pub(crate) fn removal_job(
         after: Vec::new(),
         force_conflicts: false,
         skip_acme_registration: false,
+        keep: kept_secrets(file),
     };
     Ok(ComponentJob {
         component: file.id.clone(),
@@ -981,6 +986,23 @@ pub(crate) fn removal_job(
         job: job(&spec, target).map_err(broken)?,
         spec,
     })
+}
+
+/// The Secrets of `file`'s keys, once each.
+fn kept_secrets(file: &ComponentFile) -> Vec<ObjectRef> {
+    let mut kept: Vec<ObjectRef> = Vec::new();
+    for at in file.declaration.secrets.iter().map(|s| &s.secret_ref) {
+        let secret = ObjectRef {
+            api_version: "v1".to_owned(),
+            kind: "Secret".to_owned(),
+            namespace: at.namespace.clone(),
+            name: at.name.clone(),
+        };
+        if !kept.contains(&secret) {
+            kept.push(secret);
+        }
+    }
+    kept
 }
 
 /// Adds to `planned` the upgrade of `release` of `file`, a chart release that `planned`'s
@@ -1505,6 +1527,7 @@ mod tests {
             after: Vec::new(),
             force_conflicts: false,
             skip_acme_registration: false,
+            keep: Vec::new(),
         };
         let release = ManifestSpec {
             name: "controller".to_owned(),

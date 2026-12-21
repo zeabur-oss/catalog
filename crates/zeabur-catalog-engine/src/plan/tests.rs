@@ -1077,6 +1077,23 @@ fn a_removal_job_uninstalls_only_the_releases_the_engine_installed() {
     );
 }
 
+/// Given `crowdsec`, whose keys are in two Secrets, when its removal Job is planned, then the Job
+/// keeps each Secret once, so a prune by labels leaves them.
+#[test]
+fn a_removal_job_keeps_the_secrets_of_the_keys() {
+    let removal = removal_job(&k3s(true), "crowdsec").unwrap();
+    let kept: Vec<(Option<&str>, &str)> = (removal.spec.keep.iter())
+        .map(|k| (k.namespace.as_deref(), k.name.as_str()))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            (Some("crowdsec"), "crowdsec-bouncer-key"),
+            (Some("crowdsec"), "crowdsec-lapi")
+        ]
+    );
+}
+
 /// Given the Traefik k3s packages, when `crowdsec`'s removal Job is planned, then Traefik's
 /// `HelmChartConfig` without the bouncer is written before the Job, which waits for k3s to
 /// install Traefik with it before it removes `crowdsec`.
