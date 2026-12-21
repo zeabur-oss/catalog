@@ -19,7 +19,7 @@ use crate::common::{
     ApiVersion, Architecture, Distribution, Generate, LicenseUrls, Locales, Reference, Summary,
 };
 use crate::component::{Contribution, Detection, Health, Provides, Resources};
-use crate::input::{Input, ValueProblem, ValueType};
+use crate::input::{Input, Patch, ValueProblem, ValueType};
 use crate::placement::Placement;
 use crate::problem::{FieldPath, Problems};
 use crate::template::{Group, Risk};
@@ -479,6 +479,18 @@ pub enum AppProblem {
         /// What the reader said.
         error: String,
     },
+    /// The default of an input is not what the release holds where a patch replaces it.
+    DefaultHeld {
+        /// The JSON Pointer the patch replaces.
+        path: String,
+    },
+    /// An object of a project app's inline release is of a cluster-scoped kind.
+    FileClusterScoped {
+        /// The object's `kind`.
+        kind: String,
+        /// The object's `metadata.name`.
+        name: String,
+    },
     /// An object of a project app's inline release names a namespace.
     FileNamespace {
         /// The object's `metadata.name`.
@@ -544,6 +556,13 @@ impl fmt::Display for AppProblem {
             Self::Default { problem } => {
                 write!(f, "the default does not fit the schema: {problem}")
             }
+            Self::DefaultHeld { path } => {
+                write!(f, "the default is not what the release holds at {path}")
+            }
+            Self::FileClusterScoped { kind, name } => write!(
+                f,
+                "the {kind} {name} is cluster-scoped; a project app holds only namespaced objects"
+            ),
             Self::File { error } => write!(f, "the file is no YAML of objects: {error}"),
             Self::FileNamespace { name } => write!(
                 f,
@@ -584,9 +603,28 @@ impl fmt::Display for AppProblem {
     }
 }
 
-/// The `metadata` of an object of an inline release.
+/// Kinds that are cluster-scoped or grant rights across the cluster, of any API version. A
+/// project app holds none.
+pub const CLUSTER_SCOPED: [&str; 12] = [
+    "Namespace",
+    "Node",
+    "PersistentVolume",
+    "StorageClass",
+    "CustomResourceDefinition",
+    "ClusterRole",
+    "ClusterRoleBinding",
+    "MutatingWebhookConfiguration",
+    "ValidatingWebhookConfiguration",
+    "APIService",
+    "PriorityClass",
+    "CertificateSigningRequest",
+];
+
+/// The `kind` and `metadata` of an object of an inline release.
 #[derive(Deserialize)]
 struct Object {
+    #[serde(default)]
+    kind: String,
     #[serde(default)]
     metadata: ObjectMetadata,
 }
@@ -599,8 +637,24 @@ struct ObjectMetadata {
     namespace: Option<String>,
 }
 
-/// The rules of the files of `app`'s inline releases, by name in `files`, added to `found`: each
-/// is YAML of objects, and a project app's objects name no namespace.
+/// The release a patch of `app` changes: the one it names, or the only one.
+fn patch_release<'a>(app: &'a App, patch: &Patch) -> Option<&'a Release> {
+    match &patch.release {
+        Some(name) => app.release(name),
+        None if app.releases.len() == 1 => app.releases.first(),
+        None => None,
+    }
+}
+
+/// The rules of the files of `app`'s inline releases, by name in `files`, added to `found`.
+///
+/// Each file is YAML of objects; a project app's objects name no namespace and are of no
+/// cluster-scoped kind; and the default of each input is what the objects hold where it patches
+/// them.
+#[expect(
+    clippy::disallowed_types,
+    reason = "an inline release holds Kubernetes objects of any kind, custom resources included"
+)]
 pub fn file_problems(app: &App, files: &BTreeMap<String, String>, found: &mut Problems) {
     for (i, release) in app.releases.iter().enumerate() {
         let Release::Inline(inline) = release else {
@@ -610,25 +664,57 @@ pub fn file_problems(app: &App, files: &BTreeMap<String, String>, found: &mut Pr
         let Some(text) = files.get(&inline.file) else {
             continue;
         };
-        let objects: Vec<Option<Object>> = match serde_saphyr::from_multiple(text) {
-            Ok(objects) => objects,
+        let objects: Vec<serde_json::Value> = match serde_saphyr::from_multiple(text) {
+            Ok(objects) => objects
+                .into_iter()
+                .filter(|o: &serde_json::Value| !o.is_null())
+                .collect(),
             Err(e) => {
-                found.push(
-                    at,
-                    AppProblem::File {
-                        error: e.to_string(),
-                    },
-                );
+                let error = e.to_string();
+                found.push(at, AppProblem::File { error });
                 continue;
             }
         };
-        if app.scope != Scope::Project {
-            continue;
-        }
-        for object in objects.into_iter().flatten() {
-            if object.metadata.namespace.is_some() {
+        if app.scope == Scope::Project {
+            for object in &objects {
+                let Ok(object) = Object::deserialize(object) else {
+                    continue;
+                };
                 let name = object.metadata.name;
-                found.push(at.clone(), AppProblem::FileNamespace { name });
+                if object.metadata.namespace.is_some() {
+                    found.push(at.clone(), AppProblem::FileNamespace { name });
+                } else if CLUSTER_SCOPED.contains(&object.kind.as_str()) {
+                    let kind = object.kind;
+                    found.push(at.clone(), AppProblem::FileClusterScoped { kind, name });
+                }
+            }
+        }
+        for (n, input) in app.inputs.iter().enumerate() {
+            let default = input.schema.default.as_ref();
+            let Some(default) = default.filter(|d| input.schema.answer_problem(d).is_none()) else {
+                continue;
+            };
+            for (p, patch) in input.patches.iter().enumerate() {
+                let (Some(target), Some(r)) = (&patch.target, patch_release(app, patch)) else {
+                    continue;
+                };
+                if r.name() != Some(&inline.name) {
+                    continue;
+                }
+                let Some(object) =
+                    crate::input::target(&objects, target).and_then(|o| objects.get(o))
+                else {
+                    continue;
+                };
+                if let Some(path) = crate::input::default_mismatch(&patch.patch, default, object) {
+                    let at = FieldPath::root()
+                        .key("inputs")
+                        .index(n)
+                        .key("patches")
+                        .index(p);
+                    let path = path.to_owned();
+                    found.push(at, AppProblem::DefaultHeld { path });
+                }
             }
         }
     }
@@ -802,6 +888,16 @@ pub fn problems(app: &App, found: &mut Problems) {
             };
             if patch.target.is_none() != release.helm().is_some() {
                 found.push(at, AppProblem::PatchTarget);
+                continue;
+            }
+            let default = input.schema.default.as_ref();
+            let default = default.filter(|d| input.schema.answer_problem(d).is_none());
+            if let (Some(helm), Some(default)) = (release.helm(), default) {
+                let values = serde_json::Value::Object(helm.values.clone());
+                if let Some(path) = crate::input::default_mismatch(&patch.patch, default, &values) {
+                    let path = path.to_owned();
+                    found.push(at, AppProblem::DefaultHeld { path });
+                }
             }
         }
     }
@@ -813,7 +909,7 @@ mod tests {
 
     use super::*;
     use crate::check::from_yaml;
-    use crate::input::{Answer, Scalar};
+    use crate::input::{Answer, Scalar, Target};
     use crate::problem::{Problem, ProblemKind};
 
     const CLUSTER: &str = r"
@@ -891,8 +987,13 @@ security:
     #[test]
     fn a_list_default_fits_its_items() {
         let mut app = read(CLUSTER);
-        app.inputs[1].schema.default = Some(Answer::List(vec![Scalar::String("web".to_owned())]));
+        app.inputs[1].schema.default = Some(Answer::List(Vec::new()));
         assert_eq!(rules(&app), Vec::<String>::new());
+        app.inputs[1].schema.default = Some(Answer::List(vec![Scalar::String("web".to_owned())]));
+        assert_eq!(
+            rules(&app),
+            ["inputs[1].patches[0]: the default is not what the release holds at /watch"]
+        );
         app.inputs[1].schema.default = Some(Answer::List(vec![Scalar::Integer(1)]));
         app.inputs[0].schema.default = Some(Answer::List(Vec::new()));
         assert_eq!(
@@ -922,18 +1023,62 @@ security:
             &file("kind: Service\nmetadata: {name: web, namespace: other}\n"),
             &mut found,
         );
+        file_problems(
+            &app,
+            &file("kind: ClusterRole\nmetadata: {name: reader}\n"),
+            &mut found,
+        );
         file_problems(&app, &file("kind: [\n"), &mut found);
         let got: Vec<String> = found
             .into_vec()
             .into_iter()
             .map(|p| format!("{}: {}", p.at, p.kind))
             .collect();
-        assert_eq!(got.len(), 2, "{got:?}");
+        assert_eq!(got.len(), 3, "{got:?}");
         assert_eq!(
             got[0],
             "releases[1].file: the object web names a namespace; a project app's installer picks it"
         );
-        assert!(got[1].starts_with("releases[1].file: the file is no YAML of objects"));
+        assert_eq!(
+            got[1],
+            "releases[1].file: the ClusterRole reader is cluster-scoped; a project app holds only \
+             namespaced objects"
+        );
+        assert!(got[2].starts_with("releases[1].file: the file is no YAML of objects"));
+    }
+
+    #[test]
+    fn a_default_is_what_the_object_holds() {
+        let mut app = read(CLUSTER);
+        app.inputs[0].patches[0].release = Some("dashboard".to_owned());
+        app.inputs[0].patches[0].target = Some(Target {
+            group: None,
+            version: None,
+            kind: "ConfigMap".to_owned(),
+            name: "dashboard".to_owned(),
+        });
+        app.inputs[0].patches[0].patch =
+            serde_saphyr::from_str("[{op: replace, path: /data/replicas, value: $value}]").unwrap();
+        let files = |held: &str| {
+            let text = format!(
+                "kind: ConfigMap\nmetadata: {{name: dashboard}}\ndata: {{replicas: {held}}}\n"
+            );
+            BTreeMap::from([("dashboard.yaml".to_owned(), text)])
+        };
+        let found = |held: &str| {
+            let mut found = Problems::new(Path::new("app.yaml"));
+            file_problems(&app, &files(held), &mut found);
+            found
+                .into_vec()
+                .into_iter()
+                .map(|p| format!("{}: {}", p.at, p.kind))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(found("1"), Vec::<String>::new());
+        assert_eq!(
+            found("2"),
+            ["inputs[0].patches[0]: the default is not what the release holds at /data/replicas"]
+        );
     }
 
     #[test]

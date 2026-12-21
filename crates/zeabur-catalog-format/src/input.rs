@@ -664,3 +664,41 @@ fn with_value(
         .collect();
     serde_json::from_value(serde_json::to_value(operations)?)
 }
+
+/// What `value` of an operation holds when the input takes `default`: `$value` replaced.
+#[must_use]
+pub fn with_default(value: &serde_json::Value, default: &Answer) -> serde_json::Value {
+    match value.as_str() {
+        Some(VALUE) => serde_json::to_value(default).unwrap_or_default(),
+        Some(text) => serde_json::Value::from(text.replace(VALUE, &default.to_string())),
+        None => value.clone(),
+    }
+}
+
+/// The first path that `operations` replace with `$value` where `held` does not hold `default`,
+/// or holds nothing.
+#[must_use]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a JSON Pointer of a patch reads objects and values of any shape"
+)]
+pub fn default_mismatch<'a>(
+    operations: &'a [Operation],
+    default: &Answer,
+    held: &serde_json::Value,
+) -> Option<&'a str> {
+    operations.iter().find_map(|operation| match operation {
+        Operation::Replace { path, value }
+            if value.as_str().is_some_and(|v| v.contains(VALUE))
+                && held.pointer(path) != Some(&with_default(value, default)) =>
+        {
+            Some(path.as_str())
+        }
+        Operation::Add { .. }
+        | Operation::Remove { .. }
+        | Operation::Replace { .. }
+        | Operation::Move { .. }
+        | Operation::Copy { .. }
+        | Operation::Test { .. } => None,
+    })
+}

@@ -46,21 +46,7 @@ const CORE_KINDS: [(&str, &str); 17] = [
     ("cert-manager.io/v1", "Certificate"),
 ];
 
-/// Kinds that are cluster-scoped or grant rights, of any API version.
-const CLUSTER_SCOPED: [&str; 12] = [
-    "Namespace",
-    "Node",
-    "PersistentVolume",
-    "StorageClass",
-    "CustomResourceDefinition",
-    "ClusterRole",
-    "ClusterRoleBinding",
-    "MutatingWebhookConfiguration",
-    "ValidatingWebhookConfiguration",
-    "APIService",
-    "PriorityClass",
-    "CertificateSigningRequest",
-];
+use zeabur_catalog_format::app::CLUSTER_SCOPED;
 
 /// The annotation that links a workload to its documentation, from the OCI image annotations.
 const DOCUMENTATION_ANNOTATION: &str = "org.opencontainers.image.documentation";
