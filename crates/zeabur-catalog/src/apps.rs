@@ -473,8 +473,8 @@ const MAX_DEPTH: usize = 64;
 impl SchemaNode {
     /// Whether the schema describes the value at `keys`: each key is a property, a position in
     /// `prefixItems` or `items`, or falls under an `additionalProperties` schema, of the schema
-    /// or of one of its `allOf`, `anyOf` or `oneOf` subschemas. A local `$ref` to
-    /// `#/$defs/<name>` is followed.
+    /// or of a schema it applies too: a local `$ref` to `#/$defs/<name>`, or one of its `allOf`,
+    /// `anyOf` or `oneOf` subschemas.
     fn covers(&self, keys: &[String]) -> bool {
         self.covers_at(self, keys, 0)
     }
@@ -483,17 +483,21 @@ impl SchemaNode {
         if depth > MAX_DEPTH {
             return false;
         }
-        let Some(node) = self.resolve(node) else {
-            return false;
-        };
         let Some((key, rest)) = keys.split_first() else {
             return true;
         };
+        let referenced = node.reference.as_deref().and_then(|r| self.definition(r));
         let composed = node.all_of.iter().chain(&node.any_of).chain(&node.one_of);
-        if composed.into_iter().any(|sub| match sub {
-            Subschema::Node(sub) => self.covers_at(sub, keys, depth + 1),
-            Subschema::Bool(_) => false,
-        }) {
+        let applied = referenced
+            .into_iter()
+            .chain(composed.filter_map(|sub| match sub {
+                Subschema::Node(sub) => Some(sub.as_ref()),
+                Subschema::Bool(_) => None,
+            }));
+        if applied
+            .into_iter()
+            .any(|sub| self.covers_at(sub, keys, depth + 1))
+        {
             return true;
         }
         let position = key.parse::<usize>().ok();
@@ -510,19 +514,12 @@ impl SchemaNode {
         }
     }
 
-    /// `node` with its `$ref`s to `#/$defs/<name>` of this schema followed.
-    fn resolve<'a>(&'a self, mut node: &'a Self) -> Option<&'a Self> {
-        for _ in 0..MAX_DEPTH {
-            let Some(reference) = &node.reference else {
-                return Some(node);
-            };
-            let name = reference.strip_prefix("#/$defs/")?;
-            node = match self.defs.get(name)? {
-                Subschema::Node(next) => next,
-                Subschema::Bool(_) => return None,
-            };
+    /// The schema that `reference`, `#/$defs/<name>`, names.
+    fn definition(&self, reference: &str) -> Option<&Self> {
+        match self.defs.get(reference.strip_prefix("#/$defs/")?)? {
+            Subschema::Node(node) => Some(node),
+            Subschema::Bool(_) => None,
         }
-        None
     }
 }
 
@@ -634,6 +631,21 @@ mod tests {
         let at = FieldPath::root().key("releases").index(0).key("urlDigests");
         let kind = ComponentProblem::UrlDigests { urls: 1 };
         assert!(found_problems.contains(&problem(file("notes", "app.yaml"), at, kind)));
+    }
+
+    #[test]
+    fn a_form_path_may_be_beside_a_ref() {
+        let found_problems = problems_with(
+            "proxy",
+            "schema.json",
+            r#"      "type": "object",
+      "properties": {
+        "kind""#,
+            r##"      "$ref": "#/$defs/object",
+      "properties": {
+        "kind""##,
+        );
+        assert_eq!(found_problems, []);
     }
 
     #[test]

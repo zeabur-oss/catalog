@@ -10,6 +10,7 @@
     }
   },
   "$defs": {
+    "object": {"type": "object"},
     "deployment": {
       "type": "object",
       "properties": {
