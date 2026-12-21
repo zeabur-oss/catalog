@@ -906,9 +906,6 @@ fn a_contributor_job_keeps_the_layer_of_a_target_outside_its_install() {
         "component-victoria-metrics-falco-falco-catalog",
         VALUES_KEY,
     );
-    assert!(
-        values.contains("collectors:\n  kubernetes:\n    enabled: false"),
-        "{values}"
-    );
+    assert!(values.contains("collectors:\n  kubernetes:\n    enabled: false"));
     assert!(values.contains("vmalertmanager"));
 }
