@@ -66,24 +66,8 @@ pub async fn install_by_jobs(
     for planned in &jobs {
         start(cluster, planned, false).await?;
     }
-    let resource = ApiResource::erase::<Job>(&());
     for planned in &jobs {
-        let name = zeabur_catalog_engine::job::job_name(&planned.component);
-        let job = until(
-            cluster,
-            &resource,
-            Some(NAMESPACE),
-            &name,
-            run.deadline,
-            |o| finished(o).is_some(),
-        )
-        .await?;
-        if finished(&job) != Some(true) {
-            let outcome = timeout_at(run.deadline, outcome(cluster, &name))
-                .await
-                .map_err(|_elapsed| RunError::Deadline(format!("reading Job {name}")))??;
-            return Err(RunError::Progress(format!("Job {name}: {outcome:?}")));
-        }
+        complete(cluster, &planned.component, run.deadline).await?;
     }
     if run.health {
         healthy(cluster, &world, component, run.deadline).await?;
@@ -117,6 +101,85 @@ async fn healthy(
         }
         sleep(Duration::from_secs(2)).await;
     }
+}
+
+/// Removes `component` through its removal Job of `image`, which deletes its values Secrets.
+///
+/// Answers what stays, as a removal plan lists it: the component's `leftovers`, its release
+/// namespaces, CRDs and the Job namespace.
+///
+/// # Errors
+///
+/// A cluster call, the plan or the Job fails, or the Job does not finish by the deadline.
+pub async fn remove_by_jobs(
+    cluster: &KubeCluster,
+    run: &Run<'_>,
+    component: &str,
+    image: &str,
+) -> Result<Vec<String>, RunError> {
+    let facts = zeabur_catalog_engine::facts::facts(cluster).await?;
+    let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
+    let world = World::new(
+        run.snapshot,
+        &facts,
+        &labels,
+        &extra,
+        &|_, _, _, _| None,
+        Timestamp::now(),
+    );
+    let manifests = downloads(run, &world.downloads(Action::Remove, component)?)?;
+    let request = Request {
+        action: Action::Remove,
+        component,
+        given: run.given,
+        manifests: &manifests,
+        take_over: &[],
+    };
+    let target = JobTarget {
+        namespace: NAMESPACE,
+        service_account: SERVICE_ACCOUNT,
+        image,
+    };
+    let planned = world
+        .component_removal_job(cluster, &request, &target)
+        .await?;
+    start(cluster, &planned, false).await?;
+    complete(cluster, component, run.deadline).await?;
+    let mut leftovers = vec![
+        "customresourcedefinitions".to_owned(),
+        format!("namespaces/{NAMESPACE}"),
+        format!("clusterrolebindings/{SERVICE_ACCOUNT}"),
+    ];
+    if let Some(file) = run.snapshot.components.get(component) {
+        leftovers.extend(file.declaration.leftovers.iter().cloned());
+        leftovers.extend(
+            (file.declaration.releases.iter())
+                .filter_map(|r| r.namespace())
+                .map(|n| format!("namespaces/{n}")),
+        );
+    }
+    Ok(leftovers)
+}
+
+/// Waits until the Job of `component` is Complete, or answers its outcome when it failed.
+async fn complete(
+    cluster: &KubeCluster,
+    component: &str,
+    deadline: Instant,
+) -> Result<(), RunError> {
+    let resource = ApiResource::erase::<Job>(&());
+    let name = zeabur_catalog_engine::job::job_name(component);
+    let job = until(cluster, &resource, Some(NAMESPACE), &name, deadline, |o| {
+        finished(o).is_some()
+    })
+    .await?;
+    if finished(&job) == Some(true) {
+        return Ok(());
+    }
+    let outcome = timeout_at(deadline, outcome(cluster, &name))
+        .await
+        .map_err(|_elapsed| RunError::Deadline(format!("reading Job {name}")))??;
+    Err(RunError::Progress(format!("Job {name}: {outcome:?}")))
 }
 
 /// `Some(true)` when the Job is Complete, `Some(false)` when it failed, `None` while it runs.

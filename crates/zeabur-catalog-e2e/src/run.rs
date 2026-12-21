@@ -21,7 +21,7 @@ use zeabur_catalog_engine::template::{Options, TEMPLATE_LABEL};
 use zeabur_catalog_format::order;
 use zeabur_catalog_kube::{
     AppliedTemplate, KubeCluster, Run, apply_template, cache_dir, delete_template, install,
-    install_by_jobs, load_snapshot, manifest, remove, wait_template,
+    install_by_jobs, load_snapshot, manifest, remove, remove_by_jobs, wait_template,
 };
 
 use crate::checks::{Context, SMOKE, condition, deadline};
@@ -203,12 +203,11 @@ impl Trial<'_> {
                 acme_registration: false,
                 on_step: None,
             };
-            // The component Job image to install through, as Zeabur does (#961).
-            match std::env::var("ZEABUR_CATALOG_JOB_IMAGE") {
-                Ok(image) => install_by_jobs(self.ctx.cluster, &run, id, &image)
+            match job_image() {
+                Some(image) => install_by_jobs(self.ctx.cluster, &run, id, &image)
                     .await
                     .map_err(|error| format!("installing {id} through its Job: {error}"))?,
-                Err(_) => {
+                None => {
                     install(self.ctx.cluster, &run, id)
                         .await
                         .map_err(|error| format!("installing {id}: {error}"))?;
@@ -266,12 +265,21 @@ impl Trial<'_> {
             deadline: deadline(600),
             ..install_run
         };
-        remove(self.ctx.cluster, &removal, id)
-            .await
-            .map_err(|error| format!("removing {id} before the reinstall: {error}"))?;
-        install(self.ctx.cluster, &install_run, id)
-            .await
-            .map_err(|error| format!("installing {id} again: {error}"))?;
+        if let Some(image) = job_image() {
+            remove_by_jobs(self.ctx.cluster, &removal, id, &image)
+                .await
+                .map_err(|error| format!("removing {id} before the reinstall: {error}"))?;
+            install_by_jobs(self.ctx.cluster, &install_run, id, &image)
+                .await
+                .map_err(|error| format!("installing {id} again: {error}"))?;
+        } else {
+            remove(self.ctx.cluster, &removal, id)
+                .await
+                .map_err(|error| format!("removing {id} before the reinstall: {error}"))?;
+            install(self.ctx.cluster, &install_run, id)
+                .await
+                .map_err(|error| format!("installing {id} again: {error}"))?;
+        }
         Ok(())
     }
 
@@ -381,28 +389,34 @@ spec: {selfSigned: {}}
         }
         let mut leftovers = BTreeSet::new();
         for id in self.installed.iter().rev() {
-            match remove(
-                self.ctx.cluster,
-                &Run {
-                    snapshot: self.snapshot,
-                    given: &Values::new(),
-                    manifests: &|download| manifest(self.cache, false, &download.url),
-                    deadline: deadline(600),
-                    health: true,
-                    // An e2e run does not wait for Let's Encrypt.
-                    acme_registration: false,
-                    on_step: None,
-                },
-                id,
-            )
-            .await
-            {
-                Ok(plan) => leftovers.extend(plan.leftovers),
+            let run = Run {
+                snapshot: self.snapshot,
+                given: &Values::new(),
+                manifests: &|download| manifest(self.cache, false, &download.url),
+                deadline: deadline(600),
+                health: true,
+                // An e2e run does not wait for Let's Encrypt.
+                acme_registration: false,
+                on_step: None,
+            };
+            let removed = match job_image() {
+                Some(image) => remove_by_jobs(self.ctx.cluster, &run, id, &image).await,
+                None => remove(self.ctx.cluster, &run, id)
+                    .await
+                    .map(|plan| plan.leftovers),
+            };
+            match removed {
+                Ok(stays) => leftovers.extend(stays),
                 Err(error) => errors.push(format!("removing {id}: {error}")),
             }
         }
         leftovers
     }
+}
+
+/// The component Job image to install and remove through, as Zeabur does (#961).
+fn job_image() -> Option<String> {
+    std::env::var("ZEABUR_CATALOG_JOB_IMAGE").ok()
 }
 
 /// Looks up a template or names its decode error.

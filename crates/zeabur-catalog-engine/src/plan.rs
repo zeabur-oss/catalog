@@ -63,7 +63,9 @@ use kube_core::params::Preconditions;
 use kube_core::{ApiResource, DynamicObject};
 use serde_json::{Map, Value};
 use zeabur_catalog_format::common::{Distribution, Generate};
-use zeabur_catalog_format::component::{Health, LabelSelector, Release, SelectorOperator};
+use zeabur_catalog_format::component::{
+    Health, HelmRelease, LabelSelector, Release, SelectorOperator,
+};
 
 use crate::cluster::{Cluster, ClusterError};
 use crate::detect::{detect, distribution};
@@ -632,6 +634,108 @@ impl<'a> World<'a> {
         Ok(jobs)
     }
 
+    /// The Job that removes `request`'s component: it first upgrades each installed chart the
+    /// component contributes to without its values, then removes its releases in reverse order.
+    /// A chart the distribution packages gets its `HelmChartConfig` without them, written before
+    /// the Job. Namespaces and CRDs stay; the Job ends by deleting the component's values
+    /// Secrets.
+    ///
+    /// # Errors
+    ///
+    /// An unknown component, one another installed component needs, and a read of the cluster
+    /// that fails.
+    pub async fn component_removal_job(
+        &self,
+        cluster: &impl Cluster,
+        request: &Request<'_>,
+        target: &JobTarget<'_>,
+    ) -> Result<ComponentJob, PlanError> {
+        let id = request.component;
+        let file = self
+            .snapshot
+            .components
+            .get(id)
+            .ok_or_else(|| Refusal::Unknown(id.to_owned()))?;
+        self.refuse_needed(id)?;
+        self.still_used(cluster, file).await?;
+        let written = written(&self.facts.cluster);
+        let ours = |chart: &HelmRelease| {
+            let name = chart.helm_name();
+            [
+                format!("{CHART_NAMESPACE}/{name}"),
+                format!("{}/{name}", chart.namespace),
+            ]
+            .iter()
+            .any(|key| written.get(key).is_some_and(|c| c == id))
+        };
+        let mut planned =
+            component::removal_job(file, &self.snapshot.index.catalog.version, target, ours)?;
+        let targets = self.targets(&[id.to_owned()]);
+        let (kept, unmigrated) = self.kept(cluster, &targets).await?;
+        let packaged = self.packaged_targets(cluster, &targets).await?;
+        let inputs = Inputs {
+            given: &Values::new(),
+            kept: &kept,
+            addresses: None,
+            unmigrated: &unmigrated,
+        };
+        let install_target = Target {
+            packaged: &packaged,
+            ..self.target()
+        };
+        let rest: BTreeSet<String> = self.written.iter().filter(|c| *c != id).cloned().collect();
+        let contributions = install::contributions_of(self.snapshot, &rest);
+        let rewrites = install::without(
+            self.snapshot,
+            id,
+            &install_target,
+            request.manifests,
+            inputs,
+        )?;
+        for c in &file.declaration.contributes {
+            let to = &c.target.component;
+            match self.snapshot.components.get(to) {
+                Some(target_file) if self.written.contains(to) => upgrade_contributed(
+                    &mut planned,
+                    target_file,
+                    &c.target.release,
+                    &contributions,
+                    target,
+                )?,
+                _ => {
+                    for desired in (rewrites.iter())
+                        .filter(|s| s.component == *to)
+                        .flat_map(|s| s.objects.iter())
+                    {
+                        if kind(&desired.object) == HelmChartConfig::KIND
+                            && let Some(name) = &desired.object.metadata.name
+                        {
+                            planned.spec.settle.push(name.clone());
+                        }
+                        planned.objects.push(desired.clone());
+                    }
+                }
+            }
+        }
+        if !planned.spec.settle.is_empty() {
+            planned.job = component::job(&planned.spec, target).map_err(install::broken(id))?;
+        }
+        Ok(planned)
+    }
+
+    /// Refuses the removal of `id` while another installed component needs it.
+    fn refuse_needed(&self, id: &str) -> Result<(), PlanError> {
+        let installed: BTreeSet<String> = self.running.union(&self.written).cloned().collect();
+        let needing = needed_by(self.snapshot, id, &installed);
+        if needing.is_empty() {
+            return Ok(());
+        }
+        Err(PlanError::NeededBy {
+            component: id.to_owned(),
+            needing: needing.into_iter().map(str::to_owned).collect(),
+        })
+    }
+
     /// What earlier installs of `components` wrote: the `spec.values` of the `HelmChartConfig`
     /// of each chart release, the [`INPUTS`] of each inline release, and the keys of each Secret,
     /// where the engine wrote them for the component. A release whose layer the caller's [`Moved`]
@@ -1025,14 +1129,7 @@ impl<'a> World<'a> {
             .components
             .get(id)
             .ok_or_else(|| Refusal::Unknown(id.to_owned()))?;
-        let installed: BTreeSet<String> = self.running.union(&self.written).cloned().collect();
-        let needing = needed_by(self.snapshot, id, &installed);
-        if !needing.is_empty() {
-            return Err(PlanError::NeededBy {
-                component: id.to_owned(),
-                needing: needing.into_iter().map(str::to_owned).collect(),
-            });
-        }
+        self.refuse_needed(id)?;
         let own = removal_steps_of(
             file,
             &self.snapshot.index.catalog.version,

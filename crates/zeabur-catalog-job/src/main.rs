@@ -4,6 +4,7 @@ mod output;
 mod tool;
 mod wait;
 
+use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -14,7 +15,7 @@ use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use zeabur_catalog_engine::job::{
     ChartSpec, ConfigSpec, Event, ManifestSpec, ObjectRef, ObjectsSpec, Outcome, ReleaseSpec, Spec,
-    Step, applyset_name, manifest_objects, object_refs,
+    Step, applyset_name, conflicts, manifest_objects, object_refs,
 };
 use zeabur_catalog_engine::objects::{
     CHART_VERSION, COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR,
@@ -28,6 +29,44 @@ const WORK: &str = "/tmp/work";
 const RELEASE_TIMEOUT: Duration = Duration::from_mins(10);
 /// How long the Job waits for the Jobs of the components before it.
 const AFTER_TIMEOUT: Duration = Duration::from_hours(1);
+/// How long the Job waits for helm-controller to install a packaged chart with its new config.
+const SETTLE_TIMEOUT: Duration = Duration::from_mins(10);
+/// The label of an `ApplySet` member that names its set.
+const APPLYSET_PART_OF: &str = "applyset.kubernetes.io/part-of";
+
+/// The metadata of an `ApplySet` parent that names its members.
+#[derive(Deserialize)]
+struct ApplySetParent {
+    metadata: k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta,
+}
+
+impl ApplySetParent {
+    /// The set's id and the kinds of its members as `kubectl delete` takes them, without
+    /// namespaces and CRDs.
+    fn members(&self) -> (Option<&String>, Vec<String>) {
+        let id = self
+            .metadata
+            .labels
+            .as_ref()
+            .and_then(|l| l.get("applyset.kubernetes.io/id"));
+        let kinds = self
+            .metadata
+            .annotations
+            .as_ref()
+            .and_then(|a| a.get("applyset.kubernetes.io/contains-group-kinds"))
+            .into_iter()
+            .flat_map(|kinds| kinds.split(','))
+            .filter(|k| {
+                !k.is_empty()
+                    && *k != "Namespace"
+                    && *k != "CustomResourceDefinition.apiextensions.k8s.io"
+            })
+            .map(str::to_lowercase)
+            .collect();
+        (id, kinds)
+    }
+}
+
 /// The field manager of `helm`, which writes a chart's `crds/` as Helm itself would.
 const HELM_FIELD_MANAGER: &str = "helm";
 
@@ -53,8 +92,10 @@ fn main() -> ExitCode {
     }
 }
 
-/// Waits for the Jobs of [`Spec::after`], then runs every release of `spec` in order and stops at
-/// the first failed step.
+/// Waits for the Jobs of [`Spec::after`], then installs the releases of `spec` and removes those
+/// of [`Spec::remove`], in order, and stops at the first failed step. A removal ends by deleting
+/// the component's values Secrets. A failure that names fields
+/// another field manager owns is [`Outcome::Conflicts`].
 fn run(spec: &Spec, work: &Path) -> Outcome {
     for job in &spec.after {
         let blocked = wait::until_complete(job, Instant::now() + AFTER_TIMEOUT, |why| {
@@ -70,7 +111,28 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
             };
         }
     }
-    for (i, release) in spec.releases.iter().enumerate() {
+    for name in &spec.settle {
+        output::emit(&Event::Started {
+            release: name.clone(),
+            step: Step::Wait,
+            time: now(),
+        });
+        if let Err(message) = wait::until_settled(name, Instant::now() + SETTLE_TIMEOUT) {
+            return Outcome::Failed {
+                release: name.clone(),
+                step: Step::Wait,
+                message,
+            };
+        }
+        output::emit(&Event::Done {
+            release: name.clone(),
+            step: Step::Wait,
+            time: now(),
+        });
+    }
+    let install = spec.releases.iter().map(|r| (r, r.steps()));
+    let remove = spec.remove.iter().map(|r| (r, r.removal_steps()));
+    for (i, (release, steps)) in install.chain(remove).enumerate() {
         let name = release.name();
         let mut state = Release {
             spec,
@@ -79,13 +141,15 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
             chart: None,
             objects: None,
             listed: Vec::new(),
+            said: RefCell::default(),
         };
-        for &step in release.steps() {
+        for &step in steps {
             output::emit(&Event::Started {
                 release: name.to_owned(),
                 step,
                 time: now(),
             });
+            state.said.borrow_mut().clear();
             if let Err(message) = state.step(step) {
                 output::emit(&Event::Error {
                     release: name.to_owned(),
@@ -93,10 +157,18 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
                     time: now(),
                     message: message.clone(),
                 });
-                return Outcome::Failed {
+                let conflicts = conflicts(&state.said.borrow().join("\n"));
+                if conflicts.is_empty() {
+                    return Outcome::Failed {
+                        release: name.to_owned(),
+                        step,
+                        message,
+                    };
+                }
+                return Outcome::Conflicts {
                     release: name.to_owned(),
                     step,
-                    message,
+                    conflicts,
                 };
             }
             output::emit(&Event::Done {
@@ -106,7 +178,28 @@ fn run(spec: &Spec, work: &Path) -> Outcome {
             });
         }
     }
+    if !spec.remove.is_empty()
+        && let Err(message) = delete_values(&spec.component)
+    {
+        return Outcome::Failed {
+            release: spec.component.clone(),
+            step: Step::Prune,
+            message,
+        };
+    }
     Outcome::Done
+}
+
+/// Deletes the values Secrets of `component` in the Job's own namespace, the last step of a
+/// removal. A failed removal keeps them for the next run.
+fn delete_values(component: &str) -> Result<(), String> {
+    capture(Command::new("kubectl").args([
+        "delete",
+        "secret",
+        "--ignore-not-found",
+        &format!("--selector={COMPONENT}={component}"),
+    ]))
+    .map(drop)
 }
 
 /// The labels of the Helm release's Secrets, by which the engine finds the releases it
@@ -135,6 +228,8 @@ struct Release<'a> {
     objects: Option<PathBuf>,
     /// The objects the release writes, from the template step.
     listed: Vec<ObjectRef>,
+    /// Every line the tools of the current step wrote, which a failure keeps only the end of.
+    said: RefCell<Vec<String>>,
 }
 
 impl Release<'_> {
@@ -167,12 +262,36 @@ impl Release<'_> {
                 let listed = self.listed.clone();
                 self.wait(&listed)
             }
-            (ReleaseSpec::Helm(_), Step::Fetch | Step::Apply)
-            | (ReleaseSpec::Inline(_), Step::Pull | Step::Fetch | Step::Crds | Step::Upgrade)
-            | (ReleaseSpec::Manifest(_), Step::Pull | Step::Crds | Step::Upgrade)
+            (ReleaseSpec::Helm(chart), Step::Uninstall) => stream(
+                helm(&chart.namespace).args([
+                    "uninstall",
+                    &chart.release_name,
+                    "--ignore-not-found",
+                    "--wait",
+                    "--timeout",
+                    &format!("{}s", RELEASE_TIMEOUT.as_secs()),
+                ]),
+                |line| self.message(Step::Uninstall, line),
+            ),
+            (ReleaseSpec::Inline(_) | ReleaseSpec::Manifest(_), Step::Prune) => self.prune(),
+            (ReleaseSpec::Helm(_), Step::Fetch | Step::Apply | Step::Prune)
+            | (
+                ReleaseSpec::Inline(_),
+                Step::Pull | Step::Fetch | Step::Crds | Step::Upgrade | Step::Uninstall,
+            )
+            | (
+                ReleaseSpec::Manifest(_),
+                Step::Pull | Step::Crds | Step::Upgrade | Step::Uninstall,
+            )
             | (
                 ReleaseSpec::Config(_),
-                Step::Pull | Step::Fetch | Step::Crds | Step::Upgrade | Step::Wait,
+                Step::Pull
+                | Step::Fetch
+                | Step::Crds
+                | Step::Upgrade
+                | Step::Wait
+                | Step::Uninstall
+                | Step::Prune,
             ) => Err(format!(
                 "a {} release has no step {}",
                 kind(self.of),
@@ -357,6 +476,46 @@ impl Release<'_> {
         )
     }
 
+    /// Deletes the members of the release's `ApplySet` but namespaces and CRDs, which stay as
+    /// a removal leaves them, then its parent Secret. kubectl labels each member with the set's
+    /// id and lists their kinds on the parent.
+    fn prune(&self) -> Result<(), String> {
+        let parent = applyset_name(&self.spec.component, self.of.name());
+        let found = capture(
+            Command::new("kubectl")
+                .args([
+                    "get",
+                    "secret",
+                    &parent,
+                    "--ignore-not-found",
+                    "--output=json",
+                ])
+                .args(["--namespace", self.of.namespace()]),
+        )?;
+        if found.iter().all(u8::is_ascii_whitespace) {
+            return Ok(());
+        }
+        let parent_object: ApplySetParent =
+            serde_json::from_slice(&found).map_err(|e| format!("Secret {parent}: {e}"))?;
+        let (id, kinds) = parent_object.members();
+        if let Some(id) = id
+            && !kinds.is_empty()
+        {
+            stream(
+                Command::new("kubectl")
+                    .args(["delete", &kinds.join(","), "--all-namespaces", "--wait"])
+                    .arg(format!("--selector={APPLYSET_PART_OF}={id}")),
+                |line| self.message(Step::Prune, line),
+            )?;
+        }
+        stream(
+            Command::new("kubectl")
+                .args(["delete", "secret", &parent, "--ignore-not-found"])
+                .args(["--namespace", self.of.namespace()]),
+            |line| self.message(Step::Prune, line),
+        )
+    }
+
     fn wait(&self, expected: &[ObjectRef]) -> Result<(), String> {
         let release = self.of.name();
         wait::until_current(
@@ -402,6 +561,7 @@ impl Release<'_> {
     }
 
     fn message(&self, step: Step, line: &str) {
+        self.said.borrow_mut().push(line.to_owned());
         output::emit(&Event::Message {
             release: self.of.name().to_owned(),
             step,
@@ -529,6 +689,8 @@ mod tests {
             component: "web".to_owned(),
             source_digest: String::new(),
             catalog_version: String::new(),
+            remove: Vec::new(),
+            settle: Vec::new(),
             releases: vec![ReleaseSpec::Inline(ObjectsSpec {
                 name: "objects".to_owned(),
                 namespace: "web".to_owned(),
@@ -544,5 +706,58 @@ mod tests {
         };
         assert_eq!((release.as_str(), step), ("objects", Step::Template));
         fs::remove_dir_all(work).unwrap();
+    }
+
+    #[test]
+    fn conflicts_are_read_from_every_line_a_step_said() {
+        let spec = Spec {
+            component: "web".to_owned(),
+            source_digest: String::new(),
+            catalog_version: String::new(),
+            releases: Vec::new(),
+            remove: Vec::new(),
+            settle: Vec::new(),
+            after: Vec::new(),
+            force_conflicts: false,
+        };
+        let of = ReleaseSpec::Inline(zeabur_catalog_engine::job::ObjectsSpec {
+            name: "objects".to_owned(),
+            namespace: "web".to_owned(),
+            file: String::new(),
+        });
+        let state = Release {
+            spec: &spec,
+            of: &of,
+            dir: PathBuf::new(),
+            chart: None,
+            objects: None,
+            listed: Vec::new(),
+            said: RefCell::default(),
+        };
+        state.message(
+            Step::Apply,
+            "error: Apply failed with 30 conflicts: conflicts with \"person\":",
+        );
+        for i in 0..30 {
+            state.message(Step::Apply, &format!("- .data.key{i}"));
+        }
+        let found = conflicts(&state.said.borrow().join("\n"));
+        assert_eq!(found.len(), 30);
+        assert!(found.iter().all(|c| c.manager == "person"));
+    }
+
+    #[test]
+    fn a_prune_deletes_the_member_kinds_but_namespaces_and_crds() {
+        let parent: ApplySetParent = serde_json::from_value(serde_json::json!({
+            "metadata": {
+                "labels": {"applyset.kubernetes.io/id": "applyset-abc-v1"},
+                "annotations": {"applyset.kubernetes.io/contains-group-kinds":
+                    "ClusterIssuer.cert-manager.io,CustomResourceDefinition.apiextensions.k8s.io,Namespace,Secret"},
+            },
+        }))
+        .unwrap();
+        let (id, kinds) = parent.members();
+        assert_eq!(id.map(String::as_str), Some("applyset-abc-v1"));
+        assert_eq!(kinds, ["clusterissuer.cert-manager.io", "secret"]);
     }
 }

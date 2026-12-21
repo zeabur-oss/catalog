@@ -94,8 +94,18 @@ pub struct Spec {
     pub source_digest: String,
     /// The catalog release, which the Job writes on the objects of manifest releases.
     pub catalog_version: String,
-    /// The releases.
+    /// The releases to install, in order.
     pub releases: Vec<ReleaseSpec>,
+    /// The releases to remove after them, in order: `helm uninstall` of a chart, and for an
+    /// inline or manifest release the members of its `ApplySet` and its parent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub remove: Vec<ReleaseSpec>,
+    /// The `HelmChart`s in `kube-system` that the distribution packages and whose
+    /// `HelmChartConfig` the caller wrote before the Job: the Job waits until helm-controller has
+    /// installed each with its config before the first removal, so a target no longer uses what
+    /// the removal deletes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settle: Vec<String>,
     /// The Jobs, in the Job's own namespace, that must be Complete before the first release: the
     /// components before this one in the same install.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -147,6 +157,17 @@ impl ReleaseSpec {
             Self::Inline(r) => &r.name,
             Self::Manifest(r) => &r.name,
             Self::Config(r) => &r.name,
+        }
+    }
+
+    /// The steps the Job runs to remove the release.
+    #[must_use]
+    pub const fn removal_steps(&self) -> &'static [Step] {
+        match self {
+            Self::Helm(_) => &[Step::Uninstall],
+            Self::Inline(_) | Self::Manifest(_) => &[Step::Prune],
+            // The removal's plan writes the config again without the contribution.
+            Self::Config(_) => &[],
         }
     }
 
@@ -255,6 +276,10 @@ pub enum Step {
     Apply,
     /// The wait until every object is Current by kstatus.
     Wait,
+    /// `helm uninstall --wait`.
+    Uninstall,
+    /// The deletion of an `ApplySet`'s members, except namespaces and CRDs, then of its parent.
+    Prune,
 }
 
 impl Step {
@@ -269,6 +294,8 @@ impl Step {
             Self::Upgrade => "upgrade",
             Self::Apply => "apply",
             Self::Wait => "wait",
+            Self::Uninstall => "uninstall",
+            Self::Prune => "prune",
         }
     }
 }
@@ -402,12 +429,87 @@ pub enum Outcome {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Conflict {
-    /// The object.
-    pub object: ObjectRef,
+    /// The object, when the tool names it: Helm does, `kubectl apply` does not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object: Option<ObjectRef>,
     /// The field, as kube-apiserver names it (`.spec.replicas`).
     pub field: String,
     /// The field manager that owns it.
     pub manager: String,
+}
+
+/// The conflicts in the output of `helm upgrade` or `kubectl apply --server-side`.
+///
+/// Both print kube-apiserver's apply error: `conflict with "<manager>": <field>`, or
+/// `conflicts with "<manager>":` and one `- <field>` line per field, with an optional
+/// ` using <apiVersion>` after the manager. Helm 4 names the object first:
+/// `conflict occurred while applying object <namespace>/<name> <apiVersion>, Kind=<kind>:`.
+#[must_use]
+pub fn conflicts(output: &str) -> Vec<Conflict> {
+    const HELM_OBJECT: &str = "conflict occurred while applying object ";
+    let mut found = Vec::new();
+    let mut object = None;
+    let mut listing: Option<String> = None;
+    for line in output.lines() {
+        if let Some(field) = line.trim().strip_prefix("- ")
+            && let Some(manager) = &listing
+        {
+            found.push(Conflict {
+                object: object.clone(),
+                field: field.to_owned(),
+                manager: manager.clone(),
+            });
+            continue;
+        }
+        listing = None;
+        if let Some((_, rest)) = line.split_once(HELM_OBJECT) {
+            object = helm_object(rest);
+        }
+        let mut rest = line;
+        while let Some(at) = rest.find(" with \"") {
+            let before = rest.get(..at).unwrap_or_default();
+            rest = rest.get(at + " with \"".len()..).unwrap_or_default();
+            if !(before.ends_with("conflict") || before.ends_with("conflicts")) {
+                continue;
+            }
+            let Some((manager, after)) = rest.split_once('"') else {
+                break;
+            };
+            let Some((_, field)) = after.split_once(':') else {
+                break;
+            };
+            let field = field.trim();
+            if field.is_empty() {
+                listing = Some(manager.to_owned());
+            } else {
+                found.push(Conflict {
+                    object: object.clone(),
+                    field: field.to_owned(),
+                    manager: manager.to_owned(),
+                });
+            }
+            rest = after;
+        }
+    }
+    found
+}
+
+/// The object of Helm's `<namespace>/<name> <apiVersion>, Kind=<kind>:`.
+fn helm_object(text: &str) -> Option<ObjectRef> {
+    let (id, rest) = text.split_once(' ')?;
+    let (api_version, rest) = rest.split_once(", Kind=")?;
+    let (kind, _) = rest.split_once(':')?;
+    let (namespace, name) = match id.split_once('/') {
+        Some((namespace, name)) if !namespace.is_empty() => (Some(namespace.to_owned()), name),
+        Some((_, name)) => (None, name),
+        None => (None, id),
+    };
+    Some(ObjectRef {
+        api_version: api_version.to_owned(),
+        kind: kind.to_owned(),
+        namespace,
+        name: name.to_owned(),
+    })
 }
 
 /// The fixed name of a component's Job.
@@ -567,6 +669,8 @@ pub fn component_job(
         source_digest: file.source_digest.clone(),
         catalog_version: catalog_version.to_owned(),
         releases,
+        remove: Vec::new(),
+        settle: Vec::new(),
         after: Vec::new(),
         force_conflicts: false,
     };
@@ -822,6 +926,62 @@ fn chart_release(
                 .collect(),
         }),
     ))
+}
+
+/// The Job that removes `file`'s releases in reverse order. It reads no values Secrets and the
+/// plan writes nothing before it.
+///
+/// # Errors
+///
+/// A release of a type this version does not know.
+pub(crate) fn removal_job(
+    file: &ComponentFile,
+    catalog_version: &str,
+    target: &JobTarget<'_>,
+    ours: impl Fn(&HelmRelease) -> bool,
+) -> Result<ComponentJob, Refusal> {
+    let broken = broken(&file.id);
+    let mut remove = Vec::new();
+    for release in file.declaration.releases.iter().rev() {
+        remove.push(match release {
+            Release::Helm(chart) if !ours(chart) => continue,
+            Release::Helm(chart) => {
+                chart_release(&file.id, chart, &Contributions::default(), target)?.1
+            }
+            Release::Inline(inline) => ReleaseSpec::Inline(ObjectsSpec {
+                name: inline.name.clone(),
+                namespace: inline.namespace.clone(),
+                file: String::new(),
+            }),
+            Release::Manifest(manifest) => ReleaseSpec::Manifest(ManifestSpec {
+                name: manifest.name.clone(),
+                namespace: manifest.namespace.clone(),
+                files: Vec::new(),
+                namespaces: Vec::new(),
+            }),
+            Release::Unknown => {
+                return Err(broken(
+                    "it has a release of a type this version does not know".to_owned(),
+                ));
+            }
+        });
+    }
+    let spec = Spec {
+        component: file.id.clone(),
+        source_digest: file.source_digest.clone(),
+        catalog_version: catalog_version.to_owned(),
+        releases: Vec::new(),
+        remove,
+        settle: Vec::new(),
+        after: Vec::new(),
+        force_conflicts: false,
+    };
+    Ok(ComponentJob {
+        component: file.id.clone(),
+        objects: Vec::new(),
+        job: job(&spec, target).map_err(broken)?,
+        spec,
+    })
 }
 
 /// Adds to `planned` the upgrade of `release` of `file`, a chart release that `planned`'s
@@ -1388,6 +1548,8 @@ mod tests {
             source_digest: "h1:abc".to_owned(),
             catalog_version: "0.7.18".to_owned(),
             releases: Vec::new(),
+            remove: Vec::new(),
+            settle: Vec::new(),
             after: Vec::new(),
             force_conflicts: false,
         };
@@ -1433,12 +1595,12 @@ mod tests {
             release: "issuers".to_owned(),
             step: Step::Apply,
             conflicts: vec![Conflict {
-                object: ObjectRef {
+                object: Some(ObjectRef {
                     api_version: "cert-manager.io/v1".to_owned(),
                     kind: "ClusterIssuer".to_owned(),
                     namespace: None,
                     name: "letsencrypt".to_owned(),
-                },
+                }),
                 field: ".spec.acme.email".to_owned(),
                 manager: "kubectl-edit".to_owned(),
             }],
@@ -1454,5 +1616,44 @@ mod tests {
             serde_json::from_value::<Outcome>(json!({"result": "done"})).unwrap(),
             Outcome::Done
         );
+    }
+
+    #[test]
+    fn conflicts_are_read_from_the_words_of_helm_and_kubectl() {
+        let helm = "Error: UPGRADE FAILED: conflict occurred while applying object \
+                    cert-manager/cert-manager apps/v1, Kind=Deployment: Apply failed with 1 \
+                    conflict: conflict with \"person\": .spec.replicas";
+        assert_eq!(
+            conflicts(helm),
+            [Conflict {
+                object: Some(ObjectRef {
+                    api_version: "apps/v1".to_owned(),
+                    kind: "Deployment".to_owned(),
+                    namespace: Some("cert-manager".to_owned()),
+                    name: "cert-manager".to_owned(),
+                }),
+                field: ".spec.replicas".to_owned(),
+                manager: "person".to_owned(),
+            }]
+        );
+        let kubectl = "error: Apply failed with 3 conflicts: conflicts with \"person\" using cert-manager.io/v1:
+- .spec.acme.solvers
+- .spec.acme.email
+conflict with \"kubectl\": .metadata.labels.team
+Please review the fields above--they currently have other managers.";
+        let unnamed = |manager: &str, field: &str| Conflict {
+            object: None,
+            field: field.to_owned(),
+            manager: manager.to_owned(),
+        };
+        assert_eq!(
+            conflicts(kubectl),
+            [
+                unnamed("person", ".spec.acme.solvers"),
+                unnamed("person", ".spec.acme.email"),
+                unnamed("kubectl", ".metadata.labels.team"),
+            ]
+        );
+        assert_eq!(conflicts("Error: context deadline exceeded"), []);
     }
 }
