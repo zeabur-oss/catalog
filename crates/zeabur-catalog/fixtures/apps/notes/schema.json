@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "domain": {"type": "string", "format": "hostname"},
+    "clusterIssuer": {"type": "string"},
+    "ownerEmail": {"type": "string"}
+  }
+}

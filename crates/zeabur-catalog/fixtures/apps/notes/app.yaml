@@ -1,0 +1,38 @@
+apiVersion: catalog.zeabur.com/v4
+kind: App
+metadata:
+  name: Notes
+  summary: A notes app.
+  license: MIT
+  homepage: https://example.com/notes
+  docs: https://example.com/notes/docs
+  version: "1.0.0"
+requires: [{component: traefik}, {component: cert-manager}]
+values:
+  domain: notes.example.com
+  clusterIssuer: letsencrypt
+  ownerEmail: ""
+generate:
+  ownerPassword: {random: {bytes: 32, encoding: base64url}, secret: {name: notes-secrets, key: owner-password}}
+form:
+  fields:
+    - {path: domain, required: true}
+    - {path: clusterIssuer, required: true}
+    - {path: ownerEmail, required: true}
+targets:
+  domain:
+    - select: {kind: Ingress, name: notes}
+      fieldPaths: [spec.rules.0.host, spec.tls.0.hosts.0]
+    - select: {kind: Deployment, name: notes}
+      fieldPaths: ["spec.template.spec.containers.[name=notes].args.1"]
+  clusterIssuer:
+    - select: {kind: Ingress, name: notes}
+      fieldPaths: [metadata.annotations.cert-manager\.io/cluster-issuer]
+releases:
+  - {name: notes, type: manifest, file: manifests.yaml}
+security:
+  summary: Serves the notes app on its domain.
+  risks:
+    - risk: Anyone who reaches the domain sees the sign-in page.
+      mitigation: The owner account has a generated password.
+      locales: {}

@@ -201,6 +201,10 @@ pub struct Security {
     pub locales: Locales<Summary>,
     /// The level its namespaces need.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[expect(
+        clippy::struct_field_names,
+        reason = "the key is podSecurity, as in the v3 formats"
+    )]
     pub pod_security: Option<PodSecurity>,
     /// Its risks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -268,6 +272,10 @@ pub struct Random {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "schema", schemars(extend("additionalProperties" = false)))]
+#[expect(
+    clippy::empty_structs_with_brackets,
+    reason = "the file writes it as an empty mapping, clusterIP: {}"
+)]
 pub struct ClusterIp {}
 
 /// The values a person sees, in order, in blocks.

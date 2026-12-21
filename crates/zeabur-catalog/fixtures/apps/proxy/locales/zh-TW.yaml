@@ -1,0 +1,6 @@
+proxy.deployment.replicas:
+  label: Proxy Pod 數
+  description: Proxy 以 Deployment 執行時的 Pod 數。
+proxy.deployment.kind:
+  label: 執行方式
+groups.scaling: {label: 規模}

@@ -11,6 +11,7 @@ mod safety;
 mod services;
 mod view;
 
+pub(crate) use safety::CLUSTER_SCOPED;
 #[expect(
     clippy::disallowed_types,
     reason = "a template renders objects of any kind, custom resources included"

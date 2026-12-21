@@ -4,7 +4,8 @@
 //! then fit together: references, install order, contributions, settings, Secrets and what they
 //! provision, with the test data of each component's Rust test fixture.
 //! Each template must render, and fit the repository: its ID, services, version and requires. Then
-//! the repository's policy: licences, languages, READMEs and Kubernetes versions.
+//! the repository's policy: licences, languages, READMEs and Kubernetes versions. The apps of
+//! `apps/` have their own check ([`crate::apps`]).
 #![expect(
     clippy::disallowed_types,
     reason = "a file is checked against its JSON Schema as JSON of any shape"
@@ -41,8 +42,10 @@ pub(crate) type Tests = BTreeMap<String, Settings>;
 ///
 /// A file or a schema cannot be read.
 pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
-    let (problems, files) = schema_problems(root)?;
+    let apps = crate::apps::problems(root, &root.join("schema/v4"))?;
+    let (mut problems, files) = schema_problems(root)?;
     if !problems.is_empty() {
+        problems.extend(apps);
         return Ok(problems);
     }
     let catalog = Catalog::read(root).map_err(|e| e.to_string())?;
@@ -84,6 +87,7 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
             raw,
         ));
     }
+    problems.extend(apps);
     Ok(problems)
 }
 

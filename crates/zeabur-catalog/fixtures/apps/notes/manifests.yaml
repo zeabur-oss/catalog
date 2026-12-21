@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: notes}
+spec:
+  selector: {matchLabels: {app: notes}}
+  template:
+    metadata: {labels: {app: notes}}
+    spec:
+      containers:
+        - name: notes
+          image: registry.example.com/notes:1.0.0
+          args: [--domain, notes.example.com]
+          env:
+            - name: OWNER_EMAIL
+              valueFrom: {secretKeyRef: {name: notes-values, key: ownerEmail}}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: notes
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  rules:
+    - host: notes.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: notes, port: {number: 80}}}
+  tls:
+    - hosts: [notes.example.com]
+      secretName: notes-tls

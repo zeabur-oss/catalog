@@ -1,0 +1,5 @@
+domain: {label: 網域}
+clusterIssuer: {label: 憑證簽發者}
+ownerEmail:
+  label: 管理員電子郵件
+  description: 第一次登入時使用的帳號。

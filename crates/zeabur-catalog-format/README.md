@@ -4,6 +4,8 @@ The typed model of Zeabur Catalog and the rules every installer follows.
 
 - `component` and `template`: `components/<id>/component.yaml` and
   `templates/<id>/template.yaml`.
+- `app`: `apps/<id>/app.yaml` and its locales, the `catalog.zeabur.com/v4` format, and the scope
+  its releases' namespaces give.
 - `api`: the files of the static API, `catalog.json`, `components/<id>.json` and
   `templates/<id>.json`, and the measurement files.
 - `order`, `select`, `contributions` and `values`: install order, choosing components,
@@ -17,4 +19,4 @@ says. `check` reads the files authors write strictly and names each unknown fiel
 path. `Catalog::read` reads a catalog checkout through it.
 
 The `schema` feature, off by default, derives `schemars::JsonSchema` and adds the `schema` module,
-which writes `schema/v3/`. Only this repository needs it.
+which writes `schema/v3/` and `schema/v4/`. Only this repository needs it.

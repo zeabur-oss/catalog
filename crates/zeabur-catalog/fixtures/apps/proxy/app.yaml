@@ -1,0 +1,36 @@
+apiVersion: catalog.zeabur.com/v4
+kind: App
+metadata:
+  name: Proxy
+  summary: Routes HTTP traffic into the cluster.
+  license: MIT
+  homepage: https://example.com/proxy
+distributions: [k3s]
+kubeVersion: ">=1.31.0-0"
+provides: {capability: ingress}
+values:
+  proxy:
+    deployment: {kind: Deployment, replicas: 1}
+form:
+  groups: [{name: scaling}]
+  fields:
+    - {path: proxy.deployment.replicas, group: scaling}
+    - {path: proxy.deployment.kind, group: scaling}
+releases:
+  - name: proxy-crds
+    type: inline
+    namespace: proxy
+    manifests: |
+      apiVersion: apiextensions.k8s.io/v1
+      kind: CustomResourceDefinition
+      metadata: {name: routes.proxy.example.com}
+  - name: proxy
+    type: helm
+    namespace: proxy
+    chart: oci://registry.example.com/charts/proxy
+    version: 1.0.0
+    chartDigest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+detection: {crds: [routes.proxy.example.com]}
+security:
+  summary: Reads Services and Ingresses in every namespace.
+  podSecurity: restricted

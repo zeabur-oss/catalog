@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "proxy": {
+      "type": "object",
+      "properties": {
+        "deployment": {"$ref": "#/$defs/deployment"}
+      }
+    }
+  },
+  "$defs": {
+    "deployment": {
+      "type": "object",
+      "properties": {
+        "kind": {"enum": ["Deployment", "DaemonSet"]},
+        "replicas": {"type": "integer", "minimum": 1}
+      }
+    }
+  }
+}

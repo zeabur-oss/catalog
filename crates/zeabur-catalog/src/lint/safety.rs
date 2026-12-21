@@ -47,7 +47,7 @@ const CORE_KINDS: [(&str, &str); 17] = [
 ];
 
 /// Kinds that are cluster-scoped or grant rights, of any API version.
-const CLUSTER_SCOPED: [&str; 12] = [
+pub(crate) const CLUSTER_SCOPED: [&str; 12] = [
     "Namespace",
     "Node",
     "PersistentVolume",
