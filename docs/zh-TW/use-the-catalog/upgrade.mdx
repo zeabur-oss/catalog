@@ -75,4 +75,12 @@ Helm 建立的 CRD，field manager 是 Helm。catalog 套用內容不同的 CRD 
 
 ## 範本
 
-範本沒有控制器替它升級：用較新的 `zeaburctl` 匯出，和叢集比較後套用。每次匯出都會產生新的密碼，所以不要把新的匯出直接套用到執行中的應用程式。先從新的匯出刪掉產生的 Secret，再套用其餘部分。見[部署範本](deploy-a-template.mdx#升級與回滾)。
+範本沒有控制器替它升級：用較新的 `zeaburctl` 匯出，和叢集比較後套用。每次匯出都會產生新的密碼，所以不要把新的匯出直接套用到執行中的應用程式。先從新的匯出刪掉產生的 Secret，再套用其餘部分。
+
+已完成的設定 `Job` 不能換映像檔：Kubernetes 會以 `field is immutable` 拒絕改它的 Pod 範本。新的匯出若改了 `Job` 的映像檔，先刪掉已完成的 `Job` 再套用。`Job` 會再執行一次，所以先看它做什麼，確認執行兩次是安全的。
+
+```sh
+kubectl -n <project> delete job <job-name>
+```
+
+`Job` 的映像檔沒變時，改從匯出內容移除它。見[部署範本](deploy-a-template.mdx#升級與回滾)。

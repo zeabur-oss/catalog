@@ -75,4 +75,12 @@ To roll back a component, print the objects of a catalog release you verified be
 
 ## Templates
 
-A template has no controller to upgrade it: export it from the newer `zeaburctl`, compare it with the cluster and apply it. The export generates new passwords each time, so don't apply a new export over a running application. Delete the generated Secrets from the new export, then apply the rest. See [Deploy a template](deploy-a-template.mdx#upgrade-and-roll-back).
+A template has no controller to upgrade it: export it from the newer `zeaburctl`, compare it with the cluster and apply it. The export generates new passwords each time, so don't apply a new export over a running application. Delete the generated Secrets from the new export, then apply the rest.
+
+A setup `Job` that finished can't take a new image: Kubernetes rejects the change to its pod template with `field is immutable`. When the new export changes the image of a `Job`, delete the finished `Job` first, then apply. The `Job` runs again, so read what it does and check that running it twice is safe.
+
+```sh
+kubectl -n <project> delete job <job-name>
+```
+
+If the image of a `Job` didn't change, remove it from the export instead. See [Deploy a template](deploy-a-template.mdx#upgrade-and-roll-back).
