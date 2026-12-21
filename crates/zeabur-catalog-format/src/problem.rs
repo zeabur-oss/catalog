@@ -45,6 +45,8 @@ pub enum ProblemKind {
     Component(ComponentProblem),
     /// A template.
     Template(TemplateProblem),
+    /// An app.
+    App(AppProblem),
     /// How the repository writes its files: licences, languages, READMEs, Kubernetes versions.
     Policy(PolicyProblem),
     /// A Helm value no comment explains.
@@ -69,6 +71,7 @@ impl fmt::Display for ProblemKind {
             Self::Schema(p) => p.fmt(f),
             Self::Component(p) => p.fmt(f),
             Self::Template(p) => p.fmt(f),
+            Self::App(p) => p.fmt(f),
             Self::Policy(p) => p.fmt(f),
             Self::Values(p) => p.fmt(f),
             Self::Render(p) => p.fmt(f),
@@ -107,6 +110,12 @@ impl From<ComponentProblem> for ProblemKind {
 impl From<TemplateProblem> for ProblemKind {
     fn from(p: TemplateProblem) -> Self {
         Self::Template(p)
+    }
+}
+
+impl From<AppProblem> for ProblemKind {
+    fn from(p: AppProblem) -> Self {
+        Self::App(p)
     }
 }
 
@@ -1074,6 +1083,81 @@ impl fmt::Display for TemplateProblem {
                 "must be the tag of {image} in manifests.yaml, pinned with a digest"
             ),
             Self::Requires { error } => error.fmt(f),
+        }
+    }
+}
+
+/// What the check finds in an app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AppProblem {
+    /// A file the app needs is not there.
+    Missing,
+    /// A file of a release does not read as Kubernetes objects.
+    Objects {
+        /// The parser's message.
+        message: String,
+    },
+    /// A form path is not in `values`.
+    NotInValues,
+    /// A form path is not in `schema.json`.
+    NotInSchema,
+    /// A form field names a group that `form.groups` does not have.
+    NoGroup,
+    /// A locale key is neither the path of a form field nor `groups.<name>` of a form group.
+    UnknownLocaleKey,
+    /// A target's `select` matches no object of a release.
+    NoObject,
+    /// A field path does not exist in an object.
+    NoField {
+        /// The object, as `<kind>/<name>`.
+        object: String,
+    },
+    /// A field path selects an item of a list whose items have names by its position.
+    ByPosition {
+        /// The object, as `<kind>/<name>`.
+        object: String,
+    },
+    /// Some releases name a namespace and some do not.
+    MixedNamespaces,
+    /// An app without a namespace has more than one release.
+    ManyReleases,
+    /// An app without a namespace holds a cluster-scoped object.
+    ClusterScoped {
+        /// The object, as `<kind>/<name>`.
+        object: String,
+    },
+    /// A key of `values` of an app with namespaces names no chart release.
+    NotAChartRelease,
+}
+
+impl fmt::Display for AppProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Missing => f.write_str("the file is missing"),
+            Self::Objects { message } => {
+                write!(f, "does not read as Kubernetes objects: {message}")
+            }
+            Self::NotInValues => f.write_str("the path is not in values"),
+            Self::NotInSchema => f.write_str("the path is not in schema.json"),
+            Self::NoGroup => f.write_str("form.groups has no group of this name"),
+            Self::UnknownLocaleKey => f.write_str(
+                "the key is neither the path of a form field nor groups.<name> of a form group",
+            ),
+            Self::NoObject => f.write_str("matches no object of a release"),
+            Self::NoField { object } => write!(f, "{object} has no such field"),
+            Self::ByPosition { object } => write!(
+                f,
+                "selects an item of a named list of {object} by position; use [name=<name>]"
+            ),
+            Self::MixedNamespaces => f.write_str("every release names a namespace, or none does"),
+            Self::ManyReleases => {
+                f.write_str("an app whose releases name no namespace has exactly one release")
+            }
+            Self::ClusterScoped { object } => write!(
+                f,
+                "{object} is cluster-scoped, and the release names no namespace"
+            ),
+            Self::NotAChartRelease => f.write_str("names no chart release of the app"),
         }
     }
 }

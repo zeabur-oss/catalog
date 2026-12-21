@@ -19,8 +19,11 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::api::{MeasuredDistribution, MeasurementFile, RunResult};
+use crate::app::{self, App};
 use crate::common::{Distribution, Generate, PodSecurity, WorkloadKind};
-use crate::component::{Component, HelmRelease, InlineRelease, ManifestRelease, Release};
+use crate::component::{
+    Component, Detection, HelmRelease, InlineRelease, ManifestRelease, Release,
+};
 use crate::problem::{FieldPath, Problem, Problems};
 use crate::select::{LeftOut, SelectCase, SelectError, Warning};
 use crate::template::Template;
@@ -243,19 +246,60 @@ impl Strict for Component {
             let at = root.clone().key("secrets").index(i).key("generate");
             generate(secret.generate, raw, &at, problems);
         }
-        for (i, addon) in self.detection.addons.iter().enumerate() {
-            if addon.distribution == Distribution::Unknown {
-                let at = root.clone().key("detection").key("addons").index(i);
-                unknown(problems, at.key("distribution"));
-            }
-        }
-        for (i, workload) in self.detection.workloads.iter().enumerate() {
-            if workload.kind == WorkloadKind::Unknown {
-                let at = root.clone().key("detection").key("workloads").index(i);
-                unknown(problems, at.key("kind"));
-            }
+        detection(&self.detection, problems);
+    }
+}
+
+fn detection(detection: &Detection, problems: &mut Problems) {
+    let at = FieldPath::root().key("detection");
+    for (i, addon) in detection.addons.iter().enumerate() {
+        if addon.distribution == Distribution::Unknown {
+            let at = at.clone().key("addons").index(i);
+            unknown(problems, at.key("distribution"));
         }
     }
+    for (i, workload) in detection.workloads.iter().enumerate() {
+        if workload.kind == WorkloadKind::Unknown {
+            let at = at.clone().key("workloads").index(i);
+            unknown(problems, at.key("kind"));
+        }
+    }
+}
+
+impl Strict for App {
+    fn problems(&self, raw: &Value, problems: &mut Problems) {
+        let root = FieldPath::root();
+        distributions(
+            &self.distributions,
+            &root.clone().key("distributions"),
+            problems,
+        );
+        if self.security.pod_security == Some(PodSecurity::Unknown) {
+            unknown(problems, root.clone().key("security").key("podSecurity"));
+        }
+        let releases = paired(&self.releases, raw, "releases", &root, problems);
+        for (i, (release, raw)) in releases.into_iter().enumerate() {
+            let at = root.clone().key("releases").index(i);
+            let skip = &["type"];
+            match release {
+                app::Release::Helm(_) => drop(decode::<app::HelmRelease>(raw, &at, skip, problems)),
+                app::Release::Manifest(_) => {
+                    drop(decode::<app::ManifestRelease>(raw, &at, skip, problems));
+                }
+                app::Release::Inline(_) => {
+                    drop(decode::<app::InlineRelease>(raw, &at, skip, problems));
+                }
+                app::Release::Unknown => unknown(problems, at.key("type")),
+            }
+        }
+        if let Some(d) = &self.detection {
+            detection(d, problems);
+        }
+    }
+}
+
+impl Strict for app::Locale {
+    fn problems(&self, _raw: &Value, _problems: &mut Problems) {}
 }
 
 impl Strict for Template {

@@ -1,4 +1,4 @@
-//! The JSON Schemas of `schema/v3/`, generated from the types of this crate.
+//! The JSON Schemas of `schema/`, generated from the types of this crate.
 #![expect(
     clippy::disallowed_types,
     reason = "a JSON Schema is a document of any shape, which the generated schemas are edited as"
@@ -10,23 +10,32 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde_json::{Map, Value, json};
 
 use crate::api::{ComponentFile, Index, TemplateFile};
+use crate::app::{App, Locale};
 use crate::component::Component;
 use crate::select::SelectCase;
 use crate::template::Template;
 
-/// The address of the published schemas. They name each other by relative `$ref`.
-pub const BASE: &str = "https://oss-catalog.zeabur.com/v3/schema/";
+/// The address of the published schemas of `version`. They name each other by relative `$ref`.
+fn base(version: &str) -> String {
+    format!("https://oss-catalog.zeabur.com/{version}/schema/")
+}
 
-/// Each schema of `schema/v3/`: its file name and its text.
+/// Each schema of `schema/`: its path there, such as `v3/component.schema.json`, and its text.
 #[must_use]
-pub fn schemas() -> Vec<(&'static str, String)> {
+pub fn schemas() -> Vec<(String, String)> {
     vec![
-        file::<Component>("component.schema.json", "Component"),
-        file::<Template>("template.schema.json", "Template"),
-        file::<Index>("catalog.schema.json", "catalog.json"),
-        file::<ComponentFile>("component-file.schema.json", "components/<id>.json"),
-        file::<TemplateFile>("template-file.schema.json", "templates/<id>.json"),
-        file::<SelectCase>("select-case.schema.json", "A case of conformance/select/"),
+        file::<Component>("v3", "component.schema.json", "Component"),
+        file::<Template>("v3", "template.schema.json", "Template"),
+        file::<Index>("v3", "catalog.schema.json", "catalog.json"),
+        file::<ComponentFile>("v3", "component-file.schema.json", "components/<id>.json"),
+        file::<TemplateFile>("v3", "template-file.schema.json", "templates/<id>.json"),
+        file::<SelectCase>(
+            "v3",
+            "select-case.schema.json",
+            "A case of conformance/select/",
+        ),
+        file::<App>("v4", "app.schema.json", "apps/<id>/app.yaml"),
+        file::<Locale>("v4", "locale.schema.json", "apps/<id>/locales/<lang>.yaml"),
     ]
 }
 
@@ -66,6 +75,8 @@ pub(crate) mod pattern {
     pub(crate) const CONDITION_NAME: &str = "^[A-Za-z]+$";
     /// A service or `CloudNativePG` cluster name.
     pub(crate) const SERVICE: &str = "^[a-z][a-z0-9-]*$";
+    /// A file name in the directory of an app.
+    pub(crate) const FILE: &str = "^[a-z0-9][a-z0-9.-]*\\.yaml$";
     /// A Secret name.
     pub(crate) const SECRET_NAME: &str = "^[a-z0-9][a-z0-9.-]*$";
     /// A Secret key.
@@ -127,9 +138,9 @@ fn closed(schema: &mut Schema) {
     transform_subschemas(&mut closed, schema);
 }
 
-/// Writes the fields of each variant struct of an internally tagged enum into the variant's
-/// schema, next to its tag, so that `additionalProperties` sees both. A struct no other schema
-/// names is then dropped from `$defs`.
+/// Writes the fields and the other keywords of each variant struct of an internally tagged enum
+/// into the variant's schema, next to its tag, so that `additionalProperties` sees both. A struct
+/// no other schema names is then dropped from `$defs`.
 fn inline_variants(root: &mut Schema) {
     let Some(defs) = root.get("$defs").and_then(Value::as_object).cloned() else {
         return;
@@ -172,6 +183,11 @@ fn inline(value: &mut Value, defs: &Map<String, Value>, inlined: &mut Vec<String
                         _ => {}
                     }
                 }
+                for (key, theirs) in variant {
+                    if !object.contains_key(key) {
+                        object.insert(key.clone(), theirs.clone());
+                    }
+                }
                 inlined.push(name);
             }
             for v in object.values_mut() {
@@ -187,14 +203,17 @@ fn inline(value: &mut Value, defs: &Map<String, Value>, inlined: &mut Vec<String
     }
 }
 
-fn file<T: JsonSchema>(name: &'static str, title: &str) -> (&'static str, String) {
+fn file<T: JsonSchema>(version: &str, name: &str, title: &str) -> (String, String) {
     let settings = SchemaSettings::draft2020_12();
     let mut schema = settings
         .with_transform(closed)
         .into_generator()
         .into_root_schema_for::<T>();
     inline_variants(&mut schema);
-    schema.insert("$id".to_owned(), format!("{BASE}{name}").into());
+    schema.insert("$id".to_owned(), format!("{}{name}", base(version)).into());
     schema.insert("title".to_owned(), title.into());
-    (name, format!("{:#}\n", schema.as_value()))
+    (
+        format!("{version}/{name}"),
+        format!("{:#}\n", schema.as_value()),
+    )
 }

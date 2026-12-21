@@ -1,0 +1,32 @@
+{
+  "$defs": {
+    "LocaleText": {
+      "additionalProperties": false,
+      "description": "The words of one form field or group.",
+      "properties": {
+        "description": {
+          "description": "What it sets.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "label": {
+          "description": "A short title.",
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://oss-catalog.zeabur.com/v4/schema/locale.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": {
+    "$ref": "#/$defs/LocaleText"
+  },
+  "title": "apps/<id>/locales/<lang>.yaml",
+  "type": "object"
+}
