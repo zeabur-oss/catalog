@@ -125,11 +125,31 @@ fn plan_taking_over(
     given: &Values,
     take_over: &[Place],
 ) -> Result<Plan, PlanError> {
-    let snapshot = snapshot();
+    plan_in(
+        &snapshot(),
+        &manifests(),
+        cluster,
+        action,
+        component,
+        given,
+        take_over,
+    )
+}
+
+/// [`plan_taking_over`] on `snapshot`, with the files `manifests`.
+fn plan_in(
+    snapshot: &Snapshot,
+    manifests: &Manifests,
+    cluster: &FakeCluster,
+    action: Action,
+    component: &str,
+    given: &Values,
+    take_over: &[Place],
+) -> Result<Plan, PlanError> {
     let facts = ready(facts(cluster)).map_err(read_error("the facts"))?;
     let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
     let world = World::new(
-        &snapshot,
+        snapshot,
         &facts,
         &labels,
         &extra,
@@ -140,7 +160,7 @@ fn plan_taking_over(
         action,
         component,
         given,
-        manifests: &manifests(),
+        manifests,
         take_over,
     };
     let mut random = fixed_bytes;
@@ -832,8 +852,92 @@ fn crd_op(plan: &Plan) -> Op {
         .clone()
 }
 
+/// Plans the install of Velero, whose CRD release `velero-crds` writes `backups.velero.io`, over
+/// that CRD as Helm made it, with the `HelmChart` of the chart as `chart` says: `None` for none,
+/// `Some(true)` for one the engine wrote, `Some(false)` for another's.
+fn plan_velero_crds(chart: Option<bool>) -> Result<Plan, PlanError> {
+    let mut snapshot = snapshot();
+    let Release::Manifest(mut crds) =
+        snapshot.components["traefik"].declaration.releases[0].clone()
+    else {
+        panic!("expected a manifest release");
+    };
+    "velero-crds".clone_into(&mut crds.name);
+    crds.urls = vec!["https://crds.invalid/velero.yaml".to_owned()];
+    crds.skip_if_present.clear();
+    let velero = &mut snapshot.components.get_mut("velero").unwrap().declaration;
+    velero.releases.insert(0, Release::Manifest(crds));
+    let text = "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  \
+                name: backups.velero.io\nspec:\n  group: velero.io\n  scope: Namespaced\n  \
+                names: {kind: Backup, plural: backups}\n  \
+                versions: [{name: v1, served: true, storage: true}]\n";
+    let mut files = manifests();
+    files.insert("https://crds.invalid/velero.yaml".to_owned(), text.into());
+    let cluster = k3s(true);
+    let mut live = crd_storing("backups.velero.io", &["v1"], &["v1"]);
+    live.metadata.managed_fields = Some(vec![ManagedFieldsEntry {
+        manager: Some("helm".to_owned()),
+        operation: Some("Apply".to_owned()),
+        ..ManagedFieldsEntry::default()
+    }]);
+    cluster.put(&erase::<CustomResourceDefinition>(), live);
+    if let Some(ours) = chart {
+        let labels = ours.then(|| {
+            BTreeMap::from([
+                (COMPONENT.to_owned(), "velero".to_owned()),
+                (MANAGED_BY.to_owned(), MANAGED_BY_ZEABUR.to_owned()),
+            ])
+        });
+        cluster.put(
+            &erase::<HelmChart>(),
+            object(json!({
+                "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+                "metadata": {"name": "velero", "namespace": CHART_NAMESPACE, "labels": labels},
+            })),
+        );
+    }
+    plan_in(
+        &snapshot,
+        &files,
+        &cluster,
+        Action::Install,
+        "velero",
+        &Values::new(),
+        &[],
+    )
+}
+
+fn backups_op(plan: &Plan) -> Op {
+    (plan.steps.iter())
+        .flat_map(|s| &s.writes)
+        .find(|w| w.object.metadata.name.as_deref() == Some("backups.velero.io"))
+        .unwrap()
+        .op
+        .clone()
+}
+
+/// Given a CRD that Helm made for a chart, when the install of its component is planned, then the
+/// CRD release forces the apply over a `HelmChart` that the engine wrote. With no `HelmChart` it
+/// does not force it, and a person takes over the fields of `helm`. A `HelmChart` that another
+/// wrote refuses the plan.
+#[test]
+fn a_crd_that_helm_made_is_forced_only_for_a_chart_the_engine_wrote() {
+    assert_eq!(
+        backups_op(&plan_velero_crds(Some(true)).unwrap()),
+        Op::Apply { force: true }
+    );
+    assert_eq!(
+        backups_op(&plan_velero_crds(None).unwrap()),
+        Op::Apply { force: false }
+    );
+    assert!(matches!(
+        plan_velero_crds(Some(false)),
+        Err(PlanError::Foreign { .. })
+    ));
+}
+
 /// Given a CRD that Helm created, by apply or by create, when the install is planned, then the
-/// plan applies it without force: a person takes over the fields of `helm` first.
+/// plan does not refuse it as foreign and applies it without force.
 #[test]
 fn a_crd_that_helm_made_is_applied_without_force() {
     for operation in ["Apply", "Update"] {

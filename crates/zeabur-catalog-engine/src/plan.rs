@@ -815,6 +815,7 @@ impl<'a> World<'a> {
         let mut chart_ours = false;
         let mut foreign = None;
         let moved = unmigrated.contains(&format!("{}/{}", step.component, step.release));
+        let chart_is_ours = self.crds_chart_is_ours(cluster, step).await;
         for desired in &step.objects {
             let kind = kind(&desired.object);
             let Some(place) = self.place(desired) else {
@@ -838,22 +839,12 @@ impl<'a> World<'a> {
             }
             let mut found = read(cluster, &place).await?;
             let adopted = found.as_ref().is_some_and(|f| made_by_helm(kind, f));
-            let write_op = op(desired, take_over.contains(&place));
-            if kind == Secret::KIND
-                && let Some(found) = found.as_mut()
-                && let Some(namespace) = &place.namespace
-                && let Some(values) =
-                    our_secret(cluster, namespace, &place.name, &step.component).await?
-                && let Value::Object(fields) = &mut found.data
-            {
-                let values: BTreeMap<String, ByteString> = values
-                    .into_iter()
-                    .map(|(k, v)| (k, ByteString(v)))
-                    .collect();
-                fields.insert(
-                    "data".to_owned(),
-                    serde_json::to_value(values).unwrap_or_default(),
-                );
+            let write_op = op(
+                desired,
+                take_over.contains(&place) || adopted && chart_is_ours,
+            );
+            if kind == Secret::KIND {
+                with_our_values(cluster, &place, &step.component, found.as_mut()).await?;
             }
             refuse_dropped_stored_versions(&step.component, &body, found.as_ref())?;
             let mut warnings = Vec::new();
@@ -906,6 +897,35 @@ impl<'a> World<'a> {
             chart_ours,
             foreign,
         })
+    }
+
+    /// Whether `step` is the CRD release `<chart>-crds` of a Helm release whose `HelmChart` the
+    /// engine wrote. Helm made the CRDs of that chart and never upgrades them, so the engine
+    /// writes them over Helm's fields. A chart that the engine does not own is not this
+    /// component's to upgrade: its CRDs need a take-over.
+    async fn crds_chart_is_ours(&self, cluster: &impl Cluster, step: &Step) -> bool {
+        let Some(release) = step.release.strip_suffix("-crds") else {
+            return false;
+        };
+        let Some(chart) = self
+            .snapshot
+            .components
+            .get(&step.component)
+            .and_then(|file| file.declaration.release(release))
+            .and_then(Release::helm)
+        else {
+            return false;
+        };
+        cluster
+            .get(
+                &erase::<HelmChart>(),
+                Some(CHART_NAMESPACE),
+                chart.helm_name(),
+            )
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|found| ours(&found.metadata, &step.component))
     }
 
     async fn remove(
@@ -1534,10 +1554,35 @@ async fn skipped(cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError>
     Ok(true)
 }
 
+/// Puts the data of the Secret that `component` wrote at `place` into `found`, the live Secret,
+/// so that the plan compares the values and not the hashes the API server shows.
+async fn with_our_values(
+    cluster: &impl Cluster,
+    place: &Place,
+    component: &str,
+    found: Option<&mut DynamicObject>,
+) -> Result<(), PlanError> {
+    if let Some(found) = found
+        && let Some(namespace) = &place.namespace
+        && let Some(values) = our_secret(cluster, namespace, &place.name, component).await?
+        && let Value::Object(fields) = &mut found.data
+    {
+        let values: BTreeMap<String, ByteString> = values
+            .into_iter()
+            .map(|(k, v)| (k, ByteString(v)))
+            .collect();
+        fields.insert(
+            "data".to_owned(),
+            serde_json::to_value(values).unwrap_or_default(),
+        );
+    }
+    Ok(())
+}
+
 /// Whether `found` is a CRD that Helm created from a chart's `crds/`: Helm 4 by server-side apply,
 /// Helm 3 by a create that records an update. Helm never upgrades it, so the CRD release of the
-/// same component writes it. It is not foreign, and the apply is not forced: the person takes
-/// over the fields of `helm` that conflict.
+/// same component writes it. It is not foreign. The apply is forced only when the engine wrote the
+/// chart's `HelmChart`; otherwise the person takes over the fields of `helm` that conflict.
 fn made_by_helm(kind: &str, found: &DynamicObject) -> bool {
     kind == CustomResourceDefinition::KIND
         && found
