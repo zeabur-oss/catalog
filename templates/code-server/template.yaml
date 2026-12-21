@@ -5,7 +5,7 @@ kind: Template
 metadata:
   name: code-server
   # renovate: depName=codercom/code-server
-  version: "4.150.0"
+  version: "4.151.0"
   summary: VS Code in the browser behind a password, with your workspace kept on a volume.
   locales:
     zh-TW:

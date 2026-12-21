@@ -42,21 +42,21 @@ releases:
     namespace: longhorn-system
     repo: https://charts.longhorn.io
     chart: longhorn
-    version: 1.13.0
-    chartDigest: sha256:e57f010d2a8bcf0da5b8b03ffecf49c5bc35ddc2663588ce8f22b7567b6133ed
+    version: 1.13.1
+    chartDigest: sha256:8f1fce6959cb6fd900213d56a2b9ae39764302bfc26f08df6e81d12c7f834f4d
     values:
       # Pinned by digest; a tag alone can move.
       image:
         longhorn:
           manager:
             repository: longhornio/longhorn-manager
-            tag: v1.13.0@sha256:7372f3c59239e9a67c0017b3af32fabdf08c4dcc0631140161da9a47e3b142f0
+            tag: v1.13.1@sha256:3f09dedea6a8615ec696c934361d0c152494d1e6336da92e1f90d748b20e5ff9
           shareManager:
             repository: longhornio/longhorn-share-manager
-            tag: v1.13.0@sha256:53950f78b7af38b8a943c298cd3020622191a4661a13036f69d83c154cc8690d
+            tag: v1.13.1@sha256:54a09fa3b02e19e6307ac2aaf7f6f03bd6b7ed0924efd45b8b2c7be72290ecba
           ui:
             repository: longhornio/longhorn-ui
-            tag: v1.13.0@sha256:f22fb0254ae50195c1635ce428dfae26375956b3d7bd39640fae8fe33a236023
+            tag: v1.13.1@sha256:9fd7f90c9fbd2720b7ca8787833a10199271edae51b2cb4c8efd8e45daa87c97
       persistence:
         # 0: the class names no replica count, so each new volume takes
         # default-replica-count below, which can change at any time. The

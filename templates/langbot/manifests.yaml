@@ -47,7 +47,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: langbot
-        image: docker.io/rockchin/langbot:v4.12.2@sha256:ed496f73d234b3e0fb3324293d6eaf658e6506a690cc61f9ec9544267c038df2
+        image: docker.io/rockchin/langbot:v4.12.3@sha256:63fed939a08c1c7a9e01d6998790c475442d345aeed3cc7767a15d0b7c3ef2f4
         ports:
         - name: http
           containerPort: 5300
@@ -186,7 +186,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: plugin-runtime
-        image: docker.io/rockchin/langbot:v4.12.2@sha256:ed496f73d234b3e0fb3324293d6eaf658e6506a690cc61f9ec9544267c038df2
+        image: docker.io/rockchin/langbot:v4.12.3@sha256:63fed939a08c1c7a9e01d6998790c475442d345aeed3cc7767a15d0b7c3ef2f4
         command: [uv, run, --no-sync, -m, langbot_plugin.cli.__init__, rt]
         ports:
         - name: control

@@ -4,7 +4,7 @@ kind: Template
 metadata:
   name: LangBot
   # renovate: depName=docker.io/rockchin/langbot
-  version: "v4.12.2"
+  version: "v4.12.3"
   summary: A chatbot that connects language models to chat platforms, with its plugin runtime and an administrator ready.
   locales:
     zh-TW:

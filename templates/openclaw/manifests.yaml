@@ -59,7 +59,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: openclaw
-        image: ghcr.io/openclaw/openclaw:2026.12.11@sha256:1007e4f4368426a401df8d30816cb06bf64ba42e0a9963c32f6ffebbee945ea5
+        image: ghcr.io/openclaw/openclaw:2026.12.16@sha256:66683153cbaeca24ef0ffcacffd189b4a106747830ef6ee3bf5a7d7a53588dfa
         ports:
         - name: http
           containerPort: 18789

@@ -38,8 +38,8 @@ releases:
     namespace: tailscale
     repo: https://pkgs.tailscale.com/helmcharts
     chart: tailscale-operator
-    version: 1.106.4
-    chartDigest: sha256:427394975eb10b14398db0e2930d1c0024d70ca80fb326a2a91ab4316703074a
+    version: 1.106.5
+    chartDigest: sha256:73c70e42b97b4842a47345a19955e5fedc21930404fd88b122bb07b5970048ad
     values:
       oauth:
         # Empty, so the chart renders no Secret; the operator mounts
@@ -50,7 +50,7 @@ releases:
         image:
           # Pinned by digest; a tag alone can move. Always pulls on every restart.
           repository: tailscale/k8s-operator
-          tag: v1.106.4@sha256:0851bb0029d3bdf9f94ce94f7f407ab12a5392630effb39a7158d1b63dfcf78a
+          tag: v1.106.5@sha256:bddda358922c3788b1da3d772249320fdb87e75b6955a1311ef2973e32565fce
           pullPolicy: IfNotPresent
         resources:
           # Chart sets none; one controller and one tailnet node.
@@ -60,7 +60,7 @@ releases:
         # The proxies the operator creates, pinned by digest.
         image:
           repository: tailscale/tailscale
-          tag: v1.106.4@sha256:f35eb2bb8142b452a8f3bd04b163406200c3a28cb11437b539efdec9bad23a9c
+          tag: v1.106.5@sha256:9119cc18a8d35d208f30dab95072c4311516c05f2419bc58b6f380008d10b387
       apiServerProxyConfig:
         # No Kubernetes API proxy and no impersonation ClusterRole.
         mode: "false"

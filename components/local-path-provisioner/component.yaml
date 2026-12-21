@@ -37,11 +37,11 @@ releases:
       image:
         # Pinned by digest; a tag alone can move.
         repository: docker.io/rancher/local-path-provisioner
-        tag: v0.0.38@sha256:fda898fc822433e0e6372c66eca1959c135d666a1677123782b6ce5364a2769c
+        tag: v0.0.39@sha256:1032cd465cdc5be1a30ac0516d19faa853effcb8affba6b5a3d9c71779dc54a7
       helperImage:
         # The Pods that create and remove a volume's directory; the chart's latest has no digest.
         repository: docker.io/library/busybox
-        tag: 1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+        tag: 1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
       # The upstream creates the class `local-path`. The provisioner name differs
       # from the `rancher.io/local-path` of k3s, so two provisioners never claim
       # the same volume.

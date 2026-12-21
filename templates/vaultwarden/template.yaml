@@ -5,7 +5,7 @@ kind: Template
 metadata:
   name: Vaultwarden
   # renovate: depName=vaultwarden/server
-  version: "1.37.5"
+  version: "1.38.0"
   summary: A Bitwarden-compatible password manager; sign-up is closed and the admin invites people.
   locales:
     zh-TW:

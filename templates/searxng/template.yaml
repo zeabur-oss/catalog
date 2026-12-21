@@ -5,7 +5,7 @@ kind: Template
 metadata:
   name: SearXNG
   # renovate: depName=searxng/searxng
-  version: "2026.12.6-fb4f59582"
+  version: "2026.12.12-782b59810"
   summary: A private metasearch engine.
   locales:
     zh-TW:

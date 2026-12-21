@@ -26,8 +26,8 @@ releases:
     releaseName: cnpg
     repo: https://cloudnative-pg.github.io/charts
     chart: cloudnative-pg
-    version: 0.29.2
-    chartDigest: sha256:9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887655960
+    version: 0.30.0
+    chartDigest: sha256:993da831f6ef8dd38b8d22da88a4c21fc4d5a520c02a1ceee4cde4f593e77c3c
     values:
       # Pinned by digest; a tag alone can move.
       image:
@@ -60,7 +60,7 @@ releases:
       image:
         repository: cloudnative-pg/plugin-barman-cloud
         registry: ghcr.io
-        tag: v0.15.1@sha256:c75acad19a36e8176cfe2885761ff1b836c6ef977d7257e298c99a28b5c302ef
+        tag: v0.16.0@sha256:6404a416718bd7aad943c67a25a7bb20d0558b43edfeab0bf167f013ca435882
       certificate:
         # Self-signed issuer for the operator-plugin mTLS, made by the chart.
         createIssuer: true

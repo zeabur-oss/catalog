@@ -1999,7 +1999,7 @@ spec:
           type: RuntimeDefault
       initContainers:
       - name: init
-        image: docker.io/supabase/postgres:17.12.0.006@sha256:1fe65f6411963e7aee04b9bbf4dbec784879cf179e447ca54b040454bb01e6a7
+        image: docker.io/supabase/postgres:17.12.0.010@sha256:5831b31b5bf0b9f26106b370fd05c3675880eb5278e16776db453ecb8bc99b75
         command:
         - sh
         - -c
@@ -2038,7 +2038,7 @@ spec:
           readOnly: true
       containers:
       - name: db
-        image: docker.io/supabase/postgres:17.12.0.006@sha256:1fe65f6411963e7aee04b9bbf4dbec784879cf179e447ca54b040454bb01e6a7
+        image: docker.io/supabase/postgres:17.12.0.010@sha256:5831b31b5bf0b9f26106b370fd05c3675880eb5278e16776db453ecb8bc99b75
         args:
         - postgres
         - -c
@@ -2192,7 +2192,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: auth
-        image: docker.io/supabase/gotrue:v2.199.0@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f
+        image: docker.io/supabase/gotrue:v2.200.0@sha256:d802683e59043f37d2e08be01cdbdc496f0003d971b0baff6963060180cc601e
         ports:
         - name: http
           containerPort: 9999
@@ -2345,7 +2345,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: rest
-        image: docker.io/postgrest/postgrest:v16.7@sha256:0afce71736e4864fddcfe3c77b8cea5861e62252dba3639dc449ebfea6c643b4
+        image: docker.io/postgrest/postgrest:v16.8@sha256:ffef8afee67c1496cf617f21720073295ea5cf8809e8b9b9c1adbb58853f68fe
         command:
         - postgrest
         ports:
@@ -2467,7 +2467,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: realtime
-        image: docker.io/supabase/realtime:v2.186.5@sha256:dc9cf248b1105abe908921fdd1e6b0996e3d2f6b7e92a35cbe614e48594a0aa1
+        image: docker.io/supabase/realtime:v2.190.15@sha256:c2d03347b00ecee6adb3ef72b38138506fef2e5abf2da6e0ad011451cd8a88e4
         ports:
         - name: http
           containerPort: 4000
@@ -2661,7 +2661,7 @@ spec:
           readOnly: true
       containers:
       - name: storage
-        image: docker.io/supabase/storage-api:v1.104.7@sha256:51f3902dd01c770da13f31bd9f411c8d8b9a5618e3e16d7e4165b02d6b455c8a
+        image: docker.io/supabase/storage-api:v1.109.2@sha256:6b5dd184567daaaf6ad9b3447be2ca22f200857e25b8ff02cf662ff487bea08d
         command:
         - sh
         - -c
@@ -2817,7 +2817,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: meta
-        image: docker.io/supabase/postgres-meta:v1.1.1@sha256:8bd2a35fe2d514effadade36b0500de6f950812bacc5bc3ac688545246de678e
+        image: docker.io/supabase/postgres-meta:v1.1.2@sha256:4255e718f90ef83fd5b30b46be4639b14f71dc5f1b740e54feae25377a402508
         ports:
         - name: http
           containerPort: 8080

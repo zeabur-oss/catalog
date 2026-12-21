@@ -41,7 +41,7 @@ spec:
       # the Ingress, gets no traffic before the owner exists.
       initContainers:
       - name: setup
-        image: ghost:6-alpine@sha256:4195f6c405e40230cd10c0770425cf500c1f542a96e9f6584c11649c150e5a89
+        image: ghost:6-alpine@sha256:da2b390ea846189117828a85531ce9720ae25823e179815c1e2dbe6241945ceb
         restartPolicy: Always
         securityContext:
           runAsNonRoot: true
@@ -117,7 +117,7 @@ spec:
           periodSeconds: 5
       containers:
       - name: ghost
-        image: ghost:6-alpine@sha256:4195f6c405e40230cd10c0770425cf500c1f542a96e9f6584c11649c150e5a89
+        image: ghost:6-alpine@sha256:da2b390ea846189117828a85531ce9720ae25823e179815c1e2dbe6241945ceb
         ports:
         - name: http
           containerPort: 2368
