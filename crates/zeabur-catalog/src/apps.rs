@@ -18,7 +18,9 @@ use serde::Deserialize;
 use serde_json::Value;
 use zeabur_catalog_format::app::{self, App, Locale, Release, Scope, group_key, path_keys};
 use zeabur_catalog_format::check::{StrictProblem, from_yaml};
-use zeabur_catalog_format::problem::{AppProblem, FieldPath, Problem, Problems, SchemaProblem};
+use zeabur_catalog_format::problem::{
+    AppProblem, ComponentProblem, FieldPath, Problem, ProblemKind, Problems, SchemaProblem,
+};
 
 use crate::check::{field_path, validator};
 use crate::lint::CLUSTER_SCOPED;
@@ -76,6 +78,7 @@ fn app_problems(root: &Path, dir: &Path, schemas: &Schemas) -> Vec<Problem> {
     let schema = values_schema(root, dir, &app, &mut found, &mut problems);
     form_problems(&app, schema.as_ref(), &mut found);
     problems.extend(locale_problems(root, dir, &app, schemas));
+    digest_problems(&app, &mut found);
     let objects = objects(root, dir, &app, &mut problems);
     namespace_problems(&app, &objects, &mut found);
     target_problems(&app, &objects, &mut found);
@@ -236,6 +239,18 @@ fn locale_problems(root: &Path, dir: &Path, app: &App, schemas: &Schemas) -> Vec
     problems
 }
 
+/// A `manifest` release with `urls` has one digest for each URL.
+fn digest_problems(app: &App, found: &mut Problems) {
+    for (i, release) in app.releases.iter().enumerate() {
+        if let Release::Manifest(r) = release
+            && r.url_digests.len() != r.urls.len()
+        {
+            let at = FieldPath::root().key("releases").index(i).key("urlDigests");
+            found.push(at, ComponentProblem::UrlDigests { urls: r.urls.len() });
+        }
+    }
+}
+
 /// An object of a release.
 struct Object {
     /// The index of its release in `releases`.
@@ -267,7 +282,7 @@ struct HeadMetadata {
     name: String,
 }
 
-fn problem(file: PathBuf, at: FieldPath, kind: AppProblem) -> Problem {
+fn problem(file: PathBuf, at: FieldPath, kind: impl Into<ProblemKind>) -> Problem {
     Problem {
         file,
         at,
@@ -436,6 +451,12 @@ struct SchemaNode {
     prefix_items: Vec<Subschema>,
     #[serde(default)]
     items: Option<Subschema>,
+    #[serde(default)]
+    all_of: Vec<Subschema>,
+    #[serde(default)]
+    any_of: Vec<Subschema>,
+    #[serde(default)]
+    one_of: Vec<Subschema>,
 }
 
 /// A schema, or `true` or `false`.
@@ -446,38 +467,52 @@ enum Subschema {
     Node(Box<SchemaNode>),
 }
 
-/// How many `$ref`s a path may follow in a row, which ends a cycle.
-const MAX_REFS: usize = 32;
+/// How deep a path may go through `$ref`s and subschemas, which ends a cycle.
+const MAX_DEPTH: usize = 64;
 
 impl SchemaNode {
     /// Whether the schema describes the value at `keys`: each key is a property, a position in
-    /// `prefixItems` or `items`, or falls under an `additionalProperties` schema. A local
-    /// `$ref` to `#/$defs/<name>` is followed.
+    /// `prefixItems` or `items`, or falls under an `additionalProperties` schema, of the schema
+    /// or of one of its `allOf`, `anyOf` or `oneOf` subschemas. A local `$ref` to
+    /// `#/$defs/<name>` is followed.
     fn covers(&self, keys: &[String]) -> bool {
-        let mut node = self;
-        for (i, key) in keys.iter().enumerate() {
-            let Some(here) = self.resolve(node) else {
-                return false;
-            };
-            let position = key.parse::<usize>().ok();
-            let next = here
-                .properties
-                .get(key)
-                .or_else(|| position.and_then(|p| here.prefix_items.get(p)))
-                .or_else(|| position.and(here.items.as_ref()))
-                .or(here.additional_properties.as_ref());
-            node = match next {
-                Some(Subschema::Node(next)) => next,
-                Some(Subschema::Bool(true)) => return i + 1 == keys.len(),
-                Some(Subschema::Bool(false)) | None => return false,
-            };
+        self.covers_at(self, keys, 0)
+    }
+
+    fn covers_at(&self, node: &Self, keys: &[String], depth: usize) -> bool {
+        if depth > MAX_DEPTH {
+            return false;
         }
-        true
+        let Some(node) = self.resolve(node) else {
+            return false;
+        };
+        let Some((key, rest)) = keys.split_first() else {
+            return true;
+        };
+        let composed = node.all_of.iter().chain(&node.any_of).chain(&node.one_of);
+        if composed.into_iter().any(|sub| match sub {
+            Subschema::Node(sub) => self.covers_at(sub, keys, depth + 1),
+            Subschema::Bool(_) => false,
+        }) {
+            return true;
+        }
+        let position = key.parse::<usize>().ok();
+        let next = node
+            .properties
+            .get(key)
+            .or_else(|| position.and_then(|p| node.prefix_items.get(p)))
+            .or_else(|| position.and(node.items.as_ref()))
+            .or(node.additional_properties.as_ref());
+        match next {
+            Some(Subschema::Node(next)) => self.covers_at(next, rest, depth + 1),
+            Some(Subschema::Bool(true)) => rest.is_empty(),
+            Some(Subschema::Bool(false)) | None => false,
+        }
     }
 
     /// `node` with its `$ref`s to `#/$defs/<name>` of this schema followed.
     fn resolve<'a>(&'a self, mut node: &'a Self) -> Option<&'a Self> {
-        for _ in 0..MAX_REFS {
+        for _ in 0..MAX_DEPTH {
             let Some(reference) = &node.reference else {
                 return Some(node);
             };
@@ -493,8 +528,6 @@ impl SchemaNode {
 
 #[cfg(test)]
 mod tests {
-    use zeabur_catalog_format::problem::ProblemKind;
-
     use super::*;
 
     fn repo() -> &'static Path {
@@ -576,6 +609,31 @@ mod tests {
             problems_with("proxy", "app.yaml", "[{name: scaling}]", "[{name: size}]");
         let at = fields(0).key("group");
         assert!(found_problems.contains(&found("proxy", "app.yaml", at, AppProblem::NoGroup)));
+    }
+
+    #[test]
+    fn a_form_path_may_be_in_a_composed_schema() {
+        let found_problems = problems_with(
+            "proxy",
+            "schema.json",
+            r##""deployment": {"$ref": "#/$defs/deployment"}"##,
+            r##""deployment": {"allOf": [{"$ref": "#/$defs/deployment"}]}"##,
+        );
+        assert_eq!(found_problems, []);
+    }
+
+    #[test]
+    fn a_manifest_release_has_a_digest_per_url() {
+        let found_problems = problems_with(
+            "notes",
+            "app.yaml",
+            "  - {name: notes, type: manifest, file: manifests.yaml}",
+            "  - {name: notes, type: manifest, urls: [\"https://example.com/{version}.yaml\"], \
+             version: \"1\", urlDigests: []}",
+        );
+        let at = FieldPath::root().key("releases").index(0).key("urlDigests");
+        let kind = ComponentProblem::UrlDigests { urls: 1 };
+        assert!(found_problems.contains(&problem(file("notes", "app.yaml"), at, kind)));
     }
 
     #[test]

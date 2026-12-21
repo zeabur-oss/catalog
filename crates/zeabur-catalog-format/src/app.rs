@@ -464,6 +464,7 @@ pub struct ManifestRelease {
     pub file: Option<String>,
     /// The URLs, with `{version}` for `version`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     #[cfg_attr(feature = "schema", schemars(inner(regex(pattern = crate::schema::pattern::VERSION_FIELD))))]
     pub urls: Vec<String>,
     /// The version of the files at `urls`.
