@@ -38,6 +38,7 @@ metadata:
   name: reloader
   namespace: kube-system
 spec:
+  failurePolicy: abort
   values:
     reloader:
       deployment:
@@ -45,6 +46,8 @@ spec:
           limits:
             memory: 512Mi
 ```
+
+`failurePolicy: abort` keeps a failed release as it is. helm-controller takes the failure policy from the `HelmChartConfig` when there is one, and its default is `reinstall`. See [When something fails](troubleshoot.mdx#what-failurepolicy-abort-does).
 
 Apply it with a field manager of your own, and check the change first:
 

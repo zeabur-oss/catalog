@@ -38,6 +38,7 @@ metadata:
   name: reloader
   namespace: kube-system
 spec:
+  failurePolicy: abort
   values:
     reloader:
       deployment:
@@ -45,6 +46,8 @@ spec:
           limits:
             memory: 512Mi
 ```
+
+`failurePolicy: abort` 让失败的 release 保持原样。配置存在时，helm-controller 从 `HelmChartConfig` 取失败策略，默认是 `reinstall`。见[`failurePolicy: abort` 的作用](troubleshoot.mdx#failurepolicy-abort-的作用)。
 
 用你自己的 field manager 应用，并先检查差异：
 

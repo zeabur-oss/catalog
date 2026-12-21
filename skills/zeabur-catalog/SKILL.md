@@ -31,7 +31,7 @@ Steps: [install-a-component](https://github.com/zeabur-oss/catalog/blob/main/doc
 
 Steps: [change-settings](https://github.com/zeabur-oss/catalog/blob/main/docs/use-the-catalog/change-settings.mdx).
 
-1. Write to the `HelmChartConfig` `spec.values`. Leave the `HelmChart` alone and run no `helm upgrade`: helm-controller overwrites it on the next change.
+1. Write to the `HelmChartConfig` `spec.values`, and set `spec.failurePolicy: abort` there too. Leave the `HelmChart` alone and run no `helm upgrade`: helm-controller overwrites it on the next change.
 2. Read the owners first: `kubectl -n kube-system get helmchartconfig <name> -o yaml --show-managed-fields`. `zeabur-settings` is Zeabur OSS's. Keep the keys another manager owns, and add yours.
 3. On a conflict, show it and ask. Use `--force-conflicts` only after a yes.
 4. After the apply, check that a new `helm-install-<name>` Job is `Complete`.
@@ -58,4 +58,5 @@ Steps: [remove](https://github.com/zeabur-oss/catalog/blob/main/docs/use-the-cat
 Steps: [troubleshoot](https://github.com/zeabur-oss/catalog/blob/main/docs/use-the-catalog/troubleshoot.mdx).
 
 1. Read `kubectl -n kube-system logs job/helm-install-<name>`. Show the person Helm's error.
-2. The release stays as it was because the catalog sets `failurePolicy: abort`. Fix the cause, then apply the fix or delete the Job to try again.
+2. The release stays as it was because of `failurePolicy: abort`. A `HelmChartConfig` needs its own `failurePolicy: abort`, or its Job runs with `reinstall`.
+3. Run `helm -n <ns> history <name>`. If no revision is `failed`, fix the cause, then apply the fix or delete the Job. If the last revision is `failed`, no fix of the values starts an install: roll back to the last good revision (`helm rollback`) or, after a failed first install, `helm uninstall`, and then delete the Job. Ask before either.

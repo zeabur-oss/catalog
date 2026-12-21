@@ -51,20 +51,45 @@ kubectl -n reloader describe pod <pod>
 
 ## `failurePolicy: abort` 的作用
 
-catalog 在每個 `HelmChart` 設 `failurePolicy: abort`。Helm 失敗時，helm-controller 會讓 release 維持原樣，讓你看到失敗的原因。沒有它時，helm-controller 預設會解除安裝 release 再重新安裝，你就看不到失敗的狀態了。升級失敗時，先前的 release 會繼續執行：`helm list -A` 會顯示它仍是舊的 revision，狀態為 `deployed`。
+catalog 在每個 `HelmChart` 設 `failurePolicy: abort`。Helm 失敗時，helm-controller 會讓 release 維持原樣，讓你看到失敗的原因。沒有它時，helm-controller 預設是 `reinstall`：解除安裝 release 再重新安裝，你就看不到失敗的狀態了。
+
+`HelmChartConfig` 有自己的 `failurePolicy`，設定存在時，helm-controller 用它，不用 `HelmChart` 的。請照[修改設定值](change-settings.mdx)在你寫的 `HelmChartConfig` 加上 `failurePolicy: abort`；沒有它，Job 會以 `reinstall` 執行。檢查 Job 用的是哪一個：
+
+```sh
+kubectl -n kube-system get job helm-install-reloader -o yaml | grep -A1 FAILURE_POLICY
+```
 
 ## 重試
 
-先修好原因，再讓 helm-controller 重新執行 Job：
+先修好原因，再讓 helm-controller 重新執行 Job。要做哪些步驟，看 Helm 有沒有記下失敗的 release：
 
-- **值不對：** 在 [`HelmChartConfig`](change-settings.mdx) 修正後套用。`HelmChart` 或 `HelmChartConfig` 一有變更，就會開始新的 Job。
-- **chart 之外的問題**，例如 registry 暫時連不上：刪除 Job，helm-controller 會再建立一個。
+```sh
+helm -n reloader history reloader
+```
+
+- **沒有 revision 的狀態是 `failed`。** Helm 在改動 release 之前就停了，例如 chart 的 schema 拒絕了某個值。在 [`HelmChartConfig`](change-settings.mdx) 修正後套用：`HelmChart` 或 `HelmChartConfig` 一有變更，就會開始新的 Job。chart 之外的問題，例如 registry 暫時連不上，則刪除 Job，helm-controller 會再建立一個。
 
   ```sh
   kubectl -n kube-system delete job helm-install-reloader
   ```
 
-成功時，Job 是 `Complete`，`helm list -A` 顯示 release 為 `deployed`。
+- **最後一個 revision 的狀態是 `failed`。** 有 `failurePolicy: abort` 時，Job 的記錄會寫 `Release status is 'failed' and failure policy is 'abort'; waiting for operator intervention`，改好設定值也不會開始安裝。先修復 release，再刪除 Job：
+
+  - 如果較早的 revision 是 `deployed` 或 `superseded`，回復到最後一個正常的。把 `3` 換成它的編號：
+
+    ```sh
+    helm -n reloader rollback reloader 3 --wait
+    ```
+
+  - 如果第一次安裝就失敗，沒有可以回復的版本。解除安裝 release：
+
+    ```sh
+    helm -n reloader uninstall reloader
+    ```
+
+  然後照上面刪除 Job。helm-controller 會再建立一個，以修正後的設定值安裝或升級。
+
+成功時，Job 是 `Complete`，`helm history` 顯示最後一個 revision 為 `deployed`。
 
 ## 在 Zeabur 開源版
 
