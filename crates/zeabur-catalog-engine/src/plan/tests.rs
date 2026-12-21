@@ -905,12 +905,10 @@ fn a_contributor_job_writes_a_packaged_targets_config_after_its_releases() {
         .collect();
     let (own, last) = crowdsec.spec.releases.split_at(releases.len());
     assert_eq!(
-        own.iter()
-            .map(crate::job::ReleaseSpec::name)
-            .collect::<Vec<_>>(),
+        own.iter().map(ReleaseSpec::name).collect::<Vec<_>>(),
         releases
     );
-    let [crate::job::ReleaseSpec::Config(config)] = last else {
+    let [ReleaseSpec::Config(config)] = last else {
         panic!("{last:?}");
     };
     assert_eq!(

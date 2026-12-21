@@ -720,7 +720,7 @@ mod tests {
             after: Vec::new(),
             force_conflicts: false,
         };
-        let of = ReleaseSpec::Inline(zeabur_catalog_engine::job::ObjectsSpec {
+        let of = ReleaseSpec::Inline(ObjectsSpec {
             name: "objects".to_owned(),
             namespace: "web".to_owned(),
             file: String::new(),
