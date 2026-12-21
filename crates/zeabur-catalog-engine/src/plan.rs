@@ -602,7 +602,9 @@ impl<'a> World<'a> {
                         &mut planned,
                         target_file,
                         &c.target.release,
-                        &install.settings,
+                        (install.settings.iter())
+                            .find(|r| r.component == *to && r.release == c.target.release)
+                            .map(|r| &r.layer),
                         &install::contributions_of(self.snapshot, &earlier),
                         target,
                     )?;

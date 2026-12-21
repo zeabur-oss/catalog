@@ -34,7 +34,7 @@ use zeabur_catalog_format::component::{HelmRelease, Release};
 use zeabur_catalog_format::values::{Values, merge as merge_values};
 
 use crate::cluster::{Cluster, ClusterError, Written};
-use crate::inputs::{ReleaseSettings, Resolved};
+use crate::inputs::Resolved;
 use crate::install::{Refusal, broken};
 use crate::objects::{
     COMPONENT, FIELD_MANAGER, MANAGED_BY, MANAGED_BY_ZEABUR, RELEASE, SETTINGS_FIELD_MANAGER,
@@ -485,7 +485,9 @@ pub fn component_job(
                     &file.id,
                     &file.id,
                     chart,
-                    &inputs.releases,
+                    (inputs.releases.iter())
+                        .find(|r| r.release == chart.name)
+                        .map(|r| &r.layer),
                     contributions,
                     target,
                 )?;
@@ -748,22 +750,19 @@ fn placed(desired: &Desired) -> Result<(ApiResource, DynamicObject), ClusterErro
 }
 
 /// The Catalog Secret and the spec of `chart`, a release of `component`: its values with the
-/// person's layer in `settings` over them and the values `contributions` add.
+/// person's layer, `settings`, over them and the values `contributions` add.
 fn chart_release(
     job: &str,
     component: &str,
     chart: &HelmRelease,
-    settings: &[ReleaseSettings],
+    settings: Option<&Values>,
     contributions: &Contributions,
     target: &JobTarget<'_>,
 ) -> Result<(Desired, ReleaseSpec), Refusal> {
     let broken = broken(component);
     let mut values = chart.values.clone();
-    if let Some(own) = settings
-        .iter()
-        .find(|r| r.component == component && r.release == chart.name)
-    {
-        merge_values(&mut values, own.layer.clone());
+    if let Some(layer) = settings {
+        merge_values(&mut values, layer.clone());
     }
     merge_values(&mut values, contributions.to(component, &chart.name));
     let mut catalog = values_secret(
@@ -805,7 +804,7 @@ fn chart_release(
 }
 
 /// Adds to `planned` the upgrade of `release` of `file`, a chart release that `planned`'s
-/// component contributes to, with the person's layer in `settings` and all of `contributions`:
+/// component contributes to, with the person's layer, `settings`, and all of `contributions`:
 /// the Job ends with it.
 ///
 /// # Errors
@@ -815,7 +814,7 @@ pub(crate) fn upgrade_contributed(
     planned: &mut ComponentJob,
     file: &ComponentFile,
     release: &str,
-    settings: &[ReleaseSettings],
+    settings: Option<&Values>,
     contributions: &Contributions,
     target: &JobTarget<'_>,
 ) -> Result<(), Refusal> {
