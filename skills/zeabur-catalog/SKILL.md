@@ -42,7 +42,7 @@ Steps: [upgrade](https://github.com/zeabur-oss/catalog/blob/main/docs/use-the-ca
 
 1. Check that no `HelmChart` has a failing Job: [troubleshoot](https://github.com/zeabur-oss/catalog/blob/main/docs/use-the-catalog/troubleshoot.mdx).
 2. Show the person the diff of the export, read the upstream notes for the new version, and ask whether a backup exists.
-3. If the chart has a `crds/` directory, apply its new CRDs before the chart. Helm never upgrades them.
+3. If the chart has a `crds/` directory, apply its new CRDs before the chart. Helm never upgrades them. Skip this for Argo CD, which syncs the CRDs it renders.
 4. For a template, remove the generated Secrets from the new export before you apply it. If the export changes the image of a finished `Job`, the apply fails with `field is immutable`: tell the person what the `Job` does, and delete it only after a yes. Remove an unchanged `Job` from the export.
 
 ## Remove
