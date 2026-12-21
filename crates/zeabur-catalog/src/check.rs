@@ -232,6 +232,7 @@ fn inline_inputs(release: &InlineRelease) -> Result<(), String> {
             input.name
         ));
     }
+    template::scalar_inputs(&release.inputs)?;
     template::check_groups(&[], &release.inputs)?;
     let objects = template::objects(&release.manifests)?;
     let held = BTreeMap::from([("", template::Held::Objects(objects))]);
@@ -674,6 +675,16 @@ mod tests {
                 "{{{base}, secretRef: {{name: s, key: k, namespace: n}}}}"
             )))
             .is_err()
+        );
+        let list = "name: mode, label: L, description: D, locales: {}, schema: \
+                    {type: array, items: {type: string}}";
+        assert!(
+            inline_inputs(&release(&format!(
+                "{{{list}, patches: [{{target: {{kind: ConfigMap, name: c}}, patch: \
+                 [{{op: replace, path: /data/mode, value: $value}}]}}]}}"
+            )))
+            .unwrap_err()
+            .contains("is a list")
         );
     }
 

@@ -203,6 +203,7 @@ pub fn check(id: &str, template: &Template, manifests: &str) -> Result<(), Rende
             ));
         }
     }
+    scalar_inputs(&template.inputs).map_err(broken)?;
     check_inputs(
         &template.inputs,
         &BTreeMap::from([("", Held::Objects(objects))]),
@@ -388,6 +389,23 @@ pub fn check_groups(groups: &[Group], inputs: &[Input]) -> Result<(), String> {
         return Err(format!("the group {unused} has no input"));
     }
     Ok(())
+}
+
+/// Checks that no input is a list: a v3 installer answers with scalars only.
+///
+/// # Errors
+///
+/// The first list input.
+pub fn scalar_inputs(inputs: &[Input]) -> Result<(), String> {
+    inputs
+        .iter()
+        .find(|i| i.schema.kind == ValueType::Array)
+        .map_or(Ok(()), |input| {
+            Err(format!(
+                "input {} is a list, which only an app takes",
+                input.name
+            ))
+        })
 }
 
 /// What a release holds for the patches of inputs to change.
