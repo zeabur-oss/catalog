@@ -884,20 +884,22 @@ pub(crate) mod fixture {
 
     /// Short stand-ins for the files of the manifest releases of `FILES`.
     pub(crate) fn manifests() -> Manifests {
-        let crd = |name: &str| {
+        let crd = |name: &str, metadata: &str| {
             format!(
-                "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: {name}\n"
+                "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: {name}\n{metadata}\
+                 spec:\n  group: example.com\n  scope: Cluster\n  names: {{kind: Example, plural: examples}}\n  \
+                 versions: [{{name: v1, served: true, storage: true}}]\n"
             )
         };
         [
             (
                 "https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml".to_owned(),
-                format!(
-                    "{}  annotations:\n    gateway.networking.k8s.io/bundle-version: v1.6.3\n",
-                    crd("httproutes.gateway.networking.k8s.io")
+                crd(
+                    "httproutes.gateway.networking.k8s.io",
+                    "  annotations:\n    gateway.networking.k8s.io/bundle-version: v1.6.3\n",
                 ),
             ),
-            (format!("{SUC}/crd.yaml"), crd("plans.upgrade.cattle.io")),
+            (format!("{SUC}/crd.yaml"), crd("plans.upgrade.cattle.io", "")),
             (
                 format!("{SUC}/system-upgrade-controller.yaml"),
                 "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: system-upgrade\n---\n\
