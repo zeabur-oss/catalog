@@ -50,7 +50,7 @@ releases:
       # operator's own default is v2.0.2. The operator reads it on every
       # reconcile, so an upgrade restarts those Dragonfly pods on the new image:
       # replicas first, the master last.
-      dragonflyImage: docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.0@sha256:563b19c32763003629516770f6123fbd04b18eaa4946d24f51394a9239652dfa
+      dragonflyImage: docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.1@sha256:5fb33b152ccf54d304e1914cb6b94e0a18f06a70140762f50ed51a63de49c858
       crds:
         # The chart's default, stated: CRDs outlive the release, and with them
         # every Dragonfly object.

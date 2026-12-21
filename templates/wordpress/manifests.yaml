@@ -68,7 +68,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: wordpress
-        image: docker.io/wordpress:php8.3-fpm-alpine@sha256:82d93a279778e5307902813c402b9118521e8104459a0e350ed719f6d6c4d1ab
+        image: docker.io/wordpress:php8.3-fpm-alpine@sha256:4346c4597e9b531f8681d1263daf6b42e135755fba2dd44155a7963f09cc570a
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false
@@ -266,7 +266,7 @@ spec:
             path: ca.crt
       initContainers:
       - name: initialize-wordpress
-        image: docker.io/wordpress:php8.3-fpm-alpine@sha256:82d93a279778e5307902813c402b9118521e8104459a0e350ed719f6d6c4d1ab
+        image: docker.io/wordpress:php8.3-fpm-alpine@sha256:4346c4597e9b531f8681d1263daf6b42e135755fba2dd44155a7963f09cc570a
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false
@@ -304,7 +304,7 @@ spec:
         - -ec
         - cat /etc/ssl/cert.pem /database-ca/ca.crt > /tmp/database-ca-bundle.pem; exec docker-entrypoint.sh php-fpm -t
       - name: install-owner
-        image: docker.io/wordpress:cli-php8.3@sha256:661db880e953da051abcac6c0a769767b995a82cd52101c003ca7438dd427d7d
+        image: docker.io/wordpress:cli-php8.3@sha256:50ab25a2d8495c847057edad73787e26b8246c984d238090efe0cc001e93897c
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false
@@ -408,7 +408,7 @@ spec:
   podMetadata:
     labels:
       templates.zeabur.com/template: wordpress
-  image: docker.io/mariadb:12.3.4@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
+  image: docker.io/mariadb:12.3.4@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021
   replicas: 1
   rootPasswordSecretKeyRef:
     name: wordpress-secrets

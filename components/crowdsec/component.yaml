@@ -196,7 +196,7 @@ contributes:
           # Downloaded from plugins.traefik.io at start.
           crowdsec-bouncer:
             moduleName: github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
-            version: v1.8.4
+            version: v1.8.5
       ports:
         web:
           http:

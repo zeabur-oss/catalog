@@ -41,10 +41,10 @@ releases:
         image:
           repository: prometheus/node-exporter
           registry: quay.io
-          tag: v1.12.1@sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0
+          tag: v1.13.1@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7
         # The chart compares this version, not the tag above, with semver; any
         # release from 1.4.0 on renders the same.
-        version: 1.12.1
+        version: 1.13.1
         # Node disk use (node_filesystem_*) has no other source.
         enabled: true
         # Replaces the chart's defaultArgs: node-exporter rejects a repeated singleton flag.
@@ -116,7 +116,7 @@ releases:
         image:
           repository: kube-state-metrics/kube-state-metrics
           registry: registry.k8s.io
-          tag: v2.20.0@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b
+          tag: v2.21.0@sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47
         metricLabelsAllowlist:
           # Pods: map pods to apps. Jobs and namespaces: every label, so alert
           # rules can select them by label. kube_job_labels and

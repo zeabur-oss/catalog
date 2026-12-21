@@ -37,7 +37,7 @@ inputs:
       zh-TW: {label: MariaDB 版本, description: "MariaDB 的映像檔，以 digest 固定。新的資料庫會拿到預設值。現有的資料庫會保留原本的映像檔，直到你更新它。"}
       zh-CN: {label: MariaDB 版本, description: "MariaDB 的镜像，以 digest 固定。新的数据库会拿到默认值。现有的数据库会保留原本的镜像，直到你更新它。"}
     required: false
-    schema: {type: string, pattern: '^docker\.io/mariadb:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$', default: docker.io/mariadb:12.3.4@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba}
+    schema: {type: string, pattern: '^docker\.io/mariadb:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$', default: docker.io/mariadb:12.3.4@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021}
     patches:
       - target: {group: k8s.mariadb.com, kind: MariaDB, name: mariadb}
         patch:

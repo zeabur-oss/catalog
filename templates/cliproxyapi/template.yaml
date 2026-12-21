@@ -4,7 +4,7 @@ kind: Template
 metadata:
   name: CLIProxyAPI
   # renovate: depName=eceasy/cli-proxy-api
-  version: "v8.1.18"
+  version: "v8.1.25"
   summary: An OpenAI- and Gemini-compatible API proxy, with keys and a management page.
   locales:
     zh-TW:

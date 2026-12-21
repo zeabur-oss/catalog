@@ -16,21 +16,21 @@ e2e:
 # sha256 is the checksum of each release asset. Change it with the version.
 # scripts/ci/pins.sh, a pull request check, compares each hash with the release.
 k3s:
-  version: v1.37.3+k3s1 # renovate: github-releases k3s-io/k3s
+  version: v1.37.4+k3s1 # renovate: github-releases k3s-io/k3s
   sha256:
-    amd64: 08ff1663d3e1aa392785c3d8928a33b296ccb6753037e00b490ce35a9810ec3c # k3s
-    arm64: 7bbdc4f00188922273a26ab6309a9faa5ae197bd9665a2c30f9449a51693af84 # k3s-arm64
+    amd64: ad6b0a993104a25431e33689048daa021c446e0dbe084da22ab3efe4cea65107 # k3s
+    arm64: 01b36617b995c4f796072a711c52eb82631cb7340e0de07884b80ff6125118f0 # k3s-arm64
   installScript: ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b # install.sh at the tag
 
 rke2:
-  version: v1.37.3+rke2r1 # renovate: github-releases rancher/rke2
+  version: v1.37.4+rke2r1 # renovate: github-releases rancher/rke2
   sha256:
-    amd64: 500f3c7721f56b9a7765de6936995138e230022b94dee3b52fd2bec5eaa4eb51 # rke2.linux-amd64.tar.gz
-    arm64: 35d46007bdcffe84a8ecfacce02cf15a133e91a594951168065c248fbe7ed460 # rke2.linux-arm64.tar.gz
+    amd64: 8af15059d5073d958b6f235357a4e80833aa564b795c98a0912c515b22349d70 # rke2.linux-amd64.tar.gz
+    arm64: d8717cbe0b37c24c28de113558dd82613a632e766bab5637ed32e0884e41fd8d # rke2.linux-arm64.tar.gz
   # RKE2 ships no storage class. A run on rke2 adds this one.
   localPath:
-    version: v0.0.38 # renovate: github-releases rancher/local-path-provisioner
-    sha256: 85003e103b1582ec3e745ed89b3f6d9f92b669c8cab5324b9016014200d23fe8 # deploy/local-path-storage.yaml
+    version: v0.0.39 # renovate: github-releases rancher/local-path-provisioner
+    sha256: 6e588dc255fea9799e13e5d34336fbd84fe1d9a9700acf61c6dd6138cc754103 # deploy/local-path-storage.yaml
 
 # KubeSolo enforces no NetworkPolicy and has one node.
 kubesolo:

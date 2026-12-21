@@ -25,13 +25,13 @@ releases:
     namespace: external-secrets
     repo: https://charts.external-secrets.io
     chart: external-secrets
-    version: 2.15.0
-    chartDigest: sha256:ed94d41cc67e392ea45e370345eb491b0fdc21387f1aaaefcf8e2e6c85089e1d
+    version: 3.0.0
+    chartDigest: sha256:94fd12937d82a2c26b809b1bf4b1d1425f89ee10d9e9ff420d45891f3cbed56a
     values:
       # Pinned by digest; the chart's tag alone can move.
       image:
         repository: ghcr.io/external-secrets/external-secrets
-        tag: v2.15.0@sha256:6888f243e5f8f7592c6d7fae2a5547c9e33531441b47b53807b9093b25a00e31
+        tag: v3.0.0@sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
       # Off in the chart. Both use the health server on port 8082.
       livenessProbe:
         enabled: true
@@ -42,7 +42,7 @@ releases:
         # The same image as the controller.
         image:
           repository: ghcr.io/external-secrets/external-secrets
-          tag: v2.15.0@sha256:6888f243e5f8f7592c6d7fae2a5547c9e33531441b47b53807b9093b25a00e31
+          tag: v3.0.0@sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
         # Off in the chart. /healthz on port 8081.
         livenessProbe:
           enabled: true

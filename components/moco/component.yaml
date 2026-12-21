@@ -27,8 +27,8 @@ releases:
     namespace: moco-system
     repo: https://cybozu-go.github.io/moco/
     chart: moco
-    version: 0.28.0
-    chartDigest: sha256:98c147a7915f233c0b539824bec7d6748a177ceed25fdfbdbdf41e46d42f9fbb
+    version: 0.29.0
+    chartDigest: sha256:a5eb3e398c75c13fba2f0a05a14e290c9b35135a47ca441f807b13e90736ce9d
     values:
       # Pinned by digest; a tag alone can move.
       image:
