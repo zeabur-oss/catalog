@@ -854,8 +854,12 @@ fn crd_op(plan: &Plan) -> Op {
 
 /// Plans the install of Velero, whose CRD release `velero-crds` writes `backups.velero.io`, over
 /// that CRD as Helm made it, with the `HelmChart` of the chart as `chart` says: `None` for none,
-/// `Some(true)` for one the engine wrote, `Some(false)` for another's.
-fn plan_velero_crds(chart: Option<bool>, others: &[&str]) -> Result<Plan, PlanError> {
+/// `Some(true)` for one the engine wrote, `Some(false)` for another's. `others` are the other
+/// managers of the CRD, each with the subresource it wrote.
+fn plan_velero_crds(
+    chart: Option<bool>,
+    others: &[(&str, Option<&str>)],
+) -> Result<Plan, PlanError> {
     let mut snapshot = snapshot();
     let Release::Manifest(mut crds) =
         snapshot.components["traefik"].declaration.releases[0].clone()
@@ -876,11 +880,12 @@ fn plan_velero_crds(chart: Option<bool>, others: &[&str]) -> Result<Plan, PlanEr
     let cluster = k3s(true);
     let mut live = crd_storing("backups.velero.io", &["v1"], &["v1"]);
     live.metadata.managed_fields = Some(
-        std::iter::once(&"helm")
+        std::iter::once(&("helm", None))
             .chain(others)
-            .map(|manager| ManagedFieldsEntry {
+            .map(|(manager, subresource)| ManagedFieldsEntry {
                 manager: Some((*manager).to_owned()),
                 operation: Some("Apply".to_owned()),
+                subresource: subresource.map(str::to_owned),
                 ..ManagedFieldsEntry::default()
             })
             .collect(),
@@ -924,19 +929,20 @@ fn backups_op(plan: &Plan) -> Op {
 /// Given a CRD that Helm made for a chart, when the install of its component is planned, then the
 /// CRD release forces the apply over a `HelmChart` that the engine wrote. With no `HelmChart` it
 /// does not force it, and a person takes over the fields of `helm`. A `HelmChart` that another
-/// wrote refuses the plan. A CRD with fields of another manager is not forced either.
+/// wrote refuses the plan. A CRD with fields of another manager is not forced either, except the
+/// status, which the API server writes under the name of its binary.
 #[test]
 fn a_crd_that_helm_made_is_forced_only_for_a_chart_the_engine_wrote() {
-    assert_eq!(
-        backups_op(&plan_velero_crds(Some(true), &["kube-apiserver"]).unwrap()),
-        Op::Apply { force: true }
-    );
+    for api_server in ["kube-apiserver", "k3s"] {
+        let plan = plan_velero_crds(Some(true), &[(api_server, Some("status"))]).unwrap();
+        assert_eq!(backups_op(&plan), Op::Apply { force: true });
+    }
     assert_eq!(
         backups_op(&plan_velero_crds(None, &[]).unwrap()),
         Op::Apply { force: false }
     );
     assert_eq!(
-        backups_op(&plan_velero_crds(Some(true), &["kubectl-edit"]).unwrap()),
+        backups_op(&plan_velero_crds(Some(true), &[("kubectl-edit", None)]).unwrap()),
         Op::Apply { force: false }
     );
     assert!(matches!(

@@ -1598,14 +1598,16 @@ fn made_by_helm(kind: &str, found: &DynamicObject) -> bool {
 /// The field manager of Helm's server-side apply.
 const HELM_FIELD_MANAGER: &str = "helm";
 
-/// Whether the managers of `found` are Helm, the engine and the API server only, so that a forced
-/// apply takes fields from Helm and from no one else.
+/// Whether only Helm and the engine manage the fields of `found` outside its status, so that a
+/// forced apply takes fields from Helm and from no one else. The API server writes the status of
+/// a CRD, under the name of its binary: `k3s` on K3s, `kube-apiserver` elsewhere.
 fn only_helm_and_us(found: &DynamicObject) -> bool {
     found.metadata.managed_fields.iter().flatten().all(|m| {
-        matches!(
-            m.manager.as_deref(),
-            Some(HELM_FIELD_MANAGER | FIELD_MANAGER | "kube-apiserver")
-        )
+        m.subresource.as_deref() == Some("status")
+            || matches!(
+                m.manager.as_deref(),
+                Some(HELM_FIELD_MANAGER | FIELD_MANAGER)
+            )
     })
 }
 
