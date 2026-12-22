@@ -67,7 +67,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@9e90898ebe0f151d11f50b79c8ce7982c62f5630 # main
+        uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
       - name: Read the measurements of the release
         shell: bash
         env:
@@ -101,7 +101,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@9e90898ebe0f151d11f50b79c8ce7982c62f5630 # main
+        uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
       - name: Restore the checked downloads
         uses: ./.github/actions/e2e-downloads
       - name: iSCSI module for Longhorn
@@ -164,7 +164,7 @@ jobs:
           persist-credentials: false
       - name: Set up Nix
         if: contains(inputs.distributions, matrix.distribution)
-        uses: zeabur-oss/.github/actions/ci-setup@9e90898ebe0f151d11f50b79c8ce7982c62f5630 # main
+        uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
       - name: Restore the checked downloads
         if: contains(inputs.distributions, matrix.distribution)
         uses: ./.github/actions/e2e-downloads
@@ -198,7 +198,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@9e90898ebe0f151d11f50b79c8ce7982c62f5630 # main
+        uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
       - name: Restore the checked downloads
         uses: ./.github/actions/e2e-downloads
       # The new measurements below replace the ones of the release; the
