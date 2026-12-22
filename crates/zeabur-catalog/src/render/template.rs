@@ -16,7 +16,7 @@ pub(crate) use zeabur_catalog_e2e::templates::CLUSTER_ISSUER;
 use zeabur_catalog_e2e::templates::TemplateTest;
 use zeabur_catalog_e2e::{S3, templates};
 use zeabur_catalog_engine::template;
-use zeabur_catalog_format::input::Scalar;
+use zeabur_catalog_format::input::InputValue;
 use zeabur_catalog_format::order::OrderError;
 use zeabur_catalog_format::problem::{FieldPath, LintProblem, LintRule, Problem, Problems};
 use zeabur_catalog_format::{Catalog, TemplateDir};
@@ -29,7 +29,7 @@ pub(crate) struct E2e {
     /// The namespace it installs into.
     pub(crate) namespace: String,
     /// The input values.
-    pub(crate) inputs: BTreeMap<String, Scalar>,
+    pub(crate) inputs: BTreeMap<String, InputValue>,
     /// Test objects and additional requirements.
     pub(crate) fixture: TemplateTest,
 }

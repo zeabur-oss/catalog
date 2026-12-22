@@ -18,7 +18,7 @@ use jsonschema::paths::LocationSegment;
 use regex::Regex;
 use serde_json::Value;
 use zeabur_catalog_e2e::components::release_values_with_test;
-use zeabur_catalog_engine::inputs::{Settings, secret_key};
+use zeabur_catalog_engine::inputs::{Settings, secret_key, values_problems};
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::check::StrictProblem;
 use zeabur_catalog_format::common::Generate;
@@ -380,8 +380,8 @@ fn provision_problems(component: &Component, found: &mut Problems) {
     }
 }
 
-/// The problems of the `settings` and `generated` of each chart release of `component`, whose
-/// test data is `test`.
+/// The problems of the `settings`, `inputs` and `generated` of each chart release of `component`,
+/// whose test data is `test`.
 fn settings_problems(
     component: &Component,
     test: &Settings,
@@ -396,6 +396,7 @@ fn settings_problems(
         if !helm.settings.is_empty() {
             release_settings(helm, test, &at, found, fixture);
         }
+        release_inputs(helm, test, &at, found, fixture);
         for (j, generated) in helm.generated.iter().enumerate() {
             let mut values = helm.values.clone();
             if let Err(error) = set_path(&mut values, &generated.path, Value::Null) {
@@ -439,6 +440,36 @@ fn release_settings(
             .key("values")
             .join(field_path(error.instance_path()));
         fixture.push(at, ComponentProblem::OutsideSettings { message });
+    }
+}
+
+/// The problems of the `inputs` of `release`, at `at`: each one must fit the release's values, and
+/// take the values CI installs with.
+fn release_inputs(
+    release: &HelmRelease,
+    test: &Settings,
+    at: &FieldPath,
+    found: &mut Problems,
+    fixture: &mut Problems,
+) {
+    if let Err(problem) = template::check_values_inputs(&release.inputs, &release.values) {
+        let message = problem.message;
+        found.push(
+            at.clone().key("inputs").join(problem.at),
+            ComponentProblem::ValuesInput { message },
+        );
+        return;
+    }
+    let values = release_values_with_test(test, release, Values::new());
+    for input in &release.inputs {
+        let path = input.values_path().unwrap_or_default();
+        let at = path
+            .into_iter()
+            .fold(at.clone().key("values"), FieldPath::key);
+        for problem in values_problems(std::slice::from_ref(input), &values) {
+            let message = problem.to_string();
+            fixture.push(at.clone(), ComponentProblem::OutsideInputs { message });
+        }
     }
 }
 
@@ -621,6 +652,9 @@ fn contribution_problems(catalog: &Catalog, component: &Component, found: &mut P
 mod tests {
     use serde_json::json;
     use zeabur_catalog_format::component::Health;
+    use zeabur_catalog_format::input::{
+        Input, ItemSchema, ItemType, Operation, Patch, Scalar, Target,
+    };
     use zeabur_catalog_format::problem::ProblemKind;
 
     use super::*;
@@ -828,6 +862,112 @@ mod tests {
             ) && p.at == settings_at(&["properties", "replicaCount", "type"])),
             "{got:?}"
         );
+    }
+
+    /// The problems after `edit` to the first input of the chart of longhorn, `defaultClass`.
+    fn longhorn_input(edit: impl FnOnce(&mut Input)) -> Vec<Problem> {
+        problems("longhorn", |c| {
+            let Release::Helm(helm) = &mut c.releases[0] else {
+                panic!("longhorn starts with a chart release");
+            };
+            edit(&mut helm.inputs[0]);
+        })
+    }
+
+    /// `edit` to that input is a problem of the input at `at` of longhorn's file.
+    fn assert_refused(edit: impl FnOnce(&mut Input), at: &FieldPath) {
+        let got = longhorn_input(edit);
+        assert!(
+            got.iter().any(|p| matches!(
+                &p.kind,
+                ProblemKind::Component(ComponentProblem::ValuesInput { .. })
+            ) && p.file == component_file("longhorn")
+                && p.at == *at),
+            "{at}: {got:?}"
+        );
+    }
+
+    #[test]
+    fn an_input_of_a_chart_release_fits_the_values_it_changes() {
+        let at_input = || {
+            FieldPath::root()
+                .key("releases")
+                .index(0)
+                .key("inputs")
+                .index(0)
+        };
+        let at_operation = || at_input().key("patches").index(0).key("patch").index(0);
+        let replace = |path: &str| Operation::Replace {
+            path: path.to_owned(),
+            value: json!("$value"),
+        };
+        let patch = |operation| {
+            vec![Patch {
+                target: None,
+                patch: vec![operation],
+            }]
+        };
+        let target = Target {
+            group: None,
+            version: None,
+            kind: "ConfigMap".to_owned(),
+            name: "longhorn".to_owned(),
+        };
+        assert_refused(
+            |i| i.patches = patch(replace("/persistence/default")),
+            &at_operation(),
+        );
+        assert_refused(
+            |i| i.patches = patch(replace("/csi/attacherReplicaCount")),
+            &at_operation(),
+        );
+        assert_refused(
+            |i| i.schema.default = Some(Scalar::Boolean(true).into()),
+            &at_operation(),
+        );
+        let add = Operation::Add {
+            path: "/persistence/defaultClass".to_owned(),
+            value: json!(true),
+        };
+        assert_refused(|i| i.patches = patch(add), &at_input().key("patches"));
+        assert_refused(
+            |i| i.patches[0].target = Some(target),
+            &at_input().key("patches"),
+        );
+        let items = ItemSchema {
+            kind: ItemType::String,
+            format: None,
+        };
+        assert_refused(|i| i.schema.items = Some(items), &at_input().key("schema"));
+    }
+
+    #[test]
+    fn a_required_input_of_a_chart_release_takes_its_value_from_the_rust_fixture() {
+        let require = |c: &mut Component| {
+            let Release::Helm(helm) = &mut c.releases[0] else {
+                panic!("longhorn starts with a chart release");
+            };
+            let input = &mut helm.inputs[0];
+            input.required = true;
+            input.schema.default = None;
+            helm.values["persistence"]["defaultClass"] = Value::Null;
+        };
+        let missing = |p: &Problem| {
+            let release = FieldPath::root().key("releases").index(0);
+            matches!(
+                &p.kind,
+                ProblemKind::Component(ComponentProblem::OutsideInputs { .. })
+            ) && p.file == e2e_file("longhorn")
+                && p.at == release.key("values").key("persistence").key("defaultClass")
+        };
+        assert!(problems("longhorn", require).iter().any(missing));
+        let given = problems_with("longhorn", require, |t| {
+            t.releases.insert(
+                "longhorn".to_owned(),
+                serde_json::from_value(json!({"persistence": {"defaultClass": true}})).unwrap(),
+            );
+        });
+        assert!(!given.iter().any(missing), "{given:?}");
     }
 
     #[test]

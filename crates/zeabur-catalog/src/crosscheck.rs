@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde_json::Value;
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::Catalog;
-use zeabur_catalog_format::input::Scalar;
+use zeabur_catalog_format::input::InputValue;
 
 use crate::render::template::e2e;
 
@@ -22,7 +22,7 @@ use crate::render::template::e2e;
 #[serde(rename_all = "camelCase")]
 struct Entry {
     namespace: String,
-    inputs: BTreeMap<String, Scalar>,
+    inputs: BTreeMap<String, InputValue>,
     #[expect(
         clippy::disallowed_types,
         reason = "a template renders objects of any kind, custom resources included"

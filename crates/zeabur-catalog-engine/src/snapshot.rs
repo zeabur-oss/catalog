@@ -19,8 +19,7 @@ use k8s_openapi::jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 pub use zeabur_catalog_format::api::{ComponentFile, Entry, Index, TemplateFile};
 use zeabur_catalog_format::common::Reference;
-
-use crate::dns::is_dns_label;
+use zeabur_catalog_format::dns::is_dns_label;
 
 /// Where the API is when no mirror is set.
 pub const DEFAULT_URL: &str = "https://oss-catalog.zeabur.com/v3/";

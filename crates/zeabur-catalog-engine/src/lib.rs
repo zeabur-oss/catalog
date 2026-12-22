@@ -4,7 +4,6 @@ pub mod apply;
 pub mod cluster;
 pub mod detect;
 pub mod digest;
-pub mod dns;
 pub mod facts;
 pub mod inputs;
 pub mod install;

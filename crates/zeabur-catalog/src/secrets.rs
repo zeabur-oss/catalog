@@ -6,9 +6,9 @@
 )]
 use serde_json::Value;
 use serde_json::json;
-use zeabur_catalog_engine::dns::is_dns_label;
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::TemplateDir;
+use zeabur_catalog_format::dns::is_dns_label;
 
 /// A `List` of the Secrets that hold the generated inputs of the template `id` for `options`,
 /// with values from `random`, which fills its buffer with random bytes.
@@ -42,7 +42,7 @@ pub(crate) fn os_random(buf: &mut [u8]) -> Result<(), String> {
 mod tests {
     use zeabur_catalog_format::Catalog;
 
-    static NO_INPUTS: std::collections::BTreeMap<String, zeabur_catalog_format::input::Scalar> =
+    static NO_INPUTS: std::collections::BTreeMap<String, zeabur_catalog_format::input::InputValue> =
         std::collections::BTreeMap::new();
 
     fn options(namespace: &str) -> zeabur_catalog_engine::template::Options<'_> {

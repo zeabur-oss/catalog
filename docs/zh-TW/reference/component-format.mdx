@@ -38,7 +38,7 @@ metadata:
 每個元件目錄裡有 `README.md`、`README.zh-TW.md` 和 `README.zh-CN.md`，寫給要決定裝不裝這個元件的管理員。只能用這些二級標題，並照這個順序：`## 簡介`、`## 安裝前準備`、`## 使用方式`、`## 移除`、`## 疑難排解`（英文是 `Introduction`、`Before you install`、`Use it`、`Remove it`、`Troubleshooting`；簡體中文是 `简介`、`安装前准备`、`使用方法`、`移除`、`故障排除`）。
 
 - **簡介**（必填）說明元件做什麼、叢集什麼時候需要這個元件，以及元件的權限範圍有多大。
-- **安裝前準備**說明要在叢集外準備什麼，例如儲存桶和金鑰。有 secret 設了 `required`，或某個 release 只用自己的 `values` 通不過 `settings` 時必填。
+- **安裝前準備**說明要在叢集外準備什麼，例如儲存桶和金鑰。有 secret 設了 `required`，或某個 release 只用自己的 `values` 通不過 `settings` 或 `inputs` 時必填。
 - **使用方式**（必填）連到 Zeabur 開源版文件裡會用到這個元件的頁面，不重複那頁的內容。Zeabur 開源版沒有對應畫面的元件，寫出第一步，並連到上游文件。
 - **移除**（必填）說明移除會刪掉什麼、會留下什麼，以及要先確認什麼。
 - **疑難排解**（選填）每個問題一個 `###`。
@@ -76,6 +76,7 @@ releases:                         # installed in order
       image:
         # Every image is <tag>@sha256:<digest>; `zeabur-catalog render` enforces it.
         tag: v3.7.16@sha256:…
+    inputs: []                                  # values a person may set, as a form shows them
     settings: {...}                             # JSON Schema of the values a person may set
     generated: []                               # values Zeabur makes once, at first install
   - name: crds
@@ -125,7 +126,7 @@ provides:
 
 Helm release 有兩層。`values` 是 catalog 這一層：Zeabur 把這些值寫進元件的 `HelmChart`。使用者的修改寫進同名的 `HelmChartConfig`，helm-controller 會把修改合併到 catalog 這一層上面。mapping 會合併，list 則整個取代。
 
-`settings` 是一個 JSON Schema（draft 2020-12）物件，描述使用者可以在 release 裡設定哪些值。Zeabur 用這份 schema 產生表單。預設值寫在 `values` 裡並加上註解，不寫在 schema 裡。設了 `required` 的設定，使用者要在安裝前填好。經過 list 的路徑用 `items` 或 `prefixItems`，而且使用者要設定整個 list，因為 Helm 會整個取代 list。`zeabur-catalog check` 會檢查 `settings` 是有效的 schema、每個不再包含其他設定的設定都有 `description`，並用 `settings` 驗證 Rust 測試時實際使用的值。
+`settings` 是一個 JSON Schema（draft 2020-12）物件，描述使用者可以在 release 裡設定哪些值。release 沒有 `inputs` 時，Zeabur 用這份 schema 產生表單。預設值寫在 `values` 裡並加上註解，不寫在 schema 裡。設了 `required` 的設定，使用者要在安裝前填好。經過 list 的路徑用 `items` 或 `prefixItems`，而且使用者要設定整個 list，因為 Helm 會整個取代 list。`zeabur-catalog check` 會檢查 `settings` 是有效的 schema、每個不再包含其他設定的設定都有 `description`，並用 `settings` 驗證 Rust 測試時實際使用的值。
 
 設了 `format: namespace` 的字串是 namespace 名稱，也就是 RFC 1123 label。這種字串的 list，Zeabur 會顯示成專案選單。如果 chart 的 controller 只監看指定的 namespace，就用這種方式列出：
 
@@ -137,6 +138,28 @@ settings:
       type: array
       items: {type: string, format: namespace, description: A namespace the operator manages.}
 ```
+
+`inputs` 逐一列出表單要顯示的值，`label`、`description`、`locales`、`schema` 和 `patches` 的寫法與[範本輸入](template-format.mdx#輸入)相同。Zeabur 會用使用者的語言為每個輸入顯示一個欄位；release 有 `inputs` 時，就不再用 `settings` 產生欄位。Helm release 的每個輸入只設定 `values` 裡的一個值，所以只有一個不寫 `target` 的 patch，裡面只有一個 `add` 或 `replace`，值是 `$value`。表單把值寫進使用者那一層的同一個路徑。路徑可以用索引經過 list，這時表單會寫入整個 list。patch 無法套用到 `values`、值的型別和 `schema` 不同，或 `default` 和 `values` 裡的值不同時，`zeabur-catalog check` 會報錯。
+
+```yaml
+values:
+  persistence:
+    # local-path stays the default.
+    defaultClass: false
+inputs:
+  - name: defaultClass
+    label: Default storage class
+    description: Volumes without a storage class use Longhorn.
+    locales:
+      zh-TW: {label: 預設儲存類別, description: "沒有指定儲存類別的磁碟區會用 Longhorn。"}
+      zh-CN: {label: 默认存储类, description: "没有指定存储类的卷会用 Longhorn。"}
+    required: false
+    schema: {type: boolean, default: false}
+    patches:
+      - patch: [{op: replace, path: /persistence/defaultClass, value: $value}]
+```
+
+`settings` 用來描述輸入表達不了的內容：兩個值之間的規則，以及型別是 mapping 或 mapping list 的值。
 
 `generated` 列出 Zeabur 在第一次安裝時產生一次、寫進使用者那一層 `path` 的值。`path` 是以點分隔的 key。
 

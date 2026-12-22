@@ -331,6 +331,10 @@ pub struct HelmRelease {
     /// with the release's name. `required` names a value a person sets before install.
     #[serde(default, skip_serializing_if = "Values::is_empty")]
     pub settings: Values,
+    /// Values a person may set, one by one, each with a label. A form shows them in place of
+    /// `settings` and writes each at the path of its patch into the person's own layer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inputs: Vec<crate::input::Input>,
     /// Values an installer makes once, at the first install, and writes into the person's layer,
     /// so they never change.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

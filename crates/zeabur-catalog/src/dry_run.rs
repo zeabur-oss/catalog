@@ -261,7 +261,7 @@ fn templates(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), Strin
             let mut inputs = run.inputs.clone();
             inputs.insert(
                 NAME_INPUT.to_owned(),
-                Scalar::String(SECOND_NAME.to_owned()),
+                Scalar::String(SECOND_NAME.to_owned()).into(),
             );
             let options = zeabur_catalog_engine::template::Options {
                 namespace: &run.namespace,

@@ -24,7 +24,7 @@ use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 use zeabur_catalog_format::Contributions;
 use zeabur_catalog_format::component::{HelmRelease, InlineRelease, Release};
-use zeabur_catalog_format::input::{self, Scalar};
+use zeabur_catalog_format::input::{self, InputValue};
 use zeabur_catalog_format::values::merge as merge_values;
 
 use crate::inputs::{Resolved, SecretValue, inline_with_inputs};
@@ -532,7 +532,7 @@ fn inline_objects(
     else {
         return Ok(objects);
     };
-    let values: BTreeMap<String, Scalar> =
+    let values: BTreeMap<String, InputValue> =
         serde_json::from_value(Value::Object(own.layer.clone())).map_err(|e| e.to_string())?;
     let mut documents = objects
         .iter()

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use kube::api::DynamicObject;
 use zeabur_catalog_format::common::Reference;
 use zeabur_catalog_format::component::Component;
-use zeabur_catalog_format::input::{Input, Scalar};
+use zeabur_catalog_format::input::{Input, InputValue};
 use zeabur_catalog_format::order::{self, OrderError};
 
 use crate::{Check, Result, S3};
@@ -58,7 +58,7 @@ impl TemplateTest {
         declared: &[Input],
         domain: &str,
         issuer: Option<&str>,
-    ) -> std::result::Result<BTreeMap<String, Scalar>, String> {
+    ) -> std::result::Result<BTreeMap<String, InputValue>, String> {
         let shared = [("domain", Some(domain)), ("clusterIssuer", issuer)];
         declared
             .iter()

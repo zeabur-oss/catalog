@@ -38,7 +38,7 @@ The keys of `locales` are BCP 47 tags. `config/locales.yaml` lists the tags that
 Each component has `README.md`, `README.zh-TW.md` and `README.zh-CN.md` in its directory for the administrator who decides whether to install it. They use only these level-2 headings, in this order: `## Introduction`, `## Before you install`, `## Use it`, `## Remove it` and `## Troubleshooting` (`簡介`, `安裝前準備`, `使用方式`, `移除`, `疑難排解` in zh-TW; `简介`, `安装前准备`, `使用方法`, `移除`, `故障排除` in zh-CN).
 
 - **Introduction** (required) says what the component does, when a cluster needs it, and how far its rights reach.
-- **Before you install** says what to prepare outside the cluster, such as a bucket and its keys. It is required when a secret is `required`, or when the `values` of a release alone do not pass its `settings`.
+- **Before you install** says what to prepare outside the cluster, such as a bucket and its keys. It is required when a secret is `required`, or when the `values` of a release alone do not pass its `settings` or `inputs`.
 - **Use it** (required) links to the Zeabur OSS docs page where the component shows up, without repeating that page. A component without a Zeabur OSS screen gives its first step and links to the upstream docs.
 - **Remove it** (required) says what removal deletes, what stays, and what to check first.
 - **Troubleshooting** (optional) has one `###` per problem.
@@ -76,6 +76,7 @@ releases:                         # installed in order
       image:
         # Every image is <tag>@sha256:<digest>; `zeabur-catalog render` enforces it.
         tag: v3.7.16@sha256:…
+    inputs: []                                  # values a person may set, as a form shows them
     settings: {...}                             # JSON Schema of the values a person may set
     generated: []                               # values Zeabur makes once, at first install
   - name: crds
@@ -125,7 +126,7 @@ provides:
 
 A Helm release has two layers. Its `values` are the catalog's layer: Zeabur writes them into the component's `HelmChart`. A person's changes go into a `HelmChartConfig` with the same name, which helm-controller merges over the catalog's layer. Mappings merge, and a list replaces the whole list.
 
-`settings` is a JSON Schema (draft 2020-12) object over the values a person may set in a release. Zeabur draws its form from it. A default goes into `values` with a comment, not into the schema. A `required` setting is one that a person sets before the install. A path through a list uses `items` or `prefixItems`, and a person sets the whole list, because Helm replaces a list. `zeabur-catalog check` makes sure that `settings` is a valid schema, that every setting that holds no other setting has a `description`, and that the release `values` with the Rust test overrides pass it.
+`settings` is a JSON Schema (draft 2020-12) object over the values a person may set in a release. Zeabur draws the form of a release without `inputs` from it. A default goes into `values` with a comment, not into the schema. A `required` setting is one that a person sets before the install. A path through a list uses `items` or `prefixItems`, and a person sets the whole list, because Helm replaces a list. `zeabur-catalog check` makes sure that `settings` is a valid schema, that every setting that holds no other setting has a `description`, and that the release `values` with the Rust test overrides pass it.
 
 A string with `format: namespace` is the name of a namespace, an RFC 1123 label. Zeabur shows a list of such strings as a project picker. A chart whose controller watches chosen namespaces lists them this way:
 
@@ -137,6 +138,28 @@ settings:
       type: array
       items: {type: string, format: namespace, description: A namespace the operator manages.}
 ```
+
+`inputs` lists the values a form shows, one by one, with the `label`, `description`, `locales`, `schema` and `patches` of [template inputs](template-format.mdx#inputs). Zeabur draws a field for each, in the person's language, and doesn't draw `settings` for a release with inputs. An input of a Helm release sets one value of its `values`, so it has one patch without a `target`, with one `add` or `replace` of `$value`. The form writes the value at that path of the person's layer. A path goes through a list by index, and the form then writes the whole list. `zeabur-catalog check` refuses a patch that doesn't apply to `values`, a value of another type than the `schema`, and a `default` that `values` doesn't hold.
+
+```yaml
+values:
+  persistence:
+    # local-path stays the default.
+    defaultClass: false
+inputs:
+  - name: defaultClass
+    label: Default storage class
+    description: Volumes without a storage class use Longhorn.
+    locales:
+      zh-TW: {label: 預設儲存類別, description: "沒有指定儲存類別的磁碟區會用 Longhorn。"}
+      zh-CN: {label: 默认存储类, description: "没有指定存储类的卷会用 Longhorn。"}
+    required: false
+    schema: {type: boolean, default: false}
+    patches:
+      - patch: [{op: replace, path: /persistence/defaultClass, value: $value}]
+```
+
+`settings` says what an input can't: a rule between two values, and a value that is a mapping or a list of mappings.
 
 `generated` lists values that Zeabur makes once, at the first install, and writes at `path` into the person's layer. `path` is dotted keys into the values.
 
