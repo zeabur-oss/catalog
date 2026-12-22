@@ -1,0 +1,95 @@
+---
+title: Remove
+description: Remove a component or a template, what is deleted, what stays, and why removal can be refused.
+---
+
+Removing a component deletes the objects the catalog wrote, in the reverse order of the install. Deleting a `HelmChart` makes helm-controller uninstall its Helm release.
+
+## What stays
+
+| What stays | Why |
+| --- | --- |
+| The component's namespaces | They may hold your own objects and volumes. |
+| CRDs | Deleting a CRD deletes every object of its kind, including ones you or another component made. |
+| Secrets the catalog wrote | A later install reads their keys back. |
+| Volumes (PersistentVolumeClaims) | They hold data. |
+| The `leftovers` that the component file lists | What the upstream chart keeps when it is uninstalled, such as CRDs. See [`leftovers`](../reference/component-format.mdx). |
+
+Delete what stays by hand once you're sure you no longer need it. Removing a component that stores data, such as Longhorn, also deletes that data, so back it up first.
+
+## When removal is refused
+
+Zeabur OSS refuses to remove a component while:
+
+- another installed component needs it,
+- objects of its custom resources exist outside its namespaces, or
+- volumes use its CSI drivers.
+
+It tells you which. Remove the component that needs it first, delete or move those objects, or move the volumes, and try again. When you remove by hand, check the same three things yourself.
+
+## In Zeabur OSS
+
+Click **Manage** on the component's card, check the steps and click **Remove**. See [Remove components](https://oss.zeabur.com/docs/zeabur/cluster/components/#remove-components).
+
+## By hand
+
+<Steps>
+
+<Step>
+
+### Check what depends on it
+
+```sh
+kubectl get crd | grep <group of the component's CRDs>
+kubectl get pvc -A
+```
+
+List objects of the component's custom resources and volumes that use it, and remove or move them first.
+
+</Step>
+
+<Step>
+
+### Delete the settings and the release
+
+Delete the `HelmChartConfig` and the `HelmChart` with the name of the release. Replace `reloader` with it:
+
+```sh
+kubectl -n kube-system delete helmchartconfig reloader
+kubectl -n kube-system delete helmchart reloader
+```
+
+If you installed with Flux or Argo CD, remove the files from the repository instead, and let it prune.
+
+The export may also hold objects that are not in the chart: for example, Longhorn's `longhorn-local` StorageClass and its NetworkPolicy. Delete each of them too. Keep the `Namespace` objects, the CRDs, the Secrets and the `leftovers`. A file of what to delete is the export without those documents:
+
+```sh
+kubectl delete -f objects-to-delete.yaml
+```
+
+</Step>
+
+<Step>
+
+### Check
+
+```sh
+helm list -A
+kubectl -n reloader get all
+```
+
+The release is gone, and the namespace has no workloads left. The namespace itself stays.
+
+</Step>
+
+</Steps>
+
+## Templates
+
+Delete the objects of the file you applied:
+
+```sh
+kubectl delete -f app.yaml
+```
+
+This deletes the volumes and so the application's data. Back up first.

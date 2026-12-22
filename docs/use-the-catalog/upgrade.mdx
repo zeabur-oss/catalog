@@ -1,0 +1,86 @@
+---
+title: Upgrade
+description: Upgrade a component or a template to a new catalog version, what happens to your settings and CRDs, and how to roll back.
+---
+
+A catalog release pins every chart version and image. You upgrade a component or a template by moving to a newer catalog release. Zeabur OSS bundles one release, so new versions arrive when you upgrade Zeabur OSS. `zeaburctl` bundles one too: use the one that matches your Zeabur OSS.
+
+## Before you upgrade
+
+1. Read the component's README and the upstream release notes between the installed version and the new one. Look for a new major version, which Zeabur OSS marks as **Major version**.
+2. Back up what the component stores, and rehearse the upgrade on a copy when you can.
+3. Check that the cluster is healthy: no `HelmChart` has a failed Job, as [When something fails](troubleshoot.mdx) describes.
+
+## In Zeabur OSS
+
+When Zeabur Catalog tests a newer version than the installed one, the component's card shows both versions and an **Update to** button. Click **Manage**, check the steps and install again. See [Check what's in the cluster](https://oss.zeabur.com/docs/zeabur/cluster/components/#check-whats-in-the-cluster).
+
+## By hand
+
+<Steps>
+
+<Step>
+
+### Print the new objects and compare
+
+Update `zeaburctl` to the version that matches your Zeabur OSS, then print the component again and compare it with what is in the cluster. Replace `reloader` with the component ID:
+
+```sh
+zeaburctl components export reloader > reloader.yaml
+kubectl diff --server-side --field-manager zeabur -f reloader.yaml
+```
+
+`kubectl diff` exits with 1 when something differs. Read the difference: a changed `version` is the chart upgrade. Replace each `<name>` placeholder as you did at install.
+
+</Step>
+
+<Step>
+
+### Apply
+
+```sh
+kubectl apply --server-side --field-manager zeabur -f reloader.yaml
+```
+
+The `HelmChart`'s `spec.version` changes, and helm-controller runs a `helm-install-reloader` Job in `kube-system` that upgrades the release. Your settings stay: they are in the [`HelmChartConfig`](change-settings.mdx), which the export doesn't print or change.
+
+</Step>
+
+<Step>
+
+### Check
+
+```sh
+kubectl -n kube-system get jobs
+kubectl -n kube-system get helmchart reloader -o jsonpath='{.spec.version}'
+```
+
+The Job is `Complete`, and the second command prints the new version. If the Job fails, see [When something fails](troubleshoot.mdx).
+
+</Step>
+
+</Steps>
+
+## CRDs
+
+The catalog applies a chart's CRDs before the chart, so each upgrade brings them to the version of the chart. Zeabur OSS and the `zeabur-catalog` command do it for you.
+
+Helm doesn't. Helm installs the CRDs in a chart's `crds/` directory on the first install and never changes them after that, so a `helm upgrade` and a K3s/RKE2 `HelmChart` on its own leave the old CRDs. Argo CD only renders the chart with `helm template` and syncs everything it renders, CRDs included, so it needs no extra step. In the other cases, when you upgrade by hand, read the chart's upgrade notes for CRD changes and apply the new CRDs with `kubectl apply --server-side` before you apply the new chart version.
+
+A CRD that Helm created has Helm as its field manager. When the catalog installed the chart itself, it takes those fields over on upgrade, since both writers are the catalog. If a person or another tool also changed those CRDs, it asks first, as for any other conflict. When someone else installed the chart, kube-apiserver reports a conflict with `helm`, and you take the fields over on purpose, one CRD at a time.
+
+## Roll back
+
+To roll back a component, print the objects of a catalog release you verified before and apply them, as above. Check the data first: an upgrade may have migrated a database, and a downgrade usually needs a restore. The catalog refuses to write a CRD that drops a version that stored objects still use.
+
+## Templates
+
+A template has no controller to upgrade it: export it from the newer `zeaburctl`, compare it with the cluster and apply it. The export generates new passwords each time, so don't apply a new export over a running application. Delete the generated Secrets from the new export, then apply the rest.
+
+A setup `Job` that finished can't take a new image: Kubernetes rejects the change to its pod template with `field is immutable`. When the new export changes the image of a `Job`, delete the finished `Job` first, then apply. The `Job` runs again, so read what it does and check that running it twice is safe.
+
+```sh
+kubectl -n <project> delete job <job-name>
+```
+
+If the image of a `Job` didn't change, remove it from the export instead. See [Deploy a template](deploy-a-template.mdx#upgrade-and-roll-back).

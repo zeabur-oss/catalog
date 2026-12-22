@@ -1,0 +1,80 @@
+---
+title: 安裝元件
+description: 在 Zeabur 開源版安裝 catalog 的元件，或用 zeaburctl 印出物件，再用 kubectl、Helm、Flux 或 Argo CD 套用。
+---
+
+元件在每個叢集只安裝一次。chart 元件是由 helm-controller 安裝的 K3s/RKE2 `HelmChart`；inline 和 manifest 元件的物件則用 server-side apply 套用。要安裝範本，請看[部署範本](deploy-a-template.mdx)。
+
+## 在 Zeabur 開源版
+
+開啟 **叢集** → **元件**，在元件卡片上按 **安裝**，再照對話框操作。每個步驟見 [Zeabur 開源版文件](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/components/)。元件需要叢集上還沒有的其他元件時，對話框會把那個元件排在前面。
+
+## 手動安裝
+
+### 開始前
+
+- 安裝 `kubectl`，以及和你的 Zeabur 開源版同版本的 `zeaburctl`。`zeaburctl` 會印出你的 Zeabur 開源版所附 catalog 版本的物件。
+- 使用有執行 helm-controller 的叢集。K3s 和 RKE2 都有。其他叢集可以用 Zeabur 開源版的 chart 安裝它，或改用下面的 `helm`、`flux`、`argocd` 格式。
+- K3s 和 RKE2 可能已內建 Traefik 和 metrics-server。安裝 catalog 的版本前，先看[內建元件](packaged-components.mdx)。
+
+<Steps>
+
+<Step>
+
+### 印出物件
+
+把 `reloader` 換成元件 ID：
+
+```sh
+zeaburctl components export reloader > reloader.yaml
+```
+
+輸出是 `kube-system` 裡的 K3s/RKE2 `HelmChart`。列出多個 ID，會一個接一個印出。元件需要你提供的值會顯示為 `<name>` 佔位符，套用前先全部換成實際的值。要給其他工具用，用 `--format` 選格式：
+
+| 格式 | 印出的內容 |
+| --- | --- |
+| `helmchart`（預設） | K3s/RKE2 的 `HelmChart` 物件，由 helm-controller 安裝 |
+| `helm` | 用 `helm upgrade --install` 的 shell 指令 |
+| `flux` | Flux 的來源和 `HelmRelease` 物件 |
+| `argocd` | Argo CD 的 `Application` 物件 |
+
+這個指令不會連到叢集。元件可能需要另一個元件，寫在它的 `requires`：先印出並套用被需要的那個。
+
+</Step>
+
+<Step>
+
+### 檢查並套用
+
+```sh
+kubectl diff --server-side --field-manager zeabur -f reloader.yaml
+kubectl apply --server-side --field-manager zeabur -f reloader.yaml
+```
+
+`zeabur` 這個 field manager 表示物件是 catalog 的工具寫的，之後 Zeabur 開源版才能管理這個元件。`helm` 格式則執行印出的指令；`flux` 和 `argocd` 格式則把輸出提交到叢集讀取的儲存庫。
+
+有些匯出的內容含有 chart 的 CRD 才會新增的種類，例如 cert-manager 的 `ClusterIssuer`。第一次安裝時，`kubectl apply` 會寫入 `HelmChart`，並對這些物件回報 `no matches for kind`，因為 helm-controller 還沒裝好 CRD。照下一步等到 Job 是 `Complete`、Pod 都在執行，再把同樣的 `kubectl diff` 和 `kubectl apply` 執行一次。套用兩次是安全的。
+
+</Step>
+
+<Step>
+
+### 確認安裝成功
+
+```sh
+kubectl -n kube-system get helmchart reloader
+kubectl -n reloader get pods
+```
+
+helm-controller 會在 `kube-system` 執行 `helm-install-reloader` Job，接著 Pod 啟動。幾分鐘內，每個 Pod 的 `STATUS` 都會是 `Running`。Job 失敗時，請看[出問題時](troubleshoot.mdx)。
+
+</Step>
+
+</Steps>
+
+每份輸出的結尾是 Zeabur 為元件加的物件，例如警示規則。等元件裝好、Pod 都就緒後再套用。
+
+## 接下來
+
+- [修改元件設定](change-settings.mdx)
+- [升級](upgrade.mdx)和[移除](remove.mdx)元件

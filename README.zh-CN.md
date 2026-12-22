@@ -79,7 +79,8 @@ requires: [{capability: certificates}]   # 或 {component: <id>}
 
 单独使用 catalog：
 
-- [用 catalog 命令部署模板](docs/zh-CN/get-started/deploy-a-template.mdx)
+- [安装组件](docs/zh-CN/use-the-catalog/install-a-component.mdx)、[部署模板](docs/zh-CN/use-the-catalog/deploy-a-template.mdx)、[修改设置](docs/zh-CN/use-the-catalog/change-settings.mdx)、[升级](docs/zh-CN/use-the-catalog/upgrade.mdx)、[移除](docs/zh-CN/use-the-catalog/remove.mdx)、[K3s 和 RKE2 自带的组件](docs/zh-CN/use-the-catalog/packaged-components.mdx)和[出问题时](docs/zh-CN/use-the-catalog/troubleshoot.mdx)
+- 给编程代理用的 [`zeabur-catalog` skill](skills/zeabur-catalog/SKILL.md)
 - [组件列表](docs/zh-CN/reference/components.mdx)、[模板列表](docs/zh-CN/reference/templates.mdx)和[各发行版的差异](docs/zh-CN/reference/distributions.mdx)
 - [组件文件格式](docs/zh-CN/reference/component-format.mdx)和[模板文件格式](docs/zh-CN/reference/template-format.mdx)
 - [模板标准](docs/zh-CN/reference/template-standards.mdx)

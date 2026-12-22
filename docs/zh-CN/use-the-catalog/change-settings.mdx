@@ -1,0 +1,88 @@
+---
+title: 修改设置
+description: 在 Zeabur 开源版或 HelmChartConfig 修改组件的值，以及为什么手动 helm upgrade 的结果不会留下。
+---
+
+chart 组件的值有两层。catalog 的值在它的 `HelmChart`，你的值在 `kube-system` 里同名的 `HelmChartConfig`，放在 `spec.values`。helm-controller 会把你的这层合并到 catalog 的值之上，合并方式和 Helm 合并 values 文件相同：map 会合并，list 会整个取代。
+
+## 在 Zeabur 开源版
+
+在组件卡片上点击 **管理**，编辑 **设置值**。Zeabur 开源版会把值写进 `HelmChartConfig`。见 Zeabur 开源版文档的[修改组件的值](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/components/)。
+
+## 手动修改
+
+<Steps>
+
+<Step>
+
+### 找出 chart 的名称
+
+`HelmChart` 的名称就是 release 名称，例如 `reloader`。上游的值见 chart 自己的文档，catalog 的选择见 [`components/`](../../../components/) 里该组件的文件。
+
+```sh
+kubectl -n kube-system get helmchart
+```
+
+</Step>
+
+<Step>
+
+### 写入你的值
+
+创建或编辑同名的 `HelmChartConfig`。这个例子调高 Reloader 的内存上限：
+
+```yaml
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: reloader
+  namespace: kube-system
+spec:
+  failurePolicy: abort
+  values:
+    reloader:
+      deployment:
+        resources:
+          limits:
+            memory: 512Mi
+```
+
+`failurePolicy: abort` 让失败的 release 保持原样。配置存在时，helm-controller 从 `HelmChartConfig` 取失败策略，默认是 `reinstall`。见[`failurePolicy: abort` 的作用](troubleshoot.mdx#failurepolicy-abort-的作用)。
+
+用你自己的 field manager 应用，并先检查差异：
+
+```sh
+kubectl diff --server-side --field-manager me -f reloader-config.yaml
+kubectl apply --server-side --field-manager me -f reloader-config.yaml
+```
+
+如果 `HelmChartConfig` 已经存在，例如 Zeabur 开源版写过，`kubectl apply --server-side` 会因为别的管理者拥有的字段而冲突并停下。用 `kubectl -n kube-system get helmchartconfig reloader -o yaml --show-managed-fields` 看是谁拥有。Zeabur 开源版用 `zeabur-settings` 写 `spec.values`。保留不是你写的键，再加上你的。
+
+</Step>
+
+<Step>
+
+### 确认 helm-controller 已应用
+
+`HelmChartConfig` 改变时，helm-controller 会再运行一次 chart：
+
+```sh
+kubectl -n kube-system get jobs
+kubectl -n reloader get deployment reloader-reloader -o jsonpath='{.spec.template.spec.containers[0].resources.limits.memory}'
+```
+
+`helm-install-reloader` Job 会是 `Complete`，第二个命令会输出 `512Mi`。
+
+</Step>
+
+</Steps>
+
+## 为什么手动 `helm upgrade` 的结果不会留下
+
+`helm upgrade` 只改 release，不会改 `HelmChart` 或 `HelmChartConfig`。之后只要其中一个变了，例如你[升级](upgrade.mdx)组件，helm-controller 就会依这两个对象再运行一次 `helm upgrade`，你手动设的值就没了。想保留的值，请全部放进 `HelmChartConfig`。
+
+不要编辑 `HelmChart`。Zeabur 开源版和 `zeaburctl components export` 都会用 catalog 的值重新写入它。
+
+## 替其他组件加值的组件
+
+组件可以替另一个组件的 release 加值：例如 CrowdSec 会替 Traefik 加上插件和 middleware。Zeabur 开源版会把这些值写进目标的 release，并在你安装或移除这个组件时再写一次。对发行版内置的 chart，则写进 `HelmChartConfig`。Zeabur 开源版不会改动不是它写的 `HelmChartConfig`：它会警告，并列出要加的值。

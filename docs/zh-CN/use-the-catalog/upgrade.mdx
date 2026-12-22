@@ -1,0 +1,86 @@
+---
+title: 升级
+description: 把组件或模板升级到新的 catalog 版本，设置和 CRD 会怎么处理，以及如何回滚。
+---
+
+catalog 的每个版本都固定了所有 chart 版本和镜像。要升级组件或模板，就是换到较新的 catalog 版本。Zeabur 开源版包含一个 catalog 版本，所以新版本会随 Zeabur 开源版升级而来。`zeaburctl` 也包含一个版本，请用和你的 Zeabur 开源版相同的版本。
+
+## 升级前
+
+1. 读组件的 README，以及已安装版本到新版本之间的上游发行说明。留意新的主版本，Zeabur 开源版会标示 **大版本**。
+2. 备份组件存放的数据，可以的话先在副本上演练升级。
+3. 确认集群状况正常：没有任何 `HelmChart` 的 Job 在失败，见[出问题时](troubleshoot.mdx)。
+
+## 在 Zeabur 开源版
+
+Zeabur Catalog 测试过比已安装版本更新的版本时，组件卡片会同时显示两个版本和 **更新到** 按钮。点击 **管理**，检查步骤后再安装一次。见 Zeabur 开源版文档的[查看与安装集群组件](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/components/)。
+
+## 手动升级
+
+<Steps>
+
+<Step>
+
+### 输出新的对象并比较
+
+把 `zeaburctl` 更新到和 Zeabur 开源版相符的版本，再输出组件，和集群里的比较。把 `reloader` 换成组件 ID：
+
+```sh
+zeaburctl components export reloader > reloader.yaml
+kubectl diff --server-side --field-manager zeabur -f reloader.yaml
+```
+
+有差异时，`kubectl diff` 的结束码是 1。看一下差异：`version` 变了就是 chart 升级。`<name>` 占位符和安装时一样要换掉。
+
+</Step>
+
+<Step>
+
+### 应用
+
+```sh
+kubectl apply --server-side --field-manager zeabur -f reloader.yaml
+```
+
+`HelmChart` 的 `spec.version` 会改变，helm-controller 在 `kube-system` 运行 `helm-install-reloader` Job 来升级 release。你的设置会保留：它们在 [`HelmChartConfig`](change-settings.mdx)，导出的内容不含也不会改它。
+
+</Step>
+
+<Step>
+
+### 确认
+
+```sh
+kubectl -n kube-system get jobs
+kubectl -n kube-system get helmchart reloader -o jsonpath='{.spec.version}'
+```
+
+Job 会是 `Complete`，第二个命令会输出新版本。Job 失败时，请看[出问题时](troubleshoot.mdx)。
+
+</Step>
+
+</Steps>
+
+## CRD
+
+catalog 会先应用 chart 的 CRD，再应用 chart，所以每次升级都会把 CRD 更新到 chart 的版本。Zeabur 开源版和 `zeabur-catalog` 命令会替你做。
+
+Helm 不会。Helm 只在第一次安装时装 chart `crds/` 目录里的 CRD，之后不再更动，所以 `helm upgrade` 和单独使用的 K3s/RKE2 `HelmChart` 都会留下旧的 CRD。Argo CD 只用 `helm template` 生成内容，并同步生成的所有对象，包括 CRD，所以不需要额外的步骤。其他情况手动升级时，先看 chart 的升级说明有没有 CRD 变更，并在应用新的 chart 版本前，用 `kubectl apply --server-side` 应用新的 CRD。
+
+Helm 创建的 CRD，field manager 是 Helm。chart 是 catalog 自己装的，升级时 catalog 会直接接管这些字段，因为两边都是 catalog 写的。如果有人或其他工具也改过这些 CRD，就和其他冲突一样，会先问你。chart 是别人装的，kube-apiserver 会报告和 `helm` 冲突，这时要由你特意接管，一次一个 CRD。
+
+## 回滚
+
+要回滚组件，输出你先前验证过的 catalog 版本的对象，照上面的方式应用。先确认数据：升级可能已迁移数据库，降级通常需要恢复。如果已存放的对象还在用某个版本，catalog 不会写入丢掉该版本的 CRD。
+
+## 模板
+
+模板没有控制器替它升级：用较新的 `zeaburctl` 导出，和集群比较后应用。每次导出都会产生新的密码，所以不要把新的导出直接应用到运行中的应用。先从新的导出删掉产生的 Secret，再应用其余部分。
+
+已完成的设置 `Job` 不能换镜像：Kubernetes 会以 `field is immutable` 拒绝改它的 Pod 模板。新的导出若改了 `Job` 的镜像，先删掉已完成的 `Job` 再应用。`Job` 会再运行一次，所以先看它做什么，确认运行两次是安全的。
+
+```sh
+kubectl -n <project> delete job <job-name>
+```
+
+`Job` 的镜像没变时，改从导出内容移除它。见[部署模板](deploy-a-template.mdx#升级与回滚)。

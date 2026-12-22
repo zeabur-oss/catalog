@@ -2,7 +2,16 @@
   label: 开始使用
   pages:
     zeabur-com-templates: Zeabur 模板对照表
+- group: use-the-catalog
+  label: 使用 catalog
+  pages:
+    install-a-component: 安装组件
     deploy-a-template: 用 catalog 命令部署模板
+    change-settings: 修改设置
+    upgrade: 升级
+    remove: 移除
+    packaged-components: K3s 和 RKE2 自带的组件
+    troubleshoot: 出问题时
 - group: reference
   label: 参考
   pages:

@@ -24,11 +24,15 @@ Zeabur 開源版已經內建 catalog，不用另外安裝。在專案選擇**新
 - **元件**由叢集管理員在每個叢集安裝一次，例如 Ingress、憑證、指標和資料庫 operator。每種用途都會寫明採用的上游 chart、版本、設定，以及選擇的原因。
 - **範本**由專案成員安裝到單一 Namespace，例如 n8n、Dify、WordPress 和 PostgreSQL。範本會固定映像檔，設定資源要求與上限，並盡可能遵守 Restricted Pod Security Standard。範本也會用 `requires` 列出需要的元件。
 
-### 部署範本
+### 安裝、修改、升級和移除
 
-先驗證版本簽章，再渲染範本的物件、產生密碼，最後套用到叢集。
+用 `zeaburctl` 印出元件或範本的物件，檢查後再用 `kubectl` 套用。每項工作都有一頁說明。
 
-[用 zeaburctl 部署範本](get-started/deploy-a-template.mdx)
+- [安裝元件](use-the-catalog/install-a-component.mdx)和[部署範本](use-the-catalog/deploy-a-template.mdx)
+- [修改設定](use-the-catalog/change-settings.mdx)、[升級](use-the-catalog/upgrade.mdx)和[移除](use-the-catalog/remove.mdx)
+- [K3s 與 RKE2 內建的元件](use-the-catalog/packaged-components.mdx)和[出問題時](use-the-catalog/troubleshoot.mdx)
+
+要請程式碼代理照這些步驟操作，把 [`zeabur-catalog` skill](../../skills/zeabur-catalog/SKILL.md) 交給它。
 
 ### 有哪些內容
 

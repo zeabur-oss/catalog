@@ -24,11 +24,15 @@ Zeabur 开源版已经内置 catalog，不用另外安装。在项目中选择**
 - **组件**由集群管理员在每个集群安装一次，例如 Ingress、证书、指标和数据库 operator。每种用途都写明采用哪个上游 chart、哪个版本、哪些配置，以及原因。
 - **模板**由项目成员安装到单个 Namespace，例如 n8n、Dify、WordPress 和 PostgreSQL。模板固定镜像，设置资源请求与限制，在可行时遵循 Restricted Pod Security Standard 运行。模板用 `requires` 指定需要的组件。
 
-### 部署模板
+### 安装、修改、升级和移除
 
-验证版本的签名，渲染模板的对象，生成密码并应用到集群。
+用 `zeaburctl` 输出组件或模板的对象，检查后再用 `kubectl` 应用。每项工作都有一页说明。
 
-[用 zeaburctl 部署模板](get-started/deploy-a-template.mdx)
+- [安装组件](use-the-catalog/install-a-component.mdx)和[部署模板](use-the-catalog/deploy-a-template.mdx)
+- [修改设置](use-the-catalog/change-settings.mdx)、[升级](use-the-catalog/upgrade.mdx)和[移除](use-the-catalog/remove.mdx)
+- [K3s 和 RKE2 自带的组件](use-the-catalog/packaged-components.mdx)和[出问题时](use-the-catalog/troubleshoot.mdx)
+
+要让编程代理按这些步骤操作，把 [`zeabur-catalog` skill](../../skills/zeabur-catalog/SKILL.md) 交给它。
 
 ### 有哪些内容
 

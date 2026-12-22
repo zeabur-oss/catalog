@@ -1,0 +1,95 @@
+---
+title: 移除
+description: 移除组件或模板，哪些会删除、哪些会留下，以及为什么移除可能被拒绝。
+---
+
+移除组件时，会依安装的相反顺序删除 catalog 写入的对象。删除 `HelmChart` 会让 helm-controller 卸载它的 Helm release。
+
+## 会留下什么
+
+| 留下的内容 | 原因 |
+| --- | --- |
+| 组件的 namespace | 里面可能有你自己的对象和卷。 |
+| CRD | 删除 CRD 会删掉该种类的所有对象，包括你或其他组件创建的。 |
+| catalog 写入的 Secret | 之后再安装时会读回它们的键。 |
+| 卷（PersistentVolumeClaim） | 里面有数据。 |
+| 组件文件列出的 `leftovers` | 上游 chart 卸载后仍保留的东西，例如 CRD。见[`leftovers`](../reference/component-format.mdx)。 |
+
+确定不再需要之后，再手动删除留下的内容。移除会存放数据的组件，例如 Longhorn，也会删掉那些数据，所以请先备份。
+
+## 什么时候会被拒绝
+
+遇到下列情况时，Zeabur 开源版会拒绝移除组件：
+
+- 另一个已安装的组件需要它，
+- 它的自订资源对象存在于它的 namespace 之外，或
+- 有卷在使用它的 CSI 驱动程序。
+
+它会告诉你是哪一项。先移除需要它的组件、删除或搬走那些对象，或搬走卷，再试一次。手动移除时，请自己检查同样三项。
+
+## 在 Zeabur 开源版
+
+在组件卡片上点击 **管理**，检查步骤后点击 **移除**。见 Zeabur 开源版文档的[查看与安装集群组件](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/components/)。
+
+## 手动移除
+
+<Steps>
+
+<Step>
+
+### 检查有什么依赖它
+
+```sh
+kubectl get crd | grep <组件 CRD 的 group>
+kubectl get pvc -A
+```
+
+列出组件自订资源的对象，以及使用它的卷，先移除或搬走。
+
+</Step>
+
+<Step>
+
+### 删除设置和 release
+
+删除 release 同名的 `HelmChartConfig` 和 `HelmChart`。把 `reloader` 换成它的名称：
+
+```sh
+kubectl -n kube-system delete helmchartconfig reloader
+kubectl -n kube-system delete helmchart reloader
+```
+
+如果用 Flux 或 Argo CD 安装，改从仓库移除文件，让它们清理。
+
+导出的内容可能还有 chart 以外的对象：例如 Longhorn 的 `longhorn-local` StorageClass 和它的 NetworkPolicy。这些也要删。保留 `Namespace` 对象、CRD、Secret 和 `leftovers`。要删的对象文件，就是把导出内容去掉这些文档后剩下的：
+
+```sh
+kubectl delete -f objects-to-delete.yaml
+```
+
+</Step>
+
+<Step>
+
+### 确认
+
+```sh
+helm list -A
+kubectl -n reloader get all
+```
+
+release 已不见，namespace 里也没有工作负载。namespace 本身会留下。
+
+</Step>
+
+</Steps>
+
+## 模板
+
+删除你应用的文件里的对象：
+
+```sh
+kubectl delete -f app.yaml
+```
+
+这会删掉卷，也就是应用的数据。请先备份。
