@@ -43,7 +43,7 @@ impl Subject<'_> {
     pub fn uses_s3(self) -> bool {
         let store = S3::placeholder();
         match self {
-            Self::Component(id) => components::test(id, &store).s3,
+            Self::Component(id) => components::test(id, &store).s3 != components::StoreUse::None,
             Self::Template(id) => templates::test(id, &store).s3,
         }
     }
@@ -177,7 +177,10 @@ impl Trial<'_> {
     ) -> Result {
         for id in ordered.iter().filter(|id| !existing.contains(*id)) {
             let fixture = components::test(id, &S3::placeholder());
-            if fixture.s3 {
+            if fixture.s3 == components::StoreUse::Install
+                || (fixture.s3 == components::StoreUse::Check
+                    && matches!(subject, Subject::Component(name) if name == id))
+            {
                 self.ctx.store = s3::start(&mut self.ctx).await?;
             }
             if let Some(script) = fixture.node_setup {

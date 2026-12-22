@@ -336,6 +336,7 @@ mod tests {
         .unwrap();
         assert!(selected.contains("template::dify"));
         assert!(selected.contains("component::velero"));
+        assert!(selected.contains("component::cloudnative-pg"));
         assert!(!selected.contains("component::seaweedfs-operator"));
     }
 
