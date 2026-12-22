@@ -91,11 +91,18 @@ jobs:
           else
             IFS=. read -r major minor patch <<< "${latest#v}"
             version="v$major.$minor.$((patch + 1))"
-            pending=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head ci/release-version --json number --jq '.[].number')
+            # Refresh the same PR from main, keeping a manually requested version.
+            pending=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head release/next \
+              --json title,isCrossRepository --jq '.[] | select(.isCrossRepository == false) | .title')
             if [[ -n $pending ]]; then
-              echo "Waiting for the existing version PR"
-              release=false
-            elif git diff --quiet "$latest" HEAD; then
+              if [[ ! $pending =~ ^chore\(release\):[[:space:]](v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+                echo "::error::unexpected release/next title"
+                exit 1
+              fi
+              version=${BASH_REMATCH[1]}
+              [[ $(printf '%s\n' "$latest" "$version" | sort -V | head -n 1) == "$latest" && $version != "$latest" ]] || exit 1
+            fi
+            if git diff --quiet "$latest" HEAD; then
               echo "main has the files of $latest; nothing to release"
               release=false
             fi
@@ -124,15 +131,6 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Create a bot token
-        id: token
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        with:
-          client-id: ${{ vars.ZEABUR_OSS_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.ZEABUR_OSS_BOT_PRIVATE_KEY }}
-          repositories: catalog
-          permission-contents: write
-          permission-pull-requests: write
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -143,22 +141,34 @@ jobs:
         run: |
           sed -i "s/^version = .*/version = \"${VERSION#v}\"/" Cargo.toml
           nix develop -c cargo update --workspace
+      - name: Report release dependencies
+        id: pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          nix develop -c bun install --frozen-lockfile
+          delimiter=$(uuidgen)
+          {
+            echo "report<<$delimiter"
+            nix develop -c bun x zeabur-oss-release deps-report
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
       - name: Open or update the version pull request
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        uses: zeabur-oss/.github/actions/bot-pr@442e671a54e634544f1608c93ad1ed62f72e3ff6 # main
         with:
-          token: ${{ steps.token.outputs.token }}
-          # Commits through the API as zeabur-oss-bot, which the sign-off must name for DCO.
-          sign-commits: true
-          branch: ci/release-version
+          client-id: ${{ vars.ZEABUR_OSS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ZEABUR_OSS_BOT_PRIVATE_KEY }}
+          branch: release/next
           add-paths: |
             Cargo.toml
             Cargo.lock
           title: "chore(release): ${{ env.VERSION }}"
-          commit-message: |
-            chore(release): ${{ env.VERSION }}
+          body: |
+            Merge to test main and tag the tested commit.
 
-            Signed-off-by: zeabur-oss-bot[bot] <349476329+zeabur-oss-bot[bot]@users.noreply.github.com>
-          body: Merge this PR to run the full release tests on main and tag the tested commit.
+            ### Release dependencies
+
+            ${{ steps.pins.outputs.report }}
 
   e2e-kind:
     needs: plan
