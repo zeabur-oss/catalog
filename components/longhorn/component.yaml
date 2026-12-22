@@ -106,7 +106,7 @@ releases:
     inputs:
       - name: defaultClass
         label: Default storage class
-        description: Volumes that name no storage class use Longhorn. Leave it off while another default class exists, such as local-path on K3s.
+        description: Volumes without a storage class use Longhorn. Leave it off if another default class exists, such as local-path on K3s.
         locales:
           zh-TW: {label: 預設儲存類別, description: "沒有指定儲存類別的磁碟區會用 Longhorn。已經有別的預設類別時請保持關閉，例如 K3s 的 local-path。"}
           zh-CN: {label: 默认存储类, description: "没有指定存储类的卷会用 Longhorn。已经有别的默认存储类时请保持关闭，例如 K3s 的 local-path。"}
@@ -116,10 +116,10 @@ releases:
           - patch: [{op: replace, path: /persistence/defaultClass, value: $value}]
       - name: defaultReplicaCount
         label: Copies of each volume
-        description: How many copies of each new volume Longhorn keeps, each on another node. Use 3 with three or more nodes, 2 with two and 1 with one. Existing volumes keep their count, which you change in the Longhorn UI.
+        description: How many copies of each new volume Longhorn keeps, each on a different node. Use 3 with three or more nodes, 2 with two and 1 with one. Existing volumes keep their count, which you can change in the Longhorn UI.
         locales:
-          zh-TW: {label: 每個磁碟區的副本數, description: "每個新磁碟區在 Longhorn 保留幾份，每份放在不同節點。三個節點以上填 3，兩個節點填 2，單一節點填 1。既有磁碟區的份數不變，請到 Longhorn UI 修改。"}
-          zh-CN: {label: 每个卷的副本数, description: "每个新卷在 Longhorn 保留几份，每份放在不同节点。三个节点以上填 3，两个节点填 2，单个节点填 1。已有卷的份数不变，请到 Longhorn UI 修改。"}
+          zh-TW: {label: 每個磁碟區的副本數, description: "每個新磁碟區在 Longhorn 保留幾份，每份放在不同節點。三個節點以上填 3，兩個節點填 2，單一節點填 1。既有磁碟區的份數不變，要改請到 Longhorn UI。"}
+          zh-CN: {label: 每个卷的副本数, description: "每个新卷在 Longhorn 保留几份，每份放在不同节点。三个节点以上填 3，两个节点填 2，单个节点填 1。已有卷的份数不变，要改请到 Longhorn UI。"}
         required: false
         schema: {type: integer, minimum: 1, maximum: 20, default: 1}
         patches:
@@ -165,7 +165,7 @@ releases:
         patches:
           - patch: [{op: replace, path: /csi/snapshotterReplicaCount, value: $value}]
       - name: globalManagerReplicas
-        label: Pods of the global manager
+        label: Global manager pods
         description: One is active. The others take over when its node is down.
         locales:
           zh-TW: {label: 全域管理程式的 Pod 數, description: "其中一個運作，其餘在它的節點停機時接手。"}
