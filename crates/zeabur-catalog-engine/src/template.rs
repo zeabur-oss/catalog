@@ -442,7 +442,8 @@ fn check_values_patch(
     if let Some(held) = held {
         let value = InputValue::deserialize(held)
             .map_err(|_err| format!("{path} holds no value an input can set"))?;
-        if !value.is_empty()
+        // An empty string stands for no value where a string goes.
+        if !(schema.kind == ValueType::String && value.is_empty())
             && let Some(problem) = schema.problem(&value)
         {
             return Err(format!("{path} holds {value}: {problem}"));

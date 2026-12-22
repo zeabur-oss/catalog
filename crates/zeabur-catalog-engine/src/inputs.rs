@@ -412,8 +412,9 @@ pub fn chart_problems(release: &HelmRelease, values: &Map<String, Value>) -> Vec
 pub fn values_problems(inputs: &[Input], values: &Map<String, Value>) -> Vec<SettingsProblem> {
     chart_inputs(inputs)
         .filter_map(|ReleaseInput { input, path }| {
-            // Helm takes a null out of the values.
-            let value = value_at(values, path.iter().map(String::as_str)).filter(|v| !v.is_null());
+            // Helm takes a null out of the values, and gets an empty string as it is.
+            let value = value_at(values, path.iter().map(String::as_str))
+                .filter(|v| !(v.is_null() || input.required && is_empty(v)));
             let unmet = unmet(&input, value)?;
             let at = path.join(".");
             Some(SettingsProblem { at, unmet })
@@ -421,19 +422,21 @@ pub fn values_problems(inputs: &[Input], values: &Map<String, Value>) -> Vec<Set
         .collect()
 }
 
-/// Why `value` does not do for `input`. An empty string is no value.
+/// Why `value` does not do for `input`; `None` is no value.
 fn unmet(input: &Input, value: Option<&Value>) -> Option<Unmet> {
-    let given = value
-        .map(|v| InputValue::deserialize(v).ok())
-        .filter(|v| !v.as_ref().is_some_and(InputValue::is_empty));
-    let Some(value) = given else {
+    let Some(value) = value else {
         return input.required.then_some(Unmet::Required);
     };
-    value
+    InputValue::deserialize(value)
         .map_or(Some(ValueProblem::Type(input.schema.kind)), |v| {
             input.schema.problem(&v)
         })
         .map(Unmet::Input)
+}
+
+/// Whether `value` is the empty string.
+fn is_empty(value: &Value) -> bool {
+    value.as_str() == Some("")
 }
 
 /// The JSON Schema of an inline release's values: an object with one property per input, with
@@ -488,9 +491,10 @@ fn input_problems(inputs: &[Input], layer: &Map<String, Value>) -> Vec<SettingsP
         .keys()
         .filter(|name| !inputs.iter().any(|i| &i.name == *name))
         .map(|name| problem(name, Unmet::NoInput));
-    let wrong = inputs
-        .iter()
-        .filter_map(|i| Some(problem(&i.name, unmet(i, layer.get(&i.name))?)));
+    let wrong = inputs.iter().filter_map(|i| {
+        let value = layer.get(&i.name).filter(|v| !is_empty(v));
+        Some(problem(&i.name, unmet(i, value)?))
+    });
     unknown.chain(wrong).collect()
 }
 
@@ -1058,6 +1062,25 @@ mod tests {
             problems.iter().map(|p| p.at.as_str()).collect::<Vec<_>>(),
             ["storageClass"]
         );
+    }
+
+    #[test]
+    fn an_empty_string_reaches_helm_so_a_chart_release_takes_it_only_for_a_string() {
+        let refused = |kind: &str| {
+            let input: Input = serde_json::from_value(chart_input(
+                "a",
+                false,
+                &json!({"type": kind}),
+                &json!({"op": "add", "path": "/a", "value": "$value"}),
+            ))
+            .unwrap();
+            let empty = map(json!({"a": ""}));
+            assert_eq!(input_problems(std::slice::from_ref(&input), &empty), []);
+            !values_problems(&[input], &empty).is_empty()
+        };
+        assert!(!refused("string"));
+        assert!(refused("integer"));
+        assert!(refused("boolean"));
     }
 
     #[test]
