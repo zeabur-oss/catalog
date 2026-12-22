@@ -120,9 +120,9 @@ v0.5.1 及之前的版本由 `zeabur-oss/.github` 的 `release.yml` 簽署，驗
 
 `.github/workflows/release.yml` 每天在 `main` 上執行一次：
 
-1. `main` 的檔案和最新版本 tag 相同時就停止。
+1. `main` 的檔案和最新版本 tag 相同時就停止。有變更時，bot 會開 PR，把 `Cargo.toml` 和 `Cargo.lock` 更新到下一個修補版本或指定版本。維護者合併 PR 後，工作流程會自動執行測試並發版。
 2. 對過時的元件和範本跑完整的 e2e：kind 1 節點和 3 節點、k3s、RKE2、KubeSolo。過時指的是最新版本裡沒有對應目前輸入的通過測量。有 job 失敗時，不發布任何東西，並開啟或更新「The daily release failed」issue。隔天會再試一次。
-3. 把新的測量和最新版本的測量合併，再由 zeabur-oss-bot 用最新版本的 patch + 1 為 `main` 上測過的 commit 打 tag。tag 不會指向還沒通過測試的元件或範本。
+3. 把新的測量和最新版本的測量合併，再由 zeabur-oss-bot 用合併後的工作區版本 為 `main` 上測過的 commit 打 tag。tag 不會指向還沒通過測試的元件或範本。
 4. tag 會再執行一次這個工作流程：只從有簽章的 Nix 快取（例如 cache.nixos.org）取得套件，其餘從原始碼建置。合併後的測量以 `measurements.tar.gz` 放進發布檔案。接著簽署並證明 `SHA256SUMS`，用已合併 pull request 的標題作為說明發布版本，再把 API 發布到 `/v3/`。
 
 維護者也可以手動發布：
