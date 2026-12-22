@@ -9,7 +9,7 @@
 # template has an empty matrix and skips the job, so require smoke-ok, which fails only when a
 # smoke job failed. CONTRIBUTING.md lists what each tier checks.
 # full is e2e.yml, which release.yml calls once a day.
-name: ci
+name: CI
 
 on:
   push:
@@ -35,6 +35,7 @@ concurrency:
 
 jobs:
   lint:
+    name: Lint and static analysis
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -42,12 +43,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'merge_group' && '0' || '1' }}
       - name: Set up Nix
         uses: zeabur-oss/.github/actions/ci-setup@9e90898ebe0f151d11f50b79c8ce7982c62f5630 # main
+      - name: Check release dependencies
+        if: github.head_ref == 'release/next' || github.event_name == 'merge_group'
+        uses: zeabur-oss/.github/actions/release-check@89908012fba446e41eaf03cc7307ba319e2af913 # main
       - name: Lint
         run: nix develop -c scripts/ci/lint.sh
 
   rust:
+    name: Rust checks and tests
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -61,6 +67,7 @@ jobs:
         run: nix develop -c scripts/ci/rust.sh
 
   check:
+    name: Validate catalog and upgrades
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -76,6 +83,7 @@ jobs:
         run: nix develop -c scripts/ci/check.sh
 
   release:
+    name: Build release bundle
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     steps:
@@ -100,6 +108,7 @@ jobs:
 
   # The hashes in config/kubernetes.yaml against GitHub's digests of the pinned releases.
   pins:
+    name: Verify pinned downloads
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -115,10 +124,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   docs:
+    name: Documentation
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - uses: zeabur-oss/website/.github/actions/docs-check@d7d810760c03ffba170217f919d06362fbc9f032 # main
+      - name: Validate documentation
+        uses: zeabur-oss/website/.github/actions/docs-check@d7d810760c03ffba170217f919d06362fbc9f032 # main
 
   ok:
     name: check / ok
@@ -126,13 +137,16 @@ jobs:
     needs: [lint, rust, check, release, pins, docs]
     runs-on: ubuntu-slim
     timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
-      - name: Fail if a job failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
-
+      - name: Report failed jobs
+        uses: zeabur-oss/.github/actions/ci-result@89908012fba446e41eaf03cc7307ba319e2af913 # main
+        with:
+          results: ${{ toJSON(needs) }}
 
   smoke-matrix:
+    name: Select smoke tests
     if: github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.tests != '')
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -170,7 +184,6 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.smoke-matrix.outputs.matrix).include }}
-    name: smoke ${{ matrix.tests }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -183,7 +196,7 @@ jobs:
       - name: iSCSI module for Longhorn
         if: contains(matrix.tests, 'longhorn')
         run: sudo modprobe iscsi_tcp
-      - name: e2e
+      - name: Smoke test ${{ matrix.tests }}
         env:
           TESTS: ${{ matrix.tests }}
         run: |
@@ -196,7 +209,10 @@ jobs:
     needs: [smoke-matrix, smoke]
     runs-on: ubuntu-slim
     timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
-      - name: Fail if a smoke job failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
+      - name: Report failed jobs
+        uses: zeabur-oss/.github/actions/ci-result@89908012fba446e41eaf03cc7307ba319e2af913 # main
+        with:
+          results: ${{ toJSON(needs) }}

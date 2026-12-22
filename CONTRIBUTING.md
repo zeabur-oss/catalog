@@ -59,8 +59,9 @@ to save the result.
 
 `.github/workflows/release.yml` checks `main` once a day:
 
-1. It stops when `main` has the files of the latest release tag. Otherwise the bot opens a version PR for
-   `Cargo.toml` and `Cargo.lock`. Merge it to start the release tests.
+1. It stops when `main` has the files of the latest release tag. Otherwise the bot opens
+   `release/next` for `Cargo.toml` and `Cargo.lock`. Review the dependency table and merge
+   after the required checks pass. Catalog uses the daily file diff instead of changesets.
 2. It runs `full` (`.github/workflows/e2e.yml`) on what is stale against the latest release's
    measurements. When a job fails, it releases nothing and opens or updates the issue "The daily
    release failed" with the failed jobs and the run. The next day's run tries again; fix or revert
