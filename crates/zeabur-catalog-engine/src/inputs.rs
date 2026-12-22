@@ -412,17 +412,18 @@ pub fn chart_problems(release: &HelmRelease, values: &Map<String, Value>) -> Vec
 pub fn values_problems(inputs: &[Input], values: &Map<String, Value>) -> Vec<SettingsProblem> {
     chart_inputs(inputs)
         .filter_map(|ReleaseInput { input, path }| {
-            let unmet = unmet(&input, value_at(values, path.iter().map(String::as_str)))?;
+            // Helm takes a null out of the values.
+            let value = value_at(values, path.iter().map(String::as_str)).filter(|v| !v.is_null());
+            let unmet = unmet(&input, value)?;
             let at = path.join(".");
             Some(SettingsProblem { at, unmet })
         })
         .collect()
 }
 
-/// Why `value` does not do for `input`. A null or an empty string is no value.
+/// Why `value` does not do for `input`. An empty string is no value.
 fn unmet(input: &Input, value: Option<&Value>) -> Option<Unmet> {
     let given = value
-        .filter(|v| !v.is_null())
         .map(|v| InputValue::deserialize(v).ok())
         .filter(|v| !v.as_ref().is_some_and(InputValue::is_empty));
     let Some(value) = given else {
@@ -1037,6 +1038,25 @@ mod tests {
                 vec!["host"],
                 vec!["watch"]
             ]
+        );
+    }
+
+    #[test]
+    fn a_null_is_a_problem_of_an_inline_release_and_no_value_of_a_chart_release() {
+        let input: Input = serde_json::from_value(chart_input(
+            "storageClass",
+            false,
+            &json!({"type": "string"}),
+            &json!({"op": "add", "path": "/storageClass", "value": "$value"}),
+        ))
+        .unwrap();
+        let null = map(json!({"storageClass": null}));
+        let inputs = [input];
+        assert_eq!(values_problems(&inputs, &null), []);
+        let problems = input_problems(&inputs, &null);
+        assert_eq!(
+            problems.iter().map(|p| p.at.as_str()).collect::<Vec<_>>(),
+            ["storageClass"]
         );
     }
 
