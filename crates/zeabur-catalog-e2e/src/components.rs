@@ -6,13 +6,24 @@ use zeabur_catalog_format::values::{Values, merge, release_values};
 
 use crate::{Check, S3};
 
+/// When the component needs the HTTPS store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StoreUse {
+    /// No S3 dependency.
+    None,
+    /// Helm settings need credentials even when installed for another subject.
+    Install,
+    /// Only the component's own functional check accesses S3.
+    Check,
+}
+
 /// The test data for a component.
 #[derive(Debug)]
 pub(crate) struct ComponentTest {
     /// The person's Helm values and Secret keys.
     pub(crate) settings: Settings,
     /// The component needs the HTTPS object store.
-    pub(crate) s3: bool,
+    pub(crate) s3: StoreUse,
     /// A script to run on each node before installation.
     pub(crate) node_setup: Option<&'static str>,
     /// Its health checks can pass with the test inputs.
@@ -30,7 +41,7 @@ impl Default for ComponentTest {
     fn default() -> Self {
         Self {
             settings: Settings::default(),
-            s3: false,
+            s3: StoreUse::None,
             node_setup: None,
             health: true,
             security: "baseline",

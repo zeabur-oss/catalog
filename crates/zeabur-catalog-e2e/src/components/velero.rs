@@ -43,7 +43,7 @@ pub(super) fn test(store: &S3) -> ComponentTest {
             ]
             .into(),
         },
-        s3: true,
+        s3: super::StoreUse::Install,
         check: Some(|ctx| Box::pin(check(ctx))),
         reinstall: Some(|ctx| Box::pin(after_reinstall(ctx))),
         ..ComponentTest::default()
