@@ -154,7 +154,7 @@ jobs:
             echo "$delimiter"
           } >> "$GITHUB_OUTPUT"
       - name: Open or update the version pull request
-        uses: zeabur-oss/.github/actions/bot-pr@6ca074e8b4c52c23895d5b0d8bbe03c35539c0a2 # main
+        uses: zeabur-oss/.github/actions/bot-pr@89908012fba446e41eaf03cc7307ba319e2af913 # main
         with:
           client-id: ${{ vars.ZEABUR_OSS_BOT_CLIENT_ID }}
           private-key: ${{ secrets.ZEABUR_OSS_BOT_PRIVATE_KEY }}
