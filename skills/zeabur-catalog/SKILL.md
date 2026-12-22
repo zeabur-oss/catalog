@@ -5,7 +5,7 @@ description: Install, change the settings of, upgrade or remove a Zeabur Catalog
 
 # Zeabur Catalog by hand
 
-A chart component is a K3s/RKE2 `HelmChart` in `kube-system` that helm-controller runs. The person's settings are the `spec.values` of the `HelmChartConfig` with the same name. Templates are plain objects. The steps are in the guide; this skill says what to check before each write.
+With the default `helmchart` format, a chart component is a K3s/RKE2 `HelmChart` in `kube-system` that helm-controller runs. The person's settings are the `spec.values` of the `HelmChartConfig` with the same name. Templates are plain objects. The steps are in the guide; this skill says what to check before each write.
 
 Guide: https://github.com/zeabur-oss/catalog/blob/main/docs/use-the-catalog/
 
@@ -16,6 +16,7 @@ Rules for every task:
 - Run `kubectl diff --server-side --field-manager zeabur -f <file>` before each `apply`, show the person the difference, and wait for a yes.
 - Ask the person for the value of each `<name>` placeholder in the output. Put their answer in its place.
 - Write only what `zeaburctl` prints. Choose no chart version, edit no `HelmChart` and run no `helm install` of your own.
+- The steps after "Install a component" are for the `helmchart` format. For a component installed with `helm`, `flux` or `argocd`, there is no `HelmChart`, `HelmChartConfig` or `helm-install-<name>` Job: change, upgrade or remove it with that tool, and still follow the rules about CRDs, data and asking first.
 
 ## Install a component
 
@@ -24,8 +25,13 @@ Steps: [install-a-component](https://github.com/zeabur-oss/catalog/blob/main/doc
 1. If the cluster is K3s or RKE2 and the component is one the distribution packages (Traefik, metrics-server), read [packaged-components](https://github.com/zeabur-oss/catalog/blob/main/docs/use-the-catalog/packaged-components.mdx). Turning the packaged one off deletes its CRDs and objects: ask first.
 2. If the file names a `requires` component the cluster lacks, install it first.
 3. Ask for the format: `helmchart` on K3s and RKE2, `flux` or `argocd` when the cluster is managed by them, else `helm`.
-4. Run `kubectl get helmchart -n kube-system <name>`. If it exists and `app.kubernetes.io/managed-by` is not `zeabur`, someone else owns it: stop and ask.
-5. Diff and apply. A first install can report `no matches for kind` for objects of the chart's CRDs: wait for the Job, then diff and apply again. Check that the Job `helm-install-<name>` is `Complete` and the pods run.
+4. Check that nobody else installed it. Run `kubectl get helmchart -n kube-system <name>` if the cluster has that kind, and `helm list -A`. If a `HelmChart` exists and `app.kubernetes.io/managed-by` is not `zeabur`, or a Helm release of the same chart exists with no `HelmChart`, someone else owns it: stop and ask.
+5. Install and check it, by format:
+   - `helmchart`: diff and apply. A first install can report `no matches for kind` for objects of the chart's CRDs: wait for the Job, then diff and apply again. Check that the Job `helm-install-<name>` is `Complete`.
+   - `helm`: show the person the printed commands, and run them after a yes. Check that `helm status <name> -n <ns>` says `deployed`.
+   - `flux`: commit the output to the repository the cluster reads, after a yes. Check that the `HelmRelease` is `Ready`.
+   - `argocd`: commit the output the same way. Check that the `Application` is `Synced` and `Healthy`.
+6. Check that the pods run.
 
 ## Change settings
 
