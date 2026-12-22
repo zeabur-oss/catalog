@@ -18,7 +18,7 @@ use jsonschema::paths::LocationSegment;
 use regex::Regex;
 use serde_json::Value;
 use zeabur_catalog_e2e::components::release_values_with_test;
-use zeabur_catalog_engine::inputs::{Settings, secret_key};
+use zeabur_catalog_engine::inputs::{Settings, secret_key, values_problems};
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::check::StrictProblem;
 use zeabur_catalog_format::common::Generate;
@@ -380,8 +380,8 @@ fn provision_problems(component: &Component, found: &mut Problems) {
     }
 }
 
-/// The problems of the `settings` and `generated` of each chart release of `component`, whose
-/// test data is `test`.
+/// The problems of the `settings`, `inputs` and `generated` of each chart release of `component`,
+/// whose test data is `test`.
 fn settings_problems(
     component: &Component,
     test: &Settings,
@@ -396,6 +396,7 @@ fn settings_problems(
         if !helm.settings.is_empty() {
             release_settings(helm, test, &at, found, fixture);
         }
+        release_inputs(helm, test, &at, found, fixture);
         for (j, generated) in helm.generated.iter().enumerate() {
             let mut values = helm.values.clone();
             if let Err(error) = set_path(&mut values, &generated.path, Value::Null) {
@@ -439,6 +440,33 @@ fn release_settings(
             .key("values")
             .join(field_path(error.instance_path()));
         fixture.push(at, ComponentProblem::OutsideSettings { message });
+    }
+}
+
+/// The problems of the `inputs` of `release`, at `at`: each one must fit the release's values, and
+/// take the values CI installs with.
+fn release_inputs(
+    release: &HelmRelease,
+    test: &Settings,
+    at: &FieldPath,
+    found: &mut Problems,
+    fixture: &mut Problems,
+) {
+    if let Err(problem) = template::check_values_inputs(&release.inputs, &release.values) {
+        let message = problem.message;
+        found.push(
+            at.clone().key("inputs").join(problem.at),
+            ComponentProblem::ValuesInput { message },
+        );
+        return;
+    }
+    let values = release_values_with_test(test, release, Values::new());
+    for problem in values_problems(&release.inputs, &values) {
+        let message = problem.to_string();
+        fixture.push(
+            at.clone().key("values"),
+            ComponentProblem::OutsideInputs { message },
+        );
     }
 }
 

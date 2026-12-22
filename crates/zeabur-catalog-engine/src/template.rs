@@ -18,13 +18,15 @@ use regex_syntax::ast::{
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use zeabur_catalog_format::common::Generate;
+use zeabur_catalog_format::dns::is_dns_label;
 use zeabur_catalog_format::input::{
-    self, ApplyError, Input, Operation, Scalar, VALUE, ValueProblem, ValueSchema, ValueType,
+    self, ApplyError, Input, InputValue, ItemType, Operation, Scalar, VALUE, ValueProblem,
+    ValueSchema, ValueType,
 };
+use zeabur_catalog_format::problem::FieldPath;
 use zeabur_catalog_format::template::{Group, Published};
 use zeabur_catalog_format::{Template, TemplateDir};
 
-use crate::dns::is_dns_label;
 use crate::services::{self, Derived};
 
 /// The label that names the instance of a template; `kubectl delete -l` finds every object.
@@ -40,7 +42,7 @@ pub struct Options<'a> {
     /// The namespace the objects go in.
     pub namespace: &'a str,
     /// The values of the inputs that are not generated.
-    pub inputs: &'a BTreeMap<String, Scalar>,
+    pub inputs: &'a BTreeMap<String, InputValue>,
 }
 
 /// Why a template does not render.
@@ -114,10 +116,13 @@ impl RenderError {
             ApplyError::Generated(input) => Self::Generated(input),
             ApplyError::Unknown(input) => Self::UnknownInput(input),
             ApplyError::Value { input, problem } => Self::Value { input, problem },
-            e @ (ApplyError::Target { .. } | ApplyError::Patch { .. }) => Self::Broken {
-                template: id.to_owned(),
-                detail: e.to_string(),
-            },
+            e
+            @ (ApplyError::NoTarget(_) | ApplyError::Target { .. } | ApplyError::Patch { .. }) => {
+                Self::Broken {
+                    template: id.to_owned(),
+                    detail: e.to_string(),
+                }
+            }
         }
     }
 }
@@ -131,7 +136,7 @@ pub const NAME_INPUT: &str = "name";
 pub fn labels(
     id: &str,
     template: &Template,
-    inputs: &BTreeMap<String, Scalar>,
+    inputs: &BTreeMap<String, InputValue>,
 ) -> BTreeMap<String, String> {
     let instance = inputs
         .get(NAME_INPUT)
@@ -291,19 +296,20 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
             return Err(format!("input {name} patches nothing"));
         }
         for patch in &input.patches {
+            let target = patch
+                .target
+                .as_ref()
+                .ok_or_else(|| format!("input {name}: a patch has no target"))?;
             let (object, secret) = match (
-                input::target(objects, &patch.target),
-                input::target(&secrets, &patch.target),
+                input::target(objects, target),
+                input::target(&secrets, target),
             ) {
                 (Some(index), None) => (objects.get(index), false),
                 (None, Some(index)) => (secrets.get(index), true),
                 _ => (None, false),
             };
             let object = object.ok_or_else(|| {
-                format!(
-                    "input {name} patches {}, which the objects do not hold once",
-                    patch.target
-                )
+                format!("input {name} patches {target}, which the objects do not hold once")
             })?;
             for operation in &patch.patch {
                 if secret
@@ -319,16 +325,21 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
                     {
                         let held = object.pointer(path).ok_or_else(|| {
                             format!(
-                                "input {name} replaces {path} of {}, which it does not hold",
-                                patch.target
+                                "input {name} replaces {path} of {target}, which it does not hold"
                             )
                         })?;
+                        if value.as_str() == Some(VALUE)
+                            && kind(held).is_some_and(|k| k != input.schema.kind)
+                        {
+                            return Err(format!(
+                                "input {name}: {path} of {target} holds a value of another type"
+                            ));
+                        }
                         if let Some(default) = &input.schema.default
                             && held != &with_default(value, default)
                         {
                             return Err(format!(
-                                "input {name}: its default is not what {} holds at {path}",
-                                patch.target
+                                "input {name}: its default is not what {target} holds at {path}"
                             ));
                         }
                     }
@@ -349,9 +360,121 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
     Ok(())
 }
 
+/// What is wrong with an input of a chart release, and where: its place in `inputs`, then the
+/// place in the input.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValuesInputProblem {
+    /// The place, from `inputs`.
+    pub at: FieldPath,
+    /// What is wrong.
+    pub message: String,
+}
+
+/// Checks the inputs of a chart release against its `values`: each one sets one value, which
+/// `values` holds with the type and the default of its schema, or has a mapping for.
+///
+/// # Errors
+///
+/// The first problem.
+#[expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    reason = "Helm values of any chart's shape"
+)]
+pub fn check_values_inputs(
+    inputs: &[Input],
+    values: &Map<String, Value>,
+) -> Result<(), ValuesInputProblem> {
+    let values = Value::Object(values.clone());
+    let mut names = BTreeSet::new();
+    for (i, input) in inputs.iter().enumerate() {
+        let root = FieldPath::root().index(i);
+        let problem = |at: FieldPath, message: String| Err(ValuesInputProblem { at, message });
+        if !names.insert(input.name.as_str()) {
+            return problem(root.key("name"), "another input has this name".to_owned());
+        }
+        if input.generate.is_some() {
+            return problem(
+                root.key("generate"),
+                "only a template generates inputs".to_owned(),
+            );
+        }
+        if input.group.is_some() {
+            return problem(root.key("group"), "only a template has groups".to_owned());
+        }
+        if let Err(message) = check_schema(&input.schema) {
+            return problem(root.key("schema"), message);
+        }
+        let operation = (input.values_path().is_some())
+            .then(|| input.patches.first()?.patch.first())
+            .flatten();
+        let Some(operation) = operation else {
+            return problem(
+                root.key("patches"),
+                format!("needs one patch without a target, with one add or replace of {VALUE}"),
+            );
+        };
+        let at = root.clone().key("patches").index(0).key("patch").index(0);
+        if let Err(message) = check_values_patch(&input.schema, operation, &values) {
+            return problem(at, message);
+        }
+    }
+    Ok(())
+}
+
+/// Checks the `operation` of an input of a chart release against its `values`.
+#[expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    reason = "Helm values of any chart's shape"
+)]
+fn check_values_patch(
+    schema: &ValueSchema,
+    operation: &Operation,
+    values: &Value,
+) -> Result<(), String> {
+    let (Operation::Add { path, .. } | Operation::Replace { path, .. }) = operation else {
+        return Ok(());
+    };
+    let parent = path.rsplit_once('/').and_then(|(p, _)| values.pointer(p));
+    if matches!(operation, Operation::Add { .. }) && parent.is_some_and(Value::is_array) {
+        return Err(format!("add inserts into the list at {path}; use replace"));
+    }
+    input::try_patch(values, std::slice::from_ref(operation))
+        .map_err(|e| format!("does not apply to the values: {e}"))?;
+    let held = values.pointer(path).filter(|v| !v.is_null());
+    if let Some(held) = held {
+        let value = InputValue::deserialize(held)
+            .map_err(|_err| format!("{path} holds no value an input can set"))?;
+        if !value.is_empty()
+            && let Some(problem) = schema.problem(&value)
+        {
+            return Err(format!("{path} holds {value}: {problem}"));
+        }
+    }
+    if let Some(default) = &schema.default
+        && held != serde_json::to_value(default).ok().as_ref()
+    {
+        return Err(format!("the default is not what {path} holds"));
+    }
+    Ok(())
+}
+
+/// The input type of a JSON value; `None` for null and an object.
+#[expect(clippy::disallowed_types, reason = "an object's field holds any JSON")]
+fn kind(value: &Value) -> Option<ValueType> {
+    match value {
+        Value::Null | Value::Object(_) => None,
+        Value::Bool(_) => Some(ValueType::Boolean),
+        Value::Number(_) => Some(ValueType::Integer),
+        Value::String(_) => Some(ValueType::String),
+        Value::Array(_) => Some(ValueType::Array),
+    }
+}
+
 /// `value`, a string that holds `$value`, with `default` in its place.
 #[expect(clippy::disallowed_types, reason = "an operation's value is any JSON")]
-fn with_default(value: &Value, default: &Scalar) -> Value {
+fn with_default(value: &Value, default: &InputValue) -> Value {
     match value.as_str() {
         Some(VALUE) => serde_json::to_value(default).unwrap_or_default(),
         Some(text) => Value::from(text.replace(VALUE, &default.to_string())),
@@ -371,7 +494,8 @@ fn contains_value(value: &Value) -> bool {
 }
 
 /// Checks that the pattern of `schema` is read the same way by every client and matches whole
-/// values, and that its default and choices fit it.
+/// values, that only an array has `items` and no other keyword, and that its default and choices
+/// fit it.
 fn check_schema(schema: &ValueSchema) -> Result<(), String> {
     if let Some(pattern) = &schema.pattern {
         if schema.kind != ValueType::String {
@@ -384,8 +508,27 @@ fn check_schema(schema: &ValueSchema) -> Result<(), String> {
             return Err("the pattern does not start with ^ and end with $".to_owned());
         }
     }
-    for value in schema.choices.iter().flatten().chain(&schema.default) {
-        if let Some(problem) = schema.problem(value) {
+    let array = schema.kind == ValueType::Array;
+    if array != schema.items.is_some() {
+        return Err("an array, and nothing else, has items".to_owned());
+    }
+    if array
+        && (schema.choices.is_some()
+            || schema.max_length.is_some()
+            || schema.minimum.is_some()
+            || schema.maximum.is_some())
+    {
+        return Err("enum, maxLength, minimum and maximum are not for arrays".to_owned());
+    }
+    if let Some(items) = schema.items
+        && items.format.is_some()
+        && items.kind != ItemType::String
+    {
+        return Err("a format is for strings".to_owned());
+    }
+    let choices = schema.choices.iter().flatten().cloned();
+    for value in choices.map(InputValue::from).chain(schema.default.clone()) {
+        if let Some(problem) = schema.problem(&value) {
             return Err(format!("{value}: {problem}"));
         }
     }
@@ -482,7 +625,7 @@ pub fn generated_secrets(
             .as_ref()
             .ok_or_else(|| broken("no Secret reference".to_owned()))?;
         let value = crate::inputs::random(bytes, encoding, &mut *fill).map_err(broken)?;
-        if let Some(problem) = input.schema.problem(&Scalar::String(value.clone())) {
+        if let Some(problem) = input.schema.problem(&Scalar::String(value.clone()).into()) {
             return Err(RenderError::Value {
                 input: input.name.clone(),
                 problem,

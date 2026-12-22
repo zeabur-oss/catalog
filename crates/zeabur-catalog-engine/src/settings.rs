@@ -12,9 +12,8 @@
 
 use jsonschema::paths::LocationSegment;
 use serde_json::{Map, Value};
+use zeabur_catalog_format::dns::is_dns_label;
 use zeabur_catalog_format::input::ValueProblem;
-
-use crate::dns::is_dns_label;
 
 /// Where the values a person sets fail a release's `settings`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,7 +33,7 @@ pub enum Unmet {
     BadSchema(String),
     /// A required input needs a value that is not null.
     Required,
-    /// An inline release's input refuses the value.
+    /// An input of the release refuses the value.
     Input(ValueProblem),
     /// An inline release has no input of this name.
     NoInput,

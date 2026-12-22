@@ -13,7 +13,7 @@ mod tests {
 
     use serde_json::{Value, json};
     use zeabur_catalog_engine::template::{self, Options, RenderError};
-    use zeabur_catalog_format::input::Scalar;
+    use zeabur_catalog_format::input::{InputValue, Scalar};
     use zeabur_catalog_format::template::Published;
     use zeabur_catalog_format::{Catalog, TemplateDir};
 
@@ -149,7 +149,7 @@ mod tests {
             let id = case["id"].as_str().unwrap();
             let template = complete(case["template"].clone());
             let options = &case["options"];
-            let inputs: BTreeMap<String, Scalar> =
+            let inputs: BTreeMap<String, InputValue> =
                 serde_json::from_value(options["inputs"].clone()).unwrap_or_default();
             let options = Options {
                 namespace: options["namespace"].as_str().unwrap(),
@@ -197,7 +197,7 @@ mod tests {
         ("storageSecret", "s3"),
     ];
 
-    fn inputs(dir: &TemplateDir) -> BTreeMap<String, Scalar> {
+    fn inputs(dir: &TemplateDir) -> BTreeMap<String, InputValue> {
         dir.template
             .inputs
             .iter()
@@ -222,7 +222,7 @@ mod tests {
     fn instance(
         id: &str,
         dir: &TemplateDir,
-        inputs: &BTreeMap<String, Scalar>,
+        inputs: &BTreeMap<String, InputValue>,
     ) -> (Vec<String>, Vec<Value>) {
         let template = published(id, dir);
         let options = Options {
@@ -296,7 +296,7 @@ mod tests {
             let mut second = first.clone();
             second.insert(
                 template::NAME_INPUT.to_owned(),
-                Scalar::String("other".to_owned()),
+                Scalar::String("other".to_owned()).into(),
             );
             let (first_names, first_selectors) = instance(id, dir, &first);
             let (second_names, second_selectors) = instance(id, dir, &second);
@@ -362,7 +362,7 @@ mod tests {
         let mut inputs = inputs(dir);
         inputs.insert(
             "domain".to_owned(),
-            Scalar::String("a.example.com'\nkind: Secret".to_owned()),
+            Scalar::String("a.example.com'\nkind: Secret".to_owned()).into(),
         );
         let escaping = Options {
             namespace: "shop",

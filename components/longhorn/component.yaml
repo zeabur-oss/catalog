@@ -102,6 +102,17 @@ releases:
       longhornGlobalManager:
         # One node: the chart's three warm standbys gain nothing.
         replicas: 1
+    inputs:
+      - name: defaultClass
+        label: Default storage class
+        description: Volumes that name no storage class use Longhorn. Leave it off while another default class exists, such as local-path on K3s.
+        locales:
+          zh-TW: {label: 預設儲存類別, description: "沒有指定儲存類別的磁碟區會用 Longhorn。已經有別的預設類別時請保持關閉，例如 K3s 的 local-path。"}
+          zh-CN: {label: 默认存储类, description: "没有指定存储类的卷会用 Longhorn。已经有别的默认存储类时请保持关闭，例如 K3s 的 local-path。"}
+        required: false
+        schema: {type: boolean, default: false}
+        patches:
+          - patch: [{op: replace, path: /persistence/defaultClass, value: $value}]
     # The values a person may change. Zeabur suggests defaultReplicaCount and
     # defaultClass when the node count changes.
     settings:

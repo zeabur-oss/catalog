@@ -1116,6 +1116,16 @@ pub enum ComponentProblem {
         /// What is wrong.
         message: String,
     },
+    /// An input of a chart release does not fit the release's values.
+    ValuesInput {
+        /// What is wrong.
+        message: String,
+    },
+    /// The release's values, with its test values, do not pass its `inputs`.
+    OutsideInputs {
+        /// What is wrong.
+        message: String,
+    },
     /// The release's values, with its test values, do not pass its `settings`.
     OutsideSettings {
         /// The validator's message.
@@ -1211,6 +1221,10 @@ impl fmt::Display for ComponentProblem {
             }
             Self::Settings { message } => write!(f, "no JSON Schema 2020-12: {message}"),
             Self::Inputs { message } => write!(f, "the inputs do not fit the objects: {message}"),
+            Self::ValuesInput { message } => write!(f, "the input does not fit: {message}"),
+            Self::OutsideInputs { message } => {
+                write!(f, "release values with the test overrides: {message}")
+            }
             Self::OutsideSettings { message } => {
                 write!(
                     f,

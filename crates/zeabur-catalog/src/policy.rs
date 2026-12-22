@@ -164,13 +164,13 @@ pub(crate) fn component_problems(
 }
 
 /// Whether an install needs a value from a person: a required Secret, or a value that the
-/// settings of a chart release require and its values leave out.
+/// settings or inputs of a chart release require and its values leave out.
 fn needs_setup(component: &Component) -> bool {
-    let required_setting = component.releases.iter().filter_map(|r| r.helm()).any(|r| {
-        !r.settings.is_empty()
-            && zeabur_catalog_engine::settings::validator(&r.settings)
-                .is_ok_and(|v| !v.is_valid(&Value::Object(r.values.clone())))
-    });
+    let required_setting = component
+        .releases
+        .iter()
+        .filter_map(|r| r.helm())
+        .any(|r| !zeabur_catalog_engine::inputs::chart_problems(r, &r.values).is_empty());
     required_setting || component.secrets.iter().any(|s| s.required)
 }
 

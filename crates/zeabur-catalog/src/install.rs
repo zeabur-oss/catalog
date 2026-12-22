@@ -15,7 +15,7 @@ use zeabur_catalog_engine::inputs::Values;
 use zeabur_catalog_engine::plan::{Action, StepPlan};
 use zeabur_catalog_engine::snapshot::Snapshot;
 use zeabur_catalog_engine::template;
-use zeabur_catalog_format::input::Scalar;
+use zeabur_catalog_format::input::InputValue;
 use zeabur_catalog_kube::{KubeCluster, Run, apply_template, install, remove};
 
 use crate::{CacheArgs, api, output, render};
@@ -72,7 +72,7 @@ pub(crate) fn install_command(root: &Path, args: InstallArgs) -> Result<(), Stri
     } else {
         read_values(file.as_deref())?
     };
-    let inputs: BTreeMap<String, Scalar> = if template {
+    let inputs: BTreeMap<String, InputValue> = if template {
         read_values(file.as_deref())?
     } else {
         BTreeMap::new()

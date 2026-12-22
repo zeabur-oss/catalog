@@ -15,8 +15,10 @@ use std::net::IpAddr;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use zeabur_catalog_format::common::{Encoding, Generate};
-use zeabur_catalog_format::component::{InlineRelease, Release, Secret as CatalogSecret};
-use zeabur_catalog_format::input::{Input, Scalar, ValueProblem};
+use zeabur_catalog_format::component::{
+    HelmRelease, InlineRelease, Release, Secret as CatalogSecret,
+};
+use zeabur_catalog_format::input::{Input, InputValue, ValueProblem};
 use zeabur_catalog_format::values::{merge as merge_values, set_path};
 
 use crate::settings::{self, SettingsProblem, Unmet};
@@ -148,6 +150,8 @@ pub struct ReleaseSettings {
     /// The release's `settings`, or for an inline release its inputs as properties: the JSON
     /// Schema of the values a person may set.
     pub schema: Map<String, Value>,
+    /// The release's inputs, in the order a form shows them.
+    pub inputs: Vec<ReleaseInput>,
     /// An inline release, whose values are its inputs' and patch its objects.
     pub inline: bool,
     /// The catalog's layer: the release's values; empty for an inline release.
@@ -156,11 +160,21 @@ pub struct ReleaseSettings {
     pub layer: Map<String, Value>,
     /// The paths of the values the engine made in this plan.
     pub generated: Vec<String>,
-    /// Where the values fail `schema`; the install is refused until there is none.
+    /// Where the values fail `schema` or `inputs`; the install is refused until there is none.
     pub problems: Vec<SettingsProblem>,
     /// The plan writes `layer`: the person gave it, the engine made a value in it, or it is in
     /// [`Inputs::unmigrated`]. Otherwise the plan does not write the person's layer.
     pub write: bool,
+}
+
+/// An input of a release and where a form reads and writes its value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReleaseInput {
+    /// The input, as the catalog declares it.
+    pub input: Input,
+    /// The keys to its value in [`ReleaseSettings::layer`], and in [`ReleaseSettings::catalog`]
+    /// when the layer has none. A key indexes a list where the value there is one.
+    pub path: Vec<String>,
 }
 
 /// One Secret key of a component, with the value the plan writes.
@@ -283,9 +297,10 @@ pub fn resolve(
             component: file.id.clone(),
             release: release.name.clone(),
             schema: release.settings.clone(),
+            inputs: chart_inputs(&release.inputs).collect(),
             inline: false,
             catalog: release.values.clone(),
-            problems: settings::problems(&release.settings, &values),
+            problems: chart_problems(release, &values),
             write: given_layer.is_some()
                 || !made.is_empty()
                 || inputs
@@ -352,6 +367,12 @@ pub fn inline_settings(file: &ComponentFile, inputs: Inputs<'_>) -> Vec<ReleaseS
                 component: file.id.clone(),
                 release: release.name.clone(),
                 schema: inputs_schema(&release.inputs),
+                inputs: (release.inputs.iter())
+                    .map(|input| ReleaseInput {
+                        input: input.clone(),
+                        path: vec![input.name.clone()],
+                    })
+                    .collect(),
                 inline: true,
                 catalog: Map::new(),
                 problems: input_problems(&release.inputs, &layer),
@@ -361,6 +382,57 @@ pub fn inline_settings(file: &ComponentFile, inputs: Inputs<'_>) -> Vec<ReleaseS
             }
         })
         .collect()
+}
+
+/// The inputs of a chart release that set one Helm value, which `check` makes sure each does.
+fn chart_inputs(inputs: &[Input]) -> impl Iterator<Item = ReleaseInput> {
+    inputs.iter().filter_map(|input| {
+        Some(ReleaseInput {
+            path: input.values_path()?,
+            input: input.clone(),
+        })
+    })
+}
+
+/// Where `values`, the merged Helm values of `release`, fail its `settings` or its inputs. A
+/// value that both refuse is one problem.
+#[must_use]
+pub fn chart_problems(release: &HelmRelease, values: &Map<String, Value>) -> Vec<SettingsProblem> {
+    let mut problems = settings::problems(&release.settings, values);
+    let refused = values_problems(&release.inputs, values);
+    let new: Vec<_> = (refused.into_iter())
+        .filter(|p| !problems.iter().any(|known| known.at == p.at))
+        .collect();
+    problems.extend(new);
+    problems
+}
+
+/// Where `values`, the merged Helm values of a chart release, fail its `inputs`, by dotted path.
+#[must_use]
+pub fn values_problems(inputs: &[Input], values: &Map<String, Value>) -> Vec<SettingsProblem> {
+    chart_inputs(inputs)
+        .filter_map(|ReleaseInput { input, path }| {
+            let unmet = unmet(&input, value_at(values, path.iter().map(String::as_str)))?;
+            let at = path.join(".");
+            Some(SettingsProblem { at, unmet })
+        })
+        .collect()
+}
+
+/// Why `value` does not do for `input`. A null or an empty string is no value.
+fn unmet(input: &Input, value: Option<&Value>) -> Option<Unmet> {
+    let given = value
+        .filter(|v| !v.is_null())
+        .map(|v| InputValue::deserialize(v).ok())
+        .filter(|v| !v.as_ref().is_some_and(InputValue::is_empty));
+    let Some(value) = given else {
+        return input.required.then_some(Unmet::Required);
+    };
+    value
+        .map_or(Some(ValueProblem::Type(input.schema.kind)), |v| {
+            input.schema.problem(&v)
+        })
+        .map(Unmet::Input)
 }
 
 /// The JSON Schema of an inline release's values: an object with one property per input, with
@@ -415,19 +487,9 @@ fn input_problems(inputs: &[Input], layer: &Map<String, Value>) -> Vec<SettingsP
         .keys()
         .filter(|name| !inputs.iter().any(|i| &i.name == *name))
         .map(|name| problem(name, Unmet::NoInput));
-    let wrong = inputs.iter().filter_map(|i| {
-        let given = layer
-            .get(&i.name)
-            .map(|value| Scalar::deserialize(value).ok())
-            .filter(|scalar| !scalar.as_ref().is_some_and(Scalar::is_empty));
-        let Some(scalar) = given else {
-            return i.required.then(|| problem(&i.name, Unmet::Required));
-        };
-        let refused = scalar.map_or(Some(ValueProblem::Type(i.schema.kind)), |s| {
-            i.schema.problem(&s)
-        });
-        refused.map(|p| problem(&i.name, Unmet::Input(p)))
-    });
+    let wrong = inputs
+        .iter()
+        .filter_map(|i| Some(problem(&i.name, unmet(i, layer.get(&i.name))?)));
     unknown.chain(wrong).collect()
 }
 
@@ -459,7 +521,15 @@ fn generate(
 /// The value at a dotted `path` of `values`, where a number indexes a list.
 #[must_use]
 pub fn lookup<'a>(values: &'a Map<String, Value>, path: &str) -> Option<&'a Value> {
-    let mut keys = path.split('.');
+    value_at(values, path.split('.'))
+}
+
+/// The value at `keys` of `values`, where a number indexes a list.
+fn value_at<'a, 'k>(
+    values: &'a Map<String, Value>,
+    keys: impl IntoIterator<Item = &'k str>,
+) -> Option<&'a Value> {
+    let mut keys = keys.into_iter();
     let mut node = values.get(keys.next()?)?;
     for key in keys {
         node = match node {

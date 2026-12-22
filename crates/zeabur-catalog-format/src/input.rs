@@ -1,15 +1,19 @@
-//! Inputs of a template or of an inline component release, and how their values patch the
-//! objects.
+//! Inputs of a template or of a component's release, and how their values patch the objects or the
+//! release's Helm values.
 //!
 //! The objects are plain Kubernetes YAML whose fields hold working values. A value a deploy gives
 //! replaces `$value` in each [`Patch`] of its input, and the patches apply to the objects as
 //! [JSON Patch][rfc6902]. An input without a value applies no patch, so the objects keep what
 //! the file says, and the schema's `default` is that value.
 //!
+//! A patch of a chart release names no target: it changes the release's Helm values. Its input is
+//! one value of them, at [`Input::values_path`], which a form reads and writes in the person's
+//! layer.
+//!
 //! [rfc6902]: https://www.rfc-editor.org/rfc/rfc6902
 #![expect(
     clippy::disallowed_types,
-    reason = "the objects and a patch's values are JSON of any kind, custom resources included"
+    reason = "the objects, Helm values and a patch's values are JSON of any kind"
 )]
 
 use std::collections::BTreeMap;
@@ -19,6 +23,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::common::{Generate, Locales, SecretRef};
+use crate::dns::is_dns_label;
 
 /// A value the person installing gives, or the installer generates into a Secret.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,9 +62,38 @@ pub struct Input {
     pub secret_ref: Option<SecretRef>,
     /// What a value is.
     pub schema: ValueSchema,
-    /// What a value changes in the objects.
+    /// What a value changes in the objects, or in the Helm values of a chart release.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub patches: Vec<Patch>,
+}
+
+impl Input {
+    /// The keys of the Helm value this input of a chart release sets: the path of its one
+    /// operation, an `add` or `replace` of [`VALUE`] without a target. `None` for any other
+    /// input.
+    #[must_use]
+    pub fn values_path(&self) -> Option<Vec<String>> {
+        let [
+            Patch {
+                target: None,
+                patch,
+            },
+        ] = self.patches.as_slice()
+        else {
+            return None;
+        };
+        let [Operation::Add { path, value } | Operation::Replace { path, value }] =
+            patch.as_slice()
+        else {
+            return None;
+        };
+        let path = path.strip_prefix('/')?;
+        (value.as_str() == Some(VALUE)).then(|| {
+            path.split('/')
+                .map(|key| key.replace("~1", "/").replace("~0", "~"))
+                .collect()
+        })
+    }
 }
 
 /// An input's label and description in one language.
@@ -83,9 +117,12 @@ pub struct InputLocale {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ValueSchema {
-    /// `string`, `integer` or `boolean`.
+    /// `string`, `integer`, `boolean` or `array`.
     #[serde(rename = "type")]
     pub kind: ValueType,
+    /// What each item of an array is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<ItemSchema>,
     /// The values it may take, in the order a form lists them.
     #[serde(default, rename = "enum", skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
@@ -106,9 +143,60 @@ pub struct ValueSchema {
     /// The largest integer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maximum: Option<i64>,
-    /// The value the objects hold when a deploy gives none.
+    /// The value the objects or the Helm values hold when a person gives none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub default: Option<Scalar>,
+    pub default: Option<InputValue>,
+}
+
+/// The JSON Schema of an item of an array.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct ItemSchema {
+    /// `string`, `integer` or `boolean`.
+    #[serde(rename = "type")]
+    pub kind: ItemType,
+    /// What a string is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<ItemFormat>,
+}
+
+/// The JSON type of an item of an array.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum ItemType {
+    /// A JSON string.
+    String,
+    /// A JSON number without a fraction.
+    Integer,
+    /// `true` or `false`.
+    Boolean,
+}
+
+/// What a string item is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum ItemFormat {
+    /// The name of a namespace, an RFC 1123 label. Zeabur shows the list as a project picker.
+    Namespace,
+}
+
+impl ItemSchema {
+    /// Whether `item` is of this type and format.
+    fn admits(self, item: &Scalar) -> bool {
+        match (self.kind, item) {
+            (ItemType::String, Scalar::String(text)) => match self.format {
+                Some(ItemFormat::Namespace) => is_dns_label(text),
+                None => true,
+            },
+            (ItemType::Integer, Scalar::Integer(_)) | (ItemType::Boolean, Scalar::Boolean(_)) => {
+                true
+            }
+            (ItemType::String | ItemType::Integer | ItemType::Boolean, _) => false,
+        }
+    }
 }
 
 /// The JSON type of an input's value.
@@ -122,9 +210,57 @@ pub enum ValueType {
     Integer,
     /// `true` or `false`.
     Boolean,
+    /// A JSON array of scalars.
+    Array,
 }
 
 /// The value of an input.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(untagged)]
+pub enum InputValue {
+    /// One value.
+    Scalar(Scalar),
+    /// The items of an array.
+    List(Vec<Scalar>),
+}
+
+impl InputValue {
+    /// The JSON type of the value.
+    #[must_use]
+    pub const fn kind(&self) -> ValueType {
+        match self {
+            Self::Scalar(value) => value.kind(),
+            Self::List(_) => ValueType::Array,
+        }
+    }
+
+    /// An empty string: no value.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        matches!(self, Self::Scalar(value) if value.is_empty())
+    }
+}
+
+impl From<Scalar> for InputValue {
+    fn from(value: Scalar) -> Self {
+        Self::Scalar(value)
+    }
+}
+
+impl std::fmt::Display for InputValue {
+    /// A scalar as its text, and a list as JSON, as [`ValueSchema::parse`] reads them.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Scalar(value) => value.fmt(f),
+            Self::List(items) => {
+                f.write_str(&serde_json::to_string(items).map_err(|_err| std::fmt::Error)?)
+            }
+        }
+    }
+}
+
+/// A string, an integer or a boolean.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged)]
@@ -166,31 +302,38 @@ impl std::fmt::Display for Scalar {
 }
 
 impl ValueSchema {
-    /// Reads `text`, as a command line or a form gives it, as a value of this type.
+    /// Reads `text`, as a command line or a form gives it, as a value of this type. A list is a
+    /// JSON array.
     ///
     /// # Errors
     ///
     /// The text is no value of the type.
-    pub fn parse(&self, text: &str) -> Result<Scalar, ValueProblem> {
+    pub fn parse(&self, text: &str) -> Result<InputValue, ValueProblem> {
         match self.kind {
-            ValueType::String => Ok(Scalar::String(text.to_owned())),
-            ValueType::Integer => text
-                .parse()
-                .map(Scalar::Integer)
-                .map_err(|_err| ValueProblem::Type(ValueType::Integer)),
-            ValueType::Boolean => text
-                .parse()
-                .map(Scalar::Boolean)
-                .map_err(|_err| ValueProblem::Type(ValueType::Boolean)),
+            ValueType::String => Some(Scalar::String(text.to_owned()).into()),
+            ValueType::Integer => text.parse().ok().map(|i| Scalar::Integer(i).into()),
+            ValueType::Boolean => text.parse().ok().map(|b| Scalar::Boolean(b).into()),
+            ValueType::Array => serde_json::from_str(text).ok().map(InputValue::List),
         }
+        .ok_or(ValueProblem::Type(self.kind))
     }
 
     /// Why `value` does not fit the schema. A pattern that does not compile does not match.
     #[must_use]
-    pub fn problem(&self, value: &Scalar) -> Option<ValueProblem> {
+    pub fn problem(&self, value: &InputValue) -> Option<ValueProblem> {
         if value.kind() != self.kind {
             return Some(ValueProblem::Type(self.kind));
         }
+        match value {
+            InputValue::Scalar(scalar) => self.scalar_problem(scalar),
+            InputValue::List(items) => {
+                let fits = |item| self.items.is_none_or(|schema| schema.admits(item));
+                (!items.iter().all(fits)).then_some(ValueProblem::Item)
+            }
+        }
+    }
+
+    fn scalar_problem(&self, value: &Scalar) -> Option<ValueProblem> {
         if let Some(choices) = &self.choices
             && !choices.contains(value)
         {
@@ -241,15 +384,20 @@ pub enum ValueProblem {
     /// It is below `minimum` or above `maximum`.
     #[error("it is out of range")]
     Range,
+    /// An item is of another type or format than `items`.
+    #[error("an item is not what the items of the list are")]
+    Item,
 }
 
-/// JSON Patch operations on one object.
+/// JSON Patch operations on one object, or on the Helm values of a chart release.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Patch {
-    /// The object, as the file writes it.
-    pub target: Target,
+    /// The object, as the file writes it. Absent in an input of a chart release, whose patch
+    /// changes the release's Helm values.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<Target>,
     /// The operations. A `value` of `$value` stands for the input's value.
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub patch: Vec<Operation>,
@@ -355,6 +503,9 @@ pub enum ApplyError {
         /// What is wrong.
         problem: ValueProblem,
     },
+    /// A patch has no target.
+    #[error("A patch of the input {0} has no target.")]
+    NoTarget(String),
     /// A patch names no object, or more than one.
     #[error("The input {input} patches {target}, which the objects do not hold once.")]
     Target {
@@ -383,6 +534,7 @@ impl ApplyError {
             Self::Missing(input)
             | Self::Generated(input)
             | Self::Unknown(input)
+            | Self::NoTarget(input)
             | Self::Value { input, .. }
             | Self::Target { input, .. }
             | Self::Patch { input, .. } => input,
@@ -392,7 +544,10 @@ impl ApplyError {
     /// The file is wrong, not the values.
     #[must_use]
     pub const fn is_internal(&self) -> bool {
-        matches!(self, Self::Target { .. } | Self::Patch { .. })
+        matches!(
+            self,
+            Self::NoTarget(_) | Self::Target { .. } | Self::Patch { .. }
+        )
     }
 }
 
@@ -462,7 +617,7 @@ pub fn generated_secrets(inputs: &[Input]) -> Vec<serde_json::Value> {
 pub fn apply(
     objects: &mut [serde_json::Value],
     inputs: &[Input],
-    values: &BTreeMap<String, Scalar>,
+    values: &BTreeMap<String, InputValue>,
 ) -> Result<SecretNames, ApplyError> {
     let mut secrets = generated_secrets(inputs);
     if let Some(unknown) = values
@@ -493,22 +648,22 @@ pub fn apply(
             });
         }
         for patch in &input.patches {
-            let found = match (
-                target(objects, &patch.target),
-                target(&secrets, &patch.target),
-            ) {
+            let Some(at) = &patch.target else {
+                return Err(ApplyError::NoTarget(input.name.clone()));
+            };
+            let found = match (target(objects, at), target(&secrets, at)) {
                 (Some(index), None) => Some(Found::Object(index)),
                 (None, Some(index)) => Some(Found::Secret(index)),
                 _ => None,
             };
             let found = found.ok_or_else(|| ApplyError::Target {
                 input: input.name.clone(),
-                target: Box::new(patch.target.clone()),
+                target: Box::new(at.clone()),
             })?;
-            work.push((input, patch, found, value));
+            work.push((input, at, patch, found, value));
         }
     }
-    for (input, patch, found, value) in work {
+    for (input, at, patch, found, value) in work {
         let object = match found {
             Found::Object(index) => objects.get_mut(index),
             Found::Secret(index) => secrets.get_mut(index),
@@ -518,12 +673,12 @@ pub fn apply(
         };
         let operations = with_value(&patch.patch, value).map_err(|e| ApplyError::Patch {
             input: input.name.clone(),
-            target: Box::new(patch.target.clone()),
+            target: Box::new(at.clone()),
             detail: e.to_string(),
         })?;
         json_patch::patch(object, &operations).map_err(|e| ApplyError::Patch {
             input: input.name.clone(),
-            target: Box::new(patch.target.clone()),
+            target: Box::new(at.clone()),
             detail: e.to_string(),
         })?;
     }
@@ -532,6 +687,18 @@ pub fn apply(
         .map(name_of)
         .zip(secrets.iter().map(name_of))
         .collect())
+}
+
+/// Applies `operations` as they are written to a copy of `document`.
+///
+/// # Errors
+///
+/// An operation does not apply, in the words of JSON Patch.
+pub fn try_patch(document: &serde_json::Value, operations: &[Operation]) -> Result<(), String> {
+    let patch: json_patch::Patch = serde_json::to_value(operations)
+        .and_then(serde_json::from_value)
+        .map_err(|e| e.to_string())?;
+    json_patch::patch(&mut document.clone(), &patch).map_err(|e| e.to_string())
 }
 
 /// Where a patch applies: an object of the file, or the Secret of a generated input.
@@ -561,7 +728,7 @@ pub fn target(objects: &[serde_json::Value], target: &Target) -> Option<usize> {
 /// string `value` set to its text.
 fn with_value(
     operations: &[Operation],
-    value: &Scalar,
+    value: &InputValue,
 ) -> Result<json_patch::Patch, serde_json::Error> {
     let text = value.to_string();
     let value = serde_json::to_value(value)?;
