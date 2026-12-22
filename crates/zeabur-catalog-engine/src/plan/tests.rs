@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use k8s_openapi::api::apps::v1::Deployment;
 use k8s_openapi::api::core::v1::Node;
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::ManagedFieldsEntry;
 use serde_json::json;
 
 use super::*;
@@ -124,11 +125,31 @@ fn plan_taking_over(
     given: &Values,
     take_over: &[Place],
 ) -> Result<Plan, PlanError> {
-    let snapshot = snapshot();
+    plan_in(
+        &snapshot(),
+        &manifests(),
+        cluster,
+        action,
+        component,
+        given,
+        take_over,
+    )
+}
+
+/// [`plan_taking_over`] on `snapshot`, with the files `manifests`.
+fn plan_in(
+    snapshot: &Snapshot,
+    manifests: &Manifests,
+    cluster: &FakeCluster,
+    action: Action,
+    component: &str,
+    given: &Values,
+    take_over: &[Place],
+) -> Result<Plan, PlanError> {
     let facts = ready(facts(cluster)).map_err(read_error("the facts"))?;
     let (labels, extra) = (BTreeMap::new(), BTreeMap::new());
     let world = World::new(
-        &snapshot,
+        snapshot,
         &facts,
         &labels,
         &extra,
@@ -139,7 +160,7 @@ fn plan_taking_over(
         action,
         component,
         given,
-        manifests: &manifests(),
+        manifests,
         take_over,
     };
     let mut random = fixed_bytes;
@@ -710,4 +731,249 @@ fn a_skipped_release_with_older_crds_is_refused() {
             "{version}"
         );
     }
+}
+
+/// A CRD `name` with the versions `spec` and the stored versions `stored`.
+fn crd_storing(name: &str, spec: &[&str], stored: &[&str]) -> DynamicObject {
+    let versions: Vec<Value> = spec
+        .iter()
+        .map(|v| json!({"name": v, "served": true, "storage": true}))
+        .collect();
+    object(json!({
+        "apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition",
+        "metadata": {"name": name},
+        "spec": {"group": "example.com", "scope": "Cluster",
+                 "names": {"kind": "Example", "plural": "examples"}, "versions": versions},
+        "status": {"storedVersions": stored},
+    }))
+}
+
+/// Given a live CRD that stores `v1beta1` and a new CRD without that version, when the write is
+/// checked, then it is refused with the dropped version. A new CRD that keeps every stored
+/// version passes, and so does one that adds a version.
+#[test]
+fn a_crd_that_drops_a_stored_version_is_refused() {
+    let live = crd_storing(
+        "examples.example.com",
+        &["v1beta1", "v1"],
+        &["v1beta1", "v1"],
+    );
+    assert_eq!(
+        refuse_dropped_stored_versions(
+            "suc",
+            &crd_storing("examples.example.com", &["v1"], &[]),
+            Some(&live)
+        ),
+        Err(PlanError::StoredVersionDropped {
+            component: "suc".to_owned(),
+            crd: "examples.example.com".to_owned(),
+            versions: vec!["v1beta1".to_owned()],
+        })
+    );
+    for kept in [&["v1beta1", "v1"][..], &["v1beta1", "v1", "v2"]] {
+        assert_eq!(
+            refuse_dropped_stored_versions(
+                "suc",
+                &crd_storing("examples.example.com", kept, &[]),
+                Some(&live)
+            ),
+            Ok(())
+        );
+    }
+}
+
+/// Given a live CRD of a component's CRD release that stores a version the release lacks, when
+/// the install is planned, then it is refused. When the stored version is one the release has,
+/// the plan writes the CRD.
+#[test]
+fn an_install_over_a_crd_with_a_dropped_stored_version_is_refused() {
+    let put = |stored: &[&str]| {
+        let cluster = k3s(true);
+        let mut live = crd_storing("plans.upgrade.cattle.io", &["v1", "v0"], stored);
+        live.metadata.labels = Some(BTreeMap::from([
+            (COMPONENT.to_owned(), "system-upgrade-controller".to_owned()),
+            (MANAGED_BY.to_owned(), MANAGED_BY_ZEABUR.to_owned()),
+        ]));
+        cluster.put(&erase::<CustomResourceDefinition>(), live);
+        plan(
+            &cluster,
+            Action::Install,
+            "system-upgrade-controller",
+            &Values::new(),
+        )
+    };
+    assert_eq!(
+        put(&["v0", "v1alpha1"]),
+        Err(PlanError::StoredVersionDropped {
+            component: "system-upgrade-controller".to_owned(),
+            crd: "plans.upgrade.cattle.io".to_owned(),
+            versions: vec!["v0".to_owned(), "v1alpha1".to_owned()],
+        })
+    );
+    assert!(put(&["v1"]).is_ok());
+}
+
+/// Plans the install of a component over a CRD that `manager` created, taking it over if `take`.
+fn plan_over_crd(manager: &str, operation: &str, take: bool) -> Result<Plan, PlanError> {
+    let cluster = k3s(true);
+    let mut live = crd_storing("plans.upgrade.cattle.io", &["v1"], &["v1"]);
+    live.metadata.managed_fields = Some(vec![ManagedFieldsEntry {
+        manager: Some(manager.to_owned()),
+        operation: Some(operation.to_owned()),
+        ..ManagedFieldsEntry::default()
+    }]);
+    cluster.put(&erase::<CustomResourceDefinition>(), live);
+    let component = "system-upgrade-controller";
+    let places = if take {
+        let first = plan(&cluster, Action::Install, component, &Values::new())?;
+        (first.steps.iter())
+            .flat_map(|s| &s.writes)
+            .filter(|w| w.object.metadata.name.as_deref() == Some("plans.upgrade.cattle.io"))
+            .filter_map(|w| w.place.clone())
+            .collect()
+    } else {
+        Vec::new()
+    };
+    plan_taking_over(
+        &cluster,
+        Action::Install,
+        component,
+        &Values::new(),
+        &places,
+    )
+}
+
+fn crd_op(plan: &Plan) -> Op {
+    (plan.steps.iter())
+        .flat_map(|s| &s.writes)
+        .find(|w| w.object.metadata.name.as_deref() == Some("plans.upgrade.cattle.io"))
+        .unwrap()
+        .op
+        .clone()
+}
+
+/// Plans the install of Velero, whose CRD release `velero-crds` writes `backups.velero.io`, over
+/// that CRD as Helm made it, with the `HelmChart` of the chart as `chart` says: `None` for none,
+/// `Some(true)` for one the engine wrote, `Some(false)` for another's. `others` are the other
+/// managers of the CRD, each with the subresource it wrote.
+fn plan_velero_crds(
+    chart: Option<bool>,
+    others: &[(&str, Option<&str>)],
+) -> Result<Plan, PlanError> {
+    let mut snapshot = snapshot();
+    let Release::Manifest(mut crds) =
+        snapshot.components["traefik"].declaration.releases[0].clone()
+    else {
+        panic!("expected a manifest release");
+    };
+    "velero-crds".clone_into(&mut crds.name);
+    crds.urls = vec!["https://crds.invalid/velero.yaml".to_owned()];
+    crds.skip_if_present.clear();
+    let velero = &mut snapshot.components.get_mut("velero").unwrap().declaration;
+    velero.releases.insert(0, Release::Manifest(crds));
+    let text = "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  \
+                name: backups.velero.io\nspec:\n  group: velero.io\n  scope: Namespaced\n  \
+                names: {kind: Backup, plural: backups}\n  \
+                versions: [{name: v1, served: true, storage: true}]\n";
+    let mut files = manifests();
+    files.insert("https://crds.invalid/velero.yaml".to_owned(), text.into());
+    let cluster = k3s(true);
+    let mut live = crd_storing("backups.velero.io", &["v1"], &["v1"]);
+    live.metadata.managed_fields = Some(
+        std::iter::once(&("helm", None))
+            .chain(others)
+            .map(|(manager, subresource)| ManagedFieldsEntry {
+                manager: Some((*manager).to_owned()),
+                operation: Some("Apply".to_owned()),
+                subresource: subresource.map(str::to_owned),
+                ..ManagedFieldsEntry::default()
+            })
+            .collect(),
+    );
+    cluster.put(&erase::<CustomResourceDefinition>(), live);
+    if let Some(ours) = chart {
+        let labels = ours.then(|| {
+            BTreeMap::from([
+                (COMPONENT.to_owned(), "velero".to_owned()),
+                (MANAGED_BY.to_owned(), MANAGED_BY_ZEABUR.to_owned()),
+            ])
+        });
+        cluster.put(
+            &erase::<HelmChart>(),
+            object(json!({
+                "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+                "metadata": {"name": "velero", "namespace": CHART_NAMESPACE, "labels": labels},
+            })),
+        );
+    }
+    plan_in(
+        &snapshot,
+        &files,
+        &cluster,
+        Action::Install,
+        "velero",
+        &Values::new(),
+        &[],
+    )
+}
+
+fn backups_op(plan: &Plan) -> Op {
+    (plan.steps.iter())
+        .flat_map(|s| &s.writes)
+        .find(|w| w.object.metadata.name.as_deref() == Some("backups.velero.io"))
+        .unwrap()
+        .op
+        .clone()
+}
+
+/// Given a CRD that Helm made for a chart, when the install of its component is planned, then the
+/// CRD release forces the apply over a `HelmChart` that the engine wrote. With no `HelmChart` it
+/// does not force it, and a person takes over the fields of `helm`. A `HelmChart` that another
+/// wrote refuses the plan. A CRD with fields of another manager is not forced either, except the
+/// status, which the API server writes under the name of its binary.
+#[test]
+fn a_crd_that_helm_made_is_forced_only_for_a_chart_the_engine_wrote() {
+    for api_server in ["kube-apiserver", "k3s"] {
+        let plan = plan_velero_crds(Some(true), &[(api_server, Some("status"))]).unwrap();
+        assert_eq!(backups_op(&plan), Op::Apply { force: true });
+    }
+    assert_eq!(
+        backups_op(&plan_velero_crds(None, &[]).unwrap()),
+        Op::Apply { force: false }
+    );
+    assert_eq!(
+        backups_op(&plan_velero_crds(Some(true), &[("kubectl-edit", None)]).unwrap()),
+        Op::Apply { force: false }
+    );
+    assert!(matches!(
+        plan_velero_crds(Some(false), &[]),
+        Err(PlanError::Foreign { .. })
+    ));
+}
+
+/// Given a CRD that Helm created, by apply or by create, when the install is planned, then the
+/// plan does not refuse it as foreign and applies it without force.
+#[test]
+fn a_crd_that_helm_made_is_applied_without_force() {
+    for operation in ["Apply", "Update"] {
+        let plan = plan_over_crd("helm", operation, false).unwrap();
+        assert_eq!(crd_op(&plan), Op::Apply { force: false });
+    }
+}
+
+/// Given the same CRD and a take-over of its place, when the install is planned, then the
+/// plan forces the apply there.
+#[test]
+fn a_taken_over_crd_that_helm_made_is_forced() {
+    let plan = plan_over_crd("helm", "Apply", true).unwrap();
+    assert_eq!(crd_op(&plan), Op::Apply { force: true });
+}
+
+/// Given a CRD that another manager created, when the install is planned, then it is refused.
+#[test]
+fn a_crd_that_another_manager_made_is_refused() {
+    assert!(matches!(
+        plan_over_crd("kubectl", "Apply", false),
+        Err(PlanError::Foreign { .. })
+    ));
 }

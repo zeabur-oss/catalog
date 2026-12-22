@@ -849,6 +849,14 @@ pub enum RenderProblem {
         /// The rendering.
         on: Rendering,
     },
+    /// The manifest release `<chart>-crds` does not list the CRDs of the `crds/` directory of
+    /// the chart's version, which Helm never upgrades.
+    CrdRelease {
+        /// The manifest release.
+        release: String,
+        /// What differs.
+        message: String,
+    },
     /// The component serves an admission webhook but has no health check, so what needs it can
     /// install before it answers.
     WebhookWithoutHealth,
@@ -894,6 +902,11 @@ impl fmt::Display for RenderProblem {
             Self::NotReproducible { on } => write!(
                 f,
                 "{on}: output differs between renders; give generated values in `secrets` or `generated`"
+            ),
+            Self::CrdRelease { release, message } => write!(
+                f,
+                "release {release} differs from the crds/ of its chart ({message}); pin the CRD \
+                 files of the chart's version"
             ),
             Self::WebhookWithoutHealth => f.write_str(
                 "serves an admission webhook but declares no health, so what needs it can \

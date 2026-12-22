@@ -109,6 +109,10 @@ pub(crate) fn test(id: &str, store: &S3) -> ComponentTest {
         "crowdsec" => crowdsec::test(store),
         "dragonfly-operator" => dragonfly_operator::test(store),
         "external-secrets" => external_secrets::test(store),
+        "k8up" | "trivy-operator" => ComponentTest {
+            reinstall: Some(|_| Box::pin(async { Ok(()) })),
+            ..ComponentTest::default()
+        },
         "keel" => keel::test(store),
         "local-path-provisioner" => local_path_provisioner::test(store),
         "longhorn" => longhorn::test(store),

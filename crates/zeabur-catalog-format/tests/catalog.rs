@@ -132,7 +132,7 @@ mod tests {
         );
         let at = FieldPath::root()
             .key("releases")
-            .index(1)
+            .index(2)
             .key("chartVersion");
         let problems = strict_problems(&text);
         assert!(

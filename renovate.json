@@ -32,6 +32,30 @@
       "datasourceTemplate": "github-releases"
     },
     {
+      "description": "The CRD files of a chart's version, in the release <chart>-crds, at a tag of the chart's repository. The version is the chart's, so the chart and its CRDs move in one pull request; zeabur-catalog render prints the new urlDigests",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^components/.+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "urls:\\n\\s+- https://raw\\.githubusercontent\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/(?<tag>[^/\\s{]*)\\{version\\}/\\S+\\n(?:\\s+- \\S+\\n)*\\s+version: (?<currentValue>\\S+)"
+      ],
+      "extractVersionTemplate": "^{{{tag}}}(?<version>.+)$",
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "description": "The CRD file of a chart's version, in the release <chart>-crds, at a release of the chart's repository, named <prefix><chart version>",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^components/.+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "urls:\\n\\s+- https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/releases/download/(?<tag>[^/\\s{]+)\\{version\\}/\\S+\\n(?:\\s+- \\S+\\n)*\\s+version: (?<currentValue>\\S+)"
+      ],
+      "extractVersionTemplate": "^{{{tag}}}(?<version>.+)$",
+      "datasourceTemplate": "github-releases"
+    },
+    {
       "description": "Traefik plugins pinned in contributed values",
       "customType": "regex",
       "managerFilePatterns": [
@@ -243,6 +267,16 @@
       "description": "The Gateway API CRDs follow the gateway-api version in the go.mod of the Traefik release that the chart runs; move them by hand with Traefik",
       "matchPackageNames": [
         "kubernetes-sigs/gateway-api"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "The Trivy Operator CRDs are those of the operator version that the chart's appVersion names, not of the chart; move them by hand with the chart",
+      "matchFileNames": [
+        "components/trivy-operator/component.yaml"
+      ],
+      "matchPackageNames": [
+        "aquasecurity/trivy-operator"
       ],
       "enabled": false
     },

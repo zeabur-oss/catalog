@@ -17,6 +17,16 @@ provides: {capability: volume-backup}
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 releases:
+  - name: k8up-crds
+    type: manifest
+    namespace: k8up-system
+    # The CRDs in the chart's crds/, which Helm writes once and never upgrades; the check compares them with the chart.
+    urls:
+      - https://github.com/k8up-io/k8up/releases/download/k8up-{version}/k8up-crd.yaml
+    version: 4.10.1
+    urlDigests:
+      - sha256:dbaf1832f46d5bf87c6a442b82661a726def2a03782469369955d284042b71c1
+
   - name: k8up
     type: helm
     namespace: k8up-system

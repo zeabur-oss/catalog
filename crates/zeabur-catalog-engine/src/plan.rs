@@ -319,6 +319,20 @@ pub enum PlanError {
         /// The version of the release.
         needed: String,
     },
+    /// A CRD to write drops a version that the cluster's CRD still lists in
+    /// `status.storedVersions`, so the API server holds objects at it.
+    #[error(
+        "CustomResourceDefinition {crd} of {component} drops {} of its stored versions; migrate its objects to a version that stays, then remove the old version from status.storedVersions",
+        .versions.join(", ")
+    )]
+    StoredVersionDropped {
+        /// The component.
+        component: String,
+        /// The CRD, as `plural.group`.
+        crd: String,
+        /// The stored versions that the new CRD lacks.
+        versions: Vec<String>,
+    },
     /// The install writes a person's layer, and the cluster's `HelmChartConfig` has no
     /// `spec.values`.
     #[error(
@@ -801,6 +815,7 @@ impl<'a> World<'a> {
         let mut chart_ours = false;
         let mut foreign = None;
         let moved = unmigrated.contains(&format!("{}/{}", step.component, step.release));
+        let chart_is_ours = self.crds_chart_is_ours(cluster, step).await;
         for desired in &step.objects {
             let kind = kind(&desired.object);
             let Some(place) = self.place(desired) else {
@@ -822,24 +837,17 @@ impl<'a> World<'a> {
             if let Some(namespace) = &place.namespace {
                 body.metadata.namespace = Some(namespace.clone());
             }
-            let write_op = op(desired, take_over.contains(&place));
             let mut found = read(cluster, &place).await?;
-            if kind == Secret::KIND
-                && let Some(found) = found.as_mut()
-                && let Some(namespace) = &place.namespace
-                && let Some(values) =
-                    our_secret(cluster, namespace, &place.name, &step.component).await?
-                && let Value::Object(fields) = &mut found.data
-            {
-                let values: BTreeMap<String, ByteString> = values
-                    .into_iter()
-                    .map(|(k, v)| (k, ByteString(v)))
-                    .collect();
-                fields.insert(
-                    "data".to_owned(),
-                    serde_json::to_value(values).unwrap_or_default(),
-                );
+            let adopted = found.as_ref().is_some_and(|f| made_by_helm(kind, f));
+            let helm_only = found.as_ref().is_some_and(only_helm_and_us);
+            let write_op = op(
+                desired,
+                take_over.contains(&place) || adopted && helm_only && chart_is_ours,
+            );
+            if kind == Secret::KIND {
+                with_our_values(cluster, &place, &step.component, found.as_mut()).await?;
             }
+            refuse_dropped_stored_versions(&step.component, &body, found.as_ref())?;
             let mut warnings = Vec::new();
             if let Some(found) = &found {
                 if kind == Namespace::KIND {
@@ -852,7 +860,7 @@ impl<'a> World<'a> {
                 } else if ours(&found.metadata, &step.component) {
                     ours_found = true;
                     chart_ours |= kind == HelmChart::KIND;
-                } else {
+                } else if !adopted {
                     foreign.get_or_insert_with(|| format!("{kind} {}", place.name));
                 }
             }
@@ -890,6 +898,35 @@ impl<'a> World<'a> {
             chart_ours,
             foreign,
         })
+    }
+
+    /// Whether `step` is the CRD release `<chart>-crds` of a Helm release whose `HelmChart` the
+    /// engine wrote. Helm made the CRDs of that chart and never upgrades them, so the engine
+    /// writes them over Helm's fields. A chart that the engine does not own is not this
+    /// component's to upgrade: its CRDs need a take-over.
+    async fn crds_chart_is_ours(&self, cluster: &impl Cluster, step: &Step) -> bool {
+        let Some(release) = step.release.strip_suffix("-crds") else {
+            return false;
+        };
+        let Some(chart) = self
+            .snapshot
+            .components
+            .get(&step.component)
+            .and_then(|file| file.declaration.release(release))
+            .and_then(Release::helm)
+        else {
+            return false;
+        };
+        cluster
+            .get(
+                &erase::<HelmChart>(),
+                Some(CHART_NAMESPACE),
+                chart.helm_name(),
+            )
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|found| ours(&found.metadata, &step.component))
     }
 
     async fn remove(
@@ -1516,6 +1553,107 @@ async fn skipped(cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError>
         }
     }
     Ok(true)
+}
+
+/// Puts the data of the Secret that `component` wrote at `place` into `found`, the live Secret,
+/// so that the plan compares the values and not the hashes the API server shows.
+async fn with_our_values(
+    cluster: &impl Cluster,
+    place: &Place,
+    component: &str,
+    found: Option<&mut DynamicObject>,
+) -> Result<(), PlanError> {
+    if let Some(found) = found
+        && let Some(namespace) = &place.namespace
+        && let Some(values) = our_secret(cluster, namespace, &place.name, component).await?
+        && let Value::Object(fields) = &mut found.data
+    {
+        let values: BTreeMap<String, ByteString> = values
+            .into_iter()
+            .map(|(k, v)| (k, ByteString(v)))
+            .collect();
+        fields.insert(
+            "data".to_owned(),
+            serde_json::to_value(values).unwrap_or_default(),
+        );
+    }
+    Ok(())
+}
+
+/// Whether `found` is a CRD that Helm created from a chart's `crds/`: Helm 4 by server-side apply,
+/// Helm 3 by a create that records an update. Helm never upgrades it, so the CRD release of the
+/// same component writes it. It is not foreign. The apply is forced only when the engine wrote the
+/// chart's `HelmChart` and no other manager owns a field of the CRD; otherwise the person takes
+/// over the fields that conflict.
+fn made_by_helm(kind: &str, found: &DynamicObject) -> bool {
+    kind == CustomResourceDefinition::KIND
+        && found
+            .metadata
+            .managed_fields
+            .iter()
+            .flatten()
+            .any(|m| m.manager.as_deref() == Some(HELM_FIELD_MANAGER))
+}
+
+/// The field manager of Helm's server-side apply.
+const HELM_FIELD_MANAGER: &str = "helm";
+
+/// Whether only Helm and the engine manage the fields of `found` outside its status, so that a
+/// forced apply takes fields from Helm and from no one else. The API server writes the status of
+/// a CRD, under the name of its binary: `k3s` on K3s, `kube-apiserver` elsewhere.
+fn only_helm_and_us(found: &DynamicObject) -> bool {
+    found.metadata.managed_fields.iter().flatten().all(|m| {
+        m.subresource.as_deref() == Some("status")
+            || matches!(
+                m.manager.as_deref(),
+                Some(HELM_FIELD_MANAGER | FIELD_MANAGER)
+            )
+    })
+}
+
+/// Refuses a write of the CRD `new` over the live CRD `found` when it drops a version that
+/// `found` lists in `status.storedVersions`: the API server holds objects at that version, and
+/// someone has to migrate them first. A CRD either side of which cannot be read is not checked.
+fn refuse_dropped_stored_versions(
+    component: &str,
+    new: &DynamicObject,
+    found: Option<&DynamicObject>,
+) -> Result<(), PlanError> {
+    let Some(found) = found.filter(|_| kind(new) == CustomResourceDefinition::KIND) else {
+        return Ok(());
+    };
+    let (Ok(new_crd), Ok(live)) = (
+        parse::<CustomResourceDefinition>(new),
+        parse::<CustomResourceDefinition>(found),
+    ) else {
+        return Ok(());
+    };
+    let versions = dropped_stored_versions(&new_crd, &live);
+    if versions.is_empty() {
+        return Ok(());
+    }
+    Err(PlanError::StoredVersionDropped {
+        component: component.to_owned(),
+        crd: live.metadata.name.unwrap_or_default(),
+        versions,
+    })
+}
+
+/// The versions in `live.status.storedVersions` that `new` does not list in `spec.versions`.
+fn dropped_stored_versions(
+    new: &CustomResourceDefinition,
+    live: &CustomResourceDefinition,
+) -> Vec<String> {
+    let stored = live
+        .status
+        .as_ref()
+        .and_then(|s| s.stored_versions.as_deref())
+        .unwrap_or_default();
+    stored
+        .iter()
+        .filter(|v| !new.spec.versions.iter().any(|n| &n.name == *v))
+        .cloned()
+        .collect()
 }
 
 /// The annotations that hold the version of a CRD's project. Gateway API puts its release on

@@ -756,7 +756,9 @@ fn rewrite(
             .releases
             .iter()
             .take_while(|r| r.name() != Some(release))
-            .filter(|r| matches!(r, Release::Manifest(_) | Release::Inline(_)));
+            .filter(|r| matches!(r, Release::Manifest(_) | Release::Inline(_)))
+            // The CRDs of the catalog's chart version: the distribution keeps its own chart.
+            .filter(|r| r.name() != Some(&format!("{release}-crds")));
         let kept = Resolved {
             releases: inline_settings(file, inputs),
             secrets: Vec::new(),
@@ -884,20 +886,22 @@ pub(crate) mod fixture {
 
     /// Short stand-ins for the files of the manifest releases of `FILES`.
     pub(crate) fn manifests() -> Manifests {
-        let crd = |name: &str| {
+        let crd = |name: &str, metadata: &str| {
             format!(
-                "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: {name}\n"
+                "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: {name}\n{metadata}\
+                 spec:\n  group: example.com\n  scope: Cluster\n  names: {{kind: Example, plural: examples}}\n  \
+                 versions: [{{name: v1, served: true, storage: true}}]\n"
             )
         };
         [
             (
                 "https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml".to_owned(),
-                format!(
-                    "{}  annotations:\n    gateway.networking.k8s.io/bundle-version: v1.6.3\n",
-                    crd("httproutes.gateway.networking.k8s.io")
+                crd(
+                    "httproutes.gateway.networking.k8s.io",
+                    "  annotations:\n    gateway.networking.k8s.io/bundle-version: v1.6.3\n",
                 ),
             ),
-            (format!("{SUC}/crd.yaml"), crd("plans.upgrade.cattle.io")),
+            (format!("{SUC}/crd.yaml"), crd("plans.upgrade.cattle.io", "")),
             (
                 format!("{SUC}/system-upgrade-controller.yaml"),
                 "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: system-upgrade\n---\n\
@@ -2014,9 +2018,18 @@ mod tests {
         assert_eq!(last.objects[0].field_manager, FIELD_MANAGER);
     }
 
+    /// Given a component with a `<chart>-crds` release and a distribution that packages the
+    /// chart, when another component contributes to the chart, then the plan writes the other
+    /// prerequisites and the config, not the CRDs of the catalog's chart version.
     #[test]
     fn a_packaged_target_gets_its_prerequisites_before_its_config() {
         let mut snapshot = snapshot();
+        let traefik = &mut snapshot.components.get_mut("traefik").unwrap().declaration;
+        let mut crds = traefik.releases[0].clone();
+        if let Release::Manifest(m) = &mut crds {
+            m.name = "traefik-crds".to_owned();
+        }
+        traefik.releases.insert(1, crds);
         snapshot
             .components
             .get_mut("cert-manager")

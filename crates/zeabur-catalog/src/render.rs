@@ -6,6 +6,7 @@
 //! fetches charts and manifests into a cache.
 
 mod architectures;
+mod crd_releases;
 mod registry;
 pub(crate) mod template;
 
@@ -324,6 +325,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         let mut webhook = false;
         let mut crds = Vec::new();
         let mut rendered = Vec::new(); // on the oldest version, for `architectures`
+        let mut seen = crd_releases::Seen::default();
         for release in accounts.iter().chain(&component.releases) {
             let name = release.name().unwrap_or_default();
             for version in &versions {
@@ -358,6 +360,12 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                         continue;
                     }
                 };
+                if versions.first() == Some(version)
+                    && let Err(message) = seen.note(release, name, &objects, &docs)
+                {
+                    let on = on.clone();
+                    found.push(FieldPath::root(), RenderProblem::NotYaml { on, message });
+                }
                 webhook |= docs.iter().any(is_webhook);
                 crds.extend(docs.iter().filter_map(crd_scope));
                 let first = versions.first() == Some(version);
@@ -379,6 +387,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                 }
             }
         }
+        seen.problems(&mut found);
         architecture_problems(&cache, &component.architectures, &rendered, &mut found);
         whole_render_problems(component, webhook, &crds, &mut found);
         problems.extend(found.into_vec());

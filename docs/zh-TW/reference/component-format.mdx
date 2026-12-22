@@ -241,6 +241,8 @@ health:
 
 有 `skipIfPresent` 的 release，在列出的 CRD 全都已經存在時會略過，例如叢集上已經有別的安裝裝好的 Gateway API CRD。`releaseName` 用在 Helm release 名稱和 `name` 不同的時候。
 
+Helm 只在第一次安裝時寫入 chart `crds/` 目錄裡的 CRD，之後不會升級。有這個目錄的 chart，在它前面加一個叫 `<chart>-crds` 的 `manifest` release，用 `urls` 和 `urlDigests` 固定 chart 這個版本的 CRD 檔。它的物件和 chart 的 `crds/` 不同時，`zeabur-catalog render` 會失敗。
+
 `contributes` 會把設定值加到另一個元件的 release。`target` 寫出元件和 release，`values` 放設定值。元件本身要有一個 `helm` release：安裝工具靠 Helm release 找出自己裝過的元件，每次寫入目標時再把這些元件的設定值加回去。目標是發行版內建的附加元件（`detection.addons`）時，安裝工具只把貢獻的設定值寫進和附加元件同名的 `HelmChartConfig`。附加元件保留自己的設定值，例如 Service 的對外方式，所以貢獻要寫齊自己需要的每個設定值。
 
 ```yaml
