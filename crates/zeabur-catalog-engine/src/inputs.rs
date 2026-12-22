@@ -952,4 +952,115 @@ mod tests {
             ["tailscale/operator-oauth"]
         );
     }
+
+    /// A snapshot whose longhorn chart holds `values` and has `inputs`, and no settings.
+    fn with_chart_inputs(values: Value, inputs: Value) -> Snapshot {
+        let mut snapshot = fixture::snapshot();
+        let releases = &mut snapshot
+            .components
+            .get_mut("longhorn")
+            .unwrap()
+            .declaration
+            .releases;
+        let Some(Release::Helm(chart)) = releases.first_mut() else {
+            panic!("longhorn starts with a chart release");
+        };
+        chart.values = map(values);
+        chart.settings = Map::new();
+        chart.inputs = serde_json::from_value(inputs).unwrap();
+        snapshot
+    }
+
+    fn chart_input(name: &str, required: bool, schema: &Value, operation: &Value) -> Value {
+        json!({
+            "name": name, "description": name, "required": required, "schema": schema,
+            "patches": [{"patch": [operation]}],
+        })
+    }
+
+    #[test]
+    fn an_input_of_a_chart_release_is_checked_in_the_merged_values() {
+        let replace = |path: &str| json!({"op": "replace", "path": path, "value": "$value"});
+        let snapshot = with_chart_inputs(
+            json!({"persistence": {"defaultClass": false}, "watch": ["a"]}),
+            json!([
+                chart_input(
+                    "defaultClass",
+                    false,
+                    &json!({"type": "boolean"}),
+                    &replace("/persistence/defaultClass")
+                ),
+                chart_input(
+                    "host",
+                    true,
+                    &json!({"type": "string"}),
+                    &json!({"op": "add", "path": "/host", "value": "$value"})
+                ),
+                chart_input(
+                    "watch",
+                    false,
+                    &json!({"type": "array", "items": {"type": "string", "format": "namespace"}}),
+                    &replace("/watch"),
+                ),
+            ]),
+        );
+        let of = |layer: Value| {
+            let kept = settings_of("longhorn", &[("longhorn", layer)], &[]);
+            let inputs = Inputs {
+                kept: &kept,
+                ..none()
+            };
+            resolved(&snapshot, "longhorn", inputs).releases.remove(0)
+        };
+        let problems = |layer: Value| -> Vec<String> {
+            of(layer).problems.iter().map(ToString::to_string).collect()
+        };
+        assert_eq!(problems(json!({})), ["host: needs a value"]);
+        assert_eq!(problems(json!({"host": ""})), ["host: needs a value"]);
+        let fine =
+            json!({"host": "a.example.com", "persistence": {"defaultClass": true}, "other": 1});
+        assert_eq!(problems(fine), Vec::<String>::new());
+        assert_eq!(
+            problems(
+                json!({"host": "a", "persistence": {"defaultClass": "yes"}, "watch": ["Not_One"]})
+            ),
+            [
+                "persistence.defaultClass: it is not of the type Boolean",
+                "watch: an item is not what the items of the list are",
+            ]
+        );
+        let paths: Vec<Vec<String>> = of(json!({})).inputs.into_iter().map(|i| i.path).collect();
+        assert_eq!(
+            paths,
+            [
+                vec!["persistence", "defaultClass"],
+                vec!["host"],
+                vec!["watch"]
+            ]
+        );
+    }
+
+    #[test]
+    fn a_value_that_the_settings_and_an_input_refuse_is_one_problem() {
+        let snapshot = fixture::snapshot();
+        let Some(Release::Helm(chart)) =
+            snapshot.components["longhorn"].declaration.releases.first()
+        else {
+            panic!("longhorn starts with a chart release");
+        };
+        let mut chart = chart.clone();
+        chart.settings = map(json!({"properties": {"n": {"type": "integer"}}}));
+        chart.inputs = serde_json::from_value(json!([chart_input(
+            "n",
+            false,
+            &json!({"type": "integer"}),
+            &json!({"op": "add", "path": "/n", "value": "$value"}),
+        )]))
+        .unwrap();
+        let problems = chart_problems(&chart, &map(json!({"n": "two"})));
+        assert_eq!(
+            problems.iter().map(|p| p.at.as_str()).collect::<Vec<_>>(),
+            ["n"]
+        );
+    }
 }

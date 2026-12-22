@@ -376,11 +376,7 @@ pub struct ValuesInputProblem {
 /// # Errors
 ///
 /// The first problem.
-#[expect(
-    clippy::disallowed_types,
-    clippy::disallowed_methods,
-    reason = "Helm values of any chart's shape"
-)]
+#[expect(clippy::disallowed_types, reason = "Helm values of any chart's shape")]
 pub fn check_values_inputs(
     inputs: &[Input],
     values: &Map<String, Value>,
@@ -414,7 +410,7 @@ pub fn check_values_inputs(
                 format!("needs one patch without a target, with one add or replace of {VALUE}"),
             );
         };
-        let at = root.clone().key("patches").index(0).key("patch").index(0);
+        let at = root.key("patches").index(0).key("patch").index(0);
         if let Err(message) = check_values_patch(&input.schema, operation, &values) {
             return problem(at, message);
         }
@@ -462,7 +458,7 @@ fn check_values_patch(
 
 /// The input type of a JSON value; `None` for null and an object.
 #[expect(clippy::disallowed_types, reason = "an object's field holds any JSON")]
-fn kind(value: &Value) -> Option<ValueType> {
+const fn kind(value: &Value) -> Option<ValueType> {
     match value {
         Value::Null | Value::Object(_) => None,
         Value::Bool(_) => Some(ValueType::Boolean),

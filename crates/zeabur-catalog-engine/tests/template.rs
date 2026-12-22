@@ -487,8 +487,18 @@ mod tests {
             ),
             // The installer sets the namespace.
             (
-                port(string, replace),
+                port(string, replace.clone()),
                 "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: app, namespace: a}\ndata: {port: '8080'}\n",
+            ),
+            // The object holds a value of another type.
+            (
+                port(json!({"type": "integer"}), replace.clone()),
+                CONFIG_MAP,
+            ),
+            // A patch without a target is for a chart release.
+            (
+                json!({"schema": {"type": "string"}, "patches": [{"patch": [replace]}]}),
+                CONFIG_MAP,
             ),
             // An input that patches nothing.
             (json!({"schema": {"type": "string"}}), CONFIG_MAP),
@@ -512,6 +522,10 @@ mod tests {
             json!({"type": "string", "pattern": "^[0-9]+$", "default": "port"}),
             json!({"type": "string", "enum": ["80", 443], "default": "8080"}),
             json!({"type": "integer", "default": "8080"}),
+            json!({"type": "array", "default": []}),
+            json!({"type": "array", "items": {"type": "string"}, "default": [1]}),
+            json!({"type": "array", "items": {"type": "integer", "format": "namespace"}}),
+            json!({"type": "array", "items": {"type": "string"}, "maxLength": 3}),
         ] {
             assert!(
                 check_input(port(schema.clone(), replace.clone()), CONFIG_MAP).is_err(),

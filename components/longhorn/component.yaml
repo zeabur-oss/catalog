@@ -102,6 +102,7 @@ releases:
       longhornGlobalManager:
         # One node: the chart's three warm standbys gain nothing.
         replicas: 1
+    # The values a person may change, as a form shows them.
     inputs:
       - name: defaultClass
         label: Default storage class
@@ -113,8 +114,68 @@ releases:
         schema: {type: boolean, default: false}
         patches:
           - patch: [{op: replace, path: /persistence/defaultClass, value: $value}]
-    # The values a person may change. Zeabur suggests defaultReplicaCount and
-    # defaultClass when the node count changes.
+      - name: defaultReplicaCount
+        label: Copies of each volume
+        description: How many copies of each new volume Longhorn keeps, each on another node. Use 3 with three or more nodes, 2 with two and 1 with one. Existing volumes keep their count, which you change in the Longhorn UI.
+        locales:
+          zh-TW: {label: 每個磁碟區的副本數, description: "每個新磁碟區在 Longhorn 保留幾份，每份放在不同節點。三個節點以上填 3，兩個節點填 2，單一節點填 1。既有磁碟區的份數不變，請到 Longhorn UI 修改。"}
+          zh-CN: {label: 每个卷的副本数, description: "每个新卷在 Longhorn 保留几份，每份放在不同节点。三个节点以上填 3，两个节点填 2，单个节点填 1。已有卷的份数不变，请到 Longhorn UI 修改。"}
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 20, default: 1}
+        patches:
+          - patch: [{op: replace, path: /defaultSettings/defaultReplicaCount, value: $value}]
+      - name: attacherReplicaCount
+        label: Pods that attach volumes
+        description: With more than one, volumes still attach while a node is down.
+        locales:
+          zh-TW: {label: 掛載磁碟區的 Pod 數, description: "超過 1 個時，有節點停機仍能掛載磁碟區。"}
+          zh-CN: {label: 挂载卷的 Pod 数, description: "超过 1 个时，有节点停机仍能挂载卷。"}
+        required: false
+        schema: {type: integer, minimum: 1, default: 1}
+        patches:
+          - patch: [{op: replace, path: /csi/attacherReplicaCount, value: $value}]
+      - name: provisionerReplicaCount
+        label: Pods that create volumes
+        description: With more than one, new volumes are still created while a node is down.
+        locales:
+          zh-TW: {label: 建立磁碟區的 Pod 數, description: "超過 1 個時，有節點停機仍能建立磁碟區。"}
+          zh-CN: {label: 创建卷的 Pod 数, description: "超过 1 个时，有节点停机仍能创建卷。"}
+        required: false
+        schema: {type: integer, minimum: 1, default: 1}
+        patches:
+          - patch: [{op: replace, path: /csi/provisionerReplicaCount, value: $value}]
+      - name: resizerReplicaCount
+        label: Pods that grow volumes
+        description: With more than one, volumes still grow while a node is down.
+        locales:
+          zh-TW: {label: 擴充磁碟區的 Pod 數, description: "超過 1 個時，有節點停機仍能擴充磁碟區。"}
+          zh-CN: {label: 扩容卷的 Pod 数, description: "超过 1 个时，有节点停机仍能扩容卷。"}
+        required: false
+        schema: {type: integer, minimum: 1, default: 1}
+        patches:
+          - patch: [{op: replace, path: /csi/resizerReplicaCount, value: $value}]
+      - name: snapshotterReplicaCount
+        label: Pods that take snapshots
+        description: With more than one, snapshots are still taken while a node is down.
+        locales:
+          zh-TW: {label: 建立快照的 Pod 數, description: "超過 1 個時，有節點停機仍能建立快照。"}
+          zh-CN: {label: 创建快照的 Pod 数, description: "超过 1 个时，有节点停机仍能创建快照。"}
+        required: false
+        schema: {type: integer, minimum: 1, default: 1}
+        patches:
+          - patch: [{op: replace, path: /csi/snapshotterReplicaCount, value: $value}]
+      - name: globalManagerReplicas
+        label: Pods of the global manager
+        description: One is active. The others take over when its node is down.
+        locales:
+          zh-TW: {label: 全域管理程式的 Pod 數, description: "其中一個運作，其餘在它的節點停機時接手。"}
+          zh-CN: {label: 全局管理程序的 Pod 数, description: "其中一个运行，其余在它的节点停机时接手。"}
+        required: false
+        schema: {type: integer, minimum: 1, default: 1}
+        patches:
+          - patch: [{op: replace, path: /longhornGlobalManager/replicas, value: $value}]
+    # The same values for Zeabur versions that do not read inputs. Zeabur suggests
+    # defaultReplicaCount and defaultClass when the node count changes.
     settings:
       type: object
       properties:

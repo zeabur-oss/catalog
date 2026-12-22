@@ -753,3 +753,61 @@ fn with_value(
         .collect();
     serde_json::from_value(serde_json::to_value(operations)?)
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn input(patches: &serde_json::Value) -> Input {
+        serde_json::from_value(json!({
+            "name": "n", "description": "n", "schema": {"type": "string"}, "patches": patches,
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_values_path_is_the_unescaped_pointer_of_the_one_operation() {
+        let path = "/podAnnotations/example.com~1a~0b/0";
+        let set = json!({"op": "add", "path": path, "value": "$value"});
+        assert_eq!(
+            input(&json!([{"patch": [set]}])).values_path(),
+            Some(
+                ["podAnnotations", "example.com/a~b", "0"]
+                    .map(str::to_owned)
+                    .to_vec()
+            )
+        );
+        let target = json!({"kind": "ConfigMap", "name": "app"});
+        for patches in [
+            json!([]),
+            json!([{"patch": [set, set]}]),
+            json!([{"patch": [set]}, {"patch": [set]}]),
+            json!([{"target": target, "patch": [set]}]),
+            json!([{"patch": [{"op": "add", "path": "/a", "value": "x-$value"}]}]),
+            json!([{"patch": [{"op": "remove", "path": "/a"}]}]),
+            json!([{"patch": [{"op": "replace", "path": "", "value": "$value"}]}]),
+        ] {
+            assert_eq!(input(&patches).values_path(), None, "{patches}");
+        }
+    }
+
+    #[test]
+    fn the_text_of_a_value_reads_back_as_the_value() {
+        for (schema, value) in [
+            (json!({"type": "boolean"}), json!(false)),
+            (json!({"type": "integer"}), json!(3)),
+            (json!({"type": "string"}), json!("3")),
+            (
+                json!({"type": "array", "items": {"type": "string"}}),
+                json!(["a", "b"]),
+            ),
+        ] {
+            let schema: ValueSchema = serde_json::from_value(schema).unwrap();
+            let value: InputValue = serde_json::from_value(value).unwrap();
+            assert_eq!(schema.parse(&value.to_string()), Ok(value.clone()));
+            assert_eq!(schema.problem(&value), None);
+        }
+    }
+}

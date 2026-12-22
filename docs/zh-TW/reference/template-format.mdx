@@ -94,7 +94,7 @@ security:
 
 輸入用 `schema` 描述它的值，用 `patches` 把值寫進物件。自動產生的輸入改用 `generate` 和 `secretRef`，不修補任何物件。
 
-`schema` 是 JSON Schema，只能用這些關鍵字：`type`（`string`、`integer` 或 `boolean`）、`enum`、`pattern`、`maxLength`、`minimum`、`maximum` 和 `default`。`pattern` 以 `^` 開頭、`$` 結尾，語法限於[用戶端如何渲染範本](template-clients.mdx)列出的部分。有 `enum` 的輸入，表單會顯示成選項清單。
+`schema` 是 JSON Schema，只能用這些關鍵字：`type`（`string`、`integer`、`boolean` 或 `array`）、`items`、`enum`、`pattern`、`maxLength`、`minimum`、`maximum` 和 `default`。`pattern` 以 `^` 開頭、`$` 結尾，語法限於[用戶端如何渲染範本](template-clients.mdx)列出的部分。有 `enum` 的輸入，表單會顯示成選項清單。list 用 `items` 寫出項目的型別（字串、整數或布林值）；項目是 namespace 名稱時，加上 `format: namespace`，例如 `{type: array, items: {type: string, format: namespace}}`，表單會顯示成專案選單。
 
 每個修補有 `target` 和 `patch`。`target` 用 `group`（核心群組不寫）、`version`（不限版本時不寫）、`kind` 和 `metadata.name` 指定 `manifests.yaml` 裡的一個物件；`patch` 是一串 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 操作。操作的 `value` 寫字串 `$value` 時，代表輸入的值，型別照輸入的型別。字串 `value` 裡也可以夾著 `$value`，例如 `$value-auth` 或 `moco-$value-primary`，這時換成值的文字。清單或對應裡的 `$value` 不會換掉，`zeabur-catalog check` 也不接受。
 

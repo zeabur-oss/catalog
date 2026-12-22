@@ -649,6 +649,9 @@ fn contribution_problems(catalog: &Catalog, component: &Component, found: &mut P
 mod tests {
     use serde_json::json;
     use zeabur_catalog_format::component::Health;
+    use zeabur_catalog_format::input::{
+        Input, ItemSchema, ItemType, Operation, Patch, Scalar, Target,
+    };
     use zeabur_catalog_format::problem::ProblemKind;
 
     use super::*;
@@ -856,6 +859,118 @@ mod tests {
             ) && p.at == settings_at(&["properties", "replicaCount", "type"])),
             "{got:?}"
         );
+    }
+
+    /// The problems after `edit` to the first input of the chart of longhorn, `defaultClass`.
+    fn longhorn_input(edit: impl FnOnce(&mut Input)) -> Vec<Problem> {
+        problems("longhorn", |c| {
+            let Release::Helm(helm) = &mut c.releases[0] else {
+                panic!("longhorn starts with a chart release");
+            };
+            edit(&mut helm.inputs[0]);
+        })
+    }
+
+    /// `edit` to that input is a problem at `at` of longhorn's file that says `want`.
+    fn assert_refused(edit: impl FnOnce(&mut Input), at: &FieldPath, want: &str) {
+        let got = longhorn_input(edit);
+        assert!(
+            got.iter().any(|p| p.file == component_file("longhorn")
+                && p.at == *at
+                && p.to_string().contains(want)),
+            "{want}: {got:?}"
+        );
+    }
+
+    #[test]
+    fn an_input_of_a_chart_release_fits_the_values_it_changes() {
+        let at_input = || {
+            FieldPath::root()
+                .key("releases")
+                .index(0)
+                .key("inputs")
+                .index(0)
+        };
+        let at_operation = || at_input().key("patches").index(0).key("patch").index(0);
+        let replace = |path: &str| Operation::Replace {
+            path: path.to_owned(),
+            value: json!("$value"),
+        };
+        let patch = |operation| {
+            vec![Patch {
+                target: None,
+                patch: vec![operation],
+            }]
+        };
+        let target = Target {
+            group: None,
+            version: None,
+            kind: "ConfigMap".to_owned(),
+            name: "longhorn".to_owned(),
+        };
+        assert_refused(
+            |i| i.patches = patch(replace("/persistence/default")),
+            &at_operation(),
+            "does not apply",
+        );
+        assert_refused(
+            |i| i.patches = patch(replace("/csi/attacherReplicaCount")),
+            &at_operation(),
+            "/csi/attacherReplicaCount holds 1: it is not of the type Boolean",
+        );
+        assert_refused(
+            |i| i.schema.default = Some(Scalar::Boolean(true).into()),
+            &at_operation(),
+            "the default is not what /persistence/defaultClass holds",
+        );
+        let add = Operation::Add {
+            path: "/persistence/defaultClass".to_owned(),
+            value: json!(true),
+        };
+        assert_refused(
+            |i| i.patches = patch(add),
+            &at_input().key("patches"),
+            "one add or replace of $value",
+        );
+        assert_refused(
+            |i| i.patches[0].target = Some(target),
+            &at_input().key("patches"),
+            "without a target",
+        );
+        let items = ItemSchema {
+            kind: ItemType::String,
+            format: None,
+        };
+        assert_refused(
+            |i| i.schema.items = Some(items),
+            &at_input().key("schema"),
+            "an array, and nothing else, has items",
+        );
+    }
+
+    #[test]
+    fn a_required_input_of_a_chart_release_takes_its_value_from_the_rust_fixture() {
+        let require = |c: &mut Component| {
+            let Release::Helm(helm) = &mut c.releases[0] else {
+                panic!("longhorn starts with a chart release");
+            };
+            let input = &mut helm.inputs[0];
+            input.required = true;
+            input.schema.default = None;
+            helm.values["persistence"]["defaultClass"] = Value::Null;
+        };
+        let missing = |p: &Problem| {
+            p.to_string()
+                .contains("persistence.defaultClass: needs a value")
+        };
+        assert!(problems("longhorn", require).iter().any(missing));
+        let given = problems_with("longhorn", require, |t| {
+            t.releases.insert(
+                "longhorn".to_owned(),
+                serde_json::from_value(json!({"persistence": {"defaultClass": true}})).unwrap(),
+            );
+        });
+        assert!(!given.iter().any(missing), "{given:?}");
     }
 
     #[test]
