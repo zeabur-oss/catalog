@@ -227,6 +227,12 @@ fn described(validator: &jsonschema::Validator, values: &Value) -> BTreeSet<Vec<
                     .map_or(length, |last| last.saturating_add(1).min(length));
                 (0..count).map(|i| i.to_string()).collect()
             }
+            "contains" => annotation
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(Value::to_string)
+                .collect(),
             _ => Vec::new(),
         };
         for child in children {
@@ -652,6 +658,18 @@ mod tests {
         "^replicas$": {"type""#,
         );
         assert_eq!(found_problems, []);
+    }
+
+    #[test]
+    fn contains_describes_the_items_it_matches() {
+        let schema = serde_json::json!({
+            "properties": {"ports": {"type": "array", "contains": {"type": "integer"}}},
+        });
+        let values = serde_json::json!({"ports": ["http", 80]});
+        let places = described(&validator(&schema).unwrap(), &values);
+        let port = |i: &str| vec!["ports".to_owned(), i.to_owned()];
+        assert!(places.contains(&port("1")));
+        assert!(!places.contains(&port("0")));
     }
 
     #[test]
