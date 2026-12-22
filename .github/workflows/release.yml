@@ -1,7 +1,8 @@
 name: Release
 
 # Once a day, and by hand, on main: release main's HEAD when its files differ from the latest
-# release's. e2e.yml runs the full tier on what is stale against the latest published
+# release's. Open a Cargo version PR and wait for a maintainer to merge it.
+# The push to main resumes the release. e2e.yml runs the full tier on what is stale against the latest published
 # release's measurements.tar.gz. When every job passes, zeabur-oss-bot pushes the tag vX.Y.Z (the latest
 # patch + 1, or the version of a manual run) to that tested commit of main; the merged
 # measurements stay in this run as the artifact release-measurements, which the tag's message
@@ -19,6 +20,8 @@ on:
         description: "On main: the version instead of the latest patch + 1 (v0.8.0); empty for that"
         default: ""
   push:
+    branches: [main]
+    paths: [Cargo.toml] # Path filters do not apply to tag pushes.
     tags: ["v[0-9]*"]
 
 permissions:
@@ -36,10 +39,14 @@ jobs:
   plan:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-slim
+    permissions:
+      contents: read
+      pull-requests: read
     timeout-minutes: 10
     outputs:
       published: ${{ steps.plan.outputs.published }}
       version: ${{ steps.plan.outputs.version }}
+      bump: ${{ steps.plan.outputs.bump }}
       release: ${{ steps.plan.outputs.release }}
     steps:
       - name: Check out
@@ -57,6 +64,8 @@ jobs:
           [[ -n $latest ]] || { echo "::error::no release tag vX.Y.Z"; exit 1; }
           # The measurements come from the latest published release: a tag whose build failed has none.
           published=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          workspace=$(sed -nE 's/^version = "([0-9]+\.[0-9]+\.[0-9]+)"$/v\1/p' Cargo.toml)
+          [[ $workspace =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::invalid workspace version"; exit 1; }
           release=true
           if [[ -n $REQUESTED ]]; then
             if ! [[ $REQUESTED =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -72,19 +81,84 @@ jobs:
               exit 1
             fi
             version=$REQUESTED
+          elif [[ $workspace != "$latest" && $(printf '%s\n' "$latest" "$workspace" | sort -V | tail -n 1) == "$workspace" ]]; then
+            # Resume the merged PR, including retries of a manual minor release.
+            version=$workspace
+          elif [[ $GITHUB_EVENT_NAME == push ]]; then
+            echo "No pending workspace version"
+            version=$latest
+            release=false
           else
             IFS=. read -r major minor patch <<< "${latest#v}"
             version="v$major.$minor.$((patch + 1))"
-            if git diff --quiet "$latest" HEAD; then
+            pending=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head ci/release-version --json number --jq '.[].number')
+            if [[ -n $pending ]]; then
+              echo "Waiting for the existing version PR"
+              release=false
+            elif git diff --quiet "$latest" HEAD; then
               echo "main has the files of $latest; nothing to release"
               release=false
             fi
           fi
+          bump=false
+          if [[ $release == true && $workspace != "$version" ]]; then
+            bump=true
+            release=false
+          fi
           {
+            echo "bump=$bump"
             echo "published=$published"
             echo "version=$version"
             echo "release=$release"
           } >> "$GITHUB_OUTPUT"
+
+  bump:
+    needs: plan
+    if: needs.plan.outputs.bump == 'true'
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    # Holds zeabur-oss-bot's key. The environment keeps the name of the workflow that first used it.
+    environment: vendorhash
+    permissions:
+      contents: read
+    steps:
+      - name: Create a bot token
+        id: token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.ZEABUR_OSS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ZEABUR_OSS_BOT_PRIVATE_KEY }}
+          repositories: catalog
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@9e90898ebe0f151d11f50b79c8ce7982c62f5630 # main
+      - name: Update the workspace and its lockfile
+        run: |
+          sed -i "s/^version = .*/version = \"${VERSION#v}\"/" Cargo.toml
+          nix develop -c cargo update --workspace
+      - name: Open or update the version pull request
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          token: ${{ steps.token.outputs.token }}
+          # Commits through the API as zeabur-oss-bot, which the sign-off must name for DCO.
+          sign-commits: true
+          branch: ci/release-version
+          add-paths: |
+            Cargo.toml
+            Cargo.lock
+          title: "chore(release): ${{ env.VERSION }}"
+          commit-message: |
+            chore(release): ${{ env.VERSION }}
+
+            Signed-off-by: zeabur-oss-bot[bot] <349476329+zeabur-oss-bot[bot]@users.noreply.github.com>
+          body: Merge this PR to run the full release tests on main and tag the tested commit.
 
   e2e-kind:
     needs: plan
@@ -174,7 +248,7 @@ jobs:
           git -c "http.https://github.com/.extraheader=$auth" push origin "refs/tags/$VERSION"
 
   build:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
@@ -390,7 +464,7 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   report:
-    needs: [plan, e2e-kind, e2e-hosts, tag, build, publish, pages]
+    needs: [plan, bump, e2e-kind, e2e-hosts, tag, build, publish, pages]
     if: failure()
     runs-on: ubuntu-slim
     timeout-minutes: 5

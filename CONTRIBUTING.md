@@ -57,16 +57,17 @@ to save the result.
 
 ## Releases
 
-`.github/workflows/release.yml` releases `main` once a day, with no manual step:
+`.github/workflows/release.yml` checks `main` once a day:
 
-1. It stops when `main` has the files of the latest release tag.
+1. It stops when `main` has the files of the latest release tag. Otherwise the bot opens a version PR for
+   `Cargo.toml` and `Cargo.lock`. Merge it to start the release tests.
 2. It runs `full` (`.github/workflows/e2e.yml`) on what is stale against the latest release's
    measurements. When a job fails, it releases nothing and opens or updates the issue "The daily
    release failed" with the failed jobs and the run. The next day's run tries again; fix or revert
    the change to unblock it.
 3. It merges the new measurements with the latest release's
    (`zeabur-catalog measurements merge --into measurements`), and zeabur-oss-bot tags the tested
-   commit of `main` with the latest patch + 1. It makes no commit.
+   commit of `main` with the merged workspace version.
 4. The tag runs the workflow again. It builds `bundle.tar.gz`, `api-v<N>.tar.gz` and
    `measurements.tar.gz`, the merged measurements, with `scripts/ci/release.sh` and only signed
    Nix caches, signs and attests `SHA256SUMS` with `zeabur-oss-release` of
