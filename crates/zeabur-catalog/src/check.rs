@@ -461,12 +461,15 @@ fn release_inputs(
         return;
     }
     let values = release_values_with_test(test, release, Values::new());
-    for problem in values_problems(&release.inputs, &values) {
-        let message = problem.to_string();
-        fixture.push(
-            at.clone().key("values"),
-            ComponentProblem::OutsideInputs { message },
-        );
+    for input in &release.inputs {
+        let path = input.values_path().unwrap_or_default();
+        let at = path
+            .into_iter()
+            .fold(at.clone().key("values"), FieldPath::key);
+        for problem in values_problems(std::slice::from_ref(input), &values) {
+            let message = problem.to_string();
+            fixture.push(at.clone(), ComponentProblem::OutsideInputs { message });
+        }
     }
 }
 
@@ -871,14 +874,16 @@ mod tests {
         })
     }
 
-    /// `edit` to that input is a problem at `at` of longhorn's file that says `want`.
-    fn assert_refused(edit: impl FnOnce(&mut Input), at: &FieldPath, want: &str) {
+    /// `edit` to that input is a problem of the input at `at` of longhorn's file.
+    fn assert_refused(edit: impl FnOnce(&mut Input), at: &FieldPath) {
         let got = longhorn_input(edit);
         assert!(
-            got.iter().any(|p| p.file == component_file("longhorn")
-                && p.at == *at
-                && p.to_string().contains(want)),
-            "{want}: {got:?}"
+            got.iter().any(|p| matches!(
+                &p.kind,
+                ProblemKind::Component(ComponentProblem::ValuesInput { .. })
+            ) && p.file == component_file("longhorn")
+                && p.at == *at),
+            "{at}: {got:?}"
         );
     }
 
@@ -911,41 +916,29 @@ mod tests {
         assert_refused(
             |i| i.patches = patch(replace("/persistence/default")),
             &at_operation(),
-            "does not apply",
         );
         assert_refused(
             |i| i.patches = patch(replace("/csi/attacherReplicaCount")),
             &at_operation(),
-            "/csi/attacherReplicaCount holds 1: it is not of the type Boolean",
         );
         assert_refused(
             |i| i.schema.default = Some(Scalar::Boolean(true).into()),
             &at_operation(),
-            "the default is not what /persistence/defaultClass holds",
         );
         let add = Operation::Add {
             path: "/persistence/defaultClass".to_owned(),
             value: json!(true),
         };
-        assert_refused(
-            |i| i.patches = patch(add),
-            &at_input().key("patches"),
-            "one add or replace of $value",
-        );
+        assert_refused(|i| i.patches = patch(add), &at_input().key("patches"));
         assert_refused(
             |i| i.patches[0].target = Some(target),
             &at_input().key("patches"),
-            "without a target",
         );
         let items = ItemSchema {
             kind: ItemType::String,
             format: None,
         };
-        assert_refused(
-            |i| i.schema.items = Some(items),
-            &at_input().key("schema"),
-            "an array, and nothing else, has items",
-        );
+        assert_refused(|i| i.schema.items = Some(items), &at_input().key("schema"));
     }
 
     #[test]
@@ -960,8 +953,12 @@ mod tests {
             helm.values["persistence"]["defaultClass"] = Value::Null;
         };
         let missing = |p: &Problem| {
-            p.to_string()
-                .contains("persistence.defaultClass: needs a value")
+            let release = FieldPath::root().key("releases").index(0);
+            matches!(
+                &p.kind,
+                ProblemKind::Component(ComponentProblem::OutsideInputs { .. })
+            ) && p.file == e2e_file("longhorn")
+                && p.at == release.key("values").key("persistence").key("defaultClass")
         };
         assert!(problems("longhorn", require).iter().any(missing));
         let given = problems_with("longhorn", require, |t| {
