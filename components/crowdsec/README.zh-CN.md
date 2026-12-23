@@ -21,6 +21,10 @@ kubectl -n crowdsec exec deploy/crowdsec-lapi -- cscli alerts list
 
 要添加或删除封禁决定，详见 [cscli decisions 参考](https://doc.crowdsec.net/docs/cscli/cscli_decisions)。
 
+### 先观察再封禁
+
+在组件的设置中关闭“封禁攻击者”，就只记录攻击者。请求会照常通过，CrowdSec 仍会添加封禁决定。确认列表中没有正常访客后再开启。开启后，还在列表中的地址会马上被封禁。
+
 ## 移除
 
 移除会删除代理、本地 API 和 bouncer middleware。存放封禁决定的卷会留在 `crowdsec` Namespace。移除后，用 `kubectl -n traefik get pods` 确认 Traefik 的 Pod 正常。详见[移除组件](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/components/#移除组件)。

@@ -21,6 +21,10 @@ kubectl -n crowdsec exec deploy/crowdsec-lapi -- cscli alerts list
 
 See the [cscli decisions reference](https://doc.crowdsec.net/docs/cscli/cscli_decisions) to add or delete decisions.
 
+### Watch before you block
+
+Turn off **Block attackers** in the component's settings to only record attackers. Requests pass, and CrowdSec still adds its decisions. Turn it on again once the decisions hold no real visitor. Addresses that are still in the decisions are blocked at that moment.
+
 ## Remove it
 
 Removal deletes the agents, the local API and the bouncer middleware. The volume with the decisions stays in the `crowdsec` namespace. Check that the Traefik Pods are healthy after removal: `kubectl -n traefik get pods`. See [Remove components](https://oss.zeabur.com/docs/zeabur/cluster/components/#remove-components).
