@@ -178,6 +178,18 @@ releases:
   - name: bouncer-middleware
     type: inline
     namespace: crowdsec
+    inputs:
+      - name: block
+        label: Block attackers
+        description: "Attackers get a 403 page from every site. Turn it off to only record them, for example to check first that no real visitor would be blocked."
+        locales:
+          zh-TW: {label: 封鎖攻擊者, description: "攻擊者連到任何網站都會看到 403。關閉後只記錄、不封鎖，可以先觀察會不會誤擋正常訪客。"}
+          zh-CN: {label: 封禁攻击者, description: "攻击者访问任何网站都会看到 403。关闭后只记录、不封禁，可以先观察会不会误拦正常访客。"}
+        required: false
+        schema: {type: boolean, default: true}
+        patches:
+          - target: {group: traefik.io, kind: Middleware, name: bouncer}
+            patch: [{op: replace, path: /spec/plugin/crowdsec-bouncer/enabled, value: $value}]
     manifests: |
       # Referenced from Traefik's entrypoints as crowdsec-bouncer@kubernetescrd.
       apiVersion: traefik.io/v1alpha1
@@ -188,6 +200,7 @@ releases:
       spec:
         plugin:
           crowdsec-bouncer:
+            # Off, requests pass and CrowdSec still records its decisions.
             enabled: true
             # Local copy of decisions; requests never wait on LAPI.
             crowdsecMode: stream

@@ -4,8 +4,11 @@ use std::time::Duration;
 
 use k8s_openapi::api::batch::v1::Job;
 use k8s_openapi::api::core::v1::{Pod, Service};
-use kube::api::{ListParams, LogParams};
+use kube::api::{
+    ApiResource, DynamicObject, GroupVersionKind, ListParams, LogParams, Patch, PatchParams,
+};
 use kube::{Api, ResourceExt as _};
+use serde_json::json;
 use tokio::time::{Instant, sleep};
 use zeabur_catalog_engine::steps::dynamic;
 
@@ -67,6 +70,22 @@ const TRAEFIK: [(&str, &str); 3] = [
     ("kube-system", "rke2-traefik"),
 ];
 
+/// A route to Traefik's own `noop` service. The middlewares of an entry point run only for a
+/// request that matches a route.
+const ROUTE: &str = "apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata: {name: crowdsec, namespace: catalog-smoke}
+spec:
+  entryPoints: [web]
+  routes:
+    - kind: Rule
+      match: Path(`/catalog-e2e-crowdsec`)
+      services: [{kind: TraefikService, name: noop@internal}]
+";
+
+/// What `noop` answers.
+const SERVED: u16 = 418;
+
 /// Traefik serves a request through the bouncer and writes it to the JSON access log that the
 /// agents read.
 async fn traefik_logs_requests(ctx: &mut Context<'_>) -> Result {
@@ -80,20 +99,9 @@ async fn traefik_logs_requests(ctx: &mut Context<'_>) -> Result {
         }
     }
     let (namespace, service) = found.ok_or("no Traefik Service")?;
-    let smoke = std::mem::replace(&mut ctx.namespace, namespace.to_owned());
     let name = service.name_any();
-    let served = Http {
-        service: &name,
-        port: 80,
-        path: PATH,
-        post: None,
-        status: 404,
-        contains: "",
-    }
-    .check(ctx, 180)
-    .await;
-    ctx.namespace = smoke;
-    served?;
+    ctx.apply_custom(ROUTE).await?;
+    answers(ctx, namespace, &name, PATH, SERVED).await?;
     let selector = service
         .spec
         .and_then(|spec| spec.selector)
@@ -112,7 +120,7 @@ async fn traefik_logs_requests(ctx: &mut Context<'_>) -> Result {
                 .lines()
                 .any(|l| l.starts_with('{') && l.contains(&line))
             {
-                return Ok(());
+                return blocks_only_when_on(ctx, namespace, &name, PATH).await;
             }
         }
         if Instant::now() >= end {
@@ -120,6 +128,76 @@ async fn traefik_logs_requests(ctx: &mut Context<'_>) -> Result {
         }
         sleep(Duration::from_secs(2)).await;
     }
+}
+
+/// A banned client gets a 403. With the `block` input off, the same client passes while the
+/// decision stays.
+async fn blocks_only_when_on(
+    ctx: &mut Context<'_>,
+    namespace: &str,
+    service: &str,
+    path: &str,
+) -> Result {
+    // A port-forward reaches Traefik from the Pod's own loopback.
+    const CLIENT: &str = "127.0.0.1";
+    cscli(ctx, ["cscli", "decisions", "add", "--ip", CLIENT]).await?;
+    answers(ctx, namespace, service, path, 403).await?;
+    let kind = GroupVersionKind::gvk("traefik.io", "v1alpha1", "Middleware");
+    let middlewares = Api::<DynamicObject>::namespaced_with(
+        ctx.cluster.client().clone(),
+        "crowdsec",
+        &ApiResource::from_gvk(&kind),
+    );
+    let off = json!({"spec": {"plugin": {"crowdsec-bouncer": {"enabled": false}}}});
+    middlewares
+        .patch("bouncer", &PatchParams::default(), &Patch::Merge(off))
+        .await?;
+    answers(ctx, namespace, service, path, SERVED).await?;
+    let decisions = cscli(ctx, ["cscli", "decisions", "list", "--ip", CLIENT]).await?;
+    if !decisions.contains(CLIENT) {
+        return Err(format!("CrowdSec no longer has the decision: {decisions}").into());
+    }
+    Ok(())
+}
+
+/// Waits for Traefik to answer `path` with `status`. The bouncer reads new decisions every
+/// 60 seconds.
+async fn answers(
+    ctx: &mut Context<'_>,
+    namespace: &str,
+    service: &str,
+    path: &str,
+    status: u16,
+) -> Result {
+    let smoke = std::mem::replace(&mut ctx.namespace, namespace.to_owned());
+    let answered = Http {
+        service,
+        port: 80,
+        path,
+        post: None,
+        status,
+        contains: "",
+    }
+    .check(ctx, 180)
+    .await;
+    ctx.namespace = smoke;
+    answered
+}
+
+/// Runs `cscli` in the local API's Pod.
+async fn cscli<const N: usize>(ctx: &mut Context<'_>, args: [&str; N]) -> Result<String> {
+    let smoke = std::mem::replace(&mut ctx.namespace, "crowdsec".to_owned());
+    let output = async {
+        let pods = ctx
+            .pods()
+            .list(&ListParams::default().labels("k8s-app=crowdsec,type=lapi"))
+            .await?;
+        let pod = pods.items.first().ok_or("CrowdSec has no local API Pod")?;
+        ctx.exec(&pod.name_any(), "crowdsec-lapi", args, 30).await
+    }
+    .await;
+    ctx.namespace = smoke;
+    output
 }
 
 /// Whether the Pod reports the Ready condition.
