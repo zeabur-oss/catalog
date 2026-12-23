@@ -236,8 +236,8 @@
         {
           "workload": "browserless",
           "kind": "Deployment",
-          "memory": "220Mi",
-          "cpu": "14m"
+          "memory": "219Mi",
+          "cpu": "11m"
         }
       ],
       "versions": [
@@ -249,10 +249,10 @@
       ],
       "sourceDigest": "h1:nt82bdzbSsmxFVHZejcuMc3aUglxaWOf/xiE+oe+vd8=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
-      "measuredOn": "2026-12-21"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

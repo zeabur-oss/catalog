@@ -296,7 +296,7 @@
           "type": "string"
         },
         "patches": {
-          "description": "What a value changes in the objects.",
+          "description": "What a value changes in the objects, or in the Helm values of a chart release.",
           "items": {
             "$ref": "#/$defs/Patch"
           },
@@ -389,6 +389,70 @@
         "description"
       ],
       "type": "object"
+    },
+    "InputValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Scalar",
+          "description": "One value."
+        },
+        {
+          "description": "The items of an array.",
+          "items": {
+            "$ref": "#/$defs/Scalar"
+          },
+          "type": "array"
+        }
+      ],
+      "description": "The value of an input."
+    },
+    "ItemFormat": {
+      "description": "What a string item is.",
+      "oneOf": [
+        {
+          "const": "namespace",
+          "description": "The name of a namespace, an RFC 1123 label. Zeabur shows the list as a project picker.",
+          "type": "string"
+        }
+      ]
+    },
+    "ItemSchema": {
+      "additionalProperties": false,
+      "description": "The JSON Schema of an item of an array.",
+      "properties": {
+        "format": {
+          "$ref": "#/$defs/ItemFormat",
+          "description": "What a string is."
+        },
+        "type": {
+          "$ref": "#/$defs/ItemType",
+          "description": "`string`, `integer` or `boolean`."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "ItemType": {
+      "description": "The JSON type of an item of an array.",
+      "oneOf": [
+        {
+          "const": "string",
+          "description": "A JSON string.",
+          "type": "string"
+        },
+        {
+          "const": "integer",
+          "description": "A JSON number without a fraction.",
+          "type": "string"
+        },
+        {
+          "const": "boolean",
+          "description": "`true` or `false`.",
+          "type": "string"
+        }
+      ]
     },
     "Kind": {
       "description": "kind, Kubernetes in Docker.",
@@ -579,7 +643,7 @@
     },
     "Patch": {
       "additionalProperties": false,
-      "description": "JSON Patch operations on one object.",
+      "description": "JSON Patch operations on one object, or on the Helm values of a chart release.",
       "properties": {
         "patch": {
           "description": "The operations. A `value` of `$value` stands for the input's value.",
@@ -591,11 +655,10 @@
         },
         "target": {
           "$ref": "#/$defs/Target",
-          "description": "The object, as the file writes it."
+          "description": "The object, as the file writes it. Absent in an input of a chart release, whose patch\nchanges the release's Helm values."
         }
       },
       "required": [
-        "target",
         "patch"
       ],
       "type": "object"
@@ -882,7 +945,7 @@
           "type": "string"
         }
       ],
-      "description": "The value of an input."
+      "description": "A string, an integer or a boolean."
     },
     "SecretRef": {
       "additionalProperties": false,
@@ -1147,8 +1210,8 @@
       "description": "The JSON Schema of an input's value: the keywords of [JSON Schema 2020-12][validation] that\na form shows.\n\n[validation]: https://json-schema.org/draft/2020-12/json-schema-validation",
       "properties": {
         "default": {
-          "$ref": "#/$defs/Scalar",
-          "description": "The value the objects hold when a deploy gives none."
+          "$ref": "#/$defs/InputValue",
+          "description": "The value the objects or the Helm values hold when a person gives none."
         },
         "enum": {
           "description": "The values it may take, in the order a form lists them.",
@@ -1157,6 +1220,10 @@
           },
           "minItems": 1,
           "type": "array"
+        },
+        "items": {
+          "$ref": "#/$defs/ItemSchema",
+          "description": "What each item of an array is."
         },
         "maxLength": {
           "description": "The most characters a string has.",
@@ -1181,7 +1248,7 @@
         },
         "type": {
           "$ref": "#/$defs/ValueType",
-          "description": "`string`, `integer` or `boolean`."
+          "description": "`string`, `integer`, `boolean` or `array`."
         }
       },
       "required": [
@@ -1205,6 +1272,11 @@
         {
           "const": "boolean",
           "description": "`true` or `false`.",
+          "type": "string"
+        },
+        {
+          "const": "array",
+          "description": "A JSON array of scalars.",
           "type": "string"
         }
       ]

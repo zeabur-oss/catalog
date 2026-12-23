@@ -165,26 +165,26 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+k3s1",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
       "result": "passed",
       "pods": [
         {
           "workload": "keda-add-ons-http-controller-manager",
           "kind": "Deployment",
-          "memory": "13Mi",
+          "memory": "12Mi",
           "cpu": "1m"
         },
         {
           "workload": "keda-add-ons-http-external-scaler",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "10Mi",
           "cpu": "2m"
         },
         {
           "workload": "keda-add-ons-http-interceptor",
           "kind": "Deployment",
-          "memory": "12Mi",
+          "memory": "11Mi",
           "cpu": "1m"
         }
       ],
@@ -198,7 +198,7 @@
       "dependencies": {
         "keda": "h1:BseYbFWl/9yLET2fqtbcEcGVrrtTTnuUxyfzyvFHcDc="
       },
-      "measuredOn": "2026-12-21"
+      "measuredOn": "2026-12-23"
     },
     {
       "distribution": "k3s",
@@ -207,8 +207,8 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+k3s1",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
       "result": "passed",
       "pods": [
         {
@@ -220,7 +220,7 @@
         {
           "workload": "keda-add-ons-http-external-scaler",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "10Mi",
           "cpu": "2m"
         },
         {
@@ -240,7 +240,7 @@
       "dependencies": {
         "keda": "h1:BseYbFWl/9yLET2fqtbcEcGVrrtTTnuUxyfzyvFHcDc="
       },
-      "measuredOn": "2026-12-21"
+      "measuredOn": "2026-12-23"
     },
     {
       "distribution": "kind",
@@ -503,20 +503,20 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
       "result": "passed",
       "pods": [
         {
           "workload": "keda-add-ons-http-controller-manager",
           "kind": "Deployment",
-          "memory": "13Mi",
+          "memory": "12Mi",
           "cpu": "1m"
         },
         {
           "workload": "keda-add-ons-http-external-scaler",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "11Mi",
           "cpu": "2m"
         },
         {
@@ -537,9 +537,9 @@
         "keda": "h1:BseYbFWl/9yLET2fqtbcEcGVrrtTTnuUxyfzyvFHcDc="
       },
       "addOns": {
-        "local-path-provisioner": "v0.0.38"
+        "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-21"
+      "measuredOn": "2026-12-23"
     },
     {
       "distribution": "rke2",
@@ -548,8 +548,8 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -562,7 +562,7 @@
           "workload": "keda-add-ons-http-external-scaler",
           "kind": "Deployment",
           "memory": "11Mi",
-          "cpu": "3m"
+          "cpu": "2m"
         },
         {
           "workload": "keda-add-ons-http-interceptor",
@@ -582,9 +582,9 @@
         "keda": "h1:BseYbFWl/9yLET2fqtbcEcGVrrtTTnuUxyfzyvFHcDc="
       },
       "addOns": {
-        "local-path-provisioner": "v0.0.38"
+        "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-21"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

@@ -1,6 +1,6 @@
 {
   "id": "moco",
-  "sourceDigest": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
+  "sourceDigest": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -63,7 +63,7 @@
     "releases": [
       {
         "chart": "moco",
-        "chartDigest": "sha256:98c147a7915f233c0b539824bec7d6748a177ceed25fdfbdbdf41e46d42f9fbb",
+        "chartDigest": "sha256:a5eb3e398c75c13fba2f0a05a14e290c9b35135a47ca441f807b13e90736ce9d",
         "name": "moco",
         "namespace": "moco-system",
         "repo": "https://cybozu-go.github.io/moco/",
@@ -84,7 +84,7 @@
             }
           }
         },
-        "version": "0.28.0"
+        "version": "0.29.0"
       }
     ],
     "requires": [
@@ -130,129 +130,8 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+k3s1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "moco-controller",
-          "kind": "Deployment",
-          "memory": "23Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "moco",
-          "version": "0.28.0"
-        }
-      ],
-      "sourceDigest": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
-      "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
-      },
-      "measuredOn": "2026-12-14"
-    },
-    {
-      "distribution": "k3s",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+k3s1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "moco-controller",
-          "kind": "Deployment",
-          "memory": "23Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "moco",
-          "version": "0.28.0"
-        }
-      ],
-      "sourceDigest": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
-      "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
-      },
-      "measuredOn": "2026-12-14"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "moco-controller",
-          "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "moco",
-          "version": "0.28.0"
-        }
-      ],
-      "sourceDigest": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
-      "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
-      },
-      "measuredOn": "2026-12-14"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "moco-controller",
-          "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "moco",
-          "version": "0.28.0"
-        }
-      ],
-      "sourceDigest": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
-      "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
-      },
-      "measuredOn": "2026-12-14"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
       "result": "passed",
       "pods": [
         {
@@ -265,15 +144,136 @@
       "versions": [
         {
           "release": "moco",
-          "version": "0.28.0"
+          "version": "0.29.0"
         }
       ],
-      "sourceDigest": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
+      "sourceDigest": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "22Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+      },
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+      },
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+      },
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+      },
+      "measuredOn": "2026-12-23"
     },
     {
       "distribution": "kind",
@@ -295,15 +295,15 @@
       "versions": [
         {
           "release": "moco",
-          "version": "0.28.0"
+          "version": "0.29.0"
         }
       ],
-      "sourceDigest": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
+      "sourceDigest": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
     },
     {
       "distribution": "kubesolo",
@@ -319,25 +319,25 @@
         {
           "workload": "moco-controller",
           "kind": "Deployment",
-          "memory": "21Mi",
+          "memory": "22Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "moco",
-          "version": "0.28.0"
+          "version": "0.29.0"
         }
       ],
-      "sourceDigest": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
+      "sourceDigest": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
     },
     {
       "distribution": "kubesolo",
@@ -360,18 +360,18 @@
       "versions": [
         {
           "release": "moco",
-          "version": "0.28.0"
+          "version": "0.29.0"
         }
       ],
-      "sourceDigest": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
+      "sourceDigest": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
     },
     {
       "distribution": "rke2",
@@ -380,32 +380,32 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
       "result": "passed",
       "pods": [
         {
           "workload": "moco-controller",
           "kind": "Deployment",
-          "memory": "23Mi",
+          "memory": "26Mi",
           "cpu": "1m"
         }
       ],
       "versions": [
         {
           "release": "moco",
-          "version": "0.28.0"
+          "version": "0.29.0"
         }
       ],
-      "sourceDigest": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
+      "sourceDigest": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
       "addOns": {
-        "local-path-provisioner": "v0.0.38"
+        "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
     },
     {
       "distribution": "rke2",
@@ -414,8 +414,8 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -428,18 +428,18 @@
       "versions": [
         {
           "release": "moco",
-          "version": "0.28.0"
+          "version": "0.29.0"
         }
       ],
-      "sourceDigest": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
+      "sourceDigest": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
       "addOns": {
-        "local-path-provisioner": "v0.0.38"
+        "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

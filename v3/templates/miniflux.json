@@ -243,7 +243,7 @@
           "workload": "miniflux-db",
           "kind": "Cluster",
           "memory": "73Mi",
-          "cpu": "11m"
+          "cpu": "12m"
         },
         {
           "workload": "miniflux",
@@ -261,11 +261,11 @@
       ],
       "sourceDigest": "h1:aQSgVGJqikkgQlRY322gsU33wGBFZHBc9Mxyt1XUIGc=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "cloudnative-pg": "h1:lW9gC7WiqlHxDmsjpnbvhJATmbuieN4Zn4eAlRC+nAM=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
-      "measuredOn": "2026-12-15"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

@@ -441,8 +441,8 @@
         {
           "workload": "mongodb-rs0",
           "kind": "StatefulSet",
-          "memory": "119Mi",
-          "cpu": "36m"
+          "memory": "118Mi",
+          "cpu": "31m"
         }
       ],
       "versions": [
@@ -459,9 +459,9 @@
       ],
       "sourceDigest": "h1:ofU/V/jc/SIzkms/bGgrTKNZc7A5eBKSSomJyNjiMfM=",
       "dependencies": {
-        "percona-mongodb": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10="
+        "percona-mongodb": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

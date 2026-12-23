@@ -1,6 +1,6 @@
 {
   "id": "vaultwarden",
-  "sourceDigest": "h1:HZVgAGvWO02RuFQuYYi54pjgm2qN+w7g6gr3GYURjAY=",
+  "sourceDigest": "h1:s1j81xJEaqrQd0oraatyn3gOt9qc5Eetmc3twc35H6I=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
     "inputs": [
@@ -130,7 +130,7 @@
       },
       "name": "Vaultwarden",
       "summary": "A Bitwarden-compatible password manager; sign-up is closed and the admin invites people.",
-      "version": "1.37.5"
+      "version": "1.38.0"
     },
     "requires": [
       {
@@ -246,7 +246,7 @@
       }
     ]
   },
-  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: vaultwarden-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 10Gi\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: vaultwarden\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/vaultwarden/\nspec:\n  serviceName: vaultwarden\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: vaultwarden\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: vaultwarden\n        app.kubernetes.io/name: vaultwarden\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: vaultwarden\n        image: vaultwarden/server:1.37.5@sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f\n        ports:\n        - name: http\n          containerPort: 8080\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 50m\n            memory: 64Mi\n          limits:\n            cpu: '1'\n            memory: 512Mi\n        env:\n        - name: APP_HOST\n          value: 'example.com'\n        - name: ROCKET_PORT\n          value: '8080'\n        - name: DOMAIN\n          value: https://$(APP_HOST)\n        - name: DATA_FOLDER\n          value: /data\n        - name: SIGNUPS_ALLOWED\n          value: 'false'\n        - name: INVITATIONS_ALLOWED\n          value: 'true'\n        - name: SHOW_PASSWORD_HINT\n          value: 'false'\n        - name: IP_HEADER\n          value: X-Forwarded-For\n        - name: ADMIN_TOKEN\n          valueFrom:\n            secretKeyRef:\n              name: vaultwarden-secrets\n              key: admin-token\n        volumeMounts:\n        - name: data\n          mountPath: /data\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /alive\n            port: http\n          periodSeconds: 5\n          failureThreshold: 60\n        readinessProbe:\n          httpGet:\n            path: /alive\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /alive\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: vaultwarden-data\n      - name: tmp\n        emptyDir:\n          sizeLimit: 256Mi\n      terminationGracePeriodSeconds: 30\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: vaultwarden\nspec:\n  selector:\n    app.kubernetes.io/name: vaultwarden\n  ports:\n  - name: http\n    port: 8080\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: vaultwarden\n  annotations:\n    cert-manager.io/cluster-issuer: 'letsencrypt'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts: ['example.com']\n    secretName: vaultwarden-tls\n  rules:\n  - host: 'example.com'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: vaultwarden\n            port:\n              number: 8080\n",
+  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: vaultwarden-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 10Gi\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: vaultwarden\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/vaultwarden/\nspec:\n  serviceName: vaultwarden\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: vaultwarden\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: vaultwarden\n        app.kubernetes.io/name: vaultwarden\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: vaultwarden\n        image: vaultwarden/server:1.38.0@sha256:56a42f2a8c00a9cdc4ba9e4bcbbe752799d2fa602544b380aa487ca1013ff950\n        ports:\n        - name: http\n          containerPort: 8080\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 50m\n            memory: 64Mi\n          limits:\n            cpu: '1'\n            memory: 512Mi\n        env:\n        - name: APP_HOST\n          value: 'example.com'\n        - name: ROCKET_PORT\n          value: '8080'\n        - name: DOMAIN\n          value: https://$(APP_HOST)\n        - name: DATA_FOLDER\n          value: /data\n        - name: SIGNUPS_ALLOWED\n          value: 'false'\n        - name: INVITATIONS_ALLOWED\n          value: 'true'\n        - name: SHOW_PASSWORD_HINT\n          value: 'false'\n        - name: IP_HEADER\n          value: X-Forwarded-For\n        - name: ADMIN_TOKEN\n          valueFrom:\n            secretKeyRef:\n              name: vaultwarden-secrets\n              key: admin-token\n        volumeMounts:\n        - name: data\n          mountPath: /data\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /alive\n            port: http\n          periodSeconds: 5\n          failureThreshold: 60\n        readinessProbe:\n          httpGet:\n            path: /alive\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /alive\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: vaultwarden-data\n      - name: tmp\n        emptyDir:\n          sizeLimit: 256Mi\n      terminationGracePeriodSeconds: 30\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: vaultwarden\nspec:\n  selector:\n    app.kubernetes.io/name: vaultwarden\n  ports:\n  - name: http\n    port: 8080\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: vaultwarden\n  annotations:\n    cert-manager.io/cluster-issuer: 'letsencrypt'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts: ['example.com']\n    secretName: vaultwarden-tls\n  rules:\n  - host: 'example.com'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: vaultwarden\n            port:\n              number: 8080\n",
   "measurements": [
     {
       "distribution": "kind",
@@ -268,16 +268,16 @@
       "versions": [
         {
           "image": "vaultwarden/server",
-          "version": "1.37.5",
-          "digest": "sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f"
+          "version": "1.38.0",
+          "digest": "sha256:56a42f2a8c00a9cdc4ba9e4bcbbe752799d2fa602544b380aa487ca1013ff950"
         }
       ],
-      "sourceDigest": "h1:HZVgAGvWO02RuFQuYYi54pjgm2qN+w7g6gr3GYURjAY=",
+      "sourceDigest": "h1:s1j81xJEaqrQd0oraatyn3gOt9qc5Eetmc3twc35H6I=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

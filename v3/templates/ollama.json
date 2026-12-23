@@ -1,6 +1,6 @@
 {
   "id": "ollama",
-  "sourceDigest": "h1:WJ4q07OOwrMRrkPFivT3X7g/+4Q1BG5zR/kaa4q4dIo=",
+  "sourceDigest": "h1:t2jk8552zwD2t93diQomsN0i7R2fWuugkt+Lg3uCIFw=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
     "kind": "Template",
@@ -18,7 +18,7 @@
       },
       "name": "Ollama",
       "summary": "Runs local models on the CPU; its API is reachable only inside the cluster.",
-      "version": "0.40.21"
+      "version": "0.40.22"
     },
     "security": {
       "locales": {
@@ -87,7 +87,7 @@
       }
     ]
   },
-  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: ollama-data\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n      storage: 50Gi\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: ollama\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/ollama/\nspec:\n  replicas: 1\n  strategy:\n    type: Recreate\n  revisionHistoryLimit: 2\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: ollama\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: ollama\n        app.kubernetes.io/name: ollama\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: ollama\n        image: docker.io/ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd\n        ports:\n        - name: http\n          containerPort: 11434\n        env:\n        - name: HOME\n          value: /data\n        - name: OLLAMA_MODELS\n          value: /data/models\n        - name: OLLAMA_HOST\n          value: 0.0.0.0:11434\n        - name: OLLAMA_NUM_PARALLEL\n          value: '1'\n        - name: OLLAMA_MAX_LOADED_MODELS\n          value: '1'\n        - name: OLLAMA_NO_CLOUD\n          value: 'true'\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop:\n            - ALL\n        resources:\n          requests:\n            cpu: 500m\n            memory: 2Gi\n          limits:\n            cpu: '4'\n            memory: 8Gi\n        volumeMounts:\n        - name: data\n          mountPath: /data\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /api/tags\n            port: http\n          failureThreshold: 90\n          periodSeconds: 5\n          timeoutSeconds: 3\n        readinessProbe:\n          httpGet:\n            path: /api/tags\n            port: http\n          periodSeconds: 10\n          timeoutSeconds: 3\n        livenessProbe:\n          httpGet:\n            path: /api/tags\n            port: http\n          periodSeconds: 30\n          timeoutSeconds: 3\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: ollama-data\n      - name: tmp\n        emptyDir:\n          sizeLimit: 1Gi\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: ollama\nspec:\n  selector:\n    app.kubernetes.io/name: ollama\n  ports:\n  - name: http\n    port: 11434\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: ollama-access\nspec:\n  podSelector:\n    matchLabels:\n      templates.zeabur.com/template: ollama\n      app.kubernetes.io/name: ollama\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          templates.zeabur.com/ollama-client: 'true'\n    ports:\n    - port: 11434\n      protocol: TCP\n",
+  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: ollama-data\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n      storage: 50Gi\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: ollama\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/ollama/\nspec:\n  replicas: 1\n  strategy:\n    type: Recreate\n  revisionHistoryLimit: 2\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: ollama\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: ollama\n        app.kubernetes.io/name: ollama\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: ollama\n        image: docker.io/ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06\n        ports:\n        - name: http\n          containerPort: 11434\n        env:\n        - name: HOME\n          value: /data\n        - name: OLLAMA_MODELS\n          value: /data/models\n        - name: OLLAMA_HOST\n          value: 0.0.0.0:11434\n        - name: OLLAMA_NUM_PARALLEL\n          value: '1'\n        - name: OLLAMA_MAX_LOADED_MODELS\n          value: '1'\n        - name: OLLAMA_NO_CLOUD\n          value: 'true'\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop:\n            - ALL\n        resources:\n          requests:\n            cpu: 500m\n            memory: 2Gi\n          limits:\n            cpu: '4'\n            memory: 8Gi\n        volumeMounts:\n        - name: data\n          mountPath: /data\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /api/tags\n            port: http\n          failureThreshold: 90\n          periodSeconds: 5\n          timeoutSeconds: 3\n        readinessProbe:\n          httpGet:\n            path: /api/tags\n            port: http\n          periodSeconds: 10\n          timeoutSeconds: 3\n        livenessProbe:\n          httpGet:\n            path: /api/tags\n            port: http\n          periodSeconds: 30\n          timeoutSeconds: 3\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: ollama-data\n      - name: tmp\n        emptyDir:\n          sizeLimit: 1Gi\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: ollama\nspec:\n  selector:\n    app.kubernetes.io/name: ollama\n  ports:\n  - name: http\n    port: 11434\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: ollama-access\nspec:\n  podSelector:\n    matchLabels:\n      templates.zeabur.com/template: ollama\n      app.kubernetes.io/name: ollama\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          templates.zeabur.com/ollama-client: 'true'\n    ports:\n    - port: 11434\n      protocol: TCP\n",
   "measurements": [
     {
       "distribution": "kind",
@@ -102,19 +102,19 @@
         {
           "workload": "ollama",
           "kind": "Deployment",
-          "memory": "224Mi",
+          "memory": "176Mi",
           "cpu": "0"
         }
       ],
       "versions": [
         {
           "image": "docker.io/ollama/ollama",
-          "version": "0.40.21",
-          "digest": "sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd"
+          "version": "0.40.22",
+          "digest": "sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06"
         }
       ],
-      "sourceDigest": "h1:WJ4q07OOwrMRrkPFivT3X7g/+4Q1BG5zR/kaa4q4dIo=",
-      "measuredOn": "2026-12-13"
+      "sourceDigest": "h1:t2jk8552zwD2t93diQomsN0i7R2fWuugkt+Lg3uCIFw=",
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

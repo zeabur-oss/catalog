@@ -469,8 +469,8 @@
         {
           "workload": "moco-mysql",
           "kind": "StatefulSet",
-          "memory": "507Mi",
-          "cpu": "4m"
+          "memory": "508Mi",
+          "cpu": "2m"
         }
       ],
       "versions": [
@@ -482,11 +482,11 @@
       ],
       "sourceDigest": "h1:z6mYq15GEDsOvi5oG4SeBnn0dLF9kMWVd3m3TwXuC/g=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "moco": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "moco": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

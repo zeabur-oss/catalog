@@ -326,7 +326,7 @@
         {
           "workload": "open-webui",
           "kind": "Deployment",
-          "memory": "643Mi",
+          "memory": "636Mi",
           "cpu": "4m"
         },
         {
@@ -350,10 +350,10 @@
       ],
       "sourceDigest": "h1:A7D8GFs3MuOx6fetikVCmHSdHdvTWbx7+W5rBP3hX4w=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
-      "measuredOn": "2026-12-21"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

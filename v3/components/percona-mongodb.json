@@ -1,6 +1,6 @@
 {
   "id": "percona-mongodb",
-  "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
+  "sourceDigest": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -49,8 +49,20 @@
     },
     "releases": [
       {
+        "name": "psmdb-operator-crds",
+        "namespace": "psmdb-operator",
+        "type": "manifest",
+        "urlDigests": [
+          "sha256:cb751279e4478687bc1428523788690f8bf42baafdcdf0ab5270dbb704dad04b"
+        ],
+        "urls": [
+          "https://raw.githubusercontent.com/percona/percona-helm-charts/psmdb-operator-{version}/charts/psmdb-operator/crds/crd.yaml"
+        ],
+        "version": "1.24.0"
+      },
+      {
         "chart": "psmdb-operator",
-        "chartDigest": "sha256:80e629dc31f8cfe2615a5efb8b0d1d2ed418f25e8c0b168f981412c8594a07e9",
+        "chartDigest": "sha256:1ba288803f1b2a758e7da3ec27d4e137f69fc68b5a5456c6c25b23cca539ed8d",
         "name": "psmdb-operator",
         "namespace": "psmdb-operator",
         "repo": "https://percona.github.io/percona-helm-charts",
@@ -86,7 +98,7 @@
           },
           "watchAllNamespaces": true
         },
-        "version": "1.23.2"
+        "version": "1.24.0"
       }
     ],
     "security": {
@@ -127,226 +139,8 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+k3s1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "psmdb-operator",
-          "kind": "Deployment",
-          "memory": "23Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "psmdb-operator",
-          "version": "1.23.2"
-        }
-      ],
-      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
-      "measuredOn": "2026-12-13"
-    },
-    {
-      "distribution": "k3s",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+k3s1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "psmdb-operator",
-          "kind": "Deployment",
-          "memory": "23Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "psmdb-operator",
-          "version": "1.23.2"
-        }
-      ],
-      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
-      "measuredOn": "2026-12-13"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "psmdb-operator",
-          "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "psmdb-operator",
-          "version": "1.23.2"
-        }
-      ],
-      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
-      "measuredOn": "2026-12-13"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "psmdb-operator",
-          "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "psmdb-operator",
-          "version": "1.23.2"
-        }
-      ],
-      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
-      "measuredOn": "2026-12-13"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "psmdb-operator",
-          "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "psmdb-operator",
-          "version": "1.23.2"
-        }
-      ],
-      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
-      "measuredOn": "2026-12-13"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "psmdb-operator",
-          "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "psmdb-operator",
-          "version": "1.23.2"
-        }
-      ],
-      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
-      "measuredOn": "2026-12-13"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "psmdb-operator",
-          "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "psmdb-operator",
-          "version": "1.23.2"
-        }
-      ],
-      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-13"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "psmdb-operator",
-          "kind": "Deployment",
-          "memory": "20Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "psmdb-operator",
-          "version": "1.23.2"
-        }
-      ],
-      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-13"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
       "result": "passed",
       "pods": [
         {
@@ -358,15 +152,269 @@
       ],
       "versions": [
         {
+          "release": "psmdb-operator-crds",
+          "version": "1.24.0"
+        },
+        {
           "release": "psmdb-operator",
-          "version": "1.23.2"
+          "version": "1.24.0"
         }
       ],
-      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
-      "addOns": {
-        "local-path-provisioner": "v0.0.38"
+      "sourceDigest": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
       },
-      "measuredOn": "2026-12-14"
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "psmdb-operator",
+          "kind": "Deployment",
+          "memory": "24Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "psmdb-operator-crds",
+          "version": "1.24.0"
+        },
+        {
+          "release": "psmdb-operator",
+          "version": "1.24.0"
+        }
+      ],
+      "sourceDigest": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "psmdb-operator",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "psmdb-operator-crds",
+          "version": "1.24.0"
+        },
+        {
+          "release": "psmdb-operator",
+          "version": "1.24.0"
+        }
+      ],
+      "sourceDigest": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "psmdb-operator",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "psmdb-operator-crds",
+          "version": "1.24.0"
+        },
+        {
+          "release": "psmdb-operator",
+          "version": "1.24.0"
+        }
+      ],
+      "sourceDigest": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "psmdb-operator",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "psmdb-operator-crds",
+          "version": "1.24.0"
+        },
+        {
+          "release": "psmdb-operator",
+          "version": "1.24.0"
+        }
+      ],
+      "sourceDigest": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "psmdb-operator",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "psmdb-operator-crds",
+          "version": "1.24.0"
+        },
+        {
+          "release": "psmdb-operator",
+          "version": "1.24.0"
+        }
+      ],
+      "sourceDigest": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "psmdb-operator",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "psmdb-operator-crds",
+          "version": "1.24.0"
+        },
+        {
+          "release": "psmdb-operator",
+          "version": "1.24.0"
+        }
+      ],
+      "sourceDigest": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "psmdb-operator",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "psmdb-operator-crds",
+          "version": "1.24.0"
+        },
+        {
+          "release": "psmdb-operator",
+          "version": "1.24.0"
+        }
+      ],
+      "sourceDigest": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "psmdb-operator",
+          "kind": "Deployment",
+          "memory": "26Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "psmdb-operator-crds",
+          "version": "1.24.0"
+        },
+        {
+          "release": "psmdb-operator",
+          "version": "1.24.0"
+        }
+      ],
+      "sourceDigest": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-23"
     },
     {
       "distribution": "rke2",
@@ -375,8 +423,8 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -388,15 +436,19 @@
       ],
       "versions": [
         {
+          "release": "psmdb-operator-crds",
+          "version": "1.24.0"
+        },
+        {
           "release": "psmdb-operator",
-          "version": "1.23.2"
+          "version": "1.24.0"
         }
       ],
-      "sourceDigest": "h1:yknOBQDrjN5B5rVsfUcjZGHrP3OCm5UyB9itAwyfa10=",
+      "sourceDigest": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
       "addOns": {
-        "local-path-provisioner": "v0.0.38"
+        "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

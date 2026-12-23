@@ -1,6 +1,6 @@
 {
   "id": "mariadb",
-  "sourceDigest": "h1:RCqWOdWJojkyr6xbBbPq8x0e1+RFkdzANtEqX0Yk3Y8=",
+  "sourceDigest": "h1:ymDvc+WeVZSwoU0/5u87I/V+LDcPcT5oKocJGkRR4PM=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
     "groups": [
@@ -53,7 +53,7 @@
         ],
         "required": false,
         "schema": {
-          "default": "docker.io/mariadb:12.3.4@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba",
+          "default": "docker.io/mariadb:12.3.4@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021",
           "pattern": "^docker\\.io/mariadb:[0-9]+\\.[0-9]+\\.[0-9]+@sha256:[0-9a-f]{64}$",
           "type": "string"
         }
@@ -316,7 +316,7 @@
       }
     ]
   },
-  "manifests": "# The database pod needs no Kubernetes API, so its token is not mounted.\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: 'mariadb-workload'\nautomountServiceAccountToken: false\n---\n# The operator generates both passwords into the Secrets <name>-root and\n# <name>-app, key password. The image runs as 999.\napiVersion: k8s.mariadb.com/v1alpha1\nkind: MariaDB\nmetadata:\n  name: 'mariadb'\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mariadb/\nspec:\n  podMetadata:\n    labels:\n      templates.zeabur.com/template: mariadb\n  # The input version: an image pinned by digest.\n  image: 'docker.io/mariadb:12.3.4@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba'\n  # The webhook refuses more than one replica without spec.replication, and\n  # replication with one, and a template has no conditions. More members are an\n  # edit of both fields after install.\n  replicas: 1\n  # updateStrategy stays at the operator's default, ReplicasFirstPrimaryLast: when\n  # the image changes, the replicas restart one at a time and the primary last.\n  rootPasswordSecretKeyRef:\n    name: 'mariadb-root'\n    key: password\n    generate: true\n  database: app\n  username: app\n  passwordSecretKeyRef:\n    name: 'mariadb-app'\n    key: password\n    generate: true\n  serviceAccountName: 'mariadb-workload'\n  storage:\n    size: '10Gi'\n  podSecurityContext:\n    runAsNonRoot: true\n    runAsUser: 999\n    runAsGroup: 999\n    fsGroup: 999\n    fsGroupChangePolicy: OnRootMismatch\n    seccompProfile:\n      type: RuntimeDefault\n  securityContext:\n    allowPrivilegeEscalation: false\n    capabilities:\n      drop: [ALL]\n  resources:\n    requests:\n      cpu: '100m'\n      memory: '512Mi'\n    limits:\n      cpu: '1'\n      memory: '512Mi'\n",
+  "manifests": "# The database pod needs no Kubernetes API, so its token is not mounted.\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: 'mariadb-workload'\nautomountServiceAccountToken: false\n---\n# The operator generates both passwords into the Secrets <name>-root and\n# <name>-app, key password. The image runs as 999.\napiVersion: k8s.mariadb.com/v1alpha1\nkind: MariaDB\nmetadata:\n  name: 'mariadb'\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mariadb/\nspec:\n  podMetadata:\n    labels:\n      templates.zeabur.com/template: mariadb\n  # The input version: an image pinned by digest.\n  image: 'docker.io/mariadb:12.3.4@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021'\n  # The webhook refuses more than one replica without spec.replication, and\n  # replication with one, and a template has no conditions. More members are an\n  # edit of both fields after install.\n  replicas: 1\n  # updateStrategy stays at the operator's default, ReplicasFirstPrimaryLast: when\n  # the image changes, the replicas restart one at a time and the primary last.\n  rootPasswordSecretKeyRef:\n    name: 'mariadb-root'\n    key: password\n    generate: true\n  database: app\n  username: app\n  passwordSecretKeyRef:\n    name: 'mariadb-app'\n    key: password\n    generate: true\n  serviceAccountName: 'mariadb-workload'\n  storage:\n    size: '10Gi'\n  podSecurityContext:\n    runAsNonRoot: true\n    runAsUser: 999\n    runAsGroup: 999\n    fsGroup: 999\n    fsGroupChangePolicy: OnRootMismatch\n    seccompProfile:\n      type: RuntimeDefault\n  securityContext:\n    allowPrivilegeEscalation: false\n    capabilities:\n      drop: [ALL]\n  resources:\n    requests:\n      cpu: '100m'\n      memory: '512Mi'\n    limits:\n      cpu: '1'\n      memory: '512Mi'\n",
   "measurements": [
     {
       "distribution": "kind",
@@ -332,23 +332,23 @@
           "workload": "mariadb",
           "kind": "StatefulSet",
           "memory": "92Mi",
-          "cpu": "10m"
+          "cpu": "8m"
         }
       ],
       "versions": [
         {
           "image": "docker.io/mariadb",
           "version": "12.3.4",
-          "digest": "sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba"
+          "digest": "sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021"
         }
       ],
-      "sourceDigest": "h1:RCqWOdWJojkyr6xbBbPq8x0e1+RFkdzANtEqX0Yk3Y8=",
+      "sourceDigest": "h1:ymDvc+WeVZSwoU0/5u87I/V+LDcPcT5oKocJGkRR4PM=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "mariadb-operator": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

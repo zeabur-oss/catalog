@@ -199,8 +199,8 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+k3s1",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
       "result": "passed",
       "pods": [
         {
@@ -217,7 +217,7 @@
         }
       ],
       "sourceDigest": "h1:oMN2saoN/zfUKnym9WTYFvk99CG/u1rc/0jsAfo7aEY=",
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-23"
     },
     {
       "distribution": "k3s",
@@ -226,8 +226,8 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+k3s1",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
       "result": "passed",
       "pods": [
         {
@@ -244,7 +244,7 @@
         }
       ],
       "sourceDigest": "h1:oMN2saoN/zfUKnym9WTYFvk99CG/u1rc/0jsAfo7aEY=",
-      "measuredOn": "2026-12-09"
+      "measuredOn": "2026-12-23"
     },
     {
       "distribution": "kind",
@@ -417,8 +417,8 @@
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -436,9 +436,9 @@
       ],
       "sourceDigest": "h1:oMN2saoN/zfUKnym9WTYFvk99CG/u1rc/0jsAfo7aEY=",
       "addOns": {
-        "local-path-provisioner": "v0.0.38"
+        "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
     },
     {
       "distribution": "rke2",
@@ -447,8 +447,8 @@
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.37.3",
-      "distributionVersion": "v1.37.3+rke2r1",
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -466,9 +466,9 @@
       ],
       "sourceDigest": "h1:oMN2saoN/zfUKnym9WTYFvk99CG/u1rc/0jsAfo7aEY=",
       "addOns": {
-        "local-path-provisioner": "v0.0.38"
+        "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

@@ -351,12 +351,12 @@
           "workload": "coai-dragonfly",
           "kind": "StatefulSet",
           "memory": "5Mi",
-          "cpu": "11m"
+          "cpu": "10m"
         },
         {
           "workload": "moco-coai-mysql",
           "kind": "StatefulSet",
-          "memory": "498Mi",
+          "memory": "500Mi",
           "cpu": "4m"
         }
       ],
@@ -374,12 +374,12 @@
       ],
       "sourceDigest": "h1:v5Tv9FAdhzbPvka/bkWXh271EjlmYCHEXQzu36L8Qtg=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "dragonfly-operator": "h1:3puDYPqe7RWJ2vc67yS3KWyQAhYNlEbeAZ6aG941kB0=",
-        "moco": "h1:srEkYMPZyFE+Lrn7EZ7UZXlqU8POArqyHz4z4bqk06A=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "dragonfly-operator": "h1:/NbXLyr+1nUttqMs1XpgoCwYGzQGnSks23PGS0scsPk=",
+        "moco": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
-      "measuredOn": "2026-12-14"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

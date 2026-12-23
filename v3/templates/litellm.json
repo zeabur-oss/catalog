@@ -262,14 +262,14 @@
         {
           "workload": "litellm-db",
           "kind": "Cluster",
-          "memory": "127Mi",
-          "cpu": "9m"
+          "memory": "131Mi",
+          "cpu": "8m"
         },
         {
           "workload": "litellm",
           "kind": "Deployment",
-          "memory": "639Mi",
-          "cpu": "4m"
+          "memory": "640Mi",
+          "cpu": "6m"
         }
       ],
       "versions": [
@@ -281,11 +281,11 @@
       ],
       "sourceDigest": "h1:05TAJef0lXz+7g1KfuWeBAWdo+CeUVdaHgQbojJh4sU=",
       "dependencies": {
-        "cert-manager": "h1:ovyI8o4Db5Y0KKxHmEwyOn3VBtrhsWI/odtESKinOnU=",
-        "cloudnative-pg": "h1:lW9gC7WiqlHxDmsjpnbvhJATmbuieN4Zn4eAlRC+nAM=",
-        "traefik": "h1:19R1nl8btidakkTlxKs5tmdwaxU6Dt3mEoFsfseSlwU="
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
+        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
       },
-      "measuredOn": "2026-12-15"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [

@@ -499,14 +499,14 @@
           "workload": "dragonfly",
           "kind": "StatefulSet",
           "memory": "5Mi",
-          "cpu": "7m"
+          "cpu": "8m"
         }
       ],
       "sourceDigest": "h1:SpqiMlC+H4wupattxixHRdEumUuO7q5x4D0dnCtlu98=",
       "dependencies": {
-        "dragonfly-operator": "h1:3puDYPqe7RWJ2vc67yS3KWyQAhYNlEbeAZ6aG941kB0="
+        "dragonfly-operator": "h1:/NbXLyr+1nUttqMs1XpgoCwYGzQGnSks23PGS0scsPk="
       },
-      "measuredOn": "2026-12-13"
+      "measuredOn": "2026-12-23"
     }
   ],
   "readmes": [
