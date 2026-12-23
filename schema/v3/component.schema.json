@@ -1430,6 +1430,23 @@
           "$ref": "#/$defs/Generate",
           "description": "How an installer makes the value."
         },
+        "label": {
+          "description": "A short name for the field, in English.",
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputLocale"
+          },
+          "description": "The label and description in other languages.",
+          "propertyNames": {
+            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
+            "type": "string"
+          },
+          "type": "object"
+        },
         "required": {
           "description": "A person gives the value before install.",
           "type": "boolean"
@@ -1444,7 +1461,9 @@
       },
       "required": [
         "secretRef",
-        "description"
+        "description",
+        "label",
+        "locales"
       ],
       "type": "object"
     },
