@@ -17,7 +17,7 @@
 # - The jobs restore only the downloads that they check on every read
 #   (.github/actions/e2e-downloads): release.yml publishes their measurements
 #   in a release.
-name: e2e
+name: Full tests
 
 on:
   workflow_call:
@@ -56,6 +56,7 @@ permissions:
 
 jobs:
   matrix:
+    name: Select tests
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     outputs:
@@ -80,6 +81,11 @@ jobs:
           DISTRIBUTIONS: ${{ inputs.distributions }}
         run: |
           matrix=$(nix develop -c cargo run --locked --quiet -p zeabur-catalog -- e2e-list --tier full --distributions "$DISTRIBUTIONS" --measurements measurements)
+          # component::traefik becomes "traefik component (k3s, 1 node, arm64)".
+          matrix=$(jq -c '.include |= map(
+            (.tests | split("::")) as [$kind, $id]
+            | .name = "\($id) \($kind) (\(.distribution), \(.nodes) node\(if .nodes == 1 then "" else "s" end), \(.arch))"
+          )' <<< "$matrix")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   e2e:
@@ -94,7 +100,7 @@ jobs:
       max-parallel: 6
       matrix:
         include: ${{ fromJSON(needs.matrix.outputs.matrix).include }}
-    name: ${{ matrix.distribution }} ${{ matrix.nodes }}-node ${{ matrix.arch }} ${{ matrix.tests }}
+    name: ${{ matrix.name }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -147,7 +153,8 @@ jobs:
 
   # CrowdSec on the Traefik that k3s and rke2 package: its contribution goes into the add-on's
   # HelmChartConfig, and the add-on keeps its own Service. Records no measurement.
-  packaged-traefik:
+  # It has no name: GitHub shows the expressions of a skipped job's name as they are.
+  crowdsec-on-packaged-traefik:
     if: contains(inputs.distributions, 'k3s') || contains(inputs.distributions, 'rke2')
     runs-on: ubuntu-26.04
     timeout-minutes: 120
@@ -155,7 +162,6 @@ jobs:
       fail-fast: false
       matrix:
         distribution: [k3s, rke2]
-    name: ${{ matrix.distribution }} packaged Traefik component::crowdsec
     steps:
       - name: Check out
         if: contains(inputs.distributions, matrix.distribution)
@@ -188,6 +194,7 @@ jobs:
         run: nix develop -c scripts/ci/e2e.sh component::crowdsec
 
   budget:
+    name: Check the resource budget
     needs: e2e
     if: contains(inputs.distributions, 'kind')
     runs-on: ubuntu-26.04

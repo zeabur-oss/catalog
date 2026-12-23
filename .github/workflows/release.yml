@@ -37,6 +37,7 @@ concurrency:
 
 jobs:
   plan:
+    name: Choose the version
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-slim
     permissions:
@@ -120,6 +121,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   bump:
+    name: Open the version pull request
     needs: plan
     if: needs.plan.outputs.bump == 'true'
     env:
@@ -171,6 +173,7 @@ jobs:
             ${{ steps.pins.outputs.report }}
 
   e2e-kind:
+    name: Test on kind
     needs: plan
     if: needs.plan.outputs.release == 'true'
     uses: ./.github/workflows/e2e.yml
@@ -179,6 +182,7 @@ jobs:
       measurements: ${{ needs.plan.outputs.published }}
 
   e2e-hosts:
+    name: Test on k3s, RKE2 and KubeSolo
     needs: plan
     if: needs.plan.outputs.release == 'true'
     uses: ./.github/workflows/e2e.yml
@@ -187,6 +191,7 @@ jobs:
       measurements: ${{ needs.plan.outputs.published }}
 
   tag:
+    name: Tag the tested commit
     needs: [plan, e2e-kind, e2e-hosts]
     if: needs.plan.outputs.release == 'true'
     runs-on: ubuntu-26.04
@@ -258,6 +263,7 @@ jobs:
           git -c "http.https://github.com/.extraheader=$auth" push origin "refs/tags/$VERSION"
 
   build:
+    name: Build the release files
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -315,6 +321,7 @@ jobs:
           retention-days: 7
 
   publish:
+    name: Sign and publish the release
     needs: [build]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -377,6 +384,7 @@ jobs:
   # the tag. A tag from before the daily release has no release.yml that does this; run its
   # pages.yml instead (gh workflow run pages --ref vX.Y.Z, and -f tag=vX.Y.Z for v0.6.0 and earlier).
   pages:
+    name: Publish the API
     needs: publish
     if: ${{ !cancelled() && github.ref_type == 'tag' && (needs.publish.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-slim
@@ -474,6 +482,7 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   report:
+    name: Report the failure
     needs: [plan, bump, e2e-kind, e2e-hosts, tag, build, publish, pages]
     if: failure()
     runs-on: ubuntu-slim
