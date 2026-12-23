@@ -116,8 +116,8 @@ pub struct Installation {
     pub unstarted: Vec<String>,
 }
 
-/// Charts k3s packages and upgrades itself, by catalog id.
-const K3S_PACKAGED: &[&str] = &["traefik", "metrics-server"];
+/// The components k3s deploys as plain manifests, by catalog id: no `HelmChart` tells them apart.
+const K3S_MANIFESTS: &[&str] = &["metrics-server"];
 
 /// `major.minor.patch` of a chart version (`v1.21.2`, `41.7.1`, `41.6.101+up41.6.1`).
 pub(crate) fn semver(text: &str) -> Option<(u64, u64, u64)> {
@@ -253,7 +253,7 @@ pub fn installation(
     if found.version.is_none()
         && found.source == InstallSource::Other
         && distribution == Some(Distribution::K3s)
-        && K3S_PACKAGED.contains(&id)
+        && K3S_MANIFESTS.contains(&id)
     {
         found.source = InstallSource::K3s;
         found.managed_by = Some("k3s".to_owned());

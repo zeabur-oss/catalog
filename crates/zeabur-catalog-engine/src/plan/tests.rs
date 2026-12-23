@@ -607,6 +607,22 @@ fn a_release_installed_elsewhere_is_refused_when_another_release_is_ours() {
     );
 }
 
+/// Given a K3s that runs without its Traefik and the Traefik CRDs, which an install writes before
+/// the chart, when the install is planned again, then it goes on: CRDs alone are not K3s's Traefik.
+#[test]
+fn the_crds_of_traefik_do_not_count_as_the_traefik_of_k3s() {
+    let cluster = k3s(true);
+    let mut crd = crd_storing("ingressroutes.traefik.io", &["v1alpha1"], &["v1alpha1"]);
+    crd.metadata.labels = Some(BTreeMap::from([
+        (COMPONENT.to_owned(), "traefik".to_owned()),
+        (MANAGED_BY.to_owned(), MANAGED_BY_ZEABUR.to_owned()),
+    ]));
+    cluster.put(&erase::<CustomResourceDefinition>(), crd);
+
+    let install = plan(&cluster, Action::Install, "traefik", &Values::new()).unwrap();
+    assert!(install.steps.iter().any(|s| s.release == "traefik"));
+}
+
 const BREAKS_RESTRICTED: &str = "existing pods in namespace \"cert-manager\" violate the new \
                                  PodSecurity enforce level \"restricted:latest\"";
 
