@@ -463,18 +463,18 @@
           "workload": "n8n-db",
           "kind": "Cluster",
           "memory": "134Mi",
-          "cpu": "10m"
+          "cpu": "16m"
         },
         {
           "workload": "n8n",
           "kind": "Deployment",
-          "memory": "342Mi",
-          "cpu": "3m"
+          "memory": "339Mi",
+          "cpu": "4m"
         },
         {
           "workload": "n8n-worker",
           "kind": "Deployment",
-          "memory": "264Mi",
+          "memory": "265Mi",
           "cpu": "1m"
         },
         {
@@ -487,7 +487,7 @@
           "workload": "n8n-dragonfly",
           "kind": "StatefulSet",
           "memory": "6Mi",
-          "cpu": "9m"
+          "cpu": "10m"
         }
       ],
       "versions": [
@@ -512,7 +512,7 @@
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
         "dragonfly-operator": "h1:/NbXLyr+1nUttqMs1XpgoCwYGzQGnSks23PGS0scsPk=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

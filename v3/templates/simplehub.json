@@ -276,7 +276,7 @@
         {
           "workload": "simplehub",
           "kind": "StatefulSet",
-          "memory": "35Mi",
+          "memory": "34Mi",
           "cpu": "0"
         }
       ],
@@ -290,7 +290,7 @@
       "sourceDigest": "h1:WtrDCeO3k+x7gZRc1H72C4s+QuqZx0TwKCtxnLQzcLg=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

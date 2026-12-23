@@ -584,37 +584,37 @@
           "workload": "supabase",
           "kind": "Deployment",
           "memory": "22Mi",
-          "cpu": "8m"
+          "cpu": "3m"
         },
         {
           "workload": "supabase-auth",
           "kind": "Deployment",
-          "memory": "38Mi",
+          "memory": "10Mi",
           "cpu": "0"
         },
         {
           "workload": "supabase-db",
           "kind": "Deployment",
           "memory": "90Mi",
-          "cpu": "11m"
+          "cpu": "7m"
         },
         {
           "workload": "supabase-meta",
           "kind": "Deployment",
-          "memory": "113Mi",
+          "memory": "108Mi",
           "cpu": "2m"
         },
         {
           "workload": "supabase-realtime",
           "kind": "Deployment",
-          "memory": "206Mi",
+          "memory": "203Mi",
           "cpu": "2m"
         },
         {
           "workload": "supabase-rest",
           "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "5m"
+          "memory": "13Mi",
+          "cpu": "4m"
         },
         {
           "workload": "supabase-storage",
@@ -625,7 +625,7 @@
         {
           "workload": "supabase-studio",
           "kind": "Deployment",
-          "memory": "247Mi",
+          "memory": "246Mi",
           "cpu": "0"
         }
       ],
@@ -674,7 +674,7 @@
       "sourceDigest": "h1:5+9UElYpWLISlMCn+yNw5oczZA1rNLngKZjkdab9ZfY=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

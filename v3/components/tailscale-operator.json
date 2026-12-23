@@ -1,6 +1,6 @@
 {
   "id": "tailscale-operator",
-  "sourceDigest": "h1:yqiPy9oi3PQLNEroQCR21GPO5P8ny5BbFNTbL18TnxY=",
+  "sourceDigest": "h1:gdbtTRbEtGxR6vch3hhU404/DZpFht8QvqngtWd3T6g=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -85,6 +85,17 @@
     "secrets": [
       {
         "description": "The operator uses the Tailscale OAuth client with this ID. The client needs write scope for Services, Devices Core and Auth Keys, and the tag tag:k8s-operator. The tailnet policy must make tag:k8s-operator an owner of tag:k8s, the proxies' default tag.\n",
+        "label": "OAuth client ID",
+        "locales": {
+          "zh-CN": {
+            "description": "在 Tailscale 创建的 OAuth 客户端 ID。它需要 Services、Devices Core 和 Auth Keys 的写入权限，以及标签 tag:k8s-operator。tailnet 策略里，tag:k8s-operator 必须是 tag:k8s（代理的默认标签）的所有者。",
+            "label": "OAuth 客户端 ID"
+          },
+          "zh-TW": {
+            "description": "在 Tailscale 建立的 OAuth 用戶端 ID。它需要 Services、Devices Core 和 Auth Keys 的寫入權限，以及標籤 tag:k8s-operator。tailnet 政策裡，tag:k8s-operator 必須是 tag:k8s（代理的預設標籤）的擁有者。",
+            "label": "OAuth 用戶端 ID"
+          }
+        },
         "required": true,
         "secretRef": {
           "key": "client_id",
@@ -94,6 +105,17 @@
       },
       {
         "description": "The operator authenticates with this OAuth client secret.",
+        "label": "OAuth client secret",
+        "locales": {
+          "zh-CN": {
+            "description": "同一个 OAuth 客户端的密钥，Operator 用它登录 Tailscale。",
+            "label": "OAuth 客户端密钥"
+          },
+          "zh-TW": {
+            "description": "同一個 OAuth 用戶端的密鑰，Operator 用它登入 Tailscale。",
+            "label": "OAuth 用戶端密鑰"
+          }
+        },
         "required": true,
         "secretRef": {
           "key": "client_secret",

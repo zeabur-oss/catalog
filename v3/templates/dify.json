@@ -1032,8 +1032,8 @@
         {
           "workload": "dify-db",
           "kind": "Cluster",
-          "memory": "155Mi",
-          "cpu": "9m"
+          "memory": "150Mi",
+          "cpu": "11m"
         },
         {
           "workload": "dify",
@@ -1044,20 +1044,20 @@
         {
           "workload": "dify-api",
           "kind": "Deployment",
-          "memory": "611Mi",
+          "memory": "627Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-beat",
           "kind": "Deployment",
-          "memory": "585Mi",
-          "cpu": "6m"
+          "memory": "584Mi",
+          "cpu": "7m"
         },
         {
           "workload": "dify-plugin",
           "kind": "Deployment",
-          "memory": "14Mi",
-          "cpu": "1m"
+          "memory": "15Mi",
+          "cpu": "2m"
         },
         {
           "workload": "dify-proxy",
@@ -1068,26 +1068,26 @@
         {
           "workload": "dify-sandbox",
           "kind": "Deployment",
-          "memory": "42Mi",
+          "memory": "34Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-web",
           "kind": "Deployment",
-          "memory": "93Mi",
+          "memory": "70Mi",
           "cpu": "0"
         },
         {
           "workload": "dify-worker",
           "kind": "Deployment",
-          "memory": "603Mi",
-          "cpu": "9m"
+          "memory": "608Mi",
+          "cpu": "12m"
         },
         {
           "workload": "dify-dragonfly",
           "kind": "StatefulSet",
-          "memory": "8Mi",
-          "cpu": "13m"
+          "memory": "9Mi",
+          "cpu": "17m"
         }
       ],
       "versions": [
@@ -1132,7 +1132,7 @@
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
         "dragonfly-operator": "h1:/NbXLyr+1nUttqMs1XpgoCwYGzQGnSks23PGS0scsPk=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

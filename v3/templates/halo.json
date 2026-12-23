@@ -256,14 +256,14 @@
         {
           "workload": "halo-db",
           "kind": "Cluster",
-          "memory": "86Mi",
-          "cpu": "8m"
+          "memory": "85Mi",
+          "cpu": "9m"
         },
         {
           "workload": "halo",
           "kind": "StatefulSet",
-          "memory": "379Mi",
-          "cpu": "9m"
+          "memory": "362Mi",
+          "cpu": "10m"
         }
       ],
       "versions": [
@@ -277,7 +277,7 @@
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

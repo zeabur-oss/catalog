@@ -1,6 +1,6 @@
 {
   "id": "trivy-operator",
-  "sourceDigest": "h1:m8dxqa/hytwq4D//XoazWhKe8JUrCqqHXLgiKfxkrJA=",
+  "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -87,6 +87,45 @@
       {
         "chart": "trivy-operator",
         "chartDigest": "sha256:4a0ba2c97dd546fad3d4cd13ebe8139b007876a30904ad50e92b779017bd8aca",
+        "inputs": [
+          {
+            "description": "The vulnerabilities that show up. Fewer severities mean less to look through.",
+            "label": "Severities to report",
+            "locales": {
+              "zh-CN": {
+                "description": "要列出哪些程度的漏洞。选得越少，要看的越少。",
+                "label": "报告的严重程度"
+              },
+              "zh-TW": {
+                "description": "要列出哪些程度的弱點。選得越少，要看的越少。",
+                "label": "回報的嚴重程度"
+              }
+            },
+            "name": "severity",
+            "patches": [
+              {
+                "patch": [
+                  {
+                    "op": "replace",
+                    "path": "/trivy/severity",
+                    "value": "$value"
+                  }
+                ]
+              }
+            ],
+            "required": false,
+            "schema": {
+              "default": "MEDIUM,HIGH,CRITICAL",
+              "enum": [
+                "CRITICAL",
+                "HIGH,CRITICAL",
+                "MEDIUM,HIGH,CRITICAL",
+                "LOW,MEDIUM,HIGH,CRITICAL"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "name": "trivy-operator",
         "namespace": "trivy-system",
         "repo": "https://aquasecurity.github.io/helm-charts",
@@ -173,7 +212,7 @@
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "115Mi",
+          "memory": "116Mi",
           "cpu": "1m"
         }
       ],
@@ -187,7 +226,7 @@
           "version": "0.39.0"
         }
       ],
-      "sourceDigest": "h1:m8dxqa/hytwq4D//XoazWhKe8JUrCqqHXLgiKfxkrJA=",
+      "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk=",
       "measuredOn": "2026-12-23"
     },
     {
@@ -204,8 +243,8 @@
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "109Mi",
-          "cpu": "1m"
+          "memory": "121Mi",
+          "cpu": "2m"
         }
       ],
       "versions": [
@@ -218,7 +257,7 @@
           "version": "0.39.0"
         }
       ],
-      "sourceDigest": "h1:m8dxqa/hytwq4D//XoazWhKe8JUrCqqHXLgiKfxkrJA=",
+      "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk=",
       "measuredOn": "2026-12-23"
     },
     {
@@ -234,7 +273,7 @@
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "119Mi",
+          "memory": "181Mi",
           "cpu": "2m"
         }
       ],
@@ -248,7 +287,7 @@
           "version": "0.39.0"
         }
       ],
-      "sourceDigest": "h1:m8dxqa/hytwq4D//XoazWhKe8JUrCqqHXLgiKfxkrJA=",
+      "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk=",
       "measuredOn": "2026-12-23"
     },
     {
@@ -264,7 +303,7 @@
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "119Mi",
+          "memory": "171Mi",
           "cpu": "1m"
         }
       ],
@@ -278,7 +317,7 @@
           "version": "0.39.0"
         }
       ],
-      "sourceDigest": "h1:m8dxqa/hytwq4D//XoazWhKe8JUrCqqHXLgiKfxkrJA=",
+      "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk=",
       "measuredOn": "2026-12-23"
     },
     {
@@ -294,8 +333,8 @@
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "115Mi",
-          "cpu": "2m"
+          "memory": "120Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -308,7 +347,7 @@
           "version": "0.39.0"
         }
       ],
-      "sourceDigest": "h1:m8dxqa/hytwq4D//XoazWhKe8JUrCqqHXLgiKfxkrJA=",
+      "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk=",
       "measuredOn": "2026-12-23"
     },
     {
@@ -324,7 +363,7 @@
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "119Mi",
+          "memory": "118Mi",
           "cpu": "1m"
         }
       ],
@@ -338,7 +377,7 @@
           "version": "0.39.0"
         }
       ],
-      "sourceDigest": "h1:m8dxqa/hytwq4D//XoazWhKe8JUrCqqHXLgiKfxkrJA=",
+      "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk=",
       "measuredOn": "2026-12-23"
     },
     {
@@ -355,7 +394,7 @@
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "100Mi",
+          "memory": "99Mi",
           "cpu": "1m"
         }
       ],
@@ -369,7 +408,7 @@
           "version": "0.39.0"
         }
       ],
-      "sourceDigest": "h1:m8dxqa/hytwq4D//XoazWhKe8JUrCqqHXLgiKfxkrJA=",
+      "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
@@ -389,7 +428,7 @@
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "96Mi",
+          "memory": "108Mi",
           "cpu": "1m"
         }
       ],
@@ -403,7 +442,7 @@
           "version": "0.39.0"
         }
       ],
-      "sourceDigest": "h1:m8dxqa/hytwq4D//XoazWhKe8JUrCqqHXLgiKfxkrJA=",
+      "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
@@ -423,7 +462,7 @@
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "143Mi",
+          "memory": "146Mi",
           "cpu": "1m"
         }
       ],
@@ -437,7 +476,7 @@
           "version": "0.39.0"
         }
       ],
-      "sourceDigest": "h1:m8dxqa/hytwq4D//XoazWhKe8JUrCqqHXLgiKfxkrJA=",
+      "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk=",
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
@@ -457,8 +496,8 @@
         {
           "workload": "trivy-operator",
           "kind": "Deployment",
-          "memory": "153Mi",
-          "cpu": "2m"
+          "memory": "214Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -471,7 +510,7 @@
           "version": "0.39.0"
         }
       ],
-      "sourceDigest": "h1:m8dxqa/hytwq4D//XoazWhKe8JUrCqqHXLgiKfxkrJA=",
+      "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk=",
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },

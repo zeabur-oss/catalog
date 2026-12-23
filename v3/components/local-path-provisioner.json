@@ -1,6 +1,6 @@
 {
   "id": "local-path-provisioner",
-  "sourceDigest": "h1:4+7PTLe4xbyhPqKLjM2vG9nZoBkdf8eM8iqbASrRp1g=",
+  "sourceDigest": "h1:EQIjil+gkaJle459zWu0VJ/HcByVELBDOm6QvHPljdM=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -50,6 +50,74 @@
       {
         "chart": "oci://ghcr.io/rancher/local-path-provisioner/charts/local-path-provisioner",
         "chartDigest": "sha256:e60afaea935d8b9dfa11f2a30b3ccacf5479afe56de8c342493186392d442295",
+        "inputs": [
+          {
+            "description": "Volumes without a storage class use local-path. Leave it off if another default class exists, such as the one K3s ships.",
+            "label": "Default storage class",
+            "locales": {
+              "zh-CN": {
+                "description": "没有指定存储类的卷会用 local-path。已经有别的默认类（例如 K3s 自带的）时请保持关闭。",
+                "label": "默认存储类"
+              },
+              "zh-TW": {
+                "description": "沒有指定儲存類別的磁碟區會用 local-path。已經有別的預設類別（例如 K3s 內建的）時請保持關閉。",
+                "label": "預設儲存類別"
+              }
+            },
+            "name": "defaultClass",
+            "patches": [
+              {
+                "patch": [
+                  {
+                    "op": "replace",
+                    "path": "/storageClass/defaultClass",
+                    "value": "$value"
+                  }
+                ]
+              }
+            ],
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Delete removes its files from the node. Retain leaves them for you to remove. Choose before the install, because it can't change later.",
+            "label": "When a volume is deleted",
+            "locales": {
+              "zh-CN": {
+                "description": "Delete 会一并删掉节点上的文件，Retain 会留下来由你自己清理。请在安装前决定，之后不能改。",
+                "label": "删除卷时"
+              },
+              "zh-TW": {
+                "description": "Delete 會一併刪掉節點上的檔案，Retain 會留下來由你自己清。請在安裝前決定，之後不能改。",
+                "label": "刪除磁碟區時"
+              }
+            },
+            "name": "reclaimPolicy",
+            "patches": [
+              {
+                "patch": [
+                  {
+                    "op": "replace",
+                    "path": "/storageClass/reclaimPolicy",
+                    "value": "$value"
+                  }
+                ]
+              }
+            ],
+            "required": false,
+            "schema": {
+              "default": "Delete",
+              "enum": [
+                "Delete",
+                "Retain"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "name": "local-path-provisioner",
         "namespace": "local-path-provisioner",
         "settings": {
@@ -201,8 +269,8 @@
         {
           "workload": "local-path-provisioner",
           "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
+          "memory": "9Mi",
+          "cpu": "2m"
         }
       ],
       "versions": [
@@ -211,7 +279,7 @@
           "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:4+7PTLe4xbyhPqKLjM2vG9nZoBkdf8eM8iqbASrRp1g=",
+      "sourceDigest": "h1:EQIjil+gkaJle459zWu0VJ/HcByVELBDOm6QvHPljdM=",
       "measuredOn": "2026-12-23"
     },
     {
@@ -238,12 +306,64 @@
           "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:4+7PTLe4xbyhPqKLjM2vG9nZoBkdf8eM8iqbASrRp1g=",
+      "sourceDigest": "h1:EQIjil+gkaJle459zWu0VJ/HcByVELBDOm6QvHPljdM=",
       "measuredOn": "2026-12-23"
     },
     {
       "distribution": "kind",
       "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.39"
+        }
+      ],
+      "sourceDigest": "h1:EQIjil+gkaJle459zWu0VJ/HcByVELBDOm6QvHPljdM=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.39"
+        }
+      ],
+      "sourceDigest": "h1:EQIjil+gkaJle459zWu0VJ/HcByVELBDOm6QvHPljdM=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
@@ -264,59 +384,7 @@
           "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:4+7PTLe4xbyhPqKLjM2vG9nZoBkdf8eM8iqbASrRp1g=",
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "local-path-provisioner",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "local-path-provisioner",
-          "version": "0.0.39"
-        }
-      ],
-      "sourceDigest": "h1:4+7PTLe4xbyhPqKLjM2vG9nZoBkdf8eM8iqbASrRp1g=",
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "local-path-provisioner",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "local-path-provisioner",
-          "version": "0.0.39"
-        }
-      ],
-      "sourceDigest": "h1:4+7PTLe4xbyhPqKLjM2vG9nZoBkdf8eM8iqbASrRp1g=",
+      "sourceDigest": "h1:EQIjil+gkaJle459zWu0VJ/HcByVELBDOm6QvHPljdM=",
       "measuredOn": "2026-12-23"
     },
     {
@@ -332,7 +400,7 @@
         {
           "workload": "local-path-provisioner",
           "kind": "Deployment",
-          "memory": "9Mi",
+          "memory": "11Mi",
           "cpu": "1m"
         }
       ],
@@ -342,7 +410,7 @@
           "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:4+7PTLe4xbyhPqKLjM2vG9nZoBkdf8eM8iqbASrRp1g=",
+      "sourceDigest": "h1:EQIjil+gkaJle459zWu0VJ/HcByVELBDOm6QvHPljdM=",
       "measuredOn": "2026-12-23"
     },
     {
@@ -369,7 +437,7 @@
           "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:4+7PTLe4xbyhPqKLjM2vG9nZoBkdf8eM8iqbASrRp1g=",
+      "sourceDigest": "h1:EQIjil+gkaJle459zWu0VJ/HcByVELBDOm6QvHPljdM=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
@@ -390,7 +458,7 @@
           "workload": "local-path-provisioner",
           "kind": "Deployment",
           "memory": "10Mi",
-          "cpu": "1m"
+          "cpu": "2m"
         }
       ],
       "versions": [
@@ -399,7 +467,7 @@
           "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:4+7PTLe4xbyhPqKLjM2vG9nZoBkdf8eM8iqbASrRp1g=",
+      "sourceDigest": "h1:EQIjil+gkaJle459zWu0VJ/HcByVELBDOm6QvHPljdM=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
@@ -429,7 +497,7 @@
           "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:4+7PTLe4xbyhPqKLjM2vG9nZoBkdf8eM8iqbASrRp1g=",
+      "sourceDigest": "h1:EQIjil+gkaJle459zWu0VJ/HcByVELBDOm6QvHPljdM=",
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
@@ -450,7 +518,7 @@
           "workload": "local-path-provisioner",
           "kind": "Deployment",
           "memory": "10Mi",
-          "cpu": "1m"
+          "cpu": "2m"
         }
       ],
       "versions": [
@@ -459,7 +527,7 @@
           "version": "0.0.39"
         }
       ],
-      "sourceDigest": "h1:4+7PTLe4xbyhPqKLjM2vG9nZoBkdf8eM8iqbASrRp1g=",
+      "sourceDigest": "h1:EQIjil+gkaJle459zWu0VJ/HcByVELBDOm6QvHPljdM=",
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },

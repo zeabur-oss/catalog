@@ -263,13 +263,13 @@
         {
           "workload": "mariadb-operator",
           "kind": "Deployment",
-          "memory": "29Mi",
+          "memory": "28Mi",
           "cpu": "1m"
         },
         {
           "workload": "mariadb-operator-webhook",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "10Mi",
           "cpu": "0"
         }
       ],
@@ -286,7 +286,7 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     },
@@ -304,7 +304,7 @@
         {
           "workload": "mariadb-operator",
           "kind": "Deployment",
-          "memory": "29Mi",
+          "memory": "28Mi",
           "cpu": "1m"
         },
         {
@@ -327,7 +327,7 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     },
@@ -344,13 +344,13 @@
         {
           "workload": "mariadb-operator",
           "kind": "Deployment",
-          "memory": "27Mi",
+          "memory": "26Mi",
           "cpu": "1m"
         },
         {
           "workload": "mariadb-operator-webhook",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "11Mi",
           "cpu": "0"
         }
       ],
@@ -367,7 +367,7 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     },
@@ -407,7 +407,7 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     },
@@ -417,46 +417,6 @@
       "platform": {
         "os": "linux",
         "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "mariadb-operator",
-          "kind": "Deployment",
-          "memory": "27Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "mariadb-operator-webhook",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "mariadb-operator-crds",
-          "version": "26.10.2"
-        },
-        {
-          "release": "mariadb-operator",
-          "version": "26.10.2"
-        }
-      ],
-      "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
-      "dependencies": {
-        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
-      },
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
       },
       "kubernetesVersion": "v1.37.0",
       "result": "passed",
@@ -487,19 +447,18 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     },
     {
-      "distribution": "kubesolo",
-      "nodes": 1,
+      "distribution": "kind",
+      "nodes": 3,
       "platform": {
         "os": "linux",
-        "architecture": "amd64"
+        "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
+      "kubernetesVersion": "v1.37.0",
       "result": "passed",
       "pods": [
         {
@@ -528,10 +487,7 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.11"
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     },
@@ -540,7 +496,7 @@
       "nodes": 1,
       "platform": {
         "os": "linux",
-        "architecture": "arm64"
+        "architecture": "amd64"
       },
       "kubernetesVersion": "v1.36.6",
       "distributionVersion": "v1.3.2",
@@ -572,7 +528,51 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "mariadb-operator",
+          "kind": "Deployment",
+          "memory": "25Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "mariadb-operator-webhook",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "mariadb-operator-crds",
+          "version": "26.10.2"
+        },
+        {
+          "release": "mariadb-operator",
+          "version": "26.10.2"
+        }
+      ],
+      "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
@@ -593,13 +593,13 @@
         {
           "workload": "mariadb-operator",
           "kind": "Deployment",
-          "memory": "32Mi",
+          "memory": "33Mi",
           "cpu": "1m"
         },
         {
           "workload": "mariadb-operator-webhook",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "10Mi",
           "cpu": "0"
         }
       ],
@@ -616,7 +616,7 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.39"
@@ -637,7 +637,7 @@
         {
           "workload": "mariadb-operator",
           "kind": "Deployment",
-          "memory": "33Mi",
+          "memory": "31Mi",
           "cpu": "1m"
         },
         {
@@ -660,7 +660,7 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.39"

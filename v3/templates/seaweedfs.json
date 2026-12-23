@@ -243,25 +243,25 @@
         {
           "workload": "files-s3",
           "kind": "Deployment",
-          "memory": "29Mi",
+          "memory": "30Mi",
           "cpu": "1m"
         },
         {
           "workload": "files-filer",
           "kind": "StatefulSet",
-          "memory": "29Mi",
-          "cpu": "2m"
+          "memory": "28Mi",
+          "cpu": "1m"
         },
         {
           "workload": "files-master",
           "kind": "StatefulSet",
-          "memory": "27Mi",
+          "memory": "28Mi",
           "cpu": "1m"
         },
         {
           "workload": "files-volume",
           "kind": "StatefulSet",
-          "memory": "29Mi",
+          "memory": "28Mi",
           "cpu": "1m"
         }
       ],
@@ -275,8 +275,8 @@
       "sourceDigest": "h1:FnkPOeNEhuLDkb0jwAGcYjZziroKSbkYpQlJCDq8TY4=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "seaweedfs-operator": "h1:fmwssPJ5yqhz/OWD66DRzAybsdn2YmMCOYbFi7xkf2E=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "seaweedfs-operator": "h1:zrZHjv3jjixcMTDk479sZCDXxPzTMHnzqo7DC7TXJEY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

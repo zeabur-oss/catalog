@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.7.19",
-    "commit": "889b17842d41515da2c86a7567e239f91daf6e87"
+    "version": "0.7.20",
+    "commit": "a888c42cf2adfaedd16cbe174f2b005365c2582b"
   },
   "kubernetes": [
     "1.34.0",
@@ -38,7 +38,7 @@
     },
     {
       "id": "crowdsec",
-      "sourceDigest": "h1:6fsxP3M38huEvhKr+MdzJLOI63H/FbZwjDuFEvXBdEc="
+      "sourceDigest": "h1:mi9f8ifrEkrOnFm/z9/TgJGNR6fR+asCtXr/xC0dOyQ="
     },
     {
       "id": "dragonfly-operator",
@@ -70,11 +70,11 @@
     },
     {
       "id": "local-path-provisioner",
-      "sourceDigest": "h1:4+7PTLe4xbyhPqKLjM2vG9nZoBkdf8eM8iqbASrRp1g="
+      "sourceDigest": "h1:EQIjil+gkaJle459zWu0VJ/HcByVELBDOm6QvHPljdM="
     },
     {
       "id": "longhorn",
-      "sourceDigest": "h1:ur5ncQH1mmp3hdhmsUq63oIB9v5IYp6INPUhUBB2sQ8="
+      "sourceDigest": "h1:G520LZkiNqc6kP9nkb4z08YmPiIsvmO2LG23IufN3bc="
     },
     {
       "id": "mariadb-operator",
@@ -98,7 +98,7 @@
     },
     {
       "id": "seaweedfs-operator",
-      "sourceDigest": "h1:fmwssPJ5yqhz/OWD66DRzAybsdn2YmMCOYbFi7xkf2E="
+      "sourceDigest": "h1:zrZHjv3jjixcMTDk479sZCDXxPzTMHnzqo7DC7TXJEY="
     },
     {
       "id": "system-upgrade-controller",
@@ -106,19 +106,19 @@
     },
     {
       "id": "tailscale-operator",
-      "sourceDigest": "h1:yqiPy9oi3PQLNEroQCR21GPO5P8ny5BbFNTbL18TnxY="
+      "sourceDigest": "h1:gdbtTRbEtGxR6vch3hhU404/DZpFht8QvqngtWd3T6g="
     },
     {
       "id": "traefik",
-      "sourceDigest": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+      "sourceDigest": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
     },
     {
       "id": "trivy-operator",
-      "sourceDigest": "h1:m8dxqa/hytwq4D//XoazWhKe8JUrCqqHXLgiKfxkrJA="
+      "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk="
     },
     {
       "id": "velero",
-      "sourceDigest": "h1:gD8Eag0DnCwaNKoVEyZPWv3lOt6dbmlw1M1REbv1Rtk="
+      "sourceDigest": "h1:UKjYDop5Njfv44O/XjyLUa4qbPwHCw6Z5M4GilOhCps="
     },
     {
       "id": "vertical-pod-autoscaler",
@@ -126,11 +126,11 @@
     },
     {
       "id": "victoria-logs",
-      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM="
+      "sourceDigest": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k="
     },
     {
       "id": "victoria-metrics",
-      "sourceDigest": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc="
+      "sourceDigest": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k="
     },
     {
       "id": "victoria-metrics-operator",

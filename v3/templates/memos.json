@@ -233,7 +233,7 @@
         {
           "workload": "memos",
           "kind": "StatefulSet",
-          "memory": "17Mi",
+          "memory": "18Mi",
           "cpu": "0"
         }
       ],
@@ -247,7 +247,7 @@
       "sourceDigest": "h1:sQKX1Bbhjtt0RmsJLVUwFLeCcBa/oGxmnyUG4YlqwZQ=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

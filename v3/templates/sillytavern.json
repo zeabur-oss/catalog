@@ -219,7 +219,7 @@
         {
           "workload": "sillytavern",
           "kind": "Deployment",
-          "memory": "142Mi",
+          "memory": "144Mi",
           "cpu": "0"
         }
       ],
@@ -233,7 +233,7 @@
       "sourceDigest": "h1:ho3pYdASCrm9bxY5ZmLPFrLlyNEJxXuaJ1c0kUyC3fM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

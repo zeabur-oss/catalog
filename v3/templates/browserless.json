@@ -237,7 +237,7 @@
           "workload": "browserless",
           "kind": "Deployment",
           "memory": "219Mi",
-          "cpu": "11m"
+          "cpu": "10m"
         }
       ],
       "versions": [
@@ -250,7 +250,7 @@
       "sourceDigest": "h1:nt82bdzbSsmxFVHZejcuMc3aUglxaWOf/xiE+oe+vd8=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

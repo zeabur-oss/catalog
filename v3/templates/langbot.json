@@ -307,8 +307,8 @@
         {
           "workload": "langbot",
           "kind": "StatefulSet",
-          "memory": "349Mi",
-          "cpu": "17m"
+          "memory": "348Mi",
+          "cpu": "20m"
         },
         {
           "workload": "langbot-plugin-runtime",
@@ -327,7 +327,7 @@
       "sourceDigest": "h1:lyOKEBzBfl5uPVTyNHfjLL/AgpPxehh+Tp9jYC0LOXI=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

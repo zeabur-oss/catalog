@@ -155,8 +155,8 @@
       "sourceDigest": "h1:rEN1gw3K6bY5k/mHP/HMp6z1SER1dO5D5m5KlJJiMb8=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
-        "victoria-metrics": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
+        "victoria-metrics": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -188,8 +188,8 @@
       "sourceDigest": "h1:rEN1gw3K6bY5k/mHP/HMp6z1SER1dO5D5m5KlJJiMb8=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
-        "victoria-metrics": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
+        "victoria-metrics": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -220,8 +220,8 @@
       "sourceDigest": "h1:rEN1gw3K6bY5k/mHP/HMp6z1SER1dO5D5m5KlJJiMb8=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
-        "victoria-metrics": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
+        "victoria-metrics": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -252,8 +252,8 @@
       "sourceDigest": "h1:rEN1gw3K6bY5k/mHP/HMp6z1SER1dO5D5m5KlJJiMb8=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
-        "victoria-metrics": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
+        "victoria-metrics": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -284,8 +284,8 @@
       "sourceDigest": "h1:rEN1gw3K6bY5k/mHP/HMp6z1SER1dO5D5m5KlJJiMb8=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
-        "victoria-metrics": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
+        "victoria-metrics": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -316,8 +316,8 @@
       "sourceDigest": "h1:rEN1gw3K6bY5k/mHP/HMp6z1SER1dO5D5m5KlJJiMb8=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
-        "victoria-metrics": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
+        "victoria-metrics": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -349,8 +349,8 @@
       "sourceDigest": "h1:rEN1gw3K6bY5k/mHP/HMp6z1SER1dO5D5m5KlJJiMb8=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
-        "victoria-metrics": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
+        "victoria-metrics": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "addOns": {
@@ -385,8 +385,8 @@
       "sourceDigest": "h1:rEN1gw3K6bY5k/mHP/HMp6z1SER1dO5D5m5KlJJiMb8=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
-        "victoria-metrics": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
+        "victoria-metrics": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "addOns": {
@@ -421,8 +421,8 @@
       "sourceDigest": "h1:rEN1gw3K6bY5k/mHP/HMp6z1SER1dO5D5m5KlJJiMb8=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
-        "victoria-metrics": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
+        "victoria-metrics": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "addOns": {
@@ -457,8 +457,8 @@
       "sourceDigest": "h1:rEN1gw3K6bY5k/mHP/HMp6z1SER1dO5D5m5KlJJiMb8=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
-        "victoria-metrics": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
+        "victoria-metrics": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "addOns": {

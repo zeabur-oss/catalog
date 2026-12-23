@@ -343,7 +343,7 @@
         {
           "workload": "n8n",
           "kind": "Deployment",
-          "memory": "347Mi",
+          "memory": "355Mi",
           "cpu": "3m"
         },
         {
@@ -368,7 +368,7 @@
       "sourceDigest": "h1:vV/qse87p+NlPKQ3WQ1V77QGYDyNTawd+sAtd5la56k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

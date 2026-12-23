@@ -471,7 +471,7 @@
           "workload": "hermes-agent",
           "kind": "Deployment",
           "memory": "255Mi",
-          "cpu": "2m"
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -484,7 +484,7 @@
       "sourceDigest": "h1:qoSPID0X4r5W8HD4FEGD9XjyzBxbbya/DJTIbDfEUqQ=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

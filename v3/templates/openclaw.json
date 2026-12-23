@@ -347,8 +347,8 @@
         {
           "workload": "openclaw",
           "kind": "Deployment",
-          "memory": "717Mi",
-          "cpu": "3m"
+          "memory": "704Mi",
+          "cpu": "69m"
         }
       ],
       "versions": [
@@ -361,7 +361,7 @@
       "sourceDigest": "h1:yjwFZqdsZ6CmUmhXSF0NRr7vZ4liRurajMhSoVTMBmA=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

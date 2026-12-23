@@ -1,6 +1,6 @@
 {
   "id": "crowdsec",
-  "sourceDigest": "h1:6fsxP3M38huEvhKr+MdzJLOI63H/FbZwjDuFEvXBdEc=",
+  "sourceDigest": "h1:mi9f8ifrEkrOnFm/z9/TgJGNR6fR+asCtXr/xC0dOyQ=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "contributes": [
@@ -255,6 +255,17 @@
           "encoding": "hex",
           "type": "random"
         },
+        "label": "Bouncer key",
+        "locales": {
+          "zh-CN": {
+            "description": "Traefik bouncer 用这把密钥调用 CrowdSec 的本地 API。",
+            "label": "Bouncer 密钥"
+          },
+          "zh-TW": {
+            "description": "Traefik bouncer 用這把金鑰呼叫 CrowdSec 的本機 API。",
+            "label": "Bouncer 金鑰"
+          }
+        },
         "secretRef": {
           "key": "key",
           "name": "crowdsec-bouncer-key",
@@ -268,6 +279,17 @@
           "encoding": "hex",
           "type": "random"
         },
+        "label": "Agent session secret",
+        "locales": {
+          "zh-CN": {
+            "description": "本地 API（LAPI）用这个共享密钥签署 agent 的会话。",
+            "label": "Agent 会话密钥"
+          },
+          "zh-TW": {
+            "description": "本機 API（LAPI）用這個共用密鑰簽署 agent 的工作階段。",
+            "label": "Agent 工作階段密鑰"
+          }
+        },
         "secretRef": {
           "key": "csLapiSecret",
           "name": "crowdsec-lapi",
@@ -280,6 +302,17 @@
           "bytes": 64,
           "encoding": "hex",
           "type": "random"
+        },
+        "label": "Registration token",
+        "locales": {
+          "zh-CN": {
+            "description": "LAPI 会读取这个令牌。自动注册已关闭，所以目前没有用到。",
+            "label": "注册令牌"
+          },
+          "zh-TW": {
+            "description": "LAPI 會讀取這個權杖。自動註冊已關閉，所以目前沒有用到。",
+            "label": "註冊權杖"
+          }
         },
         "secretRef": {
           "key": "registrationToken",
@@ -378,7 +411,7 @@
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "41Mi",
+          "memory": "42Mi",
           "cpu": "1m"
         }
       ],
@@ -388,10 +421,10 @@
           "version": "0.24.3"
         }
       ],
-      "sourceDigest": "h1:6fsxP3M38huEvhKr+MdzJLOI63H/FbZwjDuFEvXBdEc=",
+      "sourceDigest": "h1:mi9f8ifrEkrOnFm/z9/TgJGNR6fR+asCtXr/xC0dOyQ=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     },
@@ -415,7 +448,7 @@
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "41Mi",
+          "memory": "40Mi",
           "cpu": "1m"
         }
       ],
@@ -425,10 +458,10 @@
           "version": "0.24.3"
         }
       ],
-      "sourceDigest": "h1:6fsxP3M38huEvhKr+MdzJLOI63H/FbZwjDuFEvXBdEc=",
+      "sourceDigest": "h1:mi9f8ifrEkrOnFm/z9/TgJGNR6fR+asCtXr/xC0dOyQ=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     },
@@ -445,13 +478,13 @@
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "48Mi",
-          "cpu": "1m"
+          "memory": "44Mi",
+          "cpu": "0"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "43Mi",
+          "memory": "41Mi",
           "cpu": "1m"
         }
       ],
@@ -461,10 +494,10 @@
           "version": "0.24.3"
         }
       ],
-      "sourceDigest": "h1:6fsxP3M38huEvhKr+MdzJLOI63H/FbZwjDuFEvXBdEc=",
+      "sourceDigest": "h1:mi9f8ifrEkrOnFm/z9/TgJGNR6fR+asCtXr/xC0dOyQ=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     },
@@ -481,13 +514,13 @@
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "45Mi",
+          "memory": "49Mi",
           "cpu": "0"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "43Mi",
+          "memory": "39Mi",
           "cpu": "1m"
         }
       ],
@@ -497,10 +530,10 @@
           "version": "0.24.3"
         }
       ],
-      "sourceDigest": "h1:6fsxP3M38huEvhKr+MdzJLOI63H/FbZwjDuFEvXBdEc=",
+      "sourceDigest": "h1:mi9f8ifrEkrOnFm/z9/TgJGNR6fR+asCtXr/xC0dOyQ=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     },
@@ -517,8 +550,8 @@
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "47Mi",
-          "cpu": "0"
+          "memory": "42Mi",
+          "cpu": "1m"
         },
         {
           "workload": "crowdsec-lapi",
@@ -533,10 +566,10 @@
           "version": "0.24.3"
         }
       ],
-      "sourceDigest": "h1:6fsxP3M38huEvhKr+MdzJLOI63H/FbZwjDuFEvXBdEc=",
+      "sourceDigest": "h1:mi9f8ifrEkrOnFm/z9/TgJGNR6fR+asCtXr/xC0dOyQ=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     },
@@ -553,13 +586,13 @@
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "46Mi",
-          "cpu": "0"
+          "memory": "45Mi",
+          "cpu": "1m"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "42Mi",
+          "memory": "43Mi",
           "cpu": "1m"
         }
       ],
@@ -569,10 +602,10 @@
           "version": "0.24.3"
         }
       ],
-      "sourceDigest": "h1:6fsxP3M38huEvhKr+MdzJLOI63H/FbZwjDuFEvXBdEc=",
+      "sourceDigest": "h1:mi9f8ifrEkrOnFm/z9/TgJGNR6fR+asCtXr/xC0dOyQ=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     },
@@ -590,13 +623,13 @@
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "47Mi",
-          "cpu": "0"
+          "memory": "44Mi",
+          "cpu": "1m"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "42Mi",
+          "memory": "44Mi",
           "cpu": "1m"
         }
       ],
@@ -606,10 +639,10 @@
           "version": "0.24.3"
         }
       ],
-      "sourceDigest": "h1:6fsxP3M38huEvhKr+MdzJLOI63H/FbZwjDuFEvXBdEc=",
+      "sourceDigest": "h1:mi9f8ifrEkrOnFm/z9/TgJGNR6fR+asCtXr/xC0dOyQ=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
@@ -631,12 +664,12 @@
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
           "memory": "47Mi",
-          "cpu": "0"
+          "cpu": "1m"
         },
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "41Mi",
+          "memory": "42Mi",
           "cpu": "1m"
         }
       ],
@@ -646,10 +679,10 @@
           "version": "0.24.3"
         }
       ],
-      "sourceDigest": "h1:6fsxP3M38huEvhKr+MdzJLOI63H/FbZwjDuFEvXBdEc=",
+      "sourceDigest": "h1:mi9f8ifrEkrOnFm/z9/TgJGNR6fR+asCtXr/xC0dOyQ=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
@@ -676,7 +709,7 @@
         {
           "workload": "crowdsec-lapi",
           "kind": "Deployment",
-          "memory": "42Mi",
+          "memory": "40Mi",
           "cpu": "1m"
         }
       ],
@@ -686,10 +719,10 @@
           "version": "0.24.3"
         }
       ],
-      "sourceDigest": "h1:6fsxP3M38huEvhKr+MdzJLOI63H/FbZwjDuFEvXBdEc=",
+      "sourceDigest": "h1:mi9f8ifrEkrOnFm/z9/TgJGNR6fR+asCtXr/xC0dOyQ=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.39"
@@ -710,7 +743,7 @@
         {
           "workload": "crowdsec-agent",
           "kind": "DaemonSet",
-          "memory": "45Mi",
+          "memory": "46Mi",
           "cpu": "0"
         },
         {
@@ -726,10 +759,10 @@
           "version": "0.24.3"
         }
       ],
-      "sourceDigest": "h1:6fsxP3M38huEvhKr+MdzJLOI63H/FbZwjDuFEvXBdEc=",
+      "sourceDigest": "h1:mi9f8ifrEkrOnFm/z9/TgJGNR6fR+asCtXr/xC0dOyQ=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.39"

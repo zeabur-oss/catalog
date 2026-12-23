@@ -1,6 +1,6 @@
 {
   "id": "longhorn",
-  "sourceDigest": "h1:ur5ncQH1mmp3hdhmsUq63oIB9v5IYp6INPUhUBB2sQ8=",
+  "sourceDigest": "h1:G520LZkiNqc6kP9nkb4z08YmPiIsvmO2LG23IufN3bc=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -128,166 +128,6 @@
             "schema": {
               "default": 1,
               "maximum": 20,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "description": "With more than one, volumes still attach while a node is down.",
-            "label": "Pods that attach volumes",
-            "locales": {
-              "zh-CN": {
-                "description": "超过 1 个时，有节点停机仍能挂载卷。",
-                "label": "挂载卷的 Pod 数"
-              },
-              "zh-TW": {
-                "description": "超過 1 個時，有節點停機仍能掛載磁碟區。",
-                "label": "掛載磁碟區的 Pod 數"
-              }
-            },
-            "name": "attacherReplicaCount",
-            "patches": [
-              {
-                "patch": [
-                  {
-                    "op": "replace",
-                    "path": "/csi/attacherReplicaCount",
-                    "value": "$value"
-                  }
-                ]
-              }
-            ],
-            "required": false,
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "description": "With more than one, new volumes are still created while a node is down.",
-            "label": "Pods that create volumes",
-            "locales": {
-              "zh-CN": {
-                "description": "超过 1 个时，有节点停机仍能创建卷。",
-                "label": "创建卷的 Pod 数"
-              },
-              "zh-TW": {
-                "description": "超過 1 個時，有節點停機仍能建立磁碟區。",
-                "label": "建立磁碟區的 Pod 數"
-              }
-            },
-            "name": "provisionerReplicaCount",
-            "patches": [
-              {
-                "patch": [
-                  {
-                    "op": "replace",
-                    "path": "/csi/provisionerReplicaCount",
-                    "value": "$value"
-                  }
-                ]
-              }
-            ],
-            "required": false,
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "description": "With more than one, volumes still grow while a node is down.",
-            "label": "Pods that grow volumes",
-            "locales": {
-              "zh-CN": {
-                "description": "超过 1 个时，有节点停机仍能扩容卷。",
-                "label": "扩容卷的 Pod 数"
-              },
-              "zh-TW": {
-                "description": "超過 1 個時，有節點停機仍能擴充磁碟區。",
-                "label": "擴充磁碟區的 Pod 數"
-              }
-            },
-            "name": "resizerReplicaCount",
-            "patches": [
-              {
-                "patch": [
-                  {
-                    "op": "replace",
-                    "path": "/csi/resizerReplicaCount",
-                    "value": "$value"
-                  }
-                ]
-              }
-            ],
-            "required": false,
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "description": "With more than one, snapshots are still taken while a node is down.",
-            "label": "Pods that take snapshots",
-            "locales": {
-              "zh-CN": {
-                "description": "超过 1 个时，有节点停机仍能创建快照。",
-                "label": "创建快照的 Pod 数"
-              },
-              "zh-TW": {
-                "description": "超過 1 個時，有節點停機仍能建立快照。",
-                "label": "建立快照的 Pod 數"
-              }
-            },
-            "name": "snapshotterReplicaCount",
-            "patches": [
-              {
-                "patch": [
-                  {
-                    "op": "replace",
-                    "path": "/csi/snapshotterReplicaCount",
-                    "value": "$value"
-                  }
-                ]
-              }
-            ],
-            "required": false,
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "description": "One is active. The others take over when its node is down.",
-            "label": "Global manager pods",
-            "locales": {
-              "zh-CN": {
-                "description": "其中一个运行，其余在它的节点停机时接手。",
-                "label": "全局管理程序的 Pod 数"
-              },
-              "zh-TW": {
-                "description": "其中一個運作，其餘在它的節點停機時接手。",
-                "label": "全域管理程式的 Pod 數"
-              }
-            },
-            "name": "globalManagerReplicas",
-            "patches": [
-              {
-                "patch": [
-                  {
-                    "op": "replace",
-                    "path": "/longhornGlobalManager/replicas",
-                    "value": "$value"
-                  }
-                ]
-              }
-            ],
-            "required": false,
-            "schema": {
-              "default": 1,
               "minimum": 1,
               "type": "integer"
             }
@@ -514,14 +354,14 @@
         {
           "workload": "longhorn-csi-plugin",
           "kind": "DaemonSet",
-          "memory": "21Mi",
+          "memory": "22Mi",
           "cpu": "1m"
         },
         {
           "workload": "longhorn-manager",
           "kind": "DaemonSet",
-          "memory": "51Mi",
-          "cpu": "4m"
+          "memory": "48Mi",
+          "cpu": "5m"
         },
         {
           "workload": "csi-attacher",
@@ -533,7 +373,7 @@
           "workload": "csi-provisioner",
           "kind": "Deployment",
           "memory": "14Mi",
-          "cpu": "1m"
+          "cpu": "2m"
         },
         {
           "workload": "csi-resizer",
@@ -557,7 +397,7 @@
           "workload": "longhorn-global-manager",
           "kind": "Deployment",
           "memory": "22Mi",
-          "cpu": "1m"
+          "cpu": "2m"
         },
         {
           "workload": "longhorn-ui",
@@ -568,7 +408,7 @@
         {
           "workload": "instance-manager-81b11a19f2d0b2b579ca5b6963dd221d",
           "kind": "InstanceManager",
-          "memory": "12Mi",
+          "memory": "11Mi",
           "cpu": "4m"
         }
       ],
@@ -578,7 +418,7 @@
           "version": "1.13.1"
         }
       ],
-      "sourceDigest": "h1:ur5ncQH1mmp3hdhmsUq63oIB9v5IYp6INPUhUBB2sQ8=",
+      "sourceDigest": "h1:G520LZkiNqc6kP9nkb4z08YmPiIsvmO2LG23IufN3bc=",
       "measuredOn": "2026-12-23"
     },
     {
@@ -590,6 +430,449 @@
       },
       "kubernetesVersion": "v1.37.4",
       "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "engine-image-ei-4fd85ddc",
+          "kind": "DaemonSet",
+          "memory": "3Mi",
+          "cpu": "6m"
+        },
+        {
+          "workload": "longhorn-csi-plugin",
+          "kind": "DaemonSet",
+          "memory": "21Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-manager",
+          "kind": "DaemonSet",
+          "memory": "51Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "csi-attacher",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "csi-provisioner",
+          "kind": "Deployment",
+          "memory": "14Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "csi-resizer",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "csi-snapshotter",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-driver-deployer",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "longhorn-global-manager",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-ui",
+          "kind": "Deployment",
+          "memory": "2Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "instance-manager-7a0253c893ce240cade45470fee578a8",
+          "kind": "InstanceManager",
+          "memory": "11Mi",
+          "cpu": "4m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "longhorn",
+          "version": "1.13.1"
+        }
+      ],
+      "sourceDigest": "h1:G520LZkiNqc6kP9nkb4z08YmPiIsvmO2LG23IufN3bc=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "engine-image-ei-4fd85ddc",
+          "kind": "DaemonSet",
+          "memory": "3Mi",
+          "cpu": "8m"
+        },
+        {
+          "workload": "longhorn-csi-plugin",
+          "kind": "DaemonSet",
+          "memory": "21Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-manager",
+          "kind": "DaemonSet",
+          "memory": "50Mi",
+          "cpu": "5m"
+        },
+        {
+          "workload": "csi-attacher",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "csi-provisioner",
+          "kind": "Deployment",
+          "memory": "13Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "csi-resizer",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "csi-snapshotter",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-driver-deployer",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "longhorn-global-manager",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "longhorn-ui",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "instance-manager-06984b30d3f6a2185dc9e6a6dd095b02",
+          "kind": "InstanceManager",
+          "memory": "11Mi",
+          "cpu": "4m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "longhorn",
+          "version": "1.13.1"
+        }
+      ],
+      "sourceDigest": "h1:G520LZkiNqc6kP9nkb4z08YmPiIsvmO2LG23IufN3bc=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "engine-image-ei-4fd85ddc",
+          "kind": "DaemonSet",
+          "memory": "3Mi",
+          "cpu": "9m"
+        },
+        {
+          "workload": "longhorn-csi-plugin",
+          "kind": "DaemonSet",
+          "memory": "22Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-manager",
+          "kind": "DaemonSet",
+          "memory": "45Mi",
+          "cpu": "4m"
+        },
+        {
+          "workload": "csi-attacher",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "csi-provisioner",
+          "kind": "Deployment",
+          "memory": "14Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "csi-resizer",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "csi-snapshotter",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "longhorn-driver-deployer",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "longhorn-global-manager",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-ui",
+          "kind": "Deployment",
+          "memory": "2Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "instance-manager-5d7550ddc8da5fb774f55ba165e35096",
+          "kind": "InstanceManager",
+          "memory": "11Mi",
+          "cpu": "4m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "longhorn",
+          "version": "1.13.1"
+        }
+      ],
+      "sourceDigest": "h1:G520LZkiNqc6kP9nkb4z08YmPiIsvmO2LG23IufN3bc=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "engine-image-ei-4fd85ddc",
+          "kind": "DaemonSet",
+          "memory": "3Mi",
+          "cpu": "10m"
+        },
+        {
+          "workload": "longhorn-csi-plugin",
+          "kind": "DaemonSet",
+          "memory": "20Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-manager",
+          "kind": "DaemonSet",
+          "memory": "47Mi",
+          "cpu": "6m"
+        },
+        {
+          "workload": "csi-attacher",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "csi-provisioner",
+          "kind": "Deployment",
+          "memory": "14Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "csi-resizer",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "csi-snapshotter",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-driver-deployer",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "longhorn-global-manager",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-ui",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "instance-manager-5943925260db5fde6c36fc6f2082003a",
+          "kind": "InstanceManager",
+          "memory": "12Mi",
+          "cpu": "4m"
+        },
+        {
+          "workload": "instance-manager-f0e6102119e0f6329a5ff25676e39331",
+          "kind": "InstanceManager",
+          "memory": "12Mi",
+          "cpu": "3m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "longhorn",
+          "version": "1.13.1"
+        }
+      ],
+      "sourceDigest": "h1:G520LZkiNqc6kP9nkb4z08YmPiIsvmO2LG23IufN3bc=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "engine-image-ei-4fd85ddc",
+          "kind": "DaemonSet",
+          "memory": "3Mi",
+          "cpu": "8m"
+        },
+        {
+          "workload": "longhorn-csi-plugin",
+          "kind": "DaemonSet",
+          "memory": "21Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-manager",
+          "kind": "DaemonSet",
+          "memory": "48Mi",
+          "cpu": "4m"
+        },
+        {
+          "workload": "csi-attacher",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "csi-provisioner",
+          "kind": "Deployment",
+          "memory": "14Mi",
+          "cpu": "2m"
+        },
+        {
+          "workload": "csi-resizer",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "csi-snapshotter",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-driver-deployer",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "longhorn-global-manager",
+          "kind": "Deployment",
+          "memory": "22Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "longhorn-ui",
+          "kind": "Deployment",
+          "memory": "2Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "instance-manager-7fab355d0453848a65958f9a67903a38",
+          "kind": "InstanceManager",
+          "memory": "12Mi",
+          "cpu": "4m"
+        },
+        {
+          "workload": "instance-manager-850be1fc18524d3f912f3613ce8723ed",
+          "kind": "InstanceManager",
+          "memory": "11Mi",
+          "cpu": "3m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "longhorn",
+          "version": "1.13.1"
+        }
+      ],
+      "sourceDigest": "h1:G520LZkiNqc6kP9nkb4z08YmPiIsvmO2LG23IufN3bc=",
+      "measuredOn": "2026-12-23"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -613,178 +896,6 @@
         {
           "workload": "csi-attacher",
           "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "csi-provisioner",
-          "kind": "Deployment",
-          "memory": "14Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "csi-resizer",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "csi-snapshotter",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-driver-deployer",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "longhorn-global-manager",
-          "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-ui",
-          "kind": "Deployment",
-          "memory": "2Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "instance-manager-7a0253c893ce240cade45470fee578a8",
-          "kind": "InstanceManager",
-          "memory": "12Mi",
-          "cpu": "3m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "longhorn",
-          "version": "1.13.1"
-        }
-      ],
-      "sourceDigest": "h1:ur5ncQH1mmp3hdhmsUq63oIB9v5IYp6INPUhUBB2sQ8=",
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "engine-image-ei-4fd85ddc",
-          "kind": "DaemonSet",
-          "memory": "3Mi",
-          "cpu": "10m"
-        },
-        {
-          "workload": "longhorn-csi-plugin",
-          "kind": "DaemonSet",
-          "memory": "21Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-manager",
-          "kind": "DaemonSet",
-          "memory": "45Mi",
-          "cpu": "6m"
-        },
-        {
-          "workload": "csi-attacher",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "csi-provisioner",
-          "kind": "Deployment",
-          "memory": "14Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "csi-resizer",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "2m"
-        },
-        {
-          "workload": "csi-snapshotter",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-driver-deployer",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "longhorn-global-manager",
-          "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-ui",
-          "kind": "Deployment",
-          "memory": "3Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "instance-manager-fca2aba3a888a783d0756cbccba83ab6",
-          "kind": "InstanceManager",
-          "memory": "12Mi",
-          "cpu": "5m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "longhorn",
-          "version": "1.13.1"
-        }
-      ],
-      "sourceDigest": "h1:ur5ncQH1mmp3hdhmsUq63oIB9v5IYp6INPUhUBB2sQ8=",
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "engine-image-ei-4fd85ddc",
-          "kind": "DaemonSet",
-          "memory": "3Mi",
-          "cpu": "6m"
-        },
-        {
-          "workload": "longhorn-csi-plugin",
-          "kind": "DaemonSet",
-          "memory": "22Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-manager",
-          "kind": "DaemonSet",
-          "memory": "47Mi",
-          "cpu": "4m"
-        },
-        {
-          "workload": "csi-attacher",
-          "kind": "Deployment",
           "memory": "10Mi",
           "cpu": "0"
         },
@@ -804,277 +915,6 @@
           "workload": "csi-snapshotter",
           "kind": "Deployment",
           "memory": "11Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-driver-deployer",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "longhorn-global-manager",
-          "kind": "Deployment",
-          "memory": "21Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-ui",
-          "kind": "Deployment",
-          "memory": "2Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "instance-manager-de3c1ccac5c552c5733e8ffb70120ed8",
-          "kind": "InstanceManager",
-          "memory": "11Mi",
-          "cpu": "4m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "longhorn",
-          "version": "1.13.1"
-        }
-      ],
-      "sourceDigest": "h1:ur5ncQH1mmp3hdhmsUq63oIB9v5IYp6INPUhUBB2sQ8=",
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "engine-image-ei-4fd85ddc",
-          "kind": "DaemonSet",
-          "memory": "3Mi",
-          "cpu": "7m"
-        },
-        {
-          "workload": "longhorn-csi-plugin",
-          "kind": "DaemonSet",
-          "memory": "21Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-manager",
-          "kind": "DaemonSet",
-          "memory": "47Mi",
-          "cpu": "4m"
-        },
-        {
-          "workload": "csi-attacher",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "csi-provisioner",
-          "kind": "Deployment",
-          "memory": "14Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "csi-resizer",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "csi-snapshotter",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-driver-deployer",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "longhorn-global-manager",
-          "kind": "Deployment",
-          "memory": "22Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-ui",
-          "kind": "Deployment",
-          "memory": "3Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "instance-manager-5e7a997639373af50a510c296fdef498",
-          "kind": "InstanceManager",
-          "memory": "11Mi",
-          "cpu": "4m"
-        },
-        {
-          "workload": "instance-manager-e9e2bcf275cd9cc1509a995e5cd0bc42",
-          "kind": "InstanceManager",
-          "memory": "12Mi",
-          "cpu": "3m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "longhorn",
-          "version": "1.13.1"
-        }
-      ],
-      "sourceDigest": "h1:ur5ncQH1mmp3hdhmsUq63oIB9v5IYp6INPUhUBB2sQ8=",
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "engine-image-ei-4fd85ddc",
-          "kind": "DaemonSet",
-          "memory": "3Mi",
-          "cpu": "4m"
-        },
-        {
-          "workload": "longhorn-csi-plugin",
-          "kind": "DaemonSet",
-          "memory": "21Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "longhorn-manager",
-          "kind": "DaemonSet",
-          "memory": "46Mi",
-          "cpu": "3m"
-        },
-        {
-          "workload": "csi-attacher",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "csi-provisioner",
-          "kind": "Deployment",
-          "memory": "14Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "csi-resizer",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "csi-snapshotter",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-driver-deployer",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "longhorn-global-manager",
-          "kind": "Deployment",
-          "memory": "22Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-ui",
-          "kind": "Deployment",
-          "memory": "2Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "instance-manager-ca9ca84d53baa1a14259d401b6f91ccf",
-          "kind": "InstanceManager",
-          "memory": "11Mi",
-          "cpu": "3m"
-        },
-        {
-          "workload": "instance-manager-f7ced7ef1b7ad71b92dc23952e97ee4a",
-          "kind": "InstanceManager",
-          "memory": "13Mi",
-          "cpu": "3m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "longhorn",
-          "version": "1.13.1"
-        }
-      ],
-      "sourceDigest": "h1:ur5ncQH1mmp3hdhmsUq63oIB9v5IYp6INPUhUBB2sQ8=",
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.4",
-      "distributionVersion": "v1.37.4+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "engine-image-ei-4fd85ddc",
-          "kind": "DaemonSet",
-          "memory": "3Mi",
-          "cpu": "8m"
-        },
-        {
-          "workload": "longhorn-csi-plugin",
-          "kind": "DaemonSet",
-          "memory": "21Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "longhorn-manager",
-          "kind": "DaemonSet",
-          "memory": "54Mi",
-          "cpu": "5m"
-        },
-        {
-          "workload": "csi-attacher",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "csi-provisioner",
-          "kind": "Deployment",
-          "memory": "14Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "csi-resizer",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "csi-snapshotter",
-          "kind": "Deployment",
-          "memory": "11Mi",
           "cpu": "0"
         },
         {
@@ -1086,7 +926,7 @@
         {
           "workload": "longhorn-global-manager",
           "kind": "Deployment",
-          "memory": "22Mi",
+          "memory": "21Mi",
           "cpu": "1m"
         },
         {
@@ -1108,7 +948,7 @@
           "version": "1.13.1"
         }
       ],
-      "sourceDigest": "h1:ur5ncQH1mmp3hdhmsUq63oIB9v5IYp6INPUhUBB2sQ8=",
+      "sourceDigest": "h1:G520LZkiNqc6kP9nkb4z08YmPiIsvmO2LG23IufN3bc=",
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
@@ -1129,18 +969,18 @@
           "workload": "engine-image-ei-4fd85ddc",
           "kind": "DaemonSet",
           "memory": "3Mi",
-          "cpu": "6m"
+          "cpu": "7m"
         },
         {
           "workload": "longhorn-csi-plugin",
           "kind": "DaemonSet",
-          "memory": "21Mi",
+          "memory": "22Mi",
           "cpu": "1m"
         },
         {
           "workload": "longhorn-manager",
           "kind": "DaemonSet",
-          "memory": "57Mi",
+          "memory": "54Mi",
           "cpu": "3m"
         },
         {
@@ -1153,12 +993,12 @@
           "workload": "csi-provisioner",
           "kind": "Deployment",
           "memory": "14Mi",
-          "cpu": "1m"
+          "cpu": "2m"
         },
         {
           "workload": "csi-resizer",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "11Mi",
           "cpu": "1m"
         },
         {
@@ -1198,7 +1038,7 @@
           "version": "1.13.1"
         }
       ],
-      "sourceDigest": "h1:ur5ncQH1mmp3hdhmsUq63oIB9v5IYp6INPUhUBB2sQ8=",
+      "sourceDigest": "h1:G520LZkiNqc6kP9nkb4z08YmPiIsvmO2LG23IufN3bc=",
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },

@@ -1,6 +1,6 @@
 {
   "id": "victoria-logs",
-  "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
+  "sourceDigest": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -57,6 +57,44 @@
       {
         "inputs": [
           {
+            "description": "How long logs stay, such as 14d or 4w. The oldest go earlier when they reach 8 GiB.",
+            "label": "Keep logs for",
+            "locales": {
+              "zh-CN": {
+                "description": "日志保留多久，例如 14d（14 天）或 4w（4 周）。日志累积到 8 GiB 时，会提前删掉最旧的。",
+                "label": "保留多久"
+              },
+              "zh-TW": {
+                "description": "日誌保留多久，例如 14d（14 天）或 4w（4 週）。日誌累積到 8 GiB 時，會提早刪掉最舊的。",
+                "label": "保留多久"
+              }
+            },
+            "name": "retention",
+            "patches": [
+              {
+                "patch": [
+                  {
+                    "op": "replace",
+                    "path": "/spec/retentionPeriod",
+                    "value": "$value"
+                  }
+                ],
+                "target": {
+                  "group": "operator.victoriametrics.com",
+                  "kind": "VLSingle",
+                  "name": "victoria-logs"
+                }
+              }
+            ],
+            "required": false,
+            "schema": {
+              "default": "14d",
+              "maxLength": 6,
+              "pattern": "^[1-9][0-9]*[dwy]$",
+              "type": "string"
+            }
+          },
+          {
             "description": "The StorageClass of the log volume. Leave it empty for the cluster's default.",
             "label": "Storage class",
             "locales": {
@@ -94,15 +132,15 @@
             }
           },
           {
-            "description": "The memory limit of the log store, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled. Leave it empty for the default.",
+            "description": "The memory limit of the log store, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled.",
             "label": "Memory limit",
             "locales": {
               "zh-CN": {
-                "description": "日志存储服务的内存上限，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。留空就用默认值。",
+                "description": "日志存储服务的内存上限，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。",
                 "label": "内存上限"
               },
               "zh-TW": {
-                "description": "日誌儲存服務的記憶體上限，例如 512Mi 或 1Gi。服務因 OOMKilled 重啟時請調高。留空就用預設值。",
+                "description": "日誌儲存服務的記憶體上限，例如 512Mi 或 1Gi。服務因 OOMKilled 重啟時請調高。",
                 "label": "記憶體上限"
               }
             },
@@ -111,7 +149,7 @@
               {
                 "patch": [
                   {
-                    "op": "add",
+                    "op": "replace",
                     "path": "/spec/resources/limits/memory",
                     "value": "$value"
                   }
@@ -125,6 +163,7 @@
             ],
             "required": false,
             "schema": {
+              "default": "768Mi",
               "maxLength": 12,
               "pattern": "^[1-9][0-9]*(Mi|Gi)$",
               "type": "string"
@@ -187,10 +226,10 @@
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
+      "sourceDigest": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -216,13 +255,13 @@
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
           "memory": "8Mi",
-          "cpu": "0"
+          "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
+      "sourceDigest": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -240,7 +279,7 @@
         {
           "workload": "vlagent-collector",
           "kind": "DaemonSet",
-          "memory": "8Mi",
+          "memory": "7Mi",
           "cpu": "1m"
         },
         {
@@ -250,10 +289,10 @@
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
+      "sourceDigest": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -271,20 +310,20 @@
         {
           "workload": "vlagent-collector",
           "kind": "DaemonSet",
-          "memory": "8Mi",
+          "memory": "7Mi",
           "cpu": "1m"
         },
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "9Mi",
-          "cpu": "0"
+          "memory": "10Mi",
+          "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
+      "sourceDigest": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -308,14 +347,14 @@
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "9Mi",
+          "memory": "8Mi",
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
+      "sourceDigest": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -339,14 +378,14 @@
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "9Mi",
-          "cpu": "1m"
+          "memory": "8Mi",
+          "cpu": "2m"
         }
       ],
-      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
+      "sourceDigest": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -371,14 +410,14 @@
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "0"
+          "memory": "9Mi",
+          "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
+      "sourceDigest": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "addOns": {
@@ -406,14 +445,14 @@
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "9Mi",
-          "cpu": "1m"
+          "memory": "8Mi",
+          "cpu": "0"
         }
       ],
-      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
+      "sourceDigest": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "addOns": {
@@ -441,14 +480,14 @@
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "12Mi",
+          "memory": "9Mi",
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
+      "sourceDigest": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "addOns": {
@@ -470,20 +509,20 @@
         {
           "workload": "vlagent-collector",
           "kind": "DaemonSet",
-          "memory": "7Mi",
+          "memory": "8Mi",
           "cpu": "1m"
         },
         {
           "workload": "vlsingle-victoria-logs",
           "kind": "Deployment",
-          "memory": "9Mi",
+          "memory": "10Mi",
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:FY0fQcRRPneqIUMVILhXh50rNondAEKxoHcFqOz5mLM=",
+      "sourceDigest": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "addOns": {

@@ -326,8 +326,8 @@
         {
           "workload": "open-webui",
           "kind": "Deployment",
-          "memory": "636Mi",
-          "cpu": "4m"
+          "memory": "887Mi",
+          "cpu": "3m"
         },
         {
           "workload": "pipeline",
@@ -351,7 +351,7 @@
       "sourceDigest": "h1:A7D8GFs3MuOx6fetikVCmHSdHdvTWbx7+W5rBP3hX4w=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }

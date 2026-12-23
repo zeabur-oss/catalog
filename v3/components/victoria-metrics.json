@@ -1,6 +1,6 @@
 {
   "id": "victoria-metrics",
-  "sourceDigest": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+  "sourceDigest": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "contributes": [
@@ -63,6 +63,106 @@
       {
         "chart": "oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-k8s-stack",
         "chartDigest": "sha256:10048f346ee832f80c363a91db88ab5ef874db20f2ba7f4875fee5be9ca47245",
+        "inputs": [
+          {
+            "description": "How long the history stays, such as 7d, 4w or 1y. A longer history needs more disk space.",
+            "label": "Keep metrics for",
+            "locales": {
+              "zh-CN": {
+                "description": "历史数据保留多久，例如 7d（7 天）、4w（4 周）或 1y（1 年）。保留越久，用的磁盘空间越多。",
+                "label": "保留多久"
+              },
+              "zh-TW": {
+                "description": "歷史資料保留多久，例如 7d（7 天）、4w（4 週）或 1y（1 年）。保留越久，用的磁碟空間越多。",
+                "label": "保留多久"
+              }
+            },
+            "name": "retention",
+            "patches": [
+              {
+                "patch": [
+                  {
+                    "op": "replace",
+                    "path": "/vmsingle/spec/retentionPeriod",
+                    "value": "$value"
+                  }
+                ]
+              }
+            ],
+            "required": false,
+            "schema": {
+              "default": "7d",
+              "maxLength": 6,
+              "pattern": "^[1-9][0-9]*[dwy]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The most memory the metrics store may use, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled.",
+            "label": "Memory limit",
+            "locales": {
+              "zh-CN": {
+                "description": "指标存储服务最多用多少内存，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。",
+                "label": "内存上限"
+              },
+              "zh-TW": {
+                "description": "指標儲存服務最多用多少記憶體，例如 512Mi 或 1Gi。服務因 OOMKilled 重新啟動時請調高。",
+                "label": "記憶體上限"
+              }
+            },
+            "name": "memoryLimit",
+            "patches": [
+              {
+                "patch": [
+                  {
+                    "op": "replace",
+                    "path": "/vmsingle/spec/resources/limits/memory",
+                    "value": "$value"
+                  }
+                ]
+              }
+            ],
+            "required": false,
+            "schema": {
+              "default": "512Mi",
+              "maxLength": 12,
+              "pattern": "^[1-9][0-9]*(Mi|Gi)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Where the metrics are stored. Leave it empty for the cluster's default. It applies to a new volume only.",
+            "label": "Storage class",
+            "locales": {
+              "zh-CN": {
+                "description": "指标存在哪一种卷。留空就用集群的默认值。只对新建的卷有效。",
+                "label": "存储类"
+              },
+              "zh-TW": {
+                "description": "指標存在哪一種磁碟區。留空就用叢集的預設值。只對新建立的磁碟區有效。",
+                "label": "儲存類別"
+              }
+            },
+            "name": "storageClass",
+            "patches": [
+              {
+                "patch": [
+                  {
+                    "op": "add",
+                    "path": "/vmsingle/spec/storage/storageClassName",
+                    "value": "$value"
+                  }
+                ]
+              }
+            ],
+            "required": false,
+            "schema": {
+              "maxLength": 253,
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+              "type": "string"
+            }
+          }
+        ],
         "name": "k8s-stack",
         "namespace": "observability",
         "releaseName": "vm",
@@ -816,31 +916,31 @@
         {
           "workload": "vm-kube-state-metrics",
           "kind": "Deployment",
-          "memory": "24Mi",
+          "memory": "23Mi",
           "cpu": "0"
         },
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "78Mi",
-          "cpu": "5m"
+          "memory": "84Mi",
+          "cpu": "30m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "33Mi",
-          "cpu": "5m"
+          "memory": "32Mi",
+          "cpu": "6m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "103Mi",
-          "cpu": "12m"
+          "memory": "98Mi",
+          "cpu": "18m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "25Mi",
+          "memory": "26Mi",
           "cpu": "1m"
         }
       ],
@@ -850,10 +950,10 @@
           "version": "0.100.2"
         }
       ],
-      "sourceDigest": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+      "sourceDigest": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -873,7 +973,7 @@
           "workload": "vm-prometheus-node-exporter",
           "kind": "DaemonSet",
           "memory": "8Mi",
-          "cpu": "0"
+          "cpu": "1m"
         },
         {
           "workload": "vm-kube-state-metrics",
@@ -884,26 +984,26 @@
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "75Mi",
-          "cpu": "9m"
+          "memory": "88Mi",
+          "cpu": "8m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "31Mi",
-          "cpu": "4m"
+          "memory": "33Mi",
+          "cpu": "3m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "95Mi",
-          "cpu": "9m"
+          "memory": "106Mi",
+          "cpu": "8m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "25Mi",
-          "cpu": "0"
+          "memory": "26Mi",
+          "cpu": "1m"
         }
       ],
       "versions": [
@@ -912,10 +1012,10 @@
           "version": "0.100.2"
         }
       ],
-      "sourceDigest": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+      "sourceDigest": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -934,7 +1034,7 @@
           "workload": "vm-prometheus-node-exporter",
           "kind": "DaemonSet",
           "memory": "9Mi",
-          "cpu": "0"
+          "cpu": "1m"
         },
         {
           "workload": "vm-kube-state-metrics",
@@ -945,25 +1045,25 @@
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "49Mi",
-          "cpu": "6m"
+          "memory": "47Mi",
+          "cpu": "5m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "31Mi",
-          "cpu": "6m"
+          "memory": "32Mi",
+          "cpu": "4m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "108Mi",
-          "cpu": "14m"
+          "memory": "102Mi",
+          "cpu": "11m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "24Mi",
+          "memory": "26Mi",
           "cpu": "1m"
         }
       ],
@@ -973,10 +1073,10 @@
           "version": "0.100.2"
         }
       ],
-      "sourceDigest": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+      "sourceDigest": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -994,7 +1094,7 @@
         {
           "workload": "vm-prometheus-node-exporter",
           "kind": "DaemonSet",
-          "memory": "8Mi",
+          "memory": "9Mi",
           "cpu": "1m"
         },
         {
@@ -1006,20 +1106,20 @@
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "53Mi",
-          "cpu": "4m"
+          "memory": "52Mi",
+          "cpu": "5m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "31Mi",
+          "memory": "32Mi",
           "cpu": "6m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "95Mi",
-          "cpu": "16m"
+          "memory": "112Mi",
+          "cpu": "13m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
@@ -1034,10 +1134,10 @@
           "version": "0.100.2"
         }
       ],
-      "sourceDigest": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+      "sourceDigest": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -1073,19 +1173,19 @@
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "31Mi",
-          "cpu": "6m"
+          "memory": "33Mi",
+          "cpu": "7m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "114Mi",
-          "cpu": "15m"
+          "memory": "117Mi",
+          "cpu": "19m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "24Mi",
+          "memory": "25Mi",
           "cpu": "1m"
         }
       ],
@@ -1095,10 +1195,10 @@
           "version": "0.100.2"
         }
       ],
-      "sourceDigest": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+      "sourceDigest": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -1128,25 +1228,25 @@
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "45Mi",
-          "cpu": "6m"
+          "memory": "49Mi",
+          "cpu": "9m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "29Mi",
+          "memory": "30Mi",
           "cpu": "6m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "114Mi",
-          "cpu": "15m"
+          "memory": "107Mi",
+          "cpu": "16m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "24Mi",
+          "memory": "25Mi",
           "cpu": "1m"
         }
       ],
@@ -1156,10 +1256,10 @@
           "version": "0.100.2"
         }
       ],
-      "sourceDigest": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+      "sourceDigest": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "measuredOn": "2026-12-23"
@@ -1178,8 +1278,8 @@
         {
           "workload": "vm-prometheus-node-exporter",
           "kind": "DaemonSet",
-          "memory": "9Mi",
-          "cpu": "1m"
+          "memory": "8Mi",
+          "cpu": "0"
         },
         {
           "workload": "vm-kube-state-metrics",
@@ -1190,25 +1290,25 @@
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "54Mi",
-          "cpu": "13m"
+          "memory": "56Mi",
+          "cpu": "6m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "33Mi",
-          "cpu": "4m"
+          "memory": "30Mi",
+          "cpu": "5m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "98Mi",
-          "cpu": "11m"
+          "memory": "106Mi",
+          "cpu": "12m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "26Mi",
+          "memory": "25Mi",
           "cpu": "1m"
         }
       ],
@@ -1218,10 +1318,10 @@
           "version": "0.100.2"
         }
       ],
-      "sourceDigest": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+      "sourceDigest": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "addOns": {
@@ -1243,19 +1343,19 @@
         {
           "workload": "vm-prometheus-node-exporter",
           "kind": "DaemonSet",
-          "memory": "9Mi",
-          "cpu": "1m"
+          "memory": "8Mi",
+          "cpu": "0"
         },
         {
           "workload": "vm-kube-state-metrics",
           "kind": "Deployment",
-          "memory": "22Mi",
+          "memory": "23Mi",
           "cpu": "0"
         },
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "52Mi",
+          "memory": "68Mi",
           "cpu": "15m"
         },
         {
@@ -1267,13 +1367,13 @@
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "97Mi",
+          "memory": "107Mi",
           "cpu": "14m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "25Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
@@ -1283,10 +1383,10 @@
           "version": "0.100.2"
         }
       ],
-      "sourceDigest": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+      "sourceDigest": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "addOns": {
@@ -1308,32 +1408,32 @@
         {
           "workload": "vm-prometheus-node-exporter",
           "kind": "DaemonSet",
-          "memory": "7Mi",
+          "memory": "9Mi",
           "cpu": "1m"
         },
         {
           "workload": "vm-kube-state-metrics",
           "kind": "Deployment",
-          "memory": "26Mi",
+          "memory": "25Mi",
           "cpu": "0"
         },
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "61Mi",
-          "cpu": "9m"
+          "memory": "57Mi",
+          "cpu": "6m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "34Mi",
+          "memory": "32Mi",
           "cpu": "6m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "109Mi",
-          "cpu": "13m"
+          "memory": "137Mi",
+          "cpu": "14m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
@@ -1348,10 +1448,10 @@
           "version": "0.100.2"
         }
       ],
-      "sourceDigest": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+      "sourceDigest": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "addOns": {
@@ -1374,7 +1474,7 @@
           "workload": "vm-prometheus-node-exporter",
           "kind": "DaemonSet",
           "memory": "8Mi",
-          "cpu": "0"
+          "cpu": "1m"
         },
         {
           "workload": "vm-kube-state-metrics",
@@ -1385,25 +1485,25 @@
         {
           "workload": "vmagent-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "50Mi",
-          "cpu": "5m"
+          "memory": "56Mi",
+          "cpu": "6m"
         },
         {
           "workload": "vmalert-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "31Mi",
-          "cpu": "6m"
+          "memory": "29Mi",
+          "cpu": "5m"
         },
         {
           "workload": "vmsingle-vm-victoria-metrics-k8s-stack",
           "kind": "Deployment",
-          "memory": "103Mi",
-          "cpu": "14m"
+          "memory": "104Mi",
+          "cpu": "15m"
         },
         {
           "workload": "vmalertmanager-vm-victoria-metrics-k8s-stack",
           "kind": "StatefulSet",
-          "memory": "25Mi",
+          "memory": "24Mi",
           "cpu": "1m"
         }
       ],
@@ -1413,10 +1513,10 @@
           "version": "0.100.2"
         }
       ],
-      "sourceDigest": "h1:D9X7RXRAqrUxcGR+bd/bHCgZfblrPyW/rkDCU4lryxc=",
+      "sourceDigest": "h1:H/55yKnJiHZEIPFgTmUm5CzNYhf1jluLyIJMQ97sd/k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY=",
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
       "addOns": {

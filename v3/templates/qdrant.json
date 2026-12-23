@@ -223,7 +223,7 @@
         {
           "workload": "qdrant",
           "kind": "StatefulSet",
-          "memory": "16Mi",
+          "memory": "17Mi",
           "cpu": "0"
         }
       ],
@@ -237,7 +237,7 @@
       "sourceDigest": "h1:6teXoEeO9JVsCmpTa1c/t/nXtIrmol6xF94mzIhSImM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:29RXRIbKqkIOMzLcrQLpUMK56KvPMU6hh1jqvTtmnPY="
+        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
       },
       "measuredOn": "2026-12-23"
     }
