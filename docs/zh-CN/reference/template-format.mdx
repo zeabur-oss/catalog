@@ -94,7 +94,7 @@ security:
 
 输入用 `schema` 描述它的值，用 `patches` 把值写进对象。自动生成的输入改用 `generate` 和 `secretRef`，不修补任何对象。
 
-`schema` 是 JSON Schema，只能用这些关键字：`type`（`string`、`integer`、`boolean` 或 `array`）、`items`、`enum`、`pattern`、`maxLength`、`minimum`、`maximum` 和 `default`。`pattern` 以 `^` 开头、`$` 结尾，语法限于[客户端如何渲染模板](template-clients.mdx)列出的部分。有 `enum` 的输入，表单会显示成选项列表。list 用 `items` 写明各项的类型（字符串、整数或布尔值）；各项是 namespace 名称时，加上 `format: namespace`，例如 `{type: array, items: {type: string, format: namespace}}`，表单会显示成项目选择器。
+`schema` 是 JSON Schema，只能用这些关键字：`type`（`string`、`integer`、`boolean` 或 `array`）、`items`、`enum`、`pattern`、`maxLength`、`minimum`、`maximum` 和 `default`。`pattern` 以 `^` 开头、`$` 结尾，语法限于[客户端如何渲染模板](template-clients.mdx)列出的部分。有 `enum` 的输入，表单会显示成选项列表。list 用 `items` 写明各项的类型（字符串、整数或布尔值）；各项是 namespace 名称时，加上 `format: namespace`，例如 `{type: array, items: {type: string, format: namespace}}`，表单会显示成项目选择器。`items` 里的字符串也可以写 `pattern`，每一项都要符合。
 
 每个修补有 `target` 和 `patch`。`target` 用 `group`（核心组不写）、`version`（不限版本时不写）、`kind` 和 `metadata.name` 指定 `manifests.yaml` 里的一个对象；`patch` 是一组 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 操作。操作的 `value` 写字符串 `$value` 时，代表输入的值，类型按输入的类型。字符串 `value` 里也可以夹着 `$value`，例如 `$value-auth` 或 `moco-$value-primary`，这时换成值的文本。列表或映射里的 `$value` 不会替换，`zeabur-catalog check` 也不接受。
 

@@ -130,8 +130,8 @@ async fn traefik_logs_requests(ctx: &mut Context<'_>) -> Result {
     }
 }
 
-/// A banned client gets a 403. With the `block` input off, the same client passes while the
-/// decision stays.
+/// A banned client gets a 403. It passes while the `neverBlock` input has its address, or with
+/// the `block` input off, and the decision stays.
 async fn blocks_only_when_on(
     ctx: &mut Context<'_>,
     namespace: &str,
@@ -148,11 +148,17 @@ async fn blocks_only_when_on(
         "crowdsec",
         &ApiResource::from_gvk(&kind),
     );
-    let off = json!({"spec": {"plugin": {"crowdsec-bouncer": {"enabled": false}}}});
-    middlewares
-        .patch("bouncer", &PatchParams::default(), &Patch::Merge(off))
-        .await?;
-    answers(ctx, namespace, service, path, SERVED).await?;
+    for (change, status) in [
+        (json!({"clientTrustedIPs": [CLIENT]}), SERVED),
+        (json!({"clientTrustedIPs": []}), 403),
+        (json!({"enabled": false}), SERVED),
+    ] {
+        let spec = json!({"spec": {"plugin": {"crowdsec-bouncer": change}}});
+        middlewares
+            .patch("bouncer", &PatchParams::default(), &Patch::Merge(spec))
+            .await?;
+        answers(ctx, namespace, service, path, status).await?;
+    }
     let decisions = cscli(ctx, ["cscli", "decisions", "list", "--ip", CLIENT]).await?;
     if !decisions.contains(CLIENT) {
         return Err(format!("CrowdSec no longer has the decision: {decisions}").into());

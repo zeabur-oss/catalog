@@ -424,6 +424,11 @@
           "$ref": "#/$defs/ItemFormat",
           "description": "What a string is."
         },
+        "pattern": {
+          "description": "A regular expression each string matches, in the syntax of [`ValueSchema::pattern`].",
+          "minLength": 1,
+          "type": "string"
+        },
         "type": {
           "$ref": "#/$defs/ItemType",
           "description": "`string`, `integer` or `boolean`."

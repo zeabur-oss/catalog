@@ -139,7 +139,7 @@ settings:
       items: {type: string, format: namespace, description: A namespace the operator manages.}
 ```
 
-`inputs` 逐一列出表单要显示的值，`label`、`description`、`locales`、`schema` 和 `patches` 的写法与[模板输入](template-format.mdx#输入)相同。Zeabur 会用用户的语言为每个输入显示一个字段；release 有 `inputs` 时，就不再用 `settings` 生成字段。Helm release 的每个输入只设置 `values` 里的一个值，所以只有一个不写 `target` 的 patch，里面只有一个 `add` 或 `replace`，值是 `$value`。表单把值写进用户那一层的同一个路径。路径可以用索引经过 list，这时表单会写入整个 list。patch 无法应用到 `values`、值的类型和 `schema` 不同，或 `default` 和 `values` 里的值不同时，`zeabur-catalog check` 会报错。
+`inputs` 逐一列出表单要显示的值，`label`、`description`、`locales`、`schema` 和 `patches` 的写法与[模板输入](template-format.mdx#输入)相同。Zeabur 会用用户的语言为每个输入显示一个字段；release 有 `inputs` 时，就不再用 `settings` 生成字段。Helm release 的每个输入只有一个不写 `target` 的 patch，里面每个操作都是 `add` 或 `replace`，值是 `$value`。有多个操作时，会把 `values` 的多个地方设为同一个值，例如 Traefik 两个入口都信任的代理。表单把值写进用户那一层的每个路径。路径可以用索引经过 list，这时表单会写入整个 list。patch 无法应用到 `values`、值的类型和 `schema` 不同，或 `default` 和 `values` 里的值不同时，`zeabur-catalog check` 会报错。
 
 ```yaml
 values:

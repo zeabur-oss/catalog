@@ -190,6 +190,24 @@ releases:
         patches:
           - target: {group: traefik.io, kind: Middleware, name: bouncer}
             patch: [{op: replace, path: /spec/plugin/crowdsec-bouncer/enabled, value: $value}]
+      - name: neverBlock
+        label: Addresses never blocked
+        description: "Your office or home, for example. Requests from them always pass, even when CrowdSec takes them for an attack."
+        locales:
+          zh-TW: {label: 永不封鎖的位址, description: "例如公司或家裡的 IP。就算 CrowdSec 判斷是攻擊，來自這些位址的請求也會通過。"}
+          zh-CN: {label: 永不封禁的地址, description: "例如公司或家里的 IP。即使 CrowdSec 判断是攻击，来自这些地址的请求也会通过。"}
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            # An IPv4 or IPv6 address or range. The plugin does not start with any other text, and
+            # then no site answers.
+            pattern: '^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}(/([1-9]|[12][0-9]|3[0-2]))?|(([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,7}:|([0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,5}(:[0-9A-Fa-f]{1,4}){1,2}|([0-9A-Fa-f]{1,4}:){1,4}(:[0-9A-Fa-f]{1,4}){1,3}|([0-9A-Fa-f]{1,4}:){1,3}(:[0-9A-Fa-f]{1,4}){1,4}|([0-9A-Fa-f]{1,4}:){1,2}(:[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(:[0-9A-Fa-f]{1,4}){1,6}|:(:[0-9A-Fa-f]{1,4}){1,7})(/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))?)$'
+          default: []
+        patches:
+          - target: {group: traefik.io, kind: Middleware, name: bouncer}
+            patch: [{op: replace, path: /spec/plugin/crowdsec-bouncer/clientTrustedIPs, value: $value}]
     manifests: |
       # Referenced from Traefik's entrypoints as crowdsec-bouncer@kubernetescrd.
       apiVersion: traefik.io/v1alpha1
@@ -202,6 +220,7 @@ releases:
           crowdsec-bouncer:
             # Off, requests pass and CrowdSec still records its decisions.
             enabled: true
+            clientTrustedIPs: []
             # Local copy of decisions; requests never wait on LAPI.
             crowdsecMode: stream
             crowdsecLapiScheme: https

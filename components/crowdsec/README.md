@@ -25,6 +25,14 @@ See the [cscli decisions reference](https://doc.crowdsec.net/docs/cscli/cscli_de
 
 Turn off **Block attackers** in the component's settings to only record attackers. Requests pass, and CrowdSec still adds its decisions. Turn it on again once the decisions hold no real visitor. Addresses that are still in the decisions are blocked at that moment.
 
+### When a CDN or load balancer is in front
+
+Set **Proxies in front of Traefik** in Traefik's settings first, with the addresses that your CDN or load balancer publishes. Without them, Traefik logs the proxy's address, and CrowdSec blocks the proxy with every visitor behind it. For the Traefik that K3s or RKE2 ships, see [Change settings of built-in components](https://oss.zeabur.com/docs/zeabur/cluster/components/#change-settings-of-built-in-components). CrowdSec works with one proxy in front of Traefik. With two in a row, it takes the second one for the visitor.
+
+### Never block an address
+
+Add your office or home to **Addresses never blocked** in the component's settings.
+
 ## Remove it
 
 Removal deletes the agents, the local API and the bouncer middleware. The volume with the decisions stays in the `crowdsec` namespace. Check that the Traefik Pods are healthy after removal: `kubectl -n traefik get pods`. See [Remove components](https://oss.zeabur.com/docs/zeabur/cluster/components/#remove-components).

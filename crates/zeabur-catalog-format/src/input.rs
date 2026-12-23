@@ -68,11 +68,11 @@ pub struct Input {
 }
 
 impl Input {
-    /// The keys of the Helm value this input of a chart release sets: the path of its one
-    /// operation, an `add` or `replace` of [`VALUE`] without a target. `None` for any other
+    /// The keys of each Helm value this input of a chart release sets: the path of each operation
+    /// of its one patch, an `add` or `replace` of [`VALUE`] without a target. `None` for any other
     /// input.
     #[must_use]
-    pub fn values_path(&self) -> Option<Vec<String>> {
+    pub fn values_paths(&self) -> Option<Vec<Vec<String>>> {
         let [
             Patch {
                 target: None,
@@ -82,17 +82,9 @@ impl Input {
         else {
             return None;
         };
-        let [Operation::Add { path, value } | Operation::Replace { path, value }] =
-            patch.as_slice()
-        else {
-            return None;
-        };
-        let path = path.strip_prefix('/')?;
-        (value.as_str() == Some(VALUE)).then(|| {
-            path.split('/')
-                .map(|key| key.replace("~1", "/").replace("~0", "~"))
-                .collect()
-        })
+        (!patch.is_empty())
+            .then(|| patch.iter().map(Operation::values_path).collect())
+            .flatten()
     }
 }
 
@@ -149,7 +141,7 @@ pub struct ValueSchema {
 }
 
 /// The JSON Schema of an item of an array.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ItemSchema {
@@ -159,6 +151,10 @@ pub struct ItemSchema {
     /// What a string is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<ItemFormat>,
+    /// A regular expression each string matches, in the syntax of [`ValueSchema::pattern`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
+    pub pattern: Option<String>,
 }
 
 /// The JSON type of an item of an array.
@@ -184,13 +180,16 @@ pub enum ItemFormat {
 }
 
 impl ItemSchema {
-    /// Whether `item` is of this type and format.
-    fn admits(self, item: &Scalar) -> bool {
+    /// Whether `item` is of this type and format, and matches the pattern.
+    fn admits(&self, item: &Scalar) -> bool {
         match (self.kind, item) {
-            (ItemType::String, Scalar::String(text)) => match self.format {
-                Some(ItemFormat::Namespace) => is_dns_label(text),
-                None => true,
-            },
+            (ItemType::String, Scalar::String(text)) => {
+                let formatted = match self.format {
+                    Some(ItemFormat::Namespace) => is_dns_label(text),
+                    None => true,
+                };
+                formatted && self.pattern.as_ref().is_none_or(|p| matches(p, text))
+            }
             (ItemType::Integer, Scalar::Integer(_)) | (ItemType::Boolean, Scalar::Boolean(_)) => {
                 true
             }
@@ -327,7 +326,7 @@ impl ValueSchema {
         match value {
             InputValue::Scalar(scalar) => self.scalar_problem(scalar),
             InputValue::List(items) => {
-                let fits = |item| self.items.is_none_or(|schema| schema.admits(item));
+                let fits = |item| self.items.as_ref().is_none_or(|schema| schema.admits(item));
                 (!items.iter().all(fits)).then_some(ValueProblem::Item)
             }
         }
@@ -348,7 +347,7 @@ impl ValueSchema {
                     return Some(ValueProblem::Length);
                 }
                 if let Some(pattern) = &self.pattern
-                    && !regex::Regex::new(pattern).is_ok_and(|r| r.is_match(s))
+                    && !matches(pattern, s)
                 {
                     return Some(ValueProblem::Pattern);
                 }
@@ -364,6 +363,11 @@ impl ValueSchema {
         }
         None
     }
+}
+
+/// Whether `text` matches `pattern`. A pattern that does not compile matches nothing.
+fn matches(pattern: &str, text: &str) -> bool {
+    regex::Regex::new(pattern).is_ok_and(|r| r.is_match(text))
 }
 
 /// Why a value does not fit an input's schema.
@@ -384,7 +388,7 @@ pub enum ValueProblem {
     /// It is below `minimum` or above `maximum`.
     #[error("it is out of range")]
     Range,
-    /// An item is of another type or format than `items`.
+    /// An item is of another type or format than `items`, or does not match its pattern.
     #[error("an item is not what the items of the list are")]
     Item,
 }
@@ -481,6 +485,21 @@ pub enum Operation {
         /// The value.
         value: serde_json::Value,
     },
+}
+
+impl Operation {
+    /// The keys of the pointer this `add` or `replace` of [`VALUE`] sets.
+    fn values_path(&self) -> Option<Vec<String>> {
+        let (Self::Add { path, value } | Self::Replace { path, value }) = self else {
+            return None;
+        };
+        let path = path.strip_prefix('/')?;
+        (value.as_str() == Some(VALUE)).then(|| {
+            path.split('/')
+                .map(|key| key.replace("~1", "/").replace("~0", "~"))
+                .collect()
+        })
+    }
 }
 
 /// Why the objects do not take the values.
@@ -768,29 +787,47 @@ mod tests {
     }
 
     #[test]
-    fn a_values_path_is_the_unescaped_pointer_of_the_one_operation() {
+    fn the_values_paths_are_the_unescaped_pointers_of_the_operations() {
         let path = "/podAnnotations/example.com~1a~0b/0";
         let set = json!({"op": "add", "path": path, "value": "$value"});
         assert_eq!(
-            input(&json!([{"patch": [set]}])).values_path(),
-            Some(
+            input(&json!([{"patch": [set, {"op": "replace", "path": "/b", "value": "$value"}]}]))
+                .values_paths(),
+            Some(vec![
                 ["podAnnotations", "example.com/a~b", "0"]
                     .map(str::to_owned)
-                    .to_vec()
-            )
+                    .to_vec(),
+                vec!["b".to_owned()],
+            ])
         );
         let target = json!({"kind": "ConfigMap", "name": "app"});
         for patches in [
             json!([]),
-            json!([{"patch": [set, set]}]),
+            json!([{"patch": []}]),
+            json!([{"patch": [set, {"op": "remove", "path": "/a"}]}]),
             json!([{"patch": [set]}, {"patch": [set]}]),
             json!([{"target": target, "patch": [set]}]),
             json!([{"patch": [{"op": "add", "path": "/a", "value": "x-$value"}]}]),
             json!([{"patch": [{"op": "remove", "path": "/a"}]}]),
             json!([{"patch": [{"op": "replace", "path": "", "value": "$value"}]}]),
         ] {
-            assert_eq!(input(&patches).values_path(), None, "{patches}");
+            assert_eq!(input(&patches).values_paths(), None, "{patches}");
         }
+    }
+
+    #[test]
+    fn each_item_of_a_list_matches_the_pattern_of_its_items() {
+        let schema: ValueSchema = serde_json::from_value(
+            json!({"type": "array", "items": {"type": "string", "pattern": "^[a-z]+$"}}),
+        )
+        .unwrap();
+        let problem = |items: &[&str]| {
+            let items = items.iter().map(|i| Scalar::String((*i).to_owned()));
+            schema.problem(&InputValue::List(items.collect()))
+        };
+        assert_eq!(problem(&[]), None);
+        assert_eq!(problem(&["a", "b"]), None);
+        assert_eq!(problem(&["a", "1"]), Some(ValueProblem::Item));
     }
 
     #[test]

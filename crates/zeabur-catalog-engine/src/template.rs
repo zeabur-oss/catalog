@@ -401,18 +401,20 @@ pub fn check_values_inputs(
         if let Err(message) = check_schema(&input.schema) {
             return problem(root.key("schema"), message);
         }
-        let operation = (input.values_path().is_some())
-            .then(|| input.patches.first()?.patch.first())
-            .flatten();
-        let Some(operation) = operation else {
+        if input.values_paths().is_none() {
             return problem(
                 root.key("patches"),
-                format!("needs one patch without a target, with one add or replace of {VALUE}"),
+                format!(
+                    "needs one patch without a target, whose operations add or replace {VALUE}"
+                ),
             );
-        };
-        let at = root.key("patches").index(0).key("patch").index(0);
-        if let Err(message) = check_values_patch(&input.schema, operation, &values) {
-            return problem(at, message);
+        }
+        let operations = input.patches.iter().flat_map(|p| &p.patch);
+        for (j, operation) in operations.enumerate() {
+            if let Err(message) = check_values_patch(&input.schema, operation, &values) {
+                let at = root.key("patches").index(0).key("patch").index(j);
+                return problem(at, message);
+            }
         }
     }
     Ok(())
@@ -494,10 +496,13 @@ fn contains_value(value: &Value) -> bool {
 /// values, that only an array has `items` and no other keyword, and that its default and choices
 /// fit it.
 fn check_schema(schema: &ValueSchema) -> Result<(), String> {
-    if let Some(pattern) = &schema.pattern {
-        if schema.kind != ValueType::String {
-            return Err("a pattern is for strings".to_owned());
-        }
+    let items = schema.items.as_ref();
+    if schema.pattern.is_some() && schema.kind != ValueType::String
+        || items.is_some_and(|i| i.pattern.is_some() && i.kind != ItemType::String)
+    {
+        return Err("a pattern is for strings".to_owned());
+    }
+    for pattern in (schema.pattern.iter()).chain(items.and_then(|i| i.pattern.as_ref())) {
         if let Some(problem) = pattern_problem(pattern) {
             return Err(format!("the pattern: {problem}"));
         }
@@ -517,7 +522,7 @@ fn check_schema(schema: &ValueSchema) -> Result<(), String> {
     {
         return Err("enum, maxLength, minimum and maximum are not for arrays".to_owned());
     }
-    if let Some(items) = schema.items
+    if let Some(items) = items
         && items.format.is_some()
         && items.kind != ItemType::String
     {
