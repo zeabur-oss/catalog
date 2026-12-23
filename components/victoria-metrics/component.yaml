@@ -337,6 +337,38 @@ releases:
       kubeEtcd:
         # k3s single-node uses SQLite (kine), not etcd.
         enabled: false
+    # The values most people decide on, as a form shows them.
+    inputs:
+      - name: retention
+        label: Keep metrics for
+        description: "How long the history stays, such as 7d, 4w or 1y. A longer history needs more disk space."
+        locales:
+          zh-TW: {label: 保留多久, description: "歷史資料保留多久，例如 7d（7 天）、4w（4 週）或 1y（1 年）。保留越久，用的磁碟空間越多。"}
+          zh-CN: {label: 保留多久, description: "历史数据保留多久，例如 7d（7 天）、4w（4 周）或 1y（1 年）。保留越久，用的磁盘空间越多。"}
+        required: false
+        schema: {type: string, maxLength: 6, pattern: '^[1-9][0-9]*[dwy]$', default: 7d}
+        patches:
+          - patch: [{op: replace, path: /vmsingle/spec/retentionPeriod, value: $value}]
+      - name: memoryLimit
+        label: Memory limit
+        description: "The most memory the metrics store may use, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled."
+        locales:
+          zh-TW: {label: 記憶體上限, description: "指標儲存服務最多用多少記憶體，例如 512Mi 或 1Gi。服務因 OOMKilled 重新啟動時請調高。"}
+          zh-CN: {label: 内存上限, description: "指标存储服务最多用多少内存，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。"}
+        required: false
+        schema: {type: string, maxLength: 12, pattern: '^[1-9][0-9]*(Mi|Gi)$', default: 512Mi}
+        patches:
+          - patch: [{op: replace, path: /vmsingle/spec/resources/limits/memory, value: $value}]
+      - name: storageClass
+        label: Storage class
+        description: "Where the metrics are stored. Leave it empty for the cluster's default. It applies to a new volume only."
+        locales:
+          zh-TW: {label: 儲存類別, description: "指標存在哪一種磁碟區。留空就用叢集的預設值。只對新建立的磁碟區有效。"}
+          zh-CN: {label: 存储类, description: "指标存在哪一种卷。留空就用集群的默认值。只对新建的卷有效。"}
+        required: false
+        schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+        patches:
+          - patch: [{op: add, path: /vmsingle/spec/storage/storageClassName, value: $value}]
     # The values a person may change. vmsingle's claim has no class in the
     # values, so it takes the cluster's default class.
     settings:

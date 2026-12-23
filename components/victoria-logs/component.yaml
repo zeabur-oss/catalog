@@ -36,6 +36,17 @@ releases:
     type: inline
     namespace: observability
     inputs:
+      - name: retention
+        label: Keep logs for
+        description: "How long logs stay, such as 14d or 4w. The oldest go earlier when they reach 8 GiB."
+        locales:
+          zh-TW: {label: 保留多久, description: "日誌保留多久，例如 14d（14 天）或 4w（4 週）。日誌累積到 8 GiB 時，會提早刪掉最舊的。"}
+          zh-CN: {label: 保留多久, description: "日志保留多久，例如 14d（14 天）或 4w（4 周）。日志累积到 8 GiB 时，会提前删掉最旧的。"}
+        required: false
+        schema: {type: string, maxLength: 6, pattern: '^[1-9][0-9]*[dwy]$', default: 14d}
+        patches:
+          - target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
+            patch: [{op: replace, path: /spec/retentionPeriod, value: $value}]
       - name: storageClass
         label: Storage class
         description: The StorageClass of the log volume. Leave it empty for the cluster's default.
@@ -50,16 +61,16 @@ releases:
               - {op: add, path: /spec/storage/storageClassName, value: $value}
       - name: memoryLimit
         label: Memory limit
-        description: The memory limit of the log store, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled. Leave it empty for the default.
+        description: The memory limit of the log store, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled.
         locales:
-          zh-TW: {label: 記憶體上限, description: "日誌儲存服務的記憶體上限，例如 512Mi 或 1Gi。服務因 OOMKilled 重啟時請調高。留空就用預設值。"}
-          zh-CN: {label: 内存上限, description: "日志存储服务的内存上限，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。留空就用默认值。"}
+          zh-TW: {label: 記憶體上限, description: "日誌儲存服務的記憶體上限，例如 512Mi 或 1Gi。服務因 OOMKilled 重啟時請調高。"}
+          zh-CN: {label: 内存上限, description: "日志存储服务的内存上限，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。"}
         required: false
-        schema: {type: string, maxLength: 12, pattern: '^[1-9][0-9]*(Mi|Gi)$'}
+        schema: {type: string, maxLength: 12, pattern: '^[1-9][0-9]*(Mi|Gi)$', default: 768Mi}
         patches:
           - target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
             patch:
-              - {op: add, path: /spec/resources/limits/memory, value: $value}
+              - {op: replace, path: /spec/resources/limits/memory, value: $value}
     manifests: |
       # The log store.
       apiVersion: operator.victoriametrics.com/v1

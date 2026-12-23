@@ -88,6 +88,18 @@ releases:
         # The operator idles under 100Mi; scan jobs set their own.
         requests: {cpu: 20m, memory: 64Mi}
         limits: {memory: 512Mi}
+    # The values most people decide on, as a form shows them.
+    inputs:
+      - name: severity
+        label: Severities to report
+        description: "The vulnerabilities that show up. Fewer severities mean less to look through."
+        locales:
+          zh-TW: {label: 回報的嚴重程度, description: "要列出哪些程度的弱點。選得越少，要看的越少。"}
+          zh-CN: {label: 报告的严重程度, description: "要列出哪些程度的漏洞。选得越少，要看的越少。"}
+        required: false
+        schema: {type: string, enum: ["CRITICAL", "HIGH,CRITICAL", "MEDIUM,HIGH,CRITICAL", "LOW,MEDIUM,HIGH,CRITICAL"], default: "MEDIUM,HIGH,CRITICAL"}
+        patches:
+          - patch: [{op: replace, path: /trivy/severity, value: $value}]
 
 detection:
   crds: [vulnerabilityreports.aquasecurity.github.io]

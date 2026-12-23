@@ -76,6 +76,28 @@ releases:
         # It watches claims and volumes and holds little state.
         requests: {cpu: 10m, memory: 32Mi}
         limits: {memory: 128Mi}
+    # The values most people decide on, as a form shows them.
+    inputs:
+      - name: defaultClass
+        label: Default storage class
+        description: "Volumes without a storage class use local-path. Leave it off if another default class exists, such as the one K3s ships."
+        locales:
+          zh-TW: {label: 預設儲存類別, description: "沒有指定儲存類別的磁碟區會用 local-path。已經有別的預設類別（例如 K3s 內建的）時請保持關閉。"}
+          zh-CN: {label: 默认存储类, description: "没有指定存储类的卷会用 local-path。已经有别的默认类（例如 K3s 自带的）时请保持关闭。"}
+        required: false
+        schema: {type: boolean, default: false}
+        patches:
+          - patch: [{op: replace, path: /storageClass/defaultClass, value: $value}]
+      - name: reclaimPolicy
+        label: When a volume is deleted
+        description: "Delete removes its files from the node. Retain leaves them for you to remove. Choose before the install, because it can't change later."
+        locales:
+          zh-TW: {label: 刪除磁碟區時, description: "Delete 會一併刪掉節點上的檔案，Retain 會留下來由你自己清。請在安裝前決定，之後不能改。"}
+          zh-CN: {label: 删除卷时, description: "Delete 会一并删掉节点上的文件，Retain 会留下来由你自己清理。请在安装前决定，之后不能改。"}
+        required: false
+        schema: {type: string, enum: [Delete, Retain], default: Delete}
+        patches:
+          - patch: [{op: replace, path: /storageClass/reclaimPolicy, value: $value}]
     # The values a person may change. A person sets a list as a whole, since
     # Helm replaces a list and does not merge it.
     settings:

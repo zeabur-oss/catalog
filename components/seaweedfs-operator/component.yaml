@@ -64,6 +64,28 @@ releases:
         # Chart 0.2 watches only its own namespace by default. Every namespace
         # keeps the behaviour of chart 0.1 and serves every project.
         clusterWide: true
+    # The values most people decide on, as a form shows them.
+    inputs:
+      - name: clusterWide
+        label: All projects
+        description: "SeaweedFS works in every project, and the operator can read every Secret in the cluster. Turn it off to choose projects below."
+        locales:
+          zh-TW: {label: 所有專案, description: "每個專案都能用 SeaweedFS，Operator 也能讀取叢集裡所有 Secret。關閉後在下面選專案。"}
+          zh-CN: {label: 所有项目, description: "每个项目都能用 SeaweedFS，Operator 也能读取集群里所有 Secret。关闭后在下面选项目。"}
+        required: false
+        schema: {type: boolean, default: true}
+        patches:
+          - patch: [{op: replace, path: /rbac/clusterWide, value: $value}]
+      - name: watchNamespaces
+        label: Projects
+        description: "The projects that can use SeaweedFS when All projects is off."
+        locales:
+          zh-TW: {label: 專案, description: "關閉「所有專案」時，可以用 SeaweedFS 的專案。"}
+          zh-CN: {label: 项目, description: "关闭“所有项目”时，可以用 SeaweedFS 的项目。"}
+        required: false
+        schema: {type: array, items: {type: string, format: namespace}}
+        patches:
+          - patch: [{op: add, path: /watchNamespaces, value: $value}]
     # Watching chosen namespaces is the advanced setting. The chart refuses a
     # list together with clusterWide.
     settings:

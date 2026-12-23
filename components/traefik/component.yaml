@@ -158,6 +158,28 @@ releases:
         # Idles near 40Mi; the limit contains leaks.
         requests: {cpu: 50m, memory: 64Mi}
         limits: {memory: 256Mi}
+    # The values most people decide on, as a form shows them.
+    inputs:
+      - name: kind
+        label: Where Traefik runs
+        description: "Deployment runs the number of Pods below. DaemonSet runs one on every node, for a load balancer in front of all nodes. Empty means Deployment."
+        locales:
+          zh-TW: {label: 在哪些節點上執行, description: "Deployment 執行下面設定的 Pod 數。DaemonSet 在每個節點各執行一個，適合所有節點前面有負載平衡器的叢集。沒有選就是 Deployment。"}
+          zh-CN: {label: 在哪些节点上运行, description: "Deployment 运行下面设置的 Pod 数。DaemonSet 在每个节点各运行一个，适合所有节点前面有负载均衡器的集群。没有选就是 Deployment。"}
+        required: false
+        schema: {type: string, enum: [Deployment, DaemonSet]}
+        patches:
+          - patch: [{op: add, path: /deployment/kind, value: $value}]
+      - name: replicas
+        label: Traefik Pods
+        description: "Two or more keep your sites reachable while one restarts. A DaemonSet does not use it."
+        locales:
+          zh-TW: {label: Traefik 的 Pod 數, description: "2 個以上時，其中一個重新啟動，網站仍連得到。DaemonSet 不看這個值。"}
+          zh-CN: {label: Traefik 的 Pod 数, description: "2 个以上时，其中一个重启，网站仍能访问。DaemonSet 不看这个值。"}
+        required: false
+        schema: {type: integer, minimum: 1, default: 1}
+        patches:
+          - patch: [{op: replace, path: /deployment/replicas, value: $value}]
     # The values a person may change.
     settings:
       type: object
