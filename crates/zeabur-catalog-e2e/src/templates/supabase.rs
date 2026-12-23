@@ -12,8 +12,15 @@ const API: &str = r#"
 const fs = require("fs");
 const anon = fs.readFileSync("/keys/anon-key", "utf8");
 const service = fs.readFileSync("/keys/service-role-key", "utf8");
+const deadline = Date.now() + 60_000;
 const call = async (path, key, expected) => {
-  const res = await fetch("http://supabase:8000" + path, { headers: { apikey: key, authorization: "Bearer " + key } });
+  const send = () => fetch("http://supabase:8000" + path, { headers: { apikey: key, authorization: "Bearer " + key } });
+  let res = await send();
+  // A Pod can be Ready before its Service routes to it: the gateway answers 503 until then.
+  while (res.status === 503 && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    res = await send();
+  }
   const body = await res.text();
   if (res.status !== expected) throw new Error(path + " HTTP " + res.status + " " + body.slice(0, 200));
   return body;
