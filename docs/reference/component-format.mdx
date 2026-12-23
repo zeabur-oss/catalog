@@ -139,7 +139,7 @@ settings:
       items: {type: string, format: namespace, description: A namespace the operator manages.}
 ```
 
-`inputs` lists the values a form shows, one by one, with the `label`, `description`, `locales`, `schema` and `patches` of [template inputs](template-format.mdx#inputs). Zeabur draws a field for each, in the person's language, and doesn't draw `settings` for a release with inputs. An input of a Helm release sets one value of its `values`, so it has one patch without a `target`, with one `add` or `replace` of `$value`. The form writes the value at that path of the person's layer. A path goes through a list by index, and the form then writes the whole list. `zeabur-catalog check` refuses a patch that doesn't apply to `values`, a value of another type than the `schema`, and a `default` that `values` doesn't hold.
+`inputs` lists the values a form shows, one by one, with the `label`, `description`, `locales`, `schema` and `patches` of [template inputs](template-format.mdx#inputs). Zeabur draws a field for each, in the person's language, and doesn't draw `settings` for a release with inputs. An input of a Helm release has one patch without a `target`, and each operation of it is an `add` or `replace` of `$value`. Several operations set several places of `values` to the same value, such as the proxies that both entry points of Traefik trust. The form writes the value at each path of the person's layer. A path goes through a list by index, and the form then writes the whole list. `zeabur-catalog check` refuses a patch that doesn't apply to `values`, a value of another type than the `schema`, and a `default` that `values` doesn't hold.
 
 ```yaml
 values:

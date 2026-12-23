@@ -126,6 +126,13 @@ releases:
           # Skip source NAT so Traefik sees client addresses (CrowdSec, rate
           # limits, logs); only nodes running Traefik serve traffic.
           externalTrafficPolicy: Local
+      ports:
+        web:
+          forwardedHeaders:
+            trustedIPs: []
+        websecure:
+          forwardedHeaders:
+            trustedIPs: []
       accessLog:
         # JSON access logs for metrics, log search and CrowdSec.
         enabled: true
@@ -180,6 +187,24 @@ releases:
         schema: {type: integer, minimum: 1, default: 1}
         patches:
           - patch: [{op: replace, path: /deployment/replicas, value: $value}]
+      - name: trustedProxies
+        label: Proxies in front of Traefik
+        description: "The addresses of your CDN or load balancer, such as Cloudflare. Traefik then sees each visitor's address, not the proxy's. Leave it empty when visitors connect directly."
+        locales:
+          zh-TW: {label: Traefik 前面的代理, description: "CDN 或負載平衡器的位址，例如 Cloudflare。填了之後，Traefik 看到的是訪客的位址，不是代理的位址。訪客直接連線時請留空。"}
+          zh-CN: {label: Traefik 前面的代理, description: "CDN 或负载均衡器的地址，例如 Cloudflare。填了之后，Traefik 看到的是访客的地址，不是代理的地址。访客直接连接时请留空。"}
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            # An IPv4 or IPv6 address or range.
+            pattern: '^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}(/([1-9]|[12][0-9]|3[0-2]))?|(([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,7}:|([0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,5}(:[0-9A-Fa-f]{1,4}){1,2}|([0-9A-Fa-f]{1,4}:){1,4}(:[0-9A-Fa-f]{1,4}){1,3}|([0-9A-Fa-f]{1,4}:){1,3}(:[0-9A-Fa-f]{1,4}){1,4}|([0-9A-Fa-f]{1,4}:){1,2}(:[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(:[0-9A-Fa-f]{1,4}){1,6}|:(:[0-9A-Fa-f]{1,4}){1,7})(/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))?)$'
+          default: []
+        patches:
+          - patch:
+              - {op: replace, path: /ports/web/forwardedHeaders/trustedIPs, value: $value}
+              - {op: replace, path: /ports/websecure/forwardedHeaders/trustedIPs, value: $value}
     # The values a person may change.
     settings:
       type: object

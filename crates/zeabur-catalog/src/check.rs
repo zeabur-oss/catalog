@@ -462,13 +462,14 @@ fn release_inputs(
     }
     let values = release_values_with_test(test, release, Values::new());
     for input in &release.inputs {
-        let path = input.values_path().unwrap_or_default();
-        let at = path
-            .into_iter()
-            .fold(at.clone().key("values"), FieldPath::key);
-        for problem in values_problems(std::slice::from_ref(input), &values) {
-            let message = problem.to_string();
-            fixture.push(at.clone(), ComponentProblem::OutsideInputs { message });
+        let problems = values_problems(std::slice::from_ref(input), &values);
+        for path in input.values_paths().unwrap_or_default() {
+            let dotted = path.join(".");
+            let at = (path.into_iter()).fold(at.clone().key("values"), FieldPath::key);
+            for problem in problems.iter().filter(|p| p.at == dotted) {
+                let message = problem.to_string();
+                fixture.push(at.clone(), ComponentProblem::OutsideInputs { message });
+            }
         }
     }
 }
@@ -937,6 +938,7 @@ mod tests {
         let items = ItemSchema {
             kind: ItemType::String,
             format: None,
+            pattern: None,
         };
         assert_refused(|i| i.schema.items = Some(items), &at_input().key("schema"));
     }

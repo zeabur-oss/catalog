@@ -172,9 +172,10 @@ pub struct ReleaseSettings {
 pub struct ReleaseInput {
     /// The input, as the catalog declares it.
     pub input: Input,
-    /// The keys to its value in [`ReleaseSettings::layer`], and in [`ReleaseSettings::catalog`]
-    /// when the layer has none. A key indexes a list where the value there is one.
-    pub path: Vec<String>,
+    /// The keys to each place of its value in [`ReleaseSettings::layer`], and in
+    /// [`ReleaseSettings::catalog`] when the layer has none: one or more, which a form sets to the
+    /// same value. A key indexes a list where the value there is one.
+    pub paths: Vec<Vec<String>>,
 }
 
 /// One Secret key of a component, with the value the plan writes.
@@ -370,7 +371,7 @@ pub fn inline_settings(file: &ComponentFile, inputs: Inputs<'_>) -> Vec<ReleaseS
                 inputs: (release.inputs.iter())
                     .map(|input| ReleaseInput {
                         input: input.clone(),
-                        path: vec![input.name.clone()],
+                        paths: vec![vec![input.name.clone()]],
                     })
                     .collect(),
                 inline: true,
@@ -384,11 +385,11 @@ pub fn inline_settings(file: &ComponentFile, inputs: Inputs<'_>) -> Vec<ReleaseS
         .collect()
 }
 
-/// The inputs of a chart release that set one Helm value, which `check` makes sure each does.
+/// The inputs of a chart release that set Helm values, which `check` makes sure each does.
 fn chart_inputs(inputs: &[Input]) -> impl Iterator<Item = ReleaseInput> {
     inputs.iter().filter_map(|input| {
         Some(ReleaseInput {
-            path: input.values_path()?,
+            paths: input.values_paths()?,
             input: input.clone(),
         })
     })
@@ -411,13 +412,15 @@ pub fn chart_problems(release: &HelmRelease, values: &Map<String, Value>) -> Vec
 #[must_use]
 pub fn values_problems(inputs: &[Input], values: &Map<String, Value>) -> Vec<SettingsProblem> {
     chart_inputs(inputs)
-        .filter_map(|ReleaseInput { input, path }| {
-            // Helm takes a null out of the values, and gets an empty string as it is.
-            let value = value_at(values, path.iter().map(String::as_str))
-                .filter(|v| !(v.is_null() || input.required && is_empty(v)));
-            let unmet = unmet(&input, value)?;
-            let at = path.join(".");
-            Some(SettingsProblem { at, unmet })
+        .flat_map(|ReleaseInput { input, paths }| {
+            paths.into_iter().filter_map(move |path| {
+                // Helm takes a null out of the values, and gets an empty string as it is.
+                let value = value_at(values, path.iter().map(String::as_str))
+                    .filter(|v| !(v.is_null() || input.required && is_empty(v)));
+                let unmet = unmet(&input, value)?;
+                let at = path.join(".");
+                Some(SettingsProblem { at, unmet })
+            })
         })
         .collect()
 }
@@ -987,8 +990,16 @@ mod tests {
     fn an_input_of_a_chart_release_is_checked_in_the_merged_values() {
         let replace = |path: &str| json!({"op": "replace", "path": path, "value": "$value"});
         let snapshot = with_chart_inputs(
-            json!({"persistence": {"defaultClass": false}, "watch": ["a"]}),
+            json!({
+                "persistence": {"defaultClass": false}, "watch": ["a"],
+                "web": {"proxies": []}, "websecure": {"proxies": []},
+            }),
             json!([
+                {
+                    "name": "proxies", "description": "x", "required": false,
+                    "schema": {"type": "array", "items": {"type": "string", "pattern": "^[0-9.]+$"}},
+                    "patches": [{"patch": [replace("/web/proxies"), replace("/websecure/proxies")]}],
+                },
                 chart_input(
                     "defaultClass",
                     false,
@@ -1034,13 +1045,20 @@ mod tests {
                 "watch: an item is not what the items of the list are",
             ]
         );
-        let paths: Vec<Vec<String>> = of(json!({})).inputs.into_iter().map(|i| i.path).collect();
+        assert_eq!(
+            problems(json!({"host": "a", "websecure": {"proxies": ["10.0.0.1", "x"]}})),
+            ["websecure.proxies: an item is not what the items of the list are"]
+        );
+        let paths: Vec<_> = (of(json!({})).inputs.into_iter())
+            .map(|i| i.paths)
+            .collect();
         assert_eq!(
             paths,
             [
-                vec!["persistence", "defaultClass"],
-                vec!["host"],
-                vec!["watch"]
+                vec![vec!["web", "proxies"], vec!["websecure", "proxies"]],
+                vec![vec!["persistence", "defaultClass"]],
+                vec![vec!["host"]],
+                vec![vec!["watch"]],
             ]
         );
     }
