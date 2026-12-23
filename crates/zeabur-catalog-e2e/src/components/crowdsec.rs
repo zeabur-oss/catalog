@@ -70,6 +70,22 @@ const TRAEFIK: [(&str, &str); 3] = [
     ("kube-system", "rke2-traefik"),
 ];
 
+/// A route to Traefik's own `noop` service. The middlewares of an entry point run only for a
+/// request that matches a route.
+const ROUTE: &str = "apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata: {name: crowdsec, namespace: catalog-smoke}
+spec:
+  entryPoints: [web]
+  routes:
+    - kind: Rule
+      match: Path(`/catalog-e2e-crowdsec`)
+      services: [{kind: TraefikService, name: noop@internal}]
+";
+
+/// What `noop` answers.
+const SERVED: u16 = 418;
+
 /// Traefik serves a request through the bouncer and writes it to the JSON access log that the
 /// agents read.
 async fn traefik_logs_requests(ctx: &mut Context<'_>) -> Result {
@@ -84,7 +100,8 @@ async fn traefik_logs_requests(ctx: &mut Context<'_>) -> Result {
     }
     let (namespace, service) = found.ok_or("no Traefik Service")?;
     let name = service.name_any();
-    answers(ctx, namespace, &name, PATH, 404).await?;
+    ctx.apply_custom(ROUTE).await?;
+    answers(ctx, namespace, &name, PATH, SERVED).await?;
     let selector = service
         .spec
         .and_then(|spec| spec.selector)
@@ -135,7 +152,7 @@ async fn blocks_only_when_on(
     middlewares
         .patch("bouncer", &PatchParams::default(), &Patch::Merge(off))
         .await?;
-    answers(ctx, namespace, service, path, 404).await?;
+    answers(ctx, namespace, service, path, SERVED).await?;
     let decisions = cscli(ctx, ["cscli", "decisions", "list", "--ip", CLIENT]).await?;
     if !decisions.contains(CLIENT) {
         return Err(format!("CrowdSec no longer has the decision: {decisions}").into());
