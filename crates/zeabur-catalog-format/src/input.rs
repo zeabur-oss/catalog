@@ -7,8 +7,8 @@
 //! the file says, and the schema's `default` is that value.
 //!
 //! A patch of a chart release names no target: it changes the release's Helm values. Its input is
-//! one value of them, at [`Input::values_path`], which a form reads and writes in the person's
-//! layer.
+//! a value of them, at each of [`Input::values_paths`], which a form reads and writes in the
+//! person's layer.
 //!
 //! [rfc6902]: https://www.rfc-editor.org/rfc/rfc6902
 #![expect(
