@@ -23,12 +23,24 @@ requires: [{component: traefik}, {capability: certificates}]
 secrets:
   - secretRef: {name: crowdsec-bouncer-key, key: key, namespace: crowdsec}
     description: The Traefik bouncer uses this key to call the CrowdSec local API.
+    label: Bouncer key
+    locales:
+      zh-TW: {label: Bouncer 金鑰, description: "Traefik bouncer 用這把金鑰呼叫 CrowdSec 的本機 API。"}
+      zh-CN: {label: Bouncer 密钥, description: "Traefik bouncer 用这把密钥调用 CrowdSec 的本地 API。"}
     generate: {type: random, bytes: 64, encoding: hex}
   - secretRef: {name: crowdsec-lapi, key: csLapiSecret, namespace: crowdsec}
     description: The local API (LAPI) signs agent sessions with this shared secret.
+    label: Agent session secret
+    locales:
+      zh-TW: {label: Agent 工作階段密鑰, description: "本機 API（LAPI）用這個共用密鑰簽署 agent 的工作階段。"}
+      zh-CN: {label: Agent 会话密钥, description: "本地 API（LAPI）用这个共享密钥签署 agent 的会话。"}
     generate: {type: random, bytes: 64, encoding: hex}
   - secretRef: {name: crowdsec-lapi, key: registrationToken, namespace: crowdsec}
     description: The chart's LAPI reads this token. Auto-registration is off, so nothing uses it.
+    label: Registration token
+    locales:
+      zh-TW: {label: 註冊權杖, description: "LAPI 會讀取這個權杖。自動註冊已關閉，所以目前沒有用到。"}
+      zh-CN: {label: 注册令牌, description: "LAPI 会读取这个令牌。自动注册已关闭，所以目前没有用到。"}
     generate: {type: random, bytes: 64, encoding: hex}
 
 releases:

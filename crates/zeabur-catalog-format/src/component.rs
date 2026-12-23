@@ -422,7 +422,7 @@ pub struct Generated {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("not" = {"properties": {"required": {"const": true}}, "required": ["required", "generate"]})))]
+#[cfg_attr(feature = "schema", schemars(extend("not" = {"properties": {"required": {"const": true}}, "required": ["required", "generate"]}, "required" = ["secretRef", "description", "label", "locales"])))]
 pub struct Secret {
     /// The Secret key.
     #[expect(
@@ -434,6 +434,14 @@ pub struct Secret {
     /// What it is, in English.
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub description: String,
+    /// A short name for the field, in English.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 40)))]
+    pub label: Option<String>,
+    /// The label and description in other languages.
+    #[serde(default, skip_serializing_if = "Locales::is_empty")]
+    #[cfg_attr(feature = "schema", schemars(extend("propertyNames" = {"type": "string", "pattern": crate::schema::pattern::LOCALE})))]
+    pub locales: Locales<crate::input::InputLocale>,
     /// A person gives the value before install.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub required: bool,

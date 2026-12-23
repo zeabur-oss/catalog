@@ -24,6 +24,10 @@ secrets:
       Velero reads the bucket's credentials for the location in the settings
       from this AWS-style credentials file. Leave it empty when Zeabur's
       Backups page sets the location.
+    label: S3 credentials file
+    locales:
+      zh-TW: {label: S3 認證檔, description: "儲存貯體的存取金鑰，用 AWS 認證檔的格式。如果在 Zeabur 的「備份」頁設定存放位置，這裡留空。"}
+      zh-CN: {label: S3 凭证文件, description: "存储桶的访问密钥，用 AWS 凭证文件的格式。如果在 Zeabur 的“备份”页设置存放位置，这里留空。"}
   # Not required: Velero fails when caCertRef names a missing Secret, so the
   # Secret always exists, and an empty CA keeps the system CAs.
   - secretRef: {name: velero-ca, key: ca.crt, namespace: velero}
@@ -31,10 +35,18 @@ secrets:
       The CA certificate, in PEM, that signs the S3 endpoint's certificate,
       such as a self-hosted MinIO's own CA. Leave it empty for a store with a
       public certificate.
+    label: CA certificate
+    locales:
+      zh-TW: {label: CA 憑證, description: "簽發 S3 端點憑證的 CA 憑證，PEM 格式，例如自架 MinIO 自己的 CA。端點用公開 CA 的憑證時留空。"}
+      zh-CN: {label: CA 证书, description: "签发 S3 端点证书的 CA 证书，PEM 格式，例如自建 MinIO 自己的 CA。端点用公共 CA 的证书时留空。"}
   - secretRef: {name: velero-backup-key, key: key, namespace: velero}
     description: >
       The S3 server encrypts every backup object, Secrets included, with this
       SSE-C key. The AWS plugin needs exactly 32 bytes.
+    label: Backup encryption key
+    locales:
+      zh-TW: {label: 備份加密金鑰, description: "S3 伺服器用這把 SSE-C 金鑰加密每個備份物件，包括 Secret。長度必須剛好 32 位元組。"}
+      zh-CN: {label: 备份加密密钥, description: "S3 服务器用这把 SSE-C 密钥加密每个备份对象，包括 Secret。长度必须正好 32 字节。"}
     generate: {type: random, bytes: 24, encoding: base64url}
 
 releases:

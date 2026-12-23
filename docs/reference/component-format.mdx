@@ -165,15 +165,23 @@ inputs:
 
 An `inline` release may have `inputs`, with the `schema` and `patches` of [template inputs](template-format.mdx#inputs). Its `manifests` work as written, and the values a person gives patch its objects. VictoriaLogs takes a `storageClass` for its volume this way. An inline input is never generated. An installer keeps the values in the `catalog.zeabur.com/inputs` annotation of each object, a JSON object of input names to values, so a later install that gives none keeps them.
 
-`secrets` lists the Secret keys of the component. Zeabur creates each Secret before the install. `secretRef` names the Secret, its key and its `namespace`. A `required` secret is one that a person gives. A secret with `generate: {type: random, bytes: 64, encoding: hex}` gets `bytes` random bytes, from 12 to 64, in `encoding`: lowercase `hex` or `base64url` without padding. Both fields are required, so an installer never guesses a length. A secret is `required` or generated, not both. Any other secret is created with an empty value, which a person may fill. An installer doesn't fill in a value whose `generate.type` it doesn't know.
+`secrets` lists the Secret keys of the component. Zeabur creates each Secret before the install. `secretRef` names the Secret, its key and its `namespace`. A form shows its `label` and `description`, or those of the person's language in `locales`. A `required` secret is one that a person gives. A secret with `generate: {type: random, bytes: 64, encoding: hex}` gets `bytes` random bytes, from 12 to 64, in `encoding`: lowercase `hex` or `base64url` without padding. Both fields are required, so an installer never guesses a length. A secret is `required` or generated, not both. Any other secret is created with an empty value, which a person may fill. An installer doesn't fill in a value whose `generate.type` it doesn't know.
 
 ```yaml
 secrets:
   - secretRef: {name: operator-oauth, key: client_secret, namespace: tailscale}
     description: The operator authenticates with this OAuth client secret.
+    label: OAuth client secret
+    locales:
+      zh-TW: {label: OAuth 用戶端密鑰, description: 同一個 OAuth 用戶端的密鑰，Operator 用它登入 Tailscale。}
+      zh-CN: {label: OAuth 客户端密钥, description: 同一个 OAuth 客户端的密钥，Operator 用它登录 Tailscale。}
     required: true
   - secretRef: {name: velero-backup-key, key: key, namespace: velero}
     description: The S3 server encrypts every backup object with this SSE-C key.
+    label: Backup encryption key
+    locales:
+      zh-TW: {label: 備份加密金鑰, description: S3 伺服器用這把 SSE-C 金鑰加密每個備份物件。}
+      zh-CN: {label: 备份加密密钥, description: S3 服务器用这把 SSE-C 密钥加密每个备份对象。}
     generate: {type: random, bytes: 24, encoding: base64url}
 releases:
   - name: local-path-provisioner

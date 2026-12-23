@@ -27,9 +27,17 @@ secrets:
       needs write scope for Services, Devices Core and Auth Keys, and the tag
       tag:k8s-operator. The tailnet policy must make tag:k8s-operator an owner
       of tag:k8s, the proxies' default tag.
+    label: OAuth client ID
+    locales:
+      zh-TW: {label: OAuth 用戶端 ID, description: "在 Tailscale 建立的 OAuth 用戶端 ID。它需要 Services、Devices Core 和 Auth Keys 的寫入權限，以及標籤 tag:k8s-operator。tailnet 政策裡，tag:k8s-operator 必須是 tag:k8s（代理的預設標籤）的擁有者。"}
+      zh-CN: {label: OAuth 客户端 ID, description: "在 Tailscale 创建的 OAuth 客户端 ID。它需要 Services、Devices Core 和 Auth Keys 的写入权限，以及标签 tag:k8s-operator。tailnet 策略里，tag:k8s-operator 必须是 tag:k8s（代理的默认标签）的所有者。"}
     required: true
   - secretRef: {name: operator-oauth, key: client_secret, namespace: tailscale}
     description: The operator authenticates with this OAuth client secret.
+    label: OAuth client secret
+    locales:
+      zh-TW: {label: OAuth 用戶端密鑰, description: "同一個 OAuth 用戶端的密鑰，Operator 用它登入 Tailscale。"}
+      zh-CN: {label: OAuth 客户端密钥, description: "同一个 OAuth 客户端的密钥，Operator 用它登录 Tailscale。"}
     required: true
 
 releases:
