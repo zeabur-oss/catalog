@@ -774,15 +774,20 @@ mod tests {
 
     #[test]
     fn the_port_of_a_database_is_the_one_of_its_spec_or_the_default_of_its_operator() {
-        let port = |spec: serde_json::Value| {
-            let objects = [json!({"apiVersion": "operator.victoriametrics.com/v1beta1",
-                "kind": "VMSingle", "metadata": {"name": "metrics"}, "spec": spec})];
-            derive(&objects).services[0].ports[0].port
+        let store = |name: &str| {
+            json!({"apiVersion": "operator.victoriametrics.com/v1beta1", "kind": "VMSingle",
+                "metadata": {"name": name}, "spec": {"resources": {
+                    "requests": {"cpu": "50m", "memory": "128Mi"},
+                    "limits": {"cpu": "1", "memory": "512Mi"}}}})
         };
-        let resources = json!({"requests": {"cpu": "50m", "memory": "128Mi"},
-                               "limits": {"cpu": "1", "memory": "512Mi"}});
-        assert_eq!(port(json!({"resources": resources})), 8429);
-        assert_eq!(port(json!({"resources": resources, "port": "8428"})), 8428);
+        let mut chosen = store("chosen");
+        chosen["spec"]["port"] = json!("8428");
+        let ports: Vec<_> = derive(&[store("default"), chosen])
+            .services
+            .iter()
+            .map(|service| service.ports[0].port)
+            .collect();
+        assert_eq!(ports, [8429, 8428]);
     }
 
     /// The schema takes `^[1-9][0-9]*(Ki|…|E)?$` for memory and `^[0-9]+(\.[0-9]+)?m?$` for

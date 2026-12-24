@@ -1305,7 +1305,7 @@ struct VictoriaImage {
 /// `securityContext`, which holds the fields of the pod and of its container in one map.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Secured<T: Default> {
+struct Secured<T> {
     #[serde(default)]
     security_context: T,
 }

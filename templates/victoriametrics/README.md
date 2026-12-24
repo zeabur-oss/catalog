@@ -31,7 +31,7 @@ The steps below use the name `victoriametrics`. If you entered another name in t
          - targets: ["my-app:8080"]
    ```
 
-   Review and apply. The store reads the change within about two minutes, without a restart. The query `up` then shows `1` for `my-app`. `0` means that the store cannot read the page.
+   Review and apply. The store shows the app within about three minutes, without a restart. The query `up` then shows `1` for `my-app`. `0` means that the store cannot read the page.
 
 Other ways to get metrics in and out are under Configuration.
 
