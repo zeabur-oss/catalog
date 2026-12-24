@@ -325,7 +325,7 @@ fn unauthenticated(
 }
 
 /// Whether `selector` selects only the pods of template `id`.
-fn own_pods(selector: Option<&LabelSelector>, id: &str) -> bool {
+pub(super) fn own_pods(selector: Option<&LabelSelector>, id: &str) -> bool {
     matches_label(selector, TEMPLATE_LABEL, id)
 }
 
@@ -339,7 +339,7 @@ fn client_pods(selector: Option<&LabelSelector>, id: &str) -> bool {
     )
 }
 
-fn matches_label(selector: Option<&LabelSelector>, key: &str, value: &str) -> bool {
+pub(super) fn matches_label(selector: Option<&LabelSelector>, key: &str, value: &str) -> bool {
     !value.is_empty()
         && selector
             .and_then(|s| s.match_labels.as_ref())

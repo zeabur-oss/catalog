@@ -341,6 +341,8 @@ pub enum LintRule {
     DragonflyDigest,
     /// A Dragonfly without a password from a Secret.
     DragonflyPassword,
+    /// A Dragonfly whose admin port, which asks for no password, is open to other Pods.
+    DragonflyAdminPort,
     /// A Dragonfly flag that opens a port or the admin console without a password.
     DragonflyFlag {
         /// The flag.
@@ -603,6 +605,9 @@ impl fmt::Display for LintRule {
             Self::DragonflyPassword => {
                 f.write_str("Dragonfly authentication.passwordFromSecret required")
             }
+            Self::DragonflyAdminPort => f.write_str(
+                "Dragonfly needs a NetworkPolicy that lets only dragonfly-operator-system and the Dragonfly's own pods reach port 9999",
+            ),
             Self::DragonflyFlag { flag } => {
                 write!(f, "unauthenticated Dragonfly flag forbidden: {flag}")
             }

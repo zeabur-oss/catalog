@@ -61,5 +61,8 @@ async fn check(ctx: &Context<'_>) -> Result {
         120,
     )
     .await?;
+    // Queue-admin-port-closed.
+    ctx.admin_port_closed("paperless-ngx", "paperless-ngx-dragonfly")
+        .await?;
     Ok(())
 }

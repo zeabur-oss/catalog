@@ -48,5 +48,7 @@ async fn check(ctx: &Context<'_>) -> Result {
         |o| field(o, "/status/phase", "Ready"),
     )
     .await?;
+    // Queue-admin-port-closed.
+    ctx.admin_port_closed("dify-api", "dify-dragonfly").await?;
     Ok(())
 }

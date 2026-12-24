@@ -9,7 +9,11 @@ use k8s_openapi::api::core::v1::{
     Container, EnvVar, PodSecurityContext, PodSpec, ResourceRequirements, SecurityContext,
     ServiceAccount,
 };
-use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
+use k8s_openapi::api::networking::v1::{
+    NetworkPolicy, NetworkPolicyIngressRule, NetworkPolicyPeer, NetworkPolicySpec,
+};
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::{LabelSelector, ObjectMeta};
+use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 #[expect(
@@ -21,7 +25,7 @@ use zeabur_catalog_engine::template::TEMPLATE_LABEL;
 use zeabur_catalog_format::common::PodSecurity;
 use zeabur_catalog_format::problem::LintRule;
 
-use super::safety::{pod_security, requirements};
+use super::safety::{matches_label, own_pods, pod_security, requirements};
 use super::view::{Head, Keys, Labelled, Labels, Loose, Obj, Set, Spec, Zero, view};
 use super::{Found, Subject};
 use crate::render::pinned;
@@ -785,6 +789,9 @@ fn dragonfly(object: &Object<'_>, found: &mut Found) {
     if password.name.0.is_empty() || password.key.0.is_empty() {
         found.push(at, LintRule::DragonflyPassword);
     }
+    if !admin_port_closed(object) {
+        found.push(at, LintRule::DragonflyAdminPort);
+    }
     // These flags open a port or the admin console without a password.
     for arg in &spec.args.0 {
         for flag in ["--admin_nopass", "--memcached_port"] {
@@ -794,6 +801,65 @@ fn dragonfly(object: &Object<'_>, found: &mut Found) {
             }
         }
     }
+}
+
+/// The admin port of a Dragonfly, which asks for no password.
+const DRAGONFLY_ADMIN_PORT: i32 = 9999;
+
+/// Whether a NetworkPolicy selects the Pods of the Dragonfly `object`, and every one that does
+/// lets only the operator and those Pods reach the admin port. Policies add up, so one wide
+/// rule opens the port. The operator gives the Pods the label `app` with the Dragonfly's name.
+fn admin_port_closed(object: &Object<'_>) -> bool {
+    let members = |s: Option<&LabelSelector>| {
+        own_pods(s, object.subject.id) && matches_label(s, "app", object.head.name())
+    };
+    let trusted = |peer: &NetworkPolicyPeer| {
+        let namespace = peer.namespace_selector.as_ref();
+        let operator = "dragonfly-operator-system";
+        matches_label(namespace, "kubernetes.io/metadata.name", operator)
+            || (namespace.is_none() && members(peer.pod_selector.as_ref()))
+    };
+    let closed = |rule: &NetworkPolicyIngressRule| {
+        !reaches(rule, DRAGONFLY_ADMIN_PORT)
+            || rule
+                .from
+                .as_ref()
+                .is_some_and(|peers| !peers.is_empty() && peers.iter().all(trusted))
+    };
+    let policies: Vec<NetworkPolicySpec> = object
+        .docs
+        .iter()
+        .filter(|doc| view::<Head>(doc).kind.0 == "NetworkPolicy")
+        .filter_map(|doc| NetworkPolicy::deserialize(doc).ok()?.spec)
+        .filter(|spec| {
+            let ingress = spec.policy_types.as_ref();
+            ingress.is_none_or(|types| types.iter().any(|t| t == "Ingress"))
+        })
+        .filter(|spec| {
+            let labels = spec
+                .pod_selector
+                .as_ref()
+                .and_then(|s| s.match_labels.as_ref());
+            labels
+                .and_then(|l| l.get("app"))
+                .is_none_or(|app| app == object.head.name())
+        })
+        .collect();
+    policies.iter().any(|p| members(p.pod_selector.as_ref()))
+        && policies
+            .iter()
+            .flat_map(|p| p.ingress.iter().flatten())
+            .all(closed)
+}
+
+/// Whether `rule` lets traffic to `port` in. A port given by name counts as `port`.
+fn reaches(rule: &NetworkPolicyIngressRule, port: i32) -> bool {
+    let ports = rule.ports.as_deref().unwrap_or_default();
+    ports.is_empty()
+        || ports.iter().any(|p| match p.port {
+            Some(IntOrString::Int(first)) => (first..=p.end_port.unwrap_or(first)).contains(&port),
+            Some(IntOrString::String(_)) | None => true,
+        })
 }
 
 /// The fields of the MariaDB Operator's kinds that the lint reads.
@@ -1537,6 +1603,25 @@ spec:
         )
     }
 
+    /// Lets every Pod of the project reach the password port, and `peer` the admin port.
+    fn dragonfly_policy(peer: &str) -> String {
+        format!(
+            "---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {{name: queue}}
+spec:
+  podSelector: {{matchLabels: {{templates.zeabur.com/template: app, app: queue}}}}
+  policyTypes: [Ingress]
+  ingress:
+  - from: [{{podSelector: {{}}}}]
+    ports: [{{port: 6379, protocol: TCP}}]
+  - from: [{peer}]
+    ports: [{{port: 9999, protocol: TCP}}]
+"
+        )
+    }
+
     fn mariadb() -> String {
         format!(
             "{SAFE}{ACCOUNT}---
@@ -1720,7 +1805,9 @@ spec:
 
     #[test]
     fn dragonfly_stays_in_the_template() {
-        let (dragonfly, digest) = (dragonfly(), digest());
+        let (object, digest) = (dragonfly(), digest());
+        let operator = "namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: dragonfly-operator-system}}";
+        let dragonfly = format!("{object}{}", dragonfly_policy(&format!("{{{operator}}}")));
         let provider = "dragonfly-operator";
         assert_eq!(database(&dragonfly, provider), []);
         assert_breaks!(
@@ -1748,7 +1835,30 @@ spec:
             "",
         );
         assert_breaks!(database(&label, provider), LintRule::TemplateLabel);
-        let sidecar = dragonfly + "  additionalContainers: [{name: x, image: x}]\n";
+        let member = "podSelector: {matchLabels: {templates.zeabur.com/template: app, app: queue}}";
+        let policy = dragonfly_policy(&format!("{{{operator}}}, {{{member}}}"));
+        assert_eq!(database(&format!("{object}{policy}"), provider), []);
+        assert_breaks!(database(&object, provider), LintRule::DragonflyAdminPort);
+        for peer in [
+            "{podSelector: {}}",
+            "{podSelector: {matchLabels: {templates.zeabur.com/template: app}}}",
+        ] {
+            let wide = dragonfly_policy(peer);
+            for policies in [wide.clone(), format!("{policy}{wide}")] {
+                assert_breaks!(
+                    database(&format!("{object}{policies}"), provider),
+                    LintRule::DragonflyAdminPort
+                );
+            }
+        }
+        let every_port = replace(&dragonfly, "    ports: [{port: 6379, protocol: TCP}]\n", "");
+        assert_breaks!(
+            database(&every_port, provider),
+            LintRule::DragonflyAdminPort
+        );
+        let other = replace(&dragonfly, "app: queue}", "app: other}");
+        assert_breaks!(database(&other, provider), LintRule::DragonflyAdminPort);
+        let sidecar = object + "  additionalContainers: [{name: x, image: x}]\n";
         assert_breaks!(
             database(&sidecar, provider),
             LintRule::UnsupportedOverride { .. }
