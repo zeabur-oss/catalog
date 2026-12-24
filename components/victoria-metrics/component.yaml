@@ -301,6 +301,13 @@ releases:
             limits: {memory: 128Mi}
       vmalert:
         spec:
+          # Request metrics labels its LogsQL rules so. This vmalert reads VictoriaMetrics and
+          # can't run them. With ruleSelector alone, the operator would read only the rules of
+          # its own namespace.
+          ruleNamespaceSelector: {}
+          ruleSelector:
+            matchExpressions:
+              - {key: oss-catalog.zeabur.com/datasource, operator: NotIn, values: [victoria-logs]}
           # Evaluates the default alert rules. Idles near 40Mi.
           resources:
             requests: {cpu: 10m, memory: 64Mi}

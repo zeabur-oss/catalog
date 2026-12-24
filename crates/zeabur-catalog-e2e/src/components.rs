@@ -92,6 +92,8 @@ mod moco;
 #[path = "components/percona-mongodb.rs"]
 mod percona_mongodb;
 mod reloader;
+#[path = "components/request-metrics.rs"]
+mod request_metrics;
 #[path = "components/seaweedfs-operator.rs"]
 mod seaweedfs_operator;
 #[path = "components/tailscale-operator.rs"]
@@ -132,6 +134,7 @@ pub(crate) fn test(id: &str, store: &S3) -> ComponentTest {
         "moco" => moco::test(store),
         "percona-mongodb" => percona_mongodb::test(store),
         "reloader" => reloader::test(store),
+        "request-metrics" => request_metrics::test(store),
         "seaweedfs-operator" => seaweedfs_operator::test(store),
         "tailscale-operator" => tailscale_operator::test(store),
         "traefik" => traefik::test(store),
