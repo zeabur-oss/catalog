@@ -8,7 +8,7 @@ spec:
     requests:
       storage: 10Gi
 ---
-# Prometheus reads this file again within about two minutes after a change.
+# Prometheus reads this file again within about three minutes after a change.
 apiVersion: v1
 kind: ConfigMap
 metadata:

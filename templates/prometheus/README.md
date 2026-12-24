@@ -24,7 +24,7 @@ To receive metrics that apps send, use the `victoriametrics` template. Prometheu
           - targets: ["my-app:8080"]
    ```
 
-   Review and apply. Prometheus reads the change within about two minutes, without a restart. Your app then appears on `http://localhost:9090/targets` with the state **UP**.
+   Review and apply. Prometheus reads the change without a restart, within about three minutes. Your app then appears on `http://localhost:9090/targets` with the state **UP**.
 
 ## Configuration
 

@@ -24,7 +24,7 @@ Prometheus 只會主動收集。想讓應用程式把指標送過來，請用 `v
           - targets: ["my-app:8080"]
    ```
 
-   檢查後套用。Prometheus 大約兩分鐘內會讀到新設定，不用重新啟動。之後 `http://localhost:9090/targets` 會列出你的應用程式，狀態是 **UP**。
+   檢查後套用。Prometheus 大約三分鐘內會讀到新設定，不用重新啟動。之後 `http://localhost:9090/targets` 會列出你的應用程式，狀態是 **UP**。
 
 ## 設定
 

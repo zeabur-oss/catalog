@@ -24,7 +24,7 @@ Prometheus 只会主动收集。想让应用把指标发过来，请用 `victori
           - targets: ["my-app:8080"]
    ```
 
-   检查后应用。Prometheus 大约两分钟内会读到新配置，不用重启。之后 `http://localhost:9090/targets` 会列出你的应用，状态是 **UP**。
+   检查后应用。Prometheus 大约三分钟内会读到新配置，不用重启。之后 `http://localhost:9090/targets` 会列出你的应用，状态是 **UP**。
 
 ## 配置
 
