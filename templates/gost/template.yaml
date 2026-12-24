@@ -5,12 +5,12 @@ metadata:
   name: GOST
   # renovate: depName=docker.io/gogost/gost
   version: "3.3.3"
-  summary: An HTTP, HTTPS and SOCKS5 proxy with a password, for apps that should reach the internet through your server.
+  summary: HTTP and SOCKS5 proxies with a password, for apps that should reach the internet through your server. HTTPS websites work too.
   locales:
     zh-TW:
-      summary: "HTTP、HTTPS 和 SOCKS5 代理伺服器，有密碼保護，讓應用程式從你的伺服器連到網際網路。"
+      summary: "需要密碼的 HTTP 和 SOCKS5 代理，讓應用程式透過你的伺服器連上網際網路，也能連 HTTPS 網站。"
     zh-CN:
-      summary: "HTTP、HTTPS 和 SOCKS5 代理服务器，有密码保护，让应用程序从你的服务器访问互联网。"
+      summary: "需要密码的 HTTP 和 SOCKS5 代理，让应用程序通过你的服务器访问互联网，也能访问 HTTPS 网站。"
   license: MIT
   # Also: https://github.com/go-gost/gost
   homepage: https://gost.run/en/
@@ -18,7 +18,7 @@ metadata:
 
 inputs:
   - name: password
-    description: Password of the proxy user named proxy, for HTTP and SOCKS5.
+    description: Password of the user `proxy`, for both the HTTP and the SOCKS5 proxy.
     generate: {type: random, bytes: 24, encoding: base64url}
     secretRef: {name: gost-secrets, key: password}
     schema: {type: string, pattern: '^[A-Za-z0-9_-]{32}$'}
@@ -45,11 +45,11 @@ security:
         traffic).
       locales:
         zh-TW:
-          risk: "知道密碼的人可以送出看起來來自你伺服器的流量，也連得到這個專案的其他服務，以及伺服器連得到的私有位址。"
+          risk: "知道密碼的人可以用你伺服器的位址上網，也連得到這個專案的其他服務和伺服器所在的私有網路。"
           mitigation: "只把密碼給你信任的人和應用程式。範本沒有限制代理能連到哪裡；不想讓代理連到私有位址時，請加一條 egress NetworkPolicy（限制對外連線的規則）。"
         zh-CN:
-          risk: "知道密码的人可以发出看起来来自你服务器的流量，也能访问这个项目的其他服务，以及服务器能访问的私有地址。"
-          mitigation: "只把密码给你信任的人和应用程序。模板没有限制代理能连接哪里；不想让代理访问私有地址时，请加一条 egress NetworkPolicy（限制对外连接的规则）。"
+          risk: "知道密码的人可以用你服务器的地址上网，也能访问这个项目的其他服务和服务器所在的私有网络。"
+          mitigation: "只把密码给你信任的人和应用程序。模板没有限制代理能访问的地址；不想让代理访问私有地址时，请加一条 egress NetworkPolicy（限制出站流量的规则）。"
     - risk: >-
         Clients send the proxy password without encryption. If you open a port
         to the internet, someone on the network path can read it.

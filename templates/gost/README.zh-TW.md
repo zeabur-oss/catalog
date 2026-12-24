@@ -15,7 +15,7 @@
 
    使用者名稱固定是 `proxy`。
 
-3. 讓同一個專案裡的應用程式經過代理連線。大多數應用程式會讀取下面這些環境變數，請加到應用程式的**變數**，並把 `<password>` 換成你的密碼：
+3. 讓同一個專案裡的應用程式經過代理連線。許多應用程式會讀取下面這些環境變數，請加到應用程式的**變數**，並把 `<password>` 換成你的密碼：
 
    ```sh
    HTTP_PROXY=http://proxy:<password>@gost:8080
@@ -23,7 +23,7 @@
    NO_PROXY=localhost,127.0.0.1,.svc,.cluster.local
    ```
 
-   `HTTPS_PROXY` 的開頭也是 `http://`，應用程式到 HTTPS 網站之間的內容仍然是加密的。應用程式用到的其他服務名稱，例如 `postgresql-rw`，也要加進 `NO_PROXY`。
+   `HTTPS_PROXY` 的開頭也是 `http://`，應用程式到 HTTPS 網站之間的內容仍然是加密的。應用程式用到的其他服務名稱，例如 `postgresql-rw`，也要加進 `NO_PROXY`。curl 等工具只認小寫的 `http_proxy`。
 
 4. 應用程式要你填 SOCKS5 代理時，主機填 `gost`，連接埠填 `1080`，使用者填 `proxy`，再填密碼。只有一個欄位時，填這個位址：
 
@@ -37,10 +37,11 @@
 
 ### 從自己的電腦使用代理
 
-打開 `gost` 服務的**網路**，在**連線位址**按**開放連接埠**，HTTP 選 `8080`，SOCKS5 選 `1080`。新的位址出現後，用這個指令測試：
+打開 `gost` 服務的**網路**，在**連線位址**按**開放連接埠**，HTTP 選 `8080`，SOCKS5 選 `1080`，檢查後套用。新的位址出現後，依你開放的連接埠選一個指令測試：
 
 ```sh
 curl -x http://proxy:<password>@<位址>:8080 https://ifconfig.me
+curl -x socks5h://proxy:<password>@<位址>:1080 https://ifconfig.me
 ```
 
 回應的內容就是網站看到的位址。用戶端傳送密碼時沒有加密，所以請在防火牆限制誰能連進來，不再需要時就關閉連接埠。詳見 Zeabur 開源版文件的[開放連接埠到網際網路](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/networking/#開放連接埠到網際網路)。
@@ -49,9 +50,9 @@ curl -x http://proxy:<password>@<位址>:8080 https://ifconfig.me
 
 打開 `gost` 服務的**變數**，按**編輯**，再點 `PROXY_PASSWORD` 下方的連結，修改 `gost-secrets` 裡的 `password`，最後重新啟動服務。密碼會放在網址裡，所以只能用英文字母、數字、`-` 和 `_`。使用代理的應用程式也要一起更新密碼。
 
-### 擋掉私有位址
+### 擋掉某個位址範圍
 
-代理連得到專案裡的其他服務。要擋掉某個範圍，打開 `gost` 服務的**設定**，切換到 **YAML**，在兩個 `-L` 參數後面加上 `?bypass=` 和位址範圍，例如 `-L=http://proxy:$(PROXY_PASSWORD)@:8080?bypass=10.0.0.0/8,192.168.0.0/16`。這裡檢查的是用戶端要求的位址，指向私有位址的網域名稱還是能通過。詳見 [Bypass](https://gost.run/en/concepts/bypass/)。
+代理連得到專案裡的其他服務。要擋掉某個範圍，打開 `gost` 服務的**設定**，切換到 **YAML**，在兩個 `-L` 參數後面加上 `?bypass=` 和位址範圍，例如 `-L=http://proxy:$(PROXY_PASSWORD)@:8080?bypass=10.0.0.0/8,192.168.0.0/16`，檢查後套用。這裡檢查的是用戶端要求的位址，指向私有位址的網域名稱還是能通過。詳見 [Bypass](https://gost.run/en/concepts/bypass/)。
 
 ## 疑難排解
 
@@ -63,6 +64,6 @@ curl -x http://proxy:<password>@<位址>:8080 https://ifconfig.me
 
 有些應用程式不會讀取 `HTTP_PROXY` 和 `HTTPS_PROXY`，請在應用程式裡找代理設定。每次連線都會在 `gost` 的**日誌**分頁留下紀錄，可以用來確認應用程式有沒有經過代理。
 
-### 應用程式連不到資料庫或其他服務
+### 應用程式連不到專案裡的其他服務
 
-應用程式把這些流量也送到代理了。把服務名稱加進應用程式的 `NO_PROXY`，再重新啟動應用程式。
+應用程式可能把這些流量也送到代理了。把服務名稱加進應用程式的 `NO_PROXY`，再重新啟動應用程式。
