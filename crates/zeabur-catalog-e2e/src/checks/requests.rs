@@ -262,6 +262,33 @@ impl Context<'_> {
     pub(crate) fn pods(&self) -> Api<Pod> {
         Api::namespaced(self.cluster.client().clone(), &self.namespace)
     }
+
+    /// Fails unless the Python app `app` can connect to the password port of the `Dragonfly`
+    /// `name`, and cannot connect to its admin port, which asks for no password.
+    pub(crate) async fn admin_port_closed(&self, app: &str, name: &str) -> Result {
+        const CONNECT: &str = "
+import socket, sys
+host = sys.argv[1]
+socket.create_connection((host, 6379), 5).close()
+try:
+    socket.create_connection((host, 9999), 5)
+except OSError:
+    sys.exit()
+sys.exit('port 9999 is open')
+";
+        let selector = ListParams::default().labels(&format!("app.kubernetes.io/name={app}"));
+        let pods = self.pods().list(&selector).await?;
+        let client = pods
+            .items
+            .first()
+            .ok_or_else(|| format!("{app} has no Pod"))?;
+        let member = self.pods().get(&format!("{name}-0")).await?;
+        let host = member.status.and_then(|s| s.pod_ip);
+        let host = host.ok_or_else(|| format!("{name} has no address"))?;
+        let args = ["python3", "-c", CONNECT, &host];
+        self.exec(&client.name_any(), app, args, 60).await?;
+        Ok(())
+    }
 }
 
 /// Allows a single SELECT, with no statement separators or comments.

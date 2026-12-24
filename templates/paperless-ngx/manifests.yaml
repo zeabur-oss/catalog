@@ -225,6 +225,31 @@ spec:
             port:
               number: 8000
 ---
+# Admin port 9999 has no password, so only the operator reaches it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: paperless-ngx-dragonfly
+spec:
+  podSelector:
+    matchLabels:
+      templates.zeabur.com/template: paperless-ngx
+      app: paperless-ngx-dragonfly
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          templates.zeabur.com/template: paperless-ngx
+    ports:
+    - {port: 6379, protocol: TCP}
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: dragonfly-operator-system
+    ports:
+    - {port: 9999, protocol: TCP}
+---
 apiVersion: dragonflydb.io/v1alpha1
 kind: Dragonfly
 metadata:
