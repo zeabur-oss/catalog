@@ -56,10 +56,7 @@ impl fmt::Display for Awaited {
             let namespace = self.namespace.as_deref().map(|n| format!("{n}/"));
             write!(f, " {}{name}", namespace.unwrap_or_default())?;
         }
-        match self.reason {
-            Some(reason) => write!(f, ": {reason}"),
-            None => Ok(()),
-        }
+        self.reason.map_or(Ok(()), |reason| write!(f, ": {reason}"))
     }
 }
 
@@ -299,9 +296,8 @@ pub fn check_progress(
             |condition| condition_progress(kind, object, condition),
         );
         match progress {
-            Progress::Ready => {}
+            Progress::Ready | Progress::Pending => {}
             Progress::Failed(why) => return Progress::Failed(why),
-            Progress::Pending => {}
             Progress::Waiting(on) => {
                 waiting.get_or_insert(on);
             }
@@ -335,7 +331,7 @@ fn condition_progress(kind: &str, object: &DynamicObject, condition: &str) -> Pr
         Progress::Ready
     } else {
         // An object that is current by the generic rule still lacks the condition.
-        let reason = Some(reason).filter(|_| !explained.readiness.is_current());
+        let reason = (!explained.readiness.is_current()).then_some(reason);
         Progress::Waiting(Awaited::of(kind, metadata, reason))
     }
 }
