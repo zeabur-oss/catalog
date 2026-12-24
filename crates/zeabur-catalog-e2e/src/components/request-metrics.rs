@@ -37,6 +37,7 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     ctx.apply::<Ingress>(INGRESS).await?;
     ctx.apply_custom(GATEWAY).await?;
     ctx.apply_custom(OWN_RULE).await?;
+    ctx.create_namespace("quiet", "baseline").await?;
     for (namespace, name) in ROUTED {
         ctx.create_namespace(namespace, "baseline").await?;
         app(ctx, namespace, name).await?;
@@ -72,6 +73,13 @@ async fn check(ctx: &mut Context<'_>) -> Result {
         );
         metric(ctx, &latency, &format!(r#","{slow}"]"#)).await?;
     }
+    // A namespace that got no request is counted too, for a reader held to that namespace.
+    metric(
+        ctx,
+        r#"service_requests_counted{namespace="quiet"}"#,
+        r#","1"]"#,
+    )
+    .await?;
     // A person's own rules, in any namespace, still run in the other vmalert.
     metric(ctx, "catalog_e2e_own_rule", r#","7"]"#).await
 }
