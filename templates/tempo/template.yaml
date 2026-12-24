@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: Tempo
+  # renovate: depName=grafana/tempo
+  version: "3.1.2"
+  summary: Stores the traces that apps in one project send with OpenTelemetry, for Grafana to show.
+  locales:
+    zh-TW:
+      summary: "存放單一專案裡應用程式用 OpenTelemetry 送來的追蹤，再由 Grafana 顯示。"
+    zh-CN:
+      summary: "存放单个项目里应用用 OpenTelemetry 发来的追踪，再由 Grafana 显示。"
+  license: AGPL-3.0-only
+  homepage: https://grafana.com/oss/tempo/
+  docs: https://grafana.com/docs/tempo/latest/
+
+inputs:
+  - name: retention
+    label: Keep traces for
+    description: How long traces stay, such as 7d (7 days) or 30d (30 days). Older traces are deleted.
+    locales:
+      zh-TW: {label: 保留多久, description: "追蹤保留多久，例如 7d（7 天）或 30d（30 天）。更舊的追蹤會刪除。"}
+      zh-CN: {label: 保留多久, description: "追踪保留多久，例如 7d（7 天）或 30d（30 天）。更旧的追踪会删除。"}
+    required: false
+    schema: {type: string, maxLength: 5, pattern: '^[1-9][0-9]*d$', default: 14d}
+    patches:
+      - target: {group: apps, kind: Deployment, name: tempo}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+  - name: storage
+    label: Disk space
+    description: Size of the volume that keeps the traces, such as 10Gi. Choose enough for the whole time you keep them.
+    locales:
+      zh-TW: {label: 磁碟空間, description: "存放追蹤的磁碟區大小，例如 10Gi。要放得下整段保留時間的追蹤。"}
+      zh-CN: {label: 磁盘空间, description: "存放追踪的卷大小，例如 10Gi。要放得下整段保留时间的追踪。"}
+    required: false
+    schema: {type: string, pattern: '^[1-9][0-9]{0,5}(Mi|Gi|Ti)$', default: 10Gi}
+    patches:
+      - target: {kind: PersistentVolumeClaim, name: tempo-data}
+        patch:
+          - {op: replace, path: /spec/resources/requests/storage, value: $value}
+
+security:
+  summary: >-
+    The container runs as UID 10001 with a read-only root filesystem, no
+    Kubernetes token and no extra system privileges. Tempo has no sign-in, so
+    only apps in the same project can reach it.
+  locales:
+    zh-TW:
+      summary: "以 UID 10001 執行，根檔案系統唯讀，沒有 Kubernetes 權杖，也沒有額外的系統權限。Tempo 沒有登入機制，所以只有同一個專案裡的應用程式連得到。"
+    zh-CN:
+      summary: "以 UID 10001 运行，根文件系统只读，没有 Kubernetes 令牌，也没有额外的系统权限。Tempo 没有登录机制，所以只有同一个项目里的应用能访问。"
+  unauthenticated: [tempo]
+  risks:
+    - risk: >-
+        Tempo has no sign-in. Every app in the project can read all traces and
+        send new ones.
+      mitigation: >-
+        A NetworkPolicy refuses connections from other projects and from the
+        ingress, so a public domain does not work either. This needs a cluster
+        network that enforces NetworkPolicy. Keep apps that you do not trust in
+        another project.
+      locales:
+        zh-TW:
+          risk: "Tempo 沒有登入機制。專案裡的每個應用程式都能讀取所有追蹤，也能寫入。"
+          mitigation: "NetworkPolicy 會擋下其他專案和 ingress 的連線，所以加了公開網域也連不到。叢集的網路要支援 NetworkPolicy 才有效。不信任的應用程式請放在別的專案。"
+        zh-CN:
+          risk: "Tempo 没有登录机制。项目里的每个应用都能读取所有追踪，也能写入。"
+          mitigation: "NetworkPolicy 会拦下其他项目和 ingress 的连接，所以加了公开域名也访问不了。集群的网络要支持 NetworkPolicy 才有效。不信任的应用请放在别的项目。"
+    - risk: >-
+        There is one copy of the traces on one volume, and no backup. Tempo does
+        not watch the free space, so a full volume stops it from taking new
+        traces.
+      mitigation: >-
+        Choose a volume that fits the time you keep traces, and watch its usage.
+        Back up the volume if you cannot lose the history.
+      locales:
+        zh-TW:
+          risk: "追蹤只有一份，放在一個磁碟區裡，也沒有備份。Tempo 不會檢查剩餘空間，磁碟區滿了就收不到新的追蹤。"
+          mitigation: "依照保留時間選擇夠大的磁碟區，並留意用量。不能失去歷史資料時，請備份磁碟區。"
+        zh-CN:
+          risk: "追踪只有一份，放在一个卷里，也没有备份。Tempo 不会检查剩余空间，卷满了就收不到新的追踪。"
+          mitigation: "按照保留时间选择够大的卷，并留意用量。不能失去历史数据时，请备份卷。"
