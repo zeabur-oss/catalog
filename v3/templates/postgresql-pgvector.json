@@ -163,16 +163,16 @@
           "workload": "postgresql",
           "kind": "Cluster",
           "memory": "63Mi",
-          "cpu": "9m"
+          "cpu": "11m"
         }
       ],
       "sourceDigest": "h1:zE6wYqHI6/wqxoSqzse9yCbBTBoXEe/opi6Z0WEtV4w=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     }
   ],
   "readmes": [

@@ -1,0 +1,195 @@
+{
+  "id": "clickhouse",
+  "sourceDigest": "h1:Oz76r2w8jUUraeuP0yzTLZyUThYaECzHAaZ87lpq2cY=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "The size of the volume that keeps the tables, such as 20Gi.",
+        "label": "Storage",
+        "locales": {
+          "zh-CN": {
+            "description": "存放数据表的卷大小，例如 20Gi。",
+            "label": "存储空间"
+          },
+          "zh-TW": {
+            "description": "存放資料表的磁碟區大小，例如 20Gi。",
+            "label": "儲存空間"
+          }
+        },
+        "name": "storage",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/resources/requests/storage",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "kind": "PersistentVolumeClaim",
+              "name": "clickhouse-data"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "20Gi",
+          "pattern": "^[1-9][0-9]{0,5}(Mi|Gi|Ti)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Password of the user default, who can manage every table and user.",
+        "generate": {
+          "bytes": 24,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "password",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{32}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "clickhouse-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://clickhouse.com/docs",
+      "homepage": "https://clickhouse.com/",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "用 SQL 分析大量数据的数据库，只有项目内能访问。"
+        },
+        "zh-TW": {
+          "summary": "用 SQL 分析大量資料的資料庫，只有專案內連得到。"
+        }
+      },
+      "name": "ClickHouse",
+      "summary": "A SQL database for analytics on large tables, reachable only inside the project.",
+      "version": "26.8.74.6"
+    },
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "ClickHouse 以 UID 101 运行，根文件系统只读，没有 Kubernetes 令牌，也没有额外的系统权限。每次查询都要用自动生成的密码，而且没有公开域名。"
+        },
+        "zh-TW": {
+          "summary": "ClickHouse 以 UID 101 執行，根檔案系統唯讀，沒有 Kubernetes 權杖，也沒有額外的系統權限。每次查詢都要用自動產生的密碼，而且沒有公開網域。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "应用只用到一个数据库时，另外创建只能访问那个数据库的用户，再交给应用使用。",
+              "risk": "用户 default 可以读取、修改和删除所有数据，也能创建其他用户。"
+            },
+            "zh-TW": {
+              "mitigation": "應用程式只用到一個資料庫時，另外建立只能存取那個資料庫的使用者，再交給應用程式使用。",
+              "risk": "使用者 default 可以讀取、修改和刪除所有資料，也能建立其他使用者。"
+            }
+          },
+          "mitigation": "For an app that only needs one database, create a user with rights on that database and give the app that user.",
+          "risk": "The user default can read, change and delete everything, and can create other users."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "不要给 ClickHouse 加上公开域名或开放端口。要从自己的电脑连接时，用 kubectl port-forward。",
+              "risk": "项目内的连接没有加密，密码和数据会以明文在 Pod 之间传送。"
+            },
+            "zh-TW": {
+              "mitigation": "不要幫 ClickHouse 加上公開網域或開放連接埠。要從自己的電腦連線時，用 kubectl port-forward。",
+              "risk": "專案內的連線沒有加密，密碼和資料會以明文在 Pod 之間傳送。"
+            }
+          },
+          "mitigation": "Keep ClickHouse without a public domain and an open port. From your own computer, connect with kubectl port-forward.",
+          "risk": "Connections inside the project are not encrypted, so the password and the data travel as plain text between the Pods."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "用 BACKUP 语句把备份送到 S3 存储，并先试过恢复，再放心依靠这份备份。",
+              "risk": "只有一台服务器，也没有备份。卷丢失时，数据也会一起丢失。"
+            },
+            "zh-TW": {
+              "mitigation": "用 BACKUP 指令把備份送到 S3 儲存空間，並先試過還原，再放心依靠這份備份。",
+              "risk": "只有一台伺服器，也沒有備份。磁碟區遺失時，資料也會一起遺失。"
+            }
+          },
+          "mitigation": "Send backups to S3 storage with the BACKUP statement, and try a restore before you depend on them.",
+          "risk": "There is one server and no backup. If its volume is lost, the data is lost."
+        }
+      ],
+      "summary": "ClickHouse runs as UID 101 with a read-only root filesystem, no Kubernetes token and no extra system privileges. Every query needs the generated password. There is no public domain."
+    },
+    "services": [
+      {
+        "name": "clickhouse",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8123
+          },
+          {
+            "name": "native",
+            "port": 9000
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "2",
+            "memory": "4Gi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "512Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: clickhouse-config\ndata:\n  server.xml: |\n    <clickhouse>\n        <logger>\n            <level>information</level>\n            <console>1</console>\n            <log remove=\"remove\"/>\n            <errorlog remove=\"remove\"/>\n        </logger>\n\n        <!-- These listeners need no part of a single server. -->\n        <mysql_port remove=\"remove\"/>\n        <postgresql_port remove=\"remove\"/>\n        <interserver_http_port remove=\"remove\"/>\n\n        <!-- The upstream advice for a server with less than 16 GB of memory. -->\n        <mark_cache_size>536870912</mark_cache_size>\n        <mlock_executable>false</mlock_executable>\n\n        <!-- These tables grow on an idle server. -->\n        <asynchronous_metric_log remove=\"remove\"/>\n        <metric_log remove=\"remove\"/>\n        <query_metric_log remove=\"remove\"/>\n        <text_log remove=\"remove\"/>\n        <trace_log remove=\"remove\"/>\n        <query_thread_log remove=\"remove\"/>\n        <processors_profile_log remove=\"remove\"/>\n        <background_schedule_pool_log remove=\"remove\"/>\n        <aggregated_zookeeper_log remove=\"remove\"/>\n        <opentelemetry_span_log remove=\"remove\"/>\n        <query_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></query_log>\n        <query_views_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></query_views_log>\n        <part_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></part_log>\n        <error_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></error_log>\n\n        <send_crash_reports><enabled>false</enabled></send_crash_reports>\n    </clickhouse>\n  users.xml: |\n    <clickhouse>\n        <users>\n            <default>\n                <password from_env=\"CLICKHOUSE_PASSWORD\"/>\n            </default>\n        </users>\n        <profiles>\n            <default>\n                <max_block_size>8192</max_block_size>\n                <max_download_threads>1</max_download_threads>\n                <input_format_parallel_parsing>0</input_format_parallel_parsing>\n                <output_format_parallel_formatting>0</output_format_parallel_formatting>\n            </default>\n        </profiles>\n    </clickhouse>\n---\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: clickhouse-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 20Gi\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: clickhouse\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/clickhouse/\nspec:\n  serviceName: clickhouse\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: clickhouse\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: clickhouse\n        app.kubernetes.io/name: clickhouse\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 101\n        runAsGroup: 101\n        fsGroup: 101\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: clickhouse\n        image: docker.io/clickhouse/clickhouse-server:26.8.74.6@sha256:c6b206e985659854706fa3b3f2d2c65811f0992401e759b409c569f2ac01715a\n        # The entrypoint writes the user to /etc, which is read-only here.\n        # users.xml sets the password.\n        command: [clickhouse-server, --config-file=/etc/clickhouse-server/config.xml]\n        workingDir: /var/lib/clickhouse\n        env:\n        # clickhouse-client in the Pod also reads the password from here.\n        - name: CLICKHOUSE_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: clickhouse-secrets\n              key: password\n        - name: CLICKHOUSE_WATCHDOG_ENABLE\n          value: '0'\n        ports:\n        - name: http\n          containerPort: 8123\n        - name: native\n          containerPort: 9000\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 100m\n            memory: 512Mi\n          limits:\n            cpu: '2'\n            memory: 4Gi\n        volumeMounts:\n        - name: data\n          mountPath: /var/lib/clickhouse\n        # ClickHouse writes the merged configuration here, the password included.\n        - name: preprocessed\n          mountPath: /var/lib/clickhouse/preprocessed_configs\n        - name: config\n          mountPath: /etc/clickhouse-server/config.d/zeabur.xml\n          subPath: server.xml\n          readOnly: true\n        - name: config\n          mountPath: /etc/clickhouse-server/users.d/zeabur.xml\n          subPath: users.xml\n          readOnly: true\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /ping\n            port: http\n          periodSeconds: 5\n          failureThreshold: 120\n        readinessProbe:\n          httpGet:\n            path: /ping\n            port: http\n          periodSeconds: 10\n          timeoutSeconds: 5\n        livenessProbe:\n          httpGet:\n            path: /ping\n            port: http\n          periodSeconds: 20\n          timeoutSeconds: 5\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: clickhouse-data\n      - name: config\n        configMap:\n          name: clickhouse-config\n      - name: preprocessed\n        emptyDir:\n          medium: Memory\n          sizeLimit: 16Mi\n      - name: tmp\n        emptyDir:\n          sizeLimit: 256Mi\n      terminationGracePeriodSeconds: 60\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: clickhouse\nspec:\n  selector:\n    app.kubernetes.io/name: clickhouse\n  ports:\n  - name: http\n    port: 8123\n    targetPort: http\n  - name: native\n    port: 9000\n    targetPort: native\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "clickhouse",
+          "kind": "StatefulSet",
+          "memory": "110Mi",
+          "cpu": "24m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/clickhouse/clickhouse-server",
+          "version": "26.8.74.6",
+          "digest": "sha256:c6b206e985659854706fa3b3f2d2c65811f0992401e759b409c569f2ac01715a"
+        }
+      ],
+      "sourceDigest": "h1:Oz76r2w8jUUraeuP0yzTLZyUThYaECzHAaZ87lpq2cY=",
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

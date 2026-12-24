@@ -263,13 +263,13 @@
         {
           "workload": "mariadb-operator",
           "kind": "Deployment",
-          "memory": "28Mi",
+          "memory": "30Mi",
           "cpu": "1m"
         },
         {
           "workload": "mariadb-operator-webhook",
           "kind": "Deployment",
-          "memory": "10Mi",
+          "memory": "11Mi",
           "cpu": "0"
         }
       ],
@@ -286,9 +286,9 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     },
     {
       "distribution": "k3s",
@@ -305,7 +305,7 @@
           "workload": "mariadb-operator",
           "kind": "Deployment",
           "memory": "28Mi",
-          "cpu": "1m"
+          "cpu": "0"
         },
         {
           "workload": "mariadb-operator-webhook",
@@ -327,93 +327,13 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     },
     {
       "distribution": "kind",
       "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "mariadb-operator",
-          "kind": "Deployment",
-          "memory": "26Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "mariadb-operator-webhook",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "mariadb-operator-crds",
-          "version": "26.10.2"
-        },
-        {
-          "release": "mariadb-operator",
-          "version": "26.10.2"
-        }
-      ],
-      "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
-      "dependencies": {
-        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
-      },
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "mariadb-operator",
-          "kind": "Deployment",
-          "memory": "26Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "mariadb-operator-webhook",
-          "kind": "Deployment",
-          "memory": "10Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "mariadb-operator-crds",
-          "version": "26.10.2"
-        },
-        {
-          "release": "mariadb-operator",
-          "version": "26.10.2"
-        }
-      ],
-      "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
-      "dependencies": {
-        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
-      },
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
@@ -447,9 +367,89 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "mariadb-operator",
+          "kind": "Deployment",
+          "memory": "27Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "mariadb-operator-webhook",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "mariadb-operator-crds",
+          "version": "26.10.2"
+        },
+        {
+          "release": "mariadb-operator",
+          "version": "26.10.2"
+        }
+      ],
+      "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "measuredOn": "2026-12-24"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "mariadb-operator",
+          "kind": "Deployment",
+          "memory": "25Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "mariadb-operator-webhook",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "mariadb-operator-crds",
+          "version": "26.10.2"
+        },
+        {
+          "release": "mariadb-operator",
+          "version": "26.10.2"
+        }
+      ],
+      "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "measuredOn": "2026-12-24"
     },
     {
       "distribution": "kind",
@@ -487,9 +487,9 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     },
     {
       "distribution": "kubesolo",
@@ -506,94 +506,6 @@
           "workload": "mariadb-operator",
           "kind": "Deployment",
           "memory": "25Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "mariadb-operator-webhook",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "mariadb-operator-crds",
-          "version": "26.10.2"
-        },
-        {
-          "release": "mariadb-operator",
-          "version": "26.10.2"
-        }
-      ],
-      "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
-      "dependencies": {
-        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "mariadb-operator",
-          "kind": "Deployment",
-          "memory": "25Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "mariadb-operator-webhook",
-          "kind": "Deployment",
-          "memory": "11Mi",
-          "cpu": "1m"
-        }
-      ],
-      "versions": [
-        {
-          "release": "mariadb-operator-crds",
-          "version": "26.10.2"
-        },
-        {
-          "release": "mariadb-operator",
-          "version": "26.10.2"
-        }
-      ],
-      "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
-      "dependencies": {
-        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.4",
-      "distributionVersion": "v1.37.4+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "mariadb-operator",
-          "kind": "Deployment",
-          "memory": "33Mi",
           "cpu": "1m"
         },
         {
@@ -616,12 +528,100 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-24"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "mariadb-operator",
+          "kind": "Deployment",
+          "memory": "25Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "mariadb-operator-webhook",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "mariadb-operator-crds",
+          "version": "26.10.2"
+        },
+        {
+          "release": "mariadb-operator",
+          "version": "26.10.2"
+        }
+      ],
+      "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-24"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "mariadb-operator",
+          "kind": "Deployment",
+          "memory": "34Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "mariadb-operator-webhook",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "mariadb-operator-crds",
+          "version": "26.10.2"
+        },
+        {
+          "release": "mariadb-operator",
+          "version": "26.10.2"
+        }
+      ],
+      "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     },
     {
       "distribution": "rke2",
@@ -637,7 +637,7 @@
         {
           "workload": "mariadb-operator",
           "kind": "Deployment",
-          "memory": "31Mi",
+          "memory": "33Mi",
           "cpu": "1m"
         },
         {
@@ -660,12 +660,12 @@
       "sourceDigest": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     }
   ],
   "readmes": [

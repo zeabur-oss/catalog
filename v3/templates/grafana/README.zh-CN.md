@@ -7,16 +7,21 @@
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `grafana` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**中，就是你在安装表单填的域名，例如 `grafana.example.com`。
-2. 以 `admin` 登录。密码从 `grafana` 服务获取：打开**变量**，在**来自配置文件和机密变量**中点击 `grafana-secrets`，再点击 `admin-password` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `grafana-secrets` 的 `admin-password`：
+2. 以 `admin` 登录。密码从 `grafana` 服务获取：打开**变量**，点击 `GF_SECURITY_ADMIN_PASSWORD` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `grafana-secrets` 的 `admin-password`：
 
    ```sh
    kubectl -n <namespace> get secret grafana-secrets -o jsonpath='{.data.admin-password}' | base64 -d
    ```
 
 3. 登录后在 Grafana 里改密码。Grafana 只在创建账号时读取这个机密，之后改机密不会改变密码。
-4. 打开 **Connections**，再打开 **Data sources**，添加第一个数据源。
+4. 打开 **Connections**，再打开 **Data sources**。你在安装表单填的服务都已经在这里。选一个，点击页面底部的 **Test**，确认 Grafana 能连上。要看数据，打开 **Explore**，在上方选那个服务。
+5. 想加别的服务，在同一页点击 **Add new data source**。每个模板的说明都写了要选的类型、地址和密码。
 
 ## 配置
+
+### 修改安装表单加入的数据源
+
+Grafana 每次启动时，都会从 ConfigMap `grafana-datasources` 读取这些数据源，所以不能在它的网页上修改。打开项目的**对象**页面，打开这个 ConfigMap，切换到 YAML 视图，点击**编辑**。每个文件是一个数据源。修改内容，或删掉文件来移除数据源，检查后应用。再点击 `grafana` 服务页面顶部的**重启**。详见 Grafana 文档的 [Provision Grafana](https://grafana.com/docs/grafana/v13.3/administration/provisioning/)。
 
 ### 保管加密密钥
 
@@ -49,5 +54,7 @@ Grafana 把仪表盘、用户和设置存在 `grafana-db` 数据库，没有往�
 模板关闭了插件安装，所以 Grafana 不会下载插件。要用插件的话，自己构建一个包含该插件的镜像，让 `grafana` 服务改用它。
 
 ### 连不上数据源
+
+VictoriaMetrics 或 VictoriaTraces 返回 401，说明 Grafana 启动时还没有它们的机密变量。点击 `grafana` 服务页面顶部的**重启**，Grafana 就会重新读取密码。
 
 Grafana 是从服务器去连数据源，不是从你的浏览器。请用 `grafana` Pod 能访问的地址，例如同一个项目里其他服务的集群内地址。详见 Grafana 文档的 [Configure data sources](https://grafana.com/docs/grafana/v13.3/datasources/)。

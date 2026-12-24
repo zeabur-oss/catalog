@@ -7,16 +7,21 @@ This template runs one Grafana behind your domain. It has its own PostgreSQL dat
 ## Getting started
 
 1. In Zeabur OSS, open the `grafana` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `grafana.example.com`.
-2. Sign in as `admin`. Get the password from the `grafana` service: open **Variables**, click `grafana-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `grafana-secrets`, key `admin-password`, with kubectl:
+2. Sign in as `admin`. Get the password from the `grafana` service: open **Variables** and click the eye icon next to `GF_SECURITY_ADMIN_PASSWORD`. Without Zeabur OSS, read Secret `grafana-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret grafana-secrets -o jsonpath='{.data.admin-password}' | base64 -d
    ```
 
 3. Change the password in Grafana after you sign in. Grafana reads the Secret only when it creates the account, so a later change to the Secret does not change the password.
-4. Open **Connections**, then **Data sources**, and add your first data source.
+4. Open **Connections**, then **Data sources**. The stores you named in the install form are already there. Select one and click **Test** at the bottom of its page to see that Grafana reaches it. To look at the data, open **Explore** and choose the store at the top.
+5. To add another store, click **Add new data source** on the same page. The README of each store template says which type, address and password to enter.
 
 ## Configuration
+
+### Change a data source from the install form
+
+Grafana reads these data sources from ConfigMap `grafana-datasources` at each start, so its web page does not let you change them. Open the project's **Objects** page, open the ConfigMap, switch to the YAML view and click **Edit**. Each data source is one file. Change it, or remove the file to remove the data source, then review and apply. Then click **Restart** at the top of the `grafana` service page. See [Provision Grafana](https://grafana.com/docs/grafana/v13.3/administration/provisioning/) in the Grafana docs.
 
 ### Keep the encryption key
 
@@ -49,5 +54,7 @@ See [Adjust replicas, resources, and health checks](https://oss.zeabur.com/docs/
 The template turns off plugin installation, so Grafana does not download plugins. To use a plugin, build your own image that contains it and use that image for the `grafana` service.
 
 ### A data source cannot be reached
+
+If VictoriaMetrics or VictoriaTraces returns 401, Grafana started before their Secret existed. Click **Restart** at the top of the `grafana` service page, and Grafana reads the password again.
 
 Grafana reaches data sources from the server, not from your browser. Use an address that the `grafana` Pod can reach, such as the cluster address of a service in the same project. See [Configure data sources](https://grafana.com/docs/grafana/v13.3/datasources/) in the Grafana docs.

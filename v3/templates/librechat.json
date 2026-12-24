@@ -573,19 +573,19 @@
         {
           "workload": "rag-db",
           "kind": "Cluster",
-          "memory": "135Mi",
-          "cpu": "10m"
+          "memory": "127Mi",
+          "cpu": "7m"
         },
         {
           "workload": "librechat",
           "kind": "Deployment",
-          "memory": "266Mi",
+          "memory": "260Mi",
           "cpu": "3m"
         },
         {
           "workload": "rag-api",
           "kind": "Deployment",
-          "memory": "183Mi",
+          "memory": "172Mi",
           "cpu": "2m"
         },
         {
@@ -597,8 +597,8 @@
         {
           "workload": "mongodb-rs0",
           "kind": "StatefulSet",
-          "memory": "215Mi",
-          "cpu": "40m"
+          "memory": "209Mi",
+          "cpu": "31m"
         }
       ],
       "versions": [
@@ -628,9 +628,9 @@
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
         "percona-mongodb": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     }
   ],
   "readmes": [

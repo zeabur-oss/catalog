@@ -264,7 +264,7 @@
         {
           "workload": "cert-manager",
           "kind": "Deployment",
-          "memory": "28Mi",
+          "memory": "27Mi",
           "cpu": "0"
         },
         {
@@ -288,9 +288,9 @@
       ],
       "sourceDigest": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
       "dependencies": {
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     },
     {
       "distribution": "k3s",
@@ -306,7 +306,7 @@
         {
           "workload": "cert-manager",
           "kind": "Deployment",
-          "memory": "28Mi",
+          "memory": "27Mi",
           "cpu": "0"
         },
         {
@@ -330,9 +330,9 @@
       ],
       "sourceDigest": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
       "dependencies": {
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     },
     {
       "distribution": "kind",
@@ -347,16 +347,16 @@
         {
           "workload": "cert-manager",
           "kind": "Deployment",
-          "memory": "27Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "cert-manager-cainjector",
-          "kind": "Deployment",
-          "memory": "19Mi",
+          "memory": "28Mi",
           "cpu": "1m"
         },
         {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "0"
+        },
+        {
           "workload": "cert-manager-webhook",
           "kind": "Deployment",
           "memory": "11Mi",
@@ -371,9 +371,9 @@
       ],
       "sourceDigest": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
       "dependencies": {
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     },
     {
       "distribution": "kind",
@@ -412,9 +412,9 @@
       ],
       "sourceDigest": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
       "dependencies": {
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     },
     {
       "distribution": "kind",
@@ -422,47 +422,6 @@
       "platform": {
         "os": "linux",
         "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "cert-manager",
-          "kind": "Deployment",
-          "memory": "27Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "cert-manager-cainjector",
-          "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "0"
-        },
-        {
-          "workload": "cert-manager-webhook",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "cert-manager",
-          "version": "v1.22.0"
-        }
-      ],
-      "sourceDigest": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-      "dependencies": {
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
-      },
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
       },
       "kubernetesVersion": "v1.37.0",
       "result": "passed",
@@ -494,64 +453,18 @@
       ],
       "sourceDigest": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
       "dependencies": {
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     },
     {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "cert-manager",
-          "kind": "Deployment",
-          "memory": "26Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "cert-manager-cainjector",
-          "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "1m"
-        },
-        {
-          "workload": "cert-manager-webhook",
-          "kind": "Deployment",
-          "memory": "12Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "cert-manager",
-          "version": "v1.22.0"
-        }
-      ],
-      "sourceDigest": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-      "dependencies": {
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-23"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
+      "distribution": "kind",
+      "nodes": 3,
       "platform": {
         "os": "linux",
         "architecture": "arm64"
       },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
+      "kubernetesVersion": "v1.37.0",
       "result": "passed",
       "pods": [
         {
@@ -563,8 +476,8 @@
         {
           "workload": "cert-manager-cainjector",
           "kind": "Deployment",
-          "memory": "19Mi",
-          "cpu": "1m"
+          "memory": "18Mi",
+          "cpu": "0"
         },
         {
           "workload": "cert-manager-webhook",
@@ -581,12 +494,99 @@
       ],
       "sourceDigest": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
       "dependencies": {
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "measuredOn": "2026-12-24"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cert-manager",
+          "kind": "Deployment",
+          "memory": "27Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-webhook",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cert-manager",
+          "version": "v1.22.0"
+        }
+      ],
+      "sourceDigest": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+      "dependencies": {
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cert-manager",
+          "kind": "Deployment",
+          "memory": "28Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-webhook",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cert-manager",
+          "version": "v1.22.0"
+        }
+      ],
+      "sourceDigest": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+      "dependencies": {
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-24"
     },
     {
       "distribution": "rke2",
@@ -603,18 +603,18 @@
           "workload": "cert-manager",
           "kind": "Deployment",
           "memory": "28Mi",
-          "cpu": "0"
+          "cpu": "1m"
         },
         {
           "workload": "cert-manager-cainjector",
           "kind": "Deployment",
           "memory": "21Mi",
-          "cpu": "1m"
+          "cpu": "0"
         },
         {
           "workload": "cert-manager-webhook",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "12Mi",
           "cpu": "0"
         }
       ],
@@ -626,12 +626,12 @@
       ],
       "sourceDigest": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
       "dependencies": {
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     },
     {
       "distribution": "rke2",
@@ -647,7 +647,7 @@
         {
           "workload": "cert-manager",
           "kind": "Deployment",
-          "memory": "27Mi",
+          "memory": "26Mi",
           "cpu": "0"
         },
         {
@@ -659,7 +659,7 @@
         {
           "workload": "cert-manager-webhook",
           "kind": "Deployment",
-          "memory": "11Mi",
+          "memory": "12Mi",
           "cpu": "0"
         }
       ],
@@ -671,12 +671,12 @@
       ],
       "sourceDigest": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
       "dependencies": {
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     }
   ],
   "readmes": [

@@ -7,7 +7,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `listmonk` 服務。**概覽**顯示副本已就緒，服務就啟動好了。第一次啟動要先設定資料庫，會多等幾分鐘。網域在**網路**分頁的**公開網域**，就是你在安裝表單填的網域，例如 `news.example.com`。
-2. 打開 `https://<你的網域>/admin`，以 `admin` 登入。密碼從 `listmonk` 服務取得：打開**環境變數**，在**來自設定檔和機密變數**點 `listmonk-secrets`，再按 `admin-password` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `listmonk-secrets` 的 `admin-password`：
+2. 打開 `https://<你的網域>/admin`，以 `admin` 登入。密碼從 `listmonk` 服務取得：打開**變數**，按 `LISTMONK_ADMIN_PASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `listmonk-secrets` 的 `admin-password`：
 
    ```sh
    kubectl -n <namespace> get secret listmonk-secrets -o jsonpath='{.data.admin-password}' | base64 -d

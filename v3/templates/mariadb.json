@@ -332,7 +332,7 @@
           "workload": "mariadb",
           "kind": "StatefulSet",
           "memory": "92Mi",
-          "cpu": "8m"
+          "cpu": "13m"
         }
       ],
       "versions": [
@@ -346,9 +346,9 @@
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "mariadb-operator": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     }
   ],
   "readmes": [

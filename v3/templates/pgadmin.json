@@ -1,0 +1,299 @@
+{
+  "id": "pgadmin",
+  "sourceDigest": "h1:wbAg9yY78ydma6zjHWcWfVB9KpnLD71xIGDbIJN0Dw4=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.",
+        "label": "Domain",
+        "locales": {
+          "zh-CN": {
+            "description": "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。",
+            "label": "域名"
+          },
+          "zh-TW": {
+            "description": "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。",
+            "label": "網域"
+          }
+        },
+        "name": "domain",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/rules/0/host",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/tls/0/hosts/0",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "pgadmin"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The cert-manager ClusterIssuer that signs the certificate of the domain.",
+        "label": "Certificate issuer",
+        "locales": {
+          "zh-CN": {
+            "description": "为域名签发证书的 cert-manager ClusterIssuer。",
+            "label": "证书签发者"
+          },
+          "zh-TW": {
+            "description": "替網域簽發憑證的 cert-manager ClusterIssuer。",
+            "label": "憑證簽發者"
+          }
+        },
+        "name": "clusterIssuer",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/annotations/cert-manager.io~1cluster-issuer",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "pgadmin"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "You sign in to pgAdmin with this address, for example you@example.com. It gets no mail. The password is generated.",
+        "label": "Administrator email",
+        "locales": {
+          "zh-CN": {
+            "description": "登录 pgAdmin 用的地址，例如 you@example.com。不会发邮件到这里，密码会自动生成。",
+            "label": "管理员邮箱"
+          },
+          "zh-TW": {
+            "description": "登入 pgAdmin 用的地址，例如 you@example.com。不會寄信到這裡，密碼會自動產生。",
+            "label": "管理員 Email"
+          }
+        },
+        "name": "adminEmail",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/0/value",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "pgadmin"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 254,
+          "pattern": "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The Host of the database, shown under Connections on its Overview tab. A database made with the PostgreSQL template is at postgresql-rw. You can add more databases in pgAdmin later.",
+        "label": "Address of your PostgreSQL",
+        "locales": {
+          "zh-CN": {
+            "description": "数据库的主机，在数据库“概览”的“连接”可以看到。用 PostgreSQL 模板创建的数据库是 postgresql-rw。之后可以在 pgAdmin 添加其他数据库。",
+            "label": "PostgreSQL 的地址"
+          },
+          "zh-TW": {
+            "description": "資料庫的主機，在資料庫「概覽」的「連線」可以看到。用 PostgreSQL 範本建立的資料庫是 postgresql-rw。之後可以在 pgAdmin 加入其他資料庫。",
+            "label": "PostgreSQL 的位址"
+          }
+        },
+        "name": "databaseHost",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/initContainers/0/env/0/value",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "pgadmin"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "postgresql-rw",
+          "maxLength": 253,
+          "pattern": "^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Password of the administrator, set at the first start. Change it in pgAdmin after you sign in; the Secret is not applied again.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "password",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "pgadmin-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://www.pgadmin.org/docs/pgadmin4/latest/",
+      "homepage": "https://www.pgadmin.org/",
+      "license": "PostgreSQL",
+      "locales": {
+        "zh-CN": {
+          "summary": "在浏览器里查看 PostgreSQL 数据库、编辑数据和执行 SQL。"
+        },
+        "zh-TW": {
+          "summary": "在瀏覽器裡查看 PostgreSQL 資料庫、編輯資料和執行 SQL。"
+        }
+      },
+      "name": "pgAdmin",
+      "summary": "A web page to look into PostgreSQL databases, edit their data and run SQL.",
+      "version": "9.20"
+    },
+    "requires": [
+      {
+        "component": "traefik"
+      },
+      {
+        "component": "cert-manager"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "pgAdmin 不用 root 权限运行，根文件系统只读。外人不能注册，密码输错十次就会锁住账号。"
+        },
+        "zh-TW": {
+          "summary": "pgAdmin 不用 root 權限執行，根檔案系統唯讀。外人不能註冊，密碼輸入錯誤十次就會鎖住帳號。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "在 pgAdmin 开启两步验证，只保存需要的密码。不再使用时就移除 pgAdmin。",
+              "risk": "登录页面放在公开域名。登录的人可以使用密码存在 pgAdmin 里的每个数据库，也可以删除数据。"
+            },
+            "zh-TW": {
+              "mitigation": "在 pgAdmin 開啟兩步驟驗證，只儲存需要的密碼。不再使用時就移除 pgAdmin。",
+              "risk": "登入頁面放在公開網域。登入的人可以使用密碼存在 pgAdmin 裡的每個資料庫，也可以刪除資料。"
+            }
+          },
+          "mitigation": "Turn on two-factor sign-in in pgAdmin, and save only the passwords that you need there. Remove pgAdmin when you no longer use it.",
+          "risk": "The sign-in page is on a public domain. Whoever signs in can use every database whose password is saved in pgAdmin, and can delete its data."
+        }
+      ],
+      "summary": "pgAdmin runs without root rights and with a read-only filesystem. Nobody can sign up, and the account locks after ten wrong passwords."
+    },
+    "services": [
+      {
+        "name": "pgadmin",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 80
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "1Gi"
+          },
+          "requests": {
+            "cpu": "50m",
+            "memory": "256Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: pgadmin-config\ndata:\n  # The start script of the image writes this file only when it is missing, so\n  # its values are here too.\n  config_distro.py: |\n    CA_FILE = '/etc/ssl/certs/ca-certificates.crt'\n    LOG_FILE = '/dev/null'\n    HELP_PATH = '../../docs'\n    DEFAULT_BINARY_PATHS = {\n        'pg': '/usr/local/pgsql-19',\n        'pg-19': '/usr/local/pgsql-19',\n        'pg-18': '/usr/local/pgsql-18',\n        'pg-17': '/usr/local/pgsql-17',\n        'pg-16': '/usr/local/pgsql-16',\n        'pg-15': '/usr/local/pgsql-15',\n        'pg-14': '/usr/local/pgsql-14',\n    }\n    ALLOW_SPECIAL_EMAIL_DOMAINS = ['internal', 'local', 'test']\n    UPGRADE_CHECK_ENABLED = False\n    # The address that pgAdmin sees can change between requests in a cluster.\n    ENHANCED_COOKIE_PROTECTION = False\n    # The account locks after this many wrong passwords.\n    MAX_LOGIN_ATTEMPTS = 10\n    # Mail is not set up, so codes by mail cannot arrive.\n    MFA_SUPPORTED_METHODS = ['authenticator']\n---\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: pgadmin-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 2Gi\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: pgadmin\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/pgadmin/\nspec:\n  replicas: 1\n  revisionHistoryLimit: 3\n  strategy: {type: Recreate}\n  selector:\n    matchLabels: {app.kubernetes.io/name: pgadmin}\n  template:\n    metadata:\n      labels: {app.kubernetes.io/name: pgadmin, templates.zeabur.com/template: pgadmin}\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 5050\n        runAsGroup: 5050\n        fsGroup: 5050\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile: {type: RuntimeDefault}\n      initContainers:\n        - name: servers\n          image: docker.io/dpage/pgadmin4:9.20@sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077\n          command: [sh, -c, 'printf %s \"$SERVERS\" > /tmp/servers.json']\n          env:\n            - {name: DATABASE_HOST, value: postgresql-rw}\n            - name: SERVERS\n              value: >-\n                {\"Servers\": {\"1\": {\"Name\": \"$(DATABASE_HOST)\", \"Group\": \"Servers\",\n                \"Host\": \"$(DATABASE_HOST)\", \"Port\": 5432, \"MaintenanceDB\": \"app\",\n                \"Username\": \"app\", \"ConnectionParameters\": {\"sslmode\": \"prefer\", \"connect_timeout\": 10}}}}\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 10m, memory: 16Mi}\n            limits: {cpu: 100m, memory: 64Mi}\n          volumeMounts:\n            - {name: tmp, mountPath: /tmp}\n      containers:\n        - name: pgadmin\n          image: docker.io/dpage/pgadmin4:9.20@sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077\n          ports: [{name: http, containerPort: 8080}]\n          env:\n            - {name: PGADMIN_DEFAULT_EMAIL, value: admin@example.com}\n            - name: PGADMIN_DEFAULT_PASSWORD\n              valueFrom:\n                secretKeyRef: {name: pgadmin-secrets, key: password}\n            - {name: PGADMIN_LISTEN_PORT, value: \"8080\"}\n            - {name: PGADMIN_DISABLE_POSTFIX, value: \"true\"}\n            - {name: PGADMIN_SERVER_JSON_FILE, value: /tmp/servers.json}\n            # The start script checks the email address before it reads the config file.\n            - {name: PGADMIN_CONFIG_ALLOW_SPECIAL_EMAIL_DOMAINS, value: \"['internal', 'local', 'test']\"}\n            - {name: PYTHONDONTWRITEBYTECODE, value: \"1\"}\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 50m, memory: 256Mi}\n            limits: {cpu: \"1\", memory: 1Gi}\n          startupProbe:\n            httpGet: {path: /misc/ping, port: http}\n            periodSeconds: 3\n            timeoutSeconds: 5\n            failureThreshold: 100\n          readinessProbe:\n            httpGet: {path: /misc/ping, port: http}\n            periodSeconds: 10\n            timeoutSeconds: 5\n          livenessProbe:\n            httpGet: {path: /misc/ping, port: http}\n            periodSeconds: 20\n            timeoutSeconds: 10\n            failureThreshold: 6\n          volumeMounts:\n            - {name: data, mountPath: /var/lib/pgadmin}\n            - {name: config, mountPath: /pgadmin4/config_distro.py, subPath: config_distro.py, readOnly: true}\n            - {name: tmp, mountPath: /tmp}\n      volumes:\n        - name: data\n          persistentVolumeClaim: {claimName: pgadmin-data}\n        - name: config\n          configMap: {name: pgadmin-config}\n        - name: tmp\n          emptyDir: {sizeLimit: 1Gi}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: pgadmin\nspec:\n  selector: {app.kubernetes.io/name: pgadmin}\n  ports: [{name: http, port: 80, targetPort: http}]\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: pgadmin\n  annotations:\n    cert-manager.io/cluster-issuer: letsencrypt\nspec:\n  ingressClassName: traefik\n  tls:\n    - hosts: [example.com]\n      secretName: pgadmin-tls\n  rules:\n    - host: example.com\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: pgadmin\n                port: {name: http}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "e2e-postgresql",
+          "kind": "Deployment",
+          "memory": "37Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "pgadmin",
+          "kind": "Deployment",
+          "memory": "228Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/dpage/pgadmin4",
+          "version": "9.20",
+          "digest": "sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077"
+        }
+      ],
+      "sourceDigest": "h1:wbAg9yY78ydma6zjHWcWfVB9KpnLD71xIGDbIJN0Dw4=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

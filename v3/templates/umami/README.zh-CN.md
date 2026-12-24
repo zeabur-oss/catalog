@@ -7,7 +7,7 @@
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `umami` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**，也就是你在安装表单填的域名。
-2. 用 `admin` 登录。打开**变量**，在**来自配置文件和机密变量**点 `umami-secrets`，再点 `admin-password` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `umami-secrets` 的 `admin-password`：
+2. 用 `admin` 登录。打开**变量**，点击 `ADMIN_PASSWORD` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `umami-secrets` 的 `admin-password`：
 
    ```sh
    kubectl -n <namespace> get secret umami-secrets -o jsonpath='{.data.admin-password}' | base64 -d

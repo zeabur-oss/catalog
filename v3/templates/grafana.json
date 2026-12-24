@@ -1,8 +1,25 @@
 {
   "id": "grafana",
-  "sourceDigest": "h1:dDVZ8KxbcIW2MPOjTYsYxybvJ/ShC8kP4zsoNOkPod4=",
+  "sourceDigest": "h1:J0LkQskXy0mkVADbW8O4xCrdFku4CXWPNkM2W+mg9oE=",
   "template": {
     "apiVersion": "catalog.zeabur.com/v3",
+    "groups": [
+      {
+        "description": "Stores in this project that Grafana can read from the start. Install them first. Leave a field empty if you do not have that store.",
+        "label": "Data sources",
+        "locales": {
+          "zh-CN": {
+            "description": "这个项目里 Grafana 一启动就能读取的服务。请先安装好这些服务，没有的字段就留空。",
+            "label": "数据源"
+          },
+          "zh-TW": {
+            "description": "這個專案裡 Grafana 一啟動就能讀取的服務。請先安裝好這些服務，沒有的欄位就留空。",
+            "label": "資料來源"
+          }
+        },
+        "name": "datasources"
+      }
+    ],
     "inputs": [
       {
         "description": "The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.",
@@ -94,6 +111,219 @@
         "schema": {
           "maxLength": 253,
           "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Name of the Prometheus service in this project, usually prometheus. Install Prometheus first. Leave it empty if you have none.",
+        "group": "datasources",
+        "label": "Prometheus data source",
+        "locales": {
+          "zh-CN": {
+            "description": "这个项目里 Prometheus 服务的名称，通常是 prometheus。请先安装好 Prometheus，没有就留空。",
+            "label": "Prometheus 数据源"
+          },
+          "zh-TW": {
+            "description": "這個專案裡 Prometheus 服務的名稱，通常是 prometheus。請先安裝好 Prometheus，沒有就留空。",
+            "label": "Prometheus 資料來源"
+          }
+        },
+        "name": "prometheus",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "add",
+                "path": "/data/prometheus.yaml",
+                "value": "apiVersion: 1\nprune: true\ndatasources:\n  - name: Prometheus\n    uid: prometheus\n    type: prometheus\n    access: proxy\n    url: http://$value:9090\n"
+              }
+            ],
+            "target": {
+              "kind": "ConfigMap",
+              "name": "grafana-datasources"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 58,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Name of the VictoriaMetrics service in this project, usually victoriametrics. Install VictoriaMetrics first. Leave it empty if you have none. The password is filled in for you.",
+        "group": "datasources",
+        "label": "VictoriaMetrics data source",
+        "locales": {
+          "zh-CN": {
+            "description": "这个项目里 VictoriaMetrics 服务的名称，通常是 victoriametrics。请先安装好 VictoriaMetrics，没有就留空。密码会自动填入。",
+            "label": "VictoriaMetrics 数据源"
+          },
+          "zh-TW": {
+            "description": "這個專案裡 VictoriaMetrics 服務的名稱，通常是 victoriametrics。請先安裝好 VictoriaMetrics，沒有就留空。密碼會自動帶入。",
+            "label": "VictoriaMetrics 資料來源"
+          }
+        },
+        "name": "victoriametrics",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "add",
+                "path": "/data/victoriametrics.yaml",
+                "value": "apiVersion: 1\nprune: true\ndatasources:\n  - name: VictoriaMetrics\n    uid: victoriametrics\n    type: prometheus\n    access: proxy\n    url: http://$value:8428\n    basicAuth: true\n    basicAuthUser: admin\n    secureJsonData:\n      basicAuthPassword: $VICTORIAMETRICS_PASSWORD\n"
+              }
+            ],
+            "target": {
+              "kind": "ConfigMap",
+              "name": "grafana-datasources"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/19/valueFrom/secretKeyRef/name",
+                "value": "$value-auth"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "grafana"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 58,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Name of the Loki service in this project, usually loki. Install Loki first. Leave it empty if you have none.",
+        "group": "datasources",
+        "label": "Loki data source",
+        "locales": {
+          "zh-CN": {
+            "description": "这个项目里 Loki 服务的名称，通常是 loki。请先安装好 Loki，没有就留空。",
+            "label": "Loki 数据源"
+          },
+          "zh-TW": {
+            "description": "這個專案裡 Loki 服務的名稱，通常是 loki。請先安裝好 Loki，沒有就留空。",
+            "label": "Loki 資料來源"
+          }
+        },
+        "name": "loki",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "add",
+                "path": "/data/loki.yaml",
+                "value": "apiVersion: 1\nprune: true\ndatasources:\n  - name: Loki\n    uid: loki\n    type: loki\n    access: proxy\n    url: http://$value:3100\n"
+              }
+            ],
+            "target": {
+              "kind": "ConfigMap",
+              "name": "grafana-datasources"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 58,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Name of the Tempo service in this project, usually tempo. Install Tempo first. Leave it empty if you have none.",
+        "group": "datasources",
+        "label": "Tempo data source",
+        "locales": {
+          "zh-CN": {
+            "description": "这个项目里 Tempo 服务的名称，通常是 tempo。请先安装好 Tempo，没有就留空。",
+            "label": "Tempo 数据源"
+          },
+          "zh-TW": {
+            "description": "這個專案裡 Tempo 服務的名稱，通常是 tempo。請先安裝好 Tempo，沒有就留空。",
+            "label": "Tempo 資料來源"
+          }
+        },
+        "name": "tempo",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "add",
+                "path": "/data/tempo.yaml",
+                "value": "apiVersion: 1\nprune: true\ndatasources:\n  - name: Tempo\n    uid: tempo\n    type: tempo\n    access: proxy\n    url: http://$value:3200\n"
+              }
+            ],
+            "target": {
+              "kind": "ConfigMap",
+              "name": "grafana-datasources"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 58,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Name of the VictoriaTraces service in this project, usually victoriatraces. Install VictoriaTraces first. Leave it empty if you have none. The password is filled in for you.",
+        "group": "datasources",
+        "label": "VictoriaTraces data source",
+        "locales": {
+          "zh-CN": {
+            "description": "这个项目里 VictoriaTraces 服务的名称，通常是 victoriatraces。请先安装好 VictoriaTraces，没有就留空。密码会自动填入。",
+            "label": "VictoriaTraces 数据源"
+          },
+          "zh-TW": {
+            "description": "這個專案裡 VictoriaTraces 服務的名稱，通常是 victoriatraces。請先安裝好 VictoriaTraces，沒有就留空。密碼會自動帶入。",
+            "label": "VictoriaTraces 資料來源"
+          }
+        },
+        "name": "victoriatraces",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "add",
+                "path": "/data/victoriatraces.yaml",
+                "value": "apiVersion: 1\nprune: true\ndatasources:\n  - name: VictoriaTraces\n    uid: victoriatraces\n    type: jaeger\n    access: proxy\n    url: http://$value:10428/select/jaeger\n    basicAuth: true\n    basicAuthUser: admin\n    secureJsonData:\n      basicAuthPassword: $VICTORIATRACES_PASSWORD\n"
+              }
+            ],
+            "target": {
+              "kind": "ConfigMap",
+              "name": "grafana-datasources"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/20/valueFrom/secretKeyRef/name",
+                "value": "$value-auth"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "grafana"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 58,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$",
           "type": "string"
         }
       },
@@ -272,7 +502,7 @@
       }
     ]
   },
-  "manifests": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: grafana\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/grafana/\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: grafana\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: grafana\n        app.kubernetes.io/name: grafana\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 472\n        runAsGroup: 472\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: grafana\n        image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2\n        ports:\n        - name: http\n          containerPort: 3000\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 100m\n            memory: 192Mi\n          limits:\n            cpu: '1'\n            memory: 512Mi\n        env:\n        - name: DOMAIN\n          value: 'example.com'\n        - name: GF_SERVER_ROOT_URL\n          value: https://$(DOMAIN)/\n        - name: GF_SECURITY_ADMIN_USER\n          value: admin\n        - name: GF_SECURITY_ADMIN_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: grafana-secrets\n              key: admin-password\n        - name: GF_SECURITY_SECRET_KEY\n          valueFrom:\n            secretKeyRef:\n              name: grafana-secrets\n              key: secret-key\n        - name: GF_DATABASE_TYPE\n          value: postgres\n        - name: GF_DATABASE_HOST\n          value: grafana-db-rw:5432\n        - name: GF_DATABASE_NAME\n          value: grafana\n        - name: GF_DATABASE_USER\n          value: grafana\n        - name: GF_DATABASE_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: grafana-db-app\n              key: password\n        - name: GF_DATABASE_SSL_MODE\n          value: verify-full\n        - name: GF_DATABASE_CA_CERT_PATH\n          value: /db-ca/ca.crt\n        - name: GF_USERS_ALLOW_SIGN_UP\n          value: 'false'\n        - name: GF_LOG_MODE\n          value: console\n        - name: GF_ANALYTICS_REPORTING_ENABLED\n          value: 'false'\n        - name: GF_ANALYTICS_CHECK_FOR_UPDATES\n          value: 'false'\n        - name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES\n          value: 'false'\n        # No plugin downloads at start or from the web interface.\n        - name: GF_PLUGINS_PREINSTALL_DISABLED\n          value: 'true'\n        - name: GF_PLUGINS_PLUGIN_ADMIN_ENABLED\n          value: 'false'\n        volumeMounts:\n        - name: db-ca\n          mountPath: /db-ca\n          readOnly: true\n        - name: data\n          mountPath: /var/lib/grafana\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /api/health\n            port: http\n          periodSeconds: 5\n          failureThreshold: 60\n        readinessProbe:\n          httpGet:\n            path: /api/health\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /healthz\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: db-ca\n        secret:\n          secretName: grafana-db-ca\n          items:\n          - {key: ca.crt, path: ca.crt}\n      # Plugin and render caches only; the data is in the database.\n      - name: data\n        emptyDir:\n          sizeLimit: 1Gi\n      - name: tmp\n        emptyDir:\n          sizeLimit: 256Mi\n      terminationGracePeriodSeconds: 30\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: grafana\nspec:\n  selector:\n    app.kubernetes.io/name: grafana\n  ports:\n  - name: http\n    port: 3000\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: grafana\n  annotations:\n    cert-manager.io/cluster-issuer: 'letsencrypt'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts: ['example.com']\n    secretName: grafana-tls\n  rules:\n  - host: 'example.com'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: grafana\n            port:\n              number: 3000\n---\napiVersion: postgresql.cnpg.io/v1\nkind: Cluster\nmetadata:\n  name: grafana-db\nspec:\n  inheritedMetadata:\n    labels:\n      templates.zeabur.com/template: grafana\n  instances: 1\n  imageCatalogRef:\n    apiGroup: postgresql.cnpg.io\n    kind: ClusterImageCatalog\n    name: postgresql-standard-trixie\n    major: 19\n  enableSuperuserAccess: false\n  enablePDB: true\n  postgresUID: 26\n  postgresGID: 26\n  seccompProfile:\n    type: RuntimeDefault\n  bootstrap:\n    initdb:\n      database: grafana\n      owner: grafana\n      encoding: UTF8\n  storage:\n    size: 5Gi\n  resources:\n    requests:\n      cpu: 100m\n      memory: 256Mi\n    limits:\n      cpu: '1'\n      memory: 1Gi\n  postgresql:\n    parameters:\n      shared_buffers: 128MB\n      max_connections: '100'\n",
+  "manifests": "# Grafana reads these files at each start. Each data source input adds one.\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: grafana-datasources\ndata: {}\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: grafana\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/grafana/\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: grafana\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: grafana\n        app.kubernetes.io/name: grafana\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 472\n        runAsGroup: 472\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: grafana\n        image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2\n        ports:\n        - name: http\n          containerPort: 3000\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 100m\n            memory: 192Mi\n          limits:\n            cpu: '1'\n            memory: 512Mi\n        env:\n        - name: DOMAIN\n          value: 'example.com'\n        - name: GF_SERVER_ROOT_URL\n          value: https://$(DOMAIN)/\n        - name: GF_SECURITY_ADMIN_USER\n          value: admin\n        - name: GF_SECURITY_ADMIN_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: grafana-secrets\n              key: admin-password\n        - name: GF_SECURITY_SECRET_KEY\n          valueFrom:\n            secretKeyRef:\n              name: grafana-secrets\n              key: secret-key\n        - name: GF_DATABASE_TYPE\n          value: postgres\n        - name: GF_DATABASE_HOST\n          value: grafana-db-rw:5432\n        - name: GF_DATABASE_NAME\n          value: grafana\n        - name: GF_DATABASE_USER\n          value: grafana\n        - name: GF_DATABASE_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: grafana-db-app\n              key: password\n        - name: GF_DATABASE_SSL_MODE\n          value: verify-full\n        - name: GF_DATABASE_CA_CERT_PATH\n          value: /db-ca/ca.crt\n        - name: GF_USERS_ALLOW_SIGN_UP\n          value: 'false'\n        - name: GF_LOG_MODE\n          value: console\n        - name: GF_ANALYTICS_REPORTING_ENABLED\n          value: 'false'\n        - name: GF_ANALYTICS_CHECK_FOR_UPDATES\n          value: 'false'\n        - name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES\n          value: 'false'\n        # No plugin downloads at start or from the web interface.\n        - name: GF_PLUGINS_PREINSTALL_DISABLED\n          value: 'true'\n        - name: GF_PLUGINS_PLUGIN_ADMIN_ENABLED\n          value: 'false'\n        # The files in grafana-datasources read these two.\n        - name: VICTORIAMETRICS_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: victoriametrics-auth\n              key: password\n              optional: true\n        - name: VICTORIATRACES_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: victoriatraces-auth\n              key: password\n              optional: true\n        volumeMounts:\n        - name: db-ca\n          mountPath: /db-ca\n          readOnly: true\n        - name: datasources\n          mountPath: /etc/grafana/provisioning/datasources\n          readOnly: true\n        - name: data\n          mountPath: /var/lib/grafana\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /api/health\n            port: http\n          periodSeconds: 5\n          failureThreshold: 60\n        readinessProbe:\n          httpGet:\n            path: /api/health\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /healthz\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: db-ca\n        secret:\n          secretName: grafana-db-ca\n          items:\n          - {key: ca.crt, path: ca.crt}\n      - name: datasources\n        configMap:\n          name: grafana-datasources\n      # Plugin and render caches only; the data is in the database.\n      - name: data\n        emptyDir:\n          sizeLimit: 1Gi\n      - name: tmp\n        emptyDir:\n          sizeLimit: 256Mi\n      terminationGracePeriodSeconds: 30\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: grafana\nspec:\n  selector:\n    app.kubernetes.io/name: grafana\n  ports:\n  - name: http\n    port: 3000\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: grafana\n  annotations:\n    cert-manager.io/cluster-issuer: 'letsencrypt'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts: ['example.com']\n    secretName: grafana-tls\n  rules:\n  - host: 'example.com'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: grafana\n            port:\n              number: 3000\n---\napiVersion: postgresql.cnpg.io/v1\nkind: Cluster\nmetadata:\n  name: grafana-db\nspec:\n  inheritedMetadata:\n    labels:\n      templates.zeabur.com/template: grafana\n  instances: 1\n  imageCatalogRef:\n    apiGroup: postgresql.cnpg.io\n    kind: ClusterImageCatalog\n    name: postgresql-standard-trixie\n    major: 19\n  enableSuperuserAccess: false\n  enablePDB: true\n  postgresUID: 26\n  postgresGID: 26\n  seccompProfile:\n    type: RuntimeDefault\n  bootstrap:\n    initdb:\n      database: grafana\n      owner: grafana\n      encoding: UTF8\n  storage:\n    size: 5Gi\n  resources:\n    requests:\n      cpu: 100m\n      memory: 256Mi\n    limits:\n      cpu: '1'\n      memory: 1Gi\n  postgresql:\n    parameters:\n      shared_buffers: 128MB\n      max_connections: '100'\n",
   "measurements": [
     {
       "distribution": "kind",
@@ -288,13 +518,13 @@
           "workload": "grafana-db",
           "kind": "Cluster",
           "memory": "88Mi",
-          "cpu": "19m"
+          "cpu": "12m"
         },
         {
           "workload": "grafana",
           "kind": "Deployment",
-          "memory": "235Mi",
-          "cpu": "14m"
+          "memory": "242Mi",
+          "cpu": "11m"
         }
       ],
       "versions": [
@@ -304,13 +534,13 @@
           "digest": "sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2"
         }
       ],
-      "sourceDigest": "h1:dDVZ8KxbcIW2MPOjTYsYxybvJ/ShC8kP4zsoNOkPod4=",
+      "sourceDigest": "h1:J0LkQskXy0mkVADbW8O4xCrdFku4CXWPNkM2W+mg9oE=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     }
   ],
   "readmes": [

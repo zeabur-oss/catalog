@@ -107,9 +107,9 @@
       ],
       "sourceDigest": "h1:vCshIKfOd26dhgfUGvN32pHfS+YhXl3nU/VQUtr7eHY=",
       "dependencies": {
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     }
   ],
   "readmes": [

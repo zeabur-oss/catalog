@@ -1,0 +1,201 @@
+{
+  "id": "loki",
+  "sourceDigest": "h1:DBUC/HE01RXRXkvdIlkYonmHrInviDUkRuyNhWu22jY=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "How long logs stay, such as 7d (7 days) or 30d (30 days). Older logs are deleted.",
+        "label": "Keep logs for",
+        "locales": {
+          "zh-CN": {
+            "description": "日志保留多久，例如 7d（7 天）或 30d（30 天）。更旧的日志会删除。",
+            "label": "保留多久"
+          },
+          "zh-TW": {
+            "description": "日誌保留多久，例如 7d（7 天）或 30d（30 天）。更舊的日誌會刪除。",
+            "label": "保留多久"
+          }
+        },
+        "name": "retention",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/0/value",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "loki"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "30d",
+          "maxLength": 5,
+          "pattern": "^[1-9][0-9]*d$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Size of the volume that keeps the logs, such as 10Gi. Choose enough for the whole time you keep them.",
+        "label": "Disk space",
+        "locales": {
+          "zh-CN": {
+            "description": "存放日志的卷大小，例如 10Gi。要放得下整段保留时间的日志。",
+            "label": "磁盘空间"
+          },
+          "zh-TW": {
+            "description": "存放日誌的磁碟區大小，例如 10Gi。要放得下整段保留時間的日誌。",
+            "label": "磁碟空間"
+          }
+        },
+        "name": "storage",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/resources/requests/storage",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "kind": "PersistentVolumeClaim",
+              "name": "loki-data"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "10Gi",
+          "pattern": "^[1-9][0-9]{0,5}(Mi|Gi|Ti)$",
+          "type": "string"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://grafana.com/docs/loki/latest/",
+      "homepage": "https://grafana.com/oss/loki/",
+      "license": "AGPL-3.0-only",
+      "locales": {
+        "zh-CN": {
+          "summary": "存放单个项目里应用发来的日志，可以在 Grafana 搜索。"
+        },
+        "zh-TW": {
+          "summary": "存放單一專案裡應用程式送來的日誌，可以在 Grafana 搜尋。"
+        }
+      },
+      "name": "Loki",
+      "summary": "Stores the logs that apps in one project send, and searches them from Grafana.",
+      "version": "3.7.11"
+    },
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "以 UID 10001 运行，根文件系统只读，没有 Kubernetes 令牌，也没有额外的系统权限。Loki 没有登录机制，所以只有同一个项目里的应用能访问。"
+        },
+        "zh-TW": {
+          "summary": "以 UID 10001 執行，根檔案系統唯讀，沒有 Kubernetes 權杖，也沒有額外的系統權限。Loki 沒有登入機制，所以只有同一個專案裡的應用程式連得到。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "NetworkPolicy 会拦下其他项目和 ingress 的连接，所以加了公开域名也访问不了。集群的网络要支持 NetworkPolicy 才有效。不信任的应用请放在别的项目。",
+              "risk": "Loki 没有登录机制。项目里的每个应用都能读取所有日志，也能写入。"
+            },
+            "zh-TW": {
+              "mitigation": "NetworkPolicy 會擋下其他專案和 ingress 的連線，所以加了公開網域也連不到。叢集的網路要支援 NetworkPolicy 才有效。不信任的應用程式請放在別的專案。",
+              "risk": "Loki 沒有登入機制。專案裡的每個應用程式都能讀取所有日誌，也能寫入。"
+            }
+          },
+          "mitigation": "A NetworkPolicy refuses connections from other projects and from the ingress, so a public domain does not work either. This needs a cluster network that enforces NetworkPolicy. Keep apps that you do not trust in another project.",
+          "risk": "Loki has no sign-in. Every app in the project can read all logs and send new ones."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "按照保留时间选择够大的卷，并留意用量。不能失去历史数据时，请备份卷。",
+              "risk": "日志只有一份，放在一个卷里，也没有备份。Loki 不会检查剩余空间，卷满了就收不到新的日志。"
+            },
+            "zh-TW": {
+              "mitigation": "依照保留時間選擇夠大的磁碟區，並留意用量。不能失去歷史資料時，請備份磁碟區。",
+              "risk": "日誌只有一份，放在一個磁碟區裡，也沒有備份。Loki 不會檢查剩餘空間，磁碟區滿了就收不到新的日誌。"
+            }
+          },
+          "mitigation": "Choose a volume that fits the time you keep logs, and watch its usage. Back up the volume if you cannot lose the history.",
+          "risk": "There is one copy of the logs on one volume, and no backup. Loki does not watch the free space, so a full volume stops it from taking new logs."
+        }
+      ],
+      "summary": "The container runs as UID 10001 with a read-only root filesystem, no Kubernetes token and no extra system privileges. Loki has no sign-in, so only apps in the same project can reach it.",
+      "unauthenticated": [
+        "loki"
+      ]
+    },
+    "services": [
+      {
+        "name": "loki",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 3100
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "1Gi"
+          },
+          "requests": {
+            "cpu": "50m",
+            "memory": "192Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: loki-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 10Gi\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: loki-config\ndata:\n  loki.yaml: |\n    # One tenant. The NetworkPolicy decides who connects.\n    auth_enabled: false\n    server:\n      http_listen_port: 3100\n      log_level: warn\n    common:\n      instance_addr: 127.0.0.1\n      path_prefix: /loki\n      replication_factor: 1\n      ring:\n        kvstore:\n          store: inmemory\n      storage:\n        filesystem:\n          chunks_directory: /loki/chunks\n          rules_directory: /loki/rules\n    schema_config:\n      configs:\n      - from: \"2024-01-01\"\n        store: tsdb\n        object_store: filesystem\n        schema: v13\n        index:\n          prefix: index_\n          period: 24h\n    limits_config:\n      retention_period: ${LOKI_RETENTION}\n      # Without a sign-in, any app of the project could ask Loki to delete logs.\n      deletion_mode: disabled\n    compactor:\n      working_directory: /loki/compactor\n      retention_enabled: true\n      delete_request_store: filesystem\n    analytics:\n      reporting_enabled: false\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: loki\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/loki/\nspec:\n  replicas: 1\n  strategy:\n    type: Recreate\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: loki\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: loki\n        app.kubernetes.io/name: loki\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 10001\n        runAsGroup: 10001\n        fsGroup: 10001\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: loki\n        image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e\n        args:\n        - -config.file=/etc/loki/loki.yaml\n        - -config.expand-env=true\n        env:\n        - name: LOKI_RETENTION\n          value: 30d\n        # Go collects garbage more often near this value, before the kernel stops the container.\n        - name: GOMEMLIMIT\n          valueFrom:\n            resourceFieldRef:\n              resource: limits.memory\n        ports:\n        - name: http\n          containerPort: 3100\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 50m\n            memory: 192Mi\n          limits:\n            cpu: '1'\n            memory: 1Gi\n        volumeMounts:\n        - name: config\n          mountPath: /etc/loki\n          readOnly: true\n        - name: data\n          mountPath: /loki\n        startupProbe:\n          httpGet:\n            path: /ready\n            port: http\n          periodSeconds: 5\n          failureThreshold: 120\n        readinessProbe:\n          httpGet:\n            path: /ready\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /loki/api/v1/status/buildinfo\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: config\n        configMap:\n          name: loki-config\n      - name: data\n        persistentVolumeClaim:\n          claimName: loki-data\n      terminationGracePeriodSeconds: 60\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: loki\nspec:\n  selector:\n    app.kubernetes.io/name: loki\n  ports:\n  - name: http\n    port: 3100\n    targetPort: http\n---\n# Loki has no sign-in: only the pods of this namespace reach it.\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: loki-access\nspec:\n  podSelector:\n    matchLabels:\n      templates.zeabur.com/template: loki\n      app.kubernetes.io/name: loki\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector: {}\n    ports:\n    - {port: 3100, protocol: TCP}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "loki",
+          "kind": "Deployment",
+          "memory": "52Mi",
+          "cpu": "4m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "grafana/loki",
+          "version": "3.7.11",
+          "digest": "sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e"
+        }
+      ],
+      "sourceDigest": "h1:DBUC/HE01RXRXkvdIlkYonmHrInviDUkRuyNhWu22jY=",
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

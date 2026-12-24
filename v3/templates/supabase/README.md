@@ -13,7 +13,7 @@ The template leaves out Edge Functions, the Logflare analytics and log pipeline,
 ## Getting started
 
 1. In Zeabur OSS, open the `supabase` service. When **Overview** shows its replica as ready, the gateway is up. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `supabase.example.com`. The other services take a minute or two longer on the first start, while the database runs its first-start scripts.
-2. Open the domain to sign in to Studio. The user is `supabase`. Get the password from the `supabase` service: open **Variables**, click `supabase-secrets` under **From config files and secrets**, and click the eye icon next to `dashboard-password`. Without Zeabur OSS, read it with kubectl:
+2. Open the domain to sign in to Studio. The user is `supabase`. Get the password from the `supabase` service: open **Variables** and click the eye icon next to `DASHBOARD_PASSWORD`. Without Zeabur OSS, read it with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret supabase-secrets -o jsonpath='{.data.dashboard-password}' | base64 -d
@@ -38,11 +38,11 @@ Every table in the `public` schema is reachable through the API with the `anon` 
 
 ### Send sign-up email
 
-Email sign-up is on, but no mail server is set, so Supabase cannot send confirmation mail and new users cannot confirm their address. Open **Variables** on the `supabase-auth` service and add `GOTRUE_SMTP_HOST`, `GOTRUE_SMTP_PORT`, `GOTRUE_SMTP_USER`, `GOTRUE_SMTP_PASS`, `GOTRUE_SMTP_ADMIN_EMAIL` and `GOTRUE_SMTP_SENDER_NAME`. Review and apply, then click **Restart**. To close sign-up instead, set `GOTRUE_DISABLE_SIGNUP` to `true`. See [Configuring SMTP](https://supabase.com/docs/guides/self-hosting/docker#configuring-an-email-server) in the Supabase docs.
+Email sign-up is on, but no mail server is set, so Supabase cannot send confirmation mail and new users cannot confirm their address. Open **Variables** on the `supabase-auth` service, click **Edit** and add `GOTRUE_SMTP_HOST`, `GOTRUE_SMTP_PORT`, `GOTRUE_SMTP_USER`, `GOTRUE_SMTP_PASS`, `GOTRUE_SMTP_ADMIN_EMAIL` and `GOTRUE_SMTP_SENDER_NAME`. Click **Save** and confirm. The service restarts by itself. To close sign-up instead, set `GOTRUE_DISABLE_SIGNUP` to `true`. See [Configuring SMTP](https://supabase.com/docs/guides/self-hosting/docker#configuring-an-email-server) in the Supabase docs.
 
 ### Change the Studio password
 
-Open **Variables** on the `supabase` service, click `supabase-secrets` and enter a new value for `dashboard-password`. Review and apply, then click **Restart** on the `supabase` service.
+Open **Variables** on the `supabase` service, click **Edit**, then **Edit in the secret** below `DASHBOARD_PASSWORD`. Enter a new value for `dashboard-password`, then click **Add to changes** and **Save**. In the window that opens, click **Save values**. Then click **Restart** at the top of the `supabase` service page.
 
 ### Change the JWT secret
 

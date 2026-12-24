@@ -1,0 +1,246 @@
+{
+  "id": "verdaccio",
+  "sourceDigest": "h1:ajosa0GHFRpUSiMpp2SY9t7EdljNjKQVWPObMVLs7PU=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.",
+        "label": "Domain",
+        "locales": {
+          "zh-CN": {
+            "description": "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。",
+            "label": "域名"
+          },
+          "zh-TW": {
+            "description": "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。",
+            "label": "網域"
+          }
+        },
+        "name": "domain",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/rules/0/host",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/tls/0/hosts/0",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "verdaccio"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The cert-manager ClusterIssuer that signs the certificate of the domain.",
+        "label": "Certificate issuer",
+        "locales": {
+          "zh-CN": {
+            "description": "为域名签发证书的 cert-manager ClusterIssuer。",
+            "label": "证书签发者"
+          },
+          "zh-TW": {
+            "description": "替網域簽發憑證的 cert-manager ClusterIssuer。",
+            "label": "憑證簽發者"
+          }
+        },
+        "name": "clusterIssuer",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/annotations/cert-manager.io~1cluster-issuer",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "verdaccio"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Password of the user admin, for npm login and the web page.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "password",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "verdaccio-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://verdaccio.org/docs/what-is-verdaccio",
+      "homepage": "https://verdaccio.org/",
+      "license": "MIT",
+      "locales": {
+        "zh-CN": {
+          "summary": "存放自家包的私有 npm registry，也能转发 npmjs.org 的包。"
+        },
+        "zh-TW": {
+          "summary": "放自家套件的私有 npm registry，也能轉送 npmjs.org 的套件。"
+        }
+      },
+      "name": "Verdaccio",
+      "summary": "A private npm registry for your own packages, which also passes on the packages of npmjs.org.",
+      "version": "6.11.5"
+    },
+    "requires": [
+      {
+        "component": "traefik"
+      },
+      {
+        "component": "cert-manager"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "Verdaccio 不用 root 权限运行，根文件系统只读。外人不能注册，安装和发布包都要先登录。"
+        },
+        "zh-TW": {
+          "summary": "Verdaccio 不用 root 權限執行，根檔案系統唯讀。外人不能註冊，安裝和發布套件都要先登入。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "令牌要放在 CI 的机密变量，不要放进仓库。要限制谁能发布，在配置文件的 packages 填上用户名。",
+              "risk": "每个用户都能发布和删除所有包。拿到密码或 npm 令牌的人，可以把有害的代码放进你的包。"
+            },
+            "zh-TW": {
+              "mitigation": "權杖要放在 CI 的機密變數，不要放進儲存庫。要限制誰能發布，在設定檔的 packages 填上使用者名稱。",
+              "risk": "每個使用者都能發布和刪除所有套件。拿到密碼或 npm 權杖的人，可以把有害的程式碼放進你的套件。"
+            }
+          },
+          "mitigation": "Keep the token in the secret store of your CI, not in the repository. To limit who can publish, name the users under packages in the config file.",
+          "risk": "Every user can publish and delete every package. Whoever gets a password or an npm token can put harmful code into your packages."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "自家的包都放在同一个 scope，例如 @yourcompany，并让这个 scope 不再查询 npmjs.org。做法见说明。",
+              "risk": "Verdaccio 也会向 npmjs.org 查询每个包。有人可能在那里发布同名而版本更高的包，你的构建就可能装到它。"
+            },
+            "zh-TW": {
+              "mitigation": "自家套件都放在同一個 scope，例如 @yourcompany，並讓這個 scope 不再查詢 npmjs.org。做法見說明。",
+              "risk": "Verdaccio 也會向 npmjs.org 查詢每個套件。有人可能在那裡發布同名而版本更高的套件，你的建置就可能裝到它。"
+            }
+          },
+          "mitigation": "Publish your packages under one scope, such as @yourcompany, and stop asking npmjs.org for that scope. The README shows how.",
+          "risk": "Verdaccio also asks npmjs.org for each package. Someone can publish a package there with the name of one of yours and a higher version, and your builds may then install it."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "包的源代码要保存在 Git，并在卷满之前扩大容量。",
+              "risk": "自家的包、用户和从 npmjs.org 下载的包都存在同一个卷。卷丢失，自家的包就会丢失；卷满了，就不能发布。"
+            },
+            "zh-TW": {
+              "mitigation": "套件的原始碼要保存在 Git，並在磁碟區滿之前加大容量。",
+              "risk": "自家套件、使用者和 npmjs.org 套件的複本都存在同一個磁碟區。磁碟區遺失，自家套件就會不見；磁碟區滿了，就不能發布。"
+            }
+          },
+          "mitigation": "Keep the source of your packages in Git, and make the volume larger before it is full.",
+          "risk": "One volume holds your packages, the users and a copy of each package from npmjs.org. If it is lost, your own packages are lost. If it is full, publishing fails."
+        }
+      ],
+      "summary": "Verdaccio runs without root rights and with a read-only filesystem. Nobody can sign up, and people must sign in to install or publish a package."
+    },
+    "services": [
+      {
+        "name": "verdaccio",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 4873
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "1Gi"
+          },
+          "requests": {
+            "cpu": "50m",
+            "memory": "128Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: verdaccio-config\ndata:\n  config.yaml: |\n    storage: /verdaccio/storage/data\n    plugins: /verdaccio/plugins\n    web:\n      title: Verdaccio\n    auth:\n      htpasswd:\n        file: /verdaccio/storage/htpasswd\n        # Nobody can sign up.\n        max_users: -1\n    uplinks:\n      npmjs:\n        url: https://registry.npmjs.org/\n    # Verdaccio uses the first entry that matches the name of a package.\n    packages:\n      '@*/*':\n        access: $authenticated\n        publish: $authenticated\n        unpublish: $authenticated\n        proxy: npmjs\n      '**':\n        access: $authenticated\n        publish: $authenticated\n        unpublish: $authenticated\n        proxy: npmjs\n    max_body_size: 100mb\n    middlewares:\n      audit:\n        enabled: true\n    log: {type: stdout, format: pretty, level: http}\n---\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: verdaccio-storage\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 10Gi\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: verdaccio\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/verdaccio/\nspec:\n  replicas: 1\n  revisionHistoryLimit: 3\n  # Verdaccio keeps the list of packages in one file on the volume.\n  strategy: {type: Recreate}\n  selector:\n    matchLabels: {app.kubernetes.io/name: verdaccio}\n  template:\n    metadata:\n      labels: {app.kubernetes.io/name: verdaccio, templates.zeabur.com/template: verdaccio}\n    spec:\n      automountServiceAccountToken: false\n      # Verdaccio reads VERDACCIO_PORT, which Kubernetes otherwise sets to the\n      # address of the Service.\n      enableServiceLinks: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 10001\n        runAsGroup: 10001\n        fsGroup: 10001\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile: {type: RuntimeDefault}\n      initContainers:\n        # Writes the user admin with the password of the Secret, and keeps the\n        # other users.\n        - name: admin\n          image: docker.io/verdaccio/verdaccio:6.11.5@sha256:f403915a0c8b3e943cb81ca590c265baf6b5ca016d8e83233b7f53a66a99423b\n          command:\n            - node\n            - -e\n            - |\n              const fs = require(\"node:fs\");\n              const bcrypt = require(\"/usr/local/lib/node_modules/verdaccio/node_modules/bcryptjs\");\n              const file = \"/verdaccio/storage/htpasswd\";\n              const others = fs.existsSync(file)\n                ? fs.readFileSync(file, \"utf8\").split(\"\\n\").filter((l) => l && !l.startsWith(\"admin:\"))\n                : [];\n              const admin = \"admin:\" + bcrypt.hashSync(process.env.ADMIN_PASSWORD, 10);\n              fs.writeFileSync(file + \".new\", [admin, ...others].join(\"\\n\") + \"\\n\", { mode: 0o600 });\n              fs.renameSync(file + \".new\", file);\n          env:\n            - name: ADMIN_PASSWORD\n              valueFrom:\n                secretKeyRef: {name: verdaccio-secrets, key: password}\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 10m, memory: 64Mi}\n            limits: {cpu: 500m, memory: 128Mi}\n          volumeMounts:\n            - {name: storage, mountPath: /verdaccio/storage}\n      containers:\n        - name: verdaccio\n          image: docker.io/verdaccio/verdaccio:6.11.5@sha256:f403915a0c8b3e943cb81ca590c265baf6b5ca016d8e83233b7f53a66a99423b\n          ports: [{name: http, containerPort: 4873}]\n          env:\n            # Verdaccio does not read it. It shows the password on the Variables\n            # tab of the service.\n            - name: ADMIN_PASSWORD\n              valueFrom:\n                secretKeyRef: {name: verdaccio-secrets, key: password}\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 50m, memory: 128Mi}\n            limits: {cpu: \"1\", memory: 1Gi}\n          startupProbe:\n            httpGet: {path: /-/ping, port: http}\n            periodSeconds: 2\n            failureThreshold: 60\n          readinessProbe:\n            httpGet: {path: /-/ping, port: http}\n            periodSeconds: 10\n            timeoutSeconds: 5\n          livenessProbe:\n            httpGet: {path: /-/ping, port: http}\n            periodSeconds: 20\n            timeoutSeconds: 5\n            failureThreshold: 6\n          volumeMounts:\n            - {name: storage, mountPath: /verdaccio/storage}\n            - {name: config, mountPath: /verdaccio/conf, readOnly: true}\n            - {name: tmp, mountPath: /tmp}\n      volumes:\n        - name: storage\n          persistentVolumeClaim: {claimName: verdaccio-storage}\n        - name: config\n          configMap: {name: verdaccio-config}\n        - name: tmp\n          emptyDir: {sizeLimit: 256Mi}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: verdaccio\nspec:\n  selector: {app.kubernetes.io/name: verdaccio}\n  ports: [{name: http, port: 4873, targetPort: http}]\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: verdaccio\n  annotations:\n    cert-manager.io/cluster-issuer: letsencrypt\nspec:\n  ingressClassName: traefik\n  tls:\n    - hosts: [example.com]\n      secretName: verdaccio-tls\n  rules:\n    - host: example.com\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: verdaccio\n                port: {name: http}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "verdaccio",
+          "kind": "Deployment",
+          "memory": "63Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/verdaccio/verdaccio",
+          "version": "6.11.5",
+          "digest": "sha256:f403915a0c8b3e943cb81ca590c265baf6b5ca016d8e83233b7f53a66a99423b"
+        }
+      ],
+      "sourceDigest": "h1:ajosa0GHFRpUSiMpp2SY9t7EdljNjKQVWPObMVLs7PU=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

@@ -343,8 +343,8 @@
         {
           "workload": "n8n",
           "kind": "Deployment",
-          "memory": "355Mi",
-          "cpu": "3m"
+          "memory": "340Mi",
+          "cpu": "4m"
         },
         {
           "workload": "task-runner",
@@ -368,9 +368,9 @@
       "sourceDigest": "h1:vV/qse87p+NlPKQ3WQ1V77QGYDyNTawd+sAtd5la56k=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     }
   ],
   "readmes": [

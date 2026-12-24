@@ -1,0 +1,232 @@
+{
+  "id": "crawl4ai",
+  "sourceDigest": "h1:QoWAZyUT5dp93Cztaswk4LuKJRP4acSGkfqNq5WFQSA=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.",
+        "label": "Domain",
+        "locales": {
+          "zh-CN": {
+            "description": "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。",
+            "label": "域名"
+          },
+          "zh-TW": {
+            "description": "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。",
+            "label": "網域"
+          }
+        },
+        "name": "domain",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/rules/0/host",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/tls/0/hosts/0",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "crawl4ai"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The cert-manager ClusterIssuer that signs the certificate of the domain.",
+        "label": "Certificate issuer",
+        "locales": {
+          "zh-CN": {
+            "description": "为域名签发证书的 cert-manager ClusterIssuer。",
+            "label": "证书签发者"
+          },
+          "zh-TW": {
+            "description": "替網域簽發憑證的 cert-manager ClusterIssuer。",
+            "label": "憑證簽發者"
+          }
+        },
+        "name": "clusterIssuer",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/annotations/cert-manager.io~1cluster-issuer",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "crawl4ai"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Every call to the API needs this token.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "apiToken",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "api-token",
+          "name": "crawl4ai-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://docs.crawl4ai.com/",
+      "homepage": "https://crawl4ai.com/",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "用真正的浏览器打开网页，转成干净的 Markdown 给 AI 应用使用。"
+        },
+        "zh-TW": {
+          "summary": "用真正的瀏覽器打開網頁，轉成乾淨的 Markdown 給 AI 應用使用。"
+        }
+      },
+      "name": "Crawl4AI",
+      "summary": "Opens web pages in a real browser and returns them as clean Markdown for AI apps.",
+      "version": "0.9.6"
+    },
+    "requires": [
+      {
+        "component": "traefik"
+      },
+      {
+        "component": "cert-manager"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "Crawl4AI 不用 root 权限运行，根文件系统只读。调用 API 都要有令牌。服务器会拒绝私有网络和集群内部的地址。"
+        },
+        "zh-TW": {
+          "summary": "Crawl4AI 不用 root 權限執行，根檔案系統唯讀。呼叫 API 都要有權杖。伺服器會拒絕私有網路和叢集內部的位址。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "令牌只交给自己的应用，也不要设置 CRAWL4AI_ALLOW_INTERNAL_URLS。模板没有限制对外连接。要让别人发送网址进来之前，请先添加 egress NetworkPolicy，拦截私有地址范围。",
+              "risk": "有令牌的人可以让服务器打开任何公开网址。万一 Crawl4AI 的检查失效，浏览器也能连到集群里的服务和云端的 metadata 地址（SSRF）。"
+            },
+            "zh-TW": {
+              "mitigation": "權杖只交給自己的應用程式，也不要設定 CRAWL4AI_ALLOW_INTERNAL_URLS。範本沒有限制對外連線。要讓別人送網址進來之前，請先加上 egress NetworkPolicy，擋掉私有位址範圍。",
+              "risk": "有權杖的人可以讓伺服器打開任何公開網址。萬一 Crawl4AI 的檢查失效，瀏覽器也能連到叢集裡的服務和雲端的 metadata 位址（SSRF）。"
+            }
+          },
+          "mitigation": "Give the token only to your own apps, and leave CRAWL4AI_ALLOW_INTERNAL_URLS unset. The template does not limit outbound traffic. Add an egress NetworkPolicy that blocks private ranges before you let other people send addresses.",
+          "risk": "Whoever has the token can make the server open any public address. If this check in Crawl4AI fails, the browser can also reach services in your cluster and the metadata address of your cloud (SSRF)."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "容器没有 root 权限、没有 Kubernetes 令牌，也没有会保留数据的存储空间。有新版本时请尽快更新。",
+              "risk": "Chromium 没有开启自己的沙箱（--no-sandbox），这是 Crawl4AI 的默认设置。恶意网页如果攻破浏览器，就能进入容器，读到令牌和 AI 服务的密钥。"
+            },
+            "zh-TW": {
+              "mitigation": "容器沒有 root 權限、沒有 Kubernetes 權杖，也沒有會保留資料的儲存空間。有新版本時請盡快更新。",
+              "risk": "Chromium 沒有開啟自己的沙箱（--no-sandbox），這是 Crawl4AI 的預設。惡意網頁如果攻破瀏覽器，就能進到容器，讀到權杖和 AI 服務的金鑰。"
+            }
+          },
+          "mitigation": "The container has no root rights, no Kubernetes token and no volume that stays. Install new versions soon.",
+          "risk": "Chromium runs without its own sandbox (--no-sandbox), as Crawl4AI ships it. A hostile page that breaks out of the browser gets into the container, where it can read the token and your AI provider key."
+        }
+      ],
+      "summary": "Crawl4AI runs without root rights and with a read-only filesystem. Every call to the API needs a token. The server refuses private and cluster addresses."
+    },
+    "services": [
+      {
+        "name": "crawl4ai",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 11235
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "2",
+            "memory": "4Gi"
+          },
+          "requests": {
+            "cpu": "250m",
+            "memory": "1Gi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: crawl4ai-config\ndata:\n  # Replaces the config.yml of the image; the server fills in its defaults.\n  config.yml: |\n    app: {host: \"0.0.0.0\"}\n    security: {enabled: true}\n    crawler:\n      pool:\n        max_pages: 10\n    limits:\n      max_body_bytes: 10485760\n      max_pages: 100\n      max_depth: 5\n      wall_clock_s: 300\n      queue: {maxsize: 1000, workers: 4, per_principal: 0}\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: crawl4ai\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/crawl4ai/\nspec:\n  replicas: 1\n  revisionHistoryLimit: 2\n  strategy: {type: Recreate}\n  selector:\n    matchLabels: {app.kubernetes.io/name: crawl4ai}\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: crawl4ai\n        app.kubernetes.io/name: crawl4ai\n    spec:\n      automountServiceAccountToken: false\n      # Kubernetes would otherwise set CRAWL4AI_PORT to the address of the Service.\n      enableServiceLinks: false\n      terminationGracePeriodSeconds: 45\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 999\n        runAsGroup: 999\n        fsGroup: 999\n        seccompProfile: {type: RuntimeDefault}\n      containers:\n        - name: crawl4ai\n          image: docker.io/unclecode/crawl4ai:0.9.6@sha256:4603d7c4d69769673dfa1214fa9abbcac2a874d4d9af07d784782af528b65c68\n          imagePullPolicy: IfNotPresent\n          securityContext:\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          ports:\n            - {name: http, containerPort: 11235}\n          env:\n            - name: CRAWL4AI_API_TOKEN\n              valueFrom:\n                secretKeyRef: {name: crawl4ai-secrets, key: api-token}\n            # The default address needs IPv6 on the node.\n            - {name: GUNICORN_BIND, value: \"0.0.0.0:11235\"}\n            - {name: HOME, value: /tmp/home}\n            - {name: PLAYWRIGHT_BROWSERS_PATH, value: /home/appuser/.cache/ms-playwright}\n          resources:\n            requests: {cpu: 250m, memory: 1Gi, ephemeral-storage: 256Mi}\n            limits: {cpu: \"2\", memory: 4Gi, ephemeral-storage: 4Gi}\n          startupProbe:\n            httpGet: {path: /health, port: http}\n            periodSeconds: 5\n            timeoutSeconds: 5\n            failureThreshold: 60\n          readinessProbe:\n            httpGet: {path: /health, port: http}\n            periodSeconds: 10\n            timeoutSeconds: 5\n          livenessProbe:\n            httpGet: {path: /health, port: http}\n            periodSeconds: 20\n            timeoutSeconds: 10\n            failureThreshold: 6\n          volumeMounts:\n            - {name: tmp, mountPath: /tmp}\n            - {name: redis, mountPath: /var/lib/redis}\n            - {name: outputs, mountPath: /var/lib/crawl4ai/outputs}\n            - {name: shm, mountPath: /dev/shm}\n            - {name: config, mountPath: /app/config.yml, subPath: config.yml, readOnly: true}\n      volumes:\n        - {name: tmp, emptyDir: {sizeLimit: 1Gi}}\n        - {name: redis, emptyDir: {sizeLimit: 512Mi}}\n        - {name: outputs, emptyDir: {sizeLimit: 2Gi}}\n        - {name: shm, emptyDir: {medium: Memory, sizeLimit: 256Mi}}\n        - {name: config, configMap: {name: crawl4ai-config}}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: crawl4ai\nspec:\n  selector: {app.kubernetes.io/name: crawl4ai}\n  ports:\n    - {name: http, port: 11235, targetPort: http}\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: crawl4ai\n  annotations:\n    cert-manager.io/cluster-issuer: letsencrypt\nspec:\n  ingressClassName: traefik\n  tls:\n    - hosts: [example.com]\n      secretName: crawl4ai-tls\n  rules:\n    - host: example.com\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: crawl4ai\n                port: {name: http}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crawl4ai",
+          "kind": "Deployment",
+          "memory": "538Mi",
+          "cpu": "6m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/unclecode/crawl4ai",
+          "version": "0.9.6",
+          "digest": "sha256:4603d7c4d69769673dfa1214fa9abbcac2a874d4d9af07d784782af528b65c68"
+        }
+      ],
+      "sourceDigest": "h1:QoWAZyUT5dp93Cztaswk4LuKJRP4acSGkfqNq5WFQSA=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

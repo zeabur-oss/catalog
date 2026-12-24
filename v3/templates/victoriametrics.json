@@ -1,0 +1,372 @@
+{
+  "id": "victoriametrics",
+  "sourceDigest": "h1:oD2q9ri2VbAFgTFD+hrZoQ5OwDRRP8YA0EOVRVnxmSk=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "groups": [
+      {
+        "description": "The disk space and memory of the store.",
+        "label": "Resources",
+        "locales": {
+          "zh-CN": {
+            "description": "指标用多少磁盘空间和内存。",
+            "label": "资源"
+          },
+          "zh-TW": {
+            "description": "指標用多少磁碟空間和記憶體。",
+            "label": "資源"
+          }
+        },
+        "name": "resources"
+      }
+    ],
+    "inputs": [
+      {
+        "description": "Name of the store in the project, such as victoriametrics. Apps connect to the address with this name.",
+        "label": "Name",
+        "locales": {
+          "zh-CN": {
+            "description": "在项目里的名称，例如 victoriametrics。应用程序用这个名称作为地址连接。",
+            "label": "名称"
+          },
+          "zh-TW": {
+            "description": "在專案裡的名稱，例如 victoriametrics。應用程式用這個名稱當位址連線。",
+            "label": "名稱"
+          }
+        },
+        "name": "name",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/name",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "kind": "ServiceAccount",
+              "name": "victoriametrics"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/name",
+                "value": "$value-scrape"
+              }
+            ],
+            "target": {
+              "kind": "ConfigMap",
+              "name": "victoriametrics-scrape"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/name",
+                "value": "$value-auth"
+              }
+            ],
+            "target": {
+              "kind": "Secret",
+              "name": "victoriametrics-auth"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/name",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/serviceAccountName",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/configMaps/0",
+                "value": "$value-scrape"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/extraArgs/promscrape.config",
+                "value": "/etc/vm/configs/$value-scrape/scrape.yaml"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/extraEnvs/0/valueFrom/secretKeyRef/name",
+                "value": "$value-auth"
+              }
+            ],
+            "target": {
+              "group": "operator.victoriametrics.com",
+              "kind": "VMSingle",
+              "name": "victoriametrics"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "victoriametrics",
+          "pattern": "^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "How long metrics stay, such as 30d (30 days), 12w (12 weeks) or 1y (1 year). Older metrics are deleted.",
+        "label": "Keep metrics for",
+        "locales": {
+          "zh-CN": {
+            "description": "指标保留多久，例如 30d（30 天）、12w（12 周）或 1y（1 年）。更旧的指标会删除。",
+            "label": "保留多久"
+          },
+          "zh-TW": {
+            "description": "指標保留多久，例如 30d（30 天）、12w（12 週）或 1y（1 年）。更舊的指標會刪除。",
+            "label": "保留多久"
+          }
+        },
+        "name": "retention",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/retentionPeriod",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "operator.victoriametrics.com",
+              "kind": "VMSingle",
+              "name": "victoriametrics"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "30d",
+          "maxLength": 6,
+          "pattern": "^[1-9][0-9]*[dwy]$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Size of the volume that keeps the metrics, such as 10Gi.",
+        "group": "resources",
+        "label": "Disk space",
+        "locales": {
+          "zh-CN": {
+            "description": "存放指标的卷大小，例如 10Gi。",
+            "label": "磁盘空间"
+          },
+          "zh-TW": {
+            "description": "存放指標的磁碟區大小，例如 10Gi。",
+            "label": "磁碟空間"
+          }
+        },
+        "name": "storage",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/storage/resources/requests/storage",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "operator.victoriametrics.com",
+              "kind": "VMSingle",
+              "name": "victoriametrics"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "10Gi",
+          "pattern": "^[1-9][0-9]{0,5}(Mi|Gi|Ti)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The most memory the store may use, such as 512Mi or 1Gi. At least 128Mi. More metrics need more memory.",
+        "group": "resources",
+        "label": "Memory limit",
+        "locales": {
+          "zh-CN": {
+            "description": "最多可以用多少内存，例如 512Mi 或 1Gi，最少 128Mi。指标越多，需要的内存越多。",
+            "label": "内存上限"
+          },
+          "zh-TW": {
+            "description": "最多可以用多少記憶體，例如 512Mi 或 1Gi，最少 128Mi。指標越多，需要的記憶體越多。",
+            "label": "記憶體上限"
+          }
+        },
+        "name": "memoryLimit",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/resources/limits/memory",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "operator.victoriametrics.com",
+              "kind": "VMSingle",
+              "name": "victoriametrics"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "512Mi",
+          "maxLength": 12,
+          "pattern": "^((12[89]|1[3-9][0-9]|[2-9][0-9]{2}|[1-9][0-9]{3,5})Mi|[1-9][0-9]{0,3}Gi)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Password of the user admin, for the web page, for apps that send metrics and for Grafana.",
+        "generate": {
+          "bytes": 24,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "password",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{32}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "victoriametrics-auth"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/",
+      "homepage": "https://victoriametrics.com/products/open-source/",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "存放单个项目指标的服务，可搭配 Prometheus 和 Grafana 使用。"
+        },
+        "zh-TW": {
+          "summary": "存放單一專案指標的服務，可搭配 Prometheus 和 Grafana 使用。"
+        }
+      },
+      "name": "VictoriaMetrics",
+      "summary": "A store for the metrics of one project, which works with Prometheus and Grafana.",
+      "version": "v1.158.0"
+    },
+    "requires": [
+      {
+        "component": "victoria-metrics-operator"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "VictoriaMetrics operator 用 UID 1000 运行这个服务，根文件系统只读，没有 Kubernetes 令牌，也没有额外的系统权限。每个请求都要有生成的密码。没有对外的网址。"
+        },
+        "zh-TW": {
+          "summary": "VictoriaMetrics operator 用 UID 1000 執行這個服務，根檔案系統唯讀，沒有 Kubernetes 權杖，也沒有額外的系統權限。每個請求都要有產生的密碼。沒有對外的網址。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "密码只给要发送指标的应用程序和 Grafana。要加公开域名时，请使用 HTTPS。",
+              "risk": "只有一组账号密码，拿到的人就能读取、写入和删除所有指标。项目里的应用程序在集群内用 HTTP 传送这组密码，没有加密。"
+            },
+            "zh-TW": {
+              "mitigation": "密碼只給要傳送指標的應用程式和 Grafana。要加公開網域時，請使用 HTTPS。",
+              "risk": "只有一組帳號密碼，拿到的人就能讀取、寫入和刪除所有指標。專案裡的應用程式在叢集內用 HTTP 傳送這組密碼，沒有加密。"
+            }
+          },
+          "mitigation": "Give the password only to apps that send metrics and to Grafana. If you add a public domain, use HTTPS.",
+          "risk": "One user name and password covers everything: who has it can read, add and delete all metrics. Apps in the project send it over plain HTTP inside the cluster."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "按照要保留的时间选择够大的卷。不能失去历史指标时，请备份卷。删除服务时会保留卷。",
+              "risk": "数据只有一份，放在一个卷里，也没有备份。服务重启时收不到新指标，卷坏了就会失去所有指标。卷快满时，服务会停止接收新指标。"
+            },
+            "zh-TW": {
+              "mitigation": "依照要保留的時間選擇夠大的磁碟區。不能失去歷史指標時，請備份磁碟區。刪除服務時會保留磁碟區。",
+              "risk": "資料只有一份，放在一個磁碟區裡，也沒有備份。服務重新啟動時收不到新指標，磁碟區壞了就會失去所有指標。磁碟區快滿時，服務會停止接收新指標。"
+            }
+          },
+          "mitigation": "Choose a volume that fits the time you keep metrics. Back up the volume if you cannot lose the history. Deleting the store keeps its volume.",
+          "risk": "There is one copy of the store on one volume, and no backup. New metrics are refused while it restarts, and all metrics are lost with the volume. When the volume is almost full, the store stops taking new metrics."
+        }
+      ],
+      "summary": "The VictoriaMetrics operator runs the store as UID 1000 with a read-only root filesystem, no Kubernetes token and no extra system privileges. Every request needs the generated password. There is no public address."
+    },
+    "services": [
+      {
+        "name": "victoriametrics",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8428
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "512Mi"
+          },
+          "requests": {
+            "cpu": "50m",
+            "memory": "128Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: victoriametrics\nautomountServiceAccountToken: false\n---\n# VictoriaMetrics reads this file again every 30 seconds.\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: victoriametrics-scrape\ndata:\n  scrape.yaml: |\n    # To collect the metrics of an app, remove the # signs below. In targets,\n    # write the Service name of the app and the port that serves /metrics.\n    scrape_configs:\n    #  - job_name: my-app\n    #    static_configs:\n    #      - targets: [\"my-app:8080\"]\n---\napiVersion: operator.victoriametrics.com/v1beta1\nkind: VMSingle\nmetadata:\n  name: victoriametrics\nspec:\n  image:\n    repository: victoriametrics/victoria-metrics\n    tag: v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af\n  # The Deployment, Service and volume get the name of this object, without the prefix vmsingle-.\n  useLegacyNaming: true\n  port: \"8428\"\n  managedMetadata:\n    annotations:\n      org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/victoriametrics/\n  podMetadata:\n    labels:\n      templates.zeabur.com/template: victoriametrics\n  # Without this name, the operator creates a ServiceAccount.\n  serviceAccountName: victoriametrics\n  disableAutomountServiceAccountToken: true\n  # The metrics agent of the cluster cannot sign in to this store.\n  disableSelfServiceScrape: true\n  retentionPeriod: 30d\n  storage:\n    accessModes: [ReadWriteOnce]\n    resources:\n      requests:\n        storage: 10Gi\n  configMaps: [victoriametrics-scrape]\n  extraArgs:\n    httpAuth.username: admin\n    promscrape.config: /etc/vm/configs/victoriametrics-scrape/scrape.yaml\n    promscrape.configCheckInterval: 30s\n    # The store keeps its own metrics, so the first query has data.\n    selfScrapeInterval: 30s\n  extraEnvs:\n  - name: httpAuth_password\n    valueFrom:\n      secretKeyRef:\n        name: victoriametrics-auth\n        key: password\n  securityContext:\n    runAsNonRoot: true\n    runAsUser: 1000\n    runAsGroup: 1000\n    fsGroup: 1000\n    fsGroupChangePolicy: OnRootMismatch\n    seccompProfile:\n      type: RuntimeDefault\n    allowPrivilegeEscalation: false\n    readOnlyRootFilesystem: true\n    capabilities:\n      drop: [ALL]\n  resources:\n    requests:\n      cpu: 50m\n      memory: 128Mi\n    limits:\n      cpu: '1'\n      memory: 512Mi\n  startupProbe:\n    httpGet:\n      path: /health\n      port: http\n    periodSeconds: 5\n    failureThreshold: 120\n  readinessProbe:\n    httpGet:\n      path: /health\n      port: http\n    periodSeconds: 10\n  livenessProbe:\n    httpGet:\n      path: /health\n      port: http\n    periodSeconds: 20\n    failureThreshold: 6\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "victoriametrics",
+          "kind": "Deployment",
+          "memory": "25Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:oD2q9ri2VbAFgTFD+hrZoQ5OwDRRP8YA0EOVRVnxmSk=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+        "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
+      },
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

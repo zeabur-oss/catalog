@@ -7,13 +7,13 @@ The site is already installed. The owner account `admin` is created for you, wit
 ## Getting started
 
 1. In Zeabur OSS, open the `wordpress` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**; it is the domain you entered in the install form.
-2. Sign in at `https://<your domain>/wp-admin` as `admin`. Open **Variables**, click `wordpress-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `wordpress-secrets`, key `admin-password`, with kubectl:
+2. Sign in at `https://<your domain>/wp-admin` as `admin`. Open **Variables** and click the eye icon next to `WORDPRESS_ADMIN_PASSWORD`. Without Zeabur OSS, read Secret `wordpress-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret wordpress-secrets -o jsonpath='{.data.admin-password}' | base64 -d
    ```
 
-3. The database is MariaDB. In your project it is the `mariadb` database. WordPress reaches it at Service `mariadb`, port `3306`, with database `zeabur` and user `wordpress`. Connections use TLS. The passwords are in the same Secret, keys `database-password` and `database-root-password`. Open them the same way, or with kubectl:
+3. The database is MariaDB. In your project it is the `mariadb` database. WordPress reaches it at Service `mariadb`, port `3306`, with database `zeabur` and user `wordpress`. Connections use TLS. The passwords are in the same Secret, keys `database-password` and `database-root-password`. On **Variables**, the first one is `WORDPRESS_DB_PASSWORD`. Read both with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret wordpress-secrets -o jsonpath='{.data.database-password}' | base64 -d

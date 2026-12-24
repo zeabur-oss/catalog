@@ -7,7 +7,7 @@
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `coai` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**，就是你在安装表单填写的域名，例如 `coai.example.com`。
-2. 以 `root` 登录。密码是 `root-password` 的值。值从 `coai` 服务获取：打开**环境变量**，在**来自配置文件和机密变量**点击 `coai-secrets`，再点 `root-password` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl：
+2. 以 `root` 登录。密码是 `root-password` 的值。值从 `coai` 服务获取：打开**变量**，点击 `ROOT_PASSWORD` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl：
 
    ```sh
    kubectl -n <namespace> get secret coai-secrets -o jsonpath='{.data.root-password}' | base64 -d

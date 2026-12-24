@@ -1,0 +1,662 @@
+{
+  "id": "langfuse",
+  "sourceDigest": "h1:Oa2NV0IntgMoBwC/amgRH+zKvESdinjYFENGX0QM5HY=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "The domain the app is reached at, such as langfuse.example.com. Its DNS record points to the cluster.",
+        "label": "Domain",
+        "locales": {
+          "zh-CN": {
+            "description": "应用程序的网址，例如 langfuse.example.com。它的 DNS 记录要指向集群。",
+            "label": "域名"
+          },
+          "zh-TW": {
+            "description": "應用程式的網址，例如 langfuse.example.com。它的 DNS 紀錄要指向叢集。",
+            "label": "網域"
+          }
+        },
+        "name": "domain",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/rules/0/host",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/tls/0/hosts/0",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "langfuse"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/0/value",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "langfuse"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/0/value",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "langfuse-worker"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The cert-manager ClusterIssuer that signs the certificate of the domain.",
+        "label": "Certificate issuer",
+        "locales": {
+          "zh-CN": {
+            "description": "为域名签发证书的 cert-manager ClusterIssuer。",
+            "label": "证书签发者"
+          },
+          "zh-TW": {
+            "description": "替網域簽發憑證的 cert-manager ClusterIssuer。",
+            "label": "憑證簽發者"
+          }
+        },
+        "name": "clusterIssuer",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/annotations/cert-manager.io~1cluster-issuer",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "langfuse"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The email you sign in with, such as you@example.com. Langfuse sends no mail to it.",
+        "label": "Your email",
+        "locales": {
+          "zh-CN": {
+            "description": "登录时使用的邮箱，例如 you@example.com。Langfuse 不会往这个地址发邮件。",
+            "label": "你的邮箱"
+          },
+          "zh-TW": {
+            "description": "登入時使用的 Email，例如 you@example.com。Langfuse 不會寄信到這個地址。",
+            "label": "你的 Email"
+          }
+        },
+        "name": "ownerEmail",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/1/value",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "langfuse"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 254,
+          "pattern": "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The first password of your account.",
+        "generate": {
+          "bytes": 24,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "label": "Password",
+        "locales": {
+          "zh-CN": {
+            "description": "你的账号的初始密码。",
+            "label": "密码"
+          },
+          "zh-TW": {
+            "description": "你的帳號的第一組密碼。",
+            "label": "密碼"
+          }
+        },
+        "name": "password",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{32}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "langfuse-secrets"
+        }
+      },
+      {
+        "description": "The part of the public API key after pk-lf-.",
+        "generate": {
+          "bytes": 16,
+          "encoding": "hex",
+          "type": "random"
+        },
+        "name": "publicKey",
+        "schema": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "public-key",
+          "name": "langfuse-secrets"
+        }
+      },
+      {
+        "description": "The part of the secret API key after sk-lf-.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "hex",
+          "type": "random"
+        },
+        "name": "secretKey",
+        "schema": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "secret-key",
+          "name": "langfuse-secrets"
+        }
+      },
+      {
+        "description": "Signs the sessions. A new value signs everybody out.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "sessionSecret",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "session-secret",
+          "name": "langfuse-secrets"
+        }
+      },
+      {
+        "description": "Hashes the API keys. With a new value the existing API keys stop working.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "salt",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "salt",
+          "name": "langfuse-secrets"
+        }
+      },
+      {
+        "description": "Encrypts the stored keys of model providers. Without it they cannot be read.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "hex",
+          "type": "random"
+        },
+        "name": "encryptionKey",
+        "schema": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "encryption-key",
+          "name": "langfuse-secrets"
+        }
+      },
+      {
+        "description": "Password of the ClickHouse database.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "clickhousePassword",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "clickhouse-password",
+          "name": "langfuse-secrets"
+        }
+      },
+      {
+        "description": "Password of the Dragonfly queue.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "redisPassword",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "langfuse-queue"
+        }
+      },
+      {
+        "description": "Access key of the file storage.",
+        "generate": {
+          "bytes": 16,
+          "encoding": "hex",
+          "type": "random"
+        },
+        "name": "s3AccessKey",
+        "schema": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "s3-access-key",
+          "name": "langfuse-secrets"
+        }
+      },
+      {
+        "description": "Secret key of the file storage.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "s3SecretKey",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "s3-secret-key",
+          "name": "langfuse-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://langfuse.com/docs",
+      "homepage": "https://langfuse.com/",
+      "license": "MIT AND LicenseRef-langfuse-ee AND Apache-2.0 AND PostgreSQL AND BUSL-1.1",
+      "licenseUrls": {
+        "LicenseRef-langfuse-ee": "https://github.com/langfuse/langfuse/blob/v4.104.0/ee/LICENSE"
+      },
+      "locales": {
+        "zh-CN": {
+          "summary": "查看 LLM 应用发送和收到的内容，并管理费用、速度、提示词和评估。服务器至少要有 4 GiB 内存。"
+        },
+        "zh-TW": {
+          "summary": "查看 LLM 應用程式送出和收到的內容，並管理費用、速度、提示詞和評估。伺服器至少要有 4 GiB 記憶體。"
+        }
+      },
+      "name": "Langfuse",
+      "summary": "See what your LLM app sends and gets back, with cost, speed, prompts and evaluations. Needs a server with 4 GiB of memory.",
+      "version": "4.104.0"
+    },
+    "requires": [
+      {
+        "component": "traefik"
+      },
+      {
+        "component": "cert-manager"
+      },
+      {
+        "component": "cloudnative-pg"
+      },
+      {
+        "component": "dragonfly-operator"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "所有容器都以非 root 用户运行，根文件系统只读，没有服务账号令牌，多余的权限都去掉了。访客不能注册，数据库和文件存储都要用自动生成的密码。对外连接没有限制。"
+        },
+        "zh-TW": {
+          "summary": "所有容器都以非 root 使用者執行，根檔案系統唯讀，沒有服務帳號權杖，多餘的權限都拿掉了。訪客不能註冊，資料庫和檔案儲存空間都要用自動產生的密碼。對外連線沒有限制。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "只有项目成员能读取追踪记录。请在 SDK 发送前先遮蔽个人数据，并在项目里删除旧的记录。",
+              "risk": "追踪记录含有用户发给 LLM 应用的内容和回答，可能包括个人数据。"
+            },
+            "zh-TW": {
+              "mitigation": "只有專案成員能讀取追蹤紀錄。請在 SDK 送出前先遮蔽個人資料，並在專案裡刪除舊的紀錄。",
+              "risk": "追蹤紀錄含有使用者傳給 LLM 應用程式的內容和回答，可能包括個人資料。"
+            }
+          },
+          "mitigation": "Only members of a project can read its traces. Remove personal data in the SDK before it sends a trace, and delete old traces in the project.",
+          "risk": "Traces hold what people write to your LLM app and what it answers, which can include personal data."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "文件存储只响应用密钥签名过的请求，Langfuse 生成的链接会过期。",
+              "risk": "域名的 /langfuse-files 路径会连到文件存储，因为浏览器和 SDK 要在那里上传和下载文件。"
+            },
+            "zh-TW": {
+              "mitigation": "儲存空間只回應用金鑰簽署過的請求，Langfuse 產生的連結會過期。",
+              "risk": "網域的 /langfuse-files 路徑會連到檔案儲存空間，因為瀏覽器和 SDK 要在那裡上傳和下載檔案。"
+            }
+          },
+          "mitigation": "The storage answers only requests signed with its key. Langfuse creates links that expire.",
+          "risk": "The path /langfuse-files of the domain leads to the file storage, because browsers and SDKs upload and download files there."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "Langfuse 的其他部分是 MIT 许可。启用企业版功能前，请先阅读 ee 的许可条款。",
+              "risk": "Langfuse 的 ee 目录采用商业许可，没有许可密钥时，这些功能不会启用。"
+            },
+            "zh-TW": {
+              "mitigation": "Langfuse 的其他部分是 MIT 授權。啟用企業版功能前，請先閱讀 ee 的授權條款。",
+              "risk": "Langfuse 的 ee 目錄採用商業授權，沒有授權金鑰時，這些功能不會啟用。"
+            }
+          },
+          "mitigation": "The rest of Langfuse is MIT. Read the ee license before you turn on an enterprise feature.",
+          "risk": "The ee directories of Langfuse have a commercial license. Their features stay off without a license key."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "模板说明里有写明许可证。请只在固定版本的授权范围内使用，或另外获得授权。Apache-2.0 的 operator 并不会改变引擎的许可。",
+              "risk": "Dragonfly 引擎采用 BUSL-1.1 许可，源码可看但不算开源。它的附加使用授权不允许你把 Dragonfly 作为托管服务或内存数据库产品提供给第三方。"
+            },
+            "zh-TW": {
+              "mitigation": "範本說明裡有寫明授權。請只在固定版本的授權範圍內使用，或另外取得授權。Apache-2.0 的 operator 並不會改變引擎的授權。",
+              "risk": "Dragonfly 引擎採用 BUSL-1.1 授權，原始碼可看但不算開源。它的額外使用授權不允許你把 Dragonfly 當成託管服務或記憶體資料庫產品提供給第三方。"
+            }
+          },
+          "mitigation": "The template description names the license. Use it only within the pinned license grant, or get a separate license. The Apache-2.0 operator does not change the engine's license.",
+          "risk": "The Dragonfly engine uses the BUSL-1.1 license, which is source-available. Its Additional Use Grant excludes offering Dragonfly to third parties as a hosted or managed service or as an in-memory data store product."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "cloudnative-pg 组件会为每个集群创建对应的 RBAC 权限。其他 Pod 没有令牌。",
+              "risk": "CloudNativePG 的数据库实例会用 operator 创建的身份调用 Kubernetes API。"
+            },
+            "zh-TW": {
+              "mitigation": "cloudnative-pg 元件會為每個叢集建立對應的 RBAC 權限。其他 Pod 沒有權杖。",
+              "risk": "CloudNativePG 的資料庫實例會用 operator 建立的身分呼叫 Kubernetes API。"
+            }
+          },
+          "mitigation": "The cloudnative-pg component creates the RBAC permissions for each cluster. The other Pods have no token.",
+          "risk": "The CloudNativePG database instances call the Kubernetes API with an identity that the operator creates."
+        }
+      ],
+      "summary": "All containers run as non-root users with a read-only root filesystem, no service-account token and all extra capabilities dropped. Visitors cannot sign up. The databases and the file storage ask for generated passwords. Outbound traffic is not limited."
+    },
+    "services": [
+      {
+        "name": "langfuse",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 3000
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "2",
+            "memory": "2Gi"
+          },
+          "requests": {
+            "cpu": "200m",
+            "memory": "768Mi"
+          }
+        }
+      },
+      {
+        "name": "langfuse-worker",
+        "podSecurity": "restricted",
+        "resources": {
+          "limits": {
+            "cpu": "2",
+            "memory": "2Gi"
+          },
+          "requests": {
+            "cpu": "200m",
+            "memory": "512Mi"
+          }
+        }
+      },
+      {
+        "name": "langfuse-clickhouse",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8123
+          },
+          {
+            "name": "native",
+            "port": 9000
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "2",
+            "memory": "4Gi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "512Mi"
+          }
+        }
+      },
+      {
+        "name": "langfuse-s3",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "s3",
+            "port": 8333
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "1Gi"
+          },
+          "requests": {
+            "cpu": "50m",
+            "memory": "128Mi"
+          }
+        }
+      },
+      {
+        "name": "langfuse-db",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "postgresql",
+            "port": 5432
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "1Gi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "256Mi"
+          }
+        }
+      },
+      {
+        "name": "langfuse-dragonfly",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "redis",
+            "port": 6379
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "512Mi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "128Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: langfuse\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/langfuse/\nspec:\n  replicas: 1\n  strategy:\n    type: Recreate\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: langfuse\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: langfuse\n        app.kubernetes.io/name: langfuse\n    spec:\n      automountServiceAccountToken: false\n      # Service links would add variables whose names start with LANGFUSE_.\n      enableServiceLinks: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1001\n        runAsGroup: 1001\n        fsGroup: 1001\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      initContainers:\n      - name: wait-for-services\n        image: docker.io/langfuse/langfuse:4.104.0@sha256:4f72a88205d13b84467f96565af8a587eac76f87831caa40bb56d5f5fea8a2ce\n        command:\n        - node\n        - -e\n        - |\n          const net = require('node:net');\n          const open = (host, port) => new Promise((done) => {\n            const s = net.connect({ host, port, timeout: 3000 });\n            const end = (ok) => { s.destroy(); done(ok); };\n            s.on('connect', () => end(true)).on('error', () => end(false)).on('timeout', () => end(false));\n          });\n          (async () => {\n            for (const [host, port] of [['langfuse-db-rw', 5432], ['langfuse-clickhouse', 9000], ['langfuse-dragonfly', 6379], ['langfuse-s3', 8333]]) {\n              console.log(`waiting for ${host}`);\n              while (!(await open(host, port))) await new Promise((r) => setTimeout(r, 2000));\n            }\n          })();\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 10m\n            memory: 64Mi\n          limits:\n            cpu: 500m\n            memory: 256Mi\n      containers:\n      - name: langfuse\n        image: docker.io/langfuse/langfuse:4.104.0@sha256:4f72a88205d13b84467f96565af8a587eac76f87831caa40bb56d5f5fea8a2ce\n        ports:\n        - name: http\n          containerPort: 3000\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 200m\n            memory: 768Mi\n          limits:\n            cpu: '2'\n            memory: 2Gi\n        env:\n        - name: DOMAIN\n          value: 'example.com'\n        - name: LANGFUSE_INIT_USER_EMAIL\n          value: 'you@example.com'\n        - name: NEXTAUTH_URL\n          value: https://$(DOMAIN)\n        - name: DATABASE_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-db-app\n              key: password\n        # Prisma takes the CA as sslcert; sslaccept=strict verifies it.\n        - name: DATABASE_URL\n          value: postgresql://langfuse:$(DATABASE_PASSWORD)@langfuse-db-rw:5432/langfuse?sslmode=require&sslcert=/db-ca/ca.crt&sslaccept=strict\n        - name: SALT\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: salt\n        - name: ENCRYPTION_KEY\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: encryption-key\n        - name: TELEMETRY_ENABLED\n          value: 'false'\n        - name: CLICKHOUSE_URL\n          value: http://langfuse-clickhouse:8123\n        - name: CLICKHOUSE_MIGRATION_URL\n          value: clickhouse://langfuse-clickhouse:9000\n        - name: CLICKHOUSE_USER\n          value: default\n        - name: CLICKHOUSE_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: clickhouse-password\n        - name: CLICKHOUSE_CLUSTER_ENABLED\n          value: 'false'\n        - name: REDIS_HOST\n          value: langfuse-dragonfly\n        - name: REDIS_PORT\n          value: '6379'\n        - name: REDIS_AUTH\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-queue\n              key: password\n        - name: S3_ACCESS_KEY\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: s3-access-key\n        - name: S3_SECRET_KEY\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: s3-secret-key\n        - name: LANGFUSE_S3_EVENT_UPLOAD_BUCKET\n          value: langfuse-events\n        - name: LANGFUSE_S3_EVENT_UPLOAD_REGION\n          value: us-east-1\n        - name: LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT\n          value: http://langfuse-s3:8333\n        - name: LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID\n          value: $(S3_ACCESS_KEY)\n        - name: LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY\n          value: $(S3_SECRET_KEY)\n        - name: LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE\n          value: 'true'\n        # The Ingress sends the path of this bucket to the storage, so signed links work outside.\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_BUCKET\n          value: langfuse-files\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_REGION\n          value: us-east-1\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT\n          value: https://$(DOMAIN)\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT\n          value: http://langfuse-s3:8333\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_PREFIX\n          value: media/\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID\n          value: $(S3_ACCESS_KEY)\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY\n          value: $(S3_SECRET_KEY)\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE\n          value: 'true'\n        - name: LANGFUSE_S3_BATCH_EXPORT_ENABLED\n          value: 'true'\n        - name: LANGFUSE_S3_BATCH_EXPORT_BUCKET\n          value: langfuse-files\n        - name: LANGFUSE_S3_BATCH_EXPORT_REGION\n          value: us-east-1\n        - name: LANGFUSE_S3_BATCH_EXPORT_ENDPOINT\n          value: http://langfuse-s3:8333\n        - name: LANGFUSE_S3_BATCH_EXPORT_EXTERNAL_ENDPOINT\n          value: https://$(DOMAIN)\n        - name: LANGFUSE_S3_BATCH_EXPORT_PREFIX\n          value: exports/\n        - name: LANGFUSE_S3_BATCH_EXPORT_ACCESS_KEY_ID\n          value: $(S3_ACCESS_KEY)\n        - name: LANGFUSE_S3_BATCH_EXPORT_SECRET_ACCESS_KEY\n          value: $(S3_SECRET_KEY)\n        - name: LANGFUSE_S3_BATCH_EXPORT_FORCE_PATH_STYLE\n          value: 'true'\n        - name: HOSTNAME\n          value: 0.0.0.0\n        - name: NEXTAUTH_SECRET\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: session-secret\n        - name: AUTH_DISABLE_SIGNUP\n          value: 'true'\n        - name: LANGFUSE_DISABLE_SIGNUP_ONBOARDING\n          value: 'true'\n        - name: LANGFUSE_INIT_ORG_ID\n          value: default\n        - name: LANGFUSE_INIT_ORG_NAME\n          value: My organization\n        - name: LANGFUSE_INIT_PROJECT_ID\n          value: default\n        - name: LANGFUSE_INIT_PROJECT_NAME\n          value: My project\n        - name: PUBLIC_KEY\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: public-key\n        - name: SECRET_KEY\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: secret-key\n        - name: LANGFUSE_INIT_PROJECT_PUBLIC_KEY\n          value: pk-lf-$(PUBLIC_KEY)\n        - name: LANGFUSE_INIT_PROJECT_SECRET_KEY\n          value: sk-lf-$(SECRET_KEY)\n        - name: LANGFUSE_INIT_USER_NAME\n          value: Admin\n        - name: LANGFUSE_INIT_USER_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: password\n        volumeMounts:\n        - name: db-ca\n          mountPath: /db-ca\n          readOnly: true\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /api/public/health\n            port: http\n          periodSeconds: 5\n          timeoutSeconds: 5\n          failureThreshold: 120\n        readinessProbe:\n          httpGet:\n            path: /api/public/ready\n            port: http\n          periodSeconds: 10\n          timeoutSeconds: 5\n        livenessProbe:\n          httpGet:\n            path: /api/public/health\n            port: http\n          periodSeconds: 20\n          timeoutSeconds: 10\n          failureThreshold: 6\n      volumes:\n      - name: db-ca\n        secret:\n          secretName: langfuse-db-ca\n          items:\n          - {key: ca.crt, path: ca.crt}\n      - name: tmp\n        emptyDir:\n          sizeLimit: 1Gi\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: langfuse\nspec:\n  selector:\n    app.kubernetes.io/name: langfuse\n  ports:\n  - name: http\n    port: 3000\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: langfuse\n  annotations:\n    cert-manager.io/cluster-issuer: 'letsencrypt'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts: ['example.com']\n    secretName: langfuse-tls\n  rules:\n  - host: 'example.com'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: langfuse\n            port:\n              number: 3000\n      # Browsers and SDKs upload and download files here with signed links.\n      - path: /langfuse-files\n        pathType: Prefix\n        backend:\n          service:\n            name: langfuse-s3\n            port:\n              number: 8333\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: langfuse-worker\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/langfuse/\nspec:\n  replicas: 1\n  strategy:\n    type: Recreate\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: langfuse-worker\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: langfuse\n        app.kubernetes.io/name: langfuse-worker\n    spec:\n      automountServiceAccountToken: false\n      # Service links would add variables whose names start with LANGFUSE_.\n      enableServiceLinks: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1001\n        runAsGroup: 1001\n        fsGroup: 1001\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      initContainers:\n      - name: wait-for-migrations\n        image: docker.io/langfuse/langfuse-worker:4.104.0@sha256:58e98e4bc370dabc22985d20ffc69d40d02cbf80ee1368d0484ea5ef4b904ac0\n        command:\n        - node\n        - -e\n        - |\n          (async () => {\n            console.log('waiting for the migrations of langfuse');\n            const ready = () => fetch('http://langfuse:3000/api/public/ready').then((r) => r.ok, () => false);\n            while (!(await ready())) await new Promise((r) => setTimeout(r, 3000));\n          })();\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 10m\n            memory: 64Mi\n          limits:\n            cpu: 500m\n            memory: 256Mi\n      containers:\n      - name: langfuse-worker\n        image: docker.io/langfuse/langfuse-worker:4.104.0@sha256:58e98e4bc370dabc22985d20ffc69d40d02cbf80ee1368d0484ea5ef4b904ac0\n        ports:\n        - name: http\n          containerPort: 3030\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 200m\n            memory: 512Mi\n          limits:\n            cpu: '2'\n            memory: 2Gi\n        env:\n        - name: DOMAIN\n          value: 'example.com'\n        - name: NEXTAUTH_URL\n          value: https://$(DOMAIN)\n        - name: DATABASE_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-db-app\n              key: password\n        # Prisma takes the CA as sslcert; sslaccept=strict verifies it.\n        - name: DATABASE_URL\n          value: postgresql://langfuse:$(DATABASE_PASSWORD)@langfuse-db-rw:5432/langfuse?sslmode=require&sslcert=/db-ca/ca.crt&sslaccept=strict\n        - name: SALT\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: salt\n        - name: ENCRYPTION_KEY\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: encryption-key\n        - name: TELEMETRY_ENABLED\n          value: 'false'\n        - name: CLICKHOUSE_URL\n          value: http://langfuse-clickhouse:8123\n        - name: CLICKHOUSE_MIGRATION_URL\n          value: clickhouse://langfuse-clickhouse:9000\n        - name: CLICKHOUSE_USER\n          value: default\n        - name: CLICKHOUSE_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: clickhouse-password\n        - name: CLICKHOUSE_CLUSTER_ENABLED\n          value: 'false'\n        - name: REDIS_HOST\n          value: langfuse-dragonfly\n        - name: REDIS_PORT\n          value: '6379'\n        - name: REDIS_AUTH\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-queue\n              key: password\n        - name: S3_ACCESS_KEY\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: s3-access-key\n        - name: S3_SECRET_KEY\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: s3-secret-key\n        - name: LANGFUSE_S3_EVENT_UPLOAD_BUCKET\n          value: langfuse-events\n        - name: LANGFUSE_S3_EVENT_UPLOAD_REGION\n          value: us-east-1\n        - name: LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT\n          value: http://langfuse-s3:8333\n        - name: LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID\n          value: $(S3_ACCESS_KEY)\n        - name: LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY\n          value: $(S3_SECRET_KEY)\n        - name: LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE\n          value: 'true'\n        # The Ingress sends the path of this bucket to the storage, so signed links work outside.\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_BUCKET\n          value: langfuse-files\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_REGION\n          value: us-east-1\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT\n          value: https://$(DOMAIN)\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT\n          value: http://langfuse-s3:8333\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_PREFIX\n          value: media/\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID\n          value: $(S3_ACCESS_KEY)\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY\n          value: $(S3_SECRET_KEY)\n        - name: LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE\n          value: 'true'\n        - name: LANGFUSE_S3_BATCH_EXPORT_ENABLED\n          value: 'true'\n        - name: LANGFUSE_S3_BATCH_EXPORT_BUCKET\n          value: langfuse-files\n        - name: LANGFUSE_S3_BATCH_EXPORT_REGION\n          value: us-east-1\n        - name: LANGFUSE_S3_BATCH_EXPORT_ENDPOINT\n          value: http://langfuse-s3:8333\n        - name: LANGFUSE_S3_BATCH_EXPORT_EXTERNAL_ENDPOINT\n          value: https://$(DOMAIN)\n        - name: LANGFUSE_S3_BATCH_EXPORT_PREFIX\n          value: exports/\n        - name: LANGFUSE_S3_BATCH_EXPORT_ACCESS_KEY_ID\n          value: $(S3_ACCESS_KEY)\n        - name: LANGFUSE_S3_BATCH_EXPORT_SECRET_ACCESS_KEY\n          value: $(S3_SECRET_KEY)\n        - name: LANGFUSE_S3_BATCH_EXPORT_FORCE_PATH_STYLE\n          value: 'true'\n        volumeMounts:\n        - name: db-ca\n          mountPath: /db-ca\n          readOnly: true\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /api/health\n            port: http\n          periodSeconds: 5\n          timeoutSeconds: 5\n          failureThreshold: 60\n        readinessProbe:\n          httpGet:\n            path: /api/ready\n            port: http\n          periodSeconds: 10\n          timeoutSeconds: 5\n        livenessProbe:\n          httpGet:\n            path: /api/health\n            port: http\n          periodSeconds: 20\n          timeoutSeconds: 10\n          failureThreshold: 6\n      volumes:\n      - name: db-ca\n        secret:\n          secretName: langfuse-db-ca\n          items:\n          - {key: ca.crt, path: ca.crt}\n      - name: tmp\n        emptyDir:\n          sizeLimit: 1Gi\n---\napiVersion: postgresql.cnpg.io/v1\nkind: Cluster\nmetadata:\n  name: langfuse-db\nspec:\n  inheritedMetadata:\n    labels:\n      templates.zeabur.com/template: langfuse\n  instances: 1\n  imageCatalogRef:\n    apiGroup: postgresql.cnpg.io\n    kind: ClusterImageCatalog\n    name: postgresql-standard-trixie\n    major: 19\n  enableSuperuserAccess: false\n  enablePDB: true\n  postgresUID: 26\n  postgresGID: 26\n  seccompProfile:\n    type: RuntimeDefault\n  bootstrap:\n    initdb:\n      database: langfuse\n      owner: langfuse\n      encoding: UTF8\n  storage:\n    size: 10Gi\n  resources:\n    requests:\n      cpu: 100m\n      memory: 256Mi\n    limits:\n      cpu: '1'\n      memory: 1Gi\n  postgresql:\n    parameters:\n      shared_buffers: 128MB\n      max_connections: '100'\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: langfuse-clickhouse-config\ndata:\n  server.xml: |\n    <clickhouse>\n        <logger>\n            <level>information</level>\n            <console>1</console>\n            <log remove=\"remove\"/>\n            <errorlog remove=\"remove\"/>\n        </logger>\n\n        <!-- These listeners need no part of a single server. -->\n        <mysql_port remove=\"remove\"/>\n        <postgresql_port remove=\"remove\"/>\n        <interserver_http_port remove=\"remove\"/>\n\n        <!-- The upstream advice for a server with less than 16 GB of memory. -->\n        <mark_cache_size>536870912</mark_cache_size>\n        <mlock_executable>false</mlock_executable>\n\n        <!-- These tables grow on an idle server. -->\n        <asynchronous_metric_log remove=\"remove\"/>\n        <metric_log remove=\"remove\"/>\n        <query_metric_log remove=\"remove\"/>\n        <text_log remove=\"remove\"/>\n        <trace_log remove=\"remove\"/>\n        <query_thread_log remove=\"remove\"/>\n        <processors_profile_log remove=\"remove\"/>\n        <background_schedule_pool_log remove=\"remove\"/>\n        <aggregated_zookeeper_log remove=\"remove\"/>\n        <opentelemetry_span_log remove=\"remove\"/>\n        <query_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></query_log>\n        <query_views_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></query_views_log>\n        <part_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></part_log>\n        <error_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></error_log>\n\n        <send_crash_reports><enabled>false</enabled></send_crash_reports>\n    </clickhouse>\n  users.xml: |\n    <clickhouse>\n        <users>\n            <default>\n                <password from_env=\"CLICKHOUSE_PASSWORD\"/>\n            </default>\n        </users>\n        <profiles>\n            <default>\n                <max_block_size>8192</max_block_size>\n                <max_download_threads>1</max_download_threads>\n                <input_format_parallel_parsing>0</input_format_parallel_parsing>\n                <output_format_parallel_formatting>0</output_format_parallel_formatting>\n            </default>\n        </profiles>\n    </clickhouse>\n---\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: langfuse-clickhouse-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 20Gi\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: langfuse-clickhouse\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/langfuse/\nspec:\n  serviceName: langfuse-clickhouse\n  replicas: 1\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: langfuse-clickhouse\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: langfuse\n        app.kubernetes.io/name: langfuse-clickhouse\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 101\n        runAsGroup: 101\n        fsGroup: 101\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: clickhouse\n        image: docker.io/clickhouse/clickhouse-server:26.8.74.6@sha256:c6b206e985659854706fa3b3f2d2c65811f0992401e759b409c569f2ac01715a\n        # The entrypoint writes the user to /etc, which is read-only here.\n        # users.xml sets the password.\n        command: [clickhouse-server, --config-file=/etc/clickhouse-server/config.xml]\n        workingDir: /var/lib/clickhouse\n        env:\n        # clickhouse-client in the Pod also reads the password from here.\n        - name: CLICKHOUSE_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: clickhouse-password\n        - name: CLICKHOUSE_WATCHDOG_ENABLE\n          value: '0'\n        ports:\n        - name: http\n          containerPort: 8123\n        - name: native\n          containerPort: 9000\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 100m\n            memory: 512Mi\n          limits:\n            cpu: '2'\n            memory: 4Gi\n        volumeMounts:\n        - name: data\n          mountPath: /var/lib/clickhouse\n        # ClickHouse writes the merged configuration here, the password included.\n        - name: preprocessed\n          mountPath: /var/lib/clickhouse/preprocessed_configs\n        - name: config\n          mountPath: /etc/clickhouse-server/config.d/zeabur.xml\n          subPath: server.xml\n          readOnly: true\n        - name: config\n          mountPath: /etc/clickhouse-server/users.d/zeabur.xml\n          subPath: users.xml\n          readOnly: true\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /ping\n            port: http\n          periodSeconds: 5\n          failureThreshold: 120\n        readinessProbe:\n          httpGet:\n            path: /ping\n            port: http\n          periodSeconds: 10\n          timeoutSeconds: 5\n        livenessProbe:\n          httpGet:\n            path: /ping\n            port: http\n          periodSeconds: 20\n          timeoutSeconds: 5\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: langfuse-clickhouse-data\n      - name: config\n        configMap:\n          name: langfuse-clickhouse-config\n      - name: preprocessed\n        emptyDir:\n          medium: Memory\n          sizeLimit: 16Mi\n      - name: tmp\n        emptyDir:\n          sizeLimit: 256Mi\n      terminationGracePeriodSeconds: 60\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: langfuse-clickhouse\nspec:\n  selector:\n    app.kubernetes.io/name: langfuse-clickhouse\n  ports:\n  - name: http\n    port: 8123\n    targetPort: http\n  - name: native\n    port: 9000\n    targetPort: native\n---\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: langfuse-s3-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 10Gi\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: langfuse-s3\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/langfuse/\nspec:\n  replicas: 1\n  serviceName: langfuse-s3\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: langfuse-s3\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: langfuse\n        app.kubernetes.io/name: langfuse-s3\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: seaweedfs\n        image: docker.io/chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f\n        # Only the S3 port asks for a key, so everything else listens on localhost.\n        args:\n        - server\n        - -dir=/data\n        - -ip=127.0.0.1\n        - -ip.bind=127.0.0.1\n        - -master.volumeSizeLimitMB=256\n        - -volume.max=100\n        - -s3\n        - -s3.ip.bind=0.0.0.0\n        - -s3.port.iceberg=0\n        - -s3.port.lance=0\n        env:\n        - name: AWS_ACCESS_KEY_ID\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: s3-access-key\n        - name: AWS_SECRET_ACCESS_KEY\n          valueFrom:\n            secretKeyRef:\n              name: langfuse-secrets\n              key: s3-secret-key\n        ports:\n        - name: s3\n          containerPort: 8333\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 50m\n            memory: 128Mi\n          limits:\n            cpu: '1'\n            memory: 1Gi\n        volumeMounts:\n        - name: data\n          mountPath: /data\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          httpGet:\n            path: /healthz\n            port: s3\n          periodSeconds: 5\n          timeoutSeconds: 5\n          failureThreshold: 60\n        readinessProbe:\n          httpGet:\n            path: /readyz\n            port: s3\n          periodSeconds: 10\n          timeoutSeconds: 5\n        livenessProbe:\n          httpGet:\n            path: /healthz\n            port: s3\n          periodSeconds: 20\n          timeoutSeconds: 10\n          failureThreshold: 6\n      volumes:\n      - name: data\n        persistentVolumeClaim:\n          claimName: langfuse-s3-data\n      - name: tmp\n        emptyDir:\n          sizeLimit: 1Gi\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: langfuse-s3\nspec:\n  selector:\n    app.kubernetes.io/name: langfuse-s3\n  ports:\n  - name: s3\n    port: 8333\n    targetPort: s3\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: langfuse-s3-access\nspec:\n  podSelector:\n    matchLabels:\n      templates.zeabur.com/template: langfuse\n      app.kubernetes.io/name: langfuse-s3\n  policyTypes: [Ingress]\n  ingress:\n  # The gRPC port of the S3 server cannot be turned off and asks for no key.\n  - from:\n    - namespaceSelector: {}\n    ports:\n    - port: 8333\n      protocol: TCP\n---\napiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: langfuse-dragonfly\nautomountServiceAccountToken: false\n---\n# Admin port 9999 has no password, so only the operator reaches it.\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: langfuse-dragonfly-access\nspec:\n  podSelector:\n    matchLabels:\n      templates.zeabur.com/template: langfuse\n      app: langfuse-dragonfly\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          templates.zeabur.com/template: langfuse\n    ports:\n    - port: 6379\n      protocol: TCP\n  - from:\n    - namespaceSelector:\n        matchLabels:\n          kubernetes.io/metadata.name: dragonfly-operator-system\n    ports:\n    - port: 9999\n      protocol: TCP\n---\napiVersion: dragonflydb.io/v1alpha1\nkind: Dragonfly\nmetadata:\n  name: langfuse-dragonfly\nspec:\n  podMetadata:\n    labels:\n      templates.zeabur.com/template: langfuse\n  replicas: 1\n  image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.1@sha256:5fb33b152ccf54d304e1914cb6b94e0a18f06a70140762f50ed51a63de49c858\n  serviceAccountName: langfuse-dragonfly\n  args:\n  - --proactor_threads=1\n  - --maxmemory=256mb\n  - --cache_mode=false\n  - --logtostderr=true\n  # The BullMQ scripts touch keys they do not declare.\n  - --default_lua_flags=allow-undeclared-keys\n  authentication:\n    passwordFromSecret:\n      name: langfuse-queue\n      key: password\n  # A snapshot every five minutes keeps queued events across restarts.\n  # Dragonfly also saves one when it stops and loads the newest when it starts.\n  snapshot:\n    cron: '*/5 * * * *'\n    persistentVolumeClaimSpec:\n      accessModes: [ReadWriteOnce]\n      resources:\n        requests:\n          storage: 1Gi\n  podSecurityContext:\n    runAsNonRoot: true\n    runAsUser: 999\n    runAsGroup: 999\n    fsGroup: 999\n    fsGroupChangePolicy: OnRootMismatch\n    seccompProfile:\n      type: RuntimeDefault\n  containerSecurityContext:\n    runAsNonRoot: true\n    allowPrivilegeEscalation: false\n    readOnlyRootFilesystem: true\n    capabilities:\n      drop: [ALL]\n  resources:\n    requests:\n      cpu: 100m\n      memory: 128Mi\n    limits:\n      cpu: '1'\n      memory: 512Mi\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "langfuse-db",
+          "kind": "Cluster",
+          "memory": "142Mi",
+          "cpu": "6m"
+        },
+        {
+          "workload": "langfuse",
+          "kind": "Deployment",
+          "memory": "511Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "langfuse-worker",
+          "kind": "Deployment",
+          "memory": "367Mi",
+          "cpu": "20m"
+        },
+        {
+          "workload": "langfuse-clickhouse",
+          "kind": "StatefulSet",
+          "memory": "135Mi",
+          "cpu": "20m"
+        },
+        {
+          "workload": "langfuse-dragonfly",
+          "kind": "StatefulSet",
+          "memory": "12Mi",
+          "cpu": "10m"
+        },
+        {
+          "workload": "langfuse-s3",
+          "kind": "StatefulSet",
+          "memory": "72Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.dragonflydb.io/dragonflydb/dragonfly",
+          "version": "v2.2.1",
+          "digest": "sha256:5fb33b152ccf54d304e1914cb6b94e0a18f06a70140762f50ed51a63de49c858"
+        },
+        {
+          "image": "docker.io/chrislusf/seaweedfs",
+          "version": "4.57",
+          "digest": "sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f"
+        },
+        {
+          "image": "docker.io/clickhouse/clickhouse-server",
+          "version": "26.8.74.6",
+          "digest": "sha256:c6b206e985659854706fa3b3f2d2c65811f0992401e759b409c569f2ac01715a"
+        },
+        {
+          "image": "docker.io/langfuse/langfuse-worker",
+          "version": "4.104.0",
+          "digest": "sha256:58e98e4bc370dabc22985d20ffc69d40d02cbf80ee1368d0484ea5ef4b904ac0"
+        },
+        {
+          "image": "docker.io/langfuse/langfuse",
+          "version": "4.104.0",
+          "digest": "sha256:4f72a88205d13b84467f96565af8a587eac76f87831caa40bb56d5f5fea8a2ce"
+        }
+      ],
+      "sourceDigest": "h1:Oa2NV0IntgMoBwC/amgRH+zKvESdinjYFENGX0QM5HY=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
+        "dragonfly-operator": "h1:/NbXLyr+1nUttqMs1XpgoCwYGzQGnSks23PGS0scsPk=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

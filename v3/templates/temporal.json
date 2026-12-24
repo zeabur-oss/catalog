@@ -1,0 +1,198 @@
+{
+  "id": "temporal",
+  "sourceDigest": "h1:KnZnJdK3gRZCjaHTaEwPwwLo3qk3HGzO22BjesTx46U=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://docs.temporal.io/",
+      "homepage": "https://temporal.io/",
+      "license": "MIT AND PostgreSQL AND Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "运行会自动重试、崩溃后能接着跑的后台任务，并用网页界面查看进度。"
+        },
+        "zh-TW": {
+          "summary": "執行會自動重試、當機後能接著跑的背景工作，並用網頁介面查看進度。"
+        }
+      },
+      "name": "Temporal",
+      "summary": "Run background jobs that retry and continue after a crash, with a web UI to follow them.",
+      "version": "1.33.0"
+    },
+    "requires": [
+      {
+        "component": "cloudnative-pg"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "容器以 UID 1000 运行，根文件系统只读，没有服务账号令牌，多余的权限都去掉了。服务器和网页界面都没有登录验证，只有同一个项目里的 Pod 能连接。"
+        },
+        "zh-TW": {
+          "summary": "容器以 UID 1000 執行，根檔案系統唯讀，沒有服務帳號權杖，多餘的權限都拿掉了。伺服器和網頁介面都沒有登入驗證，只有同一個專案裡的 Pod 連得到。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "这个模板没有公开域名。请把 Temporal 装在使用它的应用所在的项目，也不要给 temporal 或 temporal-ui 添加公开域名。",
+              "risk": "Temporal 在这里没有登录验证，项目里的每个 Pod 都能读取、启动和停止所有工作流。"
+            },
+            "zh-TW": {
+              "mitigation": "這個範本沒有公開網域。請把 Temporal 裝在使用它的應用程式所在的專案，也不要替 temporal 或 temporal-ui 加上公開網域。",
+              "risk": "Temporal 在這裡沒有登入驗證，專案裡的每個 Pod 都能讀取、啟動和停止所有工作流程。"
+            }
+          },
+          "mitigation": "There is no public domain. Install Temporal in the project of the apps that use it, and do not add a public domain to temporal or temporal-ui.",
+          "risk": "Every Pod in the project can read, start and stop all workflows, because Temporal has no sign-in here."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "cloudnative-pg 组件会为每个集群创建对应的 RBAC 权限。Temporal 的 Pod 没有令牌。",
+              "risk": "CloudNativePG 的数据库实例会用 operator 创建的身份调用 Kubernetes API。"
+            },
+            "zh-TW": {
+              "mitigation": "cloudnative-pg 元件會為每個叢集建立對應的 RBAC 權限。Temporal 的 Pod 沒有權杖。",
+              "risk": "CloudNativePG 的資料庫實例會用 operator 建立的身分呼叫 Kubernetes API。"
+            }
+          },
+          "mitigation": "The cloudnative-pg component creates the RBAC permissions for each cluster. The Temporal Pods have no token.",
+          "risk": "The CloudNativePG database instances call the Kubernetes API with an identity that the operator creates."
+        }
+      ],
+      "summary": "The containers run as UID 1000 with a read-only root filesystem, no service-account token and all extra capabilities dropped. The server and the web UI have no sign-in. Only Pods in the same project can reach them.",
+      "unauthenticated": [
+        "temporal",
+        "temporal-ui"
+      ]
+    },
+    "services": [
+      {
+        "name": "temporal",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "grpc",
+            "port": 7233
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "2",
+            "memory": "2Gi"
+          },
+          "requests": {
+            "cpu": "200m",
+            "memory": "512Mi"
+          }
+        }
+      },
+      {
+        "name": "temporal-ui",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "500m",
+            "memory": "256Mi"
+          },
+          "requests": {
+            "cpu": "10m",
+            "memory": "64Mi"
+          }
+        }
+      },
+      {
+        "name": "temporal-db",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "postgresql",
+            "port": 5432
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "1Gi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "256Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: temporal\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/temporal/\nspec:\n  replicas: 1\n  strategy:\n    type: Recreate\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: temporal\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: temporal\n        app.kubernetes.io/name: temporal\n    spec:\n      automountServiceAccountToken: false\n      enableServiceLinks: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        seccompProfile:\n          type: RuntimeDefault\n      initContainers:\n      - name: schema\n        image: docker.io/temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f\n        command:\n        - sh\n        - -c\n        - |\n          set -e\n          echo \"waiting for the database\"\n          until nc -z -w 2 \"$SQL_HOST\" \"$SQL_PORT\"; do sleep 2; done\n          migrate() {\n            temporal-sql-tool --database \"$1\" setup-schema -v 0.0\n            temporal-sql-tool --database \"$1\" update-schema -d \"$2\"\n          }\n          migrate temporal /etc/temporal/schema/postgresql/v12/temporal/versioned\n          migrate temporal_visibility /etc/temporal/schema/postgresql/v12/visibility/versioned\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 10m\n            memory: 64Mi\n          limits:\n            cpu: 500m\n            memory: 256Mi\n        env:\n        - name: SQL_PLUGIN\n          value: postgres12\n        - name: SQL_HOST\n          value: temporal-db-rw\n        - name: SQL_PORT\n          value: '5432'\n        - name: SQL_USER\n          value: temporal\n        - name: SQL_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: temporal-db-app\n              key: password\n        - name: SQL_TLS\n          value: 'true'\n        - name: SQL_TLS_CA_FILE\n          value: /db-ca/ca.crt\n        - name: SQL_TLS_SERVER_NAME\n          value: temporal-db-rw\n        volumeMounts:\n        - name: db-ca\n          mountPath: /db-ca\n          readOnly: true\n      containers:\n      - name: temporal\n        image: docker.io/temporalio/server:1.33.0@sha256:186e82429c2c22489a82cd1ef38f22b101d3b9e06a4e1d88b662061587182518\n        ports:\n        - name: grpc\n          containerPort: 7233\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 200m\n            memory: 512Mi\n          limits:\n            cpu: '2'\n            memory: 2Gi\n        env:\n        # kubectl port-forward connects to localhost in the Pod.\n        - name: BIND_ON_IP\n          value: 0.0.0.0\n        - name: DB\n          value: postgres12\n        - name: POSTGRES_SEEDS\n          value: temporal-db-rw\n        - name: DB_PORT\n          value: '5432'\n        - name: POSTGRES_USER\n          value: temporal\n        - name: POSTGRES_PWD\n          valueFrom:\n            secretKeyRef:\n              name: temporal-db-app\n              key: password\n        - name: SQL_TLS_ENABLED\n          value: 'true'\n        - name: SQL_CA\n          value: /db-ca/ca.crt\n        - name: SQL_HOST_VERIFICATION\n          value: 'true'\n        - name: SQL_HOST_NAME\n          value: temporal-db-rw\n        # Fixed at the first start. Temporal cannot change it later.\n        - name: NUM_HISTORY_SHARDS\n          value: '512'\n        - name: DYNAMIC_CONFIG_FILE_PATH\n          value: /config/dynamic.yaml\n        volumeMounts:\n        - name: config\n          mountPath: /config\n          readOnly: true\n        - name: db-ca\n          mountPath: /db-ca\n          readOnly: true\n        - name: tmp\n          mountPath: /tmp\n        startupProbe:\n          grpc:\n            port: 7233\n            service: temporal.api.workflowservice.v1.WorkflowService\n          periodSeconds: 5\n          failureThreshold: 60\n        readinessProbe:\n          grpc:\n            port: 7233\n            service: temporal.api.workflowservice.v1.WorkflowService\n          periodSeconds: 10\n          timeoutSeconds: 5\n        livenessProbe:\n          tcpSocket:\n            port: grpc\n          periodSeconds: 20\n          timeoutSeconds: 5\n          failureThreshold: 6\n      volumes:\n      - name: config\n        configMap:\n          name: temporal-config\n      - name: tmp\n        emptyDir:\n          sizeLimit: 64Mi\n      - name: db-ca\n        secret:\n          secretName: temporal-db-ca\n          items:\n          - {key: ca.crt, path: ca.crt}\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: temporal-config\ndata:\n  dynamic.yaml: |\n    # PostgreSQL columns hold at most 255 characters.\n    limit.maxIDLength:\n    - value: 255\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: temporal\nspec:\n  selector:\n    app.kubernetes.io/name: temporal\n  ports:\n  - name: grpc\n    port: 7233\n    targetPort: grpc\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: temporal-access\nspec:\n  podSelector:\n    matchLabels:\n      templates.zeabur.com/template: temporal\n      app.kubernetes.io/name: temporal\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector: {}\n    ports:\n    - port: 7233\n      protocol: TCP\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: temporal-ui\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/temporal/\nspec:\n  replicas: 1\n  strategy:\n    type: Recreate\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: temporal-ui\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: temporal\n        app.kubernetes.io/name: temporal-ui\n    spec:\n      automountServiceAccountToken: false\n      # The variable TEMPORAL_UI_PORT of the Service would replace the port of the UI.\n      enableServiceLinks: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        seccompProfile:\n          type: RuntimeDefault\n      initContainers:\n      - name: default-namespace\n        image: docker.io/temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f\n        command:\n        - sh\n        - -c\n        - |\n          echo \"waiting for the Temporal server\"\n          until temporal operator cluster health >/dev/null 2>&1; do sleep 2; done\n          # A new namespace is unknown to the server for some seconds.\n          until temporal operator namespace describe -n default >/dev/null 2>&1; do\n            temporal operator namespace create -n default --retention 72h || true\n            sleep 3\n          done\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 10m\n            memory: 64Mi\n          limits:\n            cpu: 500m\n            memory: 256Mi\n        env:\n        - name: TEMPORAL_ADDRESS\n          value: temporal:7233\n        - name: HOME\n          value: /tmp\n        volumeMounts:\n        - name: tmp\n          mountPath: /tmp\n      containers:\n      - name: temporal-ui\n        image: docker.io/temporalio/ui:2.61.0@sha256:182cf87609221e4629beb63e81642c04933b4527681f2ac0a669188e4cd2901a\n        ports:\n        - name: http\n          containerPort: 8080\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 10m\n            memory: 64Mi\n          limits:\n            cpu: 500m\n            memory: 256Mi\n        env:\n        - name: TEMPORAL_ADDRESS\n          value: temporal:7233\n        # The page is opened over a port-forward, which has no TLS.\n        - name: TEMPORAL_CSRF_COOKIE_INSECURE\n          value: 'true'\n        - name: TEMPORAL_DISABLE_NEWS_FETCH\n          value: 'true'\n        startupProbe:\n          httpGet:\n            path: /healthz\n            port: http\n          periodSeconds: 2\n          failureThreshold: 30\n        readinessProbe:\n          httpGet:\n            path: /healthz\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /healthz\n            port: http\n          periodSeconds: 20\n          timeoutSeconds: 5\n          failureThreshold: 6\n      volumes:\n      - name: tmp\n        emptyDir:\n          sizeLimit: 64Mi\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: temporal-ui\nspec:\n  selector:\n    app.kubernetes.io/name: temporal-ui\n  ports:\n  - name: http\n    port: 8080\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: temporal-ui-access\nspec:\n  podSelector:\n    matchLabels:\n      templates.zeabur.com/template: temporal\n      app.kubernetes.io/name: temporal-ui\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector: {}\n    ports:\n    - port: 8080\n      protocol: TCP\n---\napiVersion: postgresql.cnpg.io/v1\nkind: Cluster\nmetadata:\n  name: temporal-db\nspec:\n  inheritedMetadata:\n    labels:\n      templates.zeabur.com/template: temporal\n  instances: 1\n  imageCatalogRef:\n    apiGroup: postgresql.cnpg.io\n    kind: ClusterImageCatalog\n    name: postgresql-standard-trixie\n    major: 19\n  enableSuperuserAccess: false\n  enablePDB: true\n  postgresUID: 26\n  postgresGID: 26\n  seccompProfile:\n    type: RuntimeDefault\n  bootstrap:\n    initdb:\n      database: temporal\n      owner: temporal\n      encoding: UTF8\n      postInitSQL:\n      - CREATE DATABASE temporal_visibility OWNER temporal\n  storage:\n    size: 10Gi\n  resources:\n    requests:\n      cpu: 100m\n      memory: 256Mi\n    limits:\n      cpu: '1'\n      memory: 1Gi\n  postgresql:\n    parameters:\n      shared_buffers: 128MB\n      max_connections: '100'\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "temporal-db",
+          "kind": "Cluster",
+          "memory": "182Mi",
+          "cpu": "10m"
+        },
+        {
+          "workload": "temporal",
+          "kind": "Deployment",
+          "memory": "279Mi",
+          "cpu": "20m"
+        },
+        {
+          "workload": "temporal-ui",
+          "kind": "Deployment",
+          "memory": "8Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/temporalio/admin-tools",
+          "version": "1.33.0",
+          "digest": "sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f"
+        },
+        {
+          "image": "docker.io/temporalio/server",
+          "version": "1.33.0",
+          "digest": "sha256:186e82429c2c22489a82cd1ef38f22b101d3b9e06a4e1d88b662061587182518"
+        },
+        {
+          "image": "docker.io/temporalio/ui",
+          "version": "2.61.0",
+          "digest": "sha256:182cf87609221e4629beb63e81642c04933b4527681f2ac0a669188e4cd2901a"
+        }
+      ],
+      "sourceDigest": "h1:KnZnJdK3gRZCjaHTaEwPwwLo3qk3HGzO22BjesTx46U=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

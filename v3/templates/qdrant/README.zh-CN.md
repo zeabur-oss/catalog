@@ -7,7 +7,7 @@
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `qdrant` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**，也就是你在安装表单填的域名。
-2. 获取 API 密钥。打开**变量**，在**来自配置文件和机密变量**点 `qdrant-secrets`，再点 `api-key` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `qdrant-secrets` 的 `api-key`：
+2. 获取 API 密钥。打开**变量**，点击 `QDRANT__SERVICE__API_KEY` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `qdrant-secrets` 的 `api-key`：
 
    ```sh
    kubectl -n <namespace> get secret qdrant-secrets -o jsonpath='{.data.api-key}' | base64 -d
@@ -38,7 +38,7 @@ client = QdrantClient(url="https://<你的域名>:443", api_key="<api-key>")
 
 ### 更换 API 密钥
 
-在服务的**变量**标签页点 `qdrant-secrets`，填入新的 `api-key`，检查后应用。运行中的副本会继续用旧值，直到你点服务页顶部的**重启**。所有用到旧密钥的客户端都要同步更新。
+在服务的**变量**标签页点击**编辑**，再点击 `QDRANT__SERVICE__API_KEY` 下方的**到机密变量修改**。填入新的 `api-key`，点击**加入变更**，再点击**保存**。在弹出的窗口点击**一并重启**，然后应用变更。所有用到旧密钥的客户端都要同步更新。
 
 ## 故障排除
 

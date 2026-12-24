@@ -7,7 +7,7 @@ This template runs one SillyTavern instance behind your domain. Access is protec
 ## Getting started
 
 1. In Zeabur OSS, open the `sillytavern` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**; it is the domain you entered in the install form.
-2. Your browser asks for a login. The user name is `user`. The password is in Secret `app-secrets`, key `basic-password`. Open **Variables**, click `app-secrets` under **From config files and secrets**, and click the eye icon next to `basic-password`. Without Zeabur OSS, read Secret `app-secrets`, key `basic-password`, with kubectl:
+2. Your browser asks for a login. The user name is `user`. The password is in Secret `app-secrets`, key `basic-password`. Open **Variables** and click the eye icon next to `SILLYTAVERN_BASICAUTHUSER_PASSWORD`. Without Zeabur OSS, read Secret `app-secrets`, key `basic-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret app-secrets -o jsonpath='{.data.basic-password}' | base64 -d
@@ -23,7 +23,7 @@ In the top bar, click API Connections, choose the API type and source, enter you
 
 ### Change the password
 
-On the service's **Variables** tab, click `app-secrets`, enter a new value for `basic-password`, then review and apply. The running replica keeps the old value until you click **Restart** at the top of the service page. Your browser asks for the new password the next time you open the page.
+On the service's **Variables** tab, click **Edit**, then **Edit in the secret** below `SILLYTAVERN_BASICAUTHUSER_PASSWORD`. Enter a new value for `basic-password`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes. Your browser asks for the new password the next time you open the page.
 
 ## Troubleshooting
 

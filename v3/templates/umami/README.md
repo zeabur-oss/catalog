@@ -7,7 +7,7 @@ This template runs one Umami instance behind your domain, with its own PostgreSQ
 ## Getting started
 
 1. In Zeabur OSS, open the `umami` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**; it is the domain you entered in the install form.
-2. Sign in as `admin`. Open **Variables**, click `umami-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `umami-secrets`, key `admin-password`, with kubectl:
+2. Sign in as `admin`. Open **Variables** and click the eye icon next to `ADMIN_PASSWORD`. Without Zeabur OSS, read Secret `umami-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret umami-secrets -o jsonpath='{.data.admin-password}' | base64 -d

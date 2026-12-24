@@ -258,7 +258,7 @@
         {
           "workload": "lobechat",
           "kind": "Deployment",
-          "memory": "178Mi",
+          "memory": "176Mi",
           "cpu": "0"
         }
       ],
@@ -272,9 +272,9 @@
       "sourceDigest": "h1:wJrjgUE6yhJOgrZNTt43jtgdkImbWqN7molimfL8TCA=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:kLEHooYxUhTcDw5MjcxrqWXvoJKutCbB+0P6SiT1f3Y="
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
       },
-      "measuredOn": "2026-12-23"
+      "measuredOn": "2026-12-24"
     }
   ],
   "readmes": [

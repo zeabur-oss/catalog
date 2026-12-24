@@ -7,7 +7,7 @@ This template runs CoAI behind your domain, with a MySQL database and a Dragonfl
 ## Getting started
 
 1. In Zeabur OSS, open the `coai` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `coai.example.com`.
-2. Sign in as `root`. The password is the value of key `root-password`. Get it from the `coai` service: open **Variables**, click `coai-secrets` under **From config files and secrets**, and click the eye icon next to `root-password`. Without Zeabur OSS, use kubectl:
+2. Sign in as `root`. The password is the value of key `root-password`. Get it from the `coai` service: open **Variables** and click the eye icon next to `ROOT_PASSWORD`. Without Zeabur OSS, use kubectl:
 
    ```sh
    kubectl -n <namespace> get secret coai-secrets -o jsonpath='{.data.root-password}' | base64 -d

@@ -1,0 +1,201 @@
+{
+  "id": "prometheus",
+  "sourceDigest": "h1:kg2shyuD3QKyeIcznxA06XVKF0sE2AMidgVE9VmZWzY=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "Size of the volume that keeps the metrics, such as 10Gi.",
+        "label": "Disk space",
+        "locales": {
+          "zh-CN": {
+            "description": "存放指标的卷大小，例如 10Gi。",
+            "label": "磁盘空间"
+          },
+          "zh-TW": {
+            "description": "存放指標的磁碟區大小，例如 10Gi。",
+            "label": "磁碟空間"
+          }
+        },
+        "name": "storage",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/resources/requests/storage",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "kind": "PersistentVolumeClaim",
+              "name": "prometheus-data"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "10Gi",
+          "pattern": "^[1-9][0-9]{0,5}(Mi|Gi|Ti)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The most memory Prometheus may use, such as 512Mi or 1Gi. At least 128Mi. More metrics need more memory.",
+        "label": "Memory limit",
+        "locales": {
+          "zh-CN": {
+            "description": "Prometheus 最多可以用多少内存，例如 512Mi 或 1Gi，最少 128Mi。指标越多，需要的内存越多。",
+            "label": "内存上限"
+          },
+          "zh-TW": {
+            "description": "Prometheus 最多可以用多少記憶體，例如 512Mi 或 1Gi，最少 128Mi。指標越多，需要的記憶體越多。",
+            "label": "記憶體上限"
+          }
+        },
+        "name": "memoryLimit",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/resources/limits/memory",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "prometheus"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "512Mi",
+          "maxLength": 12,
+          "pattern": "^((12[89]|1[3-9][0-9]|[2-9][0-9]{2}|[1-9][0-9]{3,5})Mi|[1-9][0-9]{0,3}Gi)$",
+          "type": "string"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://prometheus.io/docs/prometheus/latest/getting_started/",
+      "homepage": "https://prometheus.io/",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "收集单个项目里各个应用的指标，并提供查询。"
+        },
+        "zh-TW": {
+          "summary": "收集單一專案裡各個應用程式的指標，並提供查詢。"
+        }
+      },
+      "name": "Prometheus",
+      "summary": "Collects the metrics of the apps in one project and answers queries about them.",
+      "version": "v3.17.0"
+    },
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "以 UID 65534 运行，根文件系统只读，没有 Kubernetes 令牌，也没有额外的系统权限。Prometheus 没有登录机制，所以只有同一个项目里的应用能访问。"
+        },
+        "zh-TW": {
+          "summary": "以 UID 65534 執行，根檔案系統唯讀，沒有 Kubernetes 權杖，也沒有額外的系統權限。Prometheus 沒有登入機制，所以只有同一個專案裡的應用程式連得到。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "NetworkPolicy 会拦下其他项目和 ingress 的连接，所以加了公开域名也访问不了。集群的网络要支持 NetworkPolicy 才有效。修改和删除指标的端点都已关闭。",
+              "risk": "Prometheus 没有登录机制。项目里的每个应用都能读取所有指标和配置，但看不到配置里的密码。"
+            },
+            "zh-TW": {
+              "mitigation": "NetworkPolicy 會擋下其他專案和 ingress 的連線，所以加了公開網域也連不到。叢集的網路要支援 NetworkPolicy 才有效。修改和刪除指標的端點都已關閉。",
+              "risk": "Prometheus 沒有登入機制。專案裡的每個應用程式都能讀取所有指標和設定，但看不到設定裡的密碼。"
+            }
+          },
+          "mitigation": "A NetworkPolicy refuses connections from other projects and from the ingress, so a public domain does not work either. This needs a cluster network that enforces NetworkPolicy. Apps cannot change or delete metrics, because those endpoints are off.",
+          "risk": "Prometheus has no sign-in. Every app in the project can read all metrics and the configuration, except the passwords in it."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "不能失去历史指标时，请备份卷。",
+              "risk": "指标只有一份，放在一个卷里，也没有备份。Prometheus 重启时不会收集指标。"
+            },
+            "zh-TW": {
+              "mitigation": "不能失去歷史指標時，請備份磁碟區。",
+              "risk": "指標只有一份，放在一個磁碟區裡，也沒有備份。Prometheus 重新啟動時不會收集指標。"
+            }
+          },
+          "mitigation": "Back up the volume if you cannot lose the history.",
+          "risk": "There is one copy of the metrics on one volume, and no backup. Nothing is collected while Prometheus restarts."
+        }
+      ],
+      "summary": "The container runs as UID 65534 with a read-only root filesystem, no Kubernetes token and no extra system privileges. Prometheus has no sign-in, so only apps in the same project can reach it.",
+      "unauthenticated": [
+        "prometheus"
+      ]
+    },
+    "services": [
+      {
+        "name": "prometheus",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 9090
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "512Mi"
+          },
+          "requests": {
+            "cpu": "50m",
+            "memory": "128Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: prometheus-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 10Gi\n---\n# Prometheus reads this file again within about three minutes after a change.\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: prometheus-config\ndata:\n  prometheus.yml: |\n    global:\n      scrape_interval: 30s\n    storage:\n      tsdb:\n        # Old metrics are deleted after 30 days, or when metrics use 80% of the volume.\n        retention:\n          time: 30d\n          percentage: 80\n    scrape_configs:\n      - job_name: prometheus\n        static_configs:\n          - targets: [\"localhost:9090\"]\n      # To collect the metrics of an app, remove the # signs below. In targets,\n      # write the Service name of the app and the port that serves /metrics.\n      #- job_name: my-app\n      #  static_configs:\n      #    - targets: [\"my-app:8080\"]\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: prometheus\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/prometheus/\nspec:\n  replicas: 1\n  strategy:\n    type: Recreate\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: prometheus\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: prometheus\n        app.kubernetes.io/name: prometheus\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 65534\n        runAsGroup: 65534\n        fsGroup: 65534\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: prometheus\n        image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c\n        args:\n        - --config.file=/etc/prometheus/prometheus.yml\n        - --config.auto-reload\n        - --storage.tsdb.path=/prometheus\n        ports:\n        - name: http\n          containerPort: 9090\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 50m\n            memory: 128Mi\n          limits:\n            cpu: '1'\n            memory: 512Mi\n        volumeMounts:\n        # A subPath mount would keep the old file after a change.\n        - name: config\n          mountPath: /etc/prometheus\n          readOnly: true\n        - name: data\n          mountPath: /prometheus\n        # After a restart, Prometheus replays its write-ahead log before it is ready.\n        startupProbe:\n          httpGet:\n            path: /-/ready\n            port: http\n          periodSeconds: 5\n          failureThreshold: 180\n        readinessProbe:\n          httpGet:\n            path: /-/ready\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /-/healthy\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: config\n        configMap:\n          name: prometheus-config\n      - name: data\n        persistentVolumeClaim:\n          claimName: prometheus-data\n      terminationGracePeriodSeconds: 120\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: prometheus\nspec:\n  selector:\n    app.kubernetes.io/name: prometheus\n  ports:\n  - name: http\n    port: 9090\n    targetPort: http\n---\n# Prometheus has no sign-in: only the pods of this namespace reach it.\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: prometheus-access\nspec:\n  podSelector:\n    matchLabels:\n      templates.zeabur.com/template: prometheus\n      app.kubernetes.io/name: prometheus\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector: {}\n    ports:\n    - {port: 9090, protocol: TCP}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "prometheus",
+          "kind": "Deployment",
+          "memory": "39Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "prom/prometheus",
+          "version": "v3.17.0",
+          "digest": "sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
+        }
+      ],
+      "sourceDigest": "h1:kg2shyuD3QKyeIcznxA06XVKF0sE2AMidgVE9VmZWzY=",
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

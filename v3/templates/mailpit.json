@@ -1,0 +1,239 @@
+{
+  "id": "mailpit",
+  "sourceDigest": "h1:5CzmFVD5kNr/zpi9zn0gSriDVV6P0O1H9N1FzykBR6c=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.",
+        "label": "Domain",
+        "locales": {
+          "zh-CN": {
+            "description": "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。",
+            "label": "域名"
+          },
+          "zh-TW": {
+            "description": "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。",
+            "label": "網域"
+          }
+        },
+        "name": "domain",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/rules/0/host",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/tls/0/hosts/0",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "mailpit"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The cert-manager ClusterIssuer that signs the certificate of the domain.",
+        "label": "Certificate issuer",
+        "locales": {
+          "zh-CN": {
+            "description": "为域名签发证书的 cert-manager ClusterIssuer。",
+            "label": "证书签发者"
+          },
+          "zh-TW": {
+            "description": "替網域簽發憑證的 cert-manager ClusterIssuer。",
+            "label": "憑證簽發者"
+          }
+        },
+        "name": "clusterIssuer",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/annotations/cert-manager.io~1cluster-issuer",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "mailpit"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Password of the user admin on the web page and the API.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "password",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "mailpit-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://mailpit.axllent.org/docs/",
+      "homepage": "https://mailpit.axllent.org/",
+      "license": "MIT",
+      "locales": {
+        "zh-CN": {
+          "summary": "测试用的收件箱，拦下应用发出的邮件，不会真的发给别人。"
+        },
+        "zh-TW": {
+          "summary": "測試用的收件匣，攔下應用程式寄出的信，不會真的寄給別人。"
+        }
+      },
+      "name": "Mailpit",
+      "summary": "A test inbox that catches the mail your apps send, so that none of it reaches real people.",
+      "version": "v1.35.1"
+    },
+    "requires": [
+      {
+        "component": "traefik"
+      },
+      {
+        "component": "cert-manager"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "Mailpit 不用 root 权限运行，根文件系统只读。网页和 API 要用生成的密码登录。SMTP 端口不用登录，只有同一个项目的服务能连接。"
+        },
+        "zh-TW": {
+          "summary": "Mailpit 不用 root 權限執行，根檔案系統唯讀。網頁和 API 要用產生的密碼登入。SMTP 連接埠不用登入，只有同一個專案的服務連得到。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "NetworkPolicy 会拦下其他项目的连接，这个端口也没有对外的地址。不要在网络标签页把它开放到互联网。",
+              "risk": "端口 1025 的 SMTP 不需要密码，项目里的每个服务都能把邮件送进收件箱。"
+            },
+            "zh-TW": {
+              "mitigation": "NetworkPolicy 會擋下其他專案的連線，這個連接埠也沒有對外的位址。不要在網路分頁把它開放到網際網路。",
+              "risk": "連接埠 1025 的 SMTP 不需要密碼，專案裡的每個服務都能把信送進收件匣。"
+            }
+          },
+          "mitigation": "A NetworkPolicy keeps other projects away from this port, and it has no public address. Do not open it to the internet under Networking.",
+          "risk": "SMTP on port 1025 needs no password, so every service in the project can put mail into the inbox."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "密码只给团队成员。Mailpit 只保留最新的 500 封邮件，更旧的会删除。",
+              "risk": "测试邮件里常有登录链接、重置密码的代码和个人数据，拿到密码的人都能看到全部邮件。"
+            },
+            "zh-TW": {
+              "mitigation": "密碼只給團隊成員。Mailpit 只保留最新的 500 封信，更舊的會刪除。",
+              "risk": "測試信裡常有登入連結、重設密碼的代碼和個人資料，拿到密碼的人都看得到全部的信。"
+            }
+          },
+          "mitigation": "Share the password only with your team. Mailpit keeps the newest 500 messages and deletes older ones.",
+          "risk": "Test mail often holds sign-in links, reset codes and personal data. Everyone who has the password can read all of it."
+        }
+      ],
+      "summary": "Mailpit runs without root rights and with a read-only filesystem. The web page and the API need the generated password. The SMTP port has no sign-in, and only services in the same project can reach it.",
+      "unauthenticated": [
+        "mailpit"
+      ]
+    },
+    "services": [
+      {
+        "name": "mailpit",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8025
+          },
+          {
+            "name": "smtp",
+            "port": 1025
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "500m",
+            "memory": "512Mi"
+          },
+          "requests": {
+            "cpu": "10m",
+            "memory": "32Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: mailpit-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 2Gi\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: mailpit\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mailpit/\nspec:\n  replicas: 1\n  revisionHistoryLimit: 3\n  # SQLite allows one writer on the volume.\n  strategy: {type: Recreate}\n  selector:\n    matchLabels: {app.kubernetes.io/name: mailpit}\n  template:\n    metadata:\n      labels: {app.kubernetes.io/name: mailpit, templates.zeabur.com/template: mailpit}\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile: {type: RuntimeDefault}\n      containers:\n        - name: mailpit\n          image: docker.io/axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721\n          ports:\n            - {name: http, containerPort: 8025}\n            - {name: smtp, containerPort: 1025}\n          env:\n            - name: UI_PASSWORD\n              valueFrom:\n                secretKeyRef: {name: mailpit-secrets, key: password}\n            - {name: MP_UI_AUTH, value: \"admin:$(UI_PASSWORD)\"}\n            - {name: MP_DATABASE, value: /data/mailpit.db}\n            - {name: MP_MAX_MESSAGES, value: \"500\"}\n            - {name: MP_SMTP_DISABLE_RDNS, value: \"true\"}\n            - {name: MP_DISABLE_VERSION_CHECK, value: \"true\"}\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 10m, memory: 32Mi}\n            limits: {cpu: 500m, memory: 512Mi}\n          startupProbe:\n            httpGet: {path: /readyz, port: http}\n            periodSeconds: 2\n            failureThreshold: 60\n          readinessProbe:\n            httpGet: {path: /readyz, port: http}\n            periodSeconds: 10\n          livenessProbe:\n            httpGet: {path: /livez, port: http}\n            periodSeconds: 20\n            failureThreshold: 6\n          volumeMounts:\n            - {name: data, mountPath: /data}\n            - {name: tmp, mountPath: /tmp}\n      volumes:\n        - name: data\n          persistentVolumeClaim: {claimName: mailpit-data}\n        - name: tmp\n          emptyDir: {sizeLimit: 256Mi}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: mailpit\nspec:\n  selector: {app.kubernetes.io/name: mailpit}\n  ports:\n    - {name: http, port: 8025, targetPort: http}\n    - {name: smtp, port: 1025, targetPort: smtp}\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: mailpit\nspec:\n  podSelector:\n    matchLabels: {templates.zeabur.com/template: mailpit, app.kubernetes.io/name: mailpit}\n  policyTypes: [Ingress]\n  ingress:\n    # SMTP has no sign-in: only this project may send.\n    - from:\n        - podSelector: {}\n      ports: [{port: 1025, protocol: TCP}]\n    # The web page has a password. An ingress controller reaches it as a Pod\n    # or, on the host network, as a node address.\n    - from:\n        - namespaceSelector: {}\n        - ipBlock: {cidr: 0.0.0.0/0}\n        - ipBlock: {cidr: \"::/0\"}\n      ports: [{port: 8025, protocol: TCP}]\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: mailpit\n  annotations:\n    cert-manager.io/cluster-issuer: letsencrypt\nspec:\n  ingressClassName: traefik\n  tls:\n    - hosts: [example.com]\n      secretName: mailpit-tls\n  rules:\n    - host: example.com\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: mailpit\n                port: {name: http}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "mailpit",
+          "kind": "Deployment",
+          "memory": "7Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/axllent/mailpit",
+          "version": "v1.35.1",
+          "digest": "sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721"
+        }
+      ],
+      "sourceDigest": "h1:5CzmFVD5kNr/zpi9zn0gSriDVV6P0O1H9N1FzykBR6c=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

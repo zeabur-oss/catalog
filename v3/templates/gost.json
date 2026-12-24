@@ -1,0 +1,159 @@
+{
+  "id": "gost",
+  "sourceDigest": "h1:bJlSVwX9vbUhSNG3qfiG2dG3/EJVcviYvvnHVQv8U5w=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "Password of the user `proxy`, for both the HTTP and the SOCKS5 proxy.",
+        "generate": {
+          "bytes": 24,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "password",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{32}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "gost-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://gost.run/en/tutorials/protocols/http/",
+      "homepage": "https://gost.run/en/",
+      "license": "MIT",
+      "locales": {
+        "zh-CN": {
+          "summary": "需要密码的 HTTP 和 SOCKS5 代理，让应用程序通过你的服务器访问互联网，也能访问 HTTPS 网站。"
+        },
+        "zh-TW": {
+          "summary": "需要密碼的 HTTP 和 SOCKS5 代理，讓應用程式透過你的伺服器連上網際網路，也能連 HTTPS 網站。"
+        }
+      },
+      "name": "GOST",
+      "summary": "HTTP and SOCKS5 proxies with a password, for apps that should reach the internet through your server. HTTPS websites work too.",
+      "version": "3.3.3"
+    },
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "容器以非 root 用户运行，文件系统只读，没有 Kubernetes 令牌，也没有额外的系统权限。两个代理端口都要用生成的密码才能连接。你开放端口之前，只有集群内能访问。"
+        },
+        "zh-TW": {
+          "summary": "容器以非 root 使用者執行，檔案系統唯讀，沒有 Kubernetes 權杖，也沒有額外的系統權限。兩個代理連接埠都要用產生的密碼才能連線。你開放連接埠之前，只有叢集內連得到。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "只把密码给你信任的人和应用程序。模板没有限制代理能访问的地址；不想让代理访问私有地址时，请加一条 egress NetworkPolicy（限制出站流量的规则）。",
+              "risk": "知道密码的人可以用你服务器的地址上网，也能访问这个项目的其他服务和服务器所在的私有网络。"
+            },
+            "zh-TW": {
+              "mitigation": "只把密碼給你信任的人和應用程式。範本沒有限制代理能連到哪裡；不想讓代理連到私有位址時，請加一條 egress NetworkPolicy（限制對外連線的規則）。",
+              "risk": "知道密碼的人可以用你伺服器的位址上網，也連得到這個專案的其他服務和伺服器所在的私有網路。"
+            }
+          },
+          "mitigation": "Give the password only to people and apps you trust. The template does not limit where the proxy connects. To keep it away from private addresses, add an egress NetworkPolicy (a rule that limits outbound traffic).",
+          "risk": "Anyone with the password can send traffic that looks like it comes from your server. They can also reach other services in this project and private addresses that the server can reach."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "可以的话，只在集群内使用代理。要开放端口时，请在防火墙限制哪些地址能连进来，不再需要时就关闭。",
+              "risk": "客户端发送代理密码时没有加密。把端口开放到互联网后，网络路径上的人可能会读到密码。"
+            },
+            "zh-TW": {
+              "mitigation": "可以的話，只在叢集內使用代理。要開放連接埠時，請在防火牆限制哪些位址能連進來，不再需要時就關閉。",
+              "risk": "用戶端傳送代理密碼時沒有加密。把連接埠開放到網際網路後，網路路徑上的人可能會讀到密碼。"
+            }
+          },
+          "mitigation": "Use the proxy inside the cluster when you can. If you open a port, limit which addresses can connect in your firewall, and close the port when you no longer need it.",
+          "risk": "Clients send the proxy password without encryption. If you open a port to the internet, someone on the network path can read it."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "限制谁能读取这个服务的日志。",
+              "risk": "日志会记录每个客户端的地址，以及访问了哪些网站。"
+            },
+            "zh-TW": {
+              "mitigation": "限制誰能讀取這個服務的日誌。",
+              "risk": "日誌會記錄每個用戶端的位址，以及連到哪些網站。"
+            }
+          },
+          "mitigation": "Limit who can read the logs of this service.",
+          "risk": "The logs list the address of each client and each site it connects to."
+        }
+      ],
+      "summary": "The container runs as a non-root user with a read-only filesystem, no Kubernetes token and no extra system privileges. Both proxy ports need the generated password. Only the cluster can reach them until you open a port."
+    },
+    "services": [
+      {
+        "name": "gost",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080
+          },
+          {
+            "name": "socks5",
+            "port": 1080
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "256Mi"
+          },
+          "requests": {
+            "cpu": "10m",
+            "memory": "32Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: gost\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/gost/\nspec:\n  replicas: 1\n  revisionHistoryLimit: 3\n  selector:\n    matchLabels: {app.kubernetes.io/name: gost}\n  strategy:\n    type: RollingUpdate\n    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}\n  template:\n    metadata:\n      labels: {app.kubernetes.io/name: gost, templates.zeabur.com/template: gost}\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 65534\n        runAsGroup: 65534\n        fsGroup: 65534\n        seccompProfile: {type: RuntimeDefault}\n      containers:\n        - name: gost\n          image: docker.io/gogost/gost:3.3.3@sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67\n          args:\n            - -L=http://proxy:$(PROXY_PASSWORD)@:8080\n            - -L=socks5://proxy:$(PROXY_PASSWORD)@:1080\n            - -metrics=127.0.0.1:9000\n          ports:\n            - {name: http, containerPort: 8080}\n            - {name: socks5, containerPort: 1080}\n          env:\n            - name: PROXY_PASSWORD\n              valueFrom:\n                secretKeyRef: {name: gost-secrets, key: password}\n            # GOST keeps the certificate it makes at start under $HOME/.gost.\n            - {name: HOME, value: /tmp}\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 10m, memory: 32Mi}\n            limits: {cpu: \"1\", memory: 256Mi}\n          # A probe of a proxy port logs an error each time, because it connects and sends nothing.\n          startupProbe:\n            exec: {command: [wget, -q, -T, \"3\", -O, /dev/null, http://127.0.0.1:9000/metrics]}\n            timeoutSeconds: 5\n            periodSeconds: 2\n            failureThreshold: 30\n          readinessProbe:\n            exec: {command: [wget, -q, -T, \"3\", -O, /dev/null, http://127.0.0.1:9000/metrics]}\n            timeoutSeconds: 5\n            periodSeconds: 10\n          livenessProbe:\n            exec: {command: [wget, -q, -T, \"3\", -O, /dev/null, http://127.0.0.1:9000/metrics]}\n            timeoutSeconds: 5\n            periodSeconds: 20\n            failureThreshold: 6\n          volumeMounts:\n            - {name: tmp, mountPath: /tmp}\n      volumes:\n        - name: tmp\n          emptyDir: {sizeLimit: 16Mi}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: gost\nspec:\n  selector: {app.kubernetes.io/name: gost}\n  ports:\n    - {name: http, port: 8080, targetPort: http}\n    - {name: socks5, port: 1080, targetPort: socks5}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "gost",
+          "kind": "Deployment",
+          "memory": "15Mi",
+          "cpu": "4m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/gogost/gost",
+          "version": "3.3.3",
+          "digest": "sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67"
+        }
+      ],
+      "sourceDigest": "h1:bJlSVwX9vbUhSNG3qfiG2dG3/EJVcviYvvnHVQv8U5w=",
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

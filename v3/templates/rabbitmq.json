@@ -1,0 +1,250 @@
+{
+  "id": "rabbitmq",
+  "sourceDigest": "h1:4O7XI507rwBrDkGrUleoRyYJ53WcFk4tSSp2YlHPtCI=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.",
+        "label": "Domain",
+        "locales": {
+          "zh-CN": {
+            "description": "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。",
+            "label": "域名"
+          },
+          "zh-TW": {
+            "description": "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。",
+            "label": "網域"
+          }
+        },
+        "name": "domain",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/rules/0/host",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/tls/0/hosts/0",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "rabbitmq"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The cert-manager ClusterIssuer that signs the certificate of the domain.",
+        "label": "Certificate issuer",
+        "locales": {
+          "zh-CN": {
+            "description": "为域名签发证书的 cert-manager ClusterIssuer。",
+            "label": "证书签发者"
+          },
+          "zh-TW": {
+            "description": "替網域簽發憑證的 cert-manager ClusterIssuer。",
+            "label": "憑證簽發者"
+          }
+        },
+        "name": "clusterIssuer",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/annotations/cert-manager.io~1cluster-issuer",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "rabbitmq"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Password of the administrator admin, for the management page and for apps.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "name": "password",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "password",
+          "name": "rabbitmq-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://www.rabbitmq.com/docs",
+      "homepage": "https://www.rabbitmq.com/",
+      "license": "MPL-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "处理后台任务和事件的消息队列，带网页管理界面。"
+        },
+        "zh-TW": {
+          "summary": "處理背景工作和事件的訊息佇列，附網頁管理介面。"
+        }
+      },
+      "name": "RabbitMQ",
+      "summary": "A message queue for background jobs and events, with a web page to manage it.",
+      "version": "4.4.2-management"
+    },
+    "requires": [
+      {
+        "component": "traefik"
+      },
+      {
+        "component": "cert-manager"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "RabbitMQ 不用 root 权限运行，根文件系统只读。管理页面和收发消息的端口都要用生成的密码，也没有默认的 guest 用户。只有管理页面是公开的。"
+        },
+        "zh-TW": {
+          "summary": "RabbitMQ 不用 root 權限執行，根檔案系統唯讀。管理頁面和收發訊息的連接埠都要用產生的密碼，也沒有預設的 guest 使用者。只有管理頁面是公開的。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "在管理页面的 Admin 给每个应用新增用户，只给需要的权限。",
+              "risk": "用户 admin 能读取和删除所有队列，拿到这组密码的应用也可以。"
+            },
+            "zh-TW": {
+              "mitigation": "在管理頁面的 Admin 替每個應用程式新增使用者，只給需要的權限。",
+              "risk": "使用者 admin 能讀取和刪除所有佇列，拿到這組密碼的應用程式也可以。"
+            }
+          },
+          "mitigation": "Add a user for each app on the management page, under Admin, and give it only the permissions it needs.",
+          "risk": "The user admin can read and delete every queue. An app that uses this password can do the same."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "让应用断线后自动重连。重要的消息要设为 persistent，并发到 durable 队列，重启后才会留在卷上。",
+              "risk": "所有消息都在一个节点上。节点重启时，应用不能收发消息。卷丢失时，消息也会丢失。"
+            },
+            "zh-TW": {
+              "mitigation": "讓應用程式斷線後自動重新連線。重要的訊息要設為 persistent，並送到 durable 佇列，重新啟動後才會留在磁碟區。",
+              "risk": "所有訊息都在一個節點上。節點重新啟動時，應用程式不能收發訊息。磁碟區遺失時，訊息也會遺失。"
+            }
+          },
+          "mitigation": "Let your apps reconnect. Publish important messages as persistent to a durable queue, so that they stay on the volume over a restart.",
+          "risk": "One node holds all messages. While it restarts, apps cannot send or receive. If its volume is lost, the messages are lost too."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "这个端口没有对外的地址。不要把它开放到互联网，只从同一个项目的服务连接。",
+              "risk": "应用和端口 5672 之间的消息没有加密。"
+            },
+            "zh-TW": {
+              "mitigation": "這個連接埠沒有對外的位址。不要把它開放到網際網路，只從同一個專案的服務連線。",
+              "risk": "應用程式和連接埠 5672 之間的訊息沒有加密。"
+            }
+          },
+          "mitigation": "The port has no public address. Do not open it to the internet. Connect only from services in the same project.",
+          "risk": "Messages between your apps and port 5672 are not encrypted."
+        }
+      ],
+      "summary": "RabbitMQ runs without root rights and with a read-only filesystem. The management page and the message port need the generated password, and the default user guest does not exist. Only the management page is public."
+    },
+    "services": [
+      {
+        "name": "rabbitmq",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 15672
+          },
+          {
+            "name": "amqp",
+            "port": 5672
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "2",
+            "memory": "1Gi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "256Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: rabbitmq-config\ndata:\n  90-template.conf: |\n    # RabbitMQ reads the memory of the node, not the limit of the container.\n    total_memory_available_override_value = $(MEMORY_LIMIT)\n    disk_free_limit.absolute = 500MB\n    prometheus.authentication.enabled = true\n---\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: rabbitmq-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 10Gi\n---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: rabbitmq\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/rabbitmq/\nspec:\n  serviceName: rabbitmq\n  replicas: 1\n  selector:\n    matchLabels: {app.kubernetes.io/name: rabbitmq}\n  template:\n    metadata:\n      labels: {app.kubernetes.io/name: rabbitmq, templates.zeabur.com/template: rabbitmq}\n    spec:\n      automountServiceAccountToken: false\n      terminationGracePeriodSeconds: 120\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 999\n        runAsGroup: 999\n        fsGroup: 999\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile: {type: RuntimeDefault}\n      containers:\n        - name: rabbitmq\n          image: docker.io/library/rabbitmq:4.4.2-management@sha256:55a4d0c7057da93a9888eaba861745a673c863b6fd161e2bb01f0de4802c1df5\n          ports:\n            - {name: http, containerPort: 15672}\n            - {name: amqp, containerPort: 5672}\n          env:\n            - {name: RABBITMQ_DEFAULT_USER, value: admin}\n            - name: RABBITMQ_DEFAULT_PASS\n              valueFrom:\n                secretKeyRef: {name: rabbitmq-secrets, key: password}\n            # The data belongs to this node name. On localhost, the ports of the\n            # Erlang distribution do not answer to other Pods.\n            - {name: RABBITMQ_NODENAME, value: rabbit@localhost}\n            - {name: ERL_EPMD_ADDRESS, value: 127.0.0.1}\n            - {name: RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS, value: \"-kernel inet_dist_use_interface {127,0,0,1}\"}\n            - name: MEMORY_LIMIT\n              valueFrom:\n                resourceFieldRef: {containerName: rabbitmq, resource: limits.memory}\n          securityContext:\n            runAsNonRoot: true\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 100m, memory: 256Mi}\n            limits: {cpu: \"2\", memory: 1Gi}\n          startupProbe:\n            tcpSocket: {port: amqp}\n            periodSeconds: 5\n            failureThreshold: 60\n          readinessProbe:\n            tcpSocket: {port: amqp}\n            periodSeconds: 10\n          livenessProbe:\n            tcpSocket: {port: amqp}\n            periodSeconds: 20\n            failureThreshold: 6\n          volumeMounts:\n            - {name: home, mountPath: /var/lib/rabbitmq}\n            - {name: data, mountPath: /var/lib/rabbitmq/mnesia}\n            - {name: config, mountPath: /etc/rabbitmq/conf.d/90-template.conf, subPath: 90-template.conf, readOnly: true}\n            - {name: tmp, mountPath: /tmp}\n      volumes:\n        - name: data\n          persistentVolumeClaim: {claimName: rabbitmq-data}\n        # The Erlang cookie. Each Pod makes a new one, which one node can do.\n        - name: home\n          emptyDir: {sizeLimit: 64Mi}\n        - name: config\n          configMap: {name: rabbitmq-config}\n        - name: tmp\n          emptyDir: {sizeLimit: 64Mi}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: rabbitmq\nspec:\n  selector: {app.kubernetes.io/name: rabbitmq}\n  ports:\n    - {name: http, port: 15672, targetPort: http}\n    - {name: amqp, port: 5672, targetPort: amqp}\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: rabbitmq\n  annotations:\n    cert-manager.io/cluster-issuer: letsencrypt\nspec:\n  ingressClassName: traefik\n  tls:\n    - hosts: [example.com]\n      secretName: rabbitmq-tls\n  rules:\n    - host: example.com\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: rabbitmq\n                port: {name: http}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "rabbitmq",
+          "kind": "StatefulSet",
+          "memory": "117Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/library/rabbitmq",
+          "version": "4.4.2-management",
+          "digest": "sha256:55a4d0c7057da93a9888eaba861745a673c863b6fd161e2bb01f0de4802c1df5"
+        }
+      ],
+      "sourceDigest": "h1:4O7XI507rwBrDkGrUleoRyYJ53WcFk4tSSp2YlHPtCI=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

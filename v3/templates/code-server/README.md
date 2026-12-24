@@ -7,7 +7,7 @@ This template runs one password-protected `code-server` instance behind HTTPS an
 ## Getting started
 
 1. In Zeabur OSS, open the `code-server` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**; it is the domain you entered in the install form.
-2. Read the generated sign-in password from Secret `code-server-secrets`, key `password`. Open **Variables**, click `code-server-secrets` under **From config files and secrets**, and click the eye icon next to `password`. Without Zeabur OSS, read Secret `code-server-secrets`, key `password`, with kubectl:
+2. Read the generated sign-in password from Secret `code-server-secrets`, key `password`. Open **Variables** and click the eye icon next to `PASSWORD`. Without Zeabur OSS, read Secret `code-server-secrets`, key `password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret code-server-secrets -o jsonpath='{.data.password}' | base64 -d

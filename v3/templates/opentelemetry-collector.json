@@ -1,0 +1,375 @@
+{
+  "id": "opentelemetry-collector",
+  "sourceDigest": "h1:fBAoZPI5FdHcuuLkmJJRNtXgLR3HgqPbJzqmCzAUS34=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "groups": [
+      {
+        "description": "Services in this project that keep the data. Install them first. Without one, the collector only counts what arrives in its log.",
+        "label": "Where to send the data",
+        "locales": {
+          "zh-CN": {
+            "description": "这个项目里存放数据的服务。请先安装好。都没填时，Collector 只会在日志里记下收到多少数据。",
+            "label": "数据发送到哪里"
+          },
+          "zh-TW": {
+            "description": "這個專案裡存放資料的服務。請先安裝好。都沒填時，Collector 只會在日誌裡記下收到多少資料。",
+            "label": "資料送到哪裡"
+          }
+        },
+        "name": "stores"
+      }
+    ],
+    "inputs": [
+      {
+        "description": "Sends the metrics of your apps to VictoriaMetrics. Enter the name of the VictoriaMetrics service in this project, usually victoriametrics. Install it first. The password is filled in for you. Leave it empty if you have none.",
+        "group": "stores",
+        "label": "VictoriaMetrics service",
+        "locales": {
+          "zh-CN": {
+            "description": "把应用的指标发送到 VictoriaMetrics。填入这个项目里 VictoriaMetrics 服务的名称，通常是 victoriametrics。请先安装好。密码会自动填入。没有就留空。",
+            "label": "VictoriaMetrics 服务"
+          },
+          "zh-TW": {
+            "description": "把應用程式的指標送到 VictoriaMetrics。填入這個專案裡 VictoriaMetrics 服務的名稱，通常是 victoriametrics。請先安裝好。密碼會自動帶入。沒有就留空。",
+            "label": "VictoriaMetrics 服務"
+          }
+        },
+        "name": "victoriametrics",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/data/victoriametrics.yaml",
+                "value": "exporters:\n  otlp_http/victoriametrics:\n    metrics_endpoint: http://$value:8428/opentelemetry/v1/metrics\n    auth: {authenticator: basic_auth/victoriametrics}\n    sending_queue: {batch: {}}\nservice:\n  pipelines:\n    metrics/victoriametrics: {receivers: [otlp], processors: [memory_limiter], exporters: [otlp_http/victoriametrics]}\n"
+              }
+            ],
+            "target": {
+              "kind": "ConfigMap",
+              "name": "opentelemetry-collector-config"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/0/valueFrom/secretKeyRef/name",
+                "value": "$value-auth"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "opentelemetry-collector"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 58,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Sends the logs of your apps to VictoriaLogs. Enter the name of the VictoriaLogs service in this project, usually victorialogs. Install it first. The password is filled in for you. Leave it empty if you have none.",
+        "group": "stores",
+        "label": "VictoriaLogs service",
+        "locales": {
+          "zh-CN": {
+            "description": "把应用的日志发送到 VictoriaLogs。填入这个项目里 VictoriaLogs 服务的名称，通常是 victorialogs。请先安装好。密码会自动填入。没有就留空。",
+            "label": "VictoriaLogs 服务"
+          },
+          "zh-TW": {
+            "description": "把應用程式的日誌送到 VictoriaLogs。填入這個專案裡 VictoriaLogs 服務的名稱，通常是 victorialogs。請先安裝好。密碼會自動帶入。沒有就留空。",
+            "label": "VictoriaLogs 服務"
+          }
+        },
+        "name": "victorialogs",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/data/victorialogs.yaml",
+                "value": "exporters:\n  otlp_http/victorialogs:\n    logs_endpoint: http://$value:9428/insert/opentelemetry/v1/logs\n    auth: {authenticator: basic_auth/victorialogs}\n    sending_queue: {batch: {}}\nservice:\n  pipelines:\n    logs/victorialogs: {receivers: [otlp], processors: [memory_limiter], exporters: [otlp_http/victorialogs]}\n"
+              }
+            ],
+            "target": {
+              "kind": "ConfigMap",
+              "name": "opentelemetry-collector-config"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/1/valueFrom/secretKeyRef/name",
+                "value": "$value-auth"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "opentelemetry-collector"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 58,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Sends the traces of your apps to VictoriaTraces. Enter the name of the VictoriaTraces service in this project, usually victoriatraces. Install it first. The password is filled in for you. Leave it empty if you have none.",
+        "group": "stores",
+        "label": "VictoriaTraces service",
+        "locales": {
+          "zh-CN": {
+            "description": "把应用的追踪发送到 VictoriaTraces。填入这个项目里 VictoriaTraces 服务的名称，通常是 victoriatraces。请先安装好。密码会自动填入。没有就留空。",
+            "label": "VictoriaTraces 服务"
+          },
+          "zh-TW": {
+            "description": "把應用程式的追蹤送到 VictoriaTraces。填入這個專案裡 VictoriaTraces 服務的名稱，通常是 victoriatraces。請先安裝好。密碼會自動帶入。沒有就留空。",
+            "label": "VictoriaTraces 服務"
+          }
+        },
+        "name": "victoriatraces",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/data/victoriatraces.yaml",
+                "value": "exporters:\n  otlp_http/victoriatraces:\n    traces_endpoint: http://$value:10428/insert/opentelemetry/v1/traces\n    auth: {authenticator: basic_auth/victoriatraces}\n    sending_queue: {batch: {}}\nservice:\n  pipelines:\n    traces/victoriatraces: {receivers: [otlp], processors: [memory_limiter], exporters: [otlp_http/victoriatraces]}\n"
+              }
+            ],
+            "target": {
+              "kind": "ConfigMap",
+              "name": "opentelemetry-collector-config"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/2/valueFrom/secretKeyRef/name",
+                "value": "$value-auth"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "opentelemetry-collector"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 58,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Sends the logs of your apps to Loki. Enter the name of the Loki service in this project, usually loki. Install it first. Leave it empty if you have none.",
+        "group": "stores",
+        "label": "Loki service",
+        "locales": {
+          "zh-CN": {
+            "description": "把应用的日志发送到 Loki。填入这个项目里 Loki 服务的名称，通常是 loki。请先安装好。没有就留空。",
+            "label": "Loki 服务"
+          },
+          "zh-TW": {
+            "description": "把應用程式的日誌送到 Loki。填入這個專案裡 Loki 服務的名稱，通常是 loki。請先安裝好。沒有就留空。",
+            "label": "Loki 服務"
+          }
+        },
+        "name": "loki",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/data/loki.yaml",
+                "value": "exporters:\n  otlp_http/loki:\n    endpoint: http://$value:3100/otlp\n    sending_queue: {batch: {}}\nservice:\n  pipelines:\n    logs/loki: {receivers: [otlp], processors: [memory_limiter], exporters: [otlp_http/loki]}\n"
+              }
+            ],
+            "target": {
+              "kind": "ConfigMap",
+              "name": "opentelemetry-collector-config"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 58,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Sends the traces of your apps to Tempo. Enter the name of the Tempo service in this project, usually tempo. Install it first. Leave it empty if you have none.",
+        "group": "stores",
+        "label": "Tempo service",
+        "locales": {
+          "zh-CN": {
+            "description": "把应用的追踪发送到 Tempo。填入这个项目里 Tempo 服务的名称，通常是 tempo。请先安装好。没有就留空。",
+            "label": "Tempo 服务"
+          },
+          "zh-TW": {
+            "description": "把應用程式的追蹤送到 Tempo。填入這個專案裡 Tempo 服務的名稱，通常是 tempo。請先安裝好。沒有就留空。",
+            "label": "Tempo 服務"
+          }
+        },
+        "name": "tempo",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/data/tempo.yaml",
+                "value": "exporters:\n  otlp_http/tempo:\n    endpoint: http://$value:4318\n    sending_queue: {batch: {}}\nservice:\n  pipelines:\n    traces/tempo: {receivers: [otlp], processors: [memory_limiter], exporters: [otlp_http/tempo]}\n"
+              }
+            ],
+            "target": {
+              "kind": "ConfigMap",
+              "name": "opentelemetry-collector-config"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 58,
+          "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://opentelemetry.io/docs/collector/",
+      "homepage": "https://opentelemetry.io/docs/collector/",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "用一个地址接收应用的追踪、指标和日志，再发送到你选的服务。"
+        },
+        "zh-TW": {
+          "summary": "用一個位址接收應用程式的追蹤、指標和日誌，再送到你選的服務。"
+        }
+      },
+      "name": "OpenTelemetry Collector",
+      "summary": "Takes the traces, metrics and logs of your apps at one address and sends them to the stores you choose.",
+      "version": "0.167.0"
+    },
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "以 UID 10001 运行，根文件系统只读，没有 Kubernetes 令牌，也没有额外的系统权限。Collector 没有登录机制，所以只有同一个项目里的应用能访问。"
+        },
+        "zh-TW": {
+          "summary": "以 UID 10001 執行，根檔案系統唯讀，沒有 Kubernetes 權杖，也沒有額外的系統權限。Collector 沒有登入機制，所以只有同一個專案裡的應用程式連得到。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "NetworkPolicy 会拦下其他项目和 ingress 的连接，所以加了公开域名也访问不了。集群的网络要支持 NetworkPolicy 才有效。不信任的应用请放在别的项目。",
+              "risk": "Collector 没有登录机制。项目里的每个应用都能通过它发送数据，包括发送到有密码的服务。"
+            },
+            "zh-TW": {
+              "mitigation": "NetworkPolicy 會擋下其他專案和 ingress 的連線，所以加了公開網域也連不到。叢集的網路要支援 NetworkPolicy 才有效。不信任的應用程式請放在別的專案。",
+              "risk": "Collector 沒有登入機制。專案裡的每個應用程式都能透過它送資料，包括送到有密碼的服務。"
+            }
+          },
+          "mitigation": "A NetworkPolicy refuses connections from other projects and from the ingress, so a public domain does not work either. This needs a cluster network that enforces NetworkPolicy. Keep apps that you do not trust in another project.",
+          "risk": "The collector has no sign-in. Every app in the project can send data through it, also to the stores that have a password."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "留意 Collector 日志里的“Exporting failed”，并给存放数据的服务足够的空间和内存。",
+              "risk": "等待发送的数据只放在内存里。Collector 重启，或目的地中断超过五分钟，数据就会丢失。"
+            },
+            "zh-TW": {
+              "mitigation": "留意 Collector 日誌裡的「Exporting failed」，並給存放資料的服務足夠的空間和記憶體。",
+              "risk": "等著送出的資料只放在記憶體裡。Collector 重新啟動，或目的地中斷超過五分鐘，資料就會遺失。"
+            }
+          },
+          "mitigation": "Watch the log of the collector for \"Exporting failed\", and give the stores enough space and memory.",
+          "risk": "Data that waits for a store is only in memory. It is lost when the collector restarts, or when the store is away for more than five minutes."
+        }
+      ],
+      "summary": "The container runs as UID 10001 with a read-only root filesystem, no Kubernetes token and no extra system privileges. The collector has no sign-in, so only apps in the same project can reach it.",
+      "unauthenticated": [
+        "opentelemetry-collector"
+      ]
+    },
+    "services": [
+      {
+        "name": "opentelemetry-collector",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "otlp-grpc",
+            "port": 4317
+          },
+          {
+            "name": "otlp-http",
+            "port": 4318
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "512Mi"
+          },
+          "requests": {
+            "cpu": "50m",
+            "memory": "128Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: opentelemetry-collector-config\ndata:\n  collector.yaml: |\n    receivers:\n      otlp:\n        protocols:\n          grpc: {endpoint: \"0.0.0.0:4317\"}\n          http: {endpoint: \"0.0.0.0:4318\"}\n    processors:\n      # Refuses data for a moment before the memory runs out. Apps send it again.\n      memory_limiter: {check_interval: 1s, limit_percentage: 75, spike_limit_percentage: 20}\n    exporters:\n      # Writes a line with the amount of data to the log.\n      debug: {}\n    extensions:\n      health_check: {endpoint: \"0.0.0.0:13133\"}\n      basic_auth/victoriametrics:\n        client_auth: {username: admin, password: \"${env:VICTORIAMETRICS_PASSWORD:-}\"}\n      basic_auth/victorialogs:\n        client_auth: {username: admin, password: \"${env:VICTORIALOGS_PASSWORD:-}\"}\n      basic_auth/victoriatraces:\n        client_auth: {username: admin, password: \"${env:VICTORIATRACES_PASSWORD:-}\"}\n    service:\n      extensions: [health_check, basic_auth/victoriametrics, basic_auth/victorialogs, basic_auth/victoriatraces]\n      pipelines:\n        traces: {receivers: [otlp], processors: [memory_limiter], exporters: [debug]}\n        metrics: {receivers: [otlp], processors: [memory_limiter], exporters: [debug]}\n        logs: {receivers: [otlp], processors: [memory_limiter], exporters: [debug]}\n  # The collector merges these files into the one above. Each store input fills one.\n  victoriametrics.yaml: \"{}\"\n  victorialogs.yaml: \"{}\"\n  victoriatraces.yaml: \"{}\"\n  loki.yaml: \"{}\"\n  tempo.yaml: \"{}\"\n  custom.yaml: \"{}\"\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: opentelemetry-collector\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/opentelemetry-collector/\nspec:\n  replicas: 1\n  revisionHistoryLimit: 3\n  selector:\n    matchLabels: {app.kubernetes.io/name: opentelemetry-collector}\n  strategy:\n    type: RollingUpdate\n    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: opentelemetry-collector\n        app.kubernetes.io/name: opentelemetry-collector\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 10001\n        runAsGroup: 10001\n        seccompProfile: {type: RuntimeDefault}\n      containers:\n        - name: collector\n          image: docker.io/otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0\n          args:\n            - --config=/etc/collector/collector.yaml\n            - --config=/etc/collector/victoriametrics.yaml\n            - --config=/etc/collector/victorialogs.yaml\n            - --config=/etc/collector/victoriatraces.yaml\n            - --config=/etc/collector/loki.yaml\n            - --config=/etc/collector/tempo.yaml\n            - --config=/etc/collector/custom.yaml\n          ports:\n            - {name: otlp-grpc, containerPort: 4317}\n            - {name: otlp-http, containerPort: 4318}\n            - {name: health, containerPort: 13133}\n          env:\n            - name: VICTORIAMETRICS_PASSWORD\n              valueFrom:\n                secretKeyRef: {name: victoriametrics-auth, key: password, optional: true}\n            - name: VICTORIALOGS_PASSWORD\n              valueFrom:\n                secretKeyRef: {name: victorialogs-auth, key: password, optional: true}\n            - name: VICTORIATRACES_PASSWORD\n              valueFrom:\n                secretKeyRef: {name: victoriatraces-auth, key: password, optional: true}\n          securityContext:\n            allowPrivilegeEscalation: false\n            readOnlyRootFilesystem: true\n            capabilities: {drop: [ALL]}\n          resources:\n            requests: {cpu: 50m, memory: 128Mi}\n            limits: {cpu: \"1\", memory: 512Mi}\n          startupProbe:\n            httpGet: {path: /, port: health}\n            periodSeconds: 2\n            failureThreshold: 60\n          readinessProbe:\n            httpGet: {path: /, port: health}\n            periodSeconds: 10\n            timeoutSeconds: 5\n          livenessProbe:\n            httpGet: {path: /, port: health}\n            periodSeconds: 20\n            timeoutSeconds: 5\n            failureThreshold: 6\n          volumeMounts:\n            - {name: config, mountPath: /etc/collector, readOnly: true}\n      volumes:\n        - name: config\n          configMap: {name: opentelemetry-collector-config}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: opentelemetry-collector\nspec:\n  selector: {app.kubernetes.io/name: opentelemetry-collector}\n  ports:\n    - {name: otlp-grpc, port: 4317, targetPort: otlp-grpc}\n    - {name: otlp-http, port: 4318, targetPort: otlp-http}\n---\n# The collector has no sign-in: only the pods of this namespace reach it.\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: opentelemetry-collector-access\nspec:\n  podSelector:\n    matchLabels:\n      templates.zeabur.com/template: opentelemetry-collector\n      app.kubernetes.io/name: opentelemetry-collector\n  policyTypes: [Ingress]\n  ingress:\n    - from:\n        - podSelector: {}\n      ports:\n        - {port: 4317, protocol: TCP}\n        - {port: 4318, protocol: TCP}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "opentelemetry-collector",
+          "kind": "Deployment",
+          "memory": "42Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "docker.io/otel/opentelemetry-collector-contrib",
+          "version": "0.167.0",
+          "digest": "sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0"
+        }
+      ],
+      "sourceDigest": "h1:fBAoZPI5FdHcuuLkmJJRNtXgLR3HgqPbJzqmCzAUS34=",
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

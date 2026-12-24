@@ -7,7 +7,7 @@ This template runs one ntfy server behind your domain. Every topic needs an acco
 ## Getting started
 
 1. In Zeabur OSS, open the `ntfy` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `ntfy.example.com`.
-2. Sign in as `admin`. Get the password from the `ntfy` service: open **Variables**, click `ntfy-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `ntfy-secrets`, key `admin-password`, with kubectl:
+2. Sign in as `admin`. Get the password from the `ntfy` service: open **Variables** and click the eye icon next to `ADMIN_PASSWORD`. Without Zeabur OSS, read Secret `ntfy-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret ntfy-secrets -o jsonpath='{.data.admin-password}' | base64 -d
@@ -19,7 +19,7 @@ This template runs one ntfy server behind your domain. Every topic needs an acco
 
 ### Change the admin password
 
-ntfy applies the Secret at every start. To change the password, open **Variables** on the `ntfy` service, click `ntfy-secrets` under **From config files and secrets**, and enter a new value for `admin-password`. Review and apply, then click **Restart** at the top of the service page.
+ntfy applies the Secret at every start. To change the password, open **Variables** on the `ntfy` service, click **Edit**, then **Edit in the secret** below `ADMIN_PASSWORD`. Enter a new value for `admin-password`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes.
 
 ### Add a user
 

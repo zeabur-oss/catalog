@@ -7,7 +7,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `metabase` 服務。**概覽**顯示副本已就緒，服務就啟動好了。第一次啟動時，Metabase 要先準備資料庫，可能得等幾分鐘。網域在**網路**分頁的**公開網域**，就是你在安裝表單填的網域，例如 `metabase.example.com`。
-2. 設定 Job 會用你在安裝表單填的 Email 建立管理員，所以不會出現設定精靈。取得密碼：在 `metabase` 服務打開**環境變數**，在**來自設定檔和機密變數**點 `metabase-secrets`，再按 `admin-password` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `metabase-secrets` 的 `admin-password`：
+2. 設定 Job 會用你在安裝表單填的 Email 建立管理員，所以不會出現設定精靈。用 kubectl 讀取密碼，它在機密變數 `metabase-secrets` 的 `admin-password`：
 
    ```sh
    kubectl -n <namespace> get secret metabase-secrets -o jsonpath='{.data.admin-password}' | base64 -d

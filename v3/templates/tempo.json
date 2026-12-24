@@ -1,0 +1,209 @@
+{
+  "id": "tempo",
+  "sourceDigest": "h1:zJsTC9ZzCWWispwVPzOMLAeIJv0OMoWovhvFB5QFJ/o=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "How long traces stay, such as 7d (7 days) or 30d (30 days). Older traces are deleted.",
+        "label": "Keep traces for",
+        "locales": {
+          "zh-CN": {
+            "description": "追踪保留多久，例如 7d（7 天）或 30d（30 天）。更旧的追踪会删除。",
+            "label": "保留多久"
+          },
+          "zh-TW": {
+            "description": "追蹤保留多久，例如 7d（7 天）或 30d（30 天）。更舊的追蹤會刪除。",
+            "label": "保留多久"
+          }
+        },
+        "name": "retention",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/0/value",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "tempo"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "14d",
+          "maxLength": 5,
+          "pattern": "^[1-9][0-9]*d$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Size of the volume that keeps the traces, such as 10Gi. Choose enough for the whole time you keep them.",
+        "label": "Disk space",
+        "locales": {
+          "zh-CN": {
+            "description": "存放追踪的卷大小，例如 10Gi。要放得下整段保留时间的追踪。",
+            "label": "磁盘空间"
+          },
+          "zh-TW": {
+            "description": "存放追蹤的磁碟區大小，例如 10Gi。要放得下整段保留時間的追蹤。",
+            "label": "磁碟空間"
+          }
+        },
+        "name": "storage",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/resources/requests/storage",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "kind": "PersistentVolumeClaim",
+              "name": "tempo-data"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "10Gi",
+          "pattern": "^[1-9][0-9]{0,5}(Mi|Gi|Ti)$",
+          "type": "string"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://grafana.com/docs/tempo/latest/",
+      "homepage": "https://grafana.com/oss/tempo/",
+      "license": "AGPL-3.0-only",
+      "locales": {
+        "zh-CN": {
+          "summary": "存放单个项目里应用用 OpenTelemetry 发来的追踪，再由 Grafana 显示。"
+        },
+        "zh-TW": {
+          "summary": "存放單一專案裡應用程式用 OpenTelemetry 送來的追蹤，再由 Grafana 顯示。"
+        }
+      },
+      "name": "Tempo",
+      "summary": "Stores the traces that apps in one project send with OpenTelemetry, for Grafana to show.",
+      "version": "3.1.2"
+    },
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "以 UID 10001 运行，根文件系统只读，没有 Kubernetes 令牌，也没有额外的系统权限。Tempo 没有登录机制，所以只有同一个项目里的应用能访问。"
+        },
+        "zh-TW": {
+          "summary": "以 UID 10001 執行，根檔案系統唯讀，沒有 Kubernetes 權杖，也沒有額外的系統權限。Tempo 沒有登入機制，所以只有同一個專案裡的應用程式連得到。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "NetworkPolicy 会拦下其他项目和 ingress 的连接，所以加了公开域名也访问不了。集群的网络要支持 NetworkPolicy 才有效。不信任的应用请放在别的项目。",
+              "risk": "Tempo 没有登录机制。项目里的每个应用都能读取所有追踪，也能写入。"
+            },
+            "zh-TW": {
+              "mitigation": "NetworkPolicy 會擋下其他專案和 ingress 的連線，所以加了公開網域也連不到。叢集的網路要支援 NetworkPolicy 才有效。不信任的應用程式請放在別的專案。",
+              "risk": "Tempo 沒有登入機制。專案裡的每個應用程式都能讀取所有追蹤，也能寫入。"
+            }
+          },
+          "mitigation": "A NetworkPolicy refuses connections from other projects and from the ingress, so a public domain does not work either. This needs a cluster network that enforces NetworkPolicy. Keep apps that you do not trust in another project.",
+          "risk": "Tempo has no sign-in. Every app in the project can read all traces and send new ones."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "按照保留时间选择够大的卷，并留意用量。不能失去历史数据时，请备份卷。",
+              "risk": "追踪只有一份，放在一个卷里，也没有备份。Tempo 不会检查剩余空间，卷满了就收不到新的追踪。"
+            },
+            "zh-TW": {
+              "mitigation": "依照保留時間選擇夠大的磁碟區，並留意用量。不能失去歷史資料時，請備份磁碟區。",
+              "risk": "追蹤只有一份，放在一個磁碟區裡，也沒有備份。Tempo 不會檢查剩餘空間，磁碟區滿了就收不到新的追蹤。"
+            }
+          },
+          "mitigation": "Choose a volume that fits the time you keep traces, and watch its usage. Back up the volume if you cannot lose the history.",
+          "risk": "There is one copy of the traces on one volume, and no backup. Tempo does not watch the free space, so a full volume stops it from taking new traces."
+        }
+      ],
+      "summary": "The container runs as UID 10001 with a read-only root filesystem, no Kubernetes token and no extra system privileges. Tempo has no sign-in, so only apps in the same project can reach it.",
+      "unauthenticated": [
+        "tempo"
+      ]
+    },
+    "services": [
+      {
+        "name": "tempo",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 3200
+          },
+          {
+            "name": "otlp-grpc",
+            "port": 4317
+          },
+          {
+            "name": "otlp-http",
+            "port": 4318
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "1Gi"
+          },
+          "requests": {
+            "cpu": "50m",
+            "memory": "256Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: tempo-data\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 10Gi\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: tempo-config\ndata:\n  tempo.yaml: |\n    server:\n      http_listen_port: 3200\n      log_level: warn\n    distributor:\n      receivers:\n        otlp:\n          protocols:\n            grpc:\n              endpoint: 0.0.0.0:4317\n            http:\n              endpoint: 0.0.0.0:4318\n    storage:\n      trace:\n        backend: local\n        wal:\n          path: /var/tempo/wal\n        local:\n          path: /var/tempo/blocks\n    overrides:\n      defaults:\n        compaction:\n          block_retention: ${TEMPO_RETENTION}\n    usage_report:\n      reporting_enabled: false\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: tempo\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/tempo/\nspec:\n  replicas: 1\n  strategy:\n    type: Recreate\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: tempo\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: tempo\n        app.kubernetes.io/name: tempo\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 10001\n        runAsGroup: 10001\n        fsGroup: 10001\n        fsGroupChangePolicy: OnRootMismatch\n        seccompProfile:\n          type: RuntimeDefault\n      containers:\n      - name: tempo\n        image: grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731\n        args:\n        - -config.file=/etc/tempo/tempo.yaml\n        - -config.expand-env=true\n        env:\n        - name: TEMPO_RETENTION\n          value: 14d\n        # Go collects garbage more often near this value, before the kernel stops the container.\n        - name: GOMEMLIMIT\n          valueFrom:\n            resourceFieldRef:\n              resource: limits.memory\n        ports:\n        - name: http\n          containerPort: 3200\n        - name: otlp-grpc\n          containerPort: 4317\n        - name: otlp-http\n          containerPort: 4318\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 50m\n            memory: 256Mi\n          limits:\n            cpu: '1'\n            memory: 1Gi\n        volumeMounts:\n        - name: config\n          mountPath: /etc/tempo\n          readOnly: true\n        - name: data\n          mountPath: /var/tempo\n        startupProbe:\n          httpGet:\n            path: /ready\n            port: http\n          periodSeconds: 5\n          failureThreshold: 120\n        readinessProbe:\n          httpGet:\n            path: /ready\n            port: http\n          periodSeconds: 10\n        livenessProbe:\n          httpGet:\n            path: /api/status/buildinfo\n            port: http\n          periodSeconds: 20\n          failureThreshold: 6\n      volumes:\n      - name: config\n        configMap:\n          name: tempo-config\n      - name: data\n        persistentVolumeClaim:\n          claimName: tempo-data\n      terminationGracePeriodSeconds: 60\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: tempo\nspec:\n  selector:\n    app.kubernetes.io/name: tempo\n  ports:\n  - name: http\n    port: 3200\n    targetPort: http\n  - name: otlp-grpc\n    port: 4317\n    targetPort: otlp-grpc\n  - name: otlp-http\n    port: 4318\n    targetPort: otlp-http\n---\n# Tempo has no sign-in: only the pods of this namespace reach it.\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: tempo-access\nspec:\n  podSelector:\n    matchLabels:\n      templates.zeabur.com/template: tempo\n      app.kubernetes.io/name: tempo\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector: {}\n    ports:\n    - {port: 3200, protocol: TCP}\n    - {port: 4317, protocol: TCP}\n    - {port: 4318, protocol: TCP}\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "tempo",
+          "kind": "Deployment",
+          "memory": "33Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "grafana/tempo",
+          "version": "3.1.2",
+          "digest": "sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731"
+        }
+      ],
+      "sourceDigest": "h1:zJsTC9ZzCWWispwVPzOMLAeIJv0OMoWovhvFB5QFJ/o=",
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

@@ -7,7 +7,7 @@ This template runs one Vaultwarden server behind your domain. Sign-up is closed.
 ## Getting started
 
 1. In Zeabur OSS, open the `vaultwarden` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**; it is the domain you entered in the install form.
-2. Get the admin token. Open **Variables**, click `vaultwarden-secrets` under **From config files and secrets**, and click the eye icon next to `admin-token`. Without Zeabur OSS, read Secret `vaultwarden-secrets`, key `admin-token`, with kubectl:
+2. Get the admin token. Open **Variables** and click the eye icon next to `ADMIN_TOKEN`. Without Zeabur OSS, read Secret `vaultwarden-secrets`, key `admin-token`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret vaultwarden-secrets -o jsonpath='{.data.admin-token}' | base64 -d
@@ -21,7 +21,7 @@ This template runs one Vaultwarden server behind your domain. Sign-up is closed.
 
 ### Change the admin token
 
-On the service's **Variables** tab, click `vaultwarden-secrets`, enter a new value for `admin-token`, then review and apply. The running replica keeps the old value until you click **Restart** at the top of the service page. The token is the password of the admin page. See [Enabling admin page](https://github.com/dani-garcia/vaultwarden/wiki/Enabling-admin-page).
+On the service's **Variables** tab, click **Edit**, then **Edit in the secret** below `ADMIN_TOKEN`. Enter a new value for `admin-token`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes. The token is the password of the admin page. If you have ever saved settings on the admin page, the token is saved there too and replaces the one in the Secret. In that case, change **Admin token/Argon2 PHC** on the admin page instead. See [Enabling admin page](https://github.com/dani-garcia/vaultwarden/wiki/Enabling-admin-page).
 
 ## Troubleshooting
 

@@ -1,0 +1,287 @@
+{
+  "id": "keycloak",
+  "sourceDigest": "h1:ic7mOdr+C32+1sDTpcSj60MH7WMtJH9a998zXyXg4Q4=",
+  "template": {
+    "apiVersion": "catalog.zeabur.com/v3",
+    "inputs": [
+      {
+        "description": "The domain the app is reached at, such as auth.example.com. Its DNS record points to the cluster.",
+        "label": "Domain",
+        "locales": {
+          "zh-CN": {
+            "description": "应用程序的网址，例如 auth.example.com。它的 DNS 记录要指向集群。",
+            "label": "域名"
+          },
+          "zh-TW": {
+            "description": "應用程式的網址，例如 auth.example.com。它的 DNS 紀錄要指向叢集。",
+            "label": "網域"
+          }
+        },
+        "name": "domain",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/rules/0/host",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/tls/0/hosts/0",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "keycloak"
+            }
+          },
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/template/spec/containers/0/env/0/value",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "apps",
+              "kind": "Deployment",
+              "name": "keycloak"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The cert-manager ClusterIssuer that signs the certificate of the domain.",
+        "label": "Certificate issuer",
+        "locales": {
+          "zh-CN": {
+            "description": "为域名签发证书的 cert-manager ClusterIssuer。",
+            "label": "证书签发者"
+          },
+          "zh-TW": {
+            "description": "替網域簽發憑證的 cert-manager ClusterIssuer。",
+            "label": "憑證簽發者"
+          }
+        },
+        "name": "clusterIssuer",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/metadata/annotations/cert-manager.io~1cluster-issuer",
+                "value": "$value"
+              }
+            ],
+            "target": {
+              "group": "networking.k8s.io",
+              "kind": "Ingress",
+              "name": "keycloak"
+            }
+          }
+        ],
+        "required": true,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The password of the first administrator, admin.",
+        "generate": {
+          "bytes": 24,
+          "encoding": "base64url",
+          "type": "random"
+        },
+        "label": "Administrator password",
+        "locales": {
+          "zh-CN": {
+            "description": "第一个管理员 admin 的密码。",
+            "label": "管理员密码"
+          },
+          "zh-TW": {
+            "description": "第一個管理員 admin 的密碼。",
+            "label": "管理員密碼"
+          }
+        },
+        "name": "adminPassword",
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{32}$",
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "admin-password",
+          "name": "keycloak-secrets"
+        }
+      }
+    ],
+    "kind": "Template",
+    "metadata": {
+      "docs": "https://www.keycloak.org/documentation",
+      "homepage": "https://www.keycloak.org/",
+      "license": "Apache-2.0 AND PostgreSQL",
+      "locales": {
+        "zh-CN": {
+          "summary": "让所有应用共用一套登录，支持 OpenID Connect 和 SAML，管理员账号已经建好。"
+        },
+        "zh-TW": {
+          "summary": "讓所有應用程式共用一套登入，支援 OpenID Connect 和 SAML，管理員帳號已經建好。"
+        }
+      },
+      "name": "Keycloak",
+      "summary": "One sign-in for all your apps, with OpenID Connect, SAML and an administrator account ready.",
+      "version": "26.8.4"
+    },
+    "requires": [
+      {
+        "component": "traefik"
+      },
+      {
+        "component": "cert-manager"
+      },
+      {
+        "component": "cloudnative-pg"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "Keycloak 以 UID 1000 用生产模式运行，根文件系统只读，没有服务账号令牌，多余的权限都去掉了。对外连接没有限制。健康检查在另一个端口，从域名访问不到。"
+        },
+        "zh-TW": {
+          "summary": "Keycloak 以 UID 1000 用正式環境模式執行，根檔案系統唯讀，沒有服務帳號權杖，多餘的權限都拿掉了。對外連線沒有限制。健康檢查在另一個連接埠，從網域連不到。"
+        }
+      },
+      "risks": [
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "第一个密码是随机生成的。请创建自己的管理员账号并开启一次性验证码，再删除用户 admin。只有办公室需要控制台时，为域名加上 IP 限制。",
+              "risk": "管理控制台在公开域名上，管理员能控制每个已连接应用的登录。"
+            },
+            "zh-TW": {
+              "mitigation": "第一組密碼是隨機產生的。請建立自己的管理員帳號並開啟一次性驗證碼，再刪除使用者 admin。只有辦公室需要主控台時，替網域加上 IP 限制。",
+              "risk": "管理主控台在公開網域上，管理員能控制每個已連接應用程式的登入。"
+            }
+          },
+          "mitigation": "The first password is random. Create your own administrator with a one-time code, delete the user admin, and add an IP limit for the domain when only your office needs the console.",
+          "risk": "The admin console is on the public domain, and an administrator controls the sign-in of every connected app."
+        },
+        {
+          "locales": {
+            "zh-CN": {
+              "mitigation": "cloudnative-pg 组件会为每个集群创建对应的 RBAC 权限。Keycloak 的 Pod 没有令牌。",
+              "risk": "CloudNativePG 的数据库实例会用 operator 创建的身份调用 Kubernetes API。"
+            },
+            "zh-TW": {
+              "mitigation": "cloudnative-pg 元件會為每個叢集建立對應的 RBAC 權限。Keycloak 的 Pod 沒有權杖。",
+              "risk": "CloudNativePG 的資料庫實例會用 operator 建立的身分呼叫 Kubernetes API。"
+            }
+          },
+          "mitigation": "The cloudnative-pg component creates the RBAC permissions for each cluster. The Keycloak Pod has no token.",
+          "risk": "The CloudNativePG database instances call the Kubernetes API with an identity that the operator creates."
+        }
+      ],
+      "summary": "Keycloak runs as UID 1000 in production mode with a read-only root filesystem, no service-account token and all extra capabilities dropped. Outbound traffic is not limited. Its health checks are on a port that the domain does not reach."
+    },
+    "services": [
+      {
+        "name": "keycloak",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "2",
+            "memory": "2Gi"
+          },
+          "requests": {
+            "cpu": "200m",
+            "memory": "768Mi"
+          }
+        }
+      },
+      {
+        "name": "keycloak-db",
+        "podSecurity": "restricted",
+        "ports": [
+          {
+            "name": "postgresql",
+            "port": 5432
+          }
+        ],
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "1Gi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "256Mi"
+          }
+        }
+      }
+    ]
+  },
+  "manifests": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: keycloak\n  annotations:\n    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/keycloak/\nspec:\n  replicas: 1\n  strategy:\n    type: Recreate\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: keycloak\n  template:\n    metadata:\n      labels:\n        templates.zeabur.com/template: keycloak\n        app.kubernetes.io/name: keycloak\n    spec:\n      automountServiceAccountToken: false\n      securityContext:\n        runAsNonRoot: true\n        runAsUser: 1000\n        runAsGroup: 1000\n        fsGroup: 1000\n        seccompProfile:\n          type: RuntimeDefault\n      initContainers:\n      - name: prepare\n        image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165\n        command:\n        - bash\n        - -c\n        - |\n          set -e\n          # Keycloak writes its build result into this directory at start.\n          cp /opt/keycloak/lib/quarkus/* /quarkus/\n          echo \"waiting for the database\"\n          until (exec 3<>/dev/tcp/keycloak-db-rw/5432) 2>/dev/null; do sleep 2; done\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 10m\n            memory: 32Mi\n          limits:\n            cpu: 500m\n            memory: 128Mi\n        volumeMounts:\n        - name: quarkus\n          mountPath: /quarkus\n      containers:\n      - name: keycloak\n        image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165\n        args: [start]\n        ports:\n        - name: http\n          containerPort: 8080\n        - name: management\n          containerPort: 9000\n        securityContext:\n          runAsNonRoot: true\n          allowPrivilegeEscalation: false\n          readOnlyRootFilesystem: true\n          capabilities:\n            drop: [ALL]\n        resources:\n          requests:\n            cpu: 200m\n            memory: 768Mi\n          limits:\n            cpu: '2'\n            memory: 2Gi\n        env:\n        - name: DOMAIN\n          value: 'example.com'\n        - name: KC_HOSTNAME\n          value: https://$(DOMAIN)\n        - name: KC_HTTP_ENABLED\n          value: 'true'\n        - name: KC_PROXY_HEADERS\n          value: xforwarded\n        - name: KC_BOOTSTRAP_ADMIN_USERNAME\n          value: admin\n        - name: KC_BOOTSTRAP_ADMIN_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: keycloak-secrets\n              key: admin-password\n        - name: KC_DB\n          value: postgres\n        - name: KC_DB_URL_HOST\n          value: keycloak-db-rw\n        - name: KC_DB_URL_DATABASE\n          value: keycloak\n        - name: KC_DB_USERNAME\n          value: keycloak\n        - name: KC_DB_PASSWORD\n          valueFrom:\n            secretKeyRef:\n              name: keycloak-db-app\n              key: password\n        - name: KC_DB_TLS_MODE\n          value: verify-server\n        - name: KC_DB_TLS_TRUST_STORE_FILE\n          value: /db-ca/ca.crt\n        - name: KC_DB_POOL_MAX_SIZE\n          value: '20'\n        # One replica needs no cluster of caches.\n        - name: KC_CACHE\n          value: local\n        - name: KC_HEALTH_ENABLED\n          value: 'true'\n        volumeMounts:\n        - name: quarkus\n          mountPath: /opt/keycloak/lib/quarkus\n        - name: data\n          mountPath: /opt/keycloak/data\n        - name: tmp\n          mountPath: /tmp\n        - name: db-ca\n          mountPath: /db-ca\n          readOnly: true\n        startupProbe:\n          httpGet:\n            path: /health/started\n            port: management\n          periodSeconds: 5\n          failureThreshold: 120\n        readinessProbe:\n          httpGet:\n            path: /health/ready\n            port: management\n          periodSeconds: 10\n          timeoutSeconds: 5\n        livenessProbe:\n          httpGet:\n            path: /health/live\n            port: management\n          periodSeconds: 20\n          timeoutSeconds: 5\n          failureThreshold: 6\n      volumes:\n      - name: quarkus\n        emptyDir:\n          sizeLimit: 256Mi\n      - name: data\n        emptyDir:\n          sizeLimit: 512Mi\n      - name: tmp\n        emptyDir:\n          sizeLimit: 256Mi\n      - name: db-ca\n        secret:\n          secretName: keycloak-db-ca\n          items:\n          - {key: ca.crt, path: ca.crt}\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: keycloak\nspec:\n  selector:\n    app.kubernetes.io/name: keycloak\n  ports:\n  - name: http\n    port: 8080\n    targetPort: http\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: keycloak\n  annotations:\n    cert-manager.io/cluster-issuer: 'letsencrypt'\nspec:\n  ingressClassName: traefik\n  tls:\n  - hosts: ['example.com']\n    secretName: keycloak-tls\n  rules:\n  - host: 'example.com'\n    http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service:\n            name: keycloak\n            port:\n              number: 8080\n---\napiVersion: postgresql.cnpg.io/v1\nkind: Cluster\nmetadata:\n  name: keycloak-db\nspec:\n  inheritedMetadata:\n    labels:\n      templates.zeabur.com/template: keycloak\n  instances: 1\n  imageCatalogRef:\n    apiGroup: postgresql.cnpg.io\n    kind: ClusterImageCatalog\n    name: postgresql-standard-trixie\n    major: 19\n  enableSuperuserAccess: false\n  enablePDB: true\n  postgresUID: 26\n  postgresGID: 26\n  seccompProfile:\n    type: RuntimeDefault\n  bootstrap:\n    initdb:\n      database: keycloak\n      owner: keycloak\n      encoding: UTF8\n  storage:\n    size: 10Gi\n  resources:\n    requests:\n      cpu: 100m\n      memory: 256Mi\n    limits:\n      cpu: '1'\n      memory: 1Gi\n  postgresql:\n    parameters:\n      shared_buffers: 128MB\n      max_connections: '100'\n",
+  "measurements": [
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "keycloak-db",
+          "kind": "Cluster",
+          "memory": "90Mi",
+          "cpu": "7m"
+        },
+        {
+          "workload": "keycloak",
+          "kind": "Deployment",
+          "memory": "512Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "image": "quay.io/keycloak/keycloak",
+          "version": "26.8.4",
+          "digest": "sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165"
+        }
+      ],
+      "sourceDigest": "h1:ic7mOdr+C32+1sDTpcSj60MH7WMtJH9a998zXyXg4Q4=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      },
+      "measuredOn": "2026-12-24"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

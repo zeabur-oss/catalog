@@ -7,13 +7,13 @@
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `wordpress` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**，也就是你在安装表单填的域名。
-2. 在 `https://<你的域名>/wp-admin` 用 `admin` 登录。打开**变量**，在**来自配置文件和机密变量**点 `wordpress-secrets`，再点 `admin-password` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `wordpress-secrets` 的 `admin-password`：
+2. 在 `https://<你的域名>/wp-admin` 用 `admin` 登录。打开**变量**，点击 `WORDPRESS_ADMIN_PASSWORD` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `wordpress-secrets` 的 `admin-password`：
 
    ```sh
    kubectl -n <namespace> get secret wordpress-secrets -o jsonpath='{.data.admin-password}' | base64 -d
    ```
 
-3. 数据库是 MariaDB，在项目里是 `mariadb` 数据库。WordPress 连到 Service `mariadb` 的 `3306` 端口，数据库是 `zeabur`，用户是 `wordpress`，连接使用 TLS。密码在同一个机密变量的 `database-password` 和 `database-root-password`。用同样的方式打开，或用 kubectl 读取：
+3. 数据库是 MariaDB，在项目里是 `mariadb` 数据库。WordPress 连到 Service `mariadb` 的 `3306` 端口，数据库是 `zeabur`，用户是 `wordpress`，连接使用 TLS。密码在同一个机密变量的 `database-password` 和 `database-root-password`。在**变量**标签页，第一个的名称是 `WORDPRESS_DB_PASSWORD`。两个都可以用 kubectl 读取：
 
    ```sh
    kubectl -n <namespace> get secret wordpress-secrets -o jsonpath='{.data.database-password}' | base64 -d

@@ -21,6 +21,18 @@ kubectl -n crowdsec exec deploy/crowdsec-lapi -- cscli alerts list
 
 要新增或刪除封鎖決定，詳見 [cscli decisions 參考](https://doc.crowdsec.net/docs/cscli/cscli_decisions)。
 
+### 先觀察再封鎖
+
+在元件的設定關閉「封鎖攻擊者」，就只記錄攻擊者。請求會照常通過，CrowdSec 仍會加入封鎖決定。確認清單裡沒有正常訪客後再開啟。開啟後，還在清單裡的位址會馬上被封鎖。
+
+### 前面有 CDN 或負載平衡器時
+
+先在 Traefik 的設定填「Traefik 前面的代理」，填入 CDN 或負載平衡器公布的位址。沒有填的話，Traefik 記下的是代理的位址，CrowdSec 會封鎖代理，後面的訪客也全部連不上。K3s 和 RKE2 內建的 Traefik，請看[修改內建元件的設定](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/components/#修改內建元件的設定)。Traefik 前面只能有一層代理。有兩層時，CrowdSec 會把第二層代理當成訪客。
+
+### 永不封鎖某個位址
+
+在元件的設定把公司或家裡的 IP 加進「永不封鎖的位址」。
+
 ## 移除
 
 移除會刪除代理程式、本機 API 和 bouncer middleware。存放封鎖決定的磁碟區會留在 `crowdsec` Namespace。移除後，用 `kubectl -n traefik get pods` 確認 Traefik 的 Pod 正常。詳見[移除元件](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/components/#移除元件)。

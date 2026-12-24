@@ -7,7 +7,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `librechat` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，例如 `chat.example.com`。
-2. 範本在部署時用你在安裝表單填的管理員 Email 建立管理員帳號。取得它的密碼。打開**環境變數**，在**來自設定檔和機密變數**點 `app-secrets`，再按 `admin-password` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `app-secrets` 的 `admin-password`：
+2. 範本在部署時用你在安裝表單填的管理員 Email 建立管理員帳號。取得它的密碼。打開**變數**，按 `BOOTSTRAP_PASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `app-secrets` 的 `admin-password`：
 
    ```sh
    kubectl -n <namespace> get secret app-secrets -o jsonpath='{.data.admin-password}' | base64 -d
@@ -21,7 +21,7 @@
 
 ### 更換 OpenAI API 金鑰
 
-金鑰在你於安裝表單選的機密的 `OPENAI_API_KEY`。在 `librechat` 服務的**環境變數**分頁，於**來自設定檔和機密變數**點這個機密，填入新的值，檢查後套用。執行中的副本會繼續用舊金鑰，所以要分別按 `librechat` 和 `rag-api` 服務頁上方的**重新啟動**。
+金鑰在你安裝時選的機密變數裡，key 是 `OPENAI_API_KEY`。在 `librechat` 服務打開**變數**，按**編輯**，再按 `OPENAI_API_KEY` 下方的**到機密變數修改**。填入新的 `OPENAI_API_KEY`，按**加入變更**，再按**儲存**。在跳出的視窗按**一併重新啟動**，然後套用變更。`librechat` 和 `rag-api` 都用這把金鑰，兩個服務會一起重新啟動。
 
 詳見 [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai)。
 

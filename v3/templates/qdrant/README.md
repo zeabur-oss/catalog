@@ -7,7 +7,7 @@ This template runs one Qdrant instance behind your domain, with its data on a vo
 ## Getting started
 
 1. In Zeabur OSS, open the `qdrant` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**; it is the domain you entered in the install form.
-2. Get the API key. Open **Variables**, click `qdrant-secrets` under **From config files and secrets**, and click the eye icon next to `api-key`. Without Zeabur OSS, read Secret `qdrant-secrets`, key `api-key`, with kubectl:
+2. Get the API key. Open **Variables** and click the eye icon next to `QDRANT__SERVICE__API_KEY`. Without Zeabur OSS, read Secret `qdrant-secrets`, key `api-key`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret qdrant-secrets -o jsonpath='{.data.api-key}' | base64 -d
@@ -38,7 +38,7 @@ See [Security](https://qdrant.tech/documentation/security/) in the Qdrant docs.
 
 ### Change the API key
 
-On the service's **Variables** tab, click `qdrant-secrets`, enter a new value for `api-key`, then review and apply. The running replica keeps the old value until you click **Restart** at the top of the service page. Update every client that uses the old key.
+On the service's **Variables** tab, click **Edit**, then **Edit in the secret** below `QDRANT__SERVICE__API_KEY`. Enter a new value for `api-key`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes. Update every client that uses the old key.
 
 ## Troubleshooting
 

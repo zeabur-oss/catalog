@@ -7,7 +7,7 @@ This template runs one CLIProxyAPI instance behind your domain. The API is prote
 ## Getting started
 
 1. In Zeabur OSS, open the `cliproxyapi` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**, for example `cliproxyapi.example.com`.
-2. Get the API key. Open **Variables**, click `app-secrets` under **From config files and secrets**, and click the eye icon next to `api-key`. Without Zeabur OSS, read Secret `app-secrets`, key `api-key`, with kubectl:
+2. Get the API key. Open **Variables** and click the eye icon next to `API_KEY`. Without Zeabur OSS, read Secret `app-secrets`, key `api-key`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret app-secrets -o jsonpath='{.data.api-key}' | base64 -d

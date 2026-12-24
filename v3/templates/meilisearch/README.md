@@ -7,7 +7,7 @@ This template runs one Meilisearch instance behind your domain, with its indexes
 ## Getting started
 
 1. In Zeabur OSS, open the `meilisearch` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**, for example `search.example.com`.
-2. Get the master key. Open **Variables**, click `meilisearch-secrets` under **From config files and secrets**, and click the eye icon next to `master-key`. Without Zeabur OSS, read Secret `meilisearch-secrets`, key `master-key`, with kubectl:
+2. Get the master key. Open **Variables** and click the eye icon next to `MEILI_MASTER_KEY`. Without Zeabur OSS, read Secret `meilisearch-secrets`, key `master-key`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret meilisearch-secrets -o jsonpath='{.data.master-key}' | base64 -d

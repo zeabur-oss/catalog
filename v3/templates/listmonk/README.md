@@ -7,7 +7,7 @@ This template runs one Listmonk behind your domain, with its own PostgreSQL data
 ## Getting started
 
 1. In Zeabur OSS, open the `listmonk` service. When **Overview** shows its replica as ready, the service is up. The first start takes a few minutes, because the database is set up first. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `news.example.com`.
-2. Open `https://<your domain>/admin` and sign in as `admin`. Get the password from the `listmonk` service: open **Variables**, click `listmonk-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `listmonk-secrets`, key `admin-password`, with kubectl:
+2. Open `https://<your domain>/admin` and sign in as `admin`. Get the password from the `listmonk` service: open **Variables** and click the eye icon next to `LISTMONK_ADMIN_PASSWORD`. Without Zeabur OSS, read Secret `listmonk-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret listmonk-secrets -o jsonpath='{.data.admin-password}' | base64 -d
