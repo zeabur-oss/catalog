@@ -132,6 +132,7 @@ pub fn install_order<C: AsRef<Component>>(
 mod anythingllm;
 mod browserless;
 mod caddy;
+mod clickhouse;
 mod cliproxyapi;
 mod coai;
 #[path = "templates/code-server.rs"]
@@ -197,6 +198,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "anythingllm" => anythingllm::test(store),
         "browserless" => browserless::test(store),
         "caddy" => caddy::test(store),
+        "clickhouse" => clickhouse::test(store),
         "cliproxyapi" => cliproxyapi::test(store),
         "coai" => coai::test(store),
         "code-server" => code_server::test(store),
