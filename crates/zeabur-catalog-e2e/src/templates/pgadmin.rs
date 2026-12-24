@@ -36,7 +36,7 @@ spec:
 ";
 
 /// A PostgreSQL with the database, the user and the password `app`.
-const DATABASE: &str = r"apiVersion: apps/v1
+const DATABASE: &str = r#"apiVersion: apps/v1
 kind: Deployment
 metadata: {name: e2e-postgresql}
 spec:
@@ -61,8 +61,11 @@ spec:
             - -ec
             - |
               PATH=$PATH:/usr/lib/postgresql/19/bin
-              initdb -D /data/pg -U app --pwfile=<(echo app) --auth=scram-sha-256
-              echo 'CREATE DATABASE app' | postgres --single -D /data/pg postgres
+              initdb -D /data/pg -U app --pwfile=<(echo app) --auth-local=trust --auth-host=scram-sha-256
+              # Not `postgres --single`: pgAdmin hides the databases that it makes, as system objects.
+              pg_ctl -D /data/pg -w -o "-h '' -k /tmp" start
+              createdb -h /tmp -U app app
+              pg_ctl -D /data/pg -w stop
               echo 'host all all all scram-sha-256' >> /data/pg/pg_hba.conf
               exec postgres -D /data/pg -h '*' -k /tmp
           securityContext:
@@ -75,7 +78,7 @@ spec:
       volumes:
         - name: data
           emptyDir: {}
-";
+"#;
 
 /// The Job that signs in, connects to the listed server and lists its databases.
 const BROWSE: &str = r#"apiVersion: batch/v1
