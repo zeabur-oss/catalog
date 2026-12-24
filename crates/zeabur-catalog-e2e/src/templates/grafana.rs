@@ -101,7 +101,7 @@ spec:
   backoffLimit: 0
   template:
     metadata:
-      labels: {app: e2e-datasources}
+      labels: {app: e2e-datasources, templates.zeabur.com/template: grafana}
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
