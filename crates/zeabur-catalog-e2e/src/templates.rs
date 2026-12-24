@@ -173,6 +173,8 @@ mod ollama;
 #[path = "templates/open-webui.rs"]
 mod open_webui;
 mod openclaw;
+#[path = "templates/opentelemetry-collector.rs"]
+mod opentelemetry_collector;
 #[path = "templates/paperless-ngx.rs"]
 mod paperless_ngx;
 mod phpmyadmin;
@@ -231,6 +233,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "ollama" => ollama::test(store),
         "open-webui" => open_webui::test(store),
         "openclaw" => openclaw::test(store),
+        "opentelemetry-collector" => opentelemetry_collector::test(store),
         "paperless-ngx" => paperless_ngx::test(store),
         "phpmyadmin" => phpmyadmin::test(store),
         "postgresql" => postgresql::test(store),
