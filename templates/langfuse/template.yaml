@@ -1,0 +1,186 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: Langfuse
+  # renovate: depName=docker.io/langfuse/langfuse
+  version: "4.104.0"
+  summary: See what your LLM app sends and gets back, with cost, speed, prompts and evaluations. Needs a server with 4 GiB of memory.
+  locales:
+    zh-TW:
+      summary: "查看 LLM 應用程式送出和收到的內容，並管理費用、速度、提示詞和評估。伺服器至少要有 4 GiB 記憶體。"
+    zh-CN:
+      summary: "查看 LLM 应用发送和收到的内容，并管理费用、速度、提示词和评估。服务器至少要有 4 GiB 内存。"
+  # Langfuse is MIT, except for its ee directories. ClickHouse, SeaweedFS and
+  # CloudNativePG are Apache-2.0. The queue runs on Dragonfly, which is BUSL-1.1.
+  license: MIT AND LicenseRef-langfuse-ee AND Apache-2.0 AND PostgreSQL AND BUSL-1.1
+  licenseUrls:
+    LicenseRef-langfuse-ee: https://github.com/langfuse/langfuse/blob/v4.104.0/ee/LICENSE
+  homepage: https://langfuse.com/
+  docs: https://langfuse.com/docs
+
+requires:
+  - {component: traefik}
+  - {component: cert-manager}
+  - {component: cloudnative-pg}
+  - {component: dragonfly-operator}
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as langfuse.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 langfuse.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 langfuse.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: langfuse}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+      - target: {group: apps, kind: Deployment, name: langfuse}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+      - target: {group: apps, kind: Deployment, name: langfuse-worker}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: langfuse}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: ownerEmail
+    label: Your email
+    description: The email you sign in with, such as you@example.com. Langfuse sends no mail to it.
+    locales:
+      zh-TW: {label: 你的 Email, description: "登入時使用的 Email，例如 you@example.com。Langfuse 不會寄信到這個地址。"}
+      zh-CN: {label: 你的邮箱, description: "登录时使用的邮箱，例如 you@example.com。Langfuse 不会往这个地址发邮件。"}
+    required: true
+    schema: {type: string, maxLength: 254, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: langfuse}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/1/value, value: $value}
+  - name: password
+    label: Password
+    description: The first password of your account.
+    locales:
+      zh-TW: {label: 密碼, description: "你的帳號的第一組密碼。"}
+      zh-CN: {label: 密码, description: "你的账号的初始密码。"}
+    generate: {type: random, bytes: 24, encoding: base64url}
+    secretRef: {name: langfuse-secrets, key: password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{32}$'}
+  - name: publicKey
+    description: The part of the public API key after pk-lf-.
+    generate: {type: random, bytes: 16, encoding: hex}
+    secretRef: {name: langfuse-secrets, key: public-key}
+    schema: {type: string, pattern: '^[0-9a-f]{32}$'}
+  - name: secretKey
+    description: The part of the secret API key after sk-lf-.
+    generate: {type: random, bytes: 32, encoding: hex}
+    secretRef: {name: langfuse-secrets, key: secret-key}
+    schema: {type: string, pattern: '^[0-9a-f]{64}$'}
+  - name: sessionSecret
+    description: Signs the sessions. A new value signs everybody out.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: langfuse-secrets, key: session-secret}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+  - name: salt
+    description: Hashes the API keys. With a new value the existing API keys stop working.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: langfuse-secrets, key: salt}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+  - name: encryptionKey
+    description: Encrypts the stored keys of model providers. Without it they cannot be read.
+    generate: {type: random, bytes: 32, encoding: hex}
+    secretRef: {name: langfuse-secrets, key: encryption-key}
+    schema: {type: string, pattern: '^[0-9a-f]{64}$'}
+  - name: clickhousePassword
+    description: Password of the ClickHouse database.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: langfuse-secrets, key: clickhouse-password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+  - name: redisPassword
+    description: Password of the Dragonfly queue.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: langfuse-queue, key: password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+  - name: s3AccessKey
+    description: Access key of the file storage.
+    generate: {type: random, bytes: 16, encoding: hex}
+    secretRef: {name: langfuse-secrets, key: s3-access-key}
+    schema: {type: string, pattern: '^[0-9a-f]{32}$'}
+  - name: s3SecretKey
+    description: Secret key of the file storage.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: langfuse-secrets, key: s3-secret-key}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: "All containers run as non-root users with a read-only root filesystem, no service-account token and all extra capabilities dropped. Visitors cannot sign up. The databases and the file storage ask for generated passwords. Outbound traffic is not limited."
+  locales:
+    zh-TW:
+      summary: "所有容器都以非 root 使用者執行，根檔案系統唯讀，沒有服務帳號權杖，多餘的權限都拿掉了。訪客不能註冊，資料庫和檔案儲存空間都要用自動產生的密碼。對外連線沒有限制。"
+    zh-CN:
+      summary: "所有容器都以非 root 用户运行，根文件系统只读，没有服务账号令牌，多余的权限都去掉了。访客不能注册，数据库和文件存储都要用自动生成的密码。对外连接没有限制。"
+  risks:
+    - risk: "Traces hold what people write to your LLM app and what it answers, which can include personal data."
+      mitigation: "Only members of a project can read its traces. Remove personal data in the SDK before it sends a trace, and delete old traces in the project."
+      locales:
+        zh-TW:
+          risk: "追蹤紀錄含有使用者傳給 LLM 應用程式的內容和回答，可能包括個人資料。"
+          mitigation: "只有專案成員能讀取追蹤紀錄。請在 SDK 送出前先遮蔽個人資料，並在專案裡刪除舊的紀錄。"
+        zh-CN:
+          risk: "追踪记录含有用户发给 LLM 应用的内容和回答，可能包括个人数据。"
+          mitigation: "只有项目成员能读取追踪记录。请在 SDK 发送前先遮蔽个人数据，并在项目里删除旧的记录。"
+    - risk: "The path /langfuse-files of the domain leads to the file storage, because browsers and SDKs upload and download files there."
+      mitigation: "The storage answers only requests signed with its key. Langfuse creates links that expire."
+      locales:
+        zh-TW:
+          risk: "網域的 /langfuse-files 路徑會連到檔案儲存空間，因為瀏覽器和 SDK 要在那裡上傳和下載檔案。"
+          mitigation: "儲存空間只回應用金鑰簽署過的請求，Langfuse 產生的連結會過期。"
+        zh-CN:
+          risk: "域名的 /langfuse-files 路径会连到文件存储，因为浏览器和 SDK 要在那里上传和下载文件。"
+          mitigation: "文件存储只响应用密钥签名过的请求，Langfuse 生成的链接会过期。"
+    - risk: "The ee directories of Langfuse have a commercial license. Their features stay off without a license key."
+      mitigation: "The rest of Langfuse is MIT. Read the ee license before you turn on an enterprise feature."
+      locales:
+        zh-TW:
+          risk: "Langfuse 的 ee 目錄採用商業授權，沒有授權金鑰時，這些功能不會啟用。"
+          mitigation: "Langfuse 的其他部分是 MIT 授權。啟用企業版功能前，請先閱讀 ee 的授權條款。"
+        zh-CN:
+          risk: "Langfuse 的 ee 目录采用商业许可，没有许可密钥时，这些功能不会启用。"
+          mitigation: "Langfuse 的其他部分是 MIT 许可。启用企业版功能前，请先阅读 ee 的许可条款。"
+    - risk: >-
+        The Dragonfly engine uses the BUSL-1.1 license, which is
+        source-available. Its Additional Use Grant excludes offering Dragonfly
+        to third parties as a hosted or managed service or as an in-memory data
+        store product.
+      mitigation: >-
+        The template description names the license. Use it only within the
+        pinned license grant, or get a separate license. The Apache-2.0
+        operator does not change the engine's license.
+      locales:
+        zh-TW:
+          risk: "Dragonfly 引擎採用 BUSL-1.1 授權，原始碼可看但不算開源。它的額外使用授權不允許你把 Dragonfly 當成託管服務或記憶體資料庫產品提供給第三方。"
+          mitigation: "範本說明裡有寫明授權。請只在固定版本的授權範圍內使用，或另外取得授權。Apache-2.0 的 operator 並不會改變引擎的授權。"
+        zh-CN:
+          risk: "Dragonfly 引擎采用 BUSL-1.1 许可，源码可看但不算开源。它的附加使用授权不允许你把 Dragonfly 作为托管服务或内存数据库产品提供给第三方。"
+          mitigation: "模板说明里有写明许可证。请只在固定版本的授权范围内使用，或另外获得授权。Apache-2.0 的 operator 并不会改变引擎的许可。"
+    - risk: "The CloudNativePG database instances call the Kubernetes API with an identity that the operator creates."
+      mitigation: "The cloudnative-pg component creates the RBAC permissions for each cluster. The other Pods have no token."
+      locales:
+        zh-TW:
+          risk: "CloudNativePG 的資料庫實例會用 operator 建立的身分呼叫 Kubernetes API。"
+          mitigation: "cloudnative-pg 元件會為每個叢集建立對應的 RBAC 權限。其他 Pod 沒有權杖。"
+        zh-CN:
+          risk: "CloudNativePG 的数据库实例会用 operator 创建的身份调用 Kubernetes API。"
+          mitigation: "cloudnative-pg 组件会为每个集群创建对应的 RBAC 权限。其他 Pod 没有令牌。"

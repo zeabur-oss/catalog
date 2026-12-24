@@ -151,6 +151,7 @@ mod hedgedoc;
 #[path = "templates/hermes-agent.rs"]
 mod hermes_agent;
 mod langbot;
+mod langfuse;
 mod librechat;
 mod listmonk;
 mod litellm;
@@ -217,6 +218,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "hedgedoc" => hedgedoc::test(store),
         "hermes-agent" => hermes_agent::test(store),
         "langbot" => langbot::test(store),
+        "langfuse" => langfuse::test(store),
         "librechat" => librechat::test(store),
         "listmonk" => listmonk::test(store),
         "litellm" => litellm::test(store),
