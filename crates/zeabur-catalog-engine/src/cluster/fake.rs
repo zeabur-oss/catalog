@@ -2,8 +2,9 @@
 //! runs them without an executor.
 //!
 //! It is not kube-apiserver: an apply replaces the whole object, and it neither merges fields
-//! nor tracks their managers. A test sets what only kube-apiserver decides (a refusal, an apply
-//! that admission or a field conflict fails) with [`FakeCluster::refuse`] and
+//! nor tracks their managers. Its garbage collector runs only in
+//! [`FakeCluster::collect_garbage`]. A test sets what only kube-apiserver decides (a refusal, an
+//! apply that admission or a field conflict fails) with [`FakeCluster::refuse`] and
 //! [`FakeCluster::fail_apply`].
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -13,8 +14,9 @@ use std::sync::{Mutex, MutexGuard};
 use std::task::{Context, Poll, Waker};
 
 use k8s_openapi::api::core::v1::{Namespace, Secret};
-use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
-use kube_core::params::Preconditions;
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::{ObjectMeta, OwnerReference, Time};
+use k8s_openapi::jiff::Timestamp;
+use kube_core::params::{DeleteParams, PropagationPolicy};
 use kube_core::{ApiResource, DynamicObject, Status};
 
 use super::{Cluster, ClusterError, Written};
@@ -311,8 +313,7 @@ impl FakeCluster {
         resource: &ApiResource,
         namespace: Option<&str>,
         name: &str,
-        preconditions: &Preconditions,
-        dry_run: bool,
+        params: &DeleteParams,
     ) -> Result<Written, ClusterError> {
         let mut state = self.state();
         state.writes.push(Write {
@@ -320,7 +321,7 @@ impl FakeCluster {
             kind: resource.kind.clone(),
             namespace: namespace.map(str::to_owned),
             name: name.to_owned(),
-            dry_run,
+            dry_run: params.dry_run,
             field_manager: None,
             force: false,
         });
@@ -330,6 +331,7 @@ impl FakeCluster {
             .get(&at)
             .ok_or_else(|| not_found(resource, name))?;
         let metadata = &found.metadata;
+        let preconditions = params.preconditions.clone().unwrap_or_default();
         for (field, wanted, actual) in [
             ("UID", &preconditions.uid, &metadata.uid),
             (
@@ -352,11 +354,39 @@ impl FakeCluster {
             }
         }
         let answer = written(found);
-        if !dry_run {
-            state.objects.remove(&at);
+        let waits = matches!(
+            params.propagation_policy,
+            Some(PropagationPolicy::Foreground)
+        ) && state.objects.values().any(|o| {
+            owners(o).any(|owner| {
+                Some(&owner.uid) == answer.uid.as_ref() && owner.block_owner_deletion == Some(true)
+            })
+        });
+        if !params.dry_run {
+            let object = state.objects.remove(&at);
+            if let Some(mut object) = object.filter(|_| waits) {
+                object.metadata.deletion_timestamp = Some(Time(Timestamp::UNIX_EPOCH));
+                state.objects.insert(at, object);
+            }
         }
         Ok(answer)
     }
+
+    /// Deletes the objects whose owner is gone or being deleted, then the owners that waited.
+    pub(crate) fn collect_garbage(&self) {
+        let mut state = self.state();
+        let live: BTreeSet<String> = (state.objects.values())
+            .filter(|o| o.metadata.deletion_timestamp.is_none())
+            .filter_map(|o| o.metadata.uid.clone())
+            .collect();
+        state.objects.retain(|_, o| {
+            o.metadata.deletion_timestamp.is_none() && owners(o).all(|r| live.contains(&r.uid))
+        });
+    }
+}
+
+fn owners(object: &DynamicObject) -> impl Iterator<Item = &OwnerReference> {
+    object.metadata.owner_references.iter().flatten()
 }
 
 fn written(object: &DynamicObject) -> Written {
@@ -481,10 +511,9 @@ impl Cluster for FakeCluster {
         resource: &ApiResource,
         namespace: Option<&str>,
         name: &str,
-        preconditions: &Preconditions,
-        dry_run: bool,
+        params: &DeleteParams,
     ) -> impl Future<Output = Result<Written, ClusterError>> + Send {
-        std::future::ready(self.deleted(resource, namespace, name, preconditions, dry_run))
+        std::future::ready(self.deleted(resource, namespace, name, params))
     }
 }
 
@@ -495,6 +524,7 @@ mod tests {
         reason = "the cases are objects as JSON, the shape the API server gives"
     )]
     use k8s_openapi::api::core::v1::ConfigMap;
+    use kube_core::params::Preconditions;
     use serde_json::json;
 
     use super::*;
@@ -559,16 +589,20 @@ mod tests {
             ready(cluster.apply(&maps, &config_map("demo", "settings"), false, false)).unwrap();
         assert_eq!(applied.uid, read.metadata.uid);
         assert_ne!(applied.resource_version, read.metadata.resource_version);
-        let preconditions = |w: &Written| Preconditions {
-            uid: w.uid.clone(),
-            resource_version: w.resource_version.clone(),
+        let delete = |w: &Written| {
+            let params = DeleteParams {
+                preconditions: Some(Preconditions {
+                    uid: w.uid.clone(),
+                    resource_version: w.resource_version.clone(),
+                }),
+                ..DeleteParams::background()
+            };
+            ready(cluster.delete(&maps, Some("demo"), "settings", &params))
         };
-        let delete =
-            |p: &Preconditions| ready(cluster.delete(&maps, Some("demo"), "settings", p, false));
-        assert!(delete(&preconditions(&read_written)).is_err_and(|e| e.is_conflict()));
+        assert!(delete(&read_written).is_err_and(|e| e.is_conflict()));
         assert!(cluster.object(&maps, Some("demo"), "settings").is_some());
-        assert!(delete(&preconditions(&applied)).is_ok());
-        assert!(delete(&preconditions(&applied)).is_err_and(|e| e.is_not_found()));
+        assert!(delete(&applied).is_ok());
+        assert!(delete(&applied).is_err_and(|e| e.is_not_found()));
     }
 
     /// Given a Secret, when it is read, then `get` and `list` answer it without its values, and

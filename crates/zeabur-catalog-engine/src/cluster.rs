@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
-use kube_core::params::Preconditions;
+use kube_core::params::DeleteParams;
 use kube_core::{ApiResource, DynamicObject, Status};
 
 use crate::objects::ServedResource;
@@ -87,11 +87,11 @@ pub trait Cluster: Send + Sync {
         dry_run: bool,
     ) -> impl Future<Output = Result<Written, ClusterError>> + Send;
 
-    /// A deletion with background propagation and `preconditions`: kube-apiserver refuses it
-    /// with `409 Conflict` when the object's `uid`, or a `resourceVersion` the preconditions
-    /// hold, is no longer the one given [k8s-delete-options], and with `404` when the object does
-    /// not exist. The engine's preconditions hold only the `uid`, [`crate::plan::Op::Delete`]. With
-    /// `dry_run`, it keeps the object.
+    /// A deletion with `params`, sent as they are: the propagation policy decides whether the
+    /// object stays until its dependents are gone. kube-apiserver refuses the deletion with
+    /// `409 Conflict` when the object's `uid`, or a `resourceVersion` the preconditions hold, is
+    /// no longer the one given [k8s-delete-options], and with `404` when the object does not
+    /// exist. The engine's preconditions hold only the `uid`, [`crate::plan::Op::Delete`].
     ///
     /// [k8s-delete-options]: https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/delete-options/
     fn delete(
@@ -99,8 +99,7 @@ pub trait Cluster: Send + Sync {
         resource: &ApiResource,
         namespace: Option<&str>,
         name: &str,
-        preconditions: &Preconditions,
-        dry_run: bool,
+        params: &DeleteParams,
     ) -> impl Future<Output = Result<Written, ClusterError>> + Send;
 }
 

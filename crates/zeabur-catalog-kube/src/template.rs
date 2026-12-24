@@ -191,10 +191,7 @@ async fn delete_and_wait(
             }),
             ..DeleteParams::foreground()
         };
-        match cluster
-            .delete_with(resource, namespace, name, &params)
-            .await
-        {
+        match cluster.delete(resource, namespace, name, &params).await {
             Ok(_) => {}
             Err(error) if error.is_not_found() => return Ok(()),
             Err(error) => return Err(error.into()),

@@ -7,10 +7,11 @@ use std::collections::BTreeMap;
 
 use k8s_openapi::api::apps::v1::Deployment;
 use k8s_openapi::api::core::v1::Node;
-use k8s_openapi::apimachinery::pkg::apis::meta::v1::ManagedFieldsEntry;
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::{ManagedFieldsEntry, OwnerReference};
 use serde_json::json;
 
 use super::*;
+use crate::apply::apply_next;
 use crate::cluster::fake::{FakeCluster, ready};
 use crate::facts::facts;
 use crate::install::fixture::{fixed_bytes, manifests, snapshot};
@@ -308,6 +309,53 @@ fn a_removal_is_refused_while_another_component_needs_it() {
     // Without the add-on, nothing needs KEDA.
     let add_on = plan(&cluster, Action::Remove, "keda-http-add-on", &Values::new()).unwrap();
     assert!(add_on.ours);
+}
+
+/// Given `victoria-logs` and the Deployment that the operator made from its `VLSingle`, when
+/// `victoria-logs` is removed, then the removal is done only when the Deployment is gone too, so
+/// the removal of the operator that follows is not refused.
+#[test]
+fn a_removal_waits_for_the_workloads_an_operator_made() {
+    let vlsingles = served(
+        "operator.victoriametrics.com",
+        "v1",
+        "vlsingles",
+        "VLSingle",
+        true,
+    );
+    let cluster = k3s_serving(true, vec![vlsingles.clone()]);
+    let install = plan(&cluster, Action::Install, "victoria-logs", &Values::new()).unwrap();
+    let components: Vec<&str> = install.components.iter().map(String::as_str).collect();
+    write(&cluster, &install, &components);
+    let vlsingle = cluster
+        .object(
+            &api_resource(&vlsingles),
+            Some("observability"),
+            "victoria-logs",
+        )
+        .unwrap();
+    let mut made = deployment("observability", "vlsingle-victoria-logs");
+    made.metadata.labels = Some(BTreeMap::from([(
+        "app.kubernetes.io/name".to_owned(),
+        "vlsingle".to_owned(),
+    )]));
+    made.metadata.owner_references = Some(vec![OwnerReference {
+        api_version: "operator.victoriametrics.com/v1".to_owned(),
+        kind: "VLSingle".to_owned(),
+        name: "victoria-logs".to_owned(),
+        uid: vlsingle.metadata.uid.unwrap(),
+        controller: Some(true),
+        block_owner_deletion: Some(true),
+    }]);
+    cluster.put(&erase::<Deployment>(), made);
+
+    let remove = |id| plan(&cluster, Action::Remove, id, &Values::new());
+    ready(apply_next(&cluster, &remove("victoria-logs").unwrap())).unwrap();
+    assert!(!remove("victoria-logs").unwrap().done);
+
+    cluster.collect_garbage();
+    assert!(remove("victoria-logs").unwrap().done);
+    assert!(remove("victoria-metrics-operator").is_ok());
 }
 
 /// Given discovery that still lists the add-on's CRD, when the CRD is gone by the time its
