@@ -60,4 +60,4 @@ Only Pods in the same project can connect, on port `9090`. A connection from ano
 
 ### The service restarts with OOMKilled
 
-Open the `prometheus` service, open **Deployments** and switch to **Events**. `OOMKilled` means that Prometheus ran out of memory. Raise the memory limit under **Settings** → **Resources**, or collect fewer metrics.
+Open the `prometheus` service, open **Deployments** and switch to **Events**. `OOMKilled` means that Prometheus ran out of memory. Raise **Maximum memory** under **Settings** → **Compute**, or collect fewer metrics.
