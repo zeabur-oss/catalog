@@ -85,7 +85,7 @@ const BROWSE: &str = r#"apiVersion: batch/v1
 kind: Job
 metadata: {name: e2e-pgadmin-browse}
 spec:
-  backoffLimit: 0
+  backoffLimit: 3
   activeDeadlineSeconds: 240
   template:
     metadata:

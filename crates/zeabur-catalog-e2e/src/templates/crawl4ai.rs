@@ -28,7 +28,7 @@ const CRAWL: &str = r#"apiVersion: batch/v1
 kind: Job
 metadata: {name: e2e-crawl4ai-crawl}
 spec:
-  backoffLimit: 0
+  backoffLimit: 3
   activeDeadlineSeconds: 280
   template:
     metadata:

@@ -98,7 +98,7 @@ const JOB: &str = r#"apiVersion: batch/v1
 kind: Job
 metadata: {name: e2e-datasources}
 spec:
-  backoffLimit: 0
+  backoffLimit: 3
   template:
     metadata:
       labels: {app: e2e-datasources, templates.zeabur.com/template: grafana}

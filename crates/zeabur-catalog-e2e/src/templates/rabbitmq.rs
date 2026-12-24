@@ -38,7 +38,7 @@ const MESSAGES: &str = r#"apiVersion: batch/v1
 kind: Job
 metadata: {name: e2e-rabbitmq-messages}
 spec:
-  backoffLimit: 0
+  backoffLimit: 3
   activeDeadlineSeconds: 540
   template:
     metadata:
