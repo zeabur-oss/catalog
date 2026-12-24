@@ -297,12 +297,12 @@ fn plan_state(plan: &Plan, component: &str) -> String {
     format!("finishing {component} ({})", states.join(", "))
 }
 
-fn progress(progress: &Progress) -> &str {
+fn progress(progress: &Progress) -> String {
     match progress {
-        Progress::Pending => "pending",
-        Progress::Waiting => "waiting",
-        Progress::Ready => "ready",
-        Progress::Failed(reason) => reason,
+        Progress::Pending => "pending".to_owned(),
+        Progress::Waiting(on) => format!("waiting for {on}"),
+        Progress::Ready => "ready".to_owned(),
+        Progress::Failed(reason) => reason.clone(),
     }
 }
 

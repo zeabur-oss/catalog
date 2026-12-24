@@ -12,7 +12,9 @@
 //! object was deleted and made again after the plan [k8s-delete-options]. A delete that finds
 //! the object gone counts as done.
 //!
-//! The engine makes no rights decision: a refused write comes back as [`ApplyError::Write`].
+//! The engine makes no rights decision: a refused write comes back as [`ApplyError::Stopped`],
+//! with the writes kube-apiserver confirmed before it. An apply is not one transaction, and the
+//! engine takes nothing back and repeats nothing.
 //!
 //! [k8s-dry-run]: https://kubernetes.io/docs/reference/using-api/api-concepts/#dry-run
 //! [k8s-delete-options]: https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/delete-options/
@@ -52,19 +54,39 @@ pub enum ApplyError {
     /// A required Secret key has no value, or a release's values fail its `settings`.
     #[error(transparent)]
     Missing(Refusal),
-    /// kube-apiserver refused a write or its dry run. The objects before it in the step may be
-    /// written.
-    #[error("cannot {} {} {}{}: {error}", verb(op), .place.resource.kind, .place.name, dry(*.dry_run))]
-    Write {
-        /// Where the object goes.
-        place: Box<Place>,
-        /// What was sent.
-        op: Op,
-        /// It was the dry run.
-        dry_run: bool,
-        /// kube-apiserver's answer.
-        error: ClusterError,
-    },
+    /// A write or its dry run failed.
+    #[error(transparent)]
+    Stopped(Box<Stopped>),
+}
+
+/// The write a step stopped at, and what the step wrote before it.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+#[error("cannot {} {} {}{}: {error}", verb(op), .place.resource.kind, .place.name, dry(*.dry_run))]
+pub struct Stopped {
+    /// The index in [`Plan::steps`] of the step.
+    pub step: usize,
+    /// Each object kube-apiserver confirmed, in order.
+    pub written: Vec<ObjectWritten>,
+    /// Where the object of the failed write goes.
+    pub place: Place,
+    /// What was sent.
+    pub op: Op,
+    /// It was the dry run.
+    pub dry_run: bool,
+    /// Why it failed.
+    pub error: ClusterError,
+}
+
+impl Stopped {
+    /// Whether the write may have been made: it was sent, and its answer was lost.
+    #[must_use]
+    pub const fn uncertain(&self) -> bool {
+        !self.dry_run
+            && matches!(
+                self.error,
+                ClusterError::Transport(_) | ClusterError::Decode(_)
+            )
+    }
 }
 
 const fn verb(op: &Op) -> &'static str {
@@ -90,7 +112,7 @@ const fn dry(dry_run: bool) -> &'static str {
 ///
 /// # Errors
 ///
-/// [`ApplyError::Missing`] when the plan has a missing value, and [`ApplyError::Write`] when a
+/// [`ApplyError::Missing`] when the plan has a missing value, and [`ApplyError::Stopped`] when a
 /// write or its dry run fails. A failed dry run stops the step before the write of its group.
 pub async fn apply_next(cluster: &impl Cluster, plan: &Plan) -> Result<Applied, ApplyError> {
     if let Some(missing) = &plan.missing {
@@ -152,12 +174,14 @@ pub async fn apply_next(cluster: &impl Cluster, plan: &Plan) -> Result<Applied, 
                 // The object went away after the plan read it, which is what the delete wants.
                 Err(e) if matches!(write.op, Op::Delete(_)) && e.is_not_found() => continue,
                 Err(error) => {
-                    return Err(ApplyError::Write {
-                        place: Box::new(place.clone()),
+                    return Err(ApplyError::Stopped(Box::new(Stopped {
+                        step: index,
+                        written,
+                        place: place.clone(),
                         op: write.op.clone(),
                         dry_run,
                         error,
-                    });
+                    })));
                 }
             };
             if !dry_run {
@@ -197,6 +221,7 @@ fn cascade(resource: &ApiResource) -> DeleteParams {
 #[cfg(test)]
 mod tests {
     use k8s_openapi::api::core::v1::ConfigMap;
+    use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
     use kube_core::params::{Preconditions, PropagationPolicy};
     use kube_core::{DynamicObject, Status};
 
@@ -204,6 +229,7 @@ mod tests {
     use crate::cluster::fake::{self, FakeCluster, ready};
     use crate::objects::{FIELD_MANAGER, HelmChartConfig, SETTINGS_FIELD_MANAGER};
     use crate::plan::{Action, StepPlan};
+    use crate::progress::Awaited;
 
     fn resource<K: kube_core::Resource<DynamicType = ()>>() -> ApiResource {
         ApiResource::erase::<K>(&())
@@ -258,6 +284,10 @@ mod tests {
 
     fn cluster() -> FakeCluster {
         FakeCluster::new("v1.36.5+k3s1", Vec::new())
+    }
+
+    fn names(written: &[ObjectWritten]) -> Vec<&str> {
+        written.iter().map(|w| w.place.name.as_str()).collect()
     }
 
     /// Each write the cluster got, as `(kind, name, dry_run)`.
@@ -343,17 +373,16 @@ mod tests {
             ],
         )]);
         let applied = ready(apply_next(&cluster, &plan));
-        let Err(ApplyError::Write {
-            place,
-            dry_run,
-            error,
-            ..
-        }) = applied
-        else {
+        let Err(ApplyError::Stopped(stopped)) = applied else {
             panic!("the step went on: {applied:?}");
         };
-        assert_eq!((place.name.as_str(), dry_run), ("settings", true));
-        assert_eq!(error, refusal.into());
+        assert_eq!(
+            (stopped.step, stopped.place.name.as_str(), stopped.dry_run),
+            (0, "settings", true)
+        );
+        assert!(!stopped.uncertain());
+        assert_eq!(stopped.error, refusal.into());
+        assert_eq!(names(&stopped.written), ["demo"]);
         assert_eq!(
             sent(&cluster),
             [
@@ -365,6 +394,35 @@ mod tests {
         let maps = resource::<ConfigMap>();
         assert_eq!(cluster.object(&maps, Some("demo"), "settings"), None);
         assert_eq!(cluster.object(&maps, Some("demo"), "after"), None);
+    }
+
+    /// Given a write whose answer is lost, when its step is applied, then the step stops, reports
+    /// the writes that were confirmed and that this one may have been made, and does not send it
+    /// again. A dry run whose answer is lost made nothing.
+    #[test]
+    fn a_lost_answer_leaves_the_write_uncertain() {
+        let cluster = cluster();
+        cluster.lose_apply(&resource::<ConfigMap>(), Some("demo"), "settings");
+        let plan = plan(vec![step(
+            Progress::Pending,
+            vec![
+                write::<Namespace>(None, "demo", Op::Apply { force: false }),
+                write::<ConfigMap>(Some("demo"), "settings", Op::Apply { force: false }),
+                write::<ConfigMap>(Some("demo"), "after", Op::Apply { force: false }),
+            ],
+        )]);
+        let Err(ApplyError::Stopped(mut stopped)) = ready(apply_next(&cluster, &plan)) else {
+            panic!("the step went on");
+        };
+        assert_eq!(names(&stopped.written), ["demo"]);
+        assert_eq!(stopped.place.name, "settings");
+        assert!(stopped.uncertain());
+        assert_eq!(
+            sent(&cluster).last(),
+            Some(&entry("ConfigMap", "settings", false))
+        );
+        stopped.dry_run = true;
+        assert!(!stopped.uncertain());
     }
 
     /// Given an object changed after the plan read it, when its delete is applied, then the
@@ -393,7 +451,7 @@ mod tests {
         let applied = ready(apply_next(&cluster, &plan));
         assert!(matches!(
             applied,
-            Err(ApplyError::Write { dry_run: true, ref error, .. }) if error.is_conflict()
+            Err(ApplyError::Stopped(ref s)) if s.dry_run && s.error.is_conflict()
         ));
         assert!(cluster.object(&maps, Some("demo"), "settings").is_some());
         assert_eq!(sent(&cluster), [entry("ConfigMap", "settings", true)]);
@@ -426,10 +484,7 @@ mod tests {
             ],
         )]);
         let applied = ready(apply_next(&cluster, &plan)).unwrap();
-        let written: Vec<&str> = (applied.written.iter())
-            .map(|w| w.place.name.as_str())
-            .collect();
-        assert_eq!(written, ["kept"]);
+        assert_eq!(names(&applied.written), ["kept"]);
         assert_eq!(cluster.object(&maps, Some("demo"), "kept"), None);
         assert_eq!(
             sent(&cluster),
@@ -562,7 +617,8 @@ mod tests {
         let mut failed = plan(steps());
         failed.steps[1].progress = Progress::Failed("the Job failed".to_owned());
         let mut waiting = plan(steps());
-        waiting.steps[1].progress = Progress::Waiting;
+        waiting.steps[1].progress =
+            Progress::Waiting(Awaited::of(Namespace::KIND, &ObjectMeta::default(), None));
         let mut done = plan(steps());
         done.steps.truncate(1);
         for plan in [held, failed, waiting, done] {

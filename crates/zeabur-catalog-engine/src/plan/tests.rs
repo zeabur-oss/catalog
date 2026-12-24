@@ -257,14 +257,22 @@ fn a_step_waits_for_the_health_checks_of_the_component_it_needs() {
             .iter()
             .all(|p| *p == Progress::Ready)
     );
+    let waiting = |name: &str| {
+        Progress::Waiting(Awaited {
+            kind: "Deployment".to_owned(),
+            namespace: Some("keda".to_owned()),
+            name: Some(name.to_owned()),
+            reason: None,
+        })
+    };
     let checks: Vec<(&str, &str, &Progress)> = (held.checks.iter())
         .map(|c| (c.component.as_str(), c.name.as_str(), &c.progress))
         .collect();
     assert_eq!(
         checks,
         [
-            ("keda", "operator", &Progress::Waiting),
-            ("keda", "webhook", &Progress::Waiting),
+            ("keda", "operator", &waiting("keda-operator")),
+            ("keda", "webhook", &waiting("keda-admission-webhooks")),
         ]
     );
     assert_eq!(progress_of(&held, "keda-http-add-on"), [Progress::Pending]);

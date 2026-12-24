@@ -8,6 +8,9 @@
 //! [kstatus]: https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md
 //! [helm-controller]: https://github.com/k3s-io/helm-controller/blob/v0.16.27/pkg/controllers/chart/chart.go
 
+use std::fmt;
+
+use k8s_openapi::Resource as _;
 use k8s_openapi::api::batch::v1::Job;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::jiff::Timestamp;
@@ -24,11 +27,61 @@ pub enum Progress {
     /// Not written yet.
     Pending,
     /// Written; the controller works on it.
-    Waiting,
+    Waiting(Awaited),
     /// Done.
     Ready,
     /// It will not get ready without a change: why.
     Failed(String),
+}
+
+/// The object that a waiting step or check waits for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Awaited {
+    /// Its kind.
+    pub kind: String,
+    /// Its namespace; `None` for a cluster-scoped object, or one that does not exist yet.
+    pub namespace: Option<String>,
+    /// Its name; `None` when a check selects its objects by label and finds none.
+    pub name: Option<String>,
+    /// What kstatus says about it; `None` when there is nothing to judge yet, such as a
+    /// `HelmChart` whose Job helm-controller has not created.
+    pub reason: Option<Reason>,
+}
+
+impl fmt::Display for Awaited {
+    /// `<kind> <namespace>/<name>: <reason>`, without the parts it does not have.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.kind)?;
+        if let Some(name) = &self.name {
+            let namespace = self.namespace.as_deref().map(|n| format!("{n}/"));
+            write!(f, " {}{name}", namespace.unwrap_or_default())?;
+        }
+        match self.reason {
+            Some(reason) => write!(f, ": {reason}"),
+            None => Ok(()),
+        }
+    }
+}
+
+impl Awaited {
+    pub(crate) fn of(kind: &str, metadata: &ObjectMeta, reason: Option<Reason>) -> Self {
+        Self {
+            kind: kind.to_owned(),
+            namespace: metadata.namespace.clone(),
+            name: metadata.name.clone(),
+            reason,
+        }
+    }
+
+    /// The object of a health check that does not exist yet.
+    pub(crate) fn absent(resource: &HealthResource) -> Self {
+        Self {
+            kind: resource.kind.clone(),
+            namespace: resource.namespace.clone(),
+            name: resource.name.clone(),
+            reason: None,
+        }
+    }
 }
 
 /// When the engine last wrote the object, as either of its field managers: a person's layer
@@ -85,12 +138,9 @@ fn progress_since(written: Option<Timestamp>, chart: &HelmChart, job: Option<&Jo
     {
         return Progress::Failed(failed.message.clone().unwrap_or_default());
     }
-    let Some(job) = job else {
-        return Progress::Waiting;
+    let Some(job) = job.filter(|_| current == Some(true)) else {
+        return Progress::Waiting(Awaited::of(HelmChart::KIND, &chart.metadata, None));
     };
-    if current != Some(true) {
-        return Progress::Waiting;
-    }
     let state = readiness::job(job);
     match (state.status, state.reason) {
         (Status::Current, Reason::JobComplete) => Progress::Ready,
@@ -98,7 +148,7 @@ fn progress_since(written: Option<Timestamp>, chart: &HelmChart, job: Option<&Jo
             "the Helm Job {} failed",
             job.metadata.name.as_deref().unwrap_or_default()
         )),
-        _ => Progress::Waiting,
+        _ => Progress::Waiting(Awaited::of(Job::KIND, &job.metadata, Some(state.reason))),
     }
 }
 
@@ -123,7 +173,8 @@ pub fn object_progress(
     let Some(object) = object else {
         return Progress::Pending;
     };
-    kstatus(group, kind, object, now).unwrap_or(Progress::Waiting)
+    kstatus(group, kind, object, now)
+        .unwrap_or_else(|| Progress::Waiting(Awaited::of(kind, &object.metadata, None)))
 }
 
 /// Progress of a component's applied object. An ACME issuer is ready when its `Ready` condition is
@@ -166,8 +217,7 @@ struct IssuerSpec {
 
 /// The kstatus answer for `object`; `None` when it does not parse as its kind.
 fn kstatus(group: &str, kind: &str, object: &DynamicObject, now: Timestamp) -> Option<Progress> {
-    let name = object.metadata.name.as_deref().unwrap_or_default();
-    let answer = |explained: Explained<'_>| progress(kind, name, explained);
+    let answer = |explained: Explained<'_>| progress(kind, &object.metadata, explained);
     Some(match (group, kind) {
         ("apps", "Deployment") => answer(readiness::deployment(&parsed(object)?).into()),
         ("apps", "StatefulSet") => answer(readiness::stateful_set(&parsed(object)?).into()),
@@ -181,12 +231,14 @@ fn kstatus(group: &str, kind: &str, object: &DynamicObject, now: Timestamp) -> O
     })
 }
 
-fn progress(kind: &str, name: &str, explained: Explained<'_>) -> Progress {
+fn progress(kind: &str, metadata: &ObjectMeta, explained: Explained<'_>) -> Progress {
+    let name = metadata.name.as_deref().unwrap_or_default();
+    let reason = explained.readiness.reason;
     match explained.readiness.status {
         Status::Current => Progress::Ready,
-        Status::InProgress => Progress::Waiting,
+        Status::InProgress => Progress::Waiting(Awaited::of(kind, metadata, Some(reason))),
         Status::Failed => Progress::Failed(explained.cause.map_or_else(
-            || format!("{kind} {name}: {}", explained.readiness.reason),
+            || format!("{kind} {name}: {reason}"),
             |cause| format!("{kind} {name}: {cause}"),
         )),
     }
@@ -237,39 +289,38 @@ pub fn check_progress(
     now: Timestamp,
 ) -> Progress {
     if objects.is_empty() {
-        return Progress::Waiting;
+        return Progress::Waiting(Awaited::absent(&check.resource));
     }
     let (group, kind) = (resource.group.as_str(), resource.kind.as_str());
-    let mut waiting = false;
+    let mut waiting = None;
     for object in objects {
         let progress = check.condition.as_deref().map_or_else(
-            || kstatus(group, kind, object, now).unwrap_or(Progress::Waiting),
+            || object_progress(group, kind, Some(object), now),
             |condition| condition_progress(kind, object, condition),
         );
         match progress {
             Progress::Ready => {}
             Progress::Failed(why) => return Progress::Failed(why),
-            Progress::Pending | Progress::Waiting => waiting = true,
+            Progress::Pending => {}
+            Progress::Waiting(on) => {
+                waiting.get_or_insert(on);
+            }
         }
     }
-    if waiting {
-        Progress::Waiting
-    } else {
-        Progress::Ready
-    }
+    waiting.map_or(Progress::Ready, Progress::Waiting)
 }
 
 /// `condition` of `object` is `True`, once the generic rule finds the object observed, not
 /// reconciling and not stalled.
 fn condition_progress(kind: &str, object: &DynamicObject, condition: &str) -> Progress {
+    let metadata = &object.metadata;
     let Some(status) = status_of(object) else {
-        return Progress::Waiting;
+        return Progress::Waiting(Awaited::of(kind, metadata, None));
     };
-    let explained = readiness::generic(&object.metadata, &status);
+    let explained = readiness::generic(metadata, &status);
     let reason = explained.readiness.reason;
     if explained.readiness.status == Status::Failed {
-        let name = object.metadata.name.as_deref().unwrap_or_default();
-        return progress(kind, name, explained);
+        return progress(kind, metadata, explained);
     }
     let unsettled = [
         Reason::Terminating,
@@ -283,7 +334,9 @@ fn condition_progress(kind: &str, object: &DynamicObject, condition: &str) -> Pr
     if holds && !unsettled.contains(&reason) {
         Progress::Ready
     } else {
-        Progress::Waiting
+        // An object that is current by the generic rule still lacks the condition.
+        let reason = Some(reason).filter(|_| !explained.readiness.is_current());
+        Progress::Waiting(Awaited::of(kind, metadata, reason))
     }
 }
 
@@ -346,6 +399,15 @@ mod tests {
         health("apps/v1", "Deployment", Some("cert-manager"), None, None)
     }
 
+    fn waiting(kind: &str, name: &str, reason: Option<Reason>) -> Progress {
+        Progress::Waiting(Awaited {
+            kind: kind.to_owned(),
+            namespace: None,
+            name: Some(name.to_owned()),
+            reason,
+        })
+    }
+
     fn chart(written: &str, conditions: &Value) -> HelmChart {
         serde_json::from_value(json!({
             "metadata": {
@@ -401,8 +463,14 @@ mod tests {
             "spec": {"acme": {"server": "https://acme.example.test"}}
         }))
         .unwrap();
-        assert_eq!(progress(&unreported, true), Progress::Waiting);
-        assert_eq!(progress(&issuer("False"), true), Progress::Waiting);
+        assert_eq!(
+            progress(&unreported, true),
+            waiting("ClusterIssuer", "letsencrypt", None)
+        );
+        assert_eq!(
+            progress(&issuer("False"), true),
+            waiting("ClusterIssuer", "letsencrypt", Some(Reason::NotReady))
+        );
         assert_eq!(progress(&issuer("True"), true), Progress::Ready);
         // A cluster that cannot reach the ACME server.
         assert_eq!(progress(&issuer("False"), false), Progress::Ready);
@@ -412,15 +480,28 @@ mod tests {
     fn a_chart_is_ready_when_the_job_after_the_last_write_completed() {
         let written = "2026-11-19T10:00:00.400Z";
         let c = chart(written, &json!([]));
-        assert_eq!(chart_progress(&c, None), Progress::Waiting);
+        assert_eq!(
+            chart_progress(&c, None),
+            waiting("HelmChart", "cert-manager", None)
+        );
         // The Job of the write before.
         let old = job("2026-11-19T09:00:00Z", &complete());
-        assert_eq!(chart_progress(&c, Some(&old)), Progress::Waiting);
+        assert_eq!(
+            chart_progress(&c, Some(&old)),
+            waiting("HelmChart", "cert-manager", None)
+        );
         // Created in the same second as the write.
         let now = job("2026-11-19T10:00:00Z", &complete());
         assert_eq!(chart_progress(&c, Some(&now)), Progress::Ready);
         let running = job("2026-11-19T10:00:01Z", &json!([]));
-        assert_eq!(chart_progress(&c, Some(&running)), Progress::Waiting);
+        assert_eq!(
+            chart_progress(&c, Some(&running)),
+            waiting(
+                "Job",
+                "helm-install-cert-manager",
+                Some(Reason::JobNotStarted)
+            )
+        );
     }
 
     /// Given a layer applied as the settings field manager after the chart's Job completed, when
@@ -439,7 +520,7 @@ mod tests {
         let before = job("2026-11-19T09:30:00Z", &complete());
         assert_eq!(
             config_progress(&config, &c, Some(&before)),
-            Progress::Waiting
+            waiting("HelmChart", "cert-manager", None)
         );
         let after = job("2026-11-19T10:00:05Z", &complete());
         assert_eq!(config_progress(&config, &c, Some(&after)), Progress::Ready);
@@ -474,7 +555,10 @@ mod tests {
             "2026-11-19T09:59:00Z",
             &json!([{"type": "Failed", "status": "True", "reason": "BackoffLimitExceeded"}]),
         );
-        assert_eq!(chart_progress(&failed, Some(&before)), Progress::Waiting);
+        assert_eq!(
+            chart_progress(&failed, Some(&before)),
+            waiting("HelmChart", "cert-manager", None)
+        );
         let after = job(
             "2026-11-19T10:00:01Z",
             &json!([{"type": "Failed", "status": "True", "reason": "BackoffLimitExceeded"}]),
@@ -520,7 +604,7 @@ mod tests {
                 "cert-manager.io",
                 "Issuer",
                 issuer("False"),
-                Progress::Waiting,
+                waiting("Issuer", "letsencrypt", Some(Reason::NotReady)),
             ),
             (
                 "ready",
@@ -534,14 +618,22 @@ mod tests {
                 "cert-manager.io",
                 "Issuer",
                 unobserved,
-                Progress::Waiting,
+                waiting(
+                    "Issuer",
+                    "letsencrypt",
+                    Some(Reason::LatestGenerationNotObserved),
+                ),
             ),
             (
                 "a CRD not established",
                 "apiextensions.k8s.io",
                 "CustomResourceDefinition",
                 crd(json!([])),
-                Progress::Waiting,
+                waiting(
+                    "CustomResourceDefinition",
+                    "issuers.cert-manager.io",
+                    Some(Reason::Installing),
+                ),
             ),
             (
                 "an established CRD",
@@ -555,7 +647,7 @@ mod tests {
                 "apps",
                 "Deployment",
                 fresh_deployment,
-                Progress::Waiting,
+                waiting("Deployment", "webhook", Some(Reason::LessReplicas)),
             ),
         ];
         for (name, group, kind, v, expected) in cases {
@@ -633,7 +725,7 @@ mod tests {
         let now = Timestamp::from_second(2_000_000_000).unwrap();
         assert_eq!(
             check_progress(check, &resource, &[], now),
-            Progress::Waiting
+            waiting("Deployment", "cert-manager", None)
         );
 
         let deployment = |available: i32| {
@@ -654,7 +746,7 @@ mod tests {
         };
         assert_eq!(
             check_progress(check, &resource, &[deployment(0)], now),
-            Progress::Waiting
+            waiting("Deployment", "cert-manager", Some(Reason::LessAvailable))
         );
         assert_eq!(
             check_progress(check, &resource, &[deployment(1)], now),
@@ -676,7 +768,7 @@ mod tests {
         };
         assert_eq!(
             check_progress(&check, &resource, &[node(1)], now),
-            Progress::Waiting
+            waiting("Node", "n1", Some(Reason::LatestGenerationNotObserved))
         );
         assert_eq!(
             check_progress(&check, &resource, &[node(2)], now),
@@ -702,7 +794,7 @@ mod tests {
         };
         assert_eq!(
             check_progress(&check, &resource, &[service("False")], now),
-            Progress::Waiting
+            waiting("APIService", "v1beta1.metrics.k8s.io", None)
         );
         assert_eq!(
             check_progress(&check, &resource, &[service("True")], now),
@@ -740,7 +832,10 @@ mod tests {
                     "conditions": [{"type": "Ready", "status": ready}]}}))
         };
         let progress = |phase, ready| check_progress(&check, &resource, &[pod(phase, ready)], now);
-        assert_eq!(progress("Running", "False"), Progress::Waiting);
+        assert_eq!(
+            progress("Running", "False"),
+            waiting("Pod", "traefik-1", Some(Reason::PodRunningNotReady))
+        );
         assert_eq!(progress("Running", "True"), Progress::Ready);
 
         let crashing = object(json!({"metadata": {"name": "traefik-1"},
