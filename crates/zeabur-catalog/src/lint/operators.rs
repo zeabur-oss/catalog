@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use std::net::IpAddr;
 
 use k8s_openapi::api::core::v1::{
-    Container, PodSecurityContext, PodSpec, ResourceRequirements, SecurityContext, ServiceAccount,
+    Container, EnvVar, PodSecurityContext, PodSpec, ResourceRequirements, SecurityContext,
+    ServiceAccount,
 };
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use serde::Deserialize;
@@ -49,7 +50,7 @@ struct KindRule {
 }
 
 /// One entry for each operator kind. A CloudNativePG Cluster has two.
-const RULES: [KindRule; 11] = [
+const RULES: [KindRule; 13] = [
     KindRule {
         api_version: "postgresql.cnpg.io/v1",
         kinds: &["Cluster"],
@@ -112,6 +113,20 @@ const RULES: [KindRule; 11] = [
         provider: "seaweedfs-operator",
         missing: LintRule::SeaweedProvider,
         check: Some(seaweed),
+    },
+    KindRule {
+        api_version: "operator.victoriametrics.com/v1beta1",
+        kinds: &["VMSingle"],
+        provider: "victoria-metrics-operator",
+        missing: LintRule::VictoriaProvider,
+        check: Some(victoria),
+    },
+    KindRule {
+        api_version: "operator.victoriametrics.com/v1",
+        kinds: &["VLSingle", "VTSingle"],
+        provider: "victoria-metrics-operator",
+        missing: LintRule::VictoriaProvider,
+        check: Some(victoria),
     },
     KindRule {
         api_version: "traefik.io/v1alpha1",
@@ -1260,6 +1275,122 @@ fn seaweed(object: &Object<'_>, found: &mut Found) {
     }
 }
 
+/// The fields of a `VMSingle`, `VLSingle` or `VTSingle` that the lint reads.
+/// <https://github.com/VictoriaMetrics/operator/blob/v0.76.0/api/operator/v1beta1/vmextra_types.go>
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Victoria {
+    #[serde(default)]
+    image: Loose<VictoriaImage>,
+    #[serde(default)]
+    pod_metadata: Loose<Labelled>,
+    #[serde(default)]
+    resources: Obj<ResourceRequirements>,
+    #[serde(default)]
+    service_account_name: Loose<String>,
+    #[serde(default)]
+    extra_args: Loose<BTreeMap<String, Loose<String>>>,
+    #[serde(default)]
+    extra_envs: Loose<Vec<EnvVar>>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct VictoriaImage {
+    #[serde(default)]
+    repository: Loose<String>,
+    #[serde(default)]
+    tag: Loose<String>,
+}
+
+/// `securityContext`, which holds the fields of the pod and of its container in one map.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Secured<T: Default> {
+    #[serde(default)]
+    security_context: T,
+}
+
+/// Checks a `VMSingle`, `VLSingle` or `VTSingle`: a digest-pinned image, the template label, and
+/// basic auth on the one port it opens. The operator grants a `VMSingle` rights on the whole
+/// cluster when it scrapes (`ingestOnlyMode: false`) with a ServiceAccount of the operator, so
+/// that field is not allowed and the ServiceAccount is one of the template.
+fn victoria(object: &Object<'_>, found: &mut Found) {
+    let at = object.at;
+    if !object.subject.has_risks() {
+        found.push(at, LintRule::VictoriaRisks);
+    }
+    let keys = view::<Spec<Keys>>(object.doc).spec;
+    let allowed = [
+        "image",
+        "imagePullSecrets",
+        "useLegacyNaming",
+        "podMetadata",
+        "managedMetadata",
+        "serviceAccountName",
+        "disableAutomountServiceAccountToken",
+        "securityContext",
+        "resources",
+        "port",
+        "storage",
+        "retentionPeriod",
+        "retentionMaxDiskSpaceUsageBytes",
+        "extraArgs",
+        "extraEnvs",
+        "configMaps",
+        "disableSelfServiceScrape",
+        "startupProbe",
+        "readinessProbe",
+        "livenessProbe",
+        "terminationGracePeriodSeconds",
+        "affinity",
+        "nodeSelector",
+        "tolerations",
+        "topologySpreadConstraints",
+    ];
+    only_keys(&keys, &allowed, &object.head.kind.0, at, found);
+    let spec = view::<Spec<Loose<Victoria>>>(object.doc).spec.0;
+    let image = &spec.image.0;
+    if image.repository.0.is_empty() || !pinned(&image.tag.0) {
+        found.push(at, LintRule::VictoriaDigest);
+    }
+    pod_metadata(object.subject, &spec.pod_metadata.0, at, found);
+    resources(&spec.resources, at, found);
+    let pod = view::<Spec<Loose<Secured<PodContext>>>>(object.doc).spec.0;
+    let container = view::<Spec<Loose<Secured<ContainerContext>>>>(object.doc)
+        .spec
+        .0;
+    operand_context(
+        &pod.security_context,
+        &container.security_context,
+        at,
+        found,
+    );
+    service_account(object, &spec.service_account_name.0, at, found);
+    // Without a user name, the server ignores the password and answers everyone.
+    let user = spec.extra_args.0.get("httpAuth.username");
+    let password = spec.extra_envs.0.iter().any(|env| {
+        env.name == "httpAuth_password"
+            && env
+                .value_from
+                .as_ref()
+                .and_then(|from| from.secret_key_ref.as_ref())
+                .is_some_and(|secret| !secret.name.is_empty() && !secret.key.is_empty())
+    });
+    if user.is_none_or(|user| user.0.is_empty()) || !password {
+        found.push(at, LintRule::VictoriaPassword);
+    }
+    // The password covers `port` only. A flag such as `otlpGRPCListenAddr` opens another port,
+    // and an environment variable sets the flag of its name.
+    let flags = spec.extra_args.0.keys();
+    let envs = spec.extra_envs.0.iter().map(|env| &env.name);
+    for flag in flags.chain(envs) {
+        if flag.to_ascii_lowercase().contains("listenaddr") {
+            let flag = flag.clone();
+            found.push(at, LintRule::VictoriaListener { flag });
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -1502,6 +1633,37 @@ spec:
             component("volume", "\n    maxVolumeCounts: 100"),
             component("filer", ""),
             component("s3", "\n    port: 8333"),
+        )
+    }
+
+    /// A `VMSingle` that breaks no rule.
+    fn vmsingle() -> String {
+        format!(
+            "{SAFE}{ACCOUNT}---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMSingle
+metadata: {{name: metrics}}
+spec:
+  image:
+    repository: victoriametrics/victoria-metrics
+    tag: v1{}
+  podMetadata: {{labels: {{templates.zeabur.com/template: app}}}}
+  serviceAccountName: db
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: {{type: RuntimeDefault}}
+    allowPrivilegeEscalation: false
+    capabilities: {{drop: [ALL]}}
+  resources:
+    requests: {{cpu: 10m, memory: 16Mi}}
+    limits: {{cpu: 100m, memory: 32Mi}}
+  extraArgs:
+    httpAuth.username: admin
+  extraEnvs:
+    - name: httpAuth_password
+      valueFrom: {{secretKeyRef: {{name: metrics-auth, key: password}}}}
+",
+            digest()
         )
     }
 
@@ -1856,6 +2018,44 @@ spec:
         assert_breaks!(
             cluster_backup(Some(unpinned)),
             LintRule::PerconaDigest { field } if field == "backup.image"
+        );
+    }
+
+    #[test]
+    fn a_victoria_store_asks_for_its_password_and_gets_no_cluster_rights() {
+        const OPERATOR: &str = "victoria-metrics-operator";
+        let manifest = vmsingle();
+        assert_eq!(database(&manifest, OPERATOR), []);
+        assert_breaks!(database(&manifest, "moco"), LintRule::VictoriaProvider);
+        let breaks = |from: &str, to: &str| database(&replace(&manifest, from, to), OPERATOR);
+        let tag = format!("tag: v1{}", digest());
+        assert_breaks!(breaks(&tag, "tag: v1"), LintRule::VictoriaDigest);
+        assert_breaks!(
+            breaks("httpAuth.username: admin", "httpAuth.username: \"\""),
+            LintRule::VictoriaPassword
+        );
+        assert_breaks!(
+            breaks(
+                "valueFrom: {secretKeyRef: {name: metrics-auth, key: password}}",
+                "value: a"
+            ),
+            LintRule::VictoriaPassword
+        );
+        assert_breaks!(
+            breaks("  extraArgs:\n", "  extraArgs:\n    influxListenAddr: :8089\n"),
+            LintRule::VictoriaListener { flag } if flag == "influxListenAddr"
+        );
+        assert_breaks!(
+            breaks("  serviceAccountName: db\n", ""),
+            LintRule::OperandServiceAccount
+        );
+        assert_breaks!(
+            breaks("  extraArgs:\n", "  ingestOnlyMode: false\n  extraArgs:\n"),
+            LintRule::UnsupportedOverride { field } if field == "VMSingle ingestOnlyMode"
+        );
+        assert_breaks!(
+            breaks("runAsNonRoot: true\n    seccompProfile", "seccompProfile"),
+            LintRule::PodSecurity { .. }
         );
     }
 }

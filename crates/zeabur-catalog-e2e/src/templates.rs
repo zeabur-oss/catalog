@@ -188,6 +188,7 @@ mod simplehub;
 mod supabase;
 mod umami;
 mod vaultwarden;
+mod victoriametrics;
 mod wordpress;
 
 /// The template test, with default behavior for subjects without a fixture.
@@ -244,6 +245,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "supabase" => supabase::test(store),
         "umami" => umami::test(store),
         "vaultwarden" => vaultwarden::test(store),
+        "victoriametrics" => victoriametrics::test(store),
         "wordpress" => wordpress::test(store),
         _ => TemplateTest::default(),
     }

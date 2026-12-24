@@ -120,7 +120,8 @@
         "/^templates/[^/]+/manifests\\.yaml$/"
       ],
       "matchStrings": [
-        "(?:image|imageName|initImage):\\s*[\"']?(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>[a-zA-Z0-9._-]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
+        "(?:image|imageName|initImage):\\s*[\"']?(?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>[a-zA-Z0-9._-]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?",
+        "repository:\\s*[\"']?(?<depName>[a-z0-9][a-z0-9./_-]*)[\"']?\\n\\s+tag:\\s*[\"']?(?<currentValue>[a-zA-Z0-9._-]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
       ],
       "datasourceTemplate": "docker",
       "versioningTemplate": "docker"

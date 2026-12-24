@@ -1,0 +1,137 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: VictoriaMetrics
+  # renovate: depName=victoriametrics/victoria-metrics
+  version: "v1.158.0"
+  summary: A store for the metrics of one project, which works with Prometheus and Grafana.
+  locales:
+    zh-TW:
+      summary: "存放單一專案指標的服務，可搭配 Prometheus 和 Grafana 使用。"
+    zh-CN:
+      summary: "存放单个项目指标的服务，可搭配 Prometheus 和 Grafana 使用。"
+  license: Apache-2.0
+  homepage: https://victoriametrics.com/products/open-source/
+  docs: https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/
+
+requires: [{component: victoria-metrics-operator}]
+
+groups:
+  - name: resources
+    label: Resources
+    description: The disk space and memory of the store.
+    locales:
+      zh-TW: {label: 資源, description: "指標用多少磁碟空間和記憶體。"}
+      zh-CN: {label: 资源, description: "指标用多少磁盘空间和内存。"}
+
+inputs:
+  - name: name
+    label: Name
+    description: Name of the store in the project, such as victoriametrics. Apps connect to the address with this name.
+    locales:
+      zh-TW: {label: 名稱, description: "在專案裡的名稱，例如 victoriametrics。應用程式用這個名稱當位址連線。"}
+      zh-CN: {label: 名称, description: "在项目里的名称，例如 victoriametrics。应用程序用这个名称作为地址连接。"}
+    required: false
+    schema: {type: string, pattern: '^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$', default: victoriametrics}
+    patches:
+      - target: {kind: ServiceAccount, name: victoriametrics}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value}
+      - target: {kind: ConfigMap, name: victoriametrics-scrape}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value-scrape}
+      - target: {kind: Secret, name: victoriametrics-auth}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value-auth}
+      - target: {group: operator.victoriametrics.com, kind: VMSingle, name: victoriametrics}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value}
+          - {op: replace, path: /spec/serviceAccountName, value: $value}
+          - {op: replace, path: /spec/configMaps/0, value: $value-scrape}
+          - {op: replace, path: /spec/extraArgs/promscrape.config, value: /etc/vm/configs/$value-scrape/scrape.yaml}
+          - {op: replace, path: /spec/extraEnvs/0/valueFrom/secretKeyRef/name, value: $value-auth}
+  - name: retention
+    label: Keep metrics for
+    description: How long metrics stay, such as 30d (30 days), 12w (12 weeks) or 1y (1 year). Older metrics are deleted.
+    locales:
+      zh-TW: {label: 保留多久, description: "指標保留多久，例如 30d（30 天）、12w（12 週）或 1y（1 年）。更舊的指標會刪除。"}
+      zh-CN: {label: 保留多久, description: "指标保留多久，例如 30d（30 天）、12w（12 周）或 1y（1 年）。更旧的指标会删除。"}
+    required: false
+    schema: {type: string, maxLength: 6, pattern: '^[1-9][0-9]*[dwy]$', default: 30d}
+    patches:
+      - target: {group: operator.victoriametrics.com, kind: VMSingle, name: victoriametrics}
+        patch:
+          - {op: replace, path: /spec/retentionPeriod, value: $value}
+  - name: storage
+    group: resources
+    label: Disk space
+    description: Size of the volume that keeps the metrics, such as 10Gi.
+    locales:
+      zh-TW: {label: 磁碟空間, description: "存放指標的磁碟區大小，例如 10Gi。"}
+      zh-CN: {label: 磁盘空间, description: "存放指标的卷大小，例如 10Gi。"}
+    required: false
+    schema: {type: string, pattern: '^[1-9][0-9]{0,5}(Mi|Gi|Ti)$', default: 10Gi}
+    patches:
+      - target: {group: operator.victoriametrics.com, kind: VMSingle, name: victoriametrics}
+        patch:
+          - {op: replace, path: /spec/storage/resources/requests/storage, value: $value}
+  - name: memoryLimit
+    group: resources
+    label: Memory limit
+    description: The most memory the store may use, such as 512Mi or 1Gi. More metrics need more memory.
+    locales:
+      zh-TW: {label: 記憶體上限, description: "最多可以用多少記憶體，例如 512Mi 或 1Gi。指標越多，需要的記憶體越多。"}
+      zh-CN: {label: 内存上限, description: "最多可以用多少内存，例如 512Mi 或 1Gi。指标越多，需要的内存越多。"}
+    required: false
+    schema: {type: string, maxLength: 12, pattern: '^[1-9][0-9]*(Mi|Gi)$', default: 512Mi}
+    patches:
+      - target: {group: operator.victoriametrics.com, kind: VMSingle, name: victoriametrics}
+        patch:
+          - {op: replace, path: /spec/resources/limits/memory, value: $value}
+  - name: password
+    description: Password of the user admin, for the web page, for apps that send metrics and for Grafana.
+    generate: {type: random, bytes: 24, encoding: base64url}
+    secretRef: {name: victoriametrics-auth, key: password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{32}$'}
+
+security:
+  summary: >-
+    The VictoriaMetrics operator runs the store as UID 1000 with a read-only
+    root filesystem, no Kubernetes token and no extra system privileges. Every
+    request needs the generated password. There is no public address.
+  locales:
+    zh-TW:
+      summary: "VictoriaMetrics operator 用 UID 1000 執行這個服務，根檔案系統唯讀，沒有 Kubernetes 權杖，也沒有額外的系統權限。每個請求都要有產生的密碼。沒有對外的網址。"
+    zh-CN:
+      summary: "VictoriaMetrics operator 用 UID 1000 运行这个服务，根文件系统只读，没有 Kubernetes 令牌，也没有额外的系统权限。每个请求都要有生成的密码。没有对外的网址。"
+  risks:
+    - risk: >-
+        One user name and password covers everything: who has it can read,
+        add and delete all metrics. Apps in the project send it over plain
+        HTTP inside the cluster.
+      mitigation: >-
+        Give the password only to apps that send metrics and to Grafana. If
+        you add a public domain, use HTTPS.
+      locales:
+        zh-TW:
+          risk: "只有一組帳號密碼，拿到的人就能讀取、寫入和刪除所有指標。專案裡的應用程式在叢集內用 HTTP 傳送這組密碼，沒有加密。"
+          mitigation: "密碼只給要傳送指標的應用程式和 Grafana。要加公開網域時，請使用 HTTPS。"
+        zh-CN:
+          risk: "只有一组账号密码，拿到的人就能读取、写入和删除所有指标。项目里的应用程序在集群内用 HTTP 传送这组密码，没有加密。"
+          mitigation: "密码只给要发送指标的应用程序和 Grafana。要加公开域名时，请使用 HTTPS。"
+    - risk: >-
+        There is one copy of the store on one volume, and no backup. New
+        metrics are refused while it restarts, and all metrics are lost with
+        the volume. When the volume is almost full, the store stops taking new
+        metrics.
+      mitigation: >-
+        Choose a volume that fits the time you keep metrics. Back up the volume
+        if you cannot lose the history. Deleting the store keeps its volume.
+      locales:
+        zh-TW:
+          risk: "資料只有一份，放在一個磁碟區裡，也沒有備份。服務重新啟動時收不到新指標，磁碟區壞了就會失去所有指標。磁碟區快滿時，服務會停止接收新指標。"
+          mitigation: "依照要保留的時間選擇夠大的磁碟區。不能失去歷史指標時，請備份磁碟區。刪除服務時會保留磁碟區。"
+        zh-CN:
+          risk: "数据只有一份，放在一个卷里，也没有备份。服务重启时收不到新指标，卷坏了就会失去所有指标。卷快满时，服务会停止接收新指标。"
+          mitigation: "按照要保留的时间选择够大的卷。不能失去历史指标时，请备份卷。删除服务时会保留卷。"

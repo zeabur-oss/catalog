@@ -32,8 +32,9 @@ use crate::quantity::Quantity;
 const WORKLOADS: [&str; 2] = ["Deployment", "StatefulSet"];
 
 /// A database custom resource of an operator that the catalog ships: its API group and kind,
-/// the port of the Service that the operator creates for it, and where its spec gives the
-/// resources of each server of one member. The operators run the pods at the `restricted` level.
+/// the port of the Service that the operator creates for it, which `spec.port` may replace, and
+/// where its spec gives the resources of each server of one member. The operators run the pods at
+/// the `restricted` level.
 struct Database {
     group: &'static str,
     kind: &'static str,
@@ -41,7 +42,7 @@ struct Database {
     resources: fn(DatabaseSpec) -> Vec<Option<ResourceRequirements>>,
 }
 
-const DATABASES: [Database; 6] = [
+const DATABASES: [Database; 9] = [
     Database {
         group: "postgresql.cnpg.io",
         kind: "Cluster",
@@ -93,13 +94,36 @@ const DATABASES: [Database; 6] = [
                 .collect()
         },
     },
+    // Metrics, logs and traces. The ports are the defaults of the operator.
+    // https://github.com/VictoriaMetrics/operator/blob/v0.76.0/internal/config/config.go
+    Database {
+        group: "operator.victoriametrics.com",
+        kind: "VMSingle",
+        port: ("http", 8429),
+        resources: |spec| vec![spec.resources],
+    },
+    Database {
+        group: "operator.victoriametrics.com",
+        kind: "VLSingle",
+        port: ("http", 9428),
+        resources: |spec| vec![spec.resources],
+    },
+    Database {
+        group: "operator.victoriametrics.com",
+        kind: "VTSingle",
+        port: ("http", 10428),
+        resources: |spec| vec![spec.resources],
+    },
 ];
 
 /// The fields of a database spec that give the resources of its server.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DatabaseSpec {
-    /// CloudNativePG `Cluster`, `Dragonfly`, `MariaDB`.
+    /// `MariaDB` and the VictoriaMetrics operator: the port of the server.
+    #[serde(default)]
+    port: Option<IntOrString>,
+    /// CloudNativePG `Cluster`, `Dragonfly`, `MariaDB` and the VictoriaMetrics operator.
     #[serde(default)]
     resources: Option<ResourceRequirements>,
     /// Percona MongoDB: the first replica set.
@@ -309,7 +333,12 @@ fn workloads(objects: &[Value], heads: &[Head], derived: &mut Derived) -> Vec<So
                     continue;
                 }
             };
-            let (port_name, port) = database.port;
+            let (port_name, default) = database.port;
+            let port = match &spec.port {
+                Some(IntOrString::Int(port)) => u16::try_from(*port).unwrap_or(default),
+                Some(IntOrString::String(port)) => port.parse().unwrap_or(default),
+                None => default,
+            };
             databases.push(Source {
                 name,
                 at,
@@ -741,6 +770,19 @@ mod tests {
             ),
             ("200m", "512Mi", "2", "2Gi")
         );
+    }
+
+    #[test]
+    fn the_port_of_a_database_is_the_one_of_its_spec_or_the_default_of_its_operator() {
+        let port = |spec: serde_json::Value| {
+            let objects = [json!({"apiVersion": "operator.victoriametrics.com/v1beta1",
+                "kind": "VMSingle", "metadata": {"name": "metrics"}, "spec": spec})];
+            derive(&objects).services[0].ports[0].port
+        };
+        let resources = json!({"requests": {"cpu": "50m", "memory": "128Mi"},
+                               "limits": {"cpu": "1", "memory": "512Mi"}});
+        assert_eq!(port(json!({"resources": resources})), 8429);
+        assert_eq!(port(json!({"resources": resources, "port": "8428"})), 8428);
     }
 
     /// The schema takes `^[1-9][0-9]*(Ki|…|E)?$` for memory and `^[0-9]+(\.[0-9]+)?m?$` for

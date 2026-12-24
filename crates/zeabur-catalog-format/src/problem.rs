@@ -376,6 +376,20 @@ pub enum LintRule {
     SeaweedRisks,
     /// A SeaweedFS `Seaweed` image without a digest.
     SeaweedDigest,
+    /// A `VMSingle`, `VLSingle` or `VTSingle`, and the template does not require
+    /// `victoria-metrics-operator`.
+    VictoriaProvider,
+    /// A `VMSingle`, `VLSingle` or `VTSingle`, and `security.risks` is empty.
+    VictoriaRisks,
+    /// A `VMSingle`, `VLSingle` or `VTSingle` image without a digest.
+    VictoriaDigest,
+    /// A `VMSingle`, `VLSingle` or `VTSingle` without a user name and a password from a Secret.
+    VictoriaPassword,
+    /// A flag of a `VMSingle`, `VLSingle` or `VTSingle` that opens a port without the password.
+    VictoriaListener {
+        /// The flag.
+        flag: String,
+    },
     /// A Traefik Middleware, and the template does not require `traefik`.
     MiddlewareProvider,
     /// A Gateway API `HTTPRoute`, and the template does not require `traefik`, which installs
@@ -621,6 +635,19 @@ impl fmt::Display for LintRule {
                 "security.risks must describe the operator-generated pods and their open ports",
             ),
             Self::SeaweedDigest => f.write_str("Seaweed image must use sha256 digest"),
+            Self::VictoriaProvider => {
+                f.write_str("VictoriaMetrics resources require exact victoria-metrics-operator")
+            }
+            Self::VictoriaRisks => {
+                f.write_str("security.risks must describe the operator-generated pods")
+            }
+            Self::VictoriaDigest => f.write_str("VictoriaMetrics image must use sha256 digest"),
+            Self::VictoriaPassword => f.write_str(
+                "extraArgs httpAuth.username and extraEnvs httpAuth_password from a Secret required",
+            ),
+            Self::VictoriaListener { flag } => {
+                write!(f, "unauthenticated VictoriaMetrics listener forbidden: {flag}")
+            }
             Self::MiddlewareProvider => f.write_str("Middleware requires traefik"),
             Self::HttpRouteProvider => f.write_str("HTTPRoute requires traefik"),
             Self::IpAllowListOnly => f.write_str("only explicit ipAllowList Middleware supported"),

@@ -69,10 +69,11 @@ fn version(text: &str, manifests: &str, version: &str) -> Result<(), TemplatePro
                 .map(|m| m.as_str().to_owned())
         })
         .ok_or(TemplateProblem::VersionWithoutImage)?;
-    // An escaped literal compiles; were it not to, the version would not count as pinned.
+    // An escaped literal compiles; were it not to, the version would not count as pinned. The
+    // VictoriaMetrics operator takes the repository and the tag as two fields.
+    let (name, tag) = (regex::escape(&image), regex::escape(version));
     let pinned = Regex::new(&format!(
-        r#"(^|[\s"']){}"#,
-        regex::escape(&format!("{image}:{version}@sha256:"))
+        r#"(^|[\s"']){name}(:|["']?\n\s+tag: ["']?){tag}@sha256:"#
     ))
     .ok();
     if is_label_value(version) && pinned.is_some_and(|p| p.is_match(manifests)) {
@@ -164,6 +165,8 @@ mod tests {
         });
         assert_eq!(version(TEXT, pinned, "1.2"), Ok(()));
         assert_eq!(version(TEXT, "image: ghcr.io/a/b:1.2", "1.2"), not_pinned);
+        let split = "image:\n    repository: ghcr.io/a/b\n    tag: 1.2@sha256:00";
+        assert_eq!(version(TEXT, split, "1.2"), Ok(()));
         assert_eq!(
             version(TEXT, "image: ghcr.io/a/bc:1.2@sha256:00", "1.2"),
             not_pinned

@@ -1,0 +1,97 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: victoriametrics
+automountServiceAccountToken: false
+---
+# VictoriaMetrics reads this file again every 30 seconds.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: victoriametrics-scrape
+data:
+  scrape.yaml: |
+    # To collect the metrics of an app, remove the # signs below. In targets,
+    # write the Service name of the app and the port that serves /metrics.
+    scrape_configs:
+    #  - job_name: my-app
+    #    static_configs:
+    #      - targets: ["my-app:8080"]
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMSingle
+metadata:
+  name: victoriametrics
+spec:
+  image:
+    repository: victoriametrics/victoria-metrics
+    tag: v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af
+  # The Deployment, Service and volume get the name of this object, without the prefix vmsingle-.
+  useLegacyNaming: true
+  port: "8428"
+  managedMetadata:
+    annotations:
+      org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/victoriametrics/
+  podMetadata:
+    labels:
+      templates.zeabur.com/template: victoriametrics
+  # Without this name, the operator creates a ServiceAccount.
+  serviceAccountName: victoriametrics
+  disableAutomountServiceAccountToken: true
+  # The metrics agent of the cluster cannot sign in to this store.
+  disableSelfServiceScrape: true
+  retentionPeriod: 30d
+  storage:
+    accessModes: [ReadWriteOnce]
+    resources:
+      requests:
+        storage: 10Gi
+  configMaps: [victoriametrics-scrape]
+  extraArgs:
+    httpAuth.username: admin
+    promscrape.config: /etc/vm/configs/victoriametrics-scrape/scrape.yaml
+    promscrape.configCheckInterval: 30s
+    # The store keeps its own metrics, so the first query has data.
+    selfScrapeInterval: 30s
+  extraEnvs:
+  - name: httpAuth_password
+    valueFrom:
+      secretKeyRef:
+        name: victoriametrics-auth
+        key: password
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: '1'
+      memory: 512Mi
+  startupProbe:
+    httpGet:
+      path: /health
+      port: http
+    periodSeconds: 5
+    failureThreshold: 120
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: http
+    periodSeconds: 10
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: http
+    periodSeconds: 20
+    failureThreshold: 6
