@@ -30,7 +30,7 @@ To receive metrics that apps send, use the `victoriametrics` template. Prometheu
 
 ### Show the metrics in Grafana
 
-In Grafana, add a data source of type **Prometheus** with the URL `http://prometheus:9090` and no authentication. Grafana must run in the same project. See [Grafana support](https://prometheus.io/docs/visualization/grafana/) in the Prometheus docs.
+Install the `grafana` template in the same project and enter `prometheus` under **Prometheus data source**. If Grafana is already installed there, add a data source of type **Prometheus** with the URL `http://prometheus:9090` and no authentication. See [Grafana support](https://prometheus.io/docs/visualization/grafana/) in the Prometheus docs.
 
 ### Collect from an app that needs a password, or from another path
 

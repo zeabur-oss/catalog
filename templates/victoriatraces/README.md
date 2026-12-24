@@ -39,7 +39,7 @@ The steps below use the name `victoriatraces`. If you entered another name in th
    ```
 
    Then open `http://localhost:10428/select/vmui/`, sign in as `admin` and run the query `{resource_attr:service.name="my-app"}`. After a few seconds it lists the spans of your app, which are the single steps of the traces.
-5. Look at the traces in Grafana. Install the `grafana` template in the same project, open **Connections** → **Data sources**, and add **Jaeger** with the URL `http://victoriatraces:10428/select/jaeger`. Choose **Basic authentication** and enter `admin` and the password. Then open **Explore** and select your app under **Service Name**.
+5. Look at the traces in Grafana. Install the `grafana` template in the same project and enter `victoriatraces` under **VictoriaTraces data source**. The form does not ask for the password, because Grafana reads it from the Secret. If Grafana is already installed, open **Connections** → **Data sources** there and add **Jaeger** with the URL `http://victoriatraces:10428/select/jaeger`, **Basic authentication**, `admin` and the password. Then open **Explore** and select your app under **Service Name**.
 
 ## Configuration
 

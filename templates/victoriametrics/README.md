@@ -67,7 +67,7 @@ After about 30 seconds, the query `orders_total` shows it. See [Data ingestion](
 
 ### Show the metrics in Grafana
 
-In Grafana, add a data source of type **Prometheus**. Set the URL to `http://victoriametrics:8428`, choose **Basic authentication**, and enter `admin` and the password. Grafana must run in the same project. See [Grafana](https://docs.victoriametrics.com/victoriametrics/integrations/grafana/) in the VictoriaMetrics docs.
+Install the `grafana` template in the same project and enter `victoriametrics` under **VictoriaMetrics data source**. The form does not ask for the password, because Grafana reads it from the Secret. If Grafana is already installed there, add a data source of type **Prometheus** with the URL `http://victoriametrics:8428`, choose **Basic authentication**, and enter `admin` and the password. See [Grafana](https://docs.victoriametrics.com/victoriametrics/integrations/grafana/) in the VictoriaMetrics docs.
 
 ### Collect from an app that needs a password
 

@@ -30,7 +30,7 @@
    ```
 
    结果的 `rootServiceName` 会是你的应用。新的追踪可能要等半分钟才会出现。这里只列出最近几分钟的追踪。
-4. 在 Grafana 看追踪。在同一个项目安装 `grafana` 模板，打开 **Connections** → **Data sources**，添加 **Tempo**，网址填 `http://tempo:3200`，不用设置验证。然后打开 **Explore**，选 **Search**，在 **Service Name** 选你的应用。
+4. 在 Grafana 看追踪。在同一个项目安装 `grafana` 模板，**Tempo 数据源**填 `tempo`。已经装好 Grafana 的话，在 Grafana 打开 **Connections** → **Data sources**，添加 **Tempo**，网址填 `http://tempo:3200`，不用设置验证。然后打开 **Explore**，选 **Search**，在 **Service Name** 选你的应用。
 
 ## 配置
 
