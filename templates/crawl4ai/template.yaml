@@ -11,6 +11,7 @@ metadata:
       summary: "用真正的瀏覽器打開網頁，轉成乾淨的 Markdown 給 AI 應用使用。"
     zh-CN:
       summary: "用真正的浏览器打开网页，转成干净的 Markdown 给 AI 应用使用。"
+  # Upstream adds a clause that asks for a credit line. The README has it.
   license: Apache-2.0
   homepage: https://crawl4ai.com/
   docs: https://docs.crawl4ai.com/

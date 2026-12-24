@@ -102,7 +102,6 @@ spec:
   ports:
     - {name: http, port: 11235, targetPort: http}
 ---
----
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
