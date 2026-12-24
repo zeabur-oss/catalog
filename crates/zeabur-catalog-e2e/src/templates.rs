@@ -144,6 +144,7 @@ mod excalidraw;
 mod ghost;
 mod gitea;
 mod gost;
+mod gotenberg;
 mod grafana;
 mod halo;
 #[path = "templates/hermes-agent.rs"]
@@ -208,6 +209,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "ghost" => ghost::test(store),
         "gitea" => gitea::test(store),
         "gost" => gost::test(store),
+        "gotenberg" => gotenberg::test(store),
         "grafana" => grafana::test(store),
         "halo" => halo::test(store),
         "hermes-agent" => hermes_agent::test(store),
