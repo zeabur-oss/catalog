@@ -12,7 +12,7 @@
 
 时间序列只有 Namespace、Service 和状态码类别，没有访客地址、路径或域名。Service 没有运行中的副本时，请求仍会计入，类别是 `5xx`。
 
-## 使用方式
+## 使用方法
 
 每一分钟结束后，两分钟内就能在 VictoriaMetrics 查到。
 
@@ -53,7 +53,7 @@ WebSocket 连接在关闭时算一个请求，`code` 是 `0`，耗时是连接�
 
 移除会删除规则和运行规则的 vmalert。已经存下的时间序列到了 VictoriaMetrics 的保留期限才会删除。Traefik、VictoriaLogs 和 VictoriaMetrics 会留下。详见[移除组件](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/components/#移除组件)。
 
-## 疑难排解
+## 故障排除
 
 ### 查不到任何时间序列
 

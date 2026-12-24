@@ -90,7 +90,7 @@ async fn through_traefik(ctx: &mut Context<'_>, path: &str, status: u16) -> Resu
     within(ctx, "traefik", &answer, 120).await
 }
 
-/// Waits for VictoriaMetrics to answer the MetricsQL `query` with `value`. A rule counts a minute
+/// Waits for VictoriaMetrics to answer the `MetricsQL` `query` with `value`. A rule counts a minute
 /// up to 90 seconds after it ends.
 async fn metric(ctx: &mut Context<'_>, query: &str, value: &str) -> Result {
     let mut path = "/api/v1/query?query=".to_owned();
@@ -149,7 +149,7 @@ spec:
         .await
 }
 
-/// The HTTPRoute of one Service, at the path of its namespace.
+/// The `HTTPRoute` of one Service, at the path of its namespace.
 fn route(namespace: &str, name: &str) -> String {
     format!(
         "apiVersion: gateway.networking.k8s.io/v1
