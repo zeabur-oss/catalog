@@ -845,7 +845,15 @@ fn admin_port_closed(object: &Object<'_>) -> bool {
                 .is_none_or(|app| app == object.head.name())
         })
         .collect();
-    policies.iter().any(|p| members(p.pod_selector.as_ref()))
+    // With a further label or expression, the policy could select none of the Pods.
+    let selected = |s: &LabelSelector| {
+        members(Some(s))
+            && s.match_labels.as_ref().is_some_and(|l| l.len() == 2)
+            && s.match_expressions.as_ref().is_none_or(Vec::is_empty)
+    };
+    policies
+        .iter()
+        .any(|p| p.pod_selector.as_ref().is_some_and(selected))
         && policies
             .iter()
             .flat_map(|p| p.ingress.iter().flatten())
@@ -1856,8 +1864,17 @@ spec:
             database(&every_port, provider),
             LintRule::DragonflyAdminPort
         );
-        let other = replace(&dragonfly, "app: queue}", "app: other}");
-        assert_breaks!(database(&other, provider), LintRule::DragonflyAdminPort);
+        for selector in [
+            "app: other}",
+            "app: queue, tier: missing}",
+            "app: queue}, matchExpressions: [{key: tier, operator: Exists}]",
+        ] {
+            let unselected = replace(&dragonfly, "app: queue}", selector);
+            assert_breaks!(
+                database(&unselected, provider),
+                LintRule::DragonflyAdminPort
+            );
+        }
         let sidecar = object + "  additionalContainers: [{name: x, image: x}]\n";
         assert_breaks!(
             database(&sidecar, provider),
