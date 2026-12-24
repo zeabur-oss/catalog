@@ -51,10 +51,11 @@ inputs:
     label: Administrator email
     description: >-
       You sign in to GlitchTip with this address, for example you@example.com.
-      The password is generated.
+      The password is generated. Addresses that end in .local or .test do not
+      work.
     locales:
-      zh-TW: {label: 管理員 Email, description: "登入 GlitchTip 用的地址，例如 you@example.com。密碼會自動產生。"}
-      zh-CN: {label: 管理员邮箱, description: "登录 GlitchTip 用的地址，例如 you@example.com。密码会自动生成。"}
+      zh-TW: {label: 管理員 Email, description: "登入 GlitchTip 用的地址，例如 you@example.com。密碼會自動產生。結尾是 .local 或 .test 的地址不能用。"}
+      zh-CN: {label: 管理员邮箱, description: "登录 GlitchTip 用的地址，例如 you@example.com。密码会自动生成。以 .local 或 .test 结尾的地址不能用。"}
     required: true
     schema: {type: string, maxLength: 254, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
     patches:
