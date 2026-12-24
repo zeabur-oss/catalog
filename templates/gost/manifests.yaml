@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gost
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/gost/
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app.kubernetes.io/name: gost}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: gost, templates.zeabur.com/template: gost}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: gost
+          image: docker.io/gogost/gost:3.3.3@sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67
+          args:
+            - -L=http://proxy:$(PROXY_PASSWORD)@:8080
+            - -L=socks5://proxy:$(PROXY_PASSWORD)@:1080
+            - -metrics=127.0.0.1:9000
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: socks5, containerPort: 1080}
+          env:
+            - name: PROXY_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: gost-secrets, key: password}
+            # GOST keeps the certificate it makes at start under $HOME/.gost.
+            - {name: HOME, value: /tmp}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: "1", memory: 256Mi}
+          # A probe of a proxy port logs an error each time, because it connects and sends nothing.
+          startupProbe:
+            exec: {command: [wget, -q, -T, "3", -O, /dev/null, http://127.0.0.1:9000/metrics]}
+            timeoutSeconds: 5
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            exec: {command: [wget, -q, -T, "3", -O, /dev/null, http://127.0.0.1:9000/metrics]}
+            timeoutSeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            exec: {command: [wget, -q, -T, "3", -O, /dev/null, http://127.0.0.1:9000/metrics]}
+            timeoutSeconds: 5
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gost
+spec:
+  selector: {app.kubernetes.io/name: gost}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+    - {name: socks5, port: 1080, targetPort: socks5}
