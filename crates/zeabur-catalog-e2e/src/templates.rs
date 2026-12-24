@@ -193,6 +193,7 @@ mod supabase;
 mod umami;
 mod unleash;
 mod vaultwarden;
+mod victoriametrics;
 mod wordpress;
 
 /// The template test, with default behavior for subjects without a fixture.
@@ -254,6 +255,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "umami" => umami::test(store),
         "unleash" => unleash::test(store),
         "vaultwarden" => vaultwarden::test(store),
+        "victoriametrics" => victoriametrics::test(store),
         "wordpress" => wordpress::test(store),
         _ => TemplateTest::default(),
     }

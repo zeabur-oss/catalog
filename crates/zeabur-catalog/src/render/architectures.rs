@@ -91,8 +91,8 @@ struct Operator {
 struct OperatorSpec {
     /// CloudNativePG.
     image_name: Option<String>,
-    /// Dragonfly, MariaDB, Percona and SeaweedFS.
-    image: Option<String>,
+    /// Dragonfly, MariaDB, Percona, SeaweedFS and the VictoriaMetrics operator.
+    image: Option<OperatorImage>,
     init_image: Option<String>,
     backup: Images,
     node_selector: Option<BTreeMap<String, String>>,
@@ -103,13 +103,31 @@ struct OperatorSpec {
     replsets: Vec<Replset>,
 }
 
+/// An image as one reference, or as the VictoriaMetrics operator splits it.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum OperatorImage {
+    Reference(String),
+    Parts { repository: String, tag: String },
+}
+
+impl OperatorImage {
+    fn reference(self) -> String {
+        match self {
+            Self::Reference(image) => image,
+            Self::Parts { repository, tag } => format!("{repository}:{tag}"),
+        }
+    }
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Images {
     image: Option<String>,
 }
 
-/// `affinity` of CloudNativePG (with its own `nodeSelector`), Dragonfly, MariaDB and SeaweedFS.
+/// `affinity` of CloudNativePG (with its own `nodeSelector`), Dragonfly, MariaDB, SeaweedFS and
+/// the VictoriaMetrics operator.
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct OperatorAffinity {
@@ -141,6 +159,7 @@ fn operator_pods(doc: &Value) -> Vec<PodSpec> {
         kind,
         spec,
     } = Operator::deserialize(doc).unwrap_or_default();
+    let image = spec.image.map(OperatorImage::reference);
     let pod = |images: &[&Option<String>], node_selector, node_affinity| PodSpec {
         containers: images
             .iter()
@@ -166,9 +185,11 @@ fn operator_pods(doc: &Value) -> Vec<PodSpec> {
         )],
         ("dragonflydb.io/v1alpha1", "Dragonfly")
         | ("k8s.mariadb.com/v1alpha1", "MariaDB")
-        | ("seaweed.seaweedfs.com/v1", "Seaweed") => {
+        | ("seaweed.seaweedfs.com/v1", "Seaweed")
+        | ("operator.victoriametrics.com/v1beta1", "VMSingle")
+        | ("operator.victoriametrics.com/v1", "VLSingle" | "VTSingle") => {
             vec![pod(
-                &[&spec.image],
+                &[&image],
                 spec.node_selector,
                 spec.affinity.node_affinity,
             )]
@@ -177,7 +198,7 @@ fn operator_pods(doc: &Value) -> Vec<PodSpec> {
             vec![spec.pod_template.and_then(|t| t.spec).unwrap_or_default()]
         }
         ("psmdb.percona.com/v1", "PerconaServerMongoDB") => {
-            let images = [&spec.image, &spec.init_image, &spec.backup.image];
+            let images = [&image, &spec.init_image, &spec.backup.image];
             if spec.replsets.is_empty() {
                 return vec![pod(&images, None, None)];
             }
@@ -417,7 +438,18 @@ mod tests {
                 {"name": "rs1"}]}});
         let seaweed = json!({"apiVersion": "seaweed.seaweedfs.com/v1", "kind": "Seaweed",
             "metadata": {"name": "files"}, "spec": {"image": "seaweedfs:4"}});
-        let docs = [cnpg(json!({})), selected, dragonfly, mongo, seaweed];
+        let metrics = json!({"apiVersion": "operator.victoriametrics.com/v1beta1",
+            "kind": "VMSingle", "metadata": {"name": "metrics"},
+            "spec": {"image": {"repository": "victoria-metrics", "tag": "v1"},
+                     "nodeSelector": {"kubernetes.io/arch": "amd64"}}});
+        let docs = [
+            cnpg(json!({})),
+            selected,
+            dragonfly,
+            mongo,
+            seaweed,
+            metrics,
+        ];
         let asked = std::cell::RefCell::new(BTreeSet::new());
         let lookup = |image: &str| {
             asked.borrow_mut().insert(image.to_owned());
@@ -428,7 +460,14 @@ mod tests {
         assert_eq!(
             asked.into_inner(),
             BTreeSet::from(
-                ["dragonfly:1", "mongod:8", "postgres:18", "seaweedfs:4"].map(str::to_owned)
+                [
+                    "dragonfly:1",
+                    "mongod:8",
+                    "postgres:18",
+                    "seaweedfs:4",
+                    "victoria-metrics:v1"
+                ]
+                .map(str::to_owned)
             )
         );
     }
