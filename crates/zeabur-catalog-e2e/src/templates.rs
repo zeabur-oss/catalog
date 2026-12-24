@@ -180,6 +180,7 @@ mod postgresql;
 #[path = "templates/postgresql-pgvector.rs"]
 mod postgresql_pgvector;
 mod qdrant;
+mod rabbitmq;
 mod rsshub;
 mod searxng;
 mod seaweedfs;
@@ -236,6 +237,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "postgresql" => postgresql::test(store),
         "postgresql-pgvector" => postgresql_pgvector::test(store),
         "qdrant" => qdrant::test(store),
+        "rabbitmq" => rabbitmq::test(store),
         "rsshub" => rsshub::test(store),
         "searxng" => searxng::test(store),
         "seaweedfs" => seaweedfs::test(store),

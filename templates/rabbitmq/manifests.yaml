@@ -1,0 +1,130 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-config
+data:
+  90-template.conf: |
+    # RabbitMQ reads the memory of the node, not the limit of the container.
+    total_memory_available_override_value = $(MEMORY_LIMIT)
+    disk_free_limit.absolute = 500MB
+    prometheus.authentication.enabled = true
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rabbitmq-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/rabbitmq/
+spec:
+  serviceName: rabbitmq
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: rabbitmq}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: rabbitmq, templates.zeabur.com/template: rabbitmq}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: rabbitmq
+          image: docker.io/library/rabbitmq:4.4.2-management@sha256:55a4d0c7057da93a9888eaba861745a673c863b6fd161e2bb01f0de4802c1df5
+          ports:
+            - {name: http, containerPort: 15672}
+            - {name: amqp, containerPort: 5672}
+          env:
+            - {name: RABBITMQ_DEFAULT_USER, value: admin}
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef: {name: rabbitmq-secrets, key: password}
+            # The data belongs to this node name. On localhost, the ports of the
+            # Erlang distribution do not answer to other Pods.
+            - {name: RABBITMQ_NODENAME, value: rabbit@localhost}
+            - {name: ERL_EPMD_ADDRESS, value: 127.0.0.1}
+            - {name: RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS, value: "-kernel inet_dist_use_interface {127,0,0,1}"}
+            - name: MEMORY_LIMIT
+              valueFrom:
+                resourceFieldRef: {containerName: rabbitmq, resource: limits.memory}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          startupProbe:
+            tcpSocket: {port: amqp}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket: {port: amqp}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: amqp}
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - {name: home, mountPath: /var/lib/rabbitmq}
+            - {name: data, mountPath: /var/lib/rabbitmq/mnesia}
+            - {name: config, mountPath: /etc/rabbitmq/conf.d/90-template.conf, subPath: 90-template.conf, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: rabbitmq-data}
+        # The Erlang cookie. Each Pod makes a new one, which one node can do.
+        - name: home
+          emptyDir: {sizeLimit: 64Mi}
+        - name: config
+          configMap: {name: rabbitmq-config}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+spec:
+  selector: {app.kubernetes.io/name: rabbitmq}
+  ports:
+    - {name: http, port: 15672, targetPort: http}
+    - {name: amqp, port: 5672, targetPort: amqp}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rabbitmq
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [example.com]
+      secretName: rabbitmq-tls
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rabbitmq
+                port: {name: http}
