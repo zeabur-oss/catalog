@@ -140,8 +140,7 @@ pub(super) fn check(
         order_schemas(&rendered, &components, &schemas)?;
     }
     for (version, file) in files {
-        let message = kubeconform(version, &schemas, out, &file)?;
-        if let Some(message) = message {
+        if let Err(message) = super::kubeconform(version, &schemas, out, &[], &file) {
             let version = version.clone();
             found.push(
                 FieldPath::root(),
@@ -180,26 +179,6 @@ const fn whole(rule: LintRule) -> LintProblem {
         at: String::new(),
         rule,
     }
-}
-
-/// Checks `file`, rendered under `out`, with kubeconform for `version`, with the CRD schemas
-/// under `schemas`. It returns what kubeconform says when the check fails.
-fn kubeconform(
-    version: &str,
-    schemas: &Path,
-    out: &Path,
-    file: &Path,
-) -> Result<Option<String>, String> {
-    let output = super::kubeconform_command(version, schemas, out)
-        .arg(file)
-        .output()
-        .map_err(|e| format!("kubeconform: {e}"))?;
-    if output.status.success() {
-        return Ok(None);
-    }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    Ok(Some(format!("{}{}", stdout.trim(), stderr.trim())))
 }
 
 /// The objects as a YAML stream, one JSON document each.

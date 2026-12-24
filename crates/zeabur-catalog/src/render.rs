@@ -387,7 +387,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         problems.extend(found.into_vec());
         crate::output::info(&format!("rendered {id}"));
     }
-    problems.extend(kubeconform(&versions, out, &schemas));
+    problems.extend(check_components(&versions, out, &schemas));
     for (id, dir) in catalog
         .templates
         .iter()
@@ -492,37 +492,56 @@ fn downloaded_schemas(out: &Path) -> PathBuf {
     PathBuf::from(format!("{}-downloaded-schemas", out.display()))
 }
 
-/// kubeconform for Kubernetes `version` and the CRDs in `schemas`, without the files to check.
+/// Checks `path` with kubeconform for Kubernetes `version`, with the CRDs in `schemas` and with
+/// `args`. It returns what kubeconform says, as an error when the check fails.
+///
 /// The CRDs come first, because kubeconform does not cache that a download was not found.
-fn kubeconform_command(version: &str, schemas: &Path, out: &Path) -> Command {
-    let mut cmd = Command::new("kubeconform");
-    cmd.args(["-kubernetes-version", version, "-strict", "-cache"])
+fn kubeconform(
+    version: &str,
+    schemas: &Path,
+    out: &Path,
+    args: &[&str],
+    path: &Path,
+) -> Result<String, String> {
+    let output = Command::new("kubeconform")
+        .args(["-kubernetes-version", version, "-strict", "-cache"])
         .arg(downloaded_schemas(out))
         .arg("-schema-location")
         .arg(format!(
             "{}/{{{{.Group}}}}/{{{{.ResourceKind}}}}_{{{{.ResourceAPIVersion}}}}.json",
             schemas.display()
         ))
-        .args(["-schema-location", "default"]);
-    cmd
+        .args(["-schema-location", "default"])
+        .args(args)
+        .arg(path)
+        .output()
+        .map_err(|e| e.to_string())?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let said = format!("{}{}", stdout.trim(), stderr.trim());
+    if output.status.success() {
+        Ok(said)
+    } else {
+        Err(format!("{}: {said}", output.status))
+    }
 }
 
 /// Checks the rendered components of each version against its Kubernetes schemas and the CRDs
 /// in `schemas`.
-fn kubeconform(versions: &[String], out: &Path, schemas: &Path) -> Vec<Problem> {
+fn check_components(versions: &[String], out: &Path, schemas: &Path) -> Vec<Problem> {
     let mut problems = Vec::new();
     for version in versions {
         let dir = out.join(version).join("components");
         if !dir.exists() {
             continue;
         }
-        let mut cmd = kubeconform_command(version, schemas, out);
-        cmd.args(["-summary", "-skip", "CustomResourceDefinition"])
-            .arg(&dir);
-        let message = match cmd.status() {
-            Ok(status) if status.success() => continue,
-            Ok(status) => status.to_string(),
-            Err(e) => e.to_string(),
+        let args = ["-summary", "-skip", "CustomResourceDefinition"];
+        let message = match kubeconform(version, schemas, out, &args, &dir) {
+            Ok(summary) => {
+                crate::output::info(&summary);
+                continue;
+            }
+            Err(message) => message,
         };
         let mut found = Problems::new(&out.join(version));
         found.push(FieldPath::root(), RenderProblem::Kubeconform { message });
@@ -1125,6 +1144,30 @@ spec:
             refusals(&on, PodSecurity::Privileged, Some(&[]), &docs),
             [want]
         );
+    }
+
+    #[test]
+    fn a_refused_component_names_the_object_and_the_reason() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("render");
+        let schemas = dir.path().join("schemas");
+        fs::create_dir_all(downloaded_schemas(&out)).unwrap();
+        fs::create_dir_all(schemas.join("example.com")).unwrap();
+        fs::create_dir_all(out.join("1.37.0/components")).unwrap();
+        fs::write(
+            schemas.join("example.com/widget_v1.json"),
+            json!({"type": "object", "properties": {"size": {"type": "integer"}}}).to_string(),
+        )
+        .unwrap();
+        fs::write(
+            out.join("1.37.0/components/widget.yaml"),
+            "apiVersion: example.com/v1\nkind: Widget\nmetadata: {name: web}\nsize: big\n",
+        )
+        .unwrap();
+        let problems = check_components(&["1.37.0".to_owned()], &out, &schemas);
+        let said = problems.iter().map(ToString::to_string).collect::<String>();
+        assert!(said.contains("Widget web is invalid"), "{said}");
+        assert!(said.contains("got string, want integer"), "{said}");
     }
 
     #[test]
