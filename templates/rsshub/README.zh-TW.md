@@ -7,7 +7,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `rsshub` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，也就是你在安裝表單填的網域。
-2. 從機密變數 `rsshub-secrets` 的 `access-key` 讀取自動產生的存取金鑰。打開**環境變數**，在**來自設定檔和機密變數**點 `rsshub-secrets`，再按 `access-key` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `rsshub-secrets` 的 `access-key`：
+2. 從機密變數 `rsshub-secrets` 的 `access-key` 讀取自動產生的存取金鑰。打開**變數**，按 `ACCESS_KEY` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `rsshub-secrets` 的 `access-key`：
 
    ```sh
    kubectl -n <namespace> get secret rsshub-secrets -o jsonpath='{.data.access-key}' | base64 -d
@@ -27,7 +27,7 @@
 
 ### 加上游網站的權杖或 Cookie
 
-部分路由需要 API 權杖或網站 Cookie（例如 `GITHUB_ACCESS_TOKEN`）才能讀取內容或提高速率上限。請到 `rsshub` 服務的**環境變數**分頁新增對應變數。詳見[路由專屬配置](https://docs.rsshub.app/zh/deploy/config#route-specific-configurations)。
+部分路由需要 API 權杖或網站 Cookie（例如 `GITHUB_ACCESS_TOKEN`）才能讀取內容或提高速率上限。請到 `rsshub` 服務的**變數**分頁新增對應變數。詳見[路由專屬配置](https://docs.rsshub.app/zh/deploy/config#route-specific-configurations)。
 
 ### 開啟無頭瀏覽器路由
 

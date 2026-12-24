@@ -7,7 +7,7 @@
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `paperless-ngx` 服务。**概览**显示副本已就绪，服务就启动好了。第一次启动要几分钟。域名在**网络**标签页的**公开域名**中，就是你在安装表单填的域名，例如 `paperless.example.com`。
-2. 以 `admin` 登录。密码从 `paperless-ngx` 服务获取：打开**变量**，在**来自配置文件和机密变量**中点击 `paperless-ngx-secrets`，再点击 `admin-password` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `paperless-ngx-secrets` 的 `admin-password`：
+2. 以 `admin` 登录。密码从 `paperless-ngx` 服务获取：打开**变量**，点击 `PAPERLESS_ADMIN_PASSWORD` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `paperless-ngx-secrets` 的 `admin-password`：
 
    ```sh
    kubectl -n <namespace> get secret paperless-ngx-secrets -o jsonpath='{.data.admin-password}' | base64 -d

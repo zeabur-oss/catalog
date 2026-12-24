@@ -5,7 +5,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `halo` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，例如 `halo.example.com`。訪客在這裡看到網站，管理後台在 `/console`。
-2. 第一次啟動時會建立超級管理員 `admin`，不會出現初始化精靈。取得它的密碼。打開**環境變數**，在**來自設定檔和機密變數**點 `halo-secrets`，再按 `admin-password` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `halo-secrets` 的 `admin-password`：
+2. 第一次啟動時會建立超級管理員 `admin`，不會出現初始化精靈。取得它的密碼。打開**變數**，按 `HALO_SECURITY_INITIALIZER_SUPERADMINPASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `halo-secrets` 的 `admin-password`：
 
    ```sh
    kubectl -n <namespace> get secret halo-secrets -o jsonpath='{.data.admin-password}' | base64 -d

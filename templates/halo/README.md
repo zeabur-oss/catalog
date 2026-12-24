@@ -5,7 +5,7 @@
 ## Getting started
 
 1. In Zeabur OSS, open the `halo` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**, for example `halo.example.com`. Visitors see the site there, and the console is at `/console`.
-2. The first start creates the super administrator `admin`. There is no setup wizard. Get its password. Open **Variables**, click `halo-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `halo-secrets`, key `admin-password`, with kubectl:
+2. The first start creates the super administrator `admin`. There is no setup wizard. Get its password. Open **Variables** and click the eye icon next to `HALO_SECURITY_INITIALIZER_SUPERADMINPASSWORD`. Without Zeabur OSS, read Secret `halo-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret halo-secrets -o jsonpath='{.data.admin-password}' | base64 -d

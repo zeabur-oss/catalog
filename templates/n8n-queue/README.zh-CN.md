@@ -7,19 +7,19 @@
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `n8n` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**中，就是你在安装表单填的域名，例如 `n8n.example.com`。
-2. 用你在安装表单填的所有者邮箱登录。密码从 `n8n` 服务获取：打开**变量**，在**来自配置文件和机密变量**中点击 `n8n-secrets`，再点击 `owner-password` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `n8n-secrets` 的 `owner-password`：
+2. 用你在安装表单填的所有者邮箱登录。密码从 `n8n` 服务获取：打开**变量**，点击 `OWNER_PASSWORD` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `n8n-secrets` 的 `owner-password`：
 
    ```sh
    kubectl -n <namespace> get secret n8n-secrets -o jsonpath='{.data.owner-password}' | base64 -d
    ```
 
-3. 把加密密钥另外备份到安全的地方。n8n 用这把密钥加密它保存的凭据。获取方式相同：在**变量**中点击 `n8n-secrets`，再点击 `encryption-key` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `n8n-secrets` 的 `encryption-key`：
+3. 把加密密钥另外备份到安全的地方。n8n 用这把密钥加密它保存的凭据。获取方式相同：在**变量**中点击 `N8N_ENCRYPTION_KEY` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `n8n-secrets` 的 `encryption-key`：
 
    ```sh
    kubectl -n <namespace> get secret n8n-secrets -o jsonpath='{.data.encryption-key}' | base64 -d
    ```
 
-4. 机密 `n8n-secrets` 里还有 `runner-token`，这是 n8n 和 task runner 彼此信任用的共享机密。它也存着 `redis-password`，是 `n8n-dragonfly` 队列的密码。日常使用两个都不需要。获取方式同上。不用 Zeabur 开源版时，用 kubectl：
+4. 机密 `n8n-secrets` 里还有 `runner-token`，这是 n8n 和 task runner 彼此信任用的共享机密。它也存着 `redis-password`，是 `n8n-dragonfly` 队列的密码。日常使用两个都不需要。在**变量**标签页的名称是 `N8N_RUNNERS_AUTH_TOKEN` 和 `QUEUE_BULL_REDIS_PASSWORD`。不用 Zeabur 开源版时，用 kubectl：
 
    ```sh
    kubectl -n <namespace> get secret n8n-secrets -o jsonpath='{.data.runner-token}' | base64 -d
@@ -29,7 +29,7 @@
 
 ### 更换所有者密码
 
-n8n 每次启动都会用安装表单和机密变量设置所有者账号，并在界面里把所有者信息显示为只读。要换密码，在 `n8n` 服务的**变量**中，于**来自配置文件和机密变量**点击 `n8n-secrets`，填入新的 `owner-password`，检查后应用，再点击服务页面顶部的**重启**。
+n8n 每次启动都会用安装表单和机密变量设置所有者账号，并在界面里把所有者信息显示为只读。要换密码，在 `n8n` 服务打开**变量**，点击**编辑**，再点击 `OWNER_PASSWORD` 下方的**到机密变量修改**。填入新的 `owner-password`，点击**加入变更**，再点击**保存**。在弹出的窗口点击**一并重启**，然后应用变更。
 
 详见 n8n 文档的 [Change the instance owner email](https://docs.n8n.io/deploy/host-n8n/configure-n8n/change-instance-owner-email)。
 

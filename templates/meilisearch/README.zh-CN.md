@@ -7,7 +7,7 @@
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `meilisearch` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**中，例如 `search.example.com`。
-2. 获取主密钥。打开**变量**，在**来自配置文件和机密变量**中点击 `meilisearch-secrets`，再点击 `master-key` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `meilisearch-secrets` 的 `master-key`：
+2. 获取主密钥。打开**变量**，点击 `MEILI_MASTER_KEY` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `meilisearch-secrets` 的 `master-key`：
 
    ```sh
    kubectl -n <namespace> get secret meilisearch-secrets -o jsonpath='{.data.master-key}' | base64 -d

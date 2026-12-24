@@ -7,7 +7,7 @@ This template runs one Memos instance behind your domain. It stores data in SQLi
 ## Getting started
 
 1. In Zeabur OSS, open the `memos` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `memos.example.com`.
-2. Sign in as `admin`. Get the password from the `memos` service: open **Variables**, click `memos-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `memos-secrets`, key `admin-password`, with kubectl:
+2. Sign in as `admin`. Get the password from the `memos` service: open **Variables** and click the eye icon next to `ADMIN_PASSWORD`. Without Zeabur OSS, read Secret `memos-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret memos-secrets -o jsonpath='{.data.admin-password}' | base64 -d

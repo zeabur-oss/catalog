@@ -22,7 +22,7 @@
 
 ### 連到另一個資料庫
 
-phpMyAdmin 只會連到安裝表單裡的伺服器。要換一個，改 `phpmyadmin` 服務的 `PMA_HOST` 和 `PMA_PORT` 再重新啟動。在 Zeabur 開源版，到**環境變數**修改。
+phpMyAdmin 只會連到安裝表單裡的伺服器。要換一個，改 `phpmyadmin` 服務的 `PMA_HOST` 和 `PMA_PORT` 再重新啟動。在 Zeabur 開源版，到**變數**修改。
 
 ### 保護登入頁面
 

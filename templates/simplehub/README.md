@@ -7,7 +7,7 @@ This template runs SimpleHub behind your domain, with its SQLite database on a v
 ## Getting started
 
 1. In Zeabur OSS, open the `simplehub` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `simplehub.example.com`.
-2. Sign in with the administrator email you entered in the install form. The password is the value of key `admin-password`. Get it from the `simplehub` service: open **Variables**, click `simplehub-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, use kubectl:
+2. Sign in with the administrator email you entered in the install form. The password is the value of key `admin-password`. Get it from the `simplehub` service: open **Variables** and click the eye icon next to `ADMIN_PASSWORD`. Without Zeabur OSS, use kubectl:
 
    ```sh
    kubectl -n <namespace> get secret simplehub-secrets -o jsonpath='{.data.admin-password}' | base64 -d

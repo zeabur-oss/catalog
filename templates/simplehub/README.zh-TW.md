@@ -7,7 +7,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `simplehub` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，就是你在安裝表單填的網域，例如 `simplehub.example.com`。
-2. 用你在安裝表單填的管理員 Email 登入。密碼是 `admin-password` 的值。值從 `simplehub` 服務取得：打開**環境變數**，在**來自設定檔和機密變數**點 `simplehub-secrets`，再按 `admin-password` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl：
+2. 用你在安裝表單填的管理員 Email 登入。密碼是 `admin-password` 的值。值從 `simplehub` 服務取得：打開**變數**，按 `ADMIN_PASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl：
 
    ```sh
    kubectl -n <namespace> get secret simplehub-secrets -o jsonpath='{.data.admin-password}' | base64 -d

@@ -13,7 +13,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `supabase` 服務。**概覽**顯示它的副本已就緒，閘道就啟動了。網域在**網路**分頁的**公開網域**，就是你在安裝表單填的網域，例如 `supabase.example.com`。第一次啟動時資料庫要跑首次啟動腳本，其他服務會再晚一兩分鐘才就緒。
-2. 打開網域登入 Studio。使用者是 `supabase`。密碼從 `supabase` 服務取得：打開**環境變數**，在**來自設定檔和機密變數**點 `supabase-secrets`，再點 `dashboard-password` 旁邊的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取：
+2. 打開網域登入 Studio。使用者是 `supabase`。密碼從 `supabase` 服務取得：打開**變數**，按 `DASHBOARD_PASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取：
 
    ```sh
    kubectl -n <namespace> get secret supabase-secrets -o jsonpath='{.data.dashboard-password}' | base64 -d
@@ -38,11 +38,11 @@
 
 ### 寄送註冊信
 
-Email 註冊是開著的，但沒有設定郵件伺服器，所以 Supabase 寄不出確認信，新使用者沒辦法確認信箱。在 `supabase-auth` 服務打開**環境變數**，加上 `GOTRUE_SMTP_HOST`、`GOTRUE_SMTP_PORT`、`GOTRUE_SMTP_USER`、`GOTRUE_SMTP_PASS`、`GOTRUE_SMTP_ADMIN_EMAIL` 和 `GOTRUE_SMTP_SENDER_NAME`。檢查並套用後，按服務頁上方的**重新啟動**。想關閉註冊，就把 `GOTRUE_DISABLE_SIGNUP` 設成 `true`。詳見 Supabase 文件的 [Configuring SMTP](https://supabase.com/docs/guides/self-hosting/docker#configuring-an-email-server)。
+Email 註冊是開著的，但沒有設定郵件伺服器，所以 Supabase 寄不出確認信，新使用者沒辦法確認信箱。在 `supabase-auth` 服務打開**變數**，按**編輯**，加上 `GOTRUE_SMTP_HOST`、`GOTRUE_SMTP_PORT`、`GOTRUE_SMTP_USER`、`GOTRUE_SMTP_PASS`、`GOTRUE_SMTP_ADMIN_EMAIL` 和 `GOTRUE_SMTP_SENDER_NAME`。按**儲存**並確認，服務會自動重新啟動。想關閉註冊，就把 `GOTRUE_DISABLE_SIGNUP` 設成 `true`。詳見 Supabase 文件的 [Configuring SMTP](https://supabase.com/docs/guides/self-hosting/docker#configuring-an-email-server)。
 
 ### 更換 Studio 密碼
 
-在 `supabase` 服務打開**環境變數**，點 `supabase-secrets`，替 `dashboard-password` 輸入新的值。檢查並套用後，按 `supabase` 服務頁上方的**重新啟動**。
+在 `supabase` 服務打開**變數**，按**編輯**，再按 `DASHBOARD_PASSWORD` 下方的**到機密變數修改**。填入新的 `dashboard-password`，按**加入變更**，再按**儲存**。在跳出的視窗按**儲存值**，然後按 `supabase` 服務頁上方的**重新啟動**。
 
 ### 更換 JWT secret
 

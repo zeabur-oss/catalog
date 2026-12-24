@@ -7,7 +7,7 @@ This template runs one stateless RSSHub instance with in-memory caching and an a
 ## Getting started
 
 1. In Zeabur OSS, open the `rsshub` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**; it is the domain you entered in the install form.
-2. Read the generated access key from Secret `rsshub-secrets`, key `access-key`. Open **Variables**, click `rsshub-secrets` under **From config files and secrets**, and click the eye icon next to `access-key`. Without Zeabur OSS, read Secret `rsshub-secrets`, key `access-key`, with kubectl:
+2. Read the generated access key from Secret `rsshub-secrets`, key `access-key`. Open **Variables** and click the eye icon next to `ACCESS_KEY`. Without Zeabur OSS, read Secret `rsshub-secrets`, key `access-key`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret rsshub-secrets -o jsonpath='{.data.access-key}' | base64 -d

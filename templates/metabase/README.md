@@ -7,7 +7,7 @@ This template runs the open-source edition of Metabase behind your domain, with 
 ## Getting started
 
 1. In Zeabur OSS, open the `metabase` service. When **Overview** shows its replica as ready, the service is up. The first start can take several minutes while Metabase prepares its database. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `metabase.example.com`.
-2. A setup job creates the administrator from the email you entered in the install form, so there is no setup wizard. Get the password. On the `metabase` service, open **Variables**, click `metabase-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `metabase-secrets`, key `admin-password`, with kubectl:
+2. A setup job creates the administrator from the email you entered in the install form, so there is no setup wizard. Get the password with kubectl from Secret `metabase-secrets`, key `admin-password`:
 
    ```sh
    kubectl -n <namespace> get secret metabase-secrets -o jsonpath='{.data.admin-password}' | base64 -d

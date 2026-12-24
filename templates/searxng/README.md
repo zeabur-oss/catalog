@@ -8,7 +8,7 @@ This template runs one SearXNG instance behind your domain. HTML and JSON result
 
 1. In Zeabur OSS, open the `searxng` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**; it is the domain you entered in the install form.
 2. Search. There is no account and no sign-in, so anyone who knows the address can use it.
-3. The signing key of the server is in Secret `app-secrets`, key `signing-key`. You do not need it to search. Open **Variables**, click `app-secrets` under **From config files and secrets**, and click the eye icon next to `signing-key`. Without Zeabur OSS, read Secret `app-secrets`, key `signing-key`, with kubectl:
+3. The signing key of the server is in Secret `app-secrets`, key `signing-key`. You do not need it to search. Open **Variables** and click the eye icon next to `SEARXNG_SECRET`. Without Zeabur OSS, read Secret `app-secrets`, key `signing-key`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret app-secrets -o jsonpath='{.data.signing-key}' | base64 -d

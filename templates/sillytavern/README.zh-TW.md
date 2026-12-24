@@ -7,7 +7,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `sillytavern` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，也就是你在安裝表單填的網域。
-2. 瀏覽器會要求登入。使用者名稱是 `user`。密碼在機密變數 `app-secrets` 的 `basic-password`。打開**環境變數**，在**來自設定檔和機密變數**點 `app-secrets`，再按 `basic-password` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `app-secrets` 的 `basic-password`：
+2. 瀏覽器會要求登入。使用者名稱是 `user`。密碼在機密變數 `app-secrets` 的 `basic-password`。打開**變數**，按 `SILLYTAVERN_BASICAUTHUSER_PASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `app-secrets` 的 `basic-password`：
 
    ```sh
    kubectl -n <namespace> get secret app-secrets -o jsonpath='{.data.basic-password}' | base64 -d
@@ -23,7 +23,7 @@
 
 ### 更改密碼
 
-在服務的**環境變數**分頁點 `app-secrets`，填入新的 `basic-password`，檢查後套用。執行中的副本會繼續用舊值，直到你按服務頁上方的**重新啟動**。下次開啟頁面時，瀏覽器會要求輸入新密碼。
+在服務的**變數**分頁按**編輯**，再按 `SILLYTAVERN_BASICAUTHUSER_PASSWORD` 下方的**到機密變數修改**。填入新的 `basic-password`，按**加入變更**，再按**儲存**。在跳出的視窗按**一併重新啟動**，然後套用變更。下次開啟頁面時，瀏覽器會要求輸入新密碼。
 
 ## 疑難排解
 

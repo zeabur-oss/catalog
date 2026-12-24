@@ -7,7 +7,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `code-server` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，也就是你在安裝表單填的網域。
-2. 從機密變數 `code-server-secrets` 的 `password` 讀取自動產生的登入密碼。打開**環境變數**，在**來自設定檔和機密變數**點 `code-server-secrets`，再按 `password` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `code-server-secrets` 的 `password`：
+2. 從機密變數 `code-server-secrets` 的 `password` 讀取自動產生的登入密碼。打開**變數**，按 `PASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `code-server-secrets` 的 `password`：
 
    ```sh
    kubectl -n <namespace> get secret code-server-secrets -o jsonpath='{.data.password}' | base64 -d

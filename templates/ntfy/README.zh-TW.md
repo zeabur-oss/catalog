@@ -7,7 +7,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `ntfy` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，就是你在安裝表單填的網域，例如 `ntfy.example.com`。
-2. 以 `admin` 登入。密碼從 `ntfy` 服務取得：打開**環境變數**，在**來自設定檔和機密變數**點 `ntfy-secrets`，再按 `admin-password` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `ntfy-secrets` 的 `admin-password`：
+2. 以 `admin` 登入。密碼從 `ntfy` 服務取得：打開**變數**，按 `ADMIN_PASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `ntfy-secrets` 的 `admin-password`：
 
    ```sh
    kubectl -n <namespace> get secret ntfy-secrets -o jsonpath='{.data.admin-password}' | base64 -d
@@ -19,7 +19,7 @@
 
 ### 更換 admin 密碼
 
-ntfy 每次啟動都會套用這個機密變數。要換密碼，在 `ntfy` 服務的**環境變數**，於**來自設定檔和機密變數**點 `ntfy-secrets`，填入新的 `admin-password`，檢查後套用，再按服務頁上方的**重新啟動**。
+ntfy 每次啟動都會套用這個機密變數。要換密碼，在 `ntfy` 服務打開**變數**，按**編輯**，再按 `ADMIN_PASSWORD` 下方的**到機密變數修改**。填入新的 `admin-password`，按**加入變更**，再按**儲存**。在跳出的視窗按**一併重新啟動**，然後套用變更。
 
 ### 新增使用者
 

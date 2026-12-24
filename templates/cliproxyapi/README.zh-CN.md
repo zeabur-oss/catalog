@@ -7,7 +7,7 @@
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `cliproxyapi` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**中，例如 `cliproxyapi.example.com`。
-2. 获取 API 密钥。打开**变量**，在**来自配置文件和机密变量**中点击 `app-secrets`，再点击 `api-key` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `app-secrets` 的 `api-key`：
+2. 获取 API 密钥。打开**变量**，点击 `API_KEY` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `app-secrets` 的 `api-key`：
 
    ```sh
    kubectl -n <namespace> get secret app-secrets -o jsonpath='{.data.api-key}' | base64 -d
