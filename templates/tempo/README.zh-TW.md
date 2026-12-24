@@ -29,7 +29,7 @@
    curl http://localhost:3200/api/search
    ```
 
-   結果的 `rootServiceName` 會是你的應用程式。新的追蹤可能要等半分鐘才會出現。
+   結果的 `rootServiceName` 會是你的應用程式。新的追蹤可能要等半分鐘才會出現。這裡只列出最近幾分鐘的追蹤。
 4. 在 Grafana 看追蹤。在同一個專案安裝 `grafana` 範本，打開 **Connections** → **Data sources**，新增 **Tempo**，網址填 `http://tempo:3200`，不用設定驗證。接著打開 **Explore**，選 **Search**，在 **Service Name** 選你的應用程式。
 
 ## 設定

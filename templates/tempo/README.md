@@ -29,7 +29,7 @@ This template runs one Tempo for one project, with a volume and 14 days of trace
    curl http://localhost:3200/api/search
    ```
 
-   The answer names your app in `rootServiceName`. A new trace can take half a minute to appear.
+   The answer names your app in `rootServiceName`. A new trace can take half a minute to appear. The list covers only the last minutes.
 4. Look at the traces in Grafana. Install the `grafana` template in the same project, open **Connections** → **Data sources**, and add **Tempo** with the URL `http://tempo:3200` and no authentication. Then open **Explore**, choose **Search** and select your app under **Service Name**.
 
 ## Configuration
