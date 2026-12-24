@@ -117,15 +117,18 @@ spec:
                 answer=$(curl -sf -u "admin:$PASSWORD" "$url/uid/$uid") || { echo "$uid is missing"; exit 1; }
                 case "$answer" in *"http://e2e-$uid:"*) echo "$uid is there" ;; *) echo "$answer"; exit 1 ;; esac
               done
-              printf 'HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}' \
-                | nc -l -p 8428 > /tmp/request &
+              cat > /tmp/store <<'EOF'
+              while read -r line && [ "$line" != "$(printf '\r')" ]; do echo "$line"; done >> /tmp/request
+              printf 'HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}'
+              EOF
+              nc -lk -p 8428 -e sh /tmp/store &
               for _ in $(seq 30); do
                 curl -s -m 5 -u "admin:$PASSWORD" "$url/proxy/uid/victoriametrics/api/v1/labels"
-                [ -s /tmp/request ] && break
+                grep -q "Basic $(printf admin:e2e-store | base64)" /tmp/request && exit 0
                 sleep 2
               done
               cat /tmp/request
-              grep -q "Basic $(printf admin:e2e-store | base64)" /tmp/request
+              exit 1
           env:
             - name: PASSWORD
               valueFrom:
