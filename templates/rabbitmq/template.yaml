@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: RabbitMQ
+  # renovate: depName=docker.io/library/rabbitmq
+  version: "4.4.2-management"
+  summary: A message queue for background jobs and events, with a web page to manage it.
+  locales:
+    zh-TW:
+      summary: "處理背景工作和事件的訊息佇列，附網頁管理介面。"
+    zh-CN:
+      summary: "处理后台任务和事件的消息队列，带网页管理界面。"
+  license: MPL-2.0
+  homepage: https://www.rabbitmq.com/
+  docs: https://www.rabbitmq.com/docs
+
+requires: [{component: traefik}, {component: cert-manager}]
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: rabbitmq}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: rabbitmq}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: password
+    description: Password of the administrator admin, for the management page and for apps.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: rabbitmq-secrets, key: password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    RabbitMQ runs without root rights and with a read-only filesystem. The
+    management page and the message port need the generated password, and the
+    default user guest does not exist. Only the management page is public.
+  locales:
+    zh-TW:
+      summary: "RabbitMQ 不用 root 權限執行，根檔案系統唯讀。管理頁面和收發訊息的連接埠都要用產生的密碼，也沒有預設的 guest 使用者。只有管理頁面是公開的。"
+    zh-CN:
+      summary: "RabbitMQ 不用 root 权限运行，根文件系统只读。管理页面和收发消息的端口都要用生成的密码，也没有默认的 guest 用户。只有管理页面是公开的。"
+  risks:
+    - risk: >-
+        The user admin can read and delete every queue. An app that uses this
+        password can do the same.
+      mitigation: >-
+        Add a user for each app on the management page, under Admin, and give it
+        only the permissions it needs.
+      locales:
+        zh-TW:
+          risk: "使用者 admin 能讀取和刪除所有佇列，拿到這組密碼的應用程式也可以。"
+          mitigation: "在管理頁面的 Admin 替每個應用程式新增使用者，只給需要的權限。"
+        zh-CN:
+          risk: "用户 admin 能读取和删除所有队列，拿到这组密码的应用也可以。"
+          mitigation: "在管理页面的 Admin 给每个应用新增用户，只给需要的权限。"
+    - risk: >-
+        One node holds all messages. While it restarts, apps cannot send or
+        receive. If its volume is lost, the messages are lost too.
+      mitigation: >-
+        Let your apps reconnect. Publish important messages as persistent to a
+        durable queue, so that they stay on the volume over a restart.
+      locales:
+        zh-TW:
+          risk: "所有訊息都在一個節點上。節點重新啟動時，應用程式不能收發訊息。磁碟區遺失時，訊息也會遺失。"
+          mitigation: "讓應用程式斷線後自動重新連線。重要的訊息要設為 persistent，並送到 durable 佇列，重新啟動後才會留在磁碟區。"
+        zh-CN:
+          risk: "所有消息都在一个节点上。节点重启时，应用不能收发消息。卷丢失时，消息也会丢失。"
+          mitigation: "让应用断线后自动重连。重要的消息要设为 persistent，并发到 durable 队列，重启后才会留在卷上。"
+    - risk: >-
+        Messages between your apps and port 5672 are not encrypted.
+      mitigation: >-
+        The port has no public address. Do not open it to the internet. Connect
+        only from services in the same project.
+      locales:
+        zh-TW:
+          risk: "應用程式和連接埠 5672 之間的訊息沒有加密。"
+          mitigation: "這個連接埠沒有對外的位址。不要把它開放到網際網路，只從同一個專案的服務連線。"
+        zh-CN:
+          risk: "应用和端口 5672 之间的消息没有加密。"
+          mitigation: "这个端口没有对外的地址。不要把它开放到互联网，只从同一个项目的服务连接。"

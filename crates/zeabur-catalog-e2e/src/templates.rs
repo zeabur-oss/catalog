@@ -188,6 +188,7 @@ mod postgresql;
 mod postgresql_pgvector;
 mod prometheus;
 mod qdrant;
+mod rabbitmq;
 mod rsshub;
 mod searxng;
 mod seaweedfs;
@@ -255,6 +256,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "postgresql-pgvector" => postgresql_pgvector::test(store),
         "prometheus" => prometheus::test(store),
         "qdrant" => qdrant::test(store),
+        "rabbitmq" => rabbitmq::test(store),
         "rsshub" => rsshub::test(store),
         "searxng" => searxng::test(store),
         "seaweedfs" => seaweedfs::test(store),
