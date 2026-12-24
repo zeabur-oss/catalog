@@ -12,6 +12,7 @@ This template runs one GlitchTip behind your domain, with its own PostgreSQL dat
    ```sh
    kubectl -n <namespace> get secret glitchtip-secrets -o jsonpath='{.data.admin-password}' | base64 -d
    ```
+
 3. Open the domain and sign in with the email address from the install form and this password.
 4. Create an organization, for example with the name of your company, then a project. Choose the platform of your app. GlitchTip shows the address for your app, the DSN:
 

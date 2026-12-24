@@ -12,6 +12,7 @@
    ```sh
    kubectl -n <namespace> get secret glitchtip-secrets -o jsonpath='{.data.admin-password}' | base64 -d
    ```
+
 3. 打开域名，用安装时填的邮箱和这个密码登录。
 4. 创建组织，名称可以用公司名称，再创建项目并选择应用的平台。GlitchTip 会显示应用要用的地址，也就是 DSN：
 
