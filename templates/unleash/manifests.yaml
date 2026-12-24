@@ -1,0 +1,230 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: unleash
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/unleash/
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: unleash
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: unleash
+        app.kubernetes.io/name: unleash
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      # Unleash exits when the database does not answer at start.
+      - name: wait-for-database
+        image: docker.io/unleashorg/unleash-server:8.4.0@sha256:f618b247ef7d85ba7fc3ea93ae0dd34ef44bf6cb574c7e3e7e58c6c975781b5e
+        command:
+        - node
+        - -e
+        - |
+          const net = require('node:net');
+          const attempt = () => {
+            const socket = net.connect({host: 'unleash-db-rw', port: 5432, timeout: 2000});
+            socket.on('connect', () => process.exit(0));
+            socket.on('timeout', () => socket.destroy());
+            socket.on('error', () => {});
+            socket.on('close', () => setTimeout(attempt, 2000));
+          };
+          console.log('waiting for the database');
+          attempt();
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+      containers:
+      - name: unleash
+        image: docker.io/unleashorg/unleash-server:8.4.0@sha256:f618b247ef7d85ba7fc3ea93ae0dd34ef44bf6cb574c7e3e7e58c6c975781b5e
+        ports:
+        - name: http
+          containerPort: 4242
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        env:
+        - name: DOMAIN
+          value: 'example.com'
+        - name: UNLEASH_URL
+          value: https://$(DOMAIN)
+        - name: DATABASE_HOST
+          value: unleash-db-rw
+        - name: DATABASE_NAME
+          value: unleash
+        - name: DATABASE_USERNAME
+          value: unleash
+        - name: DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: unleash-db-app
+              key: password
+        - name: DATABASE_SSL_CA_FILE
+          value: /db-ca/ca.crt
+        # Unleash reads the admin account and the tokens only while the database has none.
+        - name: UNLEASH_DEFAULT_ADMIN_USERNAME
+          value: admin
+        - name: UNLEASH_DEFAULT_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: unleash-secrets
+              key: admin-password
+        - name: BACKEND_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: unleash-secrets
+              key: backend-token
+        - name: FRONTEND_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: unleash-secrets
+              key: frontend-token
+        - name: INIT_BACKEND_API_TOKENS
+          value: default:development.$(BACKEND_TOKEN)
+        - name: INIT_FRONTEND_API_TOKENS
+          value: default:development.$(FRONTEND_TOKEN)
+        - name: SECURE_HEADERS
+          value: 'true'
+        - name: CHECK_VERSION
+          value: 'false'
+        - name: SEND_TELEMETRY
+          value: 'false'
+        volumeMounts:
+        - name: db-ca
+          mountPath: /db-ca
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 3
+          failureThreshold: 100
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+      volumes:
+      - name: db-ca
+        secret:
+          secretName: unleash-db-ca
+          items:
+          - {key: ca.crt, path: ca.crt}
+      - name: tmp
+        emptyDir:
+          sizeLimit: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: unleash
+spec:
+  selector:
+    app.kubernetes.io/name: unleash
+  ports:
+  - name: http
+    port: 4242
+    targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: unleash
+  annotations:
+    cert-manager.io/cluster-issuer: 'letsencrypt'
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: ['example.com']
+    secretName: unleash-tls
+  rules:
+  - host: 'example.com'
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: unleash
+            port:
+              number: 4242
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: unleash-db
+spec:
+  inheritedMetadata:
+    labels:
+      templates.zeabur.com/template: unleash
+  instances: 1
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: postgresql-standard-trixie
+    major: 19
+  enableSuperuserAccess: false
+  enablePDB: true
+  postgresUID: 26
+  postgresGID: 26
+  seccompProfile:
+    type: RuntimeDefault
+  bootstrap:
+    initdb:
+      database: unleash
+      owner: unleash
+      encoding: UTF8
+  storage:
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: '1'
+      memory: 1Gi
+  postgresql:
+    parameters:
+      shared_buffers: 128MB
+      max_connections: '100'

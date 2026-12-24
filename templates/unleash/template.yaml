@@ -1,0 +1,106 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: Unleash
+  # renovate: depName=docker.io/unleashorg/unleash-server
+  version: "8.4.0"
+  summary: Feature flags for your apps, with an admin account and the first API tokens ready.
+  locales:
+    zh-TW:
+      summary: "不必重新部署就能開關應用程式的功能，管理員帳號和第一組 API 權杖都已經建好。"
+    zh-CN:
+      summary: "无需重新部署就能开关应用的功能，管理员账号和第一组 API 令牌都已经建好。"
+  # Unleash is AGPL-3.0; its PostgreSQL runs on CloudNativePG.
+  license: AGPL-3.0-only AND PostgreSQL AND Apache-2.0
+  homepage: https://www.getunleash.io/
+  docs: https://docs.getunleash.io/
+
+requires:
+  - {component: traefik}
+  - {component: cert-manager}
+  - {component: cloudnative-pg}
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: unleash}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+      - target: {group: apps, kind: Deployment, name: unleash}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: unleash}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: adminPassword
+    label: Admin password
+    description: The first password of the user admin. Change it later on the profile page in Unleash.
+    locales:
+      zh-TW: {label: 管理員密碼, description: "使用者 admin 的第一組密碼。之後請在 Unleash 的個人資料頁面修改。"}
+      zh-CN: {label: 管理员密码, description: "用户 admin 的初始密码。之后请在 Unleash 的个人资料页面修改。"}
+    generate: {type: random, bytes: 24, encoding: base64url}
+    secretRef: {name: unleash-secrets, key: admin-password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{32}$'}
+  - name: backendToken
+    label: Backend token
+    description: "The secret part of the first token for server-side SDKs. The whole token is default:development. followed by this value."
+    locales:
+      zh-TW: {label: 後端權杖, description: "伺服器端 SDK 第一組權杖的隨機部分。完整的權杖是 default:development. 後面接上這個值。"}
+      zh-CN: {label: 后端令牌, description: "服务端 SDK 第一个令牌的随机部分。完整的令牌是 default:development. 后面接上这个值。"}
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: unleash-secrets, key: backend-token}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+  - name: frontendToken
+    label: Frontend token
+    description: "The last part of the first token for browser and mobile SDKs. The whole token is default:development. followed by this value."
+    locales:
+      zh-TW: {label: 前端權杖, description: "瀏覽器和行動裝置 SDK 第一組權杖的隨機部分。完整的權杖是 default:development. 後面接上這個值。"}
+      zh-CN: {label: 前端令牌, description: "浏览器和移动端 SDK 第一个令牌的随机部分。完整的令牌是 default:development. 后面接上这个值。"}
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: unleash-secrets, key: frontend-token}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: "Unleash runs as UID 1000 with a read-only root filesystem, no service-account token and all extra capabilities dropped. Outbound traffic is not limited. The admin page needs an account, and the APIs that apps use need a token."
+  locales:
+    zh-TW:
+      summary: "Unleash 以 UID 1000 執行，根檔案系統唯讀，沒有服務帳號權杖，多餘的權限都拿掉了。對外連線沒有限制。管理頁面要登入帳號，應用程式使用的 API 要帶權杖。"
+    zh-CN:
+      summary: "Unleash 以 UID 1000 运行，根文件系统只读，没有服务账号令牌，多余的权限都去掉了。对外连接没有限制。管理页面要登录账号，应用使用的 API 要带令牌。"
+  risks:
+    - risk: "Unleash serves its metrics at /internal-backstage/prometheus on the public domain without a sign-in. They show the names of flags and apps and how often each flag is checked."
+      mitigation: "Do not put secrets or customer names in the names of flags. The values of flags and the tokens are not in the metrics."
+      locales:
+        zh-TW:
+          risk: "Unleash 的指標在公開網域的 /internal-backstage/prometheus，不用登入就看得到，內容包含旗標和應用程式的名稱，以及每個旗標被查詢的次數。"
+          mitigation: "旗標名稱裡不要放機密或客戶名稱。指標裡沒有旗標的設定值，也沒有權杖。"
+        zh-CN:
+          risk: "Unleash 的指标在公开域名的 /internal-backstage/prometheus，不用登录就能看到，内容包括开关和应用的名称，以及每个开关被查询的次数。"
+          mitigation: "开关名称里不要放机密或客户名称。指标里没有开关的设置值，也没有令牌。"
+    - risk: "The CloudNativePG database instances call the Kubernetes API with an identity that the operator creates."
+      mitigation: "The cloudnative-pg component creates the RBAC permissions for each cluster. The Unleash Pod has no token."
+      locales:
+        zh-TW:
+          risk: "CloudNativePG 的資料庫實例會用 operator 建立的身分呼叫 Kubernetes API。"
+          mitigation: "cloudnative-pg 元件會為每個叢集建立對應的 RBAC 權限。Unleash 的 Pod 沒有權杖。"
+        zh-CN:
+          risk: "CloudNativePG 的数据库实例会用 operator 创建的身份调用 Kubernetes API。"
+          mitigation: "cloudnative-pg 组件会为每个集群创建对应的 RBAC 权限。Unleash 的 Pod 没有令牌。"

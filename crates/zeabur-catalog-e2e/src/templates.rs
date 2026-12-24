@@ -189,6 +189,7 @@ mod sillytavern;
 mod simplehub;
 mod supabase;
 mod umami;
+mod unleash;
 mod vaultwarden;
 mod wordpress;
 
@@ -247,6 +248,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "simplehub" => simplehub::test(store),
         "supabase" => supabase::test(store),
         "umami" => umami::test(store),
+        "unleash" => unleash::test(store),
         "vaultwarden" => vaultwarden::test(store),
         "wordpress" => wordpress::test(store),
         _ => TemplateTest::default(),
