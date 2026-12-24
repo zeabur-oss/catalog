@@ -3,13 +3,17 @@
 mod requests;
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::time::Duration;
 
 use futures_util::{StreamExt as _, TryStreamExt as _};
-use k8s_openapi::api::core::v1::{Namespace, PersistentVolumeClaim};
+use k8s_openapi::api::batch::v1::Job;
+use k8s_openapi::api::core::v1::{Namespace, PersistentVolumeClaim, Pod};
 use k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::CustomResourceDefinition;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
-use kube::api::{ApiResource, DeleteParams, DynamicObject, PostParams, Preconditions};
+use kube::api::{
+    ApiResource, DeleteParams, DynamicObject, ListParams, LogParams, PostParams, Preconditions,
+};
 use kube::runtime::{WatchStreamExt as _, wait, watcher};
 use kube::{Api, ResourceExt as _};
 pub(crate) use requests::Http;
@@ -19,6 +23,7 @@ use tokio::time::{Instant, timeout_at};
 use zeabur_catalog_engine::cluster::Cluster as _;
 use zeabur_catalog_engine::objects::{FIELD_MANAGER, ServedResource};
 use zeabur_catalog_engine::plan::Place;
+use zeabur_catalog_engine::readiness::{self, Reason, Status};
 use zeabur_catalog_engine::steps::dynamic;
 use zeabur_catalog_kube::{KubeCluster, ready, until};
 
@@ -156,6 +161,10 @@ impl<'a> Context<'a> {
     ) -> Result {
         let (kind, name) = object.split_once('/').ok_or("expected kind/name")?;
         let place = self.place(kind, namespace, name).await?;
+        // kstatus counts a Job as current while it still runs.
+        if place.resource.group == "batch" && place.resource.kind == "Job" {
+            return self.completed(&place, seconds).await;
+        }
         ready(
             self.cluster,
             &place.resource,
@@ -165,6 +174,42 @@ impl<'a> Context<'a> {
         )
         .await?;
         Ok(())
+    }
+
+    /// Waits for a Job to complete, and fails with the log of its Pods when the Job fails.
+    async fn completed(&self, place: &Place, seconds: u64) -> Result {
+        let job = until(
+            self.cluster,
+            &place.resource,
+            place.namespace.as_deref(),
+            &place.name,
+            deadline(seconds),
+            |object| typed::<Job>(object, |job| outcome(&job).is_some()),
+        )
+        .await?
+        .try_parse::<Job>()?;
+        let Some(Err(message)) = outcome(&job) else {
+            return Ok(());
+        };
+        let pods = Api::<Pod>::namespaced(
+            self.cluster.client().clone(),
+            place.namespace.as_deref().unwrap_or(&self.namespace),
+        );
+        let selector = format!("batch.kubernetes.io/job-name={}", place.name);
+        let mut error = format!("Job {} failed: {message}", place.name);
+        for pod in pods.list(&ListParams::default().labels(&selector)).await? {
+            let name = pod.name_any();
+            let params = LogParams {
+                tail_lines: Some(50),
+                ..LogParams::default()
+            };
+            let log = match pods.logs(&name, &params).await {
+                Ok(log) => log,
+                Err(error) => error.to_string(),
+            };
+            write!(error, "\nlog of {name}:\n{}", log.trim_end())?;
+        }
+        Err(error.into())
     }
 
     /// Waits for a specific assertion on an object.
@@ -322,6 +367,22 @@ where
     Ok(dynamic(&serde_saphyr::from_str::<K>(yaml)?)?)
 }
 
+/// How a Job ended: completed, or the message of its failure. `None` while it has not ended.
+fn outcome(job: &Job) -> Option<std::result::Result<(), String>> {
+    let readiness = readiness::job(job);
+    match (readiness.status, readiness.reason) {
+        (Status::Current, Reason::JobComplete) => Some(Ok(())),
+        (Status::Failed, _) => Some(Err(job
+            .status
+            .iter()
+            .flat_map(|status| status.conditions.iter().flatten())
+            .find(|condition| condition.type_ == "Failed")
+            .and_then(|condition| condition.message.clone())
+            .unwrap_or_default())),
+        _ => None,
+    }
+}
+
 /// Decodes a watched object before calling its typed assertion.
 pub(crate) fn typed<K: kube::Resource + DeserializeOwned>(
     object: &DynamicObject,
@@ -410,4 +471,41 @@ fn labels(values: &BTreeMap<String, String>) -> String {
         .map(|(key, value)| format!("{key}={value}"))
         .collect::<Vec<_>>()
         .join(",")
+}
+
+#[cfg(test)]
+mod tests {
+    use k8s_openapi::api::batch::v1::Job;
+
+    use super::outcome;
+
+    /// A Job with the YAML status.
+    fn job(status: &str) -> Job {
+        serde_saphyr::from_str(&format!("status: {status}")).expect("a Job")
+    }
+
+    #[test]
+    fn a_job_that_only_started_has_not_ended() {
+        let job = job("{startTime: '2026-12-24T07:00:00Z', active: 1}");
+        assert_eq!(outcome(&job), None);
+    }
+
+    #[test]
+    fn a_complete_job_passes() {
+        let job = job(
+            "{startTime: '2026-12-24T07:00:00Z', conditions: [{type: Complete, status: 'True'}]}",
+        );
+        assert_eq!(outcome(&job), Some(Ok(())));
+    }
+
+    #[test]
+    fn a_failed_job_reports_its_message() {
+        let job = job(
+            "{startTime: '2026-12-24T07:00:00Z', conditions: [{type: Failed, status: 'True', message: Job has reached the specified backoff limit}]}",
+        );
+        assert_eq!(
+            outcome(&job),
+            Some(Err("Job has reached the specified backoff limit".to_owned()))
+        );
+    }
 }
