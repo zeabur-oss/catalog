@@ -5,7 +5,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 #[expect(
     clippy::disallowed_types,
@@ -141,7 +140,7 @@ pub(super) fn check(
         order_schemas(&rendered, &components, &schemas)?;
     }
     for (version, file) in files {
-        let message = kubeconform(version, &schemas, &file)?;
+        let message = kubeconform(version, &schemas, out, &file)?;
         if let Some(message) = message {
             let version = version.clone();
             found.push(
@@ -183,16 +182,15 @@ const fn whole(rule: LintRule) -> LintProblem {
     }
 }
 
-/// Checks `file` with kubeconform for `version`, with the CRD schemas under `schemas`. It
-/// returns what kubeconform says when the check fails.
-fn kubeconform(version: &str, schemas: &Path, file: &Path) -> Result<Option<String>, String> {
-    let output = Command::new("kubeconform")
-        .args(["-kubernetes-version", version, "-strict"])
-        .args(["-schema-location", "default", "-schema-location"])
-        .arg(format!(
-            "{}/{{{{.Group}}}}/{{{{.ResourceKind}}}}_{{{{.ResourceAPIVersion}}}}.json",
-            schemas.display()
-        ))
+/// Checks `file`, rendered under `out`, with kubeconform for `version`, with the CRD schemas
+/// under `schemas`. It returns what kubeconform says when the check fails.
+fn kubeconform(
+    version: &str,
+    schemas: &Path,
+    out: &Path,
+    file: &Path,
+) -> Result<Option<String>, String> {
+    let output = super::kubeconform_command(version, schemas, out)
         .arg(file)
         .output()
         .map_err(|e| format!("kubeconform: {e}"))?;

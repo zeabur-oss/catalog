@@ -307,13 +307,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         &catalog.components,
         catalog.components.keys().map(String::as_str),
     );
-    let schemas = PathBuf::from(format!("{}-schemas", out.display()));
-    let template_schemas = PathBuf::from(format!("{}-template-schemas", out.display()));
-    for dir in [out, &schemas, &template_schemas] {
-        if dir.exists() {
-            fs::remove_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        }
-    }
+    let schemas = empty_dirs(out)?;
     let mut problems = Vec::new();
     for (id, component) in &catalog.components {
         if !components.contains(id) {
@@ -476,6 +470,43 @@ fn selection(
     Ok((components, templates))
 }
 
+/// Removes what an earlier render into `out` wrote. It returns the directory for the CRD schemas of
+/// the components.
+fn empty_dirs(out: &Path) -> Result<PathBuf, String> {
+    let schemas = PathBuf::from(format!("{}-schemas", out.display()));
+    let template_schemas = PathBuf::from(format!("{}-template-schemas", out.display()));
+    let downloads = downloaded_schemas(out);
+    for dir in [out, &schemas, &template_schemas, &downloads] {
+        if dir.exists() {
+            fs::remove_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+    }
+    fs::create_dir_all(&downloads).map_err(|e| format!("{}: {e}", downloads.display()))?;
+    Ok(schemas)
+}
+
+/// Where kubeconform keeps the Kubernetes schemas it downloads during the render into `out`. Each
+/// render starts with an empty directory: kubeconform writes these files in place, so one from a
+/// render that was stopped may be incomplete.
+fn downloaded_schemas(out: &Path) -> PathBuf {
+    PathBuf::from(format!("{}-downloaded-schemas", out.display()))
+}
+
+/// kubeconform for Kubernetes `version` and the CRDs in `schemas`, without the files to check.
+/// The CRDs come first, because kubeconform does not cache that a download was not found.
+fn kubeconform_command(version: &str, schemas: &Path, out: &Path) -> Command {
+    let mut cmd = Command::new("kubeconform");
+    cmd.args(["-kubernetes-version", version, "-strict", "-cache"])
+        .arg(downloaded_schemas(out))
+        .arg("-schema-location")
+        .arg(format!(
+            "{}/{{{{.Group}}}}/{{{{.ResourceKind}}}}_{{{{.ResourceAPIVersion}}}}.json",
+            schemas.display()
+        ))
+        .args(["-schema-location", "default"]);
+    cmd
+}
+
 /// Checks the rendered components of each version against its Kubernetes schemas and the CRDs
 /// in `schemas`.
 fn kubeconform(versions: &[String], out: &Path, schemas: &Path) -> Vec<Problem> {
@@ -485,14 +516,8 @@ fn kubeconform(versions: &[String], out: &Path, schemas: &Path) -> Vec<Problem> 
         if !dir.exists() {
             continue;
         }
-        let mut cmd = Command::new("kubeconform");
-        cmd.args(["-kubernetes-version", version, "-strict", "-summary"])
-            .args(["-skip", "CustomResourceDefinition"])
-            .args(["-schema-location", "default", "-schema-location"])
-            .arg(format!(
-                "{}/{{{{.Group}}}}/{{{{.ResourceKind}}}}_{{{{.ResourceAPIVersion}}}}.json",
-                schemas.display()
-            ))
+        let mut cmd = kubeconform_command(version, schemas, out);
+        cmd.args(["-summary", "-skip", "CustomResourceDefinition"])
             .arg(&dir);
         let message = match cmd.status() {
             Ok(status) if status.success() => continue,
