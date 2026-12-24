@@ -207,6 +207,7 @@ mod umami;
 mod unleash;
 mod vaultwarden;
 mod verdaccio;
+mod victorialogs;
 mod victoriametrics;
 mod victoriatraces;
 mod wordpress;
@@ -283,6 +284,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "unleash" => unleash::test(store),
         "vaultwarden" => vaultwarden::test(store),
         "verdaccio" => verdaccio::test(store),
+        "victorialogs" => victorialogs::test(store),
         "victoriametrics" => victoriametrics::test(store),
         "victoriatraces" => victoriatraces::test(store),
         "wordpress" => wordpress::test(store),
