@@ -152,6 +152,7 @@ mod librechat;
 mod listmonk;
 mod litellm;
 mod lobechat;
+mod loki;
 mod mariadb;
 mod mattermost;
 mod meilisearch;
@@ -214,6 +215,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "listmonk" => listmonk::test(store),
         "litellm" => litellm::test(store),
         "lobechat" => lobechat::test(store),
+        "loki" => loki::test(store),
         "mariadb" => mariadb::test(store),
         "mattermost" => mattermost::test(store),
         "meilisearch" => meilisearch::test(store),
