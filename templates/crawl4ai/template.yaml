@@ -1,0 +1,92 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: Crawl4AI
+  # renovate: depName=docker.io/unclecode/crawl4ai
+  version: "0.9.6"
+  summary: Opens web pages in a real browser and returns them as clean Markdown for AI apps.
+  locales:
+    zh-TW:
+      summary: "用真正的瀏覽器打開網頁，轉成乾淨的 Markdown 給 AI 應用使用。"
+    zh-CN:
+      summary: "用真正的浏览器打开网页，转成干净的 Markdown 给 AI 应用使用。"
+  license: Apache-2.0
+  homepage: https://crawl4ai.com/
+  docs: https://docs.crawl4ai.com/
+
+requires: [{component: traefik}, {component: cert-manager}]
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: crawl4ai}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: crawl4ai}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: apiToken
+    description: Every call to the API needs this token.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: crawl4ai-secrets, key: api-token}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    Crawl4AI runs without root rights and with a read-only filesystem. Every
+    call to the API needs a token. The server refuses private and cluster
+    addresses.
+  locales:
+    zh-TW:
+      summary: "Crawl4AI 不用 root 權限執行，根檔案系統唯讀。呼叫 API 都要有權杖。伺服器會拒絕私有網路和叢集內部的位址。"
+    zh-CN:
+      summary: "Crawl4AI 不用 root 权限运行，根文件系统只读。调用 API 都要有令牌。服务器会拒绝私有网络和集群内部的地址。"
+  risks:
+    - risk: >-
+        Whoever has the token can make the server open any public address. If
+        this check in Crawl4AI fails, the browser can also reach services in
+        your cluster and the metadata address of your cloud (SSRF).
+      mitigation: >-
+        Give the token only to your own apps, and leave
+        CRAWL4AI_ALLOW_INTERNAL_URLS unset. The template does not limit
+        outbound traffic. Add an egress NetworkPolicy that blocks private
+        ranges before you let other people send addresses.
+      locales:
+        zh-TW:
+          risk: "有權杖的人可以讓伺服器打開任何公開網址。萬一 Crawl4AI 的檢查失效，瀏覽器也能連到叢集裡的服務和雲端的 metadata 位址（SSRF）。"
+          mitigation: "權杖只交給自己的應用程式，也不要設定 CRAWL4AI_ALLOW_INTERNAL_URLS。範本沒有限制對外連線。要讓別人送網址進來之前，請先加上 egress NetworkPolicy，擋掉私有位址範圍。"
+        zh-CN:
+          risk: "有令牌的人可以让服务器打开任何公开网址。万一 Crawl4AI 的检查失效，浏览器也能连到集群里的服务和云端的 metadata 地址（SSRF）。"
+          mitigation: "令牌只交给自己的应用，也不要设置 CRAWL4AI_ALLOW_INTERNAL_URLS。模板没有限制对外连接。要让别人发送网址进来之前，请先添加 egress NetworkPolicy，拦截私有地址范围。"
+    - risk: >-
+        Chromium runs without its own sandbox (--no-sandbox), as Crawl4AI ships
+        it. A hostile page that breaks out of the browser gets into the
+        container, where it can read the token and your AI provider key.
+      mitigation: >-
+        The container has no root rights, no Kubernetes token and no volume that
+        stays. Install new versions soon.
+      locales:
+        zh-TW:
+          risk: "Chromium 沒有開啟自己的沙箱（--no-sandbox），這是 Crawl4AI 的預設。惡意網頁如果攻破瀏覽器，就能進到容器，讀到權杖和 AI 服務的金鑰。"
+          mitigation: "容器沒有 root 權限、沒有 Kubernetes 權杖，也沒有會保留資料的儲存空間。有新版本時請盡快更新。"
+        zh-CN:
+          risk: "Chromium 没有开启自己的沙箱（--no-sandbox），这是 Crawl4AI 的默认设置。恶意网页如果攻破浏览器，就能进入容器，读到令牌和 AI 服务的密钥。"
+          mitigation: "容器没有 root 权限、没有 Kubernetes 令牌，也没有会保留数据的存储空间。有新版本时请尽快更新。"

@@ -1,0 +1,126 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: crawl4ai-config
+data:
+  # Replaces the config.yml of the image; the server fills in its defaults.
+  config.yml: |
+    app: {host: "0.0.0.0"}
+    security: {enabled: true}
+    crawler:
+      pool:
+        max_pages: 10
+    limits:
+      max_body_bytes: 10485760
+      max_pages: 100
+      max_depth: 5
+      wall_clock_s: 300
+      queue: {maxsize: 1000, workers: 4, per_principal: 0}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crawl4ai
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/crawl4ai/
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: crawl4ai}
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: crawl4ai
+        app.kubernetes.io/name: crawl4ai
+    spec:
+      automountServiceAccountToken: false
+      # Kubernetes would otherwise set CRAWL4AI_PORT to the address of the Service.
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: crawl4ai
+          image: docker.io/unclecode/crawl4ai:0.9.6@sha256:4603d7c4d69769673dfa1214fa9abbcac2a874d4d9af07d784782af528b65c68
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          ports:
+            - {name: http, containerPort: 11235}
+          env:
+            - name: CRAWL4AI_API_TOKEN
+              valueFrom:
+                secretKeyRef: {name: crawl4ai-secrets, key: api-token}
+            # The default address needs IPv6 on the node.
+            - {name: GUNICORN_BIND, value: "0.0.0.0:11235"}
+            - {name: HOME, value: /tmp/home}
+            - {name: PLAYWRIGHT_BROWSERS_PATH, value: /home/appuser/.cache/ms-playwright}
+          resources:
+            requests: {cpu: 250m, memory: 1Gi, ephemeral-storage: 256Mi}
+            limits: {cpu: "2", memory: 4Gi, ephemeral-storage: 4Gi}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: redis, mountPath: /var/lib/redis}
+            - {name: outputs, mountPath: /var/lib/crawl4ai/outputs}
+            - {name: shm, mountPath: /dev/shm}
+            - {name: config, mountPath: /app/config.yml, subPath: config.yml, readOnly: true}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 1Gi}}
+        - {name: redis, emptyDir: {sizeLimit: 512Mi}}
+        - {name: outputs, emptyDir: {sizeLimit: 2Gi}}
+        - {name: shm, emptyDir: {medium: Memory, sizeLimit: 256Mi}}
+        - {name: config, configMap: {name: crawl4ai-config}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: crawl4ai
+spec:
+  selector: {app.kubernetes.io/name: crawl4ai}
+  ports:
+    - {name: http, port: 11235, targetPort: http}
+---
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: crawl4ai
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [example.com]
+      secretName: crawl4ai-tls
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: crawl4ai
+                port: {name: http}
