@@ -21,6 +21,16 @@ requires:
   - {component: cert-manager}
   - {component: cloudnative-pg}
 
+groups:
+  - name: datasources
+    label: Data sources
+    description: >-
+      Stores in this project that Grafana can read from the start. Install
+      them first. Leave a field empty if you do not have that store.
+    locales:
+      zh-TW: {label: 資料來源, description: "這個專案裡 Grafana 一啟動就能讀取的服務。請先安裝好這些服務，沒有的欄位就留空。"}
+      zh-CN: {label: 数据源, description: "这个项目里 Grafana 一启动就能读取的服务。请先安装好这些服务，没有的字段就留空。"}
+
 inputs:
   - name: domain
     label: Domain
@@ -50,6 +60,145 @@ inputs:
       - target: {group: networking.k8s.io, kind: Ingress, name: grafana}
         patch:
           - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: prometheus
+    group: datasources
+    label: Prometheus data source
+    description: >-
+      Name of the Prometheus service in this project, usually prometheus. Install
+      Prometheus first. Leave it empty if you have none.
+    locales:
+      zh-TW: {label: Prometheus 資料來源, description: "這個專案裡 Prometheus 服務的名稱，通常是 prometheus。請先安裝好 Prometheus，沒有就留空。"}
+      zh-CN: {label: Prometheus 数据源, description: "这个项目里 Prometheus 服务的名称，通常是 prometheus。请先安装好 Prometheus，没有就留空。"}
+    required: false
+    schema: {type: string, maxLength: 58, pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'}
+    patches:
+      - target: {kind: ConfigMap, name: grafana-datasources}
+        patch:
+          - op: add
+            path: /data/prometheus.yaml
+            value: |
+              apiVersion: 1
+              prune: true
+              datasources:
+                - name: Prometheus
+                  uid: prometheus
+                  type: prometheus
+                  access: proxy
+                  url: http://$value:9090
+  - name: victoriametrics
+    group: datasources
+    label: VictoriaMetrics data source
+    description: >-
+      Name of the VictoriaMetrics service in this project, usually victoriametrics. Install
+      VictoriaMetrics first. Leave it empty if you have none. The password is filled in for you.
+    locales:
+      zh-TW: {label: VictoriaMetrics 資料來源, description: "這個專案裡 VictoriaMetrics 服務的名稱，通常是 victoriametrics。請先安裝好 VictoriaMetrics，沒有就留空。密碼會自動帶入。"}
+      zh-CN: {label: VictoriaMetrics 数据源, description: "这个项目里 VictoriaMetrics 服务的名称，通常是 victoriametrics。请先安装好 VictoriaMetrics，没有就留空。密码会自动填入。"}
+    required: false
+    schema: {type: string, maxLength: 58, pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'}
+    patches:
+      - target: {kind: ConfigMap, name: grafana-datasources}
+        patch:
+          - op: add
+            path: /data/victoriametrics.yaml
+            value: |
+              apiVersion: 1
+              prune: true
+              datasources:
+                - name: VictoriaMetrics
+                  uid: victoriametrics
+                  type: prometheus
+                  access: proxy
+                  url: http://$value:8428
+                  basicAuth: true
+                  basicAuthUser: admin
+                  secureJsonData:
+                    basicAuthPassword: $VICTORIAMETRICS_PASSWORD
+      - target: {group: apps, kind: Deployment, name: grafana}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/19/valueFrom/secretKeyRef/name, value: $value-auth}
+  - name: loki
+    group: datasources
+    label: Loki data source
+    description: >-
+      Name of the Loki service in this project, usually loki. Install
+      Loki first. Leave it empty if you have none.
+    locales:
+      zh-TW: {label: Loki 資料來源, description: "這個專案裡 Loki 服務的名稱，通常是 loki。請先安裝好 Loki，沒有就留空。"}
+      zh-CN: {label: Loki 数据源, description: "这个项目里 Loki 服务的名称，通常是 loki。请先安装好 Loki，没有就留空。"}
+    required: false
+    schema: {type: string, maxLength: 58, pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'}
+    patches:
+      - target: {kind: ConfigMap, name: grafana-datasources}
+        patch:
+          - op: add
+            path: /data/loki.yaml
+            value: |
+              apiVersion: 1
+              prune: true
+              datasources:
+                - name: Loki
+                  uid: loki
+                  type: loki
+                  access: proxy
+                  url: http://$value:3100
+  - name: tempo
+    group: datasources
+    label: Tempo data source
+    description: >-
+      Name of the Tempo service in this project, usually tempo. Install
+      Tempo first. Leave it empty if you have none.
+    locales:
+      zh-TW: {label: Tempo 資料來源, description: "這個專案裡 Tempo 服務的名稱，通常是 tempo。請先安裝好 Tempo，沒有就留空。"}
+      zh-CN: {label: Tempo 数据源, description: "这个项目里 Tempo 服务的名称，通常是 tempo。请先安装好 Tempo，没有就留空。"}
+    required: false
+    schema: {type: string, maxLength: 58, pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'}
+    patches:
+      - target: {kind: ConfigMap, name: grafana-datasources}
+        patch:
+          - op: add
+            path: /data/tempo.yaml
+            value: |
+              apiVersion: 1
+              prune: true
+              datasources:
+                - name: Tempo
+                  uid: tempo
+                  type: tempo
+                  access: proxy
+                  url: http://$value:3200
+  - name: victoriatraces
+    group: datasources
+    label: VictoriaTraces data source
+    description: >-
+      Name of the VictoriaTraces service in this project, usually victoriatraces. Install
+      VictoriaTraces first. Leave it empty if you have none. The password is filled in for you.
+    locales:
+      zh-TW: {label: VictoriaTraces 資料來源, description: "這個專案裡 VictoriaTraces 服務的名稱，通常是 victoriatraces。請先安裝好 VictoriaTraces，沒有就留空。密碼會自動帶入。"}
+      zh-CN: {label: VictoriaTraces 数据源, description: "这个项目里 VictoriaTraces 服务的名称，通常是 victoriatraces。请先安装好 VictoriaTraces，没有就留空。密码会自动填入。"}
+    required: false
+    schema: {type: string, maxLength: 58, pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'}
+    patches:
+      - target: {kind: ConfigMap, name: grafana-datasources}
+        patch:
+          - op: add
+            path: /data/victoriatraces.yaml
+            value: |
+              apiVersion: 1
+              prune: true
+              datasources:
+                - name: VictoriaTraces
+                  uid: victoriatraces
+                  type: jaeger
+                  access: proxy
+                  url: http://$value:10428/select/jaeger
+                  basicAuth: true
+                  basicAuthUser: admin
+                  secureJsonData:
+                    basicAuthPassword: $VICTORIATRACES_PASSWORD
+      - target: {group: apps, kind: Deployment, name: grafana}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/20/valueFrom/secretKeyRef/name, value: $value-auth}
   - name: adminPassword
     description: >-
       Password of the administrator account admin, created at the first start.

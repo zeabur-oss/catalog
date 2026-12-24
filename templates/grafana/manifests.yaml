@@ -1,3 +1,10 @@
+# Grafana reads these files at each start. Each data source input adds one.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+data: {}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -90,9 +97,25 @@ spec:
           value: 'true'
         - name: GF_PLUGINS_PLUGIN_ADMIN_ENABLED
           value: 'false'
+        # The files in grafana-datasources read these two.
+        - name: VICTORIAMETRICS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: victoriametrics-auth
+              key: password
+              optional: true
+        - name: VICTORIATRACES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: victoriatraces-auth
+              key: password
+              optional: true
         volumeMounts:
         - name: db-ca
           mountPath: /db-ca
+          readOnly: true
+        - name: datasources
+          mountPath: /etc/grafana/provisioning/datasources
           readOnly: true
         - name: data
           mountPath: /var/lib/grafana
@@ -121,6 +144,9 @@ spec:
           secretName: grafana-db-ca
           items:
           - {key: ca.crt, path: ca.crt}
+      - name: datasources
+        configMap:
+          name: grafana-datasources
       # Plugin and render caches only; the data is in the database.
       - name: data
         emptyDir:
