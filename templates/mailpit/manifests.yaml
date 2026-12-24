@@ -1,0 +1,130 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mailpit-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/mailpit/
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  # SQLite allows one writer on the volume.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: mailpit}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: mailpit, templates.zeabur.com/template: mailpit}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: mailpit
+          image: docker.io/axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+          ports:
+            - {name: http, containerPort: 8025}
+            - {name: smtp, containerPort: 1025}
+          env:
+            - name: UI_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: mailpit-secrets, key: password}
+            - {name: MP_UI_AUTH, value: "admin:$(UI_PASSWORD)"}
+            - {name: MP_DATABASE, value: /data/mailpit.db}
+            - {name: MP_MAX_MESSAGES, value: "500"}
+            - {name: MP_SMTP_DISABLE_RDNS, value: "true"}
+            - {name: MP_DISABLE_VERSION_CHECK, value: "true"}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          startupProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: mailpit-data}
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+spec:
+  selector: {app.kubernetes.io/name: mailpit}
+  ports:
+    - {name: http, port: 8025, targetPort: http}
+    - {name: smtp, port: 1025, targetPort: smtp}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mailpit
+spec:
+  podSelector:
+    matchLabels: {templates.zeabur.com/template: mailpit, app.kubernetes.io/name: mailpit}
+  policyTypes: [Ingress]
+  ingress:
+    # SMTP has no sign-in: only this project may send.
+    - from:
+        - podSelector: {}
+      ports: [{port: 1025, protocol: TCP}]
+    # The web page has a password. An ingress controller reaches it as a Pod
+    # or, on the host network, as a node address.
+    - from:
+        - namespaceSelector: {}
+        - ipBlock: {cidr: 0.0.0.0/0}
+        - ipBlock: {cidr: "::/0"}
+      ports: [{port: 8025, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mailpit
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [example.com]
+      secretName: mailpit-tls
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mailpit
+                port: {name: http}
