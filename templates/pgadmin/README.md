@@ -43,7 +43,7 @@ Click your email address at the top right, then **Two-Factor Authentication**, a
 
 ### Add another person
 
-Click your email address at the top right, then **User Management**, and add a user. Each person has an own list of servers and saved passwords.
+Click your email address at the top right, then **User Management**, and add a user. Each person has their own list of servers and saved passwords.
 
 ## Troubleshooting
 

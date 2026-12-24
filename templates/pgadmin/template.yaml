@@ -65,7 +65,7 @@ inputs:
       add more databases in pgAdmin later.
     locales:
       zh-TW: {label: PostgreSQL 的位址, description: "資料庫的主機，在資料庫「概覽」的「連線」可以看到。用 PostgreSQL 範本建立的資料庫是 postgresql-rw。之後可以在 pgAdmin 加入其他資料庫。"}
-      zh-CN: {label: PostgreSQL 的地址, description: "数据库的主机，在数据库「概览」的「连接」可以看到。用 PostgreSQL 模板创建的数据库是 postgresql-rw。之后可以在 pgAdmin 添加其他数据库。"}
+      zh-CN: {label: PostgreSQL 的地址, description: "数据库的主机，在数据库“概览”的“连接”可以看到。用 PostgreSQL 模板创建的数据库是 postgresql-rw。之后可以在 pgAdmin 添加其他数据库。"}
     required: false
     schema: {type: string, default: postgresql-rw, maxLength: 253, pattern: '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'}
     patches:
