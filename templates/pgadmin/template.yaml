@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: pgAdmin
+  # renovate: depName=docker.io/dpage/pgadmin4
+  version: "9.20"
+  summary: A web page to look into PostgreSQL databases, edit their data and run SQL.
+  locales:
+    zh-TW:
+      summary: "在瀏覽器裡查看 PostgreSQL 資料庫、編輯資料和執行 SQL。"
+    zh-CN:
+      summary: "在浏览器里查看 PostgreSQL 数据库、编辑数据和执行 SQL。"
+  license: PostgreSQL
+  homepage: https://www.pgadmin.org/
+  docs: https://www.pgadmin.org/docs/pgadmin4/latest/
+
+requires: [{component: traefik}, {component: cert-manager}]
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: pgadmin}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: pgadmin}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: adminEmail
+    label: Administrator email
+    description: >-
+      You sign in to pgAdmin with this address, for example you@example.com. It
+      gets no mail. The password is generated.
+    locales:
+      zh-TW: {label: 管理員 Email, description: "登入 pgAdmin 用的地址，例如 you@example.com。不會寄信到這裡，密碼會自動產生。"}
+      zh-CN: {label: 管理员邮箱, description: "登录 pgAdmin 用的地址，例如 you@example.com。不会发邮件到这里，密码会自动生成。"}
+    required: true
+    schema: {type: string, maxLength: 254, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: pgadmin}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+  - name: databaseHost
+    label: Address of your PostgreSQL
+    description: >-
+      The Host of the database, shown under Connections on its Overview tab. A
+      database made with the PostgreSQL template is at postgresql-rw. You can
+      add more databases in pgAdmin later.
+    locales:
+      zh-TW: {label: PostgreSQL 的位址, description: "資料庫的主機，在資料庫「概覽」的「連線」可以看到。用 PostgreSQL 範本建立的資料庫是 postgresql-rw。之後可以在 pgAdmin 加入其他資料庫。"}
+      zh-CN: {label: PostgreSQL 的地址, description: "数据库的主机，在数据库“概览”的“连接”可以看到。用 PostgreSQL 模板创建的数据库是 postgresql-rw。之后可以在 pgAdmin 添加其他数据库。"}
+    required: false
+    schema: {type: string, default: postgresql-rw, maxLength: 253, pattern: '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: pgadmin}
+        patch:
+          - {op: replace, path: /spec/template/spec/initContainers/0/env/0/value, value: $value}
+  - name: password
+    description: >-
+      Password of the administrator, set at the first start. Change it in
+      pgAdmin after you sign in; the Secret is not applied again.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: pgadmin-secrets, key: password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    pgAdmin runs without root rights and with a read-only filesystem. Nobody
+    can sign up, and the account locks after ten wrong passwords.
+  locales:
+    zh-TW:
+      summary: "pgAdmin 不用 root 權限執行，根檔案系統唯讀。外人不能註冊，密碼輸入錯誤十次就會鎖住帳號。"
+    zh-CN:
+      summary: "pgAdmin 不用 root 权限运行，根文件系统只读。外人不能注册，密码输错十次就会锁住账号。"
+  risks:
+    - risk: >-
+        The sign-in page is on a public domain. Whoever signs in can use every
+        database whose password is saved in pgAdmin, and can delete its data.
+      mitigation: >-
+        Turn on two-factor sign-in in pgAdmin, and save only the passwords that
+        you need there. Remove pgAdmin when you no longer use it.
+      locales:
+        zh-TW:
+          risk: "登入頁面放在公開網域。登入的人可以使用密碼存在 pgAdmin 裡的每個資料庫，也可以刪除資料。"
+          mitigation: "在 pgAdmin 開啟兩步驟驗證，只儲存需要的密碼。不再使用時就移除 pgAdmin。"
+        zh-CN:
+          risk: "登录页面放在公开域名。登录的人可以使用密码存在 pgAdmin 里的每个数据库，也可以删除数据。"
+          mitigation: "在 pgAdmin 开启两步验证，只保存需要的密码。不再使用时就移除 pgAdmin。"

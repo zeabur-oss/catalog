@@ -185,6 +185,7 @@ mod openclaw;
 mod opentelemetry_collector;
 #[path = "templates/paperless-ngx.rs"]
 mod paperless_ngx;
+mod pgadmin;
 mod phpmyadmin;
 mod postgresql;
 #[path = "templates/postgresql-pgvector.rs"]
@@ -258,6 +259,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "openclaw" => openclaw::test(store),
         "opentelemetry-collector" => opentelemetry_collector::test(store),
         "paperless-ngx" => paperless_ngx::test(store),
+        "pgadmin" => pgadmin::test(store),
         "phpmyadmin" => phpmyadmin::test(store),
         "postgresql" => postgresql::test(store),
         "postgresql-pgvector" => postgresql_pgvector::test(store),

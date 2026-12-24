@@ -1,0 +1,162 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pgadmin-config
+data:
+  # The start script of the image writes this file only when it is missing, so
+  # its values are here too.
+  config_distro.py: |
+    CA_FILE = '/etc/ssl/certs/ca-certificates.crt'
+    LOG_FILE = '/dev/null'
+    HELP_PATH = '../../docs'
+    DEFAULT_BINARY_PATHS = {
+        'pg': '/usr/local/pgsql-19',
+        'pg-19': '/usr/local/pgsql-19',
+        'pg-18': '/usr/local/pgsql-18',
+        'pg-17': '/usr/local/pgsql-17',
+        'pg-16': '/usr/local/pgsql-16',
+        'pg-15': '/usr/local/pgsql-15',
+        'pg-14': '/usr/local/pgsql-14',
+    }
+    ALLOW_SPECIAL_EMAIL_DOMAINS = ['internal', 'local', 'test']
+    UPGRADE_CHECK_ENABLED = False
+    # The address that pgAdmin sees can change between requests in a cluster.
+    ENHANCED_COOKIE_PROTECTION = False
+    # The account locks after this many wrong passwords.
+    MAX_LOGIN_ATTEMPTS = 10
+    # Mail is not set up, so codes by mail cannot arrive.
+    MFA_SUPPORTED_METHODS = ['authenticator']
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pgadmin-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pgadmin
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/pgadmin/
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: pgadmin}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: pgadmin, templates.zeabur.com/template: pgadmin}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 5050
+        runAsGroup: 5050
+        fsGroup: 5050
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: servers
+          image: docker.io/dpage/pgadmin4:9.20@sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077
+          command: [sh, -c, 'printf %s "$SERVERS" > /tmp/servers.json']
+          env:
+            - {name: DATABASE_HOST, value: postgresql-rw}
+            - name: SERVERS
+              value: >-
+                {"Servers": {"1": {"Name": "$(DATABASE_HOST)", "Group": "Servers",
+                "Host": "$(DATABASE_HOST)", "Port": 5432, "MaintenanceDB": "app",
+                "Username": "app", "ConnectionParameters": {"sslmode": "prefer", "connect_timeout": 10}}}}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: pgadmin
+          image: docker.io/dpage/pgadmin4:9.20@sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: PGADMIN_DEFAULT_EMAIL, value: admin@example.com}
+            - name: PGADMIN_DEFAULT_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: pgadmin-secrets, key: password}
+            - {name: PGADMIN_LISTEN_PORT, value: "8080"}
+            - {name: PGADMIN_DISABLE_POSTFIX, value: "true"}
+            - {name: PGADMIN_SERVER_JSON_FILE, value: /tmp/servers.json}
+            # The start script checks the email address before it reads the config file.
+            - {name: PGADMIN_CONFIG_ALLOW_SPECIAL_EMAIL_DOMAINS, value: "['internal', 'local', 'test']"}
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          startupProbe:
+            httpGet: {path: /misc/ping, port: http}
+            periodSeconds: 3
+            timeoutSeconds: 5
+            failureThreshold: 100
+          readinessProbe:
+            httpGet: {path: /misc/ping, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /misc/ping, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/pgadmin}
+            - {name: config, mountPath: /pgadmin4/config_distro.py, subPath: config_distro.py, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: pgadmin-data}
+        - name: config
+          configMap: {name: pgadmin-config}
+        - name: tmp
+          emptyDir: {sizeLimit: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pgadmin
+spec:
+  selector: {app.kubernetes.io/name: pgadmin}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pgadmin
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [example.com]
+      secretName: pgadmin-tls
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pgadmin
+                port: {name: http}
