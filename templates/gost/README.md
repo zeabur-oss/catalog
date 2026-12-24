@@ -48,7 +48,7 @@ The answer is the address that websites see. Clients send the password without e
 
 ### Change the password
 
-Open **Variables** of the `gost` service, click **Edit**, and follow the link under `PROXY_PASSWORD` to change `password` in `gost-secrets`. Then restart the service. The password is part of an address, so use only letters, digits, `-` and `_`. Update the apps that use the proxy.
+Open **Variables** of the `gost` service, click **Edit**, then **Edit in the secret** below `PROXY_PASSWORD`. Enter a new value for `password`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes. The password is part of an address, so use only letters, digits, `-` and `_`. Update the apps that use the proxy.
 
 ### Block an address range
 

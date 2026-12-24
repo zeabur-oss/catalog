@@ -7,7 +7,7 @@ This template runs one Paperless-ngx behind your domain, with its own PostgreSQL
 ## Getting started
 
 1. In Zeabur OSS, open the `paperless-ngx` service. When **Overview** shows its replica as ready, the service is up. The first start takes a few minutes. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `paperless.example.com`.
-2. Sign in as `admin`. Get the password from the `paperless-ngx` service: open **Variables**, click `paperless-ngx-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `paperless-ngx-secrets`, key `admin-password`, with kubectl:
+2. Sign in as `admin`. Get the password from the `paperless-ngx` service: open **Variables** and click the eye icon next to `PAPERLESS_ADMIN_PASSWORD`. Without Zeabur OSS, read Secret `paperless-ngx-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret paperless-ngx-secrets -o jsonpath='{.data.admin-password}' | base64 -d

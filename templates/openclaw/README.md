@@ -7,7 +7,7 @@ This template runs one Gateway behind your domain. It uses the OpenAI-compatible
 ## Getting started
 
 1. In Zeabur OSS, open the `openclaw` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `openclaw.example.com`.
-2. The sign-in screen has a Gateway secret field. Paste the gateway token into it. Get the token from the `openclaw` service: open **Variables**, click `openclaw-secrets` under **From config files and secrets**, and click the eye icon next to `gateway-token`. Without Zeabur OSS, read Secret `openclaw-secrets`, key `gateway-token`, with kubectl:
+2. The sign-in screen has a Gateway secret field. Paste the gateway token into it. Get the token from the `openclaw` service: open **Variables** and click the eye icon next to `OPENCLAW_GATEWAY_TOKEN`. Without Zeabur OSS, read Secret `openclaw-secrets`, key `gateway-token`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret openclaw-secrets -o jsonpath='{.data.gateway-token}' | base64 -d
@@ -20,13 +20,13 @@ This template runs one Gateway behind your domain. It uses the OpenAI-compatible
    node /app/openclaw.mjs devices approve <requestId>
    ```
 
-4. The model provider is the base URL, the model and the API key from the install form. The API key is in the Secret that you named in the form, key `api-key`. It is not in `openclaw-secrets`. To see it, open **Variables** on the `openclaw` service and click that Secret.
+4. The model provider is the base URL, the model and the API key from the install form. The API key is in the Secret that you named in the form, key `api-key`. It is not in `openclaw-secrets`. To see it, open **Variables** on the `openclaw` service and click the eye icon next to `LLM_API_KEY`.
 
 ## Configuration
 
 ### Change the provider API key
 
-On the `openclaw` service, open **Variables** and click the Secret you named in the install form. Enter a new value for `api-key`, review and apply, then click **Restart** at the top of the service page so the Gateway reads the new value.
+On the `openclaw` service, open **Variables**, click **Edit**, then **Edit in the secret** below `LLM_API_KEY`. Enter a new value for `api-key`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes.
 
 The base URL and the model are written to the Gateway's configuration file on the first start only. Changing the install form later does not change them.
 

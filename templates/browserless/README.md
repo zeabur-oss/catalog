@@ -7,7 +7,7 @@ This template runs one Browserless instance behind your domain. Every call needs
 ## Getting started
 
 1. In Zeabur OSS, open the `browserless` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**, for example `browserless.example.com`.
-2. Get the token. Open **Variables**, click `browserless-secrets` under **From config files and secrets**, and click the eye icon next to `token`. Without Zeabur OSS, read Secret `browserless-secrets`, key `token`, with kubectl:
+2. Get the token. Open **Variables** and click the eye icon next to `TOKEN`. Without Zeabur OSS, read Secret `browserless-secrets`, key `token`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret browserless-secrets -o jsonpath='{.data.token}' | base64 -d
@@ -31,7 +31,7 @@ Use `chromium.connectOverCDP("wss://<your domain>?token=<token>")`. See [Playwri
 
 ### Change the token
 
-On the service's **Variables** tab, click `browserless-secrets`, enter a new value for `token`, then review and apply. The running replica keeps the old token until you click **Restart** at the top of the service page. Update every client that uses the old token.
+On the service's **Variables** tab, click **Edit**, then **Edit in the secret** below `TOKEN`. Enter a new value for `token`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes. Update every client that uses the old token.
 
 ## Troubleshooting
 

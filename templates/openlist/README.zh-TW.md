@@ -7,14 +7,14 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `openlist` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，也就是你在安裝表單填的網域。
-2. 用 `admin` 登入。打開**環境變數**，在**來自設定檔和機密變數**點 `openlist-secrets`，再按 `admin-password` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `openlist-secrets` 的 `admin-password`：
+2. 用 `admin` 登入。打開**變數**，按 `ADMIN_PASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `openlist-secrets` 的 `admin-password`：
 
    ```sh
    kubectl -n <namespace> get secret openlist-secrets -o jsonpath='{.data.admin-password}' | base64 -d
    ```
 
    OpenList 每次重新啟動都會重設一次這個密碼，所以在網頁裡改的密碼會失效。要改密碼，請改機密變數再重新啟動（見「設定」）。
-3. 要用離線下載時，Aria2 權杖在同一個機密變數的 `aria2-password`。用同樣的方式打開，或用 kubectl 讀取：
+3. 要用離線下載時，Aria2 權杖在同一個機密變數的 `aria2-password`。在**變數**分頁的名稱是 `ARIA2_RPC_SECRET`。用 kubectl 讀取：
 
    ```sh
    kubectl -n <namespace> get secret openlist-secrets -o jsonpath='{.data.aria2-password}' | base64 -d
@@ -26,7 +26,7 @@
 
 ### 更改管理員密碼
 
-在服務的**環境變數**分頁點 `openlist-secrets`，填入新的 `admin-password`，檢查後套用。再按服務頁上方的**重新啟動**，讓 OpenList 讀到新值。
+在服務的**變數**分頁按**編輯**，再按 `ADMIN_PASSWORD` 下方的**到機密變數修改**。填入新的 `admin-password`，按**加入變更**，再按**儲存**。在跳出的視窗按**一併重新啟動**，然後套用變更。
 
 ### 使用離線下載
 

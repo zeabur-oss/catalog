@@ -7,7 +7,7 @@
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `browserless` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**中，例如 `browserless.example.com`。
-2. 获取令牌。打开**变量**，在**来自配置文件和机密变量**中点击 `browserless-secrets`，再点击 `token` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `browserless-secrets` 的 `token`：
+2. 获取令牌。打开**变量**，点击 `TOKEN` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `browserless-secrets` 的 `token`：
 
    ```sh
    kubectl -n <namespace> get secret browserless-secrets -o jsonpath='{.data.token}' | base64 -d
@@ -31,7 +31,7 @@
 
 ### 更换令牌
 
-在服务的**变量**标签页点击 `browserless-secrets`，填入新的 `token`，检查后应用。运行中的副本会继续使用旧令牌，直到你点击服务页面顶部的**重启**。所有用到旧令牌的客户端都要同步更新。
+在服务的**变量**标签页点击**编辑**，再点击 `TOKEN` 下方的**到机密变量修改**。填入新的 `token`，点击**加入变更**，再点击**保存**。在弹出的窗口点击**一并重启**，然后应用变更。所有用到旧令牌的客户端都要同步更新。
 
 ## 故障排除
 

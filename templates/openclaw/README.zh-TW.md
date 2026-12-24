@@ -7,7 +7,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `openclaw` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，就是你在安裝表單填的網域，例如 `openclaw.example.com`。
-2. 登入畫面有一個 Gateway secret 欄位，把閘道權杖貼進去。權杖從 `openclaw` 服務取得：打開**環境變數**，在**來自設定檔和機密變數**點 `openclaw-secrets`，再按 `gateway-token` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `openclaw-secrets` 的 `gateway-token`：
+2. 登入畫面有一個 Gateway secret 欄位，把閘道權杖貼進去。權杖從 `openclaw` 服務取得：打開**變數**，按 `OPENCLAW_GATEWAY_TOKEN` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `openclaw-secrets` 的 `gateway-token`：
 
    ```sh
    kubectl -n <namespace> get secret openclaw-secrets -o jsonpath='{.data.gateway-token}' | base64 -d
@@ -20,13 +20,13 @@
    node /app/openclaw.mjs devices approve <requestId>
    ```
 
-4. 模型服務商就是你在安裝表單填的 base URL、模型和 API 金鑰。API 金鑰在你於表單裡指定的機密變數，欄位是 `api-key`，不在 `openclaw-secrets` 裡。要查看，打開 `openclaw` 服務的**環境變數**，點那個機密變數。
+4. 模型服務商就是你在安裝表單填的 base URL、模型和 API 金鑰。API 金鑰在你於表單裡指定的機密變數，欄位是 `api-key`，不在 `openclaw-secrets` 裡。要查看，打開 `openclaw` 服務的**變數**，按 `LLM_API_KEY` 旁的眼睛圖示。
 
 ## 設定
 
 ### 更換服務商的 API 金鑰
 
-在 `openclaw` 服務打開**環境變數**，點你在安裝表單指定的機密變數。填入新的 `api-key`，檢查後套用，再按服務頁上方的**重新啟動**，讓 Gateway 讀到新值。
+在 `openclaw` 服務打開**變數**，按**編輯**，再按 `LLM_API_KEY` 下方的**到機密變數修改**。填入新的 `api-key`，按**加入變更**，再按**儲存**。在跳出的視窗按**一併重新啟動**，然後套用變更。
 
 base URL 和模型只在第一次啟動時寫進 Gateway 的設定檔。之後再改安裝表單，不會改變它們。
 

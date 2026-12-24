@@ -7,7 +7,7 @@
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `anythingllm` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**中，就是你在安装表单填的域名，例如 `anythingllm.example.com`。
-2. 获取密码。在 `anythingllm` 服务打开**变量**，在**来自配置文件和机密变量**中点击 `anythingllm-secrets`，再点击 `auth-token` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `anythingllm-secrets` 的 `auth-token`：
+2. 获取密码。在 `anythingllm` 服务打开**变量**，点击 `AUTH_TOKEN` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `anythingllm-secrets` 的 `auth-token`：
 
    ```sh
    kubectl -n <namespace> get secret anythingllm-secrets -o jsonpath='{.data.auth-token}' | base64 -d

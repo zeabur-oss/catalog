@@ -7,7 +7,7 @@ This template runs one Grafana behind your domain. It has its own PostgreSQL dat
 ## Getting started
 
 1. In Zeabur OSS, open the `grafana` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `grafana.example.com`.
-2. Sign in as `admin`. Get the password from the `grafana` service: open **Variables**, click `grafana-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `grafana-secrets`, key `admin-password`, with kubectl:
+2. Sign in as `admin`. Get the password from the `grafana` service: open **Variables** and click the eye icon next to `GF_SECURITY_ADMIN_PASSWORD`. Without Zeabur OSS, read Secret `grafana-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret grafana-secrets -o jsonpath='{.data.admin-password}' | base64 -d

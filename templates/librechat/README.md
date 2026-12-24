@@ -7,7 +7,7 @@ This template runs LibreChat behind your domain, with MongoDB for data, Meilisea
 ## Getting started
 
 1. In Zeabur OSS, open the `librechat` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**, for example `chat.example.com`.
-2. The template creates the administrator account at deploy time, from the administrator email you entered in the install form. Get its password. Open **Variables**, click `app-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `app-secrets`, key `admin-password`, with kubectl:
+2. The template creates the administrator account at deploy time, from the administrator email you entered in the install form. Get its password. Open **Variables** and click the eye icon next to `BOOTSTRAP_PASSWORD`. Without Zeabur OSS, read Secret `app-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret app-secrets -o jsonpath='{.data.admin-password}' | base64 -d
@@ -21,7 +21,7 @@ The other keys in `app-secrets` (`mongo-password`, `jwt-secret`, `jwt-refresh-se
 
 ### Change the OpenAI API key
 
-The key is in the Secret you chose in the install form, key `OPENAI_API_KEY`. On the `librechat` service's **Variables** tab, click that Secret under **From config files and secrets**, enter a new value, then review and apply. Running replicas keep the old key, so click **Restart** at the top of the `librechat` service page and of the `rag-api` service page.
+The key is in the Secret you chose in the install form, key `OPENAI_API_KEY`. On the `librechat` service, open **Variables**, click **Edit**, then **Edit in the secret** below `OPENAI_API_KEY`. Enter a new value for `OPENAI_API_KEY`, then click **Add to changes** and **Save**. In the window that opens, click **Restart them too** and apply the changes. This restarts `librechat` and `rag-api`, which both read the key.
 
 See [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai).
 

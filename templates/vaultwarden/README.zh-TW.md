@@ -7,7 +7,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `vaultwarden` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，也就是你在安裝表單填的網域。
-2. 取得管理員權杖。打開**環境變數**，在**來自設定檔和機密變數**點 `vaultwarden-secrets`，再按 `admin-token` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `vaultwarden-secrets` 的 `admin-token`：
+2. 取得管理員權杖。打開**變數**，按 `ADMIN_TOKEN` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `vaultwarden-secrets` 的 `admin-token`：
 
    ```sh
    kubectl -n <namespace> get secret vaultwarden-secrets -o jsonpath='{.data.admin-token}' | base64 -d
@@ -21,7 +21,7 @@
 
 ### 更換管理員權杖
 
-在服務的**環境變數**分頁點 `vaultwarden-secrets`，填入新的 `admin-token`，檢查後套用。執行中的副本會繼續用舊值，直到你按服務頁上方的**重新啟動**。這個權杖就是管理頁面的密碼。詳見 [Enabling admin page](https://github.com/dani-garcia/vaultwarden/wiki/Enabling-admin-page)。
+在服務的**變數**分頁按**編輯**，再按 `ADMIN_TOKEN` 下方的**到機密變數修改**。填入新的 `admin-token`，按**加入變更**，再按**儲存**。在跳出的視窗按**一併重新啟動**，然後套用變更。這個權杖就是管理頁面的密碼。如果你在管理頁面儲存過設定，權杖也會一起存下來，並取代機密變數裡的值。這時請改在管理頁面修改 **Admin token/Argon2 PHC**。詳見 [Enabling admin page](https://github.com/dani-garcia/vaultwarden/wiki/Enabling-admin-page)。
 
 ## 疑難排解
 

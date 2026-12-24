@@ -7,7 +7,7 @@
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `lobechat` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**中，例如 `chat.example.com`。
-2. LobeChat 要求输入访问码时，填入访问码。要读取它，打开**变量**，在**来自配置文件和机密变量**中点击 `lobechat-secrets`，再点击 `access-code` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `lobechat-secrets` 的 `access-code`：
+2. LobeChat 要求输入访问码时，填入访问码。要读取它，打开**变量**，点击 `ACCESS_CODE` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `lobechat-secrets` 的 `access-code`：
 
    ```sh
    kubectl -n <namespace> get secret lobechat-secrets -o jsonpath='{.data.access-code}' | base64 -d
@@ -19,11 +19,11 @@
 
 ### 更换访问码
 
-在服务的**变量**标签页点击 `lobechat-secrets`，填入新的 `access-code`，检查后应用。运行中的副本会继续使用旧的访问码，直到你点击服务页面顶部的**重启**。请把新的访问码告诉所有使用这个页面的人。详见 [ACCESS_CODE](https://github.com/lobehub/lobe-chat/blob/v1.143.3/docs/self-hosting/environment-variables/basic.mdx)。
+在服务的**变量**标签页点击**编辑**，再点击 `ACCESS_CODE` 下方的**到机密变量修改**。填入新的 `access-code`，点击**加入变更**，再点击**保存**。在弹出的窗口点击**一并重启**，然后应用变更。请把新的访问码告诉所有使用这个页面的人。详见 [ACCESS_CODE](https://github.com/lobehub/lobe-chat/blob/v1.143.3/docs/self-hosting/environment-variables/basic.mdx)。
 
 ### 更换 OpenAI API 密钥
 
-在服务的**变量**标签页点击你在安装表单选的机密，填入新的 `api-key`，检查后应用，再点击服务页面顶部的**重启**，让副本读到新值。
+在服务的**变量**标签页点击**编辑**，再点击 `OPENAI_API_KEY` 下方的**到机密变量修改**。填入新的 `api-key`，点击**加入变更**，再点击**保存**。在弹出的窗口点击**一并重启**，然后应用变更。
 
 详见 [OPENAI_API_KEY](https://github.com/lobehub/lobe-chat/blob/v1.143.3/docs/self-hosting/environment-variables/model-provider.mdx)。
 

@@ -7,7 +7,7 @@ This template runs one AnythingLLM behind your domain. It keeps its data, which 
 ## Getting started
 
 1. In Zeabur OSS, open the `anythingllm` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `anythingllm.example.com`.
-2. Get the password. On the `anythingllm` service, open **Variables**, click `anythingllm-secrets` under **From config files and secrets**, and click the eye icon next to `auth-token`. Without Zeabur OSS, read Secret `anythingllm-secrets`, key `auth-token`, with kubectl:
+2. Get the password. On the `anythingllm` service, open **Variables** and click the eye icon next to `AUTH_TOKEN`. Without Zeabur OSS, read Secret `anythingllm-secrets`, key `auth-token`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret anythingllm-secrets -o jsonpath='{.data.auth-token}' | base64 -d

@@ -7,14 +7,14 @@ This template runs one OpenList instance behind your domain. The administrator p
 ## Getting started
 
 1. In Zeabur OSS, open the `openlist` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**; it is the domain you entered in the install form.
-2. Sign in as `admin`. Open **Variables**, click `openlist-secrets` under **From config files and secrets**, and click the eye icon next to `admin-password`. Without Zeabur OSS, read Secret `openlist-secrets`, key `admin-password`, with kubectl:
+2. Sign in as `admin`. Open **Variables** and click the eye icon next to `ADMIN_PASSWORD`. Without Zeabur OSS, read Secret `openlist-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret openlist-secrets -o jsonpath='{.data.admin-password}' | base64 -d
    ```
 
    OpenList sets this password again at every restart, so a password changed in the web page is lost. To change it, edit the Secret and restart (see Configuration).
-3. For offline downloads, the Aria2 token is in the same Secret, key `aria2-password`. Open it the same way, or with kubectl:
+3. For offline downloads, the Aria2 token is in the same Secret, key `aria2-password`. On **Variables**, it is `ARIA2_RPC_SECRET`. With kubectl:
 
    ```sh
    kubectl -n <namespace> get secret openlist-secrets -o jsonpath='{.data.aria2-password}' | base64 -d
@@ -26,7 +26,7 @@ This template runs one OpenList instance behind your domain. The administrator p
 
 ### Change the administrator password
 
-On the service's **Variables** tab, click `openlist-secrets`, enter a new value for `admin-password`, then review and apply. Then click **Restart** at the top of the service page, so OpenList reads the new value.
+On the service's **Variables** tab, click **Edit**, then **Edit in the secret** below `ADMIN_PASSWORD`. Enter a new value for `admin-password`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes.
 
 ### Use offline downloads
 
