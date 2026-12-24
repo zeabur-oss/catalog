@@ -71,11 +71,12 @@ const TRAEFIK: [(&str, &str); 3] = [
 ];
 
 /// A route to Traefik's own `noop` service. The middlewares of an entry point run only for a
-/// request that matches a route.
+/// request that matches a route. RKE2's Traefik ignores a route without a class.
 const ROUTE: &str = "apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata: {name: crowdsec, namespace: catalog-smoke}
 spec:
+  ingressClassName: traefik
   entryPoints: [web]
   routes:
     - kind: Rule
@@ -86,8 +87,7 @@ spec:
 /// What `noop` answers.
 const SERVED: u16 = 418;
 
-/// Traefik serves a request through the bouncer and writes it to the JSON access log that the
-/// agents read.
+/// Traefik writes a request to the JSON access log that the agents read.
 async fn traefik_logs_requests(ctx: &mut Context<'_>) -> Result {
     const PATH: &str = "/catalog-e2e-crowdsec";
     let mut found = None;
@@ -100,8 +100,9 @@ async fn traefik_logs_requests(ctx: &mut Context<'_>) -> Result {
     }
     let (namespace, service) = found.ok_or("no Traefik Service")?;
     let name = service.name_any();
-    ctx.apply_custom(ROUTE).await?;
-    answers(ctx, namespace, &name, PATH, SERVED).await?;
+    // Traefik does not log a request to an internal service such as `noop`, so this one comes
+    // before the route.
+    answers(ctx, namespace, &name, PATH, 404).await?;
     let selector = service
         .spec
         .and_then(|spec| spec.selector)
@@ -140,6 +141,8 @@ async fn blocks_only_when_on(
 ) -> Result {
     // A port-forward reaches Traefik from the Pod's own loopback.
     const CLIENT: &str = "127.0.0.1";
+    ctx.apply_custom(ROUTE).await?;
+    answers(ctx, namespace, service, path, SERVED).await?;
     cscli(ctx, ["cscli", "decisions", "add", "--ip", CLIENT]).await?;
     answers(ctx, namespace, service, path, 403).await?;
     let kind = GroupVersionKind::gvk("traefik.io", "v1alpha1", "Middleware");
