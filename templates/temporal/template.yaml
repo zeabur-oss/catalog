@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: Temporal
+  # renovate: depName=docker.io/temporalio/server
+  version: "1.33.0"
+  summary: Run background jobs that retry and continue after a crash, with a web UI to follow them.
+  locales:
+    zh-TW:
+      summary: "執行會自動重試、當機後能接著跑的背景工作，並用網頁介面查看進度。"
+    zh-CN:
+      summary: "运行会自动重试、崩溃后能接着跑的后台任务，并用网页界面查看进度。"
+  # Temporal is MIT; its PostgreSQL runs on CloudNativePG.
+  license: MIT AND PostgreSQL AND Apache-2.0
+  homepage: https://temporal.io/
+  docs: https://docs.temporal.io/
+
+requires:
+  - {component: cloudnative-pg}
+
+security:
+  summary: "The containers run as UID 1000 with a read-only root filesystem, no service-account token and all extra capabilities dropped. The server and the web UI have no sign-in. Only Pods in the same project can reach them."
+  locales:
+    zh-TW:
+      summary: "容器以 UID 1000 執行，根檔案系統唯讀，沒有服務帳號權杖，多餘的權限都拿掉了。伺服器和網頁介面都沒有登入驗證，只有同一個專案裡的 Pod 連得到。"
+    zh-CN:
+      summary: "容器以 UID 1000 运行，根文件系统只读，没有服务账号令牌，多余的权限都去掉了。服务器和网页界面都没有登录验证，只有同一个项目里的 Pod 能连接。"
+  unauthenticated: [temporal, temporal-ui]
+  risks:
+    - risk: "Every Pod in the project can read, start and stop all workflows, because Temporal has no sign-in here."
+      mitigation: "There is no public domain. Install Temporal in the project of the apps that use it, and do not add a public domain to temporal or temporal-ui."
+      locales:
+        zh-TW:
+          risk: "Temporal 在這裡沒有登入驗證，專案裡的每個 Pod 都能讀取、啟動和停止所有工作流程。"
+          mitigation: "這個範本沒有公開網域。請把 Temporal 裝在使用它的應用程式所在的專案，也不要替 temporal 或 temporal-ui 加上公開網域。"
+        zh-CN:
+          risk: "Temporal 在这里没有登录验证，项目里的每个 Pod 都能读取、启动和停止所有工作流。"
+          mitigation: "这个模板没有公开域名。请把 Temporal 装在使用它的应用所在的项目，也不要给 temporal 或 temporal-ui 添加公开域名。"
+    - risk: "The CloudNativePG database instances call the Kubernetes API with an identity that the operator creates."
+      mitigation: "The cloudnative-pg component creates the RBAC permissions for each cluster. The Temporal Pods have no token."
+      locales:
+        zh-TW:
+          risk: "CloudNativePG 的資料庫實例會用 operator 建立的身分呼叫 Kubernetes API。"
+          mitigation: "cloudnative-pg 元件會為每個叢集建立對應的 RBAC 權限。Temporal 的 Pod 沒有權杖。"
+        zh-CN:
+          risk: "CloudNativePG 的数据库实例会用 operator 创建的身份调用 Kubernetes API。"
+          mitigation: "cloudnative-pg 组件会为每个集群创建对应的 RBAC 权限。Temporal 的 Pod 没有令牌。"
