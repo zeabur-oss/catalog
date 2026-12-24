@@ -1,0 +1,235 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/keycloak/
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: keycloak
+        app.kubernetes.io/name: keycloak
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: prepare
+        image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+        command:
+        - bash
+        - -c
+        - |
+          set -e
+          # Keycloak writes its build result into this directory at start.
+          cp /opt/keycloak/lib/quarkus/* /quarkus/
+          echo "waiting for the database"
+          until (exec 3<>/dev/tcp/keycloak-db-rw/5432) 2>/dev/null; do sleep 2; done
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        volumeMounts:
+        - name: quarkus
+          mountPath: /quarkus
+      containers:
+      - name: keycloak
+        image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+        args: [start]
+        ports:
+        - name: http
+          containerPort: 8080
+        - name: management
+          containerPort: 9000
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 200m
+            memory: 768Mi
+          limits:
+            cpu: '2'
+            memory: 2Gi
+        env:
+        - name: DOMAIN
+          value: 'example.com'
+        - name: KC_HOSTNAME
+          value: https://$(DOMAIN)
+        - name: KC_HTTP_ENABLED
+          value: 'true'
+        - name: KC_PROXY_HEADERS
+          value: xforwarded
+        - name: KC_BOOTSTRAP_ADMIN_USERNAME
+          value: admin
+        - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: keycloak-secrets
+              key: admin-password
+        - name: KC_DB
+          value: postgres
+        - name: KC_DB_URL_HOST
+          value: keycloak-db-rw
+        - name: KC_DB_URL_DATABASE
+          value: keycloak
+        - name: KC_DB_USERNAME
+          value: keycloak
+        - name: KC_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: keycloak-db-app
+              key: password
+        - name: KC_DB_TLS_MODE
+          value: verify-server
+        - name: KC_DB_TLS_TRUST_STORE_FILE
+          value: /db-ca/ca.crt
+        - name: KC_DB_POOL_MAX_SIZE
+          value: '20'
+        # One replica needs no cluster of caches.
+        - name: KC_CACHE
+          value: local
+        - name: KC_HEALTH_ENABLED
+          value: 'true'
+        volumeMounts:
+        - name: quarkus
+          mountPath: /opt/keycloak/lib/quarkus
+        - name: data
+          mountPath: /opt/keycloak/data
+        - name: tmp
+          mountPath: /tmp
+        - name: db-ca
+          mountPath: /db-ca
+          readOnly: true
+        startupProbe:
+          httpGet:
+            path: /health/started
+            port: management
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: management
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: management
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+      volumes:
+      - name: quarkus
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: data
+        emptyDir:
+          sizeLimit: 512Mi
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: db-ca
+        secret:
+          secretName: keycloak-db-ca
+          items:
+          - {key: ca.crt, path: ca.crt}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+spec:
+  selector:
+    app.kubernetes.io/name: keycloak
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: keycloak
+  annotations:
+    cert-manager.io/cluster-issuer: 'letsencrypt'
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: ['example.com']
+    secretName: keycloak-tls
+  rules:
+  - host: 'example.com'
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: keycloak
+            port:
+              number: 8080
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: keycloak-db
+spec:
+  inheritedMetadata:
+    labels:
+      templates.zeabur.com/template: keycloak
+  instances: 1
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: postgresql-standard-trixie
+    major: 19
+  enableSuperuserAccess: false
+  enablePDB: true
+  postgresUID: 26
+  postgresGID: 26
+  seccompProfile:
+    type: RuntimeDefault
+  bootstrap:
+    initdb:
+      database: keycloak
+      owner: keycloak
+      encoding: UTF8
+  storage:
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: '1'
+      memory: 1Gi
+  postgresql:
+    parameters:
+      shared_buffers: 128MB
+      max_connections: '100'

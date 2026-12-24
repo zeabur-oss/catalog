@@ -1,0 +1,88 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: Keycloak
+  # renovate: depName=quay.io/keycloak/keycloak
+  version: "26.8.4"
+  summary: One sign-in for all your apps, with OpenID Connect, SAML and an administrator account ready.
+  locales:
+    zh-TW:
+      summary: "讓所有應用程式共用一套登入，支援 OpenID Connect 和 SAML，管理員帳號已經建好。"
+    zh-CN:
+      summary: "让所有应用共用一套登录，支持 OpenID Connect 和 SAML，管理员账号已经建好。"
+  # Keycloak is Apache-2.0; its PostgreSQL runs on CloudNativePG.
+  license: Apache-2.0 AND PostgreSQL
+  homepage: https://www.keycloak.org/
+  docs: https://www.keycloak.org/documentation
+
+requires:
+  - {component: traefik}
+  - {component: cert-manager}
+  - {component: cloudnative-pg}
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as auth.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 auth.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 auth.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: keycloak}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+      - target: {group: apps, kind: Deployment, name: keycloak}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: keycloak}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: adminPassword
+    label: Administrator password
+    description: The password of the first administrator, admin.
+    locales:
+      zh-TW: {label: 管理員密碼, description: "第一個管理員 admin 的密碼。"}
+      zh-CN: {label: 管理员密码, description: "第一个管理员 admin 的密码。"}
+    generate: {type: random, bytes: 24, encoding: base64url}
+    secretRef: {name: keycloak-secrets, key: admin-password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{32}$'}
+
+security:
+  summary: "Keycloak runs as UID 1000 in production mode with a read-only root filesystem, no service-account token and all extra capabilities dropped. Outbound traffic is not limited. Its health checks are on a port that the domain does not reach."
+  locales:
+    zh-TW:
+      summary: "Keycloak 以 UID 1000 用正式環境模式執行，根檔案系統唯讀，沒有服務帳號權杖，多餘的權限都拿掉了。對外連線沒有限制。健康檢查在另一個連接埠，從網域連不到。"
+    zh-CN:
+      summary: "Keycloak 以 UID 1000 用生产模式运行，根文件系统只读，没有服务账号令牌，多余的权限都去掉了。对外连接没有限制。健康检查在另一个端口，从域名访问不到。"
+  risks:
+    - risk: "The admin console is on the public domain, and an administrator controls the sign-in of every connected app."
+      mitigation: "The first password is random. Create your own administrator with a one-time code, delete the user admin, and add an IP limit for the domain when only your office needs the console."
+      locales:
+        zh-TW:
+          risk: "管理主控台在公開網域上，管理員能控制每個已連接應用程式的登入。"
+          mitigation: "第一組密碼是隨機產生的。請建立自己的管理員帳號並開啟一次性驗證碼，再刪除使用者 admin。只有辦公室需要主控台時，替網域加上 IP 限制。"
+        zh-CN:
+          risk: "管理控制台在公开域名上，管理员能控制每个已连接应用的登录。"
+          mitigation: "第一个密码是随机生成的。请创建自己的管理员账号并开启一次性验证码，再删除用户 admin。只有办公室需要控制台时，为域名加上 IP 限制。"
+    - risk: "The CloudNativePG database instances call the Kubernetes API with an identity that the operator creates."
+      mitigation: "The cloudnative-pg component creates the RBAC permissions for each cluster. The Keycloak Pod has no token."
+      locales:
+        zh-TW:
+          risk: "CloudNativePG 的資料庫實例會用 operator 建立的身分呼叫 Kubernetes API。"
+          mitigation: "cloudnative-pg 元件會為每個叢集建立對應的 RBAC 權限。Keycloak 的 Pod 沒有權杖。"
+        zh-CN:
+          risk: "CloudNativePG 的数据库实例会用 operator 创建的身份调用 Kubernetes API。"
+          mitigation: "cloudnative-pg 组件会为每个集群创建对应的 RBAC 权限。Keycloak 的 Pod 没有令牌。"
