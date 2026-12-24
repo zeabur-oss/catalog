@@ -1,0 +1,103 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: Verdaccio
+  # renovate: depName=docker.io/verdaccio/verdaccio
+  version: "6.11.5"
+  summary: A private npm registry for your own packages, which also passes on the packages of npmjs.org.
+  locales:
+    zh-TW:
+      summary: "放自家套件的私有 npm registry，也能轉送 npmjs.org 的套件。"
+    zh-CN:
+      summary: "存放自家包的私有 npm registry，也能转发 npmjs.org 的包。"
+  license: MIT
+  homepage: https://verdaccio.org/
+  docs: https://verdaccio.org/docs/what-is-verdaccio
+
+requires: [{component: traefik}, {component: cert-manager}]
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: verdaccio}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: verdaccio}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: password
+    description: Password of the user admin, for npm login and the web page.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: verdaccio-secrets, key: password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    Verdaccio runs without root rights and with a read-only filesystem. Nobody
+    can sign up, and people must sign in to install or publish a package.
+  locales:
+    zh-TW:
+      summary: "Verdaccio 不用 root 權限執行，根檔案系統唯讀。外人不能註冊，安裝和發布套件都要先登入。"
+    zh-CN:
+      summary: "Verdaccio 不用 root 权限运行，根文件系统只读。外人不能注册，安装和发布包都要先登录。"
+  risks:
+    - risk: >-
+        Every user can publish and delete every package. Whoever gets a
+        password or an npm token can put harmful code into your packages.
+      mitigation: >-
+        Keep the token in the secret store of your CI, not in the repository.
+        To limit who can publish, name the users under packages in the config
+        file.
+      locales:
+        zh-TW:
+          risk: "每個使用者都能發布和刪除所有套件。拿到密碼或 npm 權杖的人，可以把有害的程式碼放進你的套件。"
+          mitigation: "權杖要放在 CI 的機密變數，不要放進儲存庫。要限制誰能發布，在設定檔的 packages 填上使用者名稱。"
+        zh-CN:
+          risk: "每个用户都能发布和删除所有包。拿到密码或 npm 令牌的人，可以把有害的代码放进你的包。"
+          mitigation: "令牌要放在 CI 的机密变量，不要放进仓库。要限制谁能发布，在配置文件的 packages 填上用户名。"
+    - risk: >-
+        Verdaccio also asks npmjs.org for each package. Someone can publish a
+        package there with the name of one of yours and a higher version, and
+        your builds may then install it.
+      mitigation: >-
+        Publish your packages under one scope, such as @yourcompany, and stop
+        asking npmjs.org for that scope. The README shows how.
+      locales:
+        zh-TW:
+          risk: "Verdaccio 也會向 npmjs.org 查詢每個套件。有人可能在那裡發布同名而版本更高的套件，你的建置就可能裝到它。"
+          mitigation: "自家套件都放在同一個 scope，例如 @yourcompany，並讓這個 scope 不再查詢 npmjs.org。做法見說明。"
+        zh-CN:
+          risk: "Verdaccio 也会向 npmjs.org 查询每个包。有人可能在那里发布同名而版本更高的包，你的构建就可能装到它。"
+          mitigation: "自家的包都放在同一个 scope，例如 @yourcompany，并让这个 scope 不再查询 npmjs.org。做法见说明。"
+    - risk: >-
+        One volume holds your packages, the users and a copy of each package
+        from npmjs.org. If it is lost, your own packages are lost. If it is
+        full, publishing fails.
+      mitigation: >-
+        Keep the source of your packages in Git, and make the volume larger
+        before it is full.
+      locales:
+        zh-TW:
+          risk: "自家套件、使用者和 npmjs.org 套件的複本都存在同一個磁碟區。磁碟區遺失，自家套件就會不見；磁碟區滿了，就不能發布。"
+          mitigation: "套件的原始碼要保存在 Git，並在磁碟區滿之前加大容量。"
+        zh-CN:
+          risk: "自家的包、用户和从 npmjs.org 下载的包都存在同一个卷。卷丢失，自家的包就会丢失；卷满了，就不能发布。"
+          mitigation: "包的源代码要保存在 Git，并在卷满之前扩大容量。"
