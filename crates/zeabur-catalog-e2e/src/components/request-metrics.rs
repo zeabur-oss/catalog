@@ -72,6 +72,14 @@ async fn check(ctx: &mut Context<'_>) -> Result {
         );
         metric(ctx, &latency, &format!(r#","{slow}"]"#)).await?;
     }
+    // A namespace that got no request is counted too, for a reader held to that namespace.
+    ctx.create_namespace("quiet", "baseline").await?;
+    metric(
+        ctx,
+        r#"service_requests_counted{namespace="quiet"}"#,
+        r#","1"]"#,
+    )
+    .await?;
     // A person's own rules, in any namespace, still run in the other vmalert.
     metric(ctx, "catalog_e2e_own_rule", r#","7"]"#).await
 }

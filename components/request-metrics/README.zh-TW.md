@@ -20,6 +20,7 @@
 | --- | --- | --- |
 | `service_requests` | 一分鐘內的請求數 | `namespace`、`service`、`code`（例如 `2xx`、`5xx`） |
 | `service_request_duration_seconds_bucket` | 一分鐘內的請求數，依花費時間分組 | 同上，再加 `vmrange` |
+| `service_requests_counted` | 有統計的每一分鐘都是 `1` | `namespace` |
 
 每個值是那一分鐘的總數，不是累計值，所以要用 `sum_over_time` 把各分鐘加起來。先轉發 VictoriaMetrics 的連接埠再查詢：
 
@@ -48,6 +49,8 @@ curl localhost:8428/api/v1/query --data-urlencode 'query=histogram_quantile(0.95
 WebSocket 連線在關閉時算一個請求，`code` 是 `0`，花費時間是連線開著的時間。加上 `code!="0"` 就能排除。
 
 每一分鐘只統計一次，時間是那一分鐘結束後的 30 到 90 秒。更晚才送到 VictoriaLogs 的日誌不會計入。統計時讀不到 VictoriaLogs（例如它正在重新啟動），那一分鐘就沒有資料。
+
+沒有請求的那一分鐘，`service_requests` 也沒有資料。要分辨是沒有請求還是沒有統計，請看 `service_requests_counted`：每個 Namespace 都有這個序列，沒有請求時也有。如果超過三分鐘沒有新的值，就是統計停了。
 
 ## 移除
 
