@@ -11,7 +11,7 @@ use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use kube::config::{KubeConfigOptions, Kubeconfig};
 use kube::discovery::{self, ApiGroup, Discovery, Scope};
 use kube::{Api, Client, Config};
-use kube_core::params::{DeleteParams, ListParams, Patch, PatchParams, Preconditions};
+use kube_core::params::{DeleteParams, ListParams, Patch, PatchParams};
 use kube_core::response::StatusSummary;
 use kube_core::{ApiResource, DynamicObject, Request, Status};
 use serde::Deserialize;
@@ -132,20 +132,6 @@ impl KubeCluster {
                 result => return result,
             }
         }
-    }
-
-    pub(crate) async fn delete_with(
-        &self,
-        resource: &ApiResource,
-        namespace: Option<&str>,
-        name: &str,
-        params: &DeleteParams,
-    ) -> Result<Written, ClusterError> {
-        let api = self.api(resource, namespace);
-        let request = Request::new(api.resource_url())
-            .delete(name, params)
-            .map_err(|e| ClusterError::Decode(e.to_string()))?;
-        self.send(request).await
     }
 
     async fn send(&self, request: http::Request<Vec<u8>>) -> Result<Written, ClusterError> {
@@ -289,15 +275,13 @@ impl Cluster for KubeCluster {
         resource: &ApiResource,
         namespace: Option<&str>,
         name: &str,
-        preconditions: &Preconditions,
-        dry_run: bool,
+        params: &DeleteParams,
     ) -> Result<Written, ClusterError> {
-        let params = DeleteParams {
-            dry_run,
-            preconditions: Some(preconditions.clone()),
-            ..DeleteParams::background()
-        };
-        self.delete_with(resource, namespace, name, &params).await
+        let api = self.api(resource, namespace);
+        let request = Request::new(api.resource_url())
+            .delete(name, params)
+            .map_err(|e| ClusterError::Decode(e.to_string()))?;
+        self.send(request).await
     }
 }
 

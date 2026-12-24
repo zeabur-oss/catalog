@@ -19,9 +19,12 @@
 
 use k8s_openapi::Resource as _;
 use k8s_openapi::api::core::v1::Namespace;
+use kube_core::ApiResource;
+use kube_core::params::DeleteParams;
 
 use crate::cluster::{Cluster, ClusterError, Written};
 use crate::install::Refusal;
+use crate::objects::HelmChart;
 use crate::plan::{Op, Place, Plan, Write};
 use crate::progress::Progress;
 
@@ -128,13 +131,17 @@ pub async fn apply_next(cluster: &impl Cluster, plan: &Plan) -> Result<Applied, 
                         .await
                 }
                 Op::Delete(Some(preconditions)) => {
+                    let params = DeleteParams {
+                        dry_run,
+                        preconditions: Some(preconditions.clone()),
+                        ..cascade(&place.resource)
+                    };
                     cluster
                         .delete(
                             &place.resource,
                             place.namespace.as_deref(),
                             &place.name,
-                            preconditions,
-                            dry_run,
+                            &params,
                         )
                         .await
                 }
@@ -167,11 +174,31 @@ pub async fn apply_next(cluster: &impl Cluster, plan: &Plan) -> Result<Applied, 
     })
 }
 
+/// How the deletion of an object of `resource` treats its dependents.
+///
+/// In the foreground, the object stays until the dependents that block its deletion are gone
+/// [k8s-foreground]. An operator makes a workload from a custom resource, so a removal that sees
+/// the custom resource gone also knows that the workload is gone.
+///
+/// A `HelmChart` goes in the background. Its finalizer already keeps it until helm-controller
+/// uninstalled the release, with a Job that the `HelmChart` owns [helm-controller]. In a
+/// foreground deletion, the `HelmChart` can go while the release stays.
+///
+/// [k8s-foreground]: https://kubernetes.io/docs/concepts/architecture/garbage-collection/#foreground-deletion
+/// [helm-controller]: https://github.com/k3s-io/helm-controller/blob/master/pkg/controllers/chart/chart.go
+fn cascade(resource: &ApiResource) -> DeleteParams {
+    if resource.group == HelmChart::GROUP && resource.kind == HelmChart::KIND {
+        DeleteParams::background()
+    } else {
+        DeleteParams::foreground()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use k8s_openapi::api::core::v1::ConfigMap;
-    use kube_core::params::Preconditions;
-    use kube_core::{ApiResource, DynamicObject, Status};
+    use kube_core::params::{Preconditions, PropagationPolicy};
+    use kube_core::{DynamicObject, Status};
 
     use super::*;
     use crate::cluster::fake::{self, FakeCluster, ready};
@@ -413,6 +440,14 @@ mod tests {
                 entry("ConfigMap", "kept", false),
             ]
         );
+    }
+
+    /// Given a `HelmChart`, when it is deleted, then the deletion is in the background: in the
+    /// foreground, the `HelmChart` can go while its release stays.
+    #[test]
+    fn a_helm_chart_is_deleted_in_the_background() {
+        let policy = cascade(&resource::<HelmChart>()).propagation_policy;
+        assert!(matches!(policy, Some(PropagationPolicy::Background)));
     }
 
     /// Given a step with a release's `HelmChart` objects and its person's layer, when it is
