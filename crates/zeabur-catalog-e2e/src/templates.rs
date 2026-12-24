@@ -183,6 +183,7 @@ mod phpmyadmin;
 mod postgresql;
 #[path = "templates/postgresql-pgvector.rs"]
 mod postgresql_pgvector;
+mod prometheus;
 mod qdrant;
 mod rsshub;
 mod searxng;
@@ -245,6 +246,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "phpmyadmin" => phpmyadmin::test(store),
         "postgresql" => postgresql::test(store),
         "postgresql-pgvector" => postgresql_pgvector::test(store),
+        "prometheus" => prometheus::test(store),
         "qdrant" => qdrant::test(store),
         "rsshub" => rsshub::test(store),
         "searxng" => searxng::test(store),

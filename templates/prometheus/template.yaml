@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: Prometheus
+  # renovate: depName=prom/prometheus
+  version: "v3.17.0"
+  summary: Collects the metrics of the apps in one project and answers queries about them.
+  locales:
+    zh-TW:
+      summary: "收集單一專案裡各個應用程式的指標，並提供查詢。"
+    zh-CN:
+      summary: "收集单个项目里各个应用的指标，并提供查询。"
+  license: Apache-2.0
+  homepage: https://prometheus.io/
+  docs: https://prometheus.io/docs/prometheus/latest/getting_started/
+
+inputs:
+  - name: storage
+    label: Disk space
+    description: Size of the volume that keeps the metrics, such as 10Gi.
+    locales:
+      zh-TW: {label: 磁碟空間, description: "存放指標的磁碟區大小，例如 10Gi。"}
+      zh-CN: {label: 磁盘空间, description: "存放指标的卷大小，例如 10Gi。"}
+    required: false
+    schema: {type: string, pattern: '^[1-9][0-9]{0,5}(Mi|Gi|Ti)$', default: 10Gi}
+    patches:
+      - target: {kind: PersistentVolumeClaim, name: prometheus-data}
+        patch:
+          - {op: replace, path: /spec/resources/requests/storage, value: $value}
+  - name: memoryLimit
+    label: Memory limit
+    description: The most memory Prometheus may use, such as 512Mi or 1Gi. At least 128Mi. More metrics need more memory.
+    locales:
+      zh-TW: {label: 記憶體上限, description: "Prometheus 最多可以用多少記憶體，例如 512Mi 或 1Gi，最少 128Mi。指標越多，需要的記憶體越多。"}
+      zh-CN: {label: 内存上限, description: "Prometheus 最多可以用多少内存，例如 512Mi 或 1Gi，最少 128Mi。指标越多，需要的内存越多。"}
+    required: false
+    schema: {type: string, maxLength: 12, pattern: '^((12[89]|1[3-9][0-9]|[2-9][0-9]{2}|[1-9][0-9]{3,5})Mi|[1-9][0-9]{0,3}Gi)$', default: 512Mi}
+    patches:
+      - target: {group: apps, kind: Deployment, name: prometheus}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/resources/limits/memory, value: $value}
+
+security:
+  summary: >-
+    The container runs as UID 65534 with a read-only root filesystem, no
+    Kubernetes token and no extra system privileges. Prometheus has no
+    sign-in, so only apps in the same project can reach it.
+  locales:
+    zh-TW:
+      summary: "以 UID 65534 執行，根檔案系統唯讀，沒有 Kubernetes 權杖，也沒有額外的系統權限。Prometheus 沒有登入機制，所以只有同一個專案裡的應用程式連得到。"
+    zh-CN:
+      summary: "以 UID 65534 运行，根文件系统只读，没有 Kubernetes 令牌，也没有额外的系统权限。Prometheus 没有登录机制，所以只有同一个项目里的应用能访问。"
+  unauthenticated: [prometheus]
+  risks:
+    - risk: >-
+        Prometheus has no sign-in. Every app in the project can read all
+        metrics and the configuration, except the passwords in it.
+      mitigation: >-
+        A NetworkPolicy refuses connections from other projects and from the
+        ingress, so a public domain does not work either. This needs a cluster
+        network that enforces NetworkPolicy. Apps cannot change or delete
+        metrics, because those endpoints are off.
+      locales:
+        zh-TW:
+          risk: "Prometheus 沒有登入機制。專案裡的每個應用程式都能讀取所有指標和設定，但看不到設定裡的密碼。"
+          mitigation: "NetworkPolicy 會擋下其他專案和 ingress 的連線，所以加了公開網域也連不到。叢集的網路要支援 NetworkPolicy 才有效。修改和刪除指標的端點都已關閉。"
+        zh-CN:
+          risk: "Prometheus 没有登录机制。项目里的每个应用都能读取所有指标和配置，但看不到配置里的密码。"
+          mitigation: "NetworkPolicy 会拦下其他项目和 ingress 的连接，所以加了公开域名也访问不了。集群的网络要支持 NetworkPolicy 才有效。修改和删除指标的端点都已关闭。"
+    - risk: >-
+        There is one copy of the metrics on one volume, and no backup.
+        Nothing is collected while Prometheus restarts.
+      mitigation: >-
+        Back up the volume if you cannot lose the history.
+      locales:
+        zh-TW:
+          risk: "指標只有一份，放在一個磁碟區裡，也沒有備份。Prometheus 重新啟動時不會收集指標。"
+          mitigation: "不能失去歷史指標時，請備份磁碟區。"
+        zh-CN:
+          risk: "指标只有一份，放在一个卷里，也没有备份。Prometheus 重启时不会收集指标。"
+          mitigation: "不能失去历史指标时，请备份卷。"
