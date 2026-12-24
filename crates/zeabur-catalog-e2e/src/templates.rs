@@ -155,6 +155,7 @@ mod hedgedoc;
 mod hermes_agent;
 mod keycloak;
 mod langbot;
+mod langfuse;
 mod librechat;
 mod listmonk;
 mod litellm;
@@ -235,6 +236,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "hermes-agent" => hermes_agent::test(store),
         "keycloak" => keycloak::test(store),
         "langbot" => langbot::test(store),
+        "langfuse" => langfuse::test(store),
         "librechat" => librechat::test(store),
         "listmonk" => listmonk::test(store),
         "litellm" => litellm::test(store),
