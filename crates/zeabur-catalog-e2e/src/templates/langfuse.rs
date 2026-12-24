@@ -9,7 +9,7 @@ use crate::{Result, S3};
 
 /// Sends a span with the API keys and reads it back. On the way it passes
 /// the file storage, the queue, the worker and `ClickHouse`.
-const TRACE: &str = r#"
+const TRACE: &str = r"
 const base = 'http://localhost:3000/api/public';
 const key = process.env.LANGFUSE_INIT_PROJECT_PUBLIC_KEY + ':' + process.env.LANGFUSE_INIT_PROJECT_SECRET_KEY;
 const headers = { 'content-type': 'application/json', authorization: 'Basic ' + Buffer.from(key).toString('base64') };
@@ -30,7 +30,15 @@ const scope = { name: 'langfuse-sdk', version: '4.0.0' };
     await new Promise((r) => setTimeout(r, 2000));
   }
 })().catch((e) => { console.error(e); process.exit(1); });
-"#;
+";
+
+/// Connects to a port that asks for no password. An open port fails the test.
+const CLOSED_PORT: &str = r"
+const [host, port] = process.argv.slice(1);
+const s = require('node:net').connect({ host, port, timeout: 5000 });
+s.on('connect', () => { console.error(`${host}:${port} is open`); process.exit(1); });
+s.on('timeout', () => process.exit(0)).on('error', () => process.exit(0));
+";
 
 /// The test fixture and its functional check.
 pub(super) fn test(_store: &S3) -> TemplateTest {
@@ -91,5 +99,17 @@ async fn check(ctx: &Context<'_>) -> Result {
         .ok_or("langfuse has no Pod")?;
     ctx.exec(&pod.name_any(), "langfuse", ["node", "-e", TRACE], 300)
         .await?;
+    // Passwordless-ports-closed.
+    for (name, port) in [("langfuse-dragonfly-0", "9999"), ("langfuse-s3-0", "18333")] {
+        let ip = ctx.pods().get(name).await?.status.and_then(|s| s.pod_ip);
+        let ip = ip.ok_or_else(|| format!("{name} has no address"))?;
+        ctx.exec(
+            &pod.name_any(),
+            "langfuse",
+            ["node", "-e", CLOSED_PORT, &ip, port],
+            60,
+        )
+        .await?;
+    }
     Ok(())
 }
