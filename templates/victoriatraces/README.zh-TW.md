@@ -39,7 +39,7 @@
    ```
 
    接著打開 `http://localhost:10428/select/vmui/`，用 `admin` 登入，查詢 `{resource_attr:service.name="my-app"}`。幾秒後會列出應用程式的 span，也就是追蹤裡的每一步。
-5. 在 Grafana 查看追蹤。在同一個專案安裝 `grafana` 範本，打開 **Connections** → **Data sources**，新增 **Jaeger**，網址填 `http://victoriatraces:10428/select/jaeger`。驗證方式選 **Basic authentication**，填 `admin` 和密碼。接著打開 **Explore**，在 **Service Name** 選你的應用程式。
+5. 在 Grafana 查看追蹤。在同一個專案安裝 `grafana` 範本，**VictoriaTraces 資料來源**填 `victoriatraces`。表單不會問密碼，Grafana 會自己從機密變數讀取。已經裝好 Grafana 的話，在 Grafana 打開 **Connections** → **Data sources**，新增 **Jaeger**，網址填 `http://victoriatraces:10428/select/jaeger`，驗證方式選 **Basic authentication**，再填 `admin` 和密碼。接著打開 **Explore**，在 **Service Name** 選你的應用程式。
 
 ## 設定
 

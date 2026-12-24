@@ -30,7 +30,7 @@ Prometheus 只會主動收集。想讓應用程式把指標送過來，請用 `v
 
 ### 在 Grafana 顯示指標
 
-在 Grafana 新增 **Prometheus** 類型的資料來源，網址填 `http://prometheus:9090`，不用設定驗證。Grafana 要在同一個專案裡。詳見 Prometheus 文件的 [Grafana support](https://prometheus.io/docs/visualization/grafana/)。
+在同一個專案安裝 `grafana` 範本，**Prometheus 資料來源**填 `prometheus`。專案裡已經有 Grafana 的話，新增 **Prometheus** 類型的資料來源，網址填 `http://prometheus:9090`，不用設定驗證。詳見 Prometheus 文件的 [Grafana support](https://prometheus.io/docs/visualization/grafana/)。
 
 ### 應用程式需要密碼，或指標在別的路徑
 

@@ -32,7 +32,7 @@ Loki 不会自己去收集应用打印出来的内容。应用要主动发送日
    ```
 
    结果会有你的应用，例如 `"data":["my-app"]`。
-4. 在 Grafana 看日志。在同一个项目安装 `grafana` 模板，打开 **Connections** → **Data sources**，添加 **Loki**，网址填 `http://loki:3100`，不用设置验证。然后打开 **Explore**，输入这个查询：
+4. 在 Grafana 看日志。在同一个项目安装 `grafana` 模板，**Loki 数据源**填 `loki`。已经装好 Grafana 的话，在 Grafana 打开 **Connections** → **Data sources**，添加 **Loki**，网址填 `http://loki:3100`，不用设置验证。然后打开 **Explore**，输入这个查询：
 
    ```logql
    {service_name="my-app"}

@@ -32,7 +32,7 @@ Loki does not collect what your apps print. An app must send its logs, for examp
    ```
 
    The answer names your app, such as `"data":["my-app"]`.
-4. Read the logs in Grafana. Install the `grafana` template in the same project, open **Connections** → **Data sources**, and add **Loki** with the URL `http://loki:3100` and no authentication. Then open **Explore** and enter this query:
+4. Read the logs in Grafana. Install the `grafana` template in the same project and enter `loki` under **Loki data source**. If Grafana is already installed, open **Connections** → **Data sources** there and add **Loki** with the URL `http://loki:3100` and no authentication. Then open **Explore** and enter this query:
 
    ```logql
    {service_name="my-app"}

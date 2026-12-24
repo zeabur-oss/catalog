@@ -67,7 +67,7 @@ curl -u 'admin:<password>' -d 'orders_total{shop="demo"} 42' http://victoriametr
 
 ### 在 Grafana 显示指标
 
-在 Grafana 添加 **Prometheus** 类型的数据源。网址填 `http://victoriametrics:8428`，验证方式选 **Basic authentication**，再填 `admin` 和密码。Grafana 要在同一个项目里。详见 VictoriaMetrics 文档的 [Grafana](https://docs.victoriametrics.com/victoriametrics/integrations/grafana/)。
+在同一个项目安装 `grafana` 模板，**VictoriaMetrics 数据源**填 `victoriametrics`。表单不会问密码，Grafana 会自己从机密变量读取。项目里已经有 Grafana 的话，添加 **Prometheus** 类型的数据源，网址填 `http://victoriametrics:8428`，验证方式选 **Basic authentication**，再填 `admin` 和密码。详见 VictoriaMetrics 文档的 [Grafana](https://docs.victoriametrics.com/victoriametrics/integrations/grafana/)。
 
 ### 收集需要密码的应用
 

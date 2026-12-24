@@ -30,7 +30,7 @@ Prometheus 只会主动收集。想让应用把指标发过来，请用 `victori
 
 ### 在 Grafana 显示指标
 
-在 Grafana 添加 **Prometheus** 类型的数据源，网址填 `http://prometheus:9090`，不用设置验证。Grafana 要在同一个项目里。详见 Prometheus 文档的 [Grafana support](https://prometheus.io/docs/visualization/grafana/)。
+在同一个项目安装 `grafana` 模板，**Prometheus 数据源**填 `prometheus`。项目里已经有 Grafana 的话，添加 **Prometheus** 类型的数据源，网址填 `http://prometheus:9090`，不用设置验证。详见 Prometheus 文档的 [Grafana support](https://prometheus.io/docs/visualization/grafana/)。
 
 ### 应用需要密码，或指标在别的路径
 

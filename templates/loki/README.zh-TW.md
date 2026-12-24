@@ -32,7 +32,7 @@ Loki 不會自己去收集應用程式印出來的內容。應用程式要主動
    ```
 
    結果會有你的應用程式，例如 `"data":["my-app"]`。
-4. 在 Grafana 看日誌。在同一個專案安裝 `grafana` 範本，打開 **Connections** → **Data sources**，新增 **Loki**，網址填 `http://loki:3100`，不用設定驗證。接著打開 **Explore**，輸入這個查詢：
+4. 在 Grafana 看日誌。在同一個專案安裝 `grafana` 範本，**Loki 資料來源**填 `loki`。已經裝好 Grafana 的話，在 Grafana 打開 **Connections** → **Data sources**，新增 **Loki**，網址填 `http://loki:3100`，不用設定驗證。接著打開 **Explore**，輸入這個查詢：
 
    ```logql
    {service_name="my-app"}
