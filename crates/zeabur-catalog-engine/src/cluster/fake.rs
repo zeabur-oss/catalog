@@ -72,6 +72,7 @@ struct State {
     /// `(group, plural)` of the resources whose API is gone and answers `404`.
     gone: BTreeSet<(String, String)>,
     failing: BTreeMap<Key, Status>,
+    losing: BTreeSet<Key>,
     /// The `Warning` headers of each apply of an object.
     warning: BTreeMap<Key, Vec<String>>,
     writes: Vec<Write>,
@@ -191,6 +192,11 @@ impl FakeCluster {
             .insert(key(resource, namespace, name), status);
     }
 
+    /// Every apply of the object that is not a dry run is made, and its answer is lost.
+    pub(crate) fn lose_apply(&self, resource: &ApiResource, namespace: Option<&str>, name: &str) {
+        self.state().losing.insert(key(resource, namespace, name));
+    }
+
     /// Every apply of the object, a dry run too, answers with `warnings`, as Pod Security
     /// admission warns about the Pods of a namespace whose level changes.
     pub(crate) fn warn_apply(
@@ -298,6 +304,9 @@ impl FakeCluster {
             });
         }
         let stored = state.store(resource, object.clone());
+        if state.losing.contains(&at) {
+            return Err(ClusterError::Transport("connection reset".to_owned()));
+        }
         Ok(Written {
             warnings,
             ..written(&stored)

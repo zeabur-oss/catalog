@@ -79,9 +79,10 @@ use crate::objects::{
 };
 use crate::pod_security::Level;
 use crate::progress::{
-    Progress, chart_progress, check_progress, component_object_progress, config_progress,
+    Awaited, Progress, chart_progress, check_progress, component_object_progress, config_progress,
     health_resource, timeout_seconds,
 };
+use crate::readiness::Reason;
 use crate::snapshot::{ComponentFile, Snapshot, needed_by};
 use crate::steps::{
     Desired, Download, Manifests, Step, downloads, input_holders, removal_steps_of,
@@ -993,7 +994,7 @@ impl<'a> World<'a> {
                     continue;
                 }
                 ours_found |= found.is_some();
-                progress.push(gone(found.as_ref()));
+                progress.push(gone(&place.resource.kind, found.as_ref()));
                 let preconditions = delete_preconditions(found);
                 writes.push(Write {
                     object: desired.object.clone(),
@@ -1356,7 +1357,7 @@ impl<'a> World<'a> {
                     let objects = check_objects(cluster, file, check, resource).await?;
                     check_progress(check, resource, &objects, self.now)
                 }
-                None if ready => Progress::Waiting,
+                None if ready => Progress::Waiting(Awaited::absent(&check.resource)),
                 Some(_) | None => Progress::Pending,
             };
             checks.push(Check {
@@ -1741,10 +1742,12 @@ fn ours(metadata: &ObjectMeta, component: &str) -> bool {
 }
 
 /// How far deleting `found` has come.
-const fn gone(found: Option<&DynamicObject>) -> Progress {
+fn gone(kind: &str, found: Option<&DynamicObject>) -> Progress {
     match found {
         None => Progress::Ready,
-        Some(o) if o.metadata.deletion_timestamp.is_some() => Progress::Waiting,
+        Some(o) if o.metadata.deletion_timestamp.is_some() => {
+            Progress::Waiting(Awaited::of(kind, &o.metadata, Some(Reason::Terminating)))
+        }
         Some(_) => Progress::Pending,
     }
 }
@@ -1769,19 +1772,17 @@ fn combine(progress: Vec<Progress>) -> Progress {
     if progress.contains(&Progress::Pending) {
         return Progress::Pending;
     }
-    let mut waiting = false;
+    let mut waiting = None;
     for p in progress {
         match p {
             Progress::Failed(why) => return Progress::Failed(why),
-            Progress::Waiting => waiting = true,
+            Progress::Waiting(on) => {
+                waiting.get_or_insert(on);
+            }
             Progress::Pending | Progress::Ready => {}
         }
     }
-    if waiting {
-        Progress::Waiting
-    } else {
-        Progress::Ready
-    }
+    waiting.map_or(Progress::Ready, Progress::Waiting)
 }
 
 /// Whether a warning of a namespace's dry run says that Pods in it break the new `enforce` level.
