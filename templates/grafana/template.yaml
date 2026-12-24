@@ -62,11 +62,13 @@ inputs:
           - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
   - name: prometheus
     group: datasources
-    label: Prometheus
-    description: Name of the Prometheus service in this project, for its metrics. The prometheus template uses the name prometheus.
+    label: Prometheus data source
+    description: >-
+      Name of the Prometheus service in this project, usually prometheus. Install
+      Prometheus first. Leave it empty if you have none.
     locales:
-      zh-TW: {label: Prometheus, description: "這個專案裡 Prometheus 服務的名稱，用來看指標。用 prometheus 範本安裝的話，名稱是 prometheus。"}
-      zh-CN: {label: Prometheus, description: "这个项目里 Prometheus 服务的名称，用来看指标。用 prometheus 模板安装的话，名称是 prometheus。"}
+      zh-TW: {label: Prometheus 資料來源, description: "這個專案裡 Prometheus 服務的名稱，通常是 prometheus。請先安裝好 Prometheus，沒有就留空。"}
+      zh-CN: {label: Prometheus 数据源, description: "这个项目里 Prometheus 服务的名称，通常是 prometheus。请先安装好 Prometheus，没有就留空。"}
     required: false
     schema: {type: string, maxLength: 58, pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'}
     patches:
@@ -85,11 +87,13 @@ inputs:
                   url: http://$value:9090
   - name: victoriametrics
     group: datasources
-    label: VictoriaMetrics
-    description: Name of the VictoriaMetrics service in this project, for its metrics. The victoriametrics template uses the name victoriametrics. The password comes from its Secret.
+    label: VictoriaMetrics data source
+    description: >-
+      Name of the VictoriaMetrics service in this project, usually victoriametrics. Install
+      VictoriaMetrics first. Leave it empty if you have none. The password is filled in for you.
     locales:
-      zh-TW: {label: VictoriaMetrics, description: "這個專案裡 VictoriaMetrics 服務的名稱，用來看指標。用 victoriametrics 範本安裝的話，名稱是 victoriametrics。密碼會從它的機密變數讀取。"}
-      zh-CN: {label: VictoriaMetrics, description: "这个项目里 VictoriaMetrics 服务的名称，用来看指标。用 victoriametrics 模板安装的话，名称是 victoriametrics。密码会从它的机密变量读取。"}
+      zh-TW: {label: VictoriaMetrics 資料來源, description: "這個專案裡 VictoriaMetrics 服務的名稱，通常是 victoriametrics。請先安裝好 VictoriaMetrics，沒有就留空。密碼會自動帶入。"}
+      zh-CN: {label: VictoriaMetrics 数据源, description: "这个项目里 VictoriaMetrics 服务的名称，通常是 victoriametrics。请先安装好 VictoriaMetrics，没有就留空。密码会自动填入。"}
     required: false
     schema: {type: string, maxLength: 58, pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'}
     patches:
@@ -115,11 +119,13 @@ inputs:
           - {op: replace, path: /spec/template/spec/containers/0/env/19/valueFrom/secretKeyRef/name, value: $value-auth}
   - name: loki
     group: datasources
-    label: Loki
-    description: Name of the Loki service in this project, for its logs. The loki template uses the name loki.
+    label: Loki data source
+    description: >-
+      Name of the Loki service in this project, usually loki. Install
+      Loki first. Leave it empty if you have none.
     locales:
-      zh-TW: {label: Loki, description: "這個專案裡 Loki 服務的名稱，用來看日誌。用 loki 範本安裝的話，名稱是 loki。"}
-      zh-CN: {label: Loki, description: "这个项目里 Loki 服务的名称，用来看日志。用 loki 模板安装的话，名称是 loki。"}
+      zh-TW: {label: Loki 資料來源, description: "這個專案裡 Loki 服務的名稱，通常是 loki。請先安裝好 Loki，沒有就留空。"}
+      zh-CN: {label: Loki 数据源, description: "这个项目里 Loki 服务的名称，通常是 loki。请先安装好 Loki，没有就留空。"}
     required: false
     schema: {type: string, maxLength: 58, pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'}
     patches:
@@ -138,11 +144,13 @@ inputs:
                   url: http://$value:3100
   - name: tempo
     group: datasources
-    label: Tempo
-    description: Name of the Tempo service in this project, for its traces. The tempo template uses the name tempo.
+    label: Tempo data source
+    description: >-
+      Name of the Tempo service in this project, usually tempo. Install
+      Tempo first. Leave it empty if you have none.
     locales:
-      zh-TW: {label: Tempo, description: "這個專案裡 Tempo 服務的名稱，用來看追蹤。用 tempo 範本安裝的話，名稱是 tempo。"}
-      zh-CN: {label: Tempo, description: "这个项目里 Tempo 服务的名称，用来看追踪。用 tempo 模板安装的话，名称是 tempo。"}
+      zh-TW: {label: Tempo 資料來源, description: "這個專案裡 Tempo 服務的名稱，通常是 tempo。請先安裝好 Tempo，沒有就留空。"}
+      zh-CN: {label: Tempo 数据源, description: "这个项目里 Tempo 服务的名称，通常是 tempo。请先安装好 Tempo，没有就留空。"}
     required: false
     schema: {type: string, maxLength: 58, pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'}
     patches:
@@ -161,11 +169,13 @@ inputs:
                   url: http://$value:3200
   - name: victoriatraces
     group: datasources
-    label: VictoriaTraces
-    description: Name of the VictoriaTraces service in this project, for its traces. The victoriatraces template uses the name victoriatraces. The password comes from its Secret.
+    label: VictoriaTraces data source
+    description: >-
+      Name of the VictoriaTraces service in this project, usually victoriatraces. Install
+      VictoriaTraces first. Leave it empty if you have none. The password is filled in for you.
     locales:
-      zh-TW: {label: VictoriaTraces, description: "這個專案裡 VictoriaTraces 服務的名稱，用來看追蹤。用 victoriatraces 範本安裝的話，名稱是 victoriatraces。密碼會從它的機密變數讀取。"}
-      zh-CN: {label: VictoriaTraces, description: "这个项目里 VictoriaTraces 服务的名称，用来看追踪。用 victoriatraces 模板安装的话，名称是 victoriatraces。密码会从它的机密变量读取。"}
+      zh-TW: {label: VictoriaTraces 資料來源, description: "這個專案裡 VictoriaTraces 服務的名稱，通常是 victoriatraces。請先安裝好 VictoriaTraces，沒有就留空。密碼會自動帶入。"}
+      zh-CN: {label: VictoriaTraces 数据源, description: "这个项目里 VictoriaTraces 服务的名称，通常是 victoriatraces。请先安装好 VictoriaTraces，没有就留空。密码会自动填入。"}
     required: false
     schema: {type: string, maxLength: 58, pattern: '^[a-z]([-a-z0-9]*[a-z0-9])?$'}
     patches:
