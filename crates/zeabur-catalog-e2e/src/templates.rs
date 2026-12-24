@@ -145,6 +145,7 @@ mod excalidraw;
 mod ghost;
 mod gitea;
 mod gost;
+mod gotenberg;
 mod grafana;
 mod halo;
 mod hedgedoc;
@@ -217,6 +218,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "ghost" => ghost::test(store),
         "gitea" => gitea::test(store),
         "gost" => gost::test(store),
+        "gotenberg" => gotenberg::test(store),
         "grafana" => grafana::test(store),
         "halo" => halo::test(store),
         "hedgedoc" => hedgedoc::test(store),

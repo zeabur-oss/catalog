@@ -1,0 +1,65 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: Gotenberg
+  # renovate: depName=docker.io/gotenberg/gotenberg
+  version: "9.16.0"
+  summary: An API that turns web pages, HTML and Office documents into PDF files.
+  locales:
+    zh-TW:
+      summary: "把網頁、HTML 和 Office 文件轉成 PDF 的 API。"
+    zh-CN:
+      summary: "把网页、HTML 和 Office 文档转成 PDF 的 API。"
+  # The image also has Chromium (BSD-3-Clause) and LibreOffice (MPL-2.0).
+  license: MIT AND BSD-3-Clause AND MPL-2.0
+  homepage: https://gotenberg.dev/
+  docs: https://gotenberg.dev/docs/getting-started/introduction
+
+inputs:
+  - name: password
+    description: Password of the user gotenberg. Every request to the API needs it.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: gotenberg-secrets, key: password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    Gotenberg runs without root rights and with a read-only filesystem. Every
+    request needs the generated password. It has no public address, so only the
+    cluster can reach it.
+  locales:
+    zh-TW:
+      summary: "Gotenberg 不用 root 權限執行，根檔案系統唯讀。每個請求都要帶產生的密碼。沒有對外的位址，只有叢集內連得到。"
+    zh-CN:
+      summary: "Gotenberg 不用 root 权限运行，根文件系统只读。每个请求都要带生成的密码。没有对外的地址，只有集群内能连接。"
+  risks:
+    - risk: >-
+        A page or document that Gotenberg converts can make it open internal
+        addresses (SSRF), such as other services of the project or the metadata
+        address of a cloud provider. The result ends up in the PDF.
+      mitigation: >-
+        Convert only content that you trust. If your users can send their own
+        HTML, links or documents, first turn on the four settings under "Convert
+        content from strangers" in the README. They block private addresses.
+      locales:
+        zh-TW:
+          risk: "Gotenberg 轉換的網頁或文件可能讓它去連內部位址（SSRF），例如專案裡的其他服務，或雲端供應商的 metadata 位址，內容會出現在 PDF 裡。"
+          mitigation: "只轉換你信任的內容。使用者可以送出自己的 HTML、連結或文件時，先開啟說明「轉換陌生人的內容」裡的四個設定，擋下私有位址。"
+        zh-CN:
+          risk: "Gotenberg 转换的网页或文档可能让它去访问内部地址（SSRF），例如项目里的其他服务，或云服务商的 metadata 地址，内容会出现在 PDF 里。"
+          mitigation: "只转换你信任的内容。用户可以提交自己的 HTML、链接或文档时，先开启说明“转换陌生人的内容”里的四个设置，拦截私有地址。"
+    - risk: >-
+        Gotenberg starts Chromium without its sandbox. A page that breaks out of
+        the browser gets control of the container, with its password and the
+        documents that are being converted.
+      mitigation: >-
+        The container has no root rights, no Kubernetes token and no volume.
+        Install new versions of this template soon after they come out.
+      locales:
+        zh-TW:
+          risk: "Gotenberg 啟動 Chromium 時沒有開啟沙箱。攻破瀏覽器的網頁可以控制容器，拿到密碼和正在轉換的文件。"
+          mitigation: "容器沒有 root 權限、Kubernetes 權杖和磁碟區。範本有新版本時，請盡快更新。"
+        zh-CN:
+          risk: "Gotenberg 启动 Chromium 时没有开启沙箱。攻破浏览器的网页可以控制容器，拿到密码和正在转换的文档。"
+          mitigation: "容器没有 root 权限、Kubernetes 令牌和卷。模板有新版本时，请尽快更新。"
