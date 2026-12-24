@@ -1,0 +1,312 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hedgedoc-config
+data:
+  # HedgeDoc has no variable for the CA of the database.
+  config.js: |
+    const ca = require('node:fs').readFileSync('/db-ca/ca.crt', 'utf8');
+    module.exports = {production: {db: {dialectOptions: {ssl: {ca}}}}};
+  first-user.js: |
+    const models = require('/hedgedoc/lib/models');
+    const connect = async () => {
+      for (;;) {
+        try {
+          return await models.sequelize.authenticate();
+        } catch (error) {
+          console.log(`waiting for the database: ${error.message}`);
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
+      }
+    };
+    (async () => {
+      await connect();
+      await models.runMigrations();
+      if (await models.User.count() === 0) {
+        await models.User.create({
+          email: process.env.FIRST_USER_EMAIL,
+          password: process.env.FIRST_USER_PASSWORD,
+          profileProvider: 'email',
+        });
+        console.log('created the first account');
+      }
+      process.exit(0);
+    })().catch((error) => {
+      console.error(error);
+      process.exit(1);
+    });
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hedgedoc-uploads
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hedgedoc
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/hedgedoc/
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hedgedoc
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: hedgedoc
+        app.kubernetes.io/name: hedgedoc
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10000
+        runAsGroup: 10000
+        fsGroup: 10000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: first-user
+        image: quay.io/hedgedoc/hedgedoc:1.12.3@sha256:32f8b20bf88a156b0b45a82943d532ee2b09586bb3b06b49e67d95489caa4335
+        command: [node, /config/first-user.js]
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: '1'
+            memory: 512Mi
+        env:
+        - name: FIRST_USER_EMAIL
+          value: 'you@example.com'
+        - name: CMD_LOGLEVEL
+          value: error
+        - name: CMD_DB_DIALECT
+          value: postgres
+        - name: CMD_DB_HOST
+          value: hedgedoc-db-rw
+        - name: CMD_DB_PORT
+          value: '5432'
+        - name: CMD_DB_DATABASE
+          value: hedgedoc
+        - name: CMD_DB_USERNAME
+          value: hedgedoc
+        - name: CMD_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hedgedoc-db-app
+              key: password
+        - name: CMD_CONFIG_FILE
+          value: /config/config.js
+        - name: FIRST_USER_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hedgedoc-secrets
+              key: password
+        volumeMounts:
+        - name: config
+          mountPath: /config
+          readOnly: true
+        - name: db-ca
+          mountPath: /db-ca
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      containers:
+      - name: hedgedoc
+        image: quay.io/hedgedoc/hedgedoc:1.12.3@sha256:32f8b20bf88a156b0b45a82943d532ee2b09586bb3b06b49e67d95489caa4335
+        # The image's entrypoint only changes file owners as root and sleeps.
+        command: [node, app.js]
+        ports:
+        - name: http
+          containerPort: 3000
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        env:
+        - name: CMD_DOMAIN
+          value: 'example.com'
+        - name: CMD_PROTOCOL_USESSL
+          value: 'true'
+        - name: CMD_HSTS_INCLUDE_SUBDOMAINS
+          value: 'false'
+        - name: CMD_DB_DIALECT
+          value: postgres
+        - name: CMD_DB_HOST
+          value: hedgedoc-db-rw
+        - name: CMD_DB_PORT
+          value: '5432'
+        - name: CMD_DB_DATABASE
+          value: hedgedoc
+        - name: CMD_DB_USERNAME
+          value: hedgedoc
+        - name: CMD_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hedgedoc-db-app
+              key: password
+        - name: CMD_CONFIG_FILE
+          value: /config/config.js
+        - name: CMD_SESSION_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: hedgedoc-secrets
+              key: session-secret
+        - name: CMD_ALLOW_EMAIL_REGISTER
+          value: 'false'
+        - name: CMD_ALLOW_ANONYMOUS
+          value: 'false'
+        - name: CMD_ALLOW_ANONYMOUS_EDITS
+          value: 'false'
+        - name: CMD_DEFAULT_PERMISSION
+          value: editable
+        - name: CMD_IMAGE_UPLOAD_TYPE
+          value: filesystem
+        - name: CMD_ALLOW_GRAVATAR
+          value: 'false'
+        - name: CMD_ENABLE_STATS_API
+          value: 'false'
+        volumeMounts:
+        - name: config
+          mountPath: /config
+          readOnly: true
+        - name: db-ca
+          mountPath: /db-ca
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+        - name: uploads
+          mountPath: /hedgedoc/public/uploads
+        startupProbe:
+          httpGet:
+            path: /_health
+            port: http
+          periodSeconds: 3
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /_health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /_health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+      volumes:
+      - name: config
+        configMap:
+          name: hedgedoc-config
+      - name: db-ca
+        secret:
+          secretName: hedgedoc-db-ca
+          items:
+          - {key: ca.crt, path: ca.crt}
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: uploads
+        persistentVolumeClaim:
+          claimName: hedgedoc-uploads
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hedgedoc
+spec:
+  selector:
+    app.kubernetes.io/name: hedgedoc
+  ports:
+  - name: http
+    port: 3000
+    targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hedgedoc
+  annotations:
+    cert-manager.io/cluster-issuer: 'letsencrypt'
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: ['example.com']
+    secretName: hedgedoc-tls
+  rules:
+  - host: 'example.com'
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: hedgedoc
+            port:
+              number: 3000
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: hedgedoc-db
+spec:
+  inheritedMetadata:
+    labels:
+      templates.zeabur.com/template: hedgedoc
+  instances: 1
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: postgresql-standard-trixie
+    major: 19
+  enableSuperuserAccess: false
+  enablePDB: true
+  postgresUID: 26
+  postgresGID: 26
+  seccompProfile:
+    type: RuntimeDefault
+  bootstrap:
+    initdb:
+      database: hedgedoc
+      owner: hedgedoc
+      encoding: UTF8
+  storage:
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: '1'
+      memory: 1Gi
+  postgresql:
+    parameters:
+      shared_buffers: 128MB
+      max_connections: '100'

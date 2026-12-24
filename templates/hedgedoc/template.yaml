@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: HedgeDoc
+  # renovate: depName=quay.io/hedgedoc/hedgedoc
+  version: "1.12.3"
+  summary: Write Markdown notes together in the browser and publish them as pages, with your account ready.
+  locales:
+    zh-TW:
+      summary: "多人在瀏覽器裡一起寫 Markdown 筆記，寫完用連結分享成網頁，你的帳號已經建好。"
+    zh-CN:
+      summary: "多人在浏览器里一起写 Markdown 笔记，写完用链接分享成网页，你的账号已经建好。"
+  # HedgeDoc is AGPL-3.0; its PostgreSQL runs on CloudNativePG.
+  license: AGPL-3.0-only AND PostgreSQL AND Apache-2.0
+  homepage: https://hedgedoc.org/
+  docs: https://docs.hedgedoc.org/
+
+requires:
+  - {component: traefik}
+  - {component: cert-manager}
+  - {component: cloudnative-pg}
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as docs.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 docs.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 docs.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: hedgedoc}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+      - target: {group: apps, kind: Deployment, name: hedgedoc}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/value, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: hedgedoc}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: ownerEmail
+    label: Your email
+    description: The email you sign in with, such as you@example.com. HedgeDoc sends no mail to it.
+    locales:
+      zh-TW: {label: 你的 Email, description: "登入時使用的 Email，例如 you@example.com。HedgeDoc 不會寄信到這個地址。"}
+      zh-CN: {label: 你的邮箱, description: "登录时使用的邮箱，例如 you@example.com。HedgeDoc 不会往这个地址发邮件。"}
+    required: true
+    schema: {type: string, maxLength: 254, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
+    patches:
+      - target: {group: apps, kind: Deployment, name: hedgedoc}
+        patch:
+          - {op: replace, path: /spec/template/spec/initContainers/0/env/0/value, value: $value}
+  - name: password
+    label: Password
+    description: The first password of your account.
+    locales:
+      zh-TW: {label: 密碼, description: "你的帳號的第一組密碼。"}
+      zh-CN: {label: 密码, description: "你的账号的初始密码。"}
+    generate: {type: random, bytes: 24, encoding: base64url}
+    secretRef: {name: hedgedoc-secrets, key: password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{32}$'}
+  - name: sessionSecret
+    description: Signs the sessions. A new value signs everybody out.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: hedgedoc-secrets, key: session-secret}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: "HedgeDoc runs as UID 10000 with a read-only root filesystem, no service-account token and all extra capabilities dropped. Outbound traffic is not limited. Only people with an account can create and edit notes, and nobody can register on the page."
+  locales:
+    zh-TW:
+      summary: "HedgeDoc 以 UID 10000 執行，根檔案系統唯讀，沒有服務帳號權杖，多餘的權限都拿掉了。對外連線沒有限制。只有登入的人能建立和編輯筆記，網頁上不能註冊新帳號。"
+    zh-CN:
+      summary: "HedgeDoc 以 UID 10000 运行，根文件系统只读，没有服务账号令牌，多余的权限都去掉了。对外连接没有限制。只有登录的人能创建和编辑笔记，网页上不能注册新账号。"
+  risks:
+    - risk: "A new note can be read by anyone who has its link, without an account. Uploaded images can always be read by their link."
+      mitigation: "Links contain a random ID and are not listed anywhere. For a note that only people with an account may read, choose Limited or Protected in the note's permission menu, or Private for yourself only."
+      locales:
+        zh-TW:
+          risk: "新筆記只要有連結就能閱讀，不需要帳號。上傳的圖片一律能用連結打開。"
+          mitigation: "連結包含隨機代碼，不會公開列出。筆記只想給有帳號的人看時，在筆記的權限選單選「限制」或「保護」，只給自己看就選「私人」。"
+        zh-CN:
+          risk: "新笔记只要有链接就能阅读，不需要账号。上传的图片一律能用链接打开。"
+          mitigation: "链接包含随机代码，不会公开列出。笔记只想给有账号的人看时，在笔记的权限菜单选择“限制”或“保护”，只给自己看就选择“私有”。"
+    - risk: "The CloudNativePG database instances call the Kubernetes API with an identity that the operator creates."
+      mitigation: "The cloudnative-pg component creates the RBAC permissions for each cluster. The HedgeDoc Pod has no token."
+      locales:
+        zh-TW:
+          risk: "CloudNativePG 的資料庫實例會用 operator 建立的身分呼叫 Kubernetes API。"
+          mitigation: "cloudnative-pg 元件會為每個叢集建立對應的 RBAC 權限。HedgeDoc 的 Pod 沒有權杖。"
+        zh-CN:
+          risk: "CloudNativePG 的数据库实例会用 operator 创建的身份调用 Kubernetes API。"
+          mitigation: "cloudnative-pg 组件会为每个集群创建对应的 RBAC 权限。HedgeDoc 的 Pod 没有令牌。"

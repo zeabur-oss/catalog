@@ -147,6 +147,7 @@ mod gitea;
 mod gost;
 mod grafana;
 mod halo;
+mod hedgedoc;
 #[path = "templates/hermes-agent.rs"]
 mod hermes_agent;
 mod langbot;
@@ -213,6 +214,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "gost" => gost::test(store),
         "grafana" => grafana::test(store),
         "halo" => halo::test(store),
+        "hedgedoc" => hedgedoc::test(store),
         "hermes-agent" => hermes_agent::test(store),
         "langbot" => langbot::test(store),
         "librechat" => librechat::test(store),
