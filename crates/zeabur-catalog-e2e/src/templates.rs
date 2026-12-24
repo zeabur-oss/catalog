@@ -144,6 +144,7 @@ mod error_pages;
 mod excalidraw;
 mod ghost;
 mod gitea;
+mod glitchtip;
 mod gost;
 mod grafana;
 mod halo;
@@ -211,6 +212,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "excalidraw" => excalidraw::test(store),
         "ghost" => ghost::test(store),
         "gitea" => gitea::test(store),
+        "glitchtip" => glitchtip::test(store),
         "gost" => gost::test(store),
         "grafana" => grafana::test(store),
         "halo" => halo::test(store),

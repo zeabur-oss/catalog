@@ -1,0 +1,230 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: glitchtip-setup
+data:
+  # The first person to open an empty GlitchTip can sign up, even with sign-up
+  # closed. The account exists before the server starts, so nobody else can.
+  create_admin.py: |
+    import os
+
+    import django
+
+    django.setup()
+
+    from allauth.account.models import EmailAddress
+    from django.contrib.auth import get_user_model
+    from django.db import transaction
+
+    User = get_user_model()
+    if User.objects.exists():
+        print("GlitchTip has users; the administrator stays as it is.")
+    else:
+        with transaction.atomic():
+            user = User.objects.create_superuser(
+                email=os.environ["ADMIN_EMAIL"], password=os.environ["ADMIN_PASSWORD"]
+            )
+            EmailAddress.objects.create(
+                user=user, email=user.email, primary=True, verified=True
+            )
+        print("Created the administrator", user.email)
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: glitchtip-uploads
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: glitchtip
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/glitchtip/
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: glitchtip}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: glitchtip, templates.zeabur.com/template: glitchtip}
+    spec:
+      automountServiceAccountToken: false
+      # GlitchTip reads GLITCHTIP_* variables, and Kubernetes otherwise adds its own.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 5000
+        runAsGroup: 5000
+        fsGroup: 5000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: setup
+          image: docker.io/glitchtip/glitchtip:7.0.3@sha256:c25e1eb4cfdab78e58a9a32e6a91e2ba883151c3424ae82673b275318436150a
+          command:
+            - sh
+            - -ec
+            - |
+              until python -c 'import socket; socket.create_connection(("glitchtip-db-rw", 5432), 3)' 2>/dev/null; do
+                echo "waiting for the database"
+                sleep 3
+              done
+              python manage.py init_database
+              python /setup/create_admin.py
+          env: &env
+            - {name: DOMAIN, value: example.com}
+            - {name: ADMIN_EMAIL, value: admin@example.com}
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: glitchtip-secrets, key: admin-password}
+            - {name: GLITCHTIP_URL, value: https://$(DOMAIN)}
+            - {name: ALLOWED_HOSTS, value: "$(DOMAIN),glitchtip"}
+            # GlitchTip also allows this address, which the probes use.
+            - name: POD_IP
+              valueFrom:
+                fieldRef: {fieldPath: status.podIP}
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: glitchtip-secrets, key: secret-key}
+            - {name: DATABASE_HOST, value: glitchtip-db-rw}
+            - {name: DATABASE_NAME, value: glitchtip}
+            - {name: DATABASE_USER, value: glitchtip}
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: glitchtip-db-app, key: password}
+            - {name: DATABASE_SSLMODE, value: verify-full}
+            - {name: DATABASE_SSLROOTCERT, value: /db-ca/ca.crt}
+            # Empty: GlitchTip keeps its queue and its cache in PostgreSQL.
+            - {name: VALKEY_URL, value: ""}
+            - {name: ENABLE_USER_REGISTRATION, value: "false"}
+            - {name: SKIP_INIT, value: "true"}
+            - {name: DJANGO_SETTINGS_MODULE, value: glitchtip.settings}
+            - {name: PYTHONPATH, value: /code}
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          volumeMounts:
+            - {name: setup, mountPath: /setup, readOnly: true}
+            - {name: db-ca, mountPath: /db-ca, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: glitchtip
+          image: docker.io/glitchtip/glitchtip:7.0.3@sha256:c25e1eb4cfdab78e58a9a32e6a91e2ba883151c3424ae82673b275318436150a
+          ports: [{name: http, containerPort: 8000}]
+          env: *env
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          startupProbe:
+            httpGet: {path: /_health/, port: http}
+            periodSeconds: 3
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /_health/, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /_health/, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - {name: uploads, mountPath: /code/uploads}
+            - {name: db-ca, mountPath: /db-ca, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: setup
+          configMap: {name: glitchtip-setup}
+        - name: uploads
+          persistentVolumeClaim: {claimName: glitchtip-uploads}
+        - name: db-ca
+          secret:
+            secretName: glitchtip-db-ca
+            items: [{key: ca.crt, path: ca.crt}]
+        - name: tmp
+          emptyDir: {sizeLimit: 2Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: glitchtip
+spec:
+  selector: {app.kubernetes.io/name: glitchtip}
+  ports: [{name: http, port: 8000, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: glitchtip
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [example.com]
+      secretName: glitchtip-tls
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: glitchtip
+                port: {name: http}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: glitchtip-db
+spec:
+  inheritedMetadata:
+    labels:
+      templates.zeabur.com/template: glitchtip
+  instances: 1
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: postgresql-standard-trixie
+    major: 19
+  enableSuperuserAccess: false
+  enablePDB: true
+  postgresUID: 26
+  postgresGID: 26
+  seccompProfile: {type: RuntimeDefault}
+  bootstrap:
+    initdb:
+      database: glitchtip
+      owner: glitchtip
+      encoding: UTF8
+  storage:
+    size: 10Gi
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {cpu: "1", memory: 1Gi}
+  postgresql:
+    parameters:
+      shared_buffers: 128MB
+      max_connections: "100"
+      # GlitchTip splits its tables by date and needs a lock for each part.
+      max_locks_per_transaction: "512"
