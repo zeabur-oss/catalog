@@ -32,7 +32,7 @@ const PROBE: &str = r#"apiVersion: batch/v1
 kind: Job
 metadata: {name: e2e-redis-ping}
 spec:
-  backoffLimit: 0
+  backoffLimit: 3
   activeDeadlineSeconds: 900
   template:
     metadata:

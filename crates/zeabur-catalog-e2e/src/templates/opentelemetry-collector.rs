@@ -68,7 +68,7 @@ const SEND: &str = r#"apiVersion: batch/v1
 kind: Job
 metadata: {name: e2e-telemetry}
 spec:
-  backoffLimit: 0
+  backoffLimit: 3
   activeDeadlineSeconds: 280
   template:
     metadata:

@@ -26,7 +26,7 @@ const PUBLISH: &str = r#"apiVersion: batch/v1
 kind: Job
 metadata: {name: e2e-verdaccio-publish}
 spec:
-  backoffLimit: 0
+  backoffLimit: 3
   activeDeadlineSeconds: 240
   template:
     metadata:

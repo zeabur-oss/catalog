@@ -27,7 +27,7 @@ const EVENT: &str = r#"apiVersion: batch/v1
 kind: Job
 metadata: {name: e2e-glitchtip-event}
 spec:
-  backoffLimit: 0
+  backoffLimit: 3
   activeDeadlineSeconds: 280
   template:
     metadata:

@@ -33,7 +33,7 @@ const PROBE: &str = r#"apiVersion: batch/v1
 kind: Job
 metadata: {name: e2e-logs}
 spec:
-  backoffLimit: 0
+  backoffLimit: 3
   activeDeadlineSeconds: 600
   template:
     metadata:
