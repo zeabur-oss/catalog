@@ -202,6 +202,7 @@ mod tempo;
 mod umami;
 mod unleash;
 mod vaultwarden;
+mod verdaccio;
 mod victoriametrics;
 mod wordpress;
 
@@ -272,6 +273,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "umami" => umami::test(store),
         "unleash" => unleash::test(store),
         "vaultwarden" => vaultwarden::test(store),
+        "verdaccio" => verdaccio::test(store),
         "victoriametrics" => victoriametrics::test(store),
         "wordpress" => wordpress::test(store),
         _ => TemplateTest::default(),

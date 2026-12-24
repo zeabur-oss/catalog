@@ -1,0 +1,178 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: verdaccio-config
+data:
+  config.yaml: |
+    storage: /verdaccio/storage/data
+    plugins: /verdaccio/plugins
+    web:
+      title: Verdaccio
+    auth:
+      htpasswd:
+        file: /verdaccio/storage/htpasswd
+        # Nobody can sign up.
+        max_users: -1
+    uplinks:
+      npmjs:
+        url: https://registry.npmjs.org/
+    # Verdaccio uses the first entry that matches the name of a package.
+    packages:
+      '@*/*':
+        access: $authenticated
+        publish: $authenticated
+        unpublish: $authenticated
+        proxy: npmjs
+      '**':
+        access: $authenticated
+        publish: $authenticated
+        unpublish: $authenticated
+        proxy: npmjs
+    max_body_size: 100mb
+    middlewares:
+      audit:
+        enabled: true
+    log: {type: stdout, format: pretty, level: http}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: verdaccio-storage
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verdaccio
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/verdaccio/
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  # Verdaccio keeps the list of packages in one file on the volume.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: verdaccio}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: verdaccio, templates.zeabur.com/template: verdaccio}
+    spec:
+      automountServiceAccountToken: false
+      # Verdaccio reads VERDACCIO_PORT, which Kubernetes otherwise sets to the
+      # address of the Service.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        # Writes the user admin with the password of the Secret, and keeps the
+        # other users.
+        - name: admin
+          image: docker.io/verdaccio/verdaccio:6.11.5@sha256:f403915a0c8b3e943cb81ca590c265baf6b5ca016d8e83233b7f53a66a99423b
+          command:
+            - node
+            - -e
+            - |
+              const fs = require("node:fs");
+              const bcrypt = require("/usr/local/lib/node_modules/verdaccio/node_modules/bcryptjs");
+              const file = "/verdaccio/storage/htpasswd";
+              const others = fs.existsSync(file)
+                ? fs.readFileSync(file, "utf8").split("\n").filter((l) => l && !l.startsWith("admin:"))
+                : [];
+              const admin = "admin:" + bcrypt.hashSync(process.env.ADMIN_PASSWORD, 10);
+              fs.writeFileSync(file + ".new", [admin, ...others].join("\n") + "\n", { mode: 0o600 });
+              fs.renameSync(file + ".new", file);
+          env:
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: verdaccio-secrets, key: password}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 128Mi}
+          volumeMounts:
+            - {name: storage, mountPath: /verdaccio/storage}
+      containers:
+        - name: verdaccio
+          image: docker.io/verdaccio/verdaccio:6.11.5@sha256:f403915a0c8b3e943cb81ca590c265baf6b5ca016d8e83233b7f53a66a99423b
+          ports: [{name: http, containerPort: 4873}]
+          env:
+            # Verdaccio does not read it. It shows the password on the Variables
+            # tab of the service.
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: verdaccio-secrets, key: password}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          startupProbe:
+            httpGet: {path: /-/ping, port: http}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /-/ping, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /-/ping, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - {name: storage, mountPath: /verdaccio/storage}
+            - {name: config, mountPath: /verdaccio/conf, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: storage
+          persistentVolumeClaim: {claimName: verdaccio-storage}
+        - name: config
+          configMap: {name: verdaccio-config}
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: verdaccio
+spec:
+  selector: {app.kubernetes.io/name: verdaccio}
+  ports: [{name: http, port: 4873, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: verdaccio
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [example.com]
+      secretName: verdaccio-tls
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: verdaccio
+                port: {name: http}
