@@ -1,0 +1,89 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: Mailpit
+  # renovate: depName=docker.io/axllent/mailpit
+  version: "v1.35.1"
+  summary: A test inbox that catches the mail your apps send, so that none of it reaches real people.
+  locales:
+    zh-TW:
+      summary: "測試用的收件匣，攔下應用程式寄出的信，不會真的寄給別人。"
+    zh-CN:
+      summary: "测试用的收件箱，拦下应用发出的邮件，不会真的发给别人。"
+  license: MIT
+  homepage: https://mailpit.axllent.org/
+  docs: https://mailpit.axllent.org/docs/
+
+requires: [{component: traefik}, {component: cert-manager}]
+
+inputs:
+  - name: domain
+    label: Domain
+    description: The domain the app is reached at, such as app.example.com. Its DNS record points to the cluster.
+    locales:
+      zh-TW: {label: 網域, description: "應用程式的網址，例如 app.example.com。它的 DNS 紀錄要指向叢集。"}
+      zh-CN: {label: 域名, description: "应用程序的网址，例如 app.example.com。它的 DNS 记录要指向集群。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: mailpit}
+        patch:
+          - {op: replace, path: /spec/rules/0/host, value: $value}
+          - {op: replace, path: /spec/tls/0/hosts/0, value: $value}
+  - name: clusterIssuer
+    label: Certificate issuer
+    description: The cert-manager ClusterIssuer that signs the certificate of the domain.
+    locales:
+      zh-TW: {label: 憑證簽發者, description: "替網域簽發憑證的 cert-manager ClusterIssuer。"}
+      zh-CN: {label: 证书签发者, description: "为域名签发证书的 cert-manager ClusterIssuer。"}
+    required: true
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - target: {group: networking.k8s.io, kind: Ingress, name: mailpit}
+        patch:
+          - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: password
+    description: Password of the user admin on the web page and the API.
+    generate: {type: random, bytes: 32, encoding: base64url}
+    secretRef: {name: mailpit-secrets, key: password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+
+security:
+  summary: >-
+    Mailpit runs without root rights and with a read-only filesystem. The web
+    page and the API need the generated password. The SMTP port has no sign-in,
+    and only services in the same project can reach it.
+  locales:
+    zh-TW:
+      summary: "Mailpit 不用 root 權限執行，根檔案系統唯讀。網頁和 API 要用產生的密碼登入。SMTP 連接埠不用登入，只有同一個專案的服務連得到。"
+    zh-CN:
+      summary: "Mailpit 不用 root 权限运行，根文件系统只读。网页和 API 要用生成的密码登录。SMTP 端口不用登录，只有同一个项目的服务能连接。"
+  unauthenticated: [mailpit]
+  risks:
+    - risk: >-
+        SMTP on port 1025 needs no password, so every service in the project
+        can put mail into the inbox.
+      mitigation: >-
+        A NetworkPolicy keeps other projects away from this port, and it has no
+        public address. Do not open it to the internet under Networking.
+      locales:
+        zh-TW:
+          risk: "連接埠 1025 的 SMTP 不需要密碼，專案裡的每個服務都能把信送進收件匣。"
+          mitigation: "NetworkPolicy 會擋下其他專案的連線，這個連接埠也沒有對外的位址。不要在網路分頁把它開放到網際網路。"
+        zh-CN:
+          risk: "端口 1025 的 SMTP 不需要密码，项目里的每个服务都能把邮件送进收件箱。"
+          mitigation: "NetworkPolicy 会拦下其他项目的连接，这个端口也没有对外的地址。不要在网络标签页把它开放到互联网。"
+    - risk: >-
+        Test mail often holds sign-in links, reset codes and personal data.
+        Everyone who has the password can read all of it.
+      mitigation: >-
+        Share the password only with your team. Mailpit keeps the newest 500
+        messages and deletes older ones.
+      locales:
+        zh-TW:
+          risk: "測試信裡常有登入連結、重設密碼的代碼和個人資料，拿到密碼的人都看得到全部的信。"
+          mitigation: "密碼只給團隊成員。Mailpit 只保留最新的 500 封信，更舊的會刪除。"
+        zh-CN:
+          risk: "测试邮件里常有登录链接、重置密码的代码和个人数据，拿到密码的人都能看到全部邮件。"
+          mitigation: "密码只给团队成员。Mailpit 只保留最新的 500 封邮件，更旧的会删除。"
