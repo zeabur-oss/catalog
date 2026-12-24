@@ -1,0 +1,194 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: clickhouse-config
+data:
+  server.xml: |
+    <clickhouse>
+        <logger>
+            <level>information</level>
+            <console>1</console>
+            <log remove="remove"/>
+            <errorlog remove="remove"/>
+        </logger>
+
+        <!-- These listeners need no part of a single server. -->
+        <mysql_port remove="remove"/>
+        <postgresql_port remove="remove"/>
+        <interserver_http_port remove="remove"/>
+
+        <!-- The upstream advice for a server with less than 16 GB of memory. -->
+        <mark_cache_size>536870912</mark_cache_size>
+        <mlock_executable>false</mlock_executable>
+
+        <!-- These tables grow on an idle server. -->
+        <asynchronous_metric_log remove="remove"/>
+        <metric_log remove="remove"/>
+        <query_metric_log remove="remove"/>
+        <text_log remove="remove"/>
+        <trace_log remove="remove"/>
+        <query_thread_log remove="remove"/>
+        <processors_profile_log remove="remove"/>
+        <background_schedule_pool_log remove="remove"/>
+        <aggregated_zookeeper_log remove="remove"/>
+        <opentelemetry_span_log remove="remove"/>
+        <query_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></query_log>
+        <query_views_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></query_views_log>
+        <part_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></part_log>
+        <error_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></error_log>
+
+        <send_crash_reports><enabled>false</enabled></send_crash_reports>
+    </clickhouse>
+  users.xml: |
+    <clickhouse>
+        <users>
+            <default>
+                <password from_env="CLICKHOUSE_PASSWORD"/>
+            </default>
+        </users>
+        <profiles>
+            <default>
+                <max_block_size>8192</max_block_size>
+                <max_download_threads>1</max_download_threads>
+                <input_format_parallel_parsing>0</input_format_parallel_parsing>
+                <output_format_parallel_formatting>0</output_format_parallel_formatting>
+            </default>
+        </profiles>
+    </clickhouse>
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: clickhouse-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: clickhouse
+  annotations:
+    org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/clickhouse/
+spec:
+  serviceName: clickhouse
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: clickhouse
+  template:
+    metadata:
+      labels:
+        templates.zeabur.com/template: clickhouse
+        app.kubernetes.io/name: clickhouse
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: clickhouse
+        image: docker.io/clickhouse/clickhouse-server:26.8.74.6@sha256:c6b206e985659854706fa3b3f2d2c65811f0992401e759b409c569f2ac01715a
+        # The entrypoint writes the user to /etc, which is read-only here.
+        # users.xml sets the password.
+        command: [clickhouse-server, --config-file=/etc/clickhouse-server/config.xml]
+        workingDir: /var/lib/clickhouse
+        env:
+        # clickhouse-client in the Pod also reads the password from here.
+        - name: CLICKHOUSE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: clickhouse-secrets
+              key: password
+        - name: CLICKHOUSE_WATCHDOG_ENABLE
+          value: '0'
+        ports:
+        - name: http
+          containerPort: 8123
+        - name: native
+          containerPort: 9000
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+          limits:
+            cpu: '2'
+            memory: 4Gi
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/clickhouse
+        # ClickHouse writes the merged configuration here, the password included.
+        - name: preprocessed
+          mountPath: /var/lib/clickhouse/preprocessed_configs
+        - name: config
+          mountPath: /etc/clickhouse-server/config.d/zeabur.xml
+          subPath: server.xml
+          readOnly: true
+        - name: config
+          mountPath: /etc/clickhouse-server/users.d/zeabur.xml
+          subPath: users.xml
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+        startupProbe:
+          httpGet:
+            path: /ping
+            port: http
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /ping
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /ping
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: clickhouse-data
+      - name: config
+        configMap:
+          name: clickhouse-config
+      - name: preprocessed
+        emptyDir:
+          medium: Memory
+          sizeLimit: 16Mi
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      terminationGracePeriodSeconds: 60
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clickhouse
+spec:
+  selector:
+    app.kubernetes.io/name: clickhouse
+  ports:
+  - name: http
+    port: 8123
+    targetPort: http
+  - name: native
+    port: 9000
+    targetPort: native
