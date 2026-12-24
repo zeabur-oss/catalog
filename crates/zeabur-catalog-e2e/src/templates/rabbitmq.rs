@@ -48,8 +48,9 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
-        runAsGroup: 1000
+        # Only this user can read the jar of the image.
+        runAsUser: 2000
+        runAsGroup: 2000
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: perf-test
