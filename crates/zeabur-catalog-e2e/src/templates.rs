@@ -192,6 +192,7 @@ mod seaweedfs;
 mod sillytavern;
 mod simplehub;
 mod supabase;
+mod tempo;
 mod umami;
 mod unleash;
 mod vaultwarden;
@@ -256,6 +257,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "sillytavern" => sillytavern::test(store),
         "simplehub" => simplehub::test(store),
         "supabase" => supabase::test(store),
+        "tempo" => tempo::test(store),
         "umami" => umami::test(store),
         "unleash" => unleash::test(store),
         "vaultwarden" => vaultwarden::test(store),
