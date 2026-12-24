@@ -21,7 +21,7 @@
 
 ### 更换 OpenAI API 密钥
 
-密钥在你于安装表单选的机密的 `OPENAI_API_KEY`。在 `librechat` 服务打开**变量**，点击**编辑**，再点击 `OPENAI_API_KEY` 下方的**到机密变量修改**。填入新的 `OPENAI_API_KEY`，点击**加入变更**，再点击**保存**。在弹出的窗口点击**一并重启**，然后应用变更。`librechat` 和 `rag-api` 都用这把密钥，两个服务会一起重启。
+密钥在你安装时选的机密变量里，key 是 `OPENAI_API_KEY`。在 `librechat` 服务打开**变量**，点击**编辑**，再点击 `OPENAI_API_KEY` 下方的**到机密变量修改**。填入新的 `OPENAI_API_KEY`，点击**加入变更**，再点击**保存**。在弹出的窗口点击**一并重启**，然后应用变更。`librechat` 和 `rag-api` 都用这把密钥，两个服务会一起重启。
 
 详见 [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai)。
 
