@@ -178,6 +178,7 @@ mod open_webui;
 mod openclaw;
 #[path = "templates/paperless-ngx.rs"]
 mod paperless_ngx;
+mod pgadmin;
 mod phpmyadmin;
 mod postgresql;
 #[path = "templates/postgresql-pgvector.rs"]
@@ -239,6 +240,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "open-webui" => open_webui::test(store),
         "openclaw" => openclaw::test(store),
         "paperless-ngx" => paperless_ngx::test(store),
+        "pgadmin" => pgadmin::test(store),
         "phpmyadmin" => phpmyadmin::test(store),
         "postgresql" => postgresql::test(store),
         "postgresql-pgvector" => postgresql_pgvector::test(store),
