@@ -113,11 +113,14 @@ releases:
         groups:
           - name: request-metrics-counted
             interval: 1m
+            # The other vmalert writes a minute up to 90 seconds late. Without the delay, this
+            # rule could look too early and leave out a minute that was counted.
+            eval_delay: 2m
             rules:
               - record: service_requests_counted
                 expr: >-
                   group by (namespace) (kube_namespace_created)
-                  and on () count_over_time(request_metrics_log_lines[2m])
+                  and on () count_over_time(request_metrics_log_lines[1m])
 
 detection:
   workloads:

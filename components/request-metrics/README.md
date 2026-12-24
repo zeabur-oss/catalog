@@ -50,7 +50,7 @@ A WebSocket connection counts as one request with the code `0` when it closes, a
 
 The rules count each minute once, 30 to 90 seconds after it ends. They miss log lines that reach VictoriaLogs later than that, and a minute that they could not read, such as while VictoriaLogs restarts.
 
-A minute without requests has no `service_requests`. Use `service_requests_counted` to tell it from a minute that was not counted: every namespace has it, also one without requests. If it has had no new value for three minutes, the counting has stopped.
+A minute without requests has no `service_requests`. Use `service_requests_counted` to tell it from a minute that was not counted: every namespace has it within three minutes, also one without requests. If it has had no new value for five minutes, the counting has stopped.
 
 ## Remove it
 

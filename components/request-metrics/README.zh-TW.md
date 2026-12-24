@@ -50,7 +50,7 @@ WebSocket 連線在關閉時算一個請求，`code` 是 `0`，花費時間是�
 
 每一分鐘只統計一次，時間是那一分鐘結束後的 30 到 90 秒。更晚才送到 VictoriaLogs 的日誌不會計入。統計時讀不到 VictoriaLogs（例如它正在重新啟動），那一分鐘就沒有資料。
 
-沒有請求的那一分鐘，`service_requests` 也沒有資料。要分辨是沒有請求還是沒有統計，請看 `service_requests_counted`：每個 Namespace 都有這個序列，沒有請求時也有。如果超過三分鐘沒有新的值，就是統計停了。
+沒有請求的那一分鐘，`service_requests` 也沒有資料。要分辨是沒有請求還是沒有統計，請看 `service_requests_counted`：每個 Namespace 都有這個序列，沒有請求時也有，每一分鐘結束後三分鐘內會出現。如果超過五分鐘沒有新的值，就是統計停了。
 
 ## 移除
 
