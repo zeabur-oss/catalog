@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v3
+kind: Template
+metadata:
+  name: GOST
+  # renovate: depName=docker.io/gogost/gost
+  version: "3.3.3"
+  summary: An HTTP, HTTPS and SOCKS5 proxy with a password, for apps that should reach the internet through your server.
+  locales:
+    zh-TW:
+      summary: "HTTP、HTTPS 和 SOCKS5 代理伺服器，有密碼保護，讓應用程式從你的伺服器連到網際網路。"
+    zh-CN:
+      summary: "HTTP、HTTPS 和 SOCKS5 代理服务器，有密码保护，让应用程序从你的服务器访问互联网。"
+  license: MIT
+  # Also: https://github.com/go-gost/gost
+  homepage: https://gost.run/en/
+  docs: https://gost.run/en/tutorials/protocols/http/
+
+inputs:
+  - name: password
+    description: Password of the proxy user named proxy, for HTTP and SOCKS5.
+    generate: {type: random, bytes: 24, encoding: base64url}
+    secretRef: {name: gost-secrets, key: password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{32}$'}
+
+security:
+  summary: >-
+    The container runs as a non-root user with a read-only filesystem, no
+    Kubernetes token and no extra system privileges. Both proxy ports need the
+    generated password. Only the cluster can reach them until you open a port.
+  locales:
+    zh-TW:
+      summary: "容器以非 root 使用者執行，檔案系統唯讀，沒有 Kubernetes 權杖，也沒有額外的系統權限。兩個代理連接埠都要用產生的密碼才能連線。你開放連接埠之前，只有叢集內連得到。"
+    zh-CN:
+      summary: "容器以非 root 用户运行，文件系统只读，没有 Kubernetes 令牌，也没有额外的系统权限。两个代理端口都要用生成的密码才能连接。你开放端口之前，只有集群内能访问。"
+  risks:
+    - risk: >-
+        Anyone with the password can send traffic that looks like it comes from
+        your server. They can also reach other services in this project and
+        private addresses that the server can reach.
+      mitigation: >-
+        Give the password only to people and apps you trust. The template does
+        not limit where the proxy connects. To keep it away from private
+        addresses, add an egress NetworkPolicy (a rule that limits outbound
+        traffic).
+      locales:
+        zh-TW:
+          risk: "知道密碼的人可以送出看起來來自你伺服器的流量，也連得到這個專案的其他服務，以及伺服器連得到的私有位址。"
+          mitigation: "只把密碼給你信任的人和應用程式。範本沒有限制代理能連到哪裡；不想讓代理連到私有位址時，請加一條 egress NetworkPolicy（限制對外連線的規則）。"
+        zh-CN:
+          risk: "知道密码的人可以发出看起来来自你服务器的流量，也能访问这个项目的其他服务，以及服务器能访问的私有地址。"
+          mitigation: "只把密码给你信任的人和应用程序。模板没有限制代理能连接哪里；不想让代理访问私有地址时，请加一条 egress NetworkPolicy（限制对外连接的规则）。"
+    - risk: >-
+        Clients send the proxy password without encryption. If you open a port
+        to the internet, someone on the network path can read it.
+      mitigation: >-
+        Use the proxy inside the cluster when you can. If you open a port,
+        limit which addresses can connect in your firewall, and close the port
+        when you no longer need it.
+      locales:
+        zh-TW:
+          risk: "用戶端傳送代理密碼時沒有加密。把連接埠開放到網際網路後，網路路徑上的人可能會讀到密碼。"
+          mitigation: "可以的話，只在叢集內使用代理。要開放連接埠時，請在防火牆限制哪些位址能連進來，不再需要時就關閉。"
+        zh-CN:
+          risk: "客户端发送代理密码时没有加密。把端口开放到互联网后，网络路径上的人可能会读到密码。"
+          mitigation: "可以的话，只在集群内使用代理。要开放端口时，请在防火墙限制哪些地址能连进来，不再需要时就关闭。"
+    - risk: The logs list the address of each client and each site it connects to.
+      mitigation: Limit who can read the logs of this service.
+      locales:
+        zh-TW:
+          risk: "日誌會記錄每個用戶端的位址，以及連到哪些網站。"
+          mitigation: "限制誰能讀取這個服務的日誌。"
+        zh-CN:
+          risk: "日志会记录每个客户端的地址，以及访问了哪些网站。"
+          mitigation: "限制谁能读取这个服务的日志。"

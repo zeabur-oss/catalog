@@ -1,0 +1,68 @@
+## Introduction
+
+[GOST](https://gost.run/en/) is a proxy server. Apps and tools send their traffic to it, and websites then see the address of your server.
+
+This template runs one GOST with two proxies that share a password: an HTTP proxy on port `8080`, which also carries HTTPS, and a SOCKS5 proxy on port `1080`. Only the cluster can reach them until you open a port.
+
+## Getting started
+
+1. In Zeabur OSS, open the `gost` service. When **Overview** shows its replica as ready, the proxy is up.
+2. Get the password. Open **Variables**, click `gost-secrets` under **From config files and secrets**, and click the eye icon next to `password`. Without Zeabur OSS, read Secret `gost-secrets`, key `password`, with kubectl:
+
+   ```sh
+   kubectl -n <namespace> get secret gost-secrets -o jsonpath='{.data.password}' | base64 -d
+   ```
+
+   The user name is always `proxy`.
+
+3. Send the traffic of an app in the same project through the proxy. Most apps read these variables. Add them to the app under **Variables**, with your password in place of `<password>`:
+
+   ```sh
+   HTTP_PROXY=http://proxy:<password>@gost:8080
+   HTTPS_PROXY=http://proxy:<password>@gost:8080
+   NO_PROXY=localhost,127.0.0.1,.svc,.cluster.local
+   ```
+
+   `HTTPS_PROXY` also starts with `http://`. HTTPS websites stay encrypted from the app to the website. Add the names of other services that the app uses, such as `postgresql-rw`, to `NO_PROXY`.
+
+4. For an app that asks for a SOCKS5 proxy, enter host `gost`, port `1080`, user `proxy` and the password, or use one address:
+
+   ```text
+   socks5h://proxy:<password>@gost:1080
+   ```
+
+   With `socks5h`, the proxy looks up the names of websites. With `socks5`, the app does.
+
+## Configuration
+
+### Use the proxy from your own computer
+
+Open **Networking** of the `gost` service. Under **Addresses**, click **Open a port** and choose `8080` for HTTP or `1080` for SOCKS5. When the new address appears, test it:
+
+```sh
+curl -x http://proxy:<password>@<address>:8080 https://ifconfig.me
+```
+
+The answer is the address that websites see. Clients send the password without encryption, so limit in your firewall who can connect, and close the port when you no longer need it. See [Expose a port to the internet](https://oss.zeabur.com/docs/zeabur/configure/networking/#expose-a-port-to-the-internet) in the Zeabur OSS docs.
+
+### Change the password
+
+Change `password` in `gost-secrets`, then restart the `gost` service. The password is part of an address, so use only letters, digits, `-` and `_`. Update the apps that use the proxy.
+
+### Block private addresses
+
+The proxy can reach the other services of the project. To block a range, add `?bypass=` with the ranges to both `-L` arguments of the `gost` service, for example `-L=http://proxy:$(PROXY_PASSWORD)@:8080?bypass=10.0.0.0/8,192.168.0.0/16`. This checks the address a client asks for. A name that points to a private address still passes. See [Bypass](https://gost.run/en/concepts/bypass/).
+
+## Troubleshooting
+
+### The proxy answers 407, or the client reports an authentication error
+
+The user name or password is wrong or missing. The user name is `proxy`. Copy the password again without spaces.
+
+### An app ignores the proxy
+
+Not every app reads `HTTP_PROXY` and `HTTPS_PROXY`. Look for a proxy setting in the app itself. The **Logs** tab of `gost` shows a line for each connection, so you can see whether the app uses the proxy.
+
+### An app no longer reaches its database or another service
+
+The app sends that traffic to the proxy too. Add the name of the service to `NO_PROXY` of the app and restart it.
