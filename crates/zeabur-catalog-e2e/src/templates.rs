@@ -204,6 +204,7 @@ mod unleash;
 mod vaultwarden;
 mod verdaccio;
 mod victoriametrics;
+mod victoriatraces;
 mod wordpress;
 
 /// The template test, with default behavior for subjects without a fixture.
@@ -275,6 +276,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "vaultwarden" => vaultwarden::test(store),
         "verdaccio" => verdaccio::test(store),
         "victoriametrics" => victoriametrics::test(store),
+        "victoriatraces" => victoriatraces::test(store),
         "wordpress" => wordpress::test(store),
         _ => TemplateTest::default(),
     }
