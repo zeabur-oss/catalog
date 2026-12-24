@@ -7,7 +7,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `gost` 服務。**概覽**顯示副本已就緒，代理就可以使用了。
-2. 取得密碼。打開**環境變數**，在**來自設定檔和機密變數**點 `gost-secrets`，再按 `password` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `gost-secrets` 的 `password`：
+2. 取得密碼。打開**變數**，按 `PROXY_PASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `gost-secrets` 的 `password`：
 
    ```sh
    kubectl -n <namespace> get secret gost-secrets -o jsonpath='{.data.password}' | base64 -d
@@ -15,7 +15,7 @@
 
    使用者名稱固定是 `proxy`。
 
-3. 讓同一個專案裡的應用程式經過代理連線。大多數應用程式會讀取下面這些環境變數，請加到應用程式的**環境變數**，並把 `<password>` 換成你的密碼：
+3. 讓同一個專案裡的應用程式經過代理連線。大多數應用程式會讀取下面這些環境變數，請加到應用程式的**變數**，並把 `<password>` 換成你的密碼：
 
    ```sh
    HTTP_PROXY=http://proxy:<password>@gost:8080
@@ -47,11 +47,11 @@ curl -x http://proxy:<password>@<位址>:8080 https://ifconfig.me
 
 ### 更改密碼
 
-修改 `gost-secrets` 裡的 `password`，再重新啟動 `gost` 服務。密碼會放在網址裡，所以只能用英文字母、數字、`-` 和 `_`。使用代理的應用程式也要一起更新密碼。
+打開 `gost` 服務的**變數**，按**編輯**，再點 `PROXY_PASSWORD` 下方的連結，修改 `gost-secrets` 裡的 `password`，最後重新啟動服務。密碼會放在網址裡，所以只能用英文字母、數字、`-` 和 `_`。使用代理的應用程式也要一起更新密碼。
 
 ### 擋掉私有位址
 
-代理連得到專案裡的其他服務。要擋掉某個範圍，在 `gost` 服務的兩個 `-L` 參數後面加上 `?bypass=` 和位址範圍，例如 `-L=http://proxy:$(PROXY_PASSWORD)@:8080?bypass=10.0.0.0/8,192.168.0.0/16`。這裡檢查的是用戶端要求的位址，指向私有位址的網域名稱還是能通過。詳見 [Bypass](https://gost.run/en/concepts/bypass/)。
+代理連得到專案裡的其他服務。要擋掉某個範圍，打開 `gost` 服務的**設定**，切換到 **YAML**，在兩個 `-L` 參數後面加上 `?bypass=` 和位址範圍，例如 `-L=http://proxy:$(PROXY_PASSWORD)@:8080?bypass=10.0.0.0/8,192.168.0.0/16`。這裡檢查的是用戶端要求的位址，指向私有位址的網域名稱還是能通過。詳見 [Bypass](https://gost.run/en/concepts/bypass/)。
 
 ## 疑難排解
 

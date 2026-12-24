@@ -7,7 +7,7 @@ This template runs one GOST with two proxies that share a password: an HTTP prox
 ## Getting started
 
 1. In Zeabur OSS, open the `gost` service. When **Overview** shows its replica as ready, the proxy is up.
-2. Get the password. Open **Variables**, click `gost-secrets` under **From config files and secrets**, and click the eye icon next to `password`. Without Zeabur OSS, read Secret `gost-secrets`, key `password`, with kubectl:
+2. Get the password. Open **Variables** and click the eye icon next to `PROXY_PASSWORD`. Without Zeabur OSS, read Secret `gost-secrets`, key `password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret gost-secrets -o jsonpath='{.data.password}' | base64 -d
@@ -47,11 +47,11 @@ The answer is the address that websites see. Clients send the password without e
 
 ### Change the password
 
-Change `password` in `gost-secrets`, then restart the `gost` service. The password is part of an address, so use only letters, digits, `-` and `_`. Update the apps that use the proxy.
+Open **Variables** of the `gost` service, click **Edit**, and follow the link under `PROXY_PASSWORD` to change `password` in `gost-secrets`. Then restart the service. The password is part of an address, so use only letters, digits, `-` and `_`. Update the apps that use the proxy.
 
 ### Block private addresses
 
-The proxy can reach the other services of the project. To block a range, add `?bypass=` with the ranges to both `-L` arguments of the `gost` service, for example `-L=http://proxy:$(PROXY_PASSWORD)@:8080?bypass=10.0.0.0/8,192.168.0.0/16`. This checks the address a client asks for. A name that points to a private address still passes. See [Bypass](https://gost.run/en/concepts/bypass/).
+The proxy can reach the other services of the project. To block a range, open **Settings** of the `gost` service, switch to **YAML**, and add `?bypass=` with the ranges to both `-L` arguments, for example `-L=http://proxy:$(PROXY_PASSWORD)@:8080?bypass=10.0.0.0/8,192.168.0.0/16`. This checks the address a client asks for. A name that points to a private address still passes. See [Bypass](https://gost.run/en/concepts/bypass/).
 
 ## Troubleshooting
 
