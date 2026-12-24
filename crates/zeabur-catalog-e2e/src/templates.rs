@@ -137,6 +137,7 @@ mod cliproxyapi;
 mod coai;
 #[path = "templates/code-server.rs"]
 mod code_server;
+mod crawl4ai;
 mod dify;
 mod dragonfly;
 #[path = "templates/error-pages.rs"]
@@ -213,6 +214,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "cliproxyapi" => cliproxyapi::test(store),
         "coai" => coai::test(store),
         "code-server" => code_server::test(store),
+        "crawl4ai" => crawl4ai::test(store),
         "dify" => dify::test(store),
         "dragonfly" => dragonfly::test(store),
         "error-pages" => error_pages::test(store),
