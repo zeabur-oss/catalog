@@ -152,6 +152,10 @@ releases:
             Duration: keep
             RouterName: keep
             StartUTC: keep
+            # The Service that answered. RouterName and ServiceName join the namespace
+            # and name with hyphens, so they don't tell two projects apart.
+            KubernetesServiceNamespace: keep
+            KubernetesServiceName: keep
           headers:
             # Headers carry cookies and bearer tokens.
             defaultMode: drop
