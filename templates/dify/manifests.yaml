@@ -1288,7 +1288,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: dify-plugin
-        image: docker.io/langgenius/dify-plugin-daemon:0.6.17-local@sha256:3dab8af5bfe6182f7f79b96e7014ba34b0f7814ddc134247b85aa37a7a24d57f
+        image: docker.io/langgenius/dify-plugin-daemon:0.6.19-local@sha256:f4e6e5be4cb9fd6b9067af003461eaf38dca87eacdd3def4032ae12f8d8c8ada
         ports:
         - name: http
           containerPort: 5002
