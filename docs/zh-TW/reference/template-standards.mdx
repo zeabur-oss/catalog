@@ -74,7 +74,6 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 - 如果元件中已有對應的資料庫 operator，就必須使用該 operator：PostgreSQL 使用 CloudNativePG，MongoDB 使用 Percona，MySQL 使用 MOCO，MariaDB 使用 MariaDB Operator，相容 Redis 的用途使用 Dragonfly Operator。
 - 不得在範本中啟用資料庫備份。新安裝的資料庫預設不啟用備份，使用者之後可從 Zeabur 開源版資料庫的 **Backups** 分頁啟用。
 - 如果範本有設定備份，必須將備份送到使用 HTTPS 的 S3，啟用 TLS 驗證，並將認證資訊存放在 Secret 中。
-- 必須說明刪除應用程式時會保留什麼，以及會刪除什麼。
 - `manifests.yaml` 不得指定儲存類別。磁碟區使用叢集預設的 StorageClass，範本 lint 會拒絕 `storageClassName`。沒有預設值的選填輸入 `storageClass` 可以加上儲存類別。
 - 每個 S3 端點的用戶端只要支援自訂 CA，就必須提供選填的 CA 輸入。使用者可提供包含 `ca.crt` 的 Secret，讓用戶端連線到使用私有 CA 的儲存服務。端對端測試會使用這項輸入。資源清單不得包含條件判斷。掛載 Secret 時必須設定 `optional: true`，CA 檔案路徑則必須有獨立的輸入與 `default`。
 - `manifests.yaml` 是一般的 Kubernetes YAML。需要提供選項時，使用修補物件的輸入；選項固定時加上 `enum`。
