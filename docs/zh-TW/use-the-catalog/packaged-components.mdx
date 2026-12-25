@@ -38,13 +38,14 @@ kubectl -n kube-system get deployment traefik -o jsonpath='{.spec.template.spec.
 
 一分鐘內，helm-controller 會再執行一次 chart，參數會包含 `--entryPoints.web.forwardedHeaders.trustedIPs=10.0.0.0/8`。chart 的值見它自己的文件；RKE2 的 chart 在 [RKE2 charts 儲存庫](https://github.com/rancher/rke2-charts/tree/main/charts)。
 
-要復原，刪除這個物件：
+要復原這項設定，只移除這個值，`HelmChartConfig` 裡的其他設定都會保留：
 
 ```sh
-kubectl -n kube-system delete helmchartconfig traefik
+kubectl -n kube-system patch helmchartconfig traefik --type=json \
+  -p '[{"op":"remove","path":"/spec/values/ports/web/forwardedHeaders/trustedIPs"}]'
 ```
 
-helm-controller 之後會用發行版的值再升級一次 chart。
+helm-controller 接著會再執行一次 chart，不再帶這個值。
 
 catalog 裡替 Traefik 加值的元件，例如 CrowdSec，會寫進同名的 `HelmChartConfig`。Zeabur 開源版不會改動不是它寫的那一個：它會警告，並列出要加的值。請把它們加進你的 `HelmChartConfig`。
 
