@@ -8,6 +8,8 @@ KEDA reads scale targets and the Secrets that triggers use in every namespace, a
 
 ## Use it
 
+Anyone with the role `edit` or `admin` in a project can create and change its ScaledObjects, ScaledJobs and TriggerAuthentications. `view` can read them.
+
 Zeabur OSS has no screen for KEDA. Create a ScaledObject next to the workload. This example runs 2 replicas of `web` from 08:00 to 20:00 and none outside those hours:
 
 ```yaml

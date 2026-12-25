@@ -26,6 +26,11 @@ releases:
     version: 2.21.1
     chartDigest: sha256:76b45621e48e18c9872cdc0c46295e4cbac1236fd379d06bca38ef91d8fb883e
     values:
+      rbac:
+        # Adds the KEDA kinds to the roles view, edit and admin. Someone with edit in a project
+        # already sets replica counts and reads Secrets there. ClusterTriggerAuthentication is
+        # cluster-wide, so a RoleBinding in a project never gives it.
+        aggregateToDefaultRoles: true
       # Pinned by digest; a tag alone can move. An empty registry lets
       # repository hold the full name, which Renovate looks up.
       image:
@@ -62,7 +67,9 @@ detection:
       labels: {app.kubernetes.io/name: keda-operator}
 
 security:
-  summary: Reads scale targets and trigger secrets cluster-wide; serves the external metrics API.
+  summary: >
+    Reads scale targets and trigger secrets cluster-wide; serves the external metrics API.
+    Adds its objects to the roles view, edit and admin.
   podSecurity: restricted
 
 health:

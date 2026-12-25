@@ -80,6 +80,7 @@ mod crowdsec;
 mod dragonfly_operator;
 #[path = "components/external-secrets.rs"]
 mod external_secrets;
+mod keda;
 mod keel;
 #[path = "components/local-path-provisioner.rs"]
 mod local_path_provisioner;
@@ -126,6 +127,7 @@ pub(crate) fn test(id: &str, store: &S3) -> ComponentTest {
             reinstall: Some(|_| Box::pin(async { Ok(()) })),
             ..ComponentTest::default()
         },
+        "keda" => keda::test(store),
         "keel" => keel::test(store),
         "local-path-provisioner" => local_path_provisioner::test(store),
         "longhorn" => longhorn::test(store),
