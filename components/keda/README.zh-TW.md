@@ -8,6 +8,8 @@ KEDA 會讀取每個 Namespace 的縮放目標，以及觸發器用到的 Secret
 
 ## 使用方式
 
+在專案裡有 `edit` 或 `admin` 角色的人，可以建立和修改該專案的 ScaledObject、ScaledJob 和 TriggerAuthentication。`view` 只能讀取。
+
 Zeabur 開源版沒有 KEDA 的畫面。在工作負載旁建立 ScaledObject。下面的例子讓 `web` 在 08:00 到 20:00 之間跑 2 個副本，其餘時間為零：
 
 ```yaml
