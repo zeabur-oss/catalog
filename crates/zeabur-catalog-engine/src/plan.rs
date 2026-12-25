@@ -302,8 +302,9 @@ pub enum PlanError {
         object: String,
     },
     /// A Helm release of the component's chart exists, and no `HelmChart` of the engine made
-    /// it: removing the chart would uninstall someone else's release.
-    #[error("{0} is already installed, and not by the engine")]
+    /// it: removing the chart would uninstall someone else's release. Helm also refuses to
+    /// install under the name of a release that it uninstalled with `--keep-history`.
+    #[error("Helm has a release of {0}, or its kept history, and the engine did not make it")]
     ReleaseElsewhere(String),
     /// A release is left out because another installation has its CRDs, and one of those CRDs
     /// is older than the release's.
@@ -769,6 +770,7 @@ impl<'a> World<'a> {
         steps: &[Step],
         charts: &BTreeSet<(String, String)>,
     ) -> Result<(), PlanError> {
+        let cluster = &self.facts.cluster;
         let elsewhere = steps.iter().find(|step| {
             let Some(file) = self.snapshot.components.get(&step.component) else {
                 return false;
@@ -780,13 +782,11 @@ impl<'a> World<'a> {
                     .releases
                     .iter()
                     .filter_map(Release::helm)
-                    .any(|r| {
-                        r.name == step.release
-                            && self.facts.cluster.helm_releases.contains(&format!(
-                                "{}/{}",
-                                r.namespace,
-                                r.helm_name()
-                            ))
+                    .filter(|r| r.name == step.release)
+                    .map(|r| format!("{}/{}", r.namespace, r.helm_name()))
+                    .any(|name| {
+                        cluster.helm_releases.contains(&name)
+                            || cluster.uninstalled_releases.contains(&name)
                     })
         });
         elsewhere.map_or(Ok(()), |step| {
@@ -869,6 +869,9 @@ impl<'a> World<'a> {
                 .iter()
                 .flat_map(|s| &s.objects)
                 .rev()
+                // A component that shares the namespace can declare a level that refuses the
+                // Pods of this one.
+                .filter(|_| kind != Namespace::KIND)
                 .find(|d| self.place(d).as_ref() == Some(&place));
             let pending = match &found {
                 Some(_) if moved && kind == HelmChart::KIND => true,

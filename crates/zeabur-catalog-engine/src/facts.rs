@@ -38,10 +38,15 @@ pub struct ClusterFacts {
     /// Helm releases as `namespace/release`, from the `name` label of release Secrets
     /// (`owner=helm`). That label is the *release* name; the chart's name is only inside the
     /// encoded release record, which the engine never decodes, so it is not known here
-    /// [helm-secrets].
+    /// [helm-secrets]. A release whose newest record is `uninstalled` is not one of them.
     ///
     /// [helm-secrets]: https://github.com/helm/helm/blob/main/pkg/storage/driver/secrets.go
     pub helm_releases: BTreeSet<String>,
+    /// The releases that `helm uninstall --keep-history` removed, as `namespace/release`. Nothing
+    /// of them runs, but `helm install` refuses their names [helm-install].
+    ///
+    /// [helm-install]: https://github.com/helm/helm/blob/v4.0.0/pkg/action/install.go
+    pub(crate) uninstalled_releases: BTreeSet<String>,
     /// k3s `HelmChart` objects (`kube-system/traefik`, …), as `namespace/name` → chart.
     pub k3s_helm_charts: BTreeMap<String, String>,
     /// The `spec.version` of those `HelmChart` objects that name one, as `namespace/name` →
@@ -156,14 +161,7 @@ pub async fn facts(cluster: &impl Cluster) -> Result<Facts, ClusterError> {
             (!chart.is_empty()).then(|| (key(&c.metadata), chart))
         })
         .collect();
-    // The `name` label is the release's name; the chart is only in the encoded record.
-    found.helm_releases = releases
-        .into_iter()
-        .filter_map(|m| {
-            let name = m.labels?.remove("name")?;
-            Some(format!("{}/{name}", m.namespace.unwrap_or_default()))
-        })
-        .collect();
+    (found.uninstalled_releases, found.helm_releases) = releases_of(releases);
     found.workload_labels = workloads;
 
     let arch = |n: &ObjectMeta| n.labels.as_ref()?.get("kubernetes.io/arch").cloned();
@@ -180,6 +178,33 @@ pub async fn facts(cluster: &impl Cluster) -> Result<Facts, ClusterError> {
         architectures,
         config_values: config_values(cluster).await?,
     })
+}
+
+/// The uninstalled and the other Helm releases of the record Secrets `records`, as
+/// `namespace/release`. Helm keeps one record for each revision, with its number and its status
+/// as labels, so the newest one has the state of the release.
+fn releases_of(records: Vec<ObjectMeta>) -> (BTreeSet<String>, BTreeSet<String>) {
+    let mut newest: BTreeMap<String, (u64, bool)> = BTreeMap::new();
+    for record in records {
+        let labels = record.labels.unwrap_or_default();
+        let Some(name) = labels.get("name") else {
+            continue;
+        };
+        let revision = labels
+            .get("version")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or_default();
+        let uninstalled = labels.get("status").is_some_and(|s| s == "uninstalled");
+        let state = newest
+            .entry(format!("{}/{name}", record.namespace.unwrap_or_default()))
+            .or_default();
+        *state = (*state).max((revision, uninstalled));
+    }
+    let (uninstalled, installed): (Vec<_>, Vec<_>) = newest
+        .into_iter()
+        .partition(|(_, (_, uninstalled))| *uninstalled);
+    let names = |releases: Vec<(String, _)>| releases.into_iter().map(|(name, _)| name).collect();
+    (names(uninstalled), names(installed))
 }
 
 fn erase<K: kube_core::Resource<DynamicType = ()>>() -> ApiResource {
@@ -518,6 +543,35 @@ mod tests {
             read.cluster
                 .k3s_helm_charts
                 .contains_key("kube-system/traefik")
+        );
+    }
+
+    /// Given the records Helm keeps of releases, when the engine reads the facts, then a release
+    /// whose newest record is `uninstalled` is not one of the installed ones. The newest has the
+    /// highest number, not the last name.
+    #[test]
+    fn a_release_that_helm_uninstalled_is_not_installed() {
+        let cluster = k3s();
+        for (name, version, status) in [
+            ("gone", 9, "superseded"),
+            ("gone", 10, "uninstalled"),
+            ("back", 9, "uninstalled"),
+            ("back", 10, "deployed"),
+            ("failed", 1, "failed"),
+        ] {
+            cluster.put(
+                &erase::<Secret>(),
+                object(json!({"apiVersion": "v1", "kind": "Secret",
+                    "metadata": {"name": format!("sh.helm.release.v1.{name}.v{version}"),
+                                 "namespace": "apps",
+                                 "labels": {"owner": "helm", "name": name, "status": status,
+                                            "version": version.to_string()}}})),
+            );
+        }
+        let found = ready(facts(&cluster)).unwrap().cluster;
+        assert_eq!(
+            found.helm_releases,
+            names(&["apps/back", "apps/failed", "monitoring/vm"])
         );
     }
 

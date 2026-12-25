@@ -9,6 +9,7 @@ use k8s_openapi::api::apps::v1::Deployment;
 use k8s_openapi::api::core::v1::Node;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::{ManagedFieldsEntry, OwnerReference};
 use serde_json::json;
+use zeabur_catalog_format::common::PodSecurity;
 
 use super::*;
 use crate::apply::apply_next;
@@ -224,6 +225,32 @@ fn progress_of(plan: &Plan, component: &str) -> Vec<Progress> {
         .filter(|s| s.component == component)
         .map(|s| s.progress.clone())
         .collect()
+}
+
+fn release_progress(plan: &Plan, component: &str, release: &str) -> Progress {
+    (plan.steps.iter())
+        .find(|s| s.component == component && s.release == release)
+        .map(|s| s.progress.clone())
+        .unwrap()
+}
+
+/// [`k3s`], which serves the kinds of VictoriaLogs' `logs` release.
+fn k3s_with_victoria_logs() -> FakeCluster {
+    let operator = "operator.victoriametrics.com";
+    k3s_serving(
+        true,
+        vec![
+            served(operator, "v1", "vlsingles", "VLSingle", true),
+            served(operator, "v1", "vlagents", "VLAgent", true),
+            served(
+                "networking.k8s.io",
+                "v1",
+                "networkpolicies",
+                "NetworkPolicy",
+                true,
+            ),
+        ],
+    )
 }
 
 /// Given KEDA's steps written and its Deployments not there yet, when the add-on that needs it
@@ -604,6 +631,33 @@ fn an_inline_release_keeps_its_inputs_from_the_annotation() {
     assert!(!logs.write);
 }
 
+/// Given VictoriaLogs written with a storage class, when its install is planned with another one
+/// from the same catalog file, then its step is pending until the new one is written.
+#[test]
+fn a_changed_input_of_an_inline_release_is_written() {
+    let cluster = k3s_with_victoria_logs();
+    let given = |class: &str| {
+        let release = Map::from_iter([("storageClass".to_owned(), json!(class))]);
+        let mut values = Values::new();
+        (values
+            .entry("victoria-logs".to_owned())
+            .or_default()
+            .releases)
+            .insert("logs".to_owned(), release);
+        values
+    };
+    let planned =
+        |class: &str| plan(&cluster, Action::Install, "victoria-logs", &given(class)).unwrap();
+    let logs = |plan: &Plan| release_progress(plan, "victoria-logs", "logs");
+    write(&cluster, &planned("fast"), &["victoria-logs"]);
+    assert_ne!(logs(&planned("fast")), Progress::Pending);
+
+    let changed = planned("slow");
+    assert_eq!(logs(&changed), Progress::Pending);
+    write(&cluster, &changed, &["victoria-logs"]);
+    assert_ne!(logs(&planned("slow")), Progress::Pending);
+}
+
 /// Given an install, when its files are listed, then they are the manifest releases of the
 /// components it installs.
 #[test]
@@ -660,6 +714,43 @@ fn a_release_installed_elsewhere_is_refused_when_another_release_is_ours() {
     assert_eq!(
         plan(&cluster, Action::Install, id, &Values::new()),
         Err(PlanError::ReleaseElsewhere(id.to_owned()))
+    );
+}
+
+/// Given KEDA removed with `helm uninstall --keep-history`, when the add-on that needs it is
+/// planned, then KEDA does not count as running and the plan is refused: Helm does not install
+/// under a name whose history it keeps.
+#[test]
+fn an_uninstalled_release_does_not_run_and_keeps_its_name() {
+    let cluster = k3s(true);
+    let record = |version: u32, status: &str| {
+        cluster.put(
+            &erase::<Secret>(),
+            object(json!({
+                "apiVersion": "v1", "kind": "Secret",
+                "metadata": {"name": format!("sh.helm.release.v1.keda.v{version}"),
+                             "namespace": "keda",
+                             "labels": {"owner": "helm", "name": "keda", "status": status,
+                                        "version": version.to_string()}},
+            })),
+        );
+    };
+    let add_on = || {
+        plan(
+            &cluster,
+            Action::Install,
+            "keda-http-add-on",
+            &Values::new(),
+        )
+    };
+    record(1, "superseded");
+    record(2, "deployed");
+    assert_eq!(add_on().unwrap().components, ["keda-http-add-on"]);
+
+    record(2, "uninstalled");
+    assert_eq!(
+        add_on(),
+        Err(PlanError::ReleaseElsewhere("keda".to_owned()))
     );
 }
 
@@ -765,6 +856,127 @@ fn the_plan_shows_what_a_namespace_change_warns_about() {
     let write = cert_manager_namespace(&json!({}), &[BREAKS_RESTRICTED]);
     assert_eq!(write.warnings, [BREAKS_RESTRICTED]);
     assert_eq!(enforce(&write), None);
+}
+
+/// The progress of cert-manager's chart release, whose other objects are written, on a cluster
+/// whose `cert-manager` namespace has `labels` and warns with `warnings`.
+fn written_with_namespace(labels: &Value, warnings: &[&str]) -> Progress {
+    let cluster = k3s(true);
+    let first = plan(&cluster, Action::Install, "cert-manager", &Values::new()).unwrap();
+    write(&cluster, &first, &["cert-manager"]);
+    cluster.put(
+        &erase::<Namespace>(),
+        object(json!({"apiVersion": "v1", "kind": "Namespace",
+                      "metadata": {"name": "cert-manager", "labels": labels}})),
+    );
+    cluster.warn_apply(
+        &erase::<Namespace>(),
+        None,
+        "cert-manager",
+        warnings.iter().map(|w| (*w).to_owned()).collect(),
+    );
+    let again = plan(&cluster, Action::Install, "cert-manager", &Values::new()).unwrap();
+    release_progress(&again, "cert-manager", "cert-manager")
+}
+
+/// Given cert-manager written and its namespace changed since, when its install is planned
+/// again, then a missing level makes the step pending. A level that allows more, which another
+/// component of the namespace can need, and one the plan keeps for the namespace's Pods do not.
+#[test]
+fn a_namespace_that_lacks_a_label_is_written() {
+    let level = |enforce: &str, others: &str| json!({Level::ENFORCE: enforce, Level::AUDIT: others, Level::WARN: others});
+    for (labels, warnings, pending) in [
+        (level("restricted", "restricted"), &[][..], false),
+        (json!({}), &[], true),
+        (json!({Level::ENFORCE: "restricted"}), &[], true),
+        (level("unknown", "restricted"), &[], true),
+        (level("privileged", "baseline"), &[], false),
+        (
+            level("privileged", "restricted"),
+            &[BREAKS_RESTRICTED],
+            false,
+        ),
+        (
+            json!({Level::AUDIT: "restricted", Level::WARN: "restricted"}),
+            &[BREAKS_RESTRICTED],
+            false,
+        ),
+    ] {
+        let progress = written_with_namespace(&labels, warnings);
+        assert_eq!(progress == Progress::Pending, pending, "{labels}");
+    }
+}
+
+/// Given VictoriaLogs and its operator, which share a namespace and declare `privileged` and
+/// `restricted`, when both are written, then neither needs a write again: a shared namespace
+/// does not go back and forth.
+#[test]
+fn components_of_one_namespace_agree_on_its_level() {
+    let cluster = k3s_with_victoria_logs();
+    let install = || plan(&cluster, Action::Install, "victoria-logs", &Values::new()).unwrap();
+    let first = install();
+    let components: Vec<&str> = first.components.iter().map(String::as_str).collect();
+    write(&cluster, &first, &components);
+    let pending = |plan: &Plan| {
+        [
+            ("victoria-metrics-operator", "operator"),
+            ("victoria-logs", "logs"),
+        ]
+        .map(|(component, release)| release_progress(plan, component, release) == Progress::Pending)
+    };
+    assert_eq!(pending(&install()), [false, false]);
+
+    // `restricted` refuses the Pods of VictoriaLogs, so only its step is written again.
+    let mut namespace = (cluster.object(&erase::<Namespace>(), None, "observability")).unwrap();
+    for mode in [Level::ENFORCE, Level::AUDIT, Level::WARN] {
+        (namespace.metadata.labels.get_or_insert_default())
+            .insert(mode.to_owned(), "restricted".to_owned());
+    }
+    cluster.put(&erase::<Namespace>(), namespace);
+    assert_eq!(pending(&install()), [false, true]);
+}
+
+/// Given two components of one namespace where the one that is written first needs the level that
+/// allows more, when both are written, then the first one is written again and the plan ends there.
+#[test]
+fn the_level_that_allows_more_wins_in_a_shared_namespace() {
+    let mut snapshot = snapshot();
+    for (id, level) in [
+        ("victoria-metrics-operator", PodSecurity::Privileged),
+        ("victoria-logs", PodSecurity::Restricted),
+    ] {
+        let file = snapshot.components.get_mut(id).unwrap();
+        file.declaration.security.pod_security = level;
+    }
+    let cluster = k3s_with_victoria_logs();
+    let install = || {
+        let id = "victoria-logs";
+        let values = Values::new();
+        plan_in(
+            &snapshot,
+            &manifests(),
+            &cluster,
+            Action::Install,
+            id,
+            &values,
+            &[],
+        )
+        .unwrap()
+    };
+    let operator = |plan: &Plan| release_progress(plan, "victoria-metrics-operator", "operator");
+    let first = install();
+    let components: Vec<&str> = first.components.iter().map(String::as_str).collect();
+    write(&cluster, &first, &components);
+
+    let again = install();
+    assert_eq!(operator(&again), Progress::Pending);
+    write(&cluster, &again, &["victoria-metrics-operator"]);
+    let last = install();
+    assert_ne!(operator(&last), Progress::Pending);
+    assert_ne!(
+        release_progress(&last, "victoria-logs", "logs"),
+        Progress::Pending
+    );
 }
 
 /// Given Gateway API's `HTTPRoute` CRD from another installation at `version`, the plan of

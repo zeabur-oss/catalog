@@ -3,14 +3,16 @@
 use std::collections::BTreeMap;
 
 use k8s_openapi::Resource as _;
-use k8s_openapi::api::core::v1::Secret;
+use k8s_openapi::api::core::v1::{Namespace, Secret};
 use kube_core::DynamicObject;
 use serde::Deserialize;
 use zeabur_catalog_format::values::Values;
 
 use crate::objects::{
-    HelmChart, HelmChartConfig, HelmChartConfigSpec, SETTINGS_FIELD_MANAGER, SOURCE_DIGEST,
+    HelmChart, HelmChartConfig, HelmChartConfigSpec, INPUTS, SETTINGS_FIELD_MANAGER, SOURCE_DIGEST,
 };
+use crate::pod_security::Level;
+use crate::steps::POD_SECURITY_MODES;
 
 /// An object whose content the plan cannot read as the type of its kind.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -38,10 +40,10 @@ pub enum HoldsError {
 /// Whether `found` already holds what `desired` writes.
 ///
 /// The kinds whose content a setting or a catalog release changes are compared: the `spec` of a
-/// `HelmChart` or `HelmChartConfig`, and a Secret's `data`. Other kinds hold it once they exist
-/// with the [`SOURCE_DIGEST`] `desired` has, so an object from another catalog file or another
-/// version of the engine is written again. A step with an object that does not hold it is
-/// written again.
+/// `HelmChart` or `HelmChartConfig`, a Secret's `data`, and the labels of a namespace. Other
+/// kinds hold it once they exist with the [`SOURCE_DIGEST`] and the [`INPUTS`] `desired` has, so
+/// an object from another catalog file or with other inputs is written again. A step with an
+/// object that does not hold it is written again.
 ///
 /// # Errors
 ///
@@ -58,9 +60,10 @@ pub fn holds(desired: &DynamicObject, found: &DynamicObject) -> Result<bool, Hol
         }
         Some(HelmChart::KIND) => "spec",
         Some(Secret::KIND) => "data",
-        _ => {
-            return Ok(source_digest(desired).is_none_or(|d| source_digest(found) == Some(d)));
+        Some(Namespace::KIND) => {
+            return Ok(labels_hold(desired, found) && same_source(desired, found));
         }
+        _ => return Ok(same_source(desired, found)),
     };
     Ok(field_covers(desired, found, field))
 }
@@ -228,8 +231,37 @@ impl FieldSet {
     }
 }
 
-fn source_digest(object: &DynamicObject) -> Option<&String> {
-    object.metadata.annotations.as_ref()?.get(SOURCE_DIGEST)
+/// Whether `found` was written from the catalog file and the inputs of `desired`.
+fn same_source(desired: &DynamicObject, found: &DynamicObject) -> bool {
+    [SOURCE_DIGEST, INPUTS].into_iter().all(|key| {
+        annotation(desired, key).is_none_or(|wanted| annotation(found, key) == Some(wanted))
+    })
+}
+
+fn annotation<'a>(object: &'a DynamicObject, key: &str) -> Option<&'a String> {
+    object.metadata.annotations.as_ref()?.get(key)
+}
+
+/// Whether the namespace `found` has the labels of `desired`. A Pod Security level that allows
+/// more holds too: components that declare different levels can share a namespace, and the one
+/// that needs less must not take the level from the other.
+fn labels_hold(desired: &DynamicObject, found: &DynamicObject) -> bool {
+    let labels = found.metadata.labels.as_ref();
+    let allows = |held: &str, wanted: &str| {
+        Level::parse(held)
+            .zip(Level::parse(wanted))
+            .is_some_and(|(held, wanted)| held <= wanted)
+    };
+    desired
+        .metadata
+        .labels
+        .iter()
+        .flatten()
+        .all(|(key, wanted)| {
+            labels.and_then(|l| l.get(key)).is_some_and(|held| {
+                held == wanted || POD_SECURITY_MODES.contains(&key.as_str()) && allows(held, wanted)
+            })
+        })
 }
 
 /// What a `null` in `desired` means to [`covers`].
