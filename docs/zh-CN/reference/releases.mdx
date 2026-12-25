@@ -3,7 +3,7 @@ title: 版本与 API
 description: 从静态 API 读取 catalog、固定 Zeabur Catalog 版本并验证 Sigstore 签名，或从指定 commit 构建版本文件。
 ---
 
-Release 工作流 每天运行一次：`main` 的文件和最新版本不同，且变更部分的 e2e 通过时，就发布 `main`。每个版本都有 `bundle.tar.gz`、`api-v3.tar.gz`，以及 `SHA256SUMS` 和对应的 Sigstore 签名包，并把 API 发布到 `https://oss-catalog.zeabur.com/v3/`。步骤见[版本如何发布](#版本如何发布)。Zeabur Catalog 的版本号是这个仓库的发布编号，只会往上加。版本更新可能改变 `bundle.tar.gz` 和仓库里的文件，但 `v3/` 的 API 只会按 [API](#api) 一节所说的方式变更，所以能读取 `v3` 的工具能读取 `v3` 上的每个版本。`v2/` 保留 API 主版本 2 的最后一个版本，也就是 v0.7.x；`v1/` 保留主版本 1 的最后一个版本，也就是 v0.6.x。
+`main` 的文件和最新版本不同时，bot 会创建一个版本 pull request。合并后，Release 工作流会对变更的部分跑 e2e，通过就发布。每个版本都有 `bundle.tar.gz`、`api-v3.tar.gz`，以及 `SHA256SUMS` 和对应的 Sigstore 签名包，并把 API 发布到 `https://oss-catalog.zeabur.com/v3/`。步骤见[版本如何发布](#版本如何发布)。Zeabur Catalog 的版本号是这个仓库的发布编号，只会往上加。版本更新可能改变 `bundle.tar.gz` 和仓库里的文件，但 `v3/` 的 API 只会按 [API](#api) 一节所说的方式变更，所以能读取 `v3` 的工具能读取 `v3` 上的每个版本。`v2/` 保留 API 主版本 2 的最后一个版本，也就是 v0.7.x；`v1/` 保留主版本 1 的最后一个版本，也就是 v0.6.x。
 
 ## 版本文件
 
@@ -118,16 +118,14 @@ v0.5.1 及以前的版本由 `zeabur-oss/.github` 的 `release.yml` 签署，验
 
 ## 版本如何发布
 
-`.github/workflows/release.yml` 每天在 `main` 上运行一次：
-
-1. `main` 的文件和最新版本 tag 相同时就停止。有变更时，bot 会创建 PR，把 `Cargo.toml` 和 `Cargo.lock` 更新到下一个补丁版本或指定版本。维护者合并 PR 后，工作流会自动运行测试并发布。
-2. 对过时的组件和模板跑完整的 e2e：kind 1 节点和 3 节点、k3s、RKE2、KubeSolo。过时指的是最新版本里没有对应当前输入的通过测量。有 job 失败时，不发布任何东西，并打开或更新「The daily release failed」issue。第二天会再试一次。
+1. 每次 push 到 `main` 都会运行 `.github/workflows/release-pr.yml`。要发布的文件和最新版本的 tag 不同时，bot 会创建或更新版本 pull request，列出那个 tag 之后的变更。维护者合并后就开始发布。
+2. `.github/workflows/release.yml` 对过时的组件和模板跑完整的 e2e：kind 1 节点和 3 节点、k3s、RKE2、KubeSolo。过时指的是最新版本里没有对应当前输入的通过测量。有 job 失败时，不发布任何东西，并打开或更新「The release failed」issue。修复合并到 `main` 后，维护者运行 `gh workflow run release.yml --ref main` 重新测试。
 3. 把新的测量和最新版本的测量合并，再由 zeabur-oss-bot 用合并后的工作区版本 为 `main` 上测过的 commit 打 tag。tag 不会指向还没通过测试的组件或模板。
 4. tag 会再运行一次这个工作流：只从有签名的 Nix 缓存（例如 cache.nixos.org）获取软件包，其余从源代码构建。合并后的测量以 `measurements.tar.gz` 放进发布文件。接着签名并证明 `SHA256SUMS`，用已合并 pull request 的标题作为说明发布版本，再把 API 发布到 `/v3/`。
 
 维护者也可以手动发布：
 
-- **次版本。** 在 `main` 上运行 Release 工作流，并填入 `version`，例如 `v0.8.0`。这个版本必须在最新版本之后。
+- **次版本。** 运行 `gh workflow run release-pr.yml -f version=v0.8.0`，再合并版本 pull request。这个版本必须在最新版本之后。
 - **回滚。** 在较早版本的 tag 上运行 Release 工作流：`gh workflow run release.yml --ref vX.Y.Z`。工作流会把那个版本的 API 重新发布到 `/v3/`。v0.7.1 之前的版本，`release.yml` 没有这一步，请改为运行 `gh workflow run pages --ref vX.Y.Z`。
 
 ## 从 commit 构建版本文件

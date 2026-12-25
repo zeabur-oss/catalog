@@ -1,24 +1,17 @@
 name: Release
 
-# Once a day, and by hand, on main: release main's HEAD when its files differ from the latest
-# release's. Open a Cargo version PR and wait for a maintainer to merge it.
-# The push to main resumes the release. e2e.yml runs the full tier on what is stale against the latest published
-# release's measurements.tar.gz. When every job passes, zeabur-oss-bot pushes the tag vX.Y.Z (the latest
-# patch + 1, or the version of a manual run) to that tested commit of main; the merged
-# measurements stay in this run as the artifact release-measurements, which the tag's message
-# names. The tag runs this workflow again: it builds the files, measurements.tar.gz among them,
-# with only signed Nix caches, signs and attests SHA256SUMS, publishes the release and its API
-# under /v<N>/. A failed run opens or updates an issue with the failed jobs.
+# The merge of the version PR (release-pr.yml) starts this workflow. e2e.yml runs the full tier on
+# what is stale against the latest published release's measurements.tar.gz. When every job passes,
+# zeabur-oss-bot pushes the tag vX.Y.Z, the workspace version, to that tested commit of main; the
+# merged measurements stay in this run as the artifact release-measurements, which the tag's
+# message names. The tag runs this workflow again: it builds the files, measurements.tar.gz among
+# them, with only signed Nix caches, signs and attests SHA256SUMS, publishes the release and its
+# API under /v<N>/. A failed run opens or updates an issue with the failed jobs.
+# Manual run on main: test main's HEAD and release it as the merged version, after a failure.
 # Manual run on a release tag (gh workflow run release.yml --ref vX.Y.Z): publish its API again,
 # such as to roll back.
 on:
-  schedule:
-    - cron: "0 0 * * *" # 08:00 in Taipei, after Renovate's window
   workflow_dispatch:
-    inputs:
-      version:
-        description: "On main: the version instead of the latest patch + 1 (v0.8.0); empty for that"
-        default: ""
   push:
     branches: [main]
     paths: [Cargo.toml] # Path filters do not apply to tag pushes.
@@ -33,21 +26,20 @@ defaults:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  # Without it, a later push cancels the waiting run of a merged version.
+  queue: max
 
 jobs:
   plan:
-    name: Choose the version
+    name: Find the version to release
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-slim
     permissions:
       contents: read
-      pull-requests: read
     timeout-minutes: 10
     outputs:
       published: ${{ steps.plan.outputs.published }}
       version: ${{ steps.plan.outputs.version }}
-      bump: ${{ steps.plan.outputs.bump }}
       release: ${{ steps.plan.outputs.release }}
     steps:
       - name: Check out
@@ -55,122 +47,40 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Choose the version
+      # A push releases only when it changes the version: a dependency update changes Cargo.toml
+      # too, and must not repeat the tests of a version that waits for its tag.
+      - name: Find the version to release
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED: ${{ inputs.version }}
+          BEFORE: ${{ github.event.before }}
         run: |
+          version_in() { sed -nE 's/^version = "([0-9]+\.[0-9]+\.[0-9]+)"$/v\1/p'; }
           latest=$(git tag --list | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/' | sort -V | tail -n 1)
           [[ -n $latest ]] || { echo "::error::no release tag vX.Y.Z"; exit 1; }
+          version=$(version_in < Cargo.toml)
+          [[ -n $version ]] || { echo "::error::invalid workspace version"; exit 1; }
+          release=true
+          if [[ $version == "$latest" ]]; then
+            if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+              echo "::error::$version is released; release-pr.yml opens the PR of the next version"
+              exit 1
+            fi
+            release=false
+          elif [[ $(printf '%s\n' "$latest" "$version" | sort -V | tail -n 1) != "$version" ]]; then
+            echo "::error::$version is not after the latest release, $latest"
+            exit 1
+          elif [[ $GITHUB_EVENT_NAME == push && $(git show "$BEFORE:Cargo.toml" | version_in) == "$version" ]]; then
+            echo "::notice::this push does not change the version, $version"
+            release=false
+          fi
           # The measurements come from the latest published release: a tag whose build failed has none.
           published=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
-          workspace=$(sed -nE 's/^version = "([0-9]+\.[0-9]+\.[0-9]+)"$/v\1/p' Cargo.toml)
-          [[ $workspace =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::invalid workspace version"; exit 1; }
-          release=true
-          if [[ -n $REQUESTED ]]; then
-            if ! [[ $REQUESTED =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::$REQUESTED is not vX.Y.Z"
-              exit 1
-            fi
-            if git rev-parse -q --verify "refs/tags/$REQUESTED" > /dev/null; then
-              echo "::error::$REQUESTED is released; to publish its API again: gh workflow run release.yml --ref $REQUESTED"
-              exit 1
-            fi
-            if [[ $(printf '%s\n' "$latest" "$REQUESTED" | sort -V | tail -n 1) != "$REQUESTED" ]]; then
-              echo "::error::$REQUESTED is not after the latest release, $latest"
-              exit 1
-            fi
-            version=$REQUESTED
-          elif [[ $workspace != "$latest" && $(printf '%s\n' "$latest" "$workspace" | sort -V | tail -n 1) == "$workspace" ]]; then
-            # Resume the merged PR, including retries of a manual minor release.
-            version=$workspace
-          elif [[ $GITHUB_EVENT_NAME == push ]]; then
-            echo "No pending workspace version"
-            version=$latest
-            release=false
-          else
-            IFS=. read -r major minor patch <<< "${latest#v}"
-            version="v$major.$minor.$((patch + 1))"
-            # Refresh the same PR from main, keeping a manually requested version.
-            pending=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head release/next \
-              --json title,isCrossRepository --jq '.[] | select(.isCrossRepository == false) | .title')
-            if [[ -n $pending ]]; then
-              if [[ ! $pending =~ ^chore\(release\):[[:space:]](v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-                echo "::error::unexpected release/next title"
-                exit 1
-              fi
-              version=${BASH_REMATCH[1]}
-              [[ $(printf '%s\n' "$latest" "$version" | sort -V | head -n 1) == "$latest" && $version != "$latest" ]] || exit 1
-            fi
-            if git diff --quiet "$latest" HEAD; then
-              echo "main has the files of $latest; nothing to release"
-              release=false
-            fi
-          fi
-          bump=false
-          if [[ $release == true && $workspace != "$version" ]]; then
-            bump=true
-            release=false
-          fi
           {
-            echo "bump=$bump"
             echo "published=$published"
             echo "version=$version"
             echo "release=$release"
           } >> "$GITHUB_OUTPUT"
-
-  bump:
-    name: Open the version pull request
-    needs: plan
-    if: needs.plan.outputs.bump == 'true'
-    env:
-      VERSION: ${{ needs.plan.outputs.version }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    # Holds zeabur-oss-bot's key. The environment keeps the name of the workflow that first used it.
-    environment: vendorhash
-    permissions:
-      contents: read
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
-      - name: Update the workspace and its lockfile
-        run: |
-          sed -i "s/^version = .*/version = \"${VERSION#v}\"/" Cargo.toml
-          nix develop -c cargo update --workspace
-      - name: Report release dependencies
-        id: pins
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          nix develop -c bun install --frozen-lockfile
-          delimiter=$(uuidgen)
-          {
-            echo "report<<$delimiter"
-            nix develop -c bun x zeabur-oss-release deps-report
-            echo "$delimiter"
-          } >> "$GITHUB_OUTPUT"
-      - name: Open or update the version pull request
-        uses: zeabur-oss/.github/actions/bot-pr@04f6352ae505034516bbe14e08f1727367a897ec # main
-        with:
-          client-id: ${{ vars.ZEABUR_OSS_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.ZEABUR_OSS_BOT_PRIVATE_KEY }}
-          branch: release/next
-          add-paths: |
-            Cargo.toml
-            Cargo.lock
-          title: "chore(release): ${{ env.VERSION }}"
-          body: |
-            Merge to test main and tag the tested commit.
-
-            ### Release dependencies
-
-            ${{ steps.pins.outputs.report }}
 
   e2e-kind:
     name: Test on kind
@@ -381,7 +291,7 @@ jobs:
   # (https://oss-catalog.zeabur.com/v3/). The gh-pages branch keeps every major: a release replaces
   # only its own v<N>/, so the last release of an older major stays there. Pages takes the run's
   # commit as the build version and keeps the live site when it is the live one's, so it runs on
-  # the tag. A tag from before the daily release has no release.yml that does this; run its
+  # the tag. A tag before v0.7.1 has no release.yml that does this; run its
   # pages.yml instead (gh workflow run pages --ref vX.Y.Z, and -f tag=vX.Y.Z for v0.6.0 and earlier).
   pages:
     name: Publish the API
@@ -483,7 +393,7 @@ jobs:
 
   report:
     name: Report the failure
-    needs: [plan, bump, e2e-kind, e2e-hosts, tag, build, publish, pages]
+    needs: [plan, e2e-kind, e2e-hosts, tag, build, publish, pages]
     if: failure()
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -496,7 +406,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           REF: ${{ github.ref_name }}
-          TITLE: The daily release failed
+          TITLE: The release failed
         run: |
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           failed=$(gh run view "$GITHUB_RUN_ID" --json jobs \

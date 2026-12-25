@@ -3,7 +3,7 @@ title: Releases and the API
 description: Read the catalog from its static API, pin a Zeabur Catalog version and verify its Sigstore signature, or build the release files from a specific commit.
 ---
 
-Once a day, the Release workflow releases `main` when its files differ from the latest release, after the e2e of what changed passes. Each release has `bundle.tar.gz`, `api-v3.tar.gz`, and `SHA256SUMS` with its Sigstore signature bundle, and publishes its API at `https://oss-catalog.zeabur.com/v3/`. [How a release is made](#how-a-release-is-made) gives the steps. The Zeabur Catalog version numbers the releases of this repository and only goes up. A release can change `bundle.tar.gz` and the files in this repository, but the API on `v3/` changes only as [The API](#the-api) describes, so a reader of `v3` reads every release on it. `v2/` keeps the last release of API major version 2, v0.7.x, and `v1/` the last of version 1, v0.6.x.
+When `main` differs from the latest release, a bot keeps a version pull request open. After it merges, the Release workflow runs the e2e of what changed and publishes the release when the tests pass. Each release has `bundle.tar.gz`, `api-v3.tar.gz`, and `SHA256SUMS` with its Sigstore signature bundle, and publishes its API at `https://oss-catalog.zeabur.com/v3/`. [How a release is made](#how-a-release-is-made) gives the steps. The Zeabur Catalog version numbers the releases of this repository and only goes up. A release can change `bundle.tar.gz` and the files in this repository, but the API on `v3/` changes only as [The API](#the-api) describes, so a reader of `v3` reads every release on it. `v2/` keeps the last release of API major version 2, v0.7.x, and `v1/` the last of version 1, v0.6.x.
 
 ## Release files
 
@@ -118,16 +118,14 @@ For deployment instructions, see [Deploy a template](../use-the-catalog/deploy-a
 
 ## How a release is made
 
-`.github/workflows/release.yml` runs once a day on `main`:
-
-1. It stops when `main` has the files of the latest release tag. Otherwise the bot proposes the next patch or the requested version in `Cargo.toml` and `Cargo.lock`. Merge the PR to start the release tests.
-2. It runs the full e2e tier on kind with 1 and 3 nodes, k3s, RKE2 and KubeSolo, on what is stale: what has no passing measurement of its current inputs in the latest release. When a job fails, it releases nothing and opens or updates the issue "The daily release failed". The next day's run tries again.
-3. It merges the new measurements with those of the latest release, and zeabur-oss-bot tags the tested commit of `main` with the merged workspace version. A tag never points to a component or template that has not passed.
+1. A push to `main` runs `.github/workflows/release-pr.yml`. When a released file differs from the latest release tag's, the bot opens or refreshes the version pull request, which lists the changes since that tag. A maintainer merges it to start the release.
+2. `.github/workflows/release.yml` runs the full e2e tier on kind with 1 and 3 nodes, k3s, RKE2 and KubeSolo, on what is stale: what has no passing measurement of its current inputs in the latest release. When a job fails, it releases nothing and opens or updates the issue "The release failed". After the fix is on `main`, a maintainer runs the tests again with `gh workflow run release.yml --ref main`.
+3. The workflow merges the new measurements with those of the latest release, and zeabur-oss-bot tags the tested commit of `main` with the merged workspace version. A tag never points to a component or template that has not passed.
 4. The tag runs the workflow again. It builds the files with only signed Nix caches, such as cache.nixos.org, and builds the rest from source. The merged measurements go in the release as `measurements.tar.gz`. It then signs and attests `SHA256SUMS`, publishes the release with notes from the titles of the merged pull requests, and publishes the API under `/v3/`.
 
 A maintainer can also release by hand:
 
-- **Minor release.** Run the Release workflow on `main` with a `version`, such as `v0.8.0`. It must come after the latest release.
+- **Minor release.** Run `gh workflow run release-pr.yml -f version=v0.8.0` and merge the version pull request. The version must come after the latest release.
 - **Rollback.** Run the Release workflow on the tag of an earlier release: `gh workflow run release.yml --ref vX.Y.Z`. It publishes that release's API under `/v3/` again. A release from before v0.7.1 has no such step in its `release.yml`; run `gh workflow run pages --ref vX.Y.Z` instead.
 
 ## Build the release files from a commit

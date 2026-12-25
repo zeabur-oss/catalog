@@ -8,7 +8,7 @@
 # and what installs it, in groups. A merge group that changes no component or
 # template has an empty matrix and skips the job, so require smoke-ok, which fails only when a
 # smoke job failed. CONTRIBUTING.md lists what each tier checks.
-# full is e2e.yml, which release.yml calls once a day.
+# full is e2e.yml, which release.yml calls before a release.
 name: CI
 
 on:
