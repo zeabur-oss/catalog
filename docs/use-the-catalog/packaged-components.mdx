@@ -38,13 +38,14 @@ kubectl -n kube-system get deployment traefik -o jsonpath='{.spec.template.spec.
 
 Within a minute, helm-controller runs the chart again, and the arguments include `--entryPoints.web.forwardedHeaders.trustedIPs=10.0.0.0/8`. The chart's values are in its own documentation. RKE2's charts are in the [RKE2 charts repository](https://github.com/rancher/rke2-charts/tree/main/charts).
 
-To undo it, delete the object:
+To undo this setting, remove only its value. The other settings in the `HelmChartConfig` stay:
 
 ```sh
-kubectl -n kube-system delete helmchartconfig traefik
+kubectl -n kube-system patch helmchartconfig traefik --type=json \
+  -p '[{"op":"remove","path":"/spec/values/ports/web/forwardedHeaders/trustedIPs"}]'
 ```
 
-helm-controller then upgrades the chart with the distribution's values again.
+helm-controller then runs the chart again without it.
 
 The catalog's own components that add values to Traefik, such as CrowdSec, write them into a `HelmChartConfig` of the same name. Zeabur OSS doesn't change one it didn't write: it warns and shows the values to add. Add them to your `HelmChartConfig`.
 
