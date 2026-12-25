@@ -1,6 +1,6 @@
 ## Introduction
 
-VictoriaLogs keeps and searches container logs. A collector on each node reads the container logs and sends them to one log store. The store keeps 14 days of logs, or less when the logs reach 8 GiB of its 10 Gi volume.
+VictoriaLogs keeps and searches container logs. A collector on each node reads the container logs and sends them to one log store. The store keeps 14 days of logs, or less when its 10 GiB volume is almost full.
 
 Install it when you want **History** in a service's logs, which shows logs of replicas that no longer exist. It needs Kubernetes 1.34 or later and the VictoriaMetrics operator.
 
@@ -18,6 +18,15 @@ curl localhost:9428/select/logsql/query -d 'query=kubernetes.pod_namespace:shop'
 ```
 
 See the [querying guide](https://docs.victoriametrics.com/victorialogs/querying/) for the query language.
+
+### Change the disk size
+
+Set **Disk size** when you install, or make it larger later. What happens to an existing volume depends on its storage class:
+
+- **Longhorn** grows the volume and keeps the data.
+- **local-path** can't grow a volume. The operator refuses the new size and marks the store `failed`. The store keeps running, but takes no other change until you set the old size again. To keep more logs there, remove the component, delete its volume and install it again with a larger size, which deletes the stored logs.
+
+A volume never shrinks. The operator refuses a smaller size in the same way.
 
 ## Remove it
 
