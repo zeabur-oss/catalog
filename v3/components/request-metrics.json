@@ -1,6 +1,6 @@
 {
   "id": "request-metrics",
-  "sourceDigest": "h1:GUuPPUQ4ysKxJTYIrNYbbeZgQcnIByZEeJ6rlY2iWbw=",
+  "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -40,7 +40,7 @@
     },
     "releases": [
       {
-        "manifests": "# Reads VictoriaLogs and writes to VictoriaMetrics.\napiVersion: operator.victoriametrics.com/v1beta1\nkind: VMAlert\nmetadata:\n  name: request-metrics\n  namespace: observability\nspec:\n  replicaCount: 1\n  datasource:\n    url: http://vlsingle-victoria-logs.observability.svc:9428\n  remoteWrite:\n    url: http://vmsingle-vm-victoria-metrics-k8s-stack.observability.svc:8428\n  # Only the rules of this namespace: a rule reads the logs of every project.\n  ruleSelector:\n    matchLabels: {oss-catalog.zeabur.com/datasource: victoria-logs}\n  evaluationInterval: 1m\n  extraArgs:\n    # Recording rules only.\n    notifier.blackhole: \"true\"\n  serviceScrapeSpec:\n    endpoints:\n      - port: http\n        path: /metrics\n        metricRelabelConfigs:\n          # Without it, the default alert RecordingRulesNoData would fire on every\n          # cluster that gets no request for 30 minutes.\n          - action: drop\n            if: '{__name__=\"vmalert_recording_rules_last_evaluation_samples\"}'\n  # Uses 10Mi without traffic and 12Mi at 1,000 requests a second.\n  resources:\n    requests: {cpu: 10m, memory: 16Mi}\n    limits: {memory: 128Mi}\n---\napiVersion: operator.victoriametrics.com/v1beta1\nkind: VMRule\nmetadata:\n  name: request-metrics\n  namespace: observability\n  labels: {oss-catalog.zeabur.com/datasource: victoria-logs}\nspec:\n  groups:\n    - name: request-metrics\n      type: vlogs\n      interval: 1m\n      rules:\n        # Requests in the last minute. The stream filter finds Traefik's lines, and\n        # the regular expression matches their whole stream.\n        - record: service_requests\n          expr: >-\n            {kubernetes.pod_namespace=\"traefik\",kubernetes.container_name=\"traefik\"}\n            KubernetesServiceName:*\n            | copy _stream as stream\n            | filter stream:~`^\\{kubernetes\\.container_name=\"traefik\",kubernetes\\.pod_name=\"[^\"]*\",kubernetes\\.pod_namespace=\"traefik\"\\}$`\n            | rename KubernetesServiceNamespace as namespace, KubernetesServiceName as service\n            | replace_regexp (\"^([1-5])..$\", \"${1}xx\") at DownstreamStatus\n            | rename DownstreamStatus as code\n            | stats by (namespace, service, code) count() as requests\n        # Their durations as a VictoriaMetrics histogram, in seconds.\n        - record: service_request_duration_seconds_bucket\n          expr: >-\n            {kubernetes.pod_namespace=\"traefik\",kubernetes.container_name=\"traefik\"}\n            KubernetesServiceName:*\n            | copy _stream as stream\n            | filter stream:~`^\\{kubernetes\\.container_name=\"traefik\",kubernetes\\.pod_name=\"[^\"]*\",kubernetes\\.pod_namespace=\"traefik\"\\}$`\n            | rename KubernetesServiceNamespace as namespace, KubernetesServiceName as service\n            | replace_regexp (\"^([1-5])..$\", \"${1}xx\") at DownstreamStatus\n            | rename DownstreamStatus as code\n            | math Duration / 1e9 as seconds\n            | stats by (namespace, service, code) histogram(seconds) as duration\n",
+        "manifests": "# Reads VictoriaLogs and writes to VictoriaMetrics.\napiVersion: operator.victoriametrics.com/v1beta1\nkind: VMAlert\nmetadata:\n  name: request-metrics\n  namespace: observability\nspec:\n  replicaCount: 1\n  datasource:\n    url: http://vlsingle-victoria-logs.observability.svc:9428\n  remoteWrite:\n    url: http://vmsingle-vm-victoria-metrics-k8s-stack.observability.svc:8428\n  # Only the rules of this namespace: a rule reads the logs of every project.\n  ruleSelector:\n    matchLabels: {oss-catalog.zeabur.com/datasource: victoria-logs}\n  evaluationInterval: 1m\n  extraArgs:\n    # Recording rules only.\n    notifier.blackhole: \"true\"\n  serviceScrapeSpec:\n    endpoints:\n      - port: http\n        path: /metrics\n        metricRelabelConfigs:\n          # Without it, the default alert RecordingRulesNoData would fire on every\n          # cluster that gets no request for 30 minutes.\n          - action: drop\n            if: '{__name__=\"vmalert_recording_rules_last_evaluation_samples\"}'\n  # Uses 10Mi without traffic and 12Mi at 1,000 requests a second.\n  resources:\n    requests: {cpu: 10m, memory: 16Mi}\n    limits: {memory: 128Mi}\n---\napiVersion: operator.victoriametrics.com/v1beta1\nkind: VMRule\nmetadata:\n  name: request-metrics\n  namespace: observability\n  labels: {oss-catalog.zeabur.com/datasource: victoria-logs}\nspec:\n  groups:\n    - name: request-metrics\n      type: vlogs\n      interval: 1m\n      rules:\n        # Requests in the last minute. The stream filter finds Traefik's lines, and\n        # the regular expression matches their whole stream.\n        - record: service_requests\n          expr: >-\n            {kubernetes.pod_namespace=\"traefik\",kubernetes.container_name=\"traefik\"}\n            KubernetesServiceName:*\n            | copy _stream as stream\n            | filter stream:~`^\\{kubernetes\\.container_name=\"traefik\",kubernetes\\.pod_name=\"[^\"]*\",kubernetes\\.pod_namespace=\"traefik\"\\}$`\n            | rename KubernetesServiceNamespace as namespace, KubernetesServiceName as service\n            | replace_regexp (\"^([1-5])..$\", \"${1}xx\") at DownstreamStatus\n            | rename DownstreamStatus as code\n            | stats by (namespace, service, code) count() as requests\n        # Their durations as a VictoriaMetrics histogram, in seconds.\n        - record: service_request_duration_seconds_bucket\n          expr: >-\n            {kubernetes.pod_namespace=\"traefik\",kubernetes.container_name=\"traefik\"}\n            KubernetesServiceName:*\n            | copy _stream as stream\n            | filter stream:~`^\\{kubernetes\\.container_name=\"traefik\",kubernetes\\.pod_name=\"[^\"]*\",kubernetes\\.pod_namespace=\"traefik\"\\}$`\n            | rename KubernetesServiceNamespace as namespace, KubernetesServiceName as service\n            | replace_regexp (\"^([1-5])..$\", \"${1}xx\") at DownstreamStatus\n            | rename DownstreamStatus as code\n            | math Duration / 1e9 as seconds\n            | stats by (namespace, service, code) histogram(seconds) as duration\n        # One value each minute, also 0, unless this vmalert or VictoriaLogs is down.\n        - record: request_metrics_log_lines\n          expr: >-\n            {kubernetes.pod_namespace=\"traefik\",kubernetes.container_name=\"traefik\"}\n            | stats count() as lines\n---\n# The vmalert of VictoriaMetrics runs this one. It gives each namespace a series\n# of its own, for readers who see only their namespace.\napiVersion: operator.victoriametrics.com/v1beta1\nkind: VMRule\nmetadata:\n  name: request-metrics-counted\n  namespace: observability\nspec:\n  groups:\n    - name: request-metrics-counted\n      interval: 1m\n      # The other vmalert writes a minute up to 90 seconds late. Without the delay, this\n      # rule could look too early and leave out a minute that was counted.\n      eval_delay: 2m\n      rules:\n        - record: service_requests_counted\n          expr: >-\n            group by (namespace) (kube_namespace_created)\n            and on () count_over_time(request_metrics_log_lines[1m])\n",
         "name": "rules",
         "namespace": "observability",
         "type": "inline"
@@ -86,7 +86,7 @@
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:GUuPPUQ4ysKxJTYIrNYbbeZgQcnIByZEeJ6rlY2iWbw=",
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
@@ -94,7 +94,7 @@
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-25"
     },
     {
       "distribution": "k3s",
@@ -110,11 +110,11 @@
         {
           "workload": "vmalert-request-metrics",
           "kind": "Deployment",
-          "memory": "16Mi",
+          "memory": "15Mi",
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:GUuPPUQ4ysKxJTYIrNYbbeZgQcnIByZEeJ6rlY2iWbw=",
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
@@ -122,7 +122,7 @@
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-25"
     },
     {
       "distribution": "kind",
@@ -137,11 +137,11 @@
         {
           "workload": "vmalert-request-metrics",
           "kind": "Deployment",
-          "memory": "17Mi",
+          "memory": "16Mi",
           "cpu": "2m"
         }
       ],
-      "sourceDigest": "h1:GUuPPUQ4ysKxJTYIrNYbbeZgQcnIByZEeJ6rlY2iWbw=",
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
@@ -149,7 +149,7 @@
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-25"
     },
     {
       "distribution": "kind",
@@ -168,7 +168,7 @@
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:GUuPPUQ4ysKxJTYIrNYbbeZgQcnIByZEeJ6rlY2iWbw=",
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
@@ -176,7 +176,7 @@
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-25"
     },
     {
       "distribution": "kind",
@@ -195,7 +195,7 @@
           "cpu": "2m"
         }
       ],
-      "sourceDigest": "h1:GUuPPUQ4ysKxJTYIrNYbbeZgQcnIByZEeJ6rlY2iWbw=",
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
@@ -203,7 +203,7 @@
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-25"
     },
     {
       "distribution": "kind",
@@ -218,11 +218,11 @@
         {
           "workload": "vmalert-request-metrics",
           "kind": "Deployment",
-          "memory": "16Mi",
+          "memory": "14Mi",
           "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:GUuPPUQ4ysKxJTYIrNYbbeZgQcnIByZEeJ6rlY2iWbw=",
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
@@ -230,7 +230,7 @@
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-25"
     },
     {
       "distribution": "kubesolo",
@@ -241,6 +241,68 @@
       },
       "kubernetesVersion": "v1.36.6",
       "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vmalert-request-metrics",
+          "kind": "Deployment",
+          "memory": "13Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+        "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
+        "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
+        "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-25"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vmalert-request-metrics",
+          "kind": "Deployment",
+          "memory": "13Mi",
+          "cpu": "2m"
+        }
+      ],
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+        "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
+        "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
+        "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-25"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
       "result": "passed",
       "pods": [
         {
@@ -250,69 +312,7 @@
           "cpu": "2m"
         }
       ],
-      "sourceDigest": "h1:GUuPPUQ4ysKxJTYIrNYbbeZgQcnIByZEeJ6rlY2iWbw=",
-      "dependencies": {
-        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
-        "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
-        "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
-        "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-24"
-    },
-    {
-      "distribution": "kubesolo",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "vmalert-request-metrics",
-          "kind": "Deployment",
-          "memory": "16Mi",
-          "cpu": "1m"
-        }
-      ],
-      "sourceDigest": "h1:GUuPPUQ4ysKxJTYIrNYbbeZgQcnIByZEeJ6rlY2iWbw=",
-      "dependencies": {
-        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
-        "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
-        "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
-        "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
-      },
-      "addOns": {
-        "helm-controller": "v0.17.11"
-      },
-      "measuredOn": "2026-12-24"
-    },
-    {
-      "distribution": "rke2",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.4",
-      "distributionVersion": "v1.37.4+rke2r1",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "vmalert-request-metrics",
-          "kind": "Deployment",
-          "memory": "16Mi",
-          "cpu": "1m"
-        }
-      ],
-      "sourceDigest": "h1:GUuPPUQ4ysKxJTYIrNYbbeZgQcnIByZEeJ6rlY2iWbw=",
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
@@ -323,7 +323,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-25"
     },
     {
       "distribution": "rke2",
@@ -340,10 +340,10 @@
           "workload": "vmalert-request-metrics",
           "kind": "Deployment",
           "memory": "15Mi",
-          "cpu": "2m"
+          "cpu": "1m"
         }
       ],
-      "sourceDigest": "h1:GUuPPUQ4ysKxJTYIrNYbbeZgQcnIByZEeJ6rlY2iWbw=",
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
@@ -354,7 +354,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-25"
     }
   ],
   "readmes": [

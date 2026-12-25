@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.7.21",
-    "commit": "c87eec5fc2ac3030d947e28d2351d98d7042c3f5"
+    "version": "0.7.22",
+    "commit": "a7056234db21d12b9ae2ee42931d62db2caafd71"
   },
   "kubernetes": [
     "1.34.0",
@@ -98,7 +98,7 @@
     },
     {
       "id": "request-metrics",
-      "sourceDigest": "h1:GUuPPUQ4ysKxJTYIrNYbbeZgQcnIByZEeJ6rlY2iWbw="
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM="
     },
     {
       "id": "seaweedfs-operator",
@@ -152,7 +152,7 @@
     },
     {
       "id": "browserless",
-      "sourceDigest": "h1:nt82bdzbSsmxFVHZejcuMc3aUglxaWOf/xiE+oe+vd8="
+      "sourceDigest": "h1:r3MfLcuF/y8ns288bhKBMF+syZrf8zyEYuQ0HQFTPIo="
     },
     {
       "id": "caddy",
