@@ -41,7 +41,7 @@ existing branch: `git rebase --signoff main`, then force-push.
   components and templates, and subjects that install a changed component. Changes
   to shared code or CI configuration add the representative tests in
   `zeabur-catalog e2e-list`. Changes to `config/kubernetes.yaml` test the whole catalog.
-- **Once a day, before a release (`full`):** what is stale, on one and three nodes,
+- **Before a release (`full`):** what is stale, on one and three nodes,
   amd64 and arm64, with idle memory and CPU, uninstall and leftover checks. A component
   or template is stale when the latest release has no passing run of its current inputs
   on a node count and architecture: its file, the files of what it installs first, and
@@ -57,15 +57,16 @@ to save the result.
 
 ## Releases
 
-`.github/workflows/release.yml` checks `main` once a day:
-
-1. It stops when `main` has the files of the latest release tag. Otherwise the bot opens
-   `release/next` for `Cargo.toml` and `Cargo.lock`. Review the dependency table and merge
-   after the required checks pass. Catalog uses the daily file diff instead of changesets.
-2. It runs `full` (`.github/workflows/e2e.yml`) on what is stale against the latest release's
-   measurements. When a job fails, it releases nothing and opens or updates the issue "The daily
-   release failed" with the failed jobs and the run. The next day's run tries again; fix or revert
-   the change to unblock it.
+1. A push to `main` runs `.github/workflows/release-pr.yml`. When a released file differs from the
+   latest release tag's, the bot opens or refreshes the version pull request, `release/next`,
+   which changes `Cargo.toml` and `Cargo.lock` and lists the commits since that tag. The files that
+   only this repository uses (`.github/`, `scripts/`, `CONTRIBUTING.md` and `renovate.json`) start
+   no release. Review the list and the dependency table, and merge after the required checks pass.
+   Catalog has no changesets.
+2. The merge runs `.github/workflows/release.yml`. It runs `full` (`.github/workflows/e2e.yml`) on
+   what is stale against the latest release's measurements. No other push to `main` starts these
+   tests. When a job fails, it releases nothing and opens or updates the issue "The release failed"
+   with the failed jobs and the run.
 3. It merges the new measurements with the latest release's
    (`zeabur-catalog measurements merge --into measurements`), and zeabur-oss-bot tags the tested
    commit of `main` with the merged workspace version.
@@ -80,10 +81,14 @@ users must act to upgrade, such as after an upgrade that the API server refuses,
 the title as a breaking change (`feat(format)!:`, or a `BREAKING CHANGE:` footer in the commit) and
 say how to migrate in the pull request body.
 
-- **A minor release.** Run the Release workflow on `main` with `version` (`v0.8.0`). A version must
-  be after the latest tag.
+- **A retry.** When the tests of a merged version fail, merge the fix or the revert, then run
+  `gh workflow run release.yml --ref main`. It tests the HEAD of `main` and releases it as that
+  version. Nothing retries by itself, and there is no next version pull request until the version
+  has its tag.
+- **A minor release.** Run `gh workflow run release-pr.yml -f version=v0.8.0`, then merge the version
+  pull request. Later pushes keep the version. It must be after the latest tag.
 - **A rollback.** Run the Release workflow on the release tag to publish its API again:
-  `gh workflow run release.yml --ref vX.Y.Z`. A tag from before the daily release has no such
+  `gh workflow run release.yml --ref vX.Y.Z`. A tag before v0.7.1 has no such
   workflow; run its `pages.yml` instead: `gh workflow run pages --ref vX.Y.Z`.
 - **Stale on a laptop.** `zeabur-catalog e2e-list --tier full` compares with `measurements/` in the checkout,
   which Git ignores. Extract the latest release's `measurements.tar.gz` there first:

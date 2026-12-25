@@ -3,7 +3,7 @@ title: 版本與 API
 description: 從靜態 API 讀取 catalog、固定 Zeabur Catalog 版本並驗證 Sigstore 簽章，或從指定 commit 建置版本檔案。
 ---
 
-Release 工作流程 每天執行一次：`main` 的檔案和最新版本不同，且變更部分的 e2e 通過時，就發布 `main`。每個版本都有 `bundle.tar.gz`、`api-v3.tar.gz`，以及 `SHA256SUMS` 和對應的 Sigstore 簽章套件，並把 API 發布到 `https://oss-catalog.zeabur.com/v3/`。步驟見[版本如何發布](#版本如何發布)。Zeabur Catalog 的版本號是這個儲存庫的發布編號，只會往上加。版本更新可能改變 `bundle.tar.gz` 和儲存庫裡的檔案，但 `v3/` 的 API 只會照 [API](#api) 一節所說的方式變更，所以讀得懂 `v3` 的工具讀得懂 `v3` 上的每個版本。`v2/` 保留 API 主版本 2 的最後一個版本，也就是 v0.7.x；`v1/` 保留主版本 1 的最後一個版本，也就是 v0.6.x。
+`main` 的檔案和最新版本不同時，bot 會開一個版本 pull request。合併後，Release 工作流程會對變更的部分跑 e2e，通過就發布。每個版本都有 `bundle.tar.gz`、`api-v3.tar.gz`，以及 `SHA256SUMS` 和對應的 Sigstore 簽章套件，並把 API 發布到 `https://oss-catalog.zeabur.com/v3/`。步驟見[版本如何發布](#版本如何發布)。Zeabur Catalog 的版本號是這個儲存庫的發布編號，只會往上加。版本更新可能改變 `bundle.tar.gz` 和儲存庫裡的檔案，但 `v3/` 的 API 只會照 [API](#api) 一節所說的方式變更，所以讀得懂 `v3` 的工具讀得懂 `v3` 上的每個版本。`v2/` 保留 API 主版本 2 的最後一個版本，也就是 v0.7.x；`v1/` 保留主版本 1 的最後一個版本，也就是 v0.6.x。
 
 ## 版本檔案
 
@@ -118,16 +118,14 @@ v0.5.1 及之前的版本由 `zeabur-oss/.github` 的 `release.yml` 簽署，驗
 
 ## 版本如何發布
 
-`.github/workflows/release.yml` 每天在 `main` 上執行一次：
-
-1. `main` 的檔案和最新版本 tag 相同時就停止。有變更時，bot 會開 PR，把 `Cargo.toml` 和 `Cargo.lock` 更新到下一個修補版本或指定版本。維護者合併 PR 後，工作流程會自動執行測試並發版。
-2. 對過時的元件和範本跑完整的 e2e：kind 1 節點和 3 節點、k3s、RKE2、KubeSolo。過時指的是最新版本裡沒有對應目前輸入的通過測量。有 job 失敗時，不發布任何東西，並開啟或更新「The daily release failed」issue。隔天會再試一次。
+1. 每次 push 到 `main` 都會執行 `.github/workflows/release-pr.yml`。要發布的檔案和最新版本的 tag 不同時，bot 會建立或更新版本 pull request，列出那個 tag 之後的變更。維護者合併後就開始發布。
+2. `.github/workflows/release.yml` 對過時的元件和範本跑完整的 e2e：kind 1 節點和 3 節點、k3s、RKE2、KubeSolo。過時指的是最新版本裡沒有對應目前輸入的通過測量。有 job 失敗時，不發布任何東西，並開啟或更新「The release failed」issue。修正合併到 `main` 後，維護者執行 `gh workflow run release.yml --ref main` 重新測試。
 3. 把新的測量和最新版本的測量合併，再由 zeabur-oss-bot 用合併後的工作區版本 為 `main` 上測過的 commit 打 tag。tag 不會指向還沒通過測試的元件或範本。
 4. tag 會再執行一次這個工作流程：只從有簽章的 Nix 快取（例如 cache.nixos.org）取得套件，其餘從原始碼建置。合併後的測量以 `measurements.tar.gz` 放進發布檔案。接著簽署並證明 `SHA256SUMS`，用已合併 pull request 的標題作為說明發布版本，再把 API 發布到 `/v3/`。
 
 維護者也可以手動發布：
 
-- **次版本。** 在 `main` 上執行 Release 工作流程，並填入 `version`，例如 `v0.8.0`。這個版本必須在最新版本之後。
+- **次版本。** 執行 `gh workflow run release-pr.yml -f version=v0.8.0`，再合併版本 pull request。這個版本必須在最新版本之後。
 - **回復。** 在較早版本的 tag 上執行 Release 工作流程：`gh workflow run release.yml --ref vX.Y.Z`。工作流程會把那個版本的 API 重新發布到 `/v3/`。v0.7.1 之前的版本，`release.yml` 沒有這一步，請改執行 `gh workflow run pages --ref vX.Y.Z`。
 
 ## 從 commit 建置版本檔案

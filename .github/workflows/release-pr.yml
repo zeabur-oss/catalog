@@ -1,0 +1,168 @@
+name: Release pull request
+
+# Keeps one version PR, release/next, up to date with main: a push to main opens or refreshes it
+# when a released file differs from the latest release's. Its merge starts release.yml. While a
+# merged version has no tag yet, there is no next version PR; the tag brings the changes that
+# landed during the tests.
+# Manual run with a version: open or refresh the PR for that version (v0.8.0). Later pushes keep it.
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version instead of the latest patch + 1 (v0.8.0); empty for that"
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+# Every run reads the tip of main, so the newest waiting run is enough.
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Choose the version
+    runs-on: ubuntu-slim
+    permissions:
+      contents: read
+      pull-requests: read
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      changes: ${{ steps.plan.outputs.changes }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Choose the version
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          # Ends the run without a PR, and fails a manual run that asked for a version.
+          leave() {
+            echo "::notice::$1"
+            if [[ -n $REQUESTED ]]; then exit 1; fi
+            exit 0
+          }
+          latest=$(git tag --list | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/' | sort -V | tail -n 1)
+          [[ -n $latest ]] || { echo "::error::no release tag vX.Y.Z"; exit 1; }
+          workspace=$(sed -nE 's/^version = "([0-9]+\.[0-9]+\.[0-9]+)"$/v\1/p' Cargo.toml)
+          if [[ $workspace != "$latest" ]]; then
+            leave "$workspace has no tag yet; if its tests failed, run them again: gh workflow run release.yml --ref main"
+          fi
+
+          # A push to the branch of a queued PR takes it out of the merge queue.
+          # shellcheck disable=SC2016 # GraphQL variables
+          pending=$(gh api graphql -F owner='{owner}' -F name='{repo}' -f query='
+            query($owner: String!, $name: String!) {
+              repository(owner: $owner, name: $name) {
+                pullRequests(headRefName: "release/next", baseRefName: "main", states: OPEN, first: 10) {
+                  nodes { title isInMergeQueue isCrossRepository }
+                }
+              }
+            }' --jq '.data.repository.pullRequests.nodes[] | select(.isCrossRepository | not) | "\(.isInMergeQueue) \(.title)"')
+          read -r queued title <<< "$pending"
+          if [[ $queued == true ]]; then
+            leave "the version PR is in the merge queue"
+          fi
+
+          # Everything but the files that only this repository uses. The website reads docs/ and
+          # README.md at the release tag.
+          released=(. ':!.github' ':!scripts' ':!CONTRIBUTING.md' ':!renovate.json')
+          if [[ -n $REQUESTED ]]; then
+            version=$REQUESTED
+          elif git diff --quiet "$latest" HEAD -- "${released[@]}"; then
+            echo "main has the released files of $latest; nothing to release"
+            exit 0
+          elif [[ -n $title ]]; then
+            version=${title#"chore(release): "}
+          else
+            IFS=. read -r major minor patch <<< "${latest#v}"
+            version="v$major.$minor.$((patch + 1))"
+          fi
+          if ! [[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$version is not vX.Y.Z"
+            exit 1
+          fi
+          if [[ $version == "$latest" || $(printf '%s\n' "$latest" "$version" | sort -V | tail -n 1) != "$version" ]]; then
+            echo "::error::$version is not after the latest release, $latest"
+            exit 1
+          fi
+          delimiter=$(uuidgen)
+          {
+            echo "version=$version"
+            echo "changes<<$delimiter"
+            echo "### Changes since $latest"
+            echo
+            # The comment keeps a package such as @types/bun from notifying a GitHub user.
+            git log --format='- %s' "$latest..HEAD" -- "${released[@]}" | sed 's/@/@<!-- -->/g'
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+
+  open:
+    name: Open the version pull request
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    # Holds zeabur-oss-bot's key. The environment keeps the name of the workflow that first used it.
+    environment: vendorhash
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Set up Nix
+        uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
+      - name: Update the workspace and its lockfile
+        run: |
+          sed -i "s/^version = .*/version = \"${VERSION#v}\"/" Cargo.toml
+          nix develop -c cargo update --workspace
+      - name: Report release dependencies
+        id: pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          nix develop -c bun install --frozen-lockfile
+          delimiter=$(uuidgen)
+          {
+            echo "report<<$delimiter"
+            nix develop -c bun x zeabur-oss-release deps-report
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+      - name: Open or update the version pull request
+        uses: zeabur-oss/.github/actions/bot-pr@04f6352ae505034516bbe14e08f1727367a897ec # main
+        with:
+          client-id: ${{ vars.ZEABUR_OSS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ZEABUR_OSS_BOT_PRIVATE_KEY }}
+          branch: release/next
+          add-paths: |
+            Cargo.toml
+            Cargo.lock
+          title: "chore(release): ${{ env.VERSION }}"
+          body: |
+            Merging starts the release tests on main. When they pass, the bot tags the tested commit and the release is published.
+
+            ${{ needs.plan.outputs.changes }}
+
+            ### Release dependencies
+
+            ${{ steps.pins.outputs.report }}
