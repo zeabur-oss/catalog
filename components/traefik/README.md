@@ -29,3 +29,26 @@ Run `kubectl -n traefik get pods` and `kubectl -n traefik get service traefik`. 
 ### The GatewayClass is not accepted
 
 Run `kubectl describe gatewayclass traefik` and read the condition's reason.
+
+### A large upload ends with 502
+
+Traefik ends a request that takes longer than its read timeout, body included. The component sets it to 1 hour. The Traefik that K3s and RKE2 ship keeps Traefik's own limit of 60 seconds. On K3s, add these values to its `HelmChartConfig`. On RKE2, the name is `rke2-traefik`.
+
+```yaml
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    ports:
+      web:
+        transport:
+          respondingTimeouts:
+            readTimeout: 1h
+      websecure:
+        transport:
+          respondingTimeouts:
+            readTimeout: 1h
+```
