@@ -255,6 +255,13 @@
       "minimumReleaseAge": "0 days"
     },
     {
+      "description": "Zeabur Builder 0.4 needs a Zeabur OSS that knows it and steps by hand, so format v3 stays on 0.3",
+      "matchPackageNames": [
+        "ghcr.io/zeabur-oss/charts/zeabur-builder"
+      ],
+      "allowedVersions": "/^0\\.3\\./"
+    },
+    {
       "description": "Manifests and Traefik plugins from GitHub releases carry a version; urlDigests holds the digest of a manifest",
       "matchFileNames": [
         "components/**"
