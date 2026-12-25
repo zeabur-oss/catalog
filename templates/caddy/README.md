@@ -14,9 +14,9 @@ This template runs one Caddy behind your domain. It answers every request with o
 
 ### Change what Caddy does
 
-The whole Caddyfile is in ConfigMap `caddy`, under the key `Caddyfile`. Caddy reads it only at start. Open the project's **Objects** page, open ConfigMap `caddy`, switch to the YAML view, click **Edit**, change it, then review and apply. Then click **Restart** at the top of the `caddy` service page.
+The whole Caddyfile is in ConfigMap `caddy`. Caddy reads it only at start. Open the project's **Objects** page, open ConfigMap `caddy`, switch to the YAML view, click **Edit**, change it, then review and apply. Then click **Restart** at the top of the `caddy` service page.
 
-The root filesystem is read-only. Keep the global options block with `admin off` and `auto_https off`, and keep the site address `:8080` with its braces. The key `health.caddyfile` answers the health checks on port 2020. Leave it as it is, and use another port for your own sites. See [The Caddyfile](https://caddyserver.com/docs/caddyfile) in the Caddy docs.
+The root filesystem is read-only. Keep the global options block with `admin off` and `auto_https off`, and keep the site address `:8080`. See [The Caddyfile](https://caddyserver.com/docs/caddyfile) in the Caddy docs.
 
 ### Forward requests to another service
 

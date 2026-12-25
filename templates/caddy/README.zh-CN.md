@@ -14,9 +14,9 @@
 
 ### 改变 Caddy 的行为
 
-整份 Caddyfile 都在 ConfigMap `caddy` 的 `Caddyfile` 这个键里。Caddy 只在启动时读取它。打开项目的**对象**页面，打开 ConfigMap `caddy`，切换到 YAML 视图，点击**编辑**修改，检查后应用。再点击 `caddy` 服务页面顶部的**重启**。
+整份 Caddyfile 都在 ConfigMap `caddy` 里。Caddy 只在启动时读取它。打开项目的**对象**页面，打开 ConfigMap `caddy`，切换到 YAML 视图，点击**编辑**修改，检查后应用。再点击 `caddy` 服务页面顶部的**重启**。
 
-根文件系统是只读的。请保留含有 `admin off` 和 `auto_https off` 的全局选项块，以及站点地址 `:8080` 和后面的大括号。`health.caddyfile` 这个键在端口 2020 响应健康检查，请不要改动，自己的站点也请用别的端口。详见 Caddy 文档的 [The Caddyfile](https://caddyserver.com/docs/caddyfile)。
+根文件系统是只读的。请保留含有 `admin off` 和 `auto_https off` 的全局选项块，以及站点地址 `:8080`。详见 Caddy 文档的 [The Caddyfile](https://caddyserver.com/docs/caddyfile)。
 
 ### 把请求转给另一个服务
 
