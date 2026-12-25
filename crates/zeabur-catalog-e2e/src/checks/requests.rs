@@ -11,8 +11,8 @@ use k8s_openapi::api::core::v1::{Pod, Service};
 use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
 use kube::api::{AttachParams, ListParams};
 use kube::{Api, ResourceExt as _};
-use tokio::io::AsyncReadExt as _;
-use tokio::time::{Instant, sleep_until, timeout, timeout_at};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::time::{Instant, sleep, sleep_until, timeout, timeout_at};
 
 use super::{Context, deadline, labels};
 use crate::Result;
@@ -51,6 +51,39 @@ impl Http<'_> {
             sleep_until(end.min(Instant::now() + delay)).await;
             delay = (delay * 2).min(Duration::from_secs(2));
         }
+    }
+
+    /// Sends the POST with a pause before the last byte of its body, and compares the status.
+    pub(crate) async fn check_slow(&self, ctx: &Context<'_>, pause: Duration) -> Result {
+        let (pod, port) = self.target(ctx).await?;
+        let mut forward = ctx.pods().portforward(&pod, &[port]).await?;
+        let mut stream = forward
+            .take_stream(port)
+            .ok_or("port-forward has no stream")?;
+        let body = self.post.unwrap_or_default();
+        let (sent, last) = body.split_at(body.len().saturating_sub(1));
+        let request = format!(
+            "POST {} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{sent}",
+            self.path,
+            body.len()
+        );
+        stream.write_all(request.as_bytes()).await?;
+        sleep(pause).await;
+        // A proxy that gave up has answered already and may have closed the connection.
+        let written = stream.write_all(last.as_bytes()).await;
+        let mut answer = Vec::new();
+        let read = timeout(Duration::from_secs(30), stream.read_to_end(&mut answer)).await;
+        forward.abort();
+        let answer = String::from_utf8_lossy(&answer);
+        let status = answer.lines().next().unwrap_or_default();
+        if status.starts_with(&format!("HTTP/1.1 {} ", self.status)) {
+            return Ok(());
+        }
+        Err(format!(
+            "{}:{}{} with a pause of {pause:?}: {status:?}, expected {} (write: {written:?}, read: {read:?})",
+            self.service, self.port, self.path, self.status
+        )
+        .into())
     }
 
     /// Forwards one connection to the pod and compares the HTTP response.
