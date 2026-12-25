@@ -188,8 +188,11 @@ spec:
         - --
         - /bin/sh
         - -ec
-        - export N8N_INSTANCE_OWNER_PASSWORD_HASH="$(node -e 'process.stdout.write(require("/usr/local/lib/node_modules/n8n/node_modules/bcryptjs").hashSync(process.env.OWNER_PASSWORD,12))')";
-          unset OWNER_PASSWORD; exec /docker-entrypoint.sh start
+        - |
+          N8N_INSTANCE_OWNER_PASSWORD_HASH="$(node -e 'process.stdout.write(require("/usr/local/lib/node_modules/n8n/node_modules/bcryptjs").hashSync(process.env.OWNER_PASSWORD,12))')"
+          export N8N_INSTANCE_OWNER_PASSWORD_HASH
+          unset OWNER_PASSWORD
+          exec /docker-entrypoint.sh start
       volumes:
       - name: data
         persistentVolumeClaim:

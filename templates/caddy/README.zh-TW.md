@@ -14,9 +14,9 @@
 
 ### 改變 Caddy 的行為
 
-整份 Caddyfile 都在 ConfigMap `caddy` 裡。Caddy 只在啟動時讀取它。打開專案的**物件**頁面，打開 ConfigMap `caddy`，切換到 YAML 檢視，按**編輯**修改，檢查後套用。再按 `caddy` 服務頁上方的**重新啟動**。
+整份 Caddyfile 都在 ConfigMap `caddy` 的 `Caddyfile` 這個鍵裡。Caddy 只在啟動時讀取它。打開專案的**物件**頁面，打開 ConfigMap `caddy`，切換到 YAML 檢視，按**編輯**修改，檢查後套用。再按 `caddy` 服務頁上方的**重新啟動**。
 
-根檔案系統是唯讀的。請保留含有 `admin off` 和 `auto_https off` 的全域選項區塊，以及網站位址 `:8080`。詳見 Caddy 文件的 [The Caddyfile](https://caddyserver.com/docs/caddyfile)。
+根檔案系統是唯讀的。請保留含有 `admin off` 和 `auto_https off` 的全域選項區塊，以及網站位址 `:8080` 和後面的大括號。`health.caddyfile` 這個鍵在連接埠 2020 回應健康檢查，請不要更動，自己的網站也請用別的連接埠。詳見 Caddy 文件的 [The Caddyfile](https://caddyserver.com/docs/caddyfile)。
 
 ### 把請求轉給另一個服務
 
@@ -34,7 +34,7 @@
 
 ### 頁面顯示 502 或打不開
 
-在 Zeabur 開源版打開 `caddy` 服務。確認**概覽**顯示副本已就緒，再看**日誌**分頁。副本沒有就緒時，打開**部署紀錄**，切到**事件**。事件出現 `OOMKilled`，表示服務的記憶體不夠，到**設定** → **運算資源**調高**記憶體上限**。網域或憑證一直沒有完成時，見網域文件的[遇到問題](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/domains/#遇到問題)。
+在 Zeabur 開源版打開 `caddy` 服務。確認**概覽**顯示副本已就緒，再看**日誌**分頁。副本已就緒，而 Caddy 會轉送請求時，請檢查它轉送到的服務。副本沒有就緒時，打開**部署紀錄**，切到**事件**。事件出現 `OOMKilled`，表示服務的記憶體不夠，到**設定** → **運算資源**調高**記憶體上限**。網域或憑證一直沒有完成時，見網域文件的[遇到問題](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/domains/#遇到問題)。
 
 詳見 Zeabur 開源版文件的[調整副本、資源與健康檢查](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/service-settings/)和[查看日誌、事件與用量，開啟終端機](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/logs-terminal/)。
 

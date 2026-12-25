@@ -16,8 +16,11 @@ data:
     model["api_key"] = os.environ["LLM_API_KEY"]
     model["default"] = os.environ["LLM_MODEL"]
     config["model"] = model
-    path.write_text(yaml.safe_dump(config, sort_keys=False, allow_unicode=True))
-    path.chmod(0o600)
+    # A stop while writing must leave the old file whole.
+    new = path.with_name("config.yaml.new")
+    new.touch(mode=0o600)
+    new.write_text(yaml.safe_dump(config, sort_keys=False, allow_unicode=True))
+    new.replace(path)
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

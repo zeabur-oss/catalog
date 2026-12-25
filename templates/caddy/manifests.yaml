@@ -13,6 +13,13 @@ data:
     :8080 {
       respond "Hello from Caddy deployed on Zeabur OSS!"
     }
+  # The probes ask here, so they do not depend on what the Caddyfile serves.
+  health.caddyfile: |
+    import Caddyfile
+
+    :2020 {
+      respond /healthz 200
+    }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -43,8 +50,8 @@ spec:
         - name: caddy
           image: docker.io/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
           command: [caddy]
-          args: [run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
-          ports: [{name: http, containerPort: 8080}]
+          args: [run, --config, /etc/caddy/health.caddyfile, --adapter, caddyfile]
+          ports: [{name: http, containerPort: 8080}, {name: health, containerPort: 2020}]
           env:
             - {name: XDG_CONFIG_HOME, value: /config}
             - {name: XDG_DATA_HOME, value: /data}
@@ -57,17 +64,17 @@ spec:
             requests: {cpu: 10m, memory: 32Mi}
             limits: {cpu: 500m, memory: 128Mi}
           startupProbe:
-            httpGet: {path: /, port: http}
+            httpGet: {path: /healthz, port: health}
             failureThreshold: 30
             periodSeconds: 2
           readinessProbe:
-            httpGet: {path: /, port: http}
+            httpGet: {path: /healthz, port: health}
             periodSeconds: 5
           livenessProbe:
-            httpGet: {path: /, port: http}
+            httpGet: {path: /healthz, port: health}
             periodSeconds: 10
           volumeMounts:
-            - {name: config, mountPath: /etc/caddy/Caddyfile, subPath: Caddyfile, readOnly: true}
+            - {name: config, mountPath: /etc/caddy, readOnly: true}
             - {name: state, mountPath: /config, subPath: config}
             - {name: state, mountPath: /data, subPath: data}
       volumes:

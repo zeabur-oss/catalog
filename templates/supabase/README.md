@@ -65,7 +65,7 @@ The database runs in a plain Deployment, so the **Backups** tab of Zeabur OSS do
 pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump
 ```
 
-Uploaded files are on the `supabase-storage` volume under `/var/lib/storage`. Download them on the **Files** tab of the `supabase-storage` service. To restore, use `pg_restore` on a new install and upload the files to the same path. See [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups) in the Supabase docs.
+Uploaded files are on the `supabase-storage` volume under `/var/lib/storage`. SQL snippets saved in Studio are on the `supabase-studio` volume under `/app/snippets`. Download both on the **Files** tab of the service with the same name. To restore, use `pg_restore` on a new install and upload the files to the same paths. See [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups) in the Supabase docs.
 
 ### Data, deletion and rollback
 

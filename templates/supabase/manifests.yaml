@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/name: supabase-scripts
 data:
   sign-keys.sh: |
-    set -eu
+    set -euo pipefail
     b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
     header=$(printf '%s' '{"alg":"HS256","typ":"JWT"}' | b64url)
     sign() {
@@ -309,7 +309,7 @@ data:
                 - endpoint:
                     address:
                       socket_address:
-                        address: auth
+                        address: supabase-auth
                         port_value: 9999
         ignore_health_on_host_removal: true
         health_checks:
@@ -342,7 +342,7 @@ data:
                 - endpoint:
                     address:
                       socket_address:
-                        address: rest
+                        address: supabase-rest
                         port_value: 3000
         ignore_health_on_host_removal: true
         health_checks:
@@ -375,11 +375,9 @@ data:
                 - endpoint:
                     address:
                       socket_address:
-                        # Use the Compose service name, not the container name, so the
-                        # lookup is a single label and covered by `dns_opt` on api-gw.
                         # Realtime reads its tenant from the Host header, which the
                         # routes set with `host_rewrite_literal`.
-                        address: realtime
+                        address: supabase-realtime
                         port_value: 4000
         ignore_health_on_host_removal: true
         health_checks:
@@ -412,7 +410,7 @@ data:
                 - endpoint:
                     address:
                       socket_address:
-                        address: storage
+                        address: supabase-storage
                         port_value: 5000
         ignore_health_on_host_removal: true
         health_checks:
@@ -422,38 +420,6 @@ data:
             healthy_threshold: 2
             http_health_check:
               path: /status
-        circuit_breakers:
-          thresholds:
-            - priority: DEFAULT
-              max_connections: 10000
-              max_pending_requests: 10000
-              max_requests: 10000
-
-      - '@type': type.googleapis.com/envoy.config.cluster.v3.Cluster
-        name: functions
-        connect_timeout: 5s
-        type: STRICT_DNS
-        dns_refresh_rate: 5s
-        dns_failure_refresh_rate:
-          base_interval: 1s
-          max_interval: 1s
-        lb_policy: ROUND_ROBIN
-        load_assignment:
-          cluster_name: functions
-          endpoints:
-            - lb_endpoints:
-                - endpoint:
-                    address:
-                      socket_address:
-                        address: functions
-                        port_value: 9000
-        ignore_health_on_host_removal: true
-        health_checks:
-          - timeout: 2s
-            interval: 5s
-            unhealthy_threshold: 3
-            healthy_threshold: 2
-            tcp_health_check: {}
         circuit_breakers:
           thresholds:
             - priority: DEFAULT
@@ -477,7 +443,7 @@ data:
                 - endpoint:
                     address:
                       socket_address:
-                        address: meta
+                        address: supabase-meta
                         port_value: 8080
         ignore_health_on_host_removal: true
         health_checks:
@@ -510,7 +476,7 @@ data:
                 - endpoint:
                     address:
                       socket_address:
-                        address: studio
+                        address: supabase-studio
                         port_value: 3000
         ignore_health_on_host_removal: true
         health_checks:
@@ -563,7 +529,7 @@ data:
                           type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog
                         log_format:
                           text_format_source:
-                            inline_string: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT% - - [%START_TIME(%d/%b/%Y:%H:%M:%S %z)%] \"%REQ(:METHOD)% %REQ(X-ENVOY-ORIGINAL-PATH?:PATH)% %PROTOCOL%\" %RESPONSE_CODE% %BYTES_SENT% \"%REQ(REFERER)%\" \"%REQ(USER-AGENT)%\"\n"
+                            inline_string: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT% - - [%START_TIME(%d/%b/%Y:%H:%M:%S %z)%] \"%REQ(:METHOD)% %PATH(NQ)% %PROTOCOL%\" %RESPONSE_CODE% %BYTES_SENT% \"%REQ(USER-AGENT)%\"\n"
 
                   route_config:
                     name: supabase_route
@@ -894,45 +860,6 @@ data:
                                         principals:
                                           - any: true
 
-                          - name: functions-v1-all
-                            match:
-                              prefix: /functions/v1/
-                            route:
-                              cluster: functions
-                              prefix_rewrite: /
-                              # Allow the runtime's 400s wall clock to expire first.
-                              timeout: 410s
-                              # Outlast the runtime's 150s request idle timeout.
-                              idle_timeout: 160s
-                            request_headers_to_add:
-                              - header:
-                                  key: X-Forwarded-Prefix
-                                  value: /functions/v1/
-                                append_action: ADD_IF_ABSENT
-                            typed_per_filter_config:
-                              # Functions handle CORS themselves, as on the platform:
-                              # preflights reach the function, responses pass unchanged.
-                              envoy.filters.http.cors:
-                                '@type': >-
-                                  type.googleapis.com/envoy.config.route.v3.FilterConfig
-                                disabled: true
-                              envoy.filters.http.basic_auth:
-                                '@type': >-
-                                  type.googleapis.com/envoy.config.route.v3.FilterConfig
-                                disabled: true
-                              envoy.filters.http.rbac:
-                                '@type': >-
-                                  type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBACPerRoute
-                                rbac:
-                                  rules:
-                                    action: ALLOW
-                                    policies:
-                                      allow_all:
-                                        permissions:
-                                          - any: true
-                                        principals:
-                                          - any: true
-
                           - match:
                               prefix: /storage/v1/
                             route:
@@ -1010,10 +937,6 @@ data:
                                               name: apikey
                                               string_match:
                                                 exact: '${SERVICE_ROLE_KEY}'
-                                          - header:
-                                              name: apikey
-                                              string_match:
-                                                exact: '${SERVICE_ROLE_KEY_ASYMMETRIC}'
 
                           - name: rest-v1-protected
                             match:
@@ -1316,28 +1239,8 @@ data:
                         '@type': >-
                           type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
                         inline_code: |
-                          local FUNCTIONS_ROUTE = "functions-v1-all"
-                          local FUNCTIONS_PREFIX = "/functions/v1/"
-
-                          local function is_functions_request(request_handle, headers)
-                            if request_handle:streamInfo():routeName() == FUNCTIONS_ROUTE then
-                              return true
-                            end
-
-                            local path = headers:get(":path")
-                            if path == nil then
-                              return false
-                            end
-
-                            return string.sub(path, 1, string.len(FUNCTIONS_PREFIX)) == FUNCTIONS_PREFIX
-                          end
-
                           function envoy_on_request(request_handle)
                             local headers = request_handle:headers()
-                            if is_functions_request(request_handle, headers) then
-                              return
-                            end
-
                             if headers:get("apikey") ~= nil then
                               return
                             end
@@ -1365,11 +1268,6 @@ data:
                         inline_code: |
                           local ANON_KEY = "${ANON_KEY}"
                           local SERVICE_ROLE_KEY = "${SERVICE_ROLE_KEY}"
-                          local SUPABASE_PUBLISHABLE_KEY = "${SUPABASE_PUBLISHABLE_KEY}"
-                          local SUPABASE_SECRET_KEY = "${SUPABASE_SECRET_KEY}"
-                          local ANON_KEY_ASYMMETRIC = "${ANON_KEY_ASYMMETRIC}"
-                          local SERVICE_ROLE_KEY_ASYMMETRIC = "${SERVICE_ROLE_KEY_ASYMMETRIC}"
-                          local TRANSLATION_ENABLED = SUPABASE_SECRET_KEY ~= "" and SUPABASE_PUBLISHABLE_KEY ~= "" and SERVICE_ROLE_KEY_ASYMMETRIC ~= "" and ANON_KEY_ASYMMETRIC ~= ""
 
                           local PROTECTED_ROUTES = {
                             ["auth-v1-protected"] = true,
@@ -1402,14 +1300,6 @@ data:
                               return true
                             end
 
-                            if TRANSLATION_ENABLED and apikey == SUPABASE_SECRET_KEY then
-                              return true
-                            end
-
-                            if TRANSLATION_ENABLED and apikey == SUPABASE_PUBLISHABLE_KEY then
-                              return true
-                            end
-
                             return false
                           end
 
@@ -1428,185 +1318,6 @@ data:
                               [":status"] = "401",
                               ["content-type"] = "text/plain",
                             }, "Unauthorized")
-                          end
-
-                    # Translates the query parameter apikey into the matching internal JWT and rewrites the URL so only JWTs propagate downstream.
-                    - name: envoy.filters.http.lua
-                      typed_config:
-                        '@type': >-
-                          type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
-                        inline_code: |
-                          local FUNCTIONS_ROUTE = "functions-v1-all"
-                          local FUNCTIONS_PREFIX = "/functions/v1/"
-                          local SECRET_KEY = "${SUPABASE_SECRET_KEY}"
-                          local PUBLISHABLE_KEY = "${SUPABASE_PUBLISHABLE_KEY}"
-                          local SERVICE_ROLE_JWT = "${SERVICE_ROLE_KEY_ASYMMETRIC}"
-                          local ANON_JWT = "${ANON_KEY_ASYMMETRIC}"
-                          local TRANSLATION_ENABLED = SECRET_KEY ~= "" and PUBLISHABLE_KEY ~= "" and SERVICE_ROLE_JWT ~= "" and ANON_JWT ~= ""
-
-                          local function is_functions_request(request_handle, headers)
-                            if request_handle:streamInfo():routeName() == FUNCTIONS_ROUTE then
-                              return true
-                            end
-
-                            local path = headers:get(":path")
-                            if path == nil then
-                              return false
-                            end
-
-                            return string.sub(path, 1, string.len(FUNCTIONS_PREFIX)) == FUNCTIONS_PREFIX
-                          end
-
-                          local function translate_apikey(apikey)
-                            if apikey == nil or apikey == "" then
-                              return nil
-                            end
-
-                            if not TRANSLATION_ENABLED then
-                              return nil
-                            end
-
-                            if apikey == SECRET_KEY then
-                              return SERVICE_ROLE_JWT
-                            end
-
-                            if apikey == PUBLISHABLE_KEY then
-                              return ANON_JWT
-                            end
-
-                            return nil
-                          end
-
-                          local function extract_query_apikey(path)
-                            if path == nil or path == "" then
-                              return nil
-                            end
-
-                            local query_start = string.find(path, "?", 1, true)
-                            if query_start == nil then
-                              return nil
-                            end
-
-                            local query = string.sub(path, query_start + 1)
-                            for key, value in string.gmatch(query, "([^&]+)=([^&]*)") do
-                              if key == "apikey" and value ~= "" then
-                                return value
-                              end
-                            end
-
-                            return nil
-                          end
-
-                          local function replace_query_apikey(path, new_value)
-                            if path == nil or path == "" or new_value == nil or new_value == "" then
-                              return nil
-                            end
-
-                            local query_start = string.find(path, "?", 1, true)
-                            if query_start == nil then
-                              return nil
-                            end
-
-                            local base = string.sub(path, 1, query_start)
-                            local query = string.sub(path, query_start + 1)
-                            local updated = {}
-                            local replaced = false
-
-                            for part in string.gmatch(query, "([^&]+)") do
-                              local key, value = string.match(part, "([^=]+)=(.*)")
-                              if key == "apikey" then
-                                part = key .. "=" .. new_value
-                                replaced = true
-                              end
-                              table.insert(updated, part)
-                            end
-
-                            if not replaced then
-                              return nil
-                            end
-
-                            return base .. table.concat(updated, "&")
-                          end
-
-                          function envoy_on_request(request_handle)
-                            local headers = request_handle:headers()
-                            if is_functions_request(request_handle, headers) then
-                              return
-                            end
-
-                            local path = headers:get(":path")
-                            local apikey = extract_query_apikey(path)
-                            local translated = translate_apikey(apikey)
-
-                            if translated == nil then
-                              return
-                            end
-
-                            headers:replace("apikey", translated)
-
-                            local rewritten_path = replace_query_apikey(path, translated)
-                            if rewritten_path ~= nil then
-                              headers:replace(":path", rewritten_path)
-                            end
-                          end
-
-                    # Translates an apikey header into the appropriate internal JWT for downstream RBAC checks.
-                    - name: envoy.filters.http.lua
-                      typed_config:
-                        '@type': >-
-                          type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
-                        inline_code: |
-                          local FUNCTIONS_ROUTE = "functions-v1-all"
-                          local FUNCTIONS_PREFIX = "/functions/v1/"
-                          local SECRET_KEY = "${SUPABASE_SECRET_KEY}"
-                          local PUBLISHABLE_KEY = "${SUPABASE_PUBLISHABLE_KEY}"
-                          local SERVICE_ROLE_JWT = "${SERVICE_ROLE_KEY_ASYMMETRIC}"
-                          local ANON_JWT = "${ANON_KEY_ASYMMETRIC}"
-                          local TRANSLATION_ENABLED = SECRET_KEY ~= "" and PUBLISHABLE_KEY ~= "" and SERVICE_ROLE_JWT ~= "" and ANON_JWT ~= ""
-
-                          local function is_functions_request(request_handle, headers)
-                            if request_handle:streamInfo():routeName() == FUNCTIONS_ROUTE then
-                              return true
-                            end
-
-                            local path = headers:get(":path")
-                            if path == nil then
-                              return false
-                            end
-
-                            return string.sub(path, 1, string.len(FUNCTIONS_PREFIX)) == FUNCTIONS_PREFIX
-                          end
-
-                          local function translate_apikey(apikey)
-                            if apikey == nil or apikey == "" then
-                              return nil
-                            end
-
-                            if not TRANSLATION_ENABLED then
-                              return nil
-                            end
-
-                            if apikey == SECRET_KEY then
-                              return SERVICE_ROLE_JWT
-                            end
-
-                            if apikey == PUBLISHABLE_KEY then
-                              return ANON_JWT
-                            end
-
-                            return nil
-                          end
-
-                          function envoy_on_request(request_handle)
-                            local headers = request_handle:headers()
-                            if is_functions_request(request_handle, headers) then
-                              return
-                            end
-
-                            local translated = translate_apikey(headers:get("apikey"))
-                            if translated ~= nil and translated ~= "" then
-                              headers:replace("apikey", translated)
-                            end
                           end
 
                     # Mirrors apikey into x-api-key for realtime WS compatibility.
@@ -1638,33 +1349,14 @@ data:
                         '@type': >-
                           type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
                         inline_code: |
-                          local FUNCTIONS_ROUTE = "functions-v1-all"
-                          local FUNCTIONS_PREFIX = "/functions/v1/"
                           local REALTIME_WS_ROUTE = "realtime-v1-ws-protected"
-
-                          local function is_functions_request(request_handle, headers)
-                            if request_handle:streamInfo():routeName() == FUNCTIONS_ROUTE then
-                              return true
-                            end
-
-                            local path = headers:get(":path")
-                            if path == nil then
-                              return false
-                            end
-
-                            return string.sub(path, 1, string.len(FUNCTIONS_PREFIX)) == FUNCTIONS_PREFIX
-                          end
 
                           local function has_real_jwt(auth_header)
                             if auth_header == nil or auth_header == "" then
                               return false
                             end
 
-                            if string.sub(auth_header, 1, 7) ~= "Bearer " then
-                              return false
-                            end
-
-                            return string.sub(auth_header, 1, 10) ~= "Bearer sb_"
+                            return string.sub(auth_header, 1, 7) == "Bearer "
                           end
 
                           local function format_authorization(value)
@@ -1685,10 +1377,6 @@ data:
                               return
                             end
 
-                            if is_functions_request(request_handle, headers) then
-                              return
-                            end
-
                             if has_real_jwt(headers:get("authorization")) then
                               return
                             end
@@ -1700,114 +1388,7 @@ data:
                             end
                           end
 
-                    # Functions: mirror the platform behavior. Translate opaque sb_
-                    # keys to the pre-signed internal asymmetric JWT and inject it as a
-                    # raw `sb-api-key` header (no Bearer prefix), leaving Authorization
-                    # untouched. The apikey is read from the header only (+ an
-                    # Authorization `Bearer sb_` fallback) - no query-string source.
-                    # Strips any client-supplied sb-api-key (anti-spoof). Returns 401 only
-                    # for an sb_-prefixed key that is invalid/unregistered, or an
-                    # apikey-vs-bearer sb_ conflict; any non-sb_ value (legacy/user/
-                    # third-party JWT, or anything else) passes through to the runtime.
-                    - name: envoy.filters.http.lua
-                      typed_config:
-                        '@type': >-
-                          type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
-                        inline_code: |
-                          local FUNCTIONS_ROUTE = "functions-v1-all"
-                          local FUNCTIONS_PREFIX = "/functions/v1/"
-                          local PUBLISHABLE_KEY = "${SUPABASE_PUBLISHABLE_KEY}"
-                          local SECRET_KEY = "${SUPABASE_SECRET_KEY}"
-                          local ANON_JWT = "${ANON_KEY_ASYMMETRIC}"
-                          local SERVICE_ROLE_JWT = "${SERVICE_ROLE_KEY_ASYMMETRIC}"
-                          local TRANSLATION_ENABLED = SECRET_KEY ~= "" and PUBLISHABLE_KEY ~= "" and SERVICE_ROLE_JWT ~= "" and ANON_JWT ~= ""
-
-                          local function is_functions_request(request_handle, headers)
-                            if request_handle:streamInfo():routeName() == FUNCTIONS_ROUTE then
-                              return true
-                            end
-
-                            local path = headers:get(":path")
-                            if path == nil then
-                              return false
-                            end
-
-                            return string.sub(path, 1, string.len(FUNCTIONS_PREFIX)) == FUNCTIONS_PREFIX
-                          end
-
-                          local function bearer_token(auth)
-                            if auth == nil then
-                              return nil
-                            end
-
-                            return string.match(auth, "^[Bb]earer%s+(.+)$")
-                          end
-
-                          -- Gateway CORS is off on this route, so this error carries
-                          -- its own CORS header and stays readable by browsers.
-                          local function unauthorized(request_handle, message)
-                            request_handle:respond(
-                              {
-                                [":status"] = "401",
-                                ["content-type"] = "text/plain",
-                                ["access-control-allow-origin"] = "*",
-                              },
-                              message
-                            )
-                          end
-
-                          function envoy_on_request(request_handle)
-                            local headers = request_handle:headers()
-                            if not is_functions_request(request_handle, headers) then
-                              return
-                            end
-
-                            -- Strip any client-supplied sb-api-key (anti-spoof).
-                            headers:remove("sb-api-key")
-
-                            -- No opaque keys configured: nothing to translate, pass through.
-                            if not TRANSLATION_ENABLED then
-                              return
-                            end
-
-                            local apikey = headers:get("apikey")
-                            local bearer = bearer_token(headers:get("authorization"))
-
-                            -- No key at all: pass through (verify_jwt:false / unauthenticated).
-                            if (apikey == nil or apikey == "") and (bearer == nil or bearer == "") then
-                              return
-                            end
-
-                            -- Conflict: bearer carries an sb_ key that disagrees with apikey.
-                            if bearer ~= nil and string.sub(bearer, 1, 3) == "sb_"
-                               and apikey ~= nil and apikey ~= "" and apikey ~= bearer then
-                              unauthorized(request_handle, "Conflicting API keys")
-                              return
-                            end
-
-                            -- Resolve the key from apikey, else an Authorization `Bearer sb_` fallback.
-                            local key = apikey
-                            if (key == nil or key == "") and bearer ~= nil and string.sub(bearer, 1, 3) == "sb_" then
-                              key = bearer
-                            end
-
-                            -- Non-sb_ value (legacy/user/third-party JWT, or anything else):
-                            -- pass through; the runtime verifies it.
-                            if key == nil or key == "" or string.sub(key, 1, 3) ~= "sb_" then
-                              return
-                            end
-
-                            -- sb_ key: translate publishable/secret, otherwise reject.
-                            if key == SECRET_KEY then
-                              headers:replace("sb-api-key", SERVICE_ROLE_JWT)
-                            elseif key == PUBLISHABLE_KEY then
-                              headers:replace("sb-api-key", ANON_JWT)
-                            else
-                              unauthorized(request_handle, "Invalid API key")
-                            end
-                          end
-
-                    # Sandboxes responses on Storage, REST and Functions, since Studio
+                    # Sandboxes responses on Storage and REST, since Studio
                     # shares this origin: a document opened from these routes can't run script
                     # or submit forms. Subresources (<img>, fetch, downloads) ignore the policy.
                     # media-src 'self' lets the browser's player load audio and video opened
@@ -1822,7 +1403,6 @@ data:
                           local function in_scope(path)
                             return path:sub(1, 12) == "/storage/v1/"
                               or path:sub(1, 9) == "/rest/v1/"
-                              or path:sub(1, 14) == "/functions/v1/"
                           end
 
                           function envoy_on_request(request_handle)
@@ -1861,10 +1441,6 @@ data:
                                     name: apikey
                                     string_match:
                                       exact: '${SERVICE_ROLE_KEY}'
-                                - header:
-                                    name: apikey
-                                    string_match:
-                                      exact: '${SERVICE_ROLE_KEY_ASYMMETRIC}'
                             apikey:
                               permissions:
                                 - url_path:
@@ -1891,54 +1467,24 @@ data:
                                     name: apikey
                                     string_match:
                                       exact: '${ANON_KEY}'
-                                - header:
-                                    name: apikey
-                                    string_match:
-                                      exact: '${SERVICE_ROLE_KEY_ASYMMETRIC}'
-                                - header:
-                                    name: apikey
-                                    string_match:
-                                      exact: '${ANON_KEY_ASYMMETRIC}'
                     - name: envoy.filters.http.router
                       typed_config:
                         '@type': >-
                           type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
-  docker-entrypoint.sh: |
-    #!/bin/sh
-    set -e
-
-    # Generate SHA1 base64 hash for Envoy basic auth user list
-    PASSWORD_HASH=$(printf '%s' "${DASHBOARD_PASSWORD}" | openssl sha1 -binary | openssl base64)
-    DASHBOARD_BASIC_AUTH="${DASHBOARD_USERNAME}:{SHA}${PASSWORD_HASH}"
-
-    echo "Generating Envoy configuration..."
-
-    # Process the lds.yaml template with environment variables using sed
-    # Using | as delimiter since JWT tokens contain /
-    sed -e "s|\${ANON_KEY}|${ANON_KEY}|g" \
-        -e "s|\${ANON_KEY_ASYMMETRIC}|${ANON_KEY_ASYMMETRIC}|g" \
-        -e "s|\${SERVICE_ROLE_KEY}|${SERVICE_ROLE_KEY}|g" \
-        -e "s|\${SERVICE_ROLE_KEY_ASYMMETRIC}|${SERVICE_ROLE_KEY_ASYMMETRIC}|g" \
-        -e "s|\${SUPABASE_PUBLISHABLE_KEY}|${SUPABASE_PUBLISHABLE_KEY}|g" \
-        -e "s|\${SUPABASE_SECRET_KEY}|${SUPABASE_SECRET_KEY}|g" \
-        -e "s|\${SUPABASE_PUBLIC_URL}|${SUPABASE_PUBLIC_URL}|g" \
-        -e "s|\${DASHBOARD_BASIC_AUTH}|${DASHBOARD_BASIC_AUTH}|g" \
-        /etc/envoy/lds.template.yaml > /etc/envoy/lds.yaml
-
-    if [ -n "$SUPABASE_SECRET_KEY" ] && \
-       [ -n "$SUPABASE_PUBLISHABLE_KEY" ] && \
-       [ -n "$SERVICE_ROLE_KEY_ASYMMETRIC" ] && \
-       [ -n "$ANON_KEY_ASYMMETRIC" ]; then
-      echo "Envoy sb_ key translation enabled"
-    else
-      echo "Envoy running in legacy API key mode (sb_ keys disabled)"
-    fi
-
-    echo "Envoy configuration generated successfully"
-    echo "Starting Envoy..."
-
-    # Start Envoy
-    exec envoy -c /etc/envoy/envoy.yaml "$@"
+  start.sh: |
+    set -euo pipefail
+    cp /config/envoy.yaml /config/cds.yaml /etc/envoy/
+    anon_key=$(cat /keys/anon-key)
+    service_role_key=$(cat /keys/service-role-key)
+    # Envoy's basic_auth filter reads SHA-1 hashes only.
+    password_hash=$(printf '%s' "$DASHBOARD_PASSWORD" | openssl sha1 -binary | openssl base64)
+    # Base64 text can hold a slash, so the delimiter is |.
+    sed -e "s|\${ANON_KEY}|$anon_key|g" \
+        -e "s|\${SERVICE_ROLE_KEY}|$service_role_key|g" \
+        -e "s|\${SUPABASE_PUBLIC_URL}|$SUPABASE_PUBLIC_URL|g" \
+        -e "s|\${DASHBOARD_BASIC_AUTH}|$DASHBOARD_USERNAME:{SHA}$password_hash|g" \
+        /config/lds.template.yaml > /etc/envoy/lds.yaml
+    exec envoy -c /etc/envoy/envoy.yaml
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -2632,7 +2178,7 @@ spec:
       - name: keys
         image: docker.io/envoyproxy/envoy:v1.39.6@sha256:1fde8efee875e4e4f6a39a90fe49d9338e1caacce5762034ef9fb4bbb9ad6aed
         command:
-        - sh
+        - bash
         - /scripts/sign-keys.sh
         env:
         - name: JWT_SECRET
@@ -2665,7 +2211,12 @@ spec:
         command:
         - sh
         - -c
-        - 'export ANON_KEY="$(cat /keys/anon-key)" SERVICE_KEY="$(cat /keys/service-role-key)"; exec docker-entrypoint.sh node dist/start/server.js'
+        - |
+          set -eu
+          ANON_KEY=$(cat /keys/anon-key)
+          SERVICE_KEY=$(cat /keys/service-role-key)
+          export ANON_KEY SERVICE_KEY
+          exec docker-entrypoint.sh node dist/start/server.js
         ports:
         - name: http
           containerPort: 5000
@@ -2945,7 +2496,7 @@ spec:
       - name: keys
         image: docker.io/envoyproxy/envoy:v1.39.6@sha256:1fde8efee875e4e4f6a39a90fe49d9338e1caacce5762034ef9fb4bbb9ad6aed
         command:
-        - sh
+        - bash
         - /scripts/sign-keys.sh
         env:
         - name: JWT_SECRET
@@ -2978,7 +2529,12 @@ spec:
         command:
         - sh
         - -c
-        - 'export SUPABASE_ANON_KEY="$(cat /keys/anon-key)" SUPABASE_SERVICE_KEY="$(cat /keys/service-role-key)"; exec docker-entrypoint.sh node apps/studio/server.js'
+        - |
+          set -eu
+          SUPABASE_ANON_KEY=$(cat /keys/anon-key)
+          SUPABASE_SERVICE_KEY=$(cat /keys/service-role-key)
+          export SUPABASE_ANON_KEY SUPABASE_SERVICE_KEY
+          exec docker-entrypoint.sh node apps/studio/server.js
         ports:
         - name: http
           containerPort: 3000
@@ -3140,7 +2696,7 @@ spec:
       - name: keys
         image: docker.io/envoyproxy/envoy:v1.39.6@sha256:1fde8efee875e4e4f6a39a90fe49d9338e1caacce5762034ef9fb4bbb9ad6aed
         command:
-        - sh
+        - bash
         - /scripts/sign-keys.sh
         env:
         - name: JWT_SECRET
@@ -3171,15 +2727,8 @@ spec:
       - name: gateway
         image: docker.io/envoyproxy/envoy:v1.39.6@sha256:1fde8efee875e4e4f6a39a90fe49d9338e1caacce5762034ef9fb4bbb9ad6aed
         command:
-        - sh
-        - -c
-        args:
-        - |
-          set -eu
-          cp /config/envoy.yaml /config/lds.template.yaml /etc/envoy/
-          sed -E 's/^( +address: )(auth|rest|realtime|storage|functions|meta|studio)$/\1supabase-\2/' /config/cds.yaml > /etc/envoy/cds.yaml
-          export ANON_KEY="$(cat /keys/anon-key)" SERVICE_ROLE_KEY="$(cat /keys/service-role-key)"
-          exec sh /config/docker-entrypoint.sh
+        - bash
+        - /config/start.sh
         ports:
         - name: http
           containerPort: 8000
