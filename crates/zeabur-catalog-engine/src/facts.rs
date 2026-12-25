@@ -46,7 +46,7 @@ pub struct ClusterFacts {
     /// of them runs, but `helm install` refuses their names [helm-install].
     ///
     /// [helm-install]: https://github.com/helm/helm/blob/v4.0.0/pkg/action/install.go
-    pub(crate) uninstalled_releases: BTreeSet<String>,
+    pub uninstalled_releases: BTreeSet<String>,
     /// k3s `HelmChart` objects (`kube-system/traefik`, …), as `namespace/name` → chart.
     pub k3s_helm_charts: BTreeMap<String, String>,
     /// The `spec.version` of those `HelmChart` objects that name one, as `namespace/name` →
