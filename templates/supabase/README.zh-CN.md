@@ -65,7 +65,7 @@ psql 'postgres://postgres@127.0.0.1:5432/postgres'
 pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump
 ```
 
-上传的文件在 `supabase-storage` 卷的 `/var/lib/storage` 下，可以在 `supabase-storage` 服务的**文件**标签页下载。恢复时，在新的安装上用 `pg_restore` 导入，再把文件上传到同一个路径。详见 Supabase 文档的 [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups)。
+上传的文件在 `supabase-storage` 卷的 `/var/lib/storage` 下，Studio 保存的 SQL 片段在 `supabase-studio` 卷的 `/app/snippets` 下，都可以在同名服务的**文件**标签页下载。恢复时，在新的安装上用 `pg_restore` 导入，再把文件上传到原来的路径。详见 Supabase 文档的 [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups)。
 
 ### 数据、删除与回滚
 

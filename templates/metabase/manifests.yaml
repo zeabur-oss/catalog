@@ -161,14 +161,21 @@ spec:
               key: admin-password
         command:
         - /bin/bash
-        - -ec
+        - -euo
+        - pipefail
+        - -c
         - |
           base=http://metabase:3000
           until curl -fsS "$base/api/health" | grep -q '"ok"'; do sleep 2; done
-          token=$(curl -fsS "$base/api/session/properties" | sed -n 's/.*"setup-token":"\([^"]*\)".*/\1/p')
-          if [ -z "$token" ]; then
+          properties=$(curl -fsS "$base/api/session/properties")
+          if [[ $properties == *'"has-user-setup":true'* ]]; then
             echo 'Metabase already has a user.'
             exit 0
+          fi
+          token=$(printf '%s' "$properties" | sed -n 's/.*"setup-token":"\([^"]*\)".*/\1/p')
+          if [ -z "$token" ]; then
+            echo 'Metabase returned no setup token.' >&2
+            exit 1
           fi
           printf '{"token":"%s","user":{"email":"%s","password":"%s","first_name":"Admin"},"prefs":{"site_name":"Metabase"}}' \
             "$token" "$ADMIN_EMAIL" "$ADMIN_PASSWORD" |

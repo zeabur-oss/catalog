@@ -159,14 +159,15 @@ security:
       mitigation: >-
         You own the backups. Dump the database on a schedule with pg_dump, as
         the README shows, and keep the dumps outside the cluster. Uploaded
-        files are on their own volume, so back them up too.
+        files and saved SQL snippets are on their own volumes, so back them up
+        too.
       locales:
         zh-TW:
           risk: "資料庫跑的是 Supabase 版的 PostgreSQL，放在一般的 Deployment 裡，不是 CloudNativePG。Supabase 需要自己的映像檔，裡面有它的擴充套件、角色和首次啟動腳本，CloudNativePG 跑不了。所以 Zeabur OSS 的「備份」分頁不涵蓋這個資料庫。"
-          mitigation: "備份由你自己負責。照 README 的做法定期用 pg_dump 匯出資料庫，並把匯出檔存在叢集外面。上傳的檔案在另一個磁碟區上，也要一起備份。"
+          mitigation: "備份由你自己負責。照 README 的做法定期用 pg_dump 匯出資料庫，並把匯出檔存在叢集外面。上傳的檔案和儲存的 SQL 片段在另外兩個磁碟區上，也要一起備份。"
         zh-CN:
           risk: "数据库运行的是 Supabase 版的 PostgreSQL，放在普通的 Deployment 里，不是 CloudNativePG。Supabase 需要自己的镜像，里面有它的扩展、角色和首次启动脚本，CloudNativePG 运行不了。所以 Zeabur OSS 的「备份」页签不覆盖这个数据库。"
-          mitigation: "备份由你自己负责。按 README 的做法定期用 pg_dump 导出数据库，并把导出文件存在集群外面。上传的文件在另一个卷上，也要一起备份。"
+          mitigation: "备份由你自己负责。按 README 的做法定期用 pg_dump 导出数据库，并把导出文件存在集群外面。上传的文件和保存的 SQL 片段在另外两个卷上，也要一起备份。"
     - risk: >-
         Email sign-up is on, but no SMTP server is configured, so Supabase
         cannot send confirmation, magic link or password reset mail. Phone

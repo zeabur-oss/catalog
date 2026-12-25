@@ -56,15 +56,16 @@ spec:
           resources:
             requests: {cpu: 10m, memory: 32Mi}
             limits: {cpu: 500m, memory: 128Mi}
+          # Not a request for /: the Caddyfile decides what answers there.
           startupProbe:
-            httpGet: {path: /, port: http}
+            tcpSocket: {port: http}
             failureThreshold: 30
             periodSeconds: 2
           readinessProbe:
-            httpGet: {path: /, port: http}
+            tcpSocket: {port: http}
             periodSeconds: 5
           livenessProbe:
-            httpGet: {path: /, port: http}
+            tcpSocket: {port: http}
             periodSeconds: 10
           volumeMounts:
             - {name: config, mountPath: /etc/caddy/Caddyfile, subPath: Caddyfile, readOnly: true}
