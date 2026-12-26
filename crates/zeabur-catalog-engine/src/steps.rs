@@ -403,8 +403,9 @@ pub(crate) fn set_failure_policy(steps: &mut [Step], policy: FailurePolicy) {
         let object = &mut desired.object;
         if (object.types.as_ref())
             .is_some_and(|t| t.kind == HelmChart::KIND || t.kind == HelmChartConfig::KIND)
+            && let Some(spec) = object.data.get_mut("spec").and_then(Value::as_object_mut)
         {
-            object.data["spec"]["failurePolicy"] = json!(policy);
+            spec.insert("failurePolicy".to_owned(), json!(policy));
         }
     }
 }
