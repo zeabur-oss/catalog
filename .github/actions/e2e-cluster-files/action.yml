@@ -1,0 +1,13 @@
+# What scripts/ci/e2e-files.sh keeps. The files are the same on every architecture.
+name: e2e-cluster-files
+description: Restores and saves the small files that the clusters of the e2e jobs need
+runs:
+  using: composite
+  steps:
+    - name: Restore and save the files of the clusters
+      # Every read checks a file against config/kubernetes.yaml; see e2e-downloads.
+      # jactionlint ignore=cache-poisoning
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/catalog/cluster
+        key: e2e-cluster-${{ runner.os }}-${{ hashFiles('config/kubernetes.yaml') }}

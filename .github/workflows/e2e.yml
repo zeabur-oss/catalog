@@ -69,6 +69,11 @@ jobs:
           persist-credentials: false
       - name: Set up Nix
         uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
+      # The test jobs start after this one and find the files in the cache.
+      - name: Restore the files of the clusters
+        uses: ./.github/actions/e2e-cluster-files
+      - name: Keep the files of the clusters
+        run: nix develop -c scripts/ci/e2e-files.sh
       - name: Read the measurements of the release
         shell: bash
         env:

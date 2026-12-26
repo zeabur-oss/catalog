@@ -8,17 +8,37 @@ pin() {
   yq -er "$1" config/kubernetes.yaml
 }
 
+# Files by their SHA-256, which every read checks. e2e-files.sh fills it.
+kept="$HOME/.cache/catalog/cluster"
+
 download() {
   local url=$1 sha=$2 file=$3
-  curl -fsSL --retry 4 -o "$file" "$url"
+  if [[ -f $kept/$sha ]]; then
+    cp "$kept/$sha" "$file"
+  else
+    curl -fsSL --retry 7 -o "$file" "$url"
+  fi
   printf '%s  %s\n' "$sha" "$file" | sha256sum --check
 }
 
-helm_controller() {
+helm_controller_manifest() {
+  download "https://github.com/k3s-io/helm-controller/releases/download/$(pin '.helmController.version')/deploy-cluster-scoped.yaml" \
+    "$(pin '.helmController.sha256')" "$1"
+}
+
+k3s_install_script() {
   local version
-  version=$(pin '.helmController.version')
-  download "https://github.com/k3s-io/helm-controller/releases/download/$version/deploy-cluster-scoped.yaml" \
-    "$(pin '.helmController.sha256')" "$work/helm-controller.yaml"
+  version=$(pin '.k3s.version')
+  download "https://raw.githubusercontent.com/k3s-io/k3s/${version//+/%2B}/install.sh" "$(pin '.k3s.installScript')" "$1"
+}
+
+local_path_manifest() {
+  download "https://raw.githubusercontent.com/rancher/local-path-provisioner/$(pin '.rke2.localPath.version')/deploy/local-path-storage.yaml" \
+    "$(pin '.rke2.localPath.sha256')" "$1"
+}
+
+helm_controller() {
+  helm_controller_manifest "$work/helm-controller.yaml"
   kubectl apply --server-side -f "$work/helm-controller.yaml"
   kubectl -n helm-controller rollout status deployment/helm-controller --timeout=5m
 }
@@ -114,7 +134,7 @@ start_k3s() {
   tag=${version//+/%2B}
   if [[ $arch != amd64 ]]; then file+="-$arch"; fi
   download "https://github.com/k3s-io/k3s/releases/download/$tag/$file" "$(pin ".k3s.sha256.$arch")" "$work/k3s"
-  download "https://raw.githubusercontent.com/k3s-io/k3s/$tag/install.sh" "$(pin '.k3s.installScript')" "$work/install.sh"
+  k3s_install_script "$work/install.sh"
   sudo install -m 0755 "$work/k3s" /usr/local/bin/k3s
   # The catalog installs Traefik and metrics-server itself, unless the run keeps the packaged
   # Traefik.
@@ -128,7 +148,7 @@ start_k3s() {
 }
 
 start_rke2() {
-  local arch=$1 version tag local_path ingress=none
+  local arch=$1 version tag ingress=none
   version=$(pin '.rke2.version')
   tag=${version//+/%2B}
   download "https://github.com/rancher/rke2/releases/download/$tag/rke2.linux-$arch.tar.gz" \
@@ -143,9 +163,7 @@ start_rke2() {
   rollout kube-system rke2-coredns-rke2-coredns
   host_charts
 
-  local_path=$(pin '.rke2.localPath.version')
-  download "https://raw.githubusercontent.com/rancher/local-path-provisioner/$local_path/deploy/local-path-storage.yaml" \
-    "$(pin '.rke2.localPath.sha256')" "$work/local-path.yaml"
+  local_path_manifest "$work/local-path.yaml"
   kubectl apply --server-side -f "$work/local-path.yaml"
   kubectl annotate storageclass local-path storageclass.kubernetes.io/is-default-class=true
   rollout local-path-storage local-path-provisioner
