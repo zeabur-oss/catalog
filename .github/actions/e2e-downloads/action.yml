@@ -1,8 +1,9 @@
 # The downloads that the e2e jobs check on every read, apart from the ci cache.
 # release.yml commits e2e measurements to a release tag, so the jobs never read
 # a cached file that they cannot check: charts from a Helm repository and
-# manifests against their digests. Charts pulled by OCI digest and image
-# architectures are not cached.
+# manifests against their digests, the files of the clusters against
+# config/kubernetes.yaml. Charts pulled by OCI digest and image architectures
+# are not cached.
 name: e2e-downloads
 description: Restores and saves the charts and manifests that the e2e jobs check
 runs:
@@ -18,3 +19,5 @@ runs:
           ~/.cache/catalog/manifests
         key: e2e-downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('components/*/component.yaml') }}
         restore-keys: e2e-downloads-${{ runner.os }}-${{ runner.arch }}-
+    - name: Restore the files of the clusters
+      uses: ./.github/actions/e2e-cluster-files
