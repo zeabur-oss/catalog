@@ -24,7 +24,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: rsshub
-          image: diygod/rsshub:2026-12-18@sha256:b968c7810cd91ba72cbf400ceec8b5166b46205e861e79362f25c05c55faf9d8
+          image: diygod/rsshub:2026-12-19@sha256:3616ad5f3ba0e430c57fc77fa30c0b33ecb905e96ea93ce948bf914712a5e0b1
           env:
             - {name: NODE_ENV, value: production}
             - {name: PORT, value: '1200'}
