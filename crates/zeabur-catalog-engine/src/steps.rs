@@ -399,6 +399,10 @@ pub(crate) fn config_of(
 
 /// Writes `policy` into each `HelmChart` and `HelmChartConfig` of `steps`. Every other field stays,
 /// also one that [`HelmChart`] does not model.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the spec of a chart may hold fields that the partial type would drop"
+)]
 pub(crate) fn set_failure_policy(steps: &mut [Step], policy: FailurePolicy) {
     let objects = steps.iter_mut().flat_map(|step| &mut step.objects);
     for Desired { object, .. } in objects {
