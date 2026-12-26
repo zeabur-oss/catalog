@@ -119,7 +119,12 @@ async fn metric(ctx: &mut Context<'_>, query: &str, value: &str) -> Result {
 }
 
 /// Runs an HTTP check against a Service of another namespace.
-async fn within(ctx: &mut Context<'_>, namespace: &str, http: &Http<'_>, seconds: u64) -> Result {
+pub(super) async fn within(
+    ctx: &mut Context<'_>,
+    namespace: &str,
+    http: &Http<'_>,
+    seconds: u64,
+) -> Result {
     let smoke = std::mem::replace(&mut ctx.namespace, namespace.to_owned());
     let answered = http.check(ctx, seconds).await;
     ctx.namespace = smoke;
@@ -127,7 +132,7 @@ async fn within(ctx: &mut Context<'_>, namespace: &str, http: &Http<'_>, seconds
 }
 
 /// Runs an app that answers 200, and on `/health` the status last posted there.
-async fn app(ctx: &mut Context<'_>, namespace: &str, name: &str) -> Result {
+pub(super) async fn app(ctx: &mut Context<'_>, namespace: &str, name: &str) -> Result {
     ctx.apply::<Deployment>(&format!(
         "apiVersion: apps/v1
 kind: Deployment

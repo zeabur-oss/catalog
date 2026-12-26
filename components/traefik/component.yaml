@@ -130,9 +130,19 @@ releases:
         web:
           forwardedHeaders:
             trustedIPs: []
+          transport:
+            respondingTimeouts:
+              # The time for a whole request with its body, 60s in Traefik: a
+              # larger upload ended with 502. An hour takes 4 GB at 10 Mbit/s
+              # and still ends a request that never completes.
+              readTimeout: 1h
         websecure:
           forwardedHeaders:
             trustedIPs: []
+          transport:
+            respondingTimeouts:
+              # As for web.
+              readTimeout: 1h
       accessLog:
         # JSON access logs for metrics, log search and CrowdSec.
         enabled: true
