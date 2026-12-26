@@ -7,11 +7,11 @@ description: 用 zeaburctl 导出模板的对象，检查后再用 kubectl 应�
 
 ## 开始前
 
-- 安装 `kubectl`，以及与你的 Zeabur 开源版同版本的 `zeaburctl`。`zeaburctl` 内含 Zeabur 开源版所附 Zeabur Catalog 版本的模板。
+- 安装 `kubectl` 和 `zeaburctl`。请选择与 Zeabur 开源版版本一致的 `zeaburctl`。运行 `zeaburctl templates export` 时，命令会从 Zeabur Catalog API 下载模板。
 - 阅读模板 `template.yaml` 中的许可证、输入、`requires` 和安全风险。
-- 使用能落实 NetworkPolicy 的 CNI。模板不限制出站流量。
+- 使用能落实 NetworkPolicy 的 CNI。有些模板会限制出站流量，例如 Dify 和 n8n (AI Brain)。
 - 如果模板需要域名，先准备好 cert-manager ClusterIssuer。
-- 每个项目内，同一个模板只能安装一次。模板内的对象名称固定。
+- 对象名称固定的模板在每个项目中只能安装一次。如果模板有 `name` 输入项，可以安装多次，每次使用不同的名称。
 
 <Steps>
 
@@ -19,13 +19,13 @@ description: 用 zeaburctl 导出模板的对象，检查后再用 kubectl 应�
 
 ### 检查集群
 
-模板不指定 StorageClass，卷会使用默认的 StorageClass。没有默认 StorageClass 时，PersistentVolumeClaim 会停留在 `Pending`。列出 StorageClass：
+如果未指定 StorageClass，卷会使用集群的默认 StorageClass。部署 PostgreSQL 时，可以用 `--set storageClass=fast` 指定。
 
 ```sh
 kubectl get storageclass
 ```
 
-其中一行的名称后面有 `(default)`，例如 `local-path (default)`。如果没有，先将一个 StorageClass 设为默认再继续。
+默认 StorageClass 的名称后会标有 `(default)`，例如 `local-path (default)`。
 
 </Step>
 
@@ -33,31 +33,46 @@ kubectl get storageclass
 
 ### 导出并应用模板
 
-将 `<id>` 换成模板 ID，`app` 换成项目。项目的 namespace 必须已经存在。在 Zeabur 开源版先创建项目，或创建一个普通的 namespace：
+下面以部署 WordPress 为例。请先安装 Traefik、cert-manager 和 MariaDB Operator。在 Zeabur 开源版中创建项目，或使用已有的命名空间。
+
+每次导出都会生成新的密码和密钥。请只导出一次，之后都应用同一份文件，以免替换原有的密码和密钥。不要将 `app.yaml` 加入版本控制。
 
 ```sh
-kubectl create namespace app
+PROJECT=app  # 项目的命名空间
+DOMAIN=app.example.com  # WordPress 域名
+ISSUER=letsencrypt  # ClusterIssuer 名称
+ADMIN_EMAIL=admin@example.com  # WordPress 管理员邮箱
 umask 077
-zeaburctl templates export <id> --project app \
-  --set domain=app.example.com --set clusterIssuer=letsencrypt --set <name>=<value> > app.yaml
-kubectl diff --server-side -f app.yaml
-kubectl apply --server-side -f app.yaml
+zeaburctl templates export wordpress --project "$PROJECT" \
+  --set domain="$DOMAIN" \
+  --set clusterIssuer="$ISSUER" \
+  --set adminEmail="$ADMIN_EMAIL" > app.yaml
 ```
 
-每个输入都用 `--set <name>=<value>` 提供。有域名的模板会有 `domain` 和 `clusterIssuer` 两个输入，后者是 cert-manager ClusterIssuer 的名称。缺少必填的输入时，`zeaburctl` 不会导出，并指出缺了哪一个。没有提供的选填输入会沿用模板里的值。如果集群缺少模板需要的组件，`zeaburctl` 会说明，并列出安装这个组件的 `zeaburctl components export` 命令。对象存储桶和凭据需要事先准备好。
+使用其他模板时，只用 `--set` 设置 `template.yaml` 中允许用户填写的参数。
 
-输出的开头是存放模板自动生成的密码和密钥的 Secret。每次导出都会生成新值，所以只导出一次，并应用那个文件。再应用之后的导出，会替换运行中应用的密码。不要将这个文件加入版本控制。
+如果导出时出现依赖组件相关的警告，请先处理。应用前先检查更改。
+
+```sh
+kubectl diff --server-side -f app.yaml
+```
+
+确认更改符合预期后，应用文件。
+
+```sh
+kubectl apply --server-side -f app.yaml
+```
 
 确认每个 Pod 都已启动：
 
 ```sh
-kubectl -n app get pods
+kubectl -n "$PROJECT" get pods
 ```
 
 几分钟内，每个 Pod 的 `STATUS` 会是 `Running`，`READY` 的两个数字相同，例如 `1/1`。已完成的 Job 的 Pod 显示 `Completed`。接着运行应用的检查。模板有域名时：
 
 ```sh
-curl -sI https://app.example.com | head -n 1
+curl -sI "https://$DOMAIN" | head -n 1
 ```
 
 第一行是 HTTP 状态行，例如 `HTTP/2 200`。

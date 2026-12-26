@@ -7,11 +7,11 @@ description: Export a template's objects with zeaburctl, review them, and apply 
 
 ## Before you begin
 
-- Install `kubectl` and a `zeaburctl` of the same version as your Zeabur OSS. `zeaburctl` holds the templates of the catalog release that Zeabur OSS bundles.
+- Install `kubectl` and the `zeaburctl` version that matches your Zeabur OSS release. `zeaburctl templates export` downloads templates from the Zeabur Catalog API.
 - Read the license, inputs, `requires`, and security risks in the template's `template.yaml`.
-- Use a CNI that enforces NetworkPolicy. Templates don't restrict outbound traffic.
+- Use a CNI that enforces NetworkPolicy. Some templates restrict outbound traffic, including Dify and n8n (AI Brain).
 - If the template requires a domain, prepare a cert-manager ClusterIssuer first.
-- Install each template only once per project. Object names within a template are fixed.
+- Install templates with fixed object names only once per project. If a template has a `name` input, give each instance a different name.
 
 <Steps>
 
@@ -19,13 +19,13 @@ description: Export a template's objects with zeaburctl, review them, and apply 
 
 ### Check the cluster
 
-Templates don't specify a StorageClass, so volumes use the default. Without a default StorageClass, PersistentVolumeClaims remain `Pending`. List the StorageClasses:
+Volumes use the cluster's default StorageClass unless you specify one. For PostgreSQL, you can choose one with `--set storageClass=fast`.
 
 ```sh
 kubectl get storageclass
 ```
 
-One line has `(default)` after its name, such as `local-path (default)`. If none does, set a StorageClass as the default before you continue.
+Look for `(default)` after the name, as in `local-path (default)`.
 
 </Step>
 
@@ -33,31 +33,46 @@ One line has `(default)` after its name, such as `local-path (default)`. If none
 
 ### Export and apply the template
 
-Replace `<id>` with the template ID and `app` with the project. The project's namespace must exist. In Zeabur OSS, create the project first, or create a plain namespace:
+This example deploys WordPress. Install Traefik, cert-manager and MariaDB Operator first. Create the project in Zeabur OSS or use an existing namespace.
+
+Each export generates new passwords and keys. Export once and apply the same file to avoid replacing them. Keep `app.yaml` out of version control.
 
 ```sh
-kubectl create namespace app
+PROJECT=app  # Project namespace
+DOMAIN=app.example.com  # WordPress domain
+ISSUER=letsencrypt  # ClusterIssuer name
+ADMIN_EMAIL=admin@example.com  # WordPress administrator email
 umask 077
-zeaburctl templates export <id> --project app \
-  --set domain=app.example.com --set clusterIssuer=letsencrypt --set <name>=<value> > app.yaml
-kubectl diff --server-side -f app.yaml
-kubectl apply --server-side -f app.yaml
+zeaburctl templates export wordpress --project "$PROJECT" \
+  --set domain="$DOMAIN" \
+  --set clusterIssuer="$ISSUER" \
+  --set adminEmail="$ADMIN_EMAIL" > app.yaml
 ```
 
-Give each input with `--set <name>=<value>`. A template with a domain has the inputs `domain` and `clusterIssuer`, the name of a cert-manager ClusterIssuer. When a required input is missing, `zeaburctl` exports nothing and names it. An optional input you don't give keeps the value in the template. If the cluster lacks a component that the template requires, `zeaburctl` says so and names the `zeaburctl components export` command that installs it. Prepare object storage buckets and credentials beforehand.
+For other templates, use `--set` only for user inputs declared in `template.yaml`.
 
-The output starts with the Secrets that hold the template's generated passwords and keys. Each export generates new values, so export once and apply that file. Applying a later export again replaces the passwords of a running application. Don't commit the file to version control.
+Resolve any dependency warnings before applying the file. Review the changes first.
+
+```sh
+kubectl diff --server-side -f app.yaml
+```
+
+If the changes look right, apply the file.
+
+```sh
+kubectl apply --server-side -f app.yaml
+```
 
 Check that every pod starts:
 
 ```sh
-kubectl -n app get pods
+kubectl -n "$PROJECT" get pods
 ```
 
 Within a few minutes, each pod shows `Running` in `STATUS`, and both numbers in `READY` match, such as `1/1`. A pod of a finished Job shows `Completed`. Then run your application checks. For a template with a domain:
 
 ```sh
-curl -sI https://app.example.com | head -n 1
+curl -sI "https://$DOMAIN" | head -n 1
 ```
 
 The first line is the status line, such as `HTTP/2 200`.

@@ -22,14 +22,14 @@ description: 移除元件或範本，哪些會刪除、哪些會留下，以及�
 遇到下列情況時，Zeabur 開源版會拒絕移除元件：
 
 - 另一個已安裝的元件需要它，
-- 它的自訂資源物件存在於它的 namespace 之外，或
+- 其他應用程式或元件仍在使用它的自訂資源，或
 - 有磁碟區在使用它的 CSI 驅動程式。
 
 它會告訴你是哪一項。先移除需要它的元件、刪除或搬走那些物件，或搬走磁碟區，再試一次。手動移除時，請自己檢查同樣三項。
 
 ## 在 Zeabur 開源版
 
-在元件卡片上按 **管理**，檢查步驟後按 **移除**。見 Zeabur 開源版文件的[檢視與安裝叢集元件](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/components/)。
+按一下元件名稱，再按**移除**。確認哪些項目會移除、哪些會保留，再按一次**移除**。見 Zeabur 開源版文件的[檢視與安裝叢集元件](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/components/)。
 
 ## 手動移除
 
@@ -39,12 +39,21 @@ description: 移除元件或範本，哪些會刪除、哪些會留下，以及�
 
 ### 檢查有什麼依賴它
 
+先確認還有沒有其他服務在使用這個元件。查看 `component.yaml` 的 `detection.crds`，只檢查叢集仍提供的資源。略過 `internalCRDs` 列出的項目。以 Longhorn 為例，列出磁碟區、引擎和各 PersistentVolume 的驅動程式。
+
 ```sh
-kubectl get crd | grep <元件 CRD 的 group>
-kubectl get pvc -A
+kubectl get volumes.longhorn.io -A -L catalog.zeabur.com/component
+kubectl get engines.longhorn.io -A -L catalog.zeabur.com/component
+kubectl get pv -o custom-columns='NAME:.metadata.name,DRIVER:.spec.csi.driver'
 ```
 
-列出元件自訂資源的物件，以及使用它的磁碟區，先移除或搬走。
+只要符合下列任一項，就表示這個元件還有人在用：
+
+- 物件的元件標籤是其他元件。
+- 物件沒有這個標籤，而且不在元件自己的命名空間裡。Longhorn 的命名空間是 `longhorn-system`。
+- 磁碟區的驅動程式列在 `detection.csiDrivers`。Longhorn 的驅動程式是 `driver.longhorn.io`。
+
+先讓這些應用程式和資料改用別的元件，再繼續。
 
 </Step>
 
@@ -86,10 +95,8 @@ release 已不見，namespace 裡也沒有工作負載。namespace 本身會留�
 
 ## 範本
 
-刪除你套用的檔案裡的物件：
+刪除 `app.yaml` 裡的物件前，請先備份資料。檔案中列出的 PersistentVolumeClaim 也會一併刪除。由 Operator 建立的磁碟區可能會保留下來，例如 WordPress 範本的 MariaDB 磁碟區。
 
 ```sh
 kubectl delete -f app.yaml
 ```
-
-這會刪掉磁碟區，也就是應用程式的資料。請先備份。

@@ -7,7 +7,7 @@ description: 檢視 Zeabur Catalog 的工具、元件與範本授權，以及貢
 
 ## 元件授權
 
-元件的 `metadata.license` 必須使用 OSI 核准的 SPDX 授權識別碼。允許使用的識別碼列在 [config/licenses.yaml](../../../config/licenses.yaml)。
+請在 `metadata.license` 填寫 SPDX 授權運算式。每個識別碼都必須列在 [config/licenses.yaml](../../../config/licenses.yaml) 的 `osiApproved` 或 `optInOnly` 清單中。`OR` 兩側的識別碼都要符合這項規定。
 
 以下來源可用授權列在 `optInOnly` 清單中，可作為例外使用：
 
@@ -16,7 +16,7 @@ description: 檢視 Zeabur Catalog 的工具、元件與範本授權，以及貢
 | Dragonfly | `BUSL-1.1` |
 | Percona Server for MongoDB | `SSPL-1.0` |
 
-這些授權沒有經過 OSI 核准，但元件一定要有人選了才會安裝，所以允許使用。
+這些授權未經 OSI 核准。安裝採用這些授權的元件前，安裝工具必須先取得使用者同意，即使是安裝相依元件也一樣。
 
 ## 範本授權標示
 

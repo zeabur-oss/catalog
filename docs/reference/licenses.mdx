@@ -7,7 +7,7 @@ When you use Zeabur Catalog tools, components, or templates, check their license
 
 ## Component licenses
 
-Each component's `metadata.license` must use an OSI-approved SPDX license identifier. The allowed identifiers appear in [config/licenses.yaml](../../config/licenses.yaml).
+Use an SPDX expression in `metadata.license`. Every identifier must appear in `osiApproved` or `optInOnly` in [config/licenses.yaml](../../config/licenses.yaml). This includes both sides of `OR`.
 
 The `optInOnly` list permits the following source-available licenses as exceptions:
 
@@ -16,7 +16,7 @@ The `optInOnly` list permits the following source-available licenses as exceptio
 | Dragonfly | `BUSL-1.1` |
 | Percona Server for MongoDB | `SSPL-1.0` |
 
-These licenses aren't OSI-approved, but they are allowed because no component is installed unless a person picks it.
+These licenses aren't OSI-approved. Installers must obtain the user's consent before installing a component under one of these licenses, even as a dependency.
 
 ## Template license notices
 

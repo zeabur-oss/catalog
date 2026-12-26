@@ -29,19 +29,22 @@ spec:
             - 10.0.0.0/8
 ```
 
-Replace `10.0.0.0/8` with your load balancer's addresses. Apply it, and check it:
+Replace `10.0.0.0/8` with your load balancer's addresses. Save the YAML as `traefik-config.yaml`.
 
 ```sh
 kubectl apply --server-side --field-manager me -f traefik-config.yaml
-kubectl -n kube-system get deployment traefik -o jsonpath='{.spec.template.spec.containers[0].args}'
+kubectl -n kube-system get pods \
+  -o custom-columns='NAME:.metadata.name,ARGS:.spec.containers[*].args' |
+  grep -E '^(rke2-)?traefik-'
 ```
 
-Within a minute, helm-controller runs the chart again, and the arguments include `--entryPoints.web.forwardedHeaders.trustedIPs=10.0.0.0/8`. The chart's values are in its own documentation. RKE2's charts are in the [RKE2 charts repository](https://github.com/rancher/rke2-charts/tree/main/charts).
+Once helm-controller reapplies the chart, check that the Traefik pod arguments include your load balancer's addresses under `--entryPoints.web.forwardedHeaders.trustedIPs`. The chart's values are in its own documentation. RKE2's charts are in the [RKE2 charts repository](https://github.com/rancher/rke2-charts/tree/main/charts).
 
 To undo this setting, remove only its value. The other settings in the `HelmChartConfig` stay:
 
 ```sh
-kubectl -n kube-system patch helmchartconfig traefik --type=json \
+CHART=traefik  # Use rke2-traefik on RKE2
+kubectl -n kube-system patch helmchartconfig "$CHART" --type=json \
   -p '[{"op":"remove","path":"/spec/values/ports/web/forwardedHeaders/trustedIPs"}]'
 ```
 
@@ -51,7 +54,7 @@ The catalog's own components that add values to Traefik, such as CrowdSec, write
 
 ## Turn it off to use the catalog's Traefik
 
-The catalog's Traefik writes a `HelmChart` with the same name, and two Traefiks compete for ports 80 and 443. They can't run side by side, so turn the packaged one off on every server first:
+The catalog's Traefik writes a `HelmChart` named `traefik`, the same name K3s uses, and two Traefiks compete for ports 80 and 443. They can't run side by side, so turn the packaged one off on every server first:
 
 - **K3s**: add `traefik` to `disable` in `/etc/rancher/k3s/config.yaml`, then restart `k3s`.
 

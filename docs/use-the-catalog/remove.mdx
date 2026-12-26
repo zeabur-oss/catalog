@@ -22,14 +22,14 @@ Delete what stays by hand once you're sure you no longer need it. Removing a com
 Zeabur OSS refuses to remove a component while:
 
 - another installed component needs it,
-- objects of its custom resources exist outside its namespaces, or
+- something else uses one of its custom resources, or
 - volumes use its CSI drivers.
 
 It tells you which. Remove the component that needs it first, delete or move those objects, or move the volumes, and try again. When you remove by hand, check the same three things yourself.
 
 ## In Zeabur OSS
 
-Click **Manage** on the component's card, check the steps and click **Remove**. See [Remove components](https://oss.zeabur.com/docs/zeabur/cluster/components/#remove-components).
+Click the component name, then **Remove**. Review what will be removed and what will stay. Click **Remove** again to confirm. See [Remove components](https://oss.zeabur.com/docs/zeabur/cluster/components/#remove-components).
 
 ## By hand
 
@@ -39,12 +39,21 @@ Click **Manage** on the component's card, check the steps and click **Remove**. 
 
 ### Check what depends on it
 
+Check whether anything still uses the component. In `component.yaml`, look up the resources in `detection.crds` that the cluster still serves. Skip those in `internalCRDs`. For Longhorn, list the volumes, engines and PersistentVolume drivers.
+
 ```sh
-kubectl get crd | grep <group of the component's CRDs>
-kubectl get pvc -A
+kubectl get volumes.longhorn.io -A -L catalog.zeabur.com/component
+kubectl get engines.longhorn.io -A -L catalog.zeabur.com/component
+kubectl get pv -o custom-columns='NAME:.metadata.name,DRIVER:.spec.csi.driver'
 ```
 
-List objects of the component's custom resources and volumes that use it, and remove or move them first.
+The component is still in use if one of these is true:
+
+- An object's component label names another component.
+- An object without the label is outside the component's own namespaces. For Longhorn, that's anywhere outside `longhorn-system`.
+- A volume uses a driver listed in `detection.csiDrivers`. For Longhorn, that's `driver.longhorn.io`.
+
+Move those applications and their data to something else before you go on.
 
 </Step>
 
@@ -86,10 +95,8 @@ The release is gone, and the namespace has no workloads left. The namespace itse
 
 ## Templates
 
-Delete the objects of the file you applied:
+Back up your data before deleting the objects in `app.yaml`. This also deletes the PersistentVolumeClaims listed in the file. Volumes created by an operator may remain, including the MariaDB volumes in the WordPress template.
 
 ```sh
 kubectl delete -f app.yaml
 ```
-
-This deletes the volumes and so the application's data. Back up first.
