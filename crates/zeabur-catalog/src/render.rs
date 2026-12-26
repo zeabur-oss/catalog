@@ -341,15 +341,8 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                         continue;
                     }
                 };
-                let file = out
-                    .join(version)
-                    .join("components")
-                    .join(id)
-                    .join(format!("{name}.yaml"));
-                if let Some(dir) = file.parent() {
-                    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-                }
-                fs::write(&file, &objects).map_err(|e| format!("{}: {e}", file.display()))?;
+                let dir = out.join(version).join("components").join(id);
+                write_release(&dir, name, &objects)?;
                 if let Err(message) = crd_schemas(&objects, &schemas) {
                     let on = on.clone();
                     found.push(FieldPath::root(), RenderProblem::CrdSchemas { on, message });
@@ -413,6 +406,13 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         )?);
     }
     Ok(problems)
+}
+
+/// Writes the rendered `objects` of the release `name` into `dir`.
+fn write_release(dir: &Path, name: &str, objects: &[u8]) -> Result<(), String> {
+    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let file = dir.join(format!("{name}.yaml"));
+    fs::write(&file, objects).map_err(|e| format!("{}: {e}", file.display()))
 }
 
 /// Adds what the render of `component` as a whole finds: whether it serves a `webhook` without a
@@ -517,18 +517,18 @@ fn kubernetes_schemas(versions: &[String]) -> Result<Option<PathBuf>, String> {
 
 /// Fails unless `dir` has the schemas of each of `versions`.
 fn has_versions(dir: &Path, versions: &[String]) -> Result<(), String> {
-    let missing = versions
-        .iter()
-        .find(|version| !dir.join(format!("v{version}-standalone-strict")).is_dir());
-    match missing {
-        None => Ok(()),
-        Some(version) => Err(format!(
-            "config/kubernetes.yaml names Kubernetes {version}, but {} has no schemas for it: \
-             move rev and hash of kubernetes-schemas in flake.nix to a commit of \
-             yannh/kubernetes-json-schema that has v{version}-standalone-strict",
-            dir.display()
-        )),
+    for version in versions {
+        let name = format!("v{version}-standalone-strict");
+        if !dir.join(&name).is_dir() {
+            return Err(format!(
+                "config/kubernetes.yaml names Kubernetes {version}, but {} has no schemas for it: \
+                 move rev and hash of kubernetes-schemas in flake.nix to a commit of \
+                 yannh/kubernetes-json-schema that has {name}",
+                dir.display()
+            ));
+        }
     }
+    Ok(())
 }
 
 /// Checks `path` with kubeconform for Kubernetes `version`, with the CRDs in `schemas`, the
