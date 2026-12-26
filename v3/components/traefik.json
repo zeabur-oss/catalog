@@ -1,6 +1,6 @@
 {
   "id": "traefik",
-  "sourceDigest": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+  "sourceDigest": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v3",
     "detection": {
@@ -359,11 +359,21 @@
             "web": {
               "forwardedHeaders": {
                 "trustedIPs": []
+              },
+              "transport": {
+                "respondingTimeouts": {
+                  "readTimeout": "1h"
+                }
               }
             },
             "websecure": {
               "forwardedHeaders": {
                 "trustedIPs": []
+              },
+              "transport": {
+                "respondingTimeouts": {
+                  "readTimeout": "1h"
+                }
               }
             }
           },
@@ -461,8 +471,8 @@
           "version": "43.3.0"
         }
       ],
-      "sourceDigest": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
-      "measuredOn": "2026-12-24"
+      "sourceDigest": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "k3s",
@@ -478,7 +488,7 @@
         {
           "workload": "traefik",
           "kind": "Deployment",
-          "memory": "25Mi",
+          "memory": "28Mi",
           "cpu": "0"
         }
       ],
@@ -496,8 +506,8 @@
           "version": "43.3.0"
         }
       ],
-      "sourceDigest": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
-      "measuredOn": "2026-12-24"
+      "sourceDigest": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "kind",
@@ -512,7 +522,7 @@
         {
           "workload": "traefik",
           "kind": "Deployment",
-          "memory": "26Mi",
+          "memory": "27Mi",
           "cpu": "0"
         }
       ],
@@ -530,80 +540,12 @@
           "version": "43.3.0"
         }
       ],
-      "sourceDigest": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
-      "measuredOn": "2026-12-24"
+      "sourceDigest": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "kind",
       "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "traefik",
-          "kind": "Deployment",
-          "memory": "26Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "gateway-api-crds",
-          "version": "v1.7.0"
-        },
-        {
-          "release": "traefik-crds",
-          "version": "43.3.0"
-        },
-        {
-          "release": "traefik",
-          "version": "43.3.0"
-        }
-      ],
-      "sourceDigest": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
-      "measuredOn": "2026-12-24"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "traefik",
-          "kind": "Deployment",
-          "memory": "25Mi",
-          "cpu": "0"
-        }
-      ],
-      "versions": [
-        {
-          "release": "gateway-api-crds",
-          "version": "v1.7.0"
-        },
-        {
-          "release": "traefik-crds",
-          "version": "43.3.0"
-        },
-        {
-          "release": "traefik",
-          "version": "43.3.0"
-        }
-      ],
-      "sourceDigest": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
-      "measuredOn": "2026-12-24"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
       "platform": {
         "os": "linux",
         "architecture": "arm64"
@@ -632,24 +574,23 @@
           "version": "43.3.0"
         }
       ],
-      "sourceDigest": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
-      "measuredOn": "2026-12-24"
+      "sourceDigest": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
+      "measuredOn": "2026-12-26"
     },
     {
-      "distribution": "kubesolo",
-      "nodes": 1,
+      "distribution": "kind",
+      "nodes": 3,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
       },
-      "kubernetesVersion": "v1.36.6",
-      "distributionVersion": "v1.3.2",
+      "kubernetesVersion": "v1.37.0",
       "result": "passed",
       "pods": [
         {
           "workload": "traefik",
           "kind": "Deployment",
-          "memory": "25Mi",
+          "memory": "24Mi",
           "cpu": "0"
         }
       ],
@@ -667,11 +608,80 @@
           "version": "43.3.0"
         }
       ],
-      "sourceDigest": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+      "sourceDigest": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
+      "measuredOn": "2026-12-26"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "traefik",
+          "kind": "Deployment",
+          "memory": "26Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "gateway-api-crds",
+          "version": "v1.7.0"
+        },
+        {
+          "release": "traefik-crds",
+          "version": "43.3.0"
+        },
+        {
+          "release": "traefik",
+          "version": "43.3.0"
+        }
+      ],
+      "sourceDigest": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
+      "measuredOn": "2026-12-26"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "traefik",
+          "kind": "Deployment",
+          "memory": "27Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "gateway-api-crds",
+          "version": "v1.7.0"
+        },
+        {
+          "release": "traefik-crds",
+          "version": "43.3.0"
+        },
+        {
+          "release": "traefik",
+          "version": "43.3.0"
+        }
+      ],
+      "sourceDigest": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "kubesolo",
@@ -705,11 +715,11 @@
           "version": "43.3.0"
         }
       ],
-      "sourceDigest": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+      "sourceDigest": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "rke2",
@@ -743,11 +753,11 @@
           "version": "43.3.0"
         }
       ],
-      "sourceDigest": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+      "sourceDigest": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "rke2",
@@ -763,7 +773,7 @@
         {
           "workload": "traefik",
           "kind": "Deployment",
-          "memory": "29Mi",
+          "memory": "27Mi",
           "cpu": "0"
         }
       ],
@@ -781,11 +791,11 @@
           "version": "43.3.0"
         }
       ],
-      "sourceDigest": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+      "sourceDigest": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

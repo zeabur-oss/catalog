@@ -335,10 +335,10 @@
       "sourceDigest": "h1:La3doeLXeTyQythzfWMooOvnygtOqQgIi8cST1p0Wcc=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

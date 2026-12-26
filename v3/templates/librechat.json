@@ -573,31 +573,31 @@
         {
           "workload": "rag-db",
           "kind": "Cluster",
-          "memory": "127Mi",
-          "cpu": "7m"
+          "memory": "129Mi",
+          "cpu": "8m"
         },
         {
           "workload": "librechat",
           "kind": "Deployment",
-          "memory": "260Mi",
+          "memory": "255Mi",
           "cpu": "3m"
         },
         {
           "workload": "rag-api",
           "kind": "Deployment",
-          "memory": "172Mi",
+          "memory": "202Mi",
           "cpu": "2m"
         },
         {
           "workload": "meilisearch",
           "kind": "StatefulSet",
-          "memory": "9Mi",
+          "memory": "16Mi",
           "cpu": "0"
         },
         {
           "workload": "mongodb-rs0",
           "kind": "StatefulSet",
-          "memory": "209Mi",
+          "memory": "180Mi",
           "cpu": "31m"
         }
       ],
@@ -628,9 +628,9 @@
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
         "percona-mongodb": "h1:Z0r0yP5gLC2OhsRIgsG41tCeVuzxAt4O9Xdgy6xEKcA=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

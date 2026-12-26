@@ -219,7 +219,7 @@
         {
           "workload": "code-server",
           "kind": "Deployment",
-          "memory": "104Mi",
+          "memory": "105Mi",
           "cpu": "0"
         }
       ],
@@ -233,9 +233,9 @@
       "sourceDigest": "h1:ha/wnH56IBA9eKRKYnjZnI9R5VMP1rE17v1N2YH/uh4=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

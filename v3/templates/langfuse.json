@@ -583,37 +583,37 @@
         {
           "workload": "langfuse-db",
           "kind": "Cluster",
-          "memory": "142Mi",
-          "cpu": "6m"
+          "memory": "143Mi",
+          "cpu": "8m"
         },
         {
           "workload": "langfuse",
           "kind": "Deployment",
-          "memory": "511Mi",
+          "memory": "509Mi",
           "cpu": "1m"
         },
         {
           "workload": "langfuse-worker",
           "kind": "Deployment",
-          "memory": "367Mi",
-          "cpu": "20m"
+          "memory": "365Mi",
+          "cpu": "30m"
         },
         {
           "workload": "langfuse-clickhouse",
           "kind": "StatefulSet",
-          "memory": "135Mi",
-          "cpu": "20m"
+          "memory": "131Mi",
+          "cpu": "23m"
         },
         {
           "workload": "langfuse-dragonfly",
           "kind": "StatefulSet",
           "memory": "12Mi",
-          "cpu": "10m"
+          "cpu": "12m"
         },
         {
           "workload": "langfuse-s3",
           "kind": "StatefulSet",
-          "memory": "72Mi",
+          "memory": "63Mi",
           "cpu": "2m"
         }
       ],
@@ -649,9 +649,9 @@
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
         "dragonfly-operator": "h1:/NbXLyr+1nUttqMs1XpgoCwYGzQGnSks23PGS0scsPk=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

@@ -259,13 +259,13 @@
         {
           "workload": "umami-db",
           "kind": "Cluster",
-          "memory": "69Mi",
-          "cpu": "8m"
+          "memory": "68Mi",
+          "cpu": "10m"
         },
         {
           "workload": "umami",
           "kind": "Deployment",
-          "memory": "122Mi",
+          "memory": "121Mi",
           "cpu": "1m"
         }
       ],
@@ -280,9 +280,9 @@
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

@@ -8,6 +8,10 @@ KEDA 会读取每个 Namespace 的伸缩目标，以及触发器用到的 Secret
 
 ## 使用方法
 
+在项目里有 `edit` 或 `admin` 角色的人，可以创建和修改该项目的 ScaledObject、ScaledJob 和 TriggerAuthentication。`view` 只能读取。
+
+每个项目都能使用 `ClusterTriggerAuthentication`，触发器会把里面的凭证发送到项目编辑者指定的地址。只有所有编辑者都可以拿到的凭证，才放进去。
+
 Zeabur 开源版没有 KEDA 的界面。在工作负载旁创建 ScaledObject。下面的例子让 `web` 在 08:00 到 20:00 之间运行 2 个副本，其余时间为零：
 
 ```yaml

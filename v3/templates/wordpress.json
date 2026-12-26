@@ -487,13 +487,13 @@
           "workload": "wordpress",
           "kind": "Deployment",
           "memory": "68Mi",
-          "cpu": "2m"
+          "cpu": "1m"
         },
         {
           "workload": "mariadb",
           "kind": "StatefulSet",
-          "memory": "97Mi",
-          "cpu": "10m"
+          "memory": "98Mi",
+          "cpu": "11m"
         }
       ],
       "versions": [
@@ -522,9 +522,9 @@
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "mariadb-operator": "h1:rij4GjtKmEfdfWnqy76xEIY0oMHAGpK/v1kPtpECFss=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

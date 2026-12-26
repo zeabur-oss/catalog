@@ -222,7 +222,7 @@
         {
           "workload": "cliproxyapi",
           "kind": "Deployment",
-          "memory": "35Mi",
+          "memory": "36Mi",
           "cpu": "0"
         }
       ],
@@ -236,9 +236,9 @@
       "sourceDigest": "h1:CNsWjM4/R8tWG0ETaJAier/ph8GDetgU3h7JIMoxpmE=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

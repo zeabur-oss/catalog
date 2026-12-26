@@ -14,6 +14,18 @@ Falco 在每个节点以特权模式运行。Falcosidekick 读取 Pod 和节点�
 
 在 Zeabur 开源版中，服务的**概览**会列出它的**运行时告警**。没有 Namespace 的告警，出现在**集群** → **概览**的**节点告警**。详见[运行时告警（Falco）](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/diagnosis/#运行时告警falco)。要把告警发到 Slack 或邮箱，详见[将集群告警发送到通知渠道](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/notifications/)。
 
+Zeabur 开源版和 Zeabur Catalog 的组件本来就要连接 Kubernetes API，所以 Falco 的规则 **Contact K8S API Server From Container** 会跳过它们的镜像，其他镜像连接时，照样会有告警。列表是组件 `customRules` 里的 `zz-zeabur-known-callers.yaml`。想加入自己的镜像，或者改从其他 registry 拉取的组件镜像，就在组件的设置值里加一个文件，文件名不要和它相同：
+
+```yaml
+customRules:
+  my-rules.yaml: |-
+    - macro: user_known_contact_k8s_api_server_activities
+      condition: or (container.image.repository in (ghcr.io/example/app))
+      override: {condition: append}
+```
+
+`append` 会保留 Zeabur Catalog 的列表。文件名同样是 `zz-zeabur-known-callers.yaml` 时，你的文件会取代原来的列表。
+
 ## 移除
 
 移除会删除 Falco DaemonSet 和 falcosidekick，检测随之停止。告警存在 `PolicyReport` 对象中，先用 `kubectl get policyreport -A -o yaml` 复制需要的内容。详见[移除组件](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/components/#移除组件)。

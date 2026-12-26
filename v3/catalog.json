@@ -1,7 +1,7 @@
 {
   "catalog": {
-    "version": "0.7.22",
-    "commit": "a7056234db21d12b9ae2ee42931d62db2caafd71"
+    "version": "0.7.23",
+    "commit": "f2d1b98e94f63ef9fb71894bbf97838fb785849e"
   },
   "kubernetes": [
     "1.34.0",
@@ -50,7 +50,7 @@
     },
     {
       "id": "falco",
-      "sourceDigest": "h1:N+cZcpLo6ZYB6zl4QXtwv9Qi8KbPzgo1Bh+CgMDtdhw="
+      "sourceDigest": "h1:jnbxUJmSkBiYaD+SdMuUFTOav1myWEc7gcolOUIinCQ="
     },
     {
       "id": "k8up",
@@ -58,7 +58,7 @@
     },
     {
       "id": "keda",
-      "sourceDigest": "h1:BseYbFWl/9yLET2fqtbcEcGVrrtTTnuUxyfzyvFHcDc="
+      "sourceDigest": "h1:opJqUhTSWd3yTlocSMJmXopVwjzTPdiUG1k6efvRZOc="
     },
     {
       "id": "keda-http-add-on",
@@ -102,7 +102,7 @@
     },
     {
       "id": "seaweedfs-operator",
-      "sourceDigest": "h1:zrZHjv3jjixcMTDk479sZCDXxPzTMHnzqo7DC7TXJEY="
+      "sourceDigest": "h1:KNnjtzlFYMyPW3+IhEVXFvgW9X8VVB/vl5rBNiTgLE4="
     },
     {
       "id": "system-upgrade-controller",
@@ -110,15 +110,15 @@
     },
     {
       "id": "tailscale-operator",
-      "sourceDigest": "h1:gdbtTRbEtGxR6vch3hhU404/DZpFht8QvqngtWd3T6g="
+      "sourceDigest": "h1:gTp2esb/T6ARvpei7/xEYXow4cQazkJT2pjGszMHfJ0="
     },
     {
       "id": "traefik",
-      "sourceDigest": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+      "sourceDigest": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU="
     },
     {
       "id": "trivy-operator",
-      "sourceDigest": "h1:4RPjwz9J8Pl4DBYM7yEw8yS5eJnNWG/6kWErhQvL8Mk="
+      "sourceDigest": "h1:1XvyxhSG07mfaJQr1up6+JijWPOpO8XL+rxBKlcPX8g="
     },
     {
       "id": "velero",
@@ -152,11 +152,11 @@
     },
     {
       "id": "browserless",
-      "sourceDigest": "h1:r3MfLcuF/y8ns288bhKBMF+syZrf8zyEYuQ0HQFTPIo="
+      "sourceDigest": "h1:NnxwxbQW3SRiB7u1w73YJHC43/+p8ck0wIwi7A0k0lQ="
     },
     {
       "id": "caddy",
-      "sourceDigest": "h1:Obz8LHdo/ERoNMQyDUxolXziy/CjtKIykLapcX4fHEk="
+      "sourceDigest": "h1:Zze+U3IQ2At9Nd4Y4NKzdIxAsGNkYSm9QdZY1+XkDFg="
     },
     {
       "id": "clickhouse",
@@ -180,7 +180,7 @@
     },
     {
       "id": "dify",
-      "sourceDigest": "h1:06FLcwJMUcjUeS3gQjKecJAsHwH5JHGjnk4yIZ0Jri8="
+      "sourceDigest": "h1:mguOqncQpxLz2Y0fkc5E2Sjpe82FJfncFim3FyaDKvw="
     },
     {
       "id": "dragonfly",
@@ -228,7 +228,7 @@
     },
     {
       "id": "hermes-agent",
-      "sourceDigest": "h1:qoSPID0X4r5W8HD4FEGD9XjyzBxbbya/DJTIbDfEUqQ="
+      "sourceDigest": "h1:u+ViNE5cJMRp79mX6GWTfpry3kTDruVAxuVIFbB3O00="
     },
     {
       "id": "keycloak",
@@ -284,7 +284,7 @@
     },
     {
       "id": "metabase",
-      "sourceDigest": "h1:BSY4AyxeJ2/5LYI7YWDWODrfKk2v/XmI4WlBVsHTFhE="
+      "sourceDigest": "h1:ITEDOs5uWzITJHAIjxYcG314LbCb/JO64r/4X5+ewsc="
     },
     {
       "id": "miniflux",
@@ -300,19 +300,19 @@
     },
     {
       "id": "n8n",
-      "sourceDigest": "h1:S9bldidNBwfwGffDpP7GuNuOfUo6nVUf91jjCm1Rdg4="
+      "sourceDigest": "h1:a3dS0JMGULWm/Mk/prkfrzRAJUrXvwZxBpq415v2rb0="
     },
     {
       "id": "n8n-ai-brain",
-      "sourceDigest": "h1:w2jNa5clospFB26xZLq6lBB0YN8FynX6a/FllGXsPIQ="
+      "sourceDigest": "h1:T7AAEh3JnjiS8NQbtnVqiQbzCXcjkGHPzcD1+p7kGL0="
     },
     {
       "id": "n8n-queue",
-      "sourceDigest": "h1:iopG31s1qOHS18QVrTydxFM3WVsOYFXGBnitXLshLXc="
+      "sourceDigest": "h1:azPo216OfDuyvZ5pSwQ6MbWQYU8EiRQmjFB7cKYn3dw="
     },
     {
       "id": "n8n-sqlite",
-      "sourceDigest": "h1:vV/qse87p+NlPKQ3WQ1V77QGYDyNTawd+sAtd5la56k="
+      "sourceDigest": "h1:gJyMr7TOLF+eOkGqQo0iGq6Uu3oKHXJDtFufwU+bWOo="
     },
     {
       "id": "new-api",
@@ -328,7 +328,7 @@
     },
     {
       "id": "ollama",
-      "sourceDigest": "h1:t2jk8552zwD2t93diQomsN0i7R2fWuugkt+Lg3uCIFw="
+      "sourceDigest": "h1:wjMmJ7+LzwphJV0fSTIPg68Dd+uwdbfJCt4p/nwd/BU="
     },
     {
       "id": "open-webui",
@@ -384,7 +384,7 @@
     },
     {
       "id": "rsshub",
-      "sourceDigest": "h1:7JKrk7vRSSRVYmCprGGJnldX+HfGUq0wNzrCVd6THo0="
+      "sourceDigest": "h1:SxvAN3ueBlHwmgne/RINqqjKWCfopCV8kYnnLjHIOy8="
     },
     {
       "id": "searxng",
@@ -404,7 +404,7 @@
     },
     {
       "id": "supabase",
-      "sourceDigest": "h1:5+9UElYpWLISlMCn+yNw5oczZA1rNLngKZjkdab9ZfY="
+      "sourceDigest": "h1:HmzUvOFBXn7x7c+bMjWm3YktdpDcZ4KRMpHRX7GOc5g="
     },
     {
       "id": "tempo",

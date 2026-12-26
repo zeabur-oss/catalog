@@ -320,14 +320,14 @@
         {
           "workload": "glitchtip-db",
           "kind": "Cluster",
-          "memory": "124Mi",
-          "cpu": "21m"
+          "memory": "120Mi",
+          "cpu": "15m"
         },
         {
           "workload": "glitchtip",
           "kind": "Deployment",
-          "memory": "164Mi",
-          "cpu": "22m"
+          "memory": "163Mi",
+          "cpu": "21m"
         }
       ],
       "versions": [
@@ -341,9 +341,9 @@
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "cloudnative-pg": "h1:yezq671Bda9Ae3PmQusF8++xRbNhgkO2oFtOjuVXryY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

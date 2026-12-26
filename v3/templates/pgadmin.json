@@ -266,13 +266,13 @@
         {
           "workload": "e2e-postgresql",
           "kind": "Deployment",
-          "memory": "37Mi",
+          "memory": "40Mi",
           "cpu": "1m"
         },
         {
           "workload": "pgadmin",
           "kind": "Deployment",
-          "memory": "228Mi",
+          "memory": "229Mi",
           "cpu": "1m"
         }
       ],
@@ -286,9 +286,9 @@
       "sourceDigest": "h1:wbAg9yY78ydma6zjHWcWfVB9KpnLD71xIGDbIJN0Dw4=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

@@ -29,3 +29,26 @@ K3s 和 RKE2 自带 Traefik，Zeabur 开源版会标示为由发行版安装。�
 ### GatewayClass 没有被接受
 
 执行 `kubectl describe gatewayclass traefik`，查看条件里的原因。
+
+### 大文件上传到一半出现 502
+
+Traefik 会中断超过读取时限的请求，传送内容的时间也算在内。这个组件把时限设为 1 小时，K3s 和 RKE2 自带的 Traefik 则保持 Traefik 默认的 60 秒。在 K3s 上，请把下面的值加进它的 `HelmChartConfig`。在 RKE2 上，名称要改成 `rke2-traefik`。
+
+```yaml
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    ports:
+      web:
+        transport:
+          respondingTimeouts:
+            readTimeout: 1h
+      websecure:
+        transport:
+          respondingTimeouts:
+            readTimeout: 1h
+```

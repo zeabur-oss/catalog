@@ -528,14 +528,14 @@
         {
           "workload": "ghost",
           "kind": "StatefulSet",
-          "memory": "178Mi",
+          "memory": "174Mi",
           "cpu": "6m"
         },
         {
           "workload": "moco-ghost-mysql",
           "kind": "StatefulSet",
-          "memory": "539Mi",
-          "cpu": "4m"
+          "memory": "541Mi",
+          "cpu": "3m"
         }
       ],
       "versions": [
@@ -554,9 +554,9 @@
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
         "moco": "h1:Ra8Q1oYTJRvzr+vRzoutwTP40rPpuPDmv5fR+PSNJrs=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

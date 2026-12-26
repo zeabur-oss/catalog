@@ -205,8 +205,8 @@
         {
           "workload": "crawl4ai",
           "kind": "Deployment",
-          "memory": "538Mi",
-          "cpu": "6m"
+          "memory": "555Mi",
+          "cpu": "5m"
         }
       ],
       "versions": [
@@ -219,9 +219,9 @@
       "sourceDigest": "h1:QoWAZyUT5dp93Cztaswk4LuKJRP4acSGkfqNq5WFQSA=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

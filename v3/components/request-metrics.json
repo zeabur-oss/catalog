@@ -82,19 +82,19 @@
         {
           "workload": "vmalert-request-metrics",
           "kind": "Deployment",
-          "memory": "16Mi",
+          "memory": "17Mi",
           "cpu": "1m"
         }
       ],
       "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
         "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
-      "measuredOn": "2026-12-25"
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "k3s",
@@ -110,23 +110,77 @@
         {
           "workload": "vmalert-request-metrics",
           "kind": "Deployment",
-          "memory": "15Mi",
+          "memory": "14Mi",
+          "cpu": "2m"
+        }
+      ],
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
+        "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
+        "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
+        "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
+      },
+      "measuredOn": "2026-12-26"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vmalert-request-metrics",
+          "kind": "Deployment",
+          "memory": "14Mi",
           "cpu": "1m"
         }
       ],
       "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
         "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
-      "measuredOn": "2026-12-25"
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "kind",
       "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vmalert-request-metrics",
+          "kind": "Deployment",
+          "memory": "13Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
+      "dependencies": {
+        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
+        "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
+        "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
+        "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
+      },
+      "measuredOn": "2026-12-26"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
       "platform": {
         "os": "linux",
         "architecture": "amd64"
@@ -138,72 +192,18 @@
           "workload": "vmalert-request-metrics",
           "kind": "Deployment",
           "memory": "16Mi",
-          "cpu": "2m"
-        }
-      ],
-      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
-      "dependencies": {
-        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
-        "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
-        "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
-        "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
-      },
-      "measuredOn": "2026-12-25"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 1,
-      "platform": {
-        "os": "linux",
-        "architecture": "arm64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "vmalert-request-metrics",
-          "kind": "Deployment",
-          "memory": "14Mi",
           "cpu": "1m"
         }
       ],
       "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
         "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
-      "measuredOn": "2026-12-25"
-    },
-    {
-      "distribution": "kind",
-      "nodes": 3,
-      "platform": {
-        "os": "linux",
-        "architecture": "amd64"
-      },
-      "kubernetesVersion": "v1.37.0",
-      "result": "passed",
-      "pods": [
-        {
-          "workload": "vmalert-request-metrics",
-          "kind": "Deployment",
-          "memory": "15Mi",
-          "cpu": "2m"
-        }
-      ],
-      "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
-      "dependencies": {
-        "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
-        "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
-        "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
-        "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
-      },
-      "measuredOn": "2026-12-25"
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "kind",
@@ -218,19 +218,19 @@
         {
           "workload": "vmalert-request-metrics",
           "kind": "Deployment",
-          "memory": "14Mi",
+          "memory": "16Mi",
           "cpu": "1m"
         }
       ],
       "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
         "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
       },
-      "measuredOn": "2026-12-25"
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "kubesolo",
@@ -246,14 +246,14 @@
         {
           "workload": "vmalert-request-metrics",
           "kind": "Deployment",
-          "memory": "13Mi",
+          "memory": "14Mi",
           "cpu": "1m"
         }
       ],
       "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
         "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
@@ -261,7 +261,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-25"
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "kubesolo",
@@ -277,14 +277,14 @@
         {
           "workload": "vmalert-request-metrics",
           "kind": "Deployment",
-          "memory": "13Mi",
-          "cpu": "2m"
+          "memory": "16Mi",
+          "cpu": "1m"
         }
       ],
       "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
         "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
@@ -292,7 +292,7 @@
       "addOns": {
         "helm-controller": "v0.17.11"
       },
-      "measuredOn": "2026-12-25"
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "rke2",
@@ -308,14 +308,14 @@
         {
           "workload": "vmalert-request-metrics",
           "kind": "Deployment",
-          "memory": "14Mi",
-          "cpu": "2m"
+          "memory": "16Mi",
+          "cpu": "1m"
         }
       ],
       "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
         "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
@@ -323,7 +323,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-25"
+      "measuredOn": "2026-12-26"
     },
     {
       "distribution": "rke2",
@@ -339,14 +339,14 @@
         {
           "workload": "vmalert-request-metrics",
           "kind": "Deployment",
-          "memory": "15Mi",
+          "memory": "16Mi",
           "cpu": "1m"
         }
       ],
       "sourceDigest": "h1:eeBeFfkGpc32cdVPBYgfwxpOVdtdU9ecD7PdsNLkFRM=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ=",
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU=",
         "victoria-logs": "h1:IYchhesqiTFiieiOv8dYI8DP3AcX+IK+Ai7RsTPPU6k=",
         "victoria-metrics": "h1:VdJjHo+QgLZ1o/70bI9JgfOMoi7fX4+ZpdEyx1UFpq8=",
         "victoria-metrics-operator": "h1:/t+RVM1fLEP3BUKV+vvNwKnxi8ucLabGGzQKtvdTtWY="
@@ -354,7 +354,7 @@
       "addOns": {
         "local-path-provisioner": "v0.0.39"
       },
-      "measuredOn": "2026-12-25"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [

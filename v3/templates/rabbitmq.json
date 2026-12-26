@@ -223,7 +223,7 @@
         {
           "workload": "rabbitmq",
           "kind": "StatefulSet",
-          "memory": "117Mi",
+          "memory": "115Mi",
           "cpu": "2m"
         }
       ],
@@ -237,9 +237,9 @@
       "sourceDigest": "h1:4O7XI507rwBrDkGrUleoRyYJ53WcFk4tSSp2YlHPtCI=",
       "dependencies": {
         "cert-manager": "h1:BXAWYD4opLR5F54RUTrhTsk6/fQFTRRpJkmAwziaXqY=",
-        "traefik": "h1:QO/geb3AXY3DZySvW+2bx+P7iX9sAfNRVlyANzn7GcQ="
+        "traefik": "h1:v8qdWrjsua3pE1hVcg0WIcHIvc2EYSDlmH/B3LZcndU="
       },
-      "measuredOn": "2026-12-24"
+      "measuredOn": "2026-12-26"
     }
   ],
   "readmes": [
