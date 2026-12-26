@@ -73,8 +73,8 @@ const SAFE_SYSCTLS: [&str; 2] = [
 ];
 
 /// Adds what `docs`, which give `services`, break of the rules for every object, the operator
-/// rules included. A pod runs at `restricted`, or at `baseline` when `security.baseline` names
-/// its workload or its `app.kubernetes.io/name`.
+/// rules included. A pod runs at `restricted`, or at `baseline` when `config/lint.yaml` under
+/// `baseline` names its workload or its `app.kubernetes.io/name`.
 #[expect(
     clippy::disallowed_types,
     reason = "a template renders objects of any kind, custom resources included"
@@ -130,7 +130,7 @@ pub(super) fn check(
                         .map_or("", String::as_str)
                 };
                 let app = label("app.kubernetes.io/name");
-                let baseline = &subject.template.security.baseline;
+                let baseline = &subject.services.baseline;
                 let level = if baseline.iter().any(|s| s == name || s == app) {
                     PodSecurity::Baseline
                 } else {
@@ -159,10 +159,13 @@ pub(super) fn check(
         }
     }
     unauthenticated(subject, services, &ingress_policies, found);
-    for name in &subject.template.security.baseline {
+    for name in &subject.services.baseline {
         if !services.iter().any(|s| s.name == *name) {
             let service = name.clone();
-            found.push("security.baseline", LintRule::UnknownService { service });
+            found.push(
+                "config/lint.yaml: baseline",
+                LintRule::UnknownService { service },
+            );
         }
     }
 }
@@ -297,20 +300,19 @@ pub(super) fn pod_security(
     }
 }
 
-/// Each service of `security.unauthenticated` is declared, and an ingress NetworkPolicy selects
-/// it by a label other than the template label.
+/// Each service of `unauthenticated` in `config/lint.yaml` is declared, and an ingress
+/// NetworkPolicy selects it by a label other than the template label.
 fn unauthenticated(
     subject: &Subject<'_>,
     services: &[TemplateService],
     ingress_policies: &[BTreeMap<String, String>],
     found: &mut Found,
 ) {
-    let template = subject.template;
-    for name in &template.security.unauthenticated {
+    for name in &subject.services.unauthenticated {
         let service = name.clone();
         if !services.iter().any(|s| s.name == *name) {
             found.push(
-                "security.unauthenticated",
+                "config/lint.yaml: unauthenticated",
                 LintRule::UnknownService { service },
             );
             continue;
@@ -493,7 +495,7 @@ mod tests {
 
     #[test]
     fn privilege_and_network_escapes_break_rules() {
-        let app = template(&[], &[]);
+        let app = template(&[]);
         let traefik = "{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: traefik}}, \
                        podSelector: {matchLabels: {app: traefik}}}";
         assert_eq!(safety(&app, &(SAFE.to_owned() + &allow(traefik))), []);
@@ -599,7 +601,7 @@ mod tests {
 
     #[test]
     fn every_pod_of_the_namespace_reaches_only_named_ingress_ports() {
-        let app = template(&[], &[]);
+        let app = template(&[]);
         let ported = |peer: &str| replace(&allow(peer), "]}]\n", "], ports: [{port: 6379}]}]\n");
         let every = "{podSelector: {}}";
         assert_eq!(safety(&app, &(SAFE.to_owned() + &ported(every))), []);
@@ -632,20 +634,25 @@ mod tests {
 
     #[test]
     fn a_baseline_service_does_not_lower_an_unrelated_workload() {
-        let app = template(&["legacy"], &[]);
+        let template = template(&[]);
+        let mut app = super::super::tests::subject(&template);
+        app.services.baseline = vec!["legacy".into()];
         let root = replace(SAFE, "runAsNonRoot: true", "runAsNonRoot: false");
-        assert_breaks!(safety(&app, &root), LintRule::PodSecurity { .. });
         assert_breaks!(
-            safety(&app, &root),
+            super::super::tests::configured(&app, &root),
+            LintRule::PodSecurity { .. }
+        );
+        assert_breaks!(
+            super::super::tests::configured(&app, &root),
             LintRule::UnknownService { service } if service == "legacy"
         );
-        let app = template(&["app"], &[]);
-        assert_eq!(safety(&app, &root), []);
+        app.services.baseline = vec!["app".into()];
+        assert_eq!(super::super::tests::configured(&app, &root), []);
     }
 
     #[test]
     fn restricted_allows_isolated_ping_but_no_host_sysctl() {
-        let app = template(&[], &[]);
+        let app = template(&[]);
         let sysctl = |name: &str, value: &str| {
             replace(
                 SAFE,
@@ -666,30 +673,40 @@ mod tests {
 
     #[test]
     fn an_unauthenticated_service_needs_an_ingress_policy() {
-        let mut app = template(&[], &[]);
+        let template = template(&[]);
+        let mut app = super::super::tests::subject(&template);
         let two = format!(
             "{SAFE}---\n{}",
             replace(SAFE, "  name: app\n", "  name: cache\n")
         );
-        assert_eq!(safety(&app, &two), []);
-        app.security.unauthenticated = vec!["app".to_owned()];
-        assert_breaks!(safety(&app, &two), LintRule::IngressPolicy { .. });
+        assert_eq!(super::super::tests::configured(&app, &two), []);
+        app.services.unauthenticated = vec!["app".to_owned()];
+        assert_breaks!(
+            super::super::tests::configured(&app, &two),
+            LintRule::IngressPolicy { .. }
+        );
         let named = replace(
             &allow("{podSelector: {matchLabels: {templates.zeabur.com/template: app}}}"),
             "template: app}}\n  policyTypes",
             "template: app, app: app}}\n  policyTypes",
         );
         let manifest = two + &named;
-        assert_eq!(safety(&app, &manifest), []);
-        app.security.unauthenticated = vec!["cache".to_owned()];
-        assert_breaks!(safety(&app, &manifest), LintRule::IngressPolicy { .. });
-        app.security.unauthenticated = vec!["missing".to_owned()];
-        assert_breaks!(safety(&app, SAFE), LintRule::UnknownService { .. });
+        assert_eq!(super::super::tests::configured(&app, &manifest), []);
+        app.services.unauthenticated = vec!["cache".to_owned()];
+        assert_breaks!(
+            super::super::tests::configured(&app, &manifest),
+            LintRule::IngressPolicy { .. }
+        );
+        app.services.unauthenticated = vec!["missing".to_owned()];
+        assert_breaks!(
+            super::super::tests::configured(&app, SAFE),
+            LintRule::UnknownService { .. }
+        );
     }
 
     #[test]
     fn a_core_object_that_does_not_parse_is_invalid() {
-        let app = template(&[], &[]);
+        let app = template(&[]);
         let broken = "---\napiVersion: v1\nkind: Service\nmetadata: {name: web}\n\
                       spec: {ports: not-a-list}\n";
         let rules = safety(&app, &(SAFE.to_owned() + broken));
@@ -738,7 +755,7 @@ mod tests {
 
     #[test]
     fn a_workload_without_an_https_documentation_link_breaks_a_rule() {
-        let app = template(&[], &[]);
+        let app = template(&[]);
         let docs = "org.opencontainers.image.documentation: https://example.test/app/";
         for broken in [
             "",
@@ -755,7 +772,7 @@ mod tests {
     /// rules hold for it.
     #[test]
     fn finite_jobs_need_no_probes() {
-        let app = template(&[], &[]);
+        let app = template(&[]);
         let probeless = replace(
             &replace(
                 SAFE,

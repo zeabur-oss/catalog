@@ -1,8 +1,8 @@
 {
   "id": "local-path-provisioner",
-  "sourceDigest": "h1:xbYXniQc0UNyD2E0XlTaWSBhsptnh3kx2YWn0k2+Vvo=",
+  "sourceDigest": "h1:Dwti5ZJNEpZhBV1lwr8QI5eUxToMQ8rrCoYCdyuTr4c=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "helmCharts": [
         "local-path-provisioner"
@@ -27,6 +27,109 @@
       "rke2",
       "kubesolo"
     ],
+    "inputs": [
+      {
+        "description": "Volumes without a storage class use local-path. Leave it off if another default class exists, such as the one K3s ships.",
+        "label": "Default storage class",
+        "locales": {
+          "zh-CN": {
+            "description": "没有指定存储类的卷会用 local-path。已经有别的默认类（例如 K3s 自带的）时请保持关闭。",
+            "label": "默认存储类"
+          },
+          "zh-TW": {
+            "description": "沒有指定儲存類別的磁碟區會用 local-path。已經有別的預設類別（例如 K3s 內建的）時請保持關閉。",
+            "label": "預設儲存類別"
+          }
+        },
+        "name": "defaultClass",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/storageClass/defaultClass",
+                "value": "$value"
+              }
+            ],
+            "release": "local-path-provisioner"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      {
+        "description": "Delete removes its files from the node. Retain leaves them for you to remove. Choose before the install, because it can't change later.",
+        "label": "When a volume is deleted",
+        "locales": {
+          "zh-CN": {
+            "description": "Delete 会一并删掉节点上的文件，Retain 会留下来由你自己清理。请在安装前决定，之后不能改。",
+            "label": "删除卷时"
+          },
+          "zh-TW": {
+            "description": "Delete 會一併刪掉節點上的檔案，Retain 會留下來由你自己清。請在安裝前決定，之後不能改。",
+            "label": "刪除磁碟區時"
+          }
+        },
+        "name": "reclaimPolicy",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/storageClass/reclaimPolicy",
+                "value": "$value"
+              }
+            ],
+            "release": "local-path-provisioner"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "Delete",
+          "enum": [
+            "Delete",
+            "Retain"
+          ],
+          "type": "string"
+        }
+      },
+      {
+        "description": "Absolute path where each server stores new volumes.",
+        "label": "Directory on every server",
+        "locales": {
+          "zh-CN": {
+            "description": "每台服务器存放新卷的绝对路径。",
+            "label": "每台服务器的目录"
+          },
+          "zh-TW": {
+            "description": "每台伺服器存放新磁碟區的絕對路徑。",
+            "label": "每台伺服器的目錄"
+          }
+        },
+        "name": "directory",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/nodePathMap/0/paths/0",
+                "value": "$value"
+              }
+            ],
+            "release": "local-path-provisioner"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "/var/lib/rancher/k3s/storage",
+          "pattern": "^/",
+          "type": "string"
+        }
+      }
+    ],
     "kind": "Component",
     "kubeVersion": ">=1.34.0-0",
     "metadata": {
@@ -49,67 +152,19 @@
     "releases": [
       {
         "chart": "oci://ghcr.io/rancher/local-path-provisioner/charts/local-path-provisioner",
-        "chartDigest": "sha256:81033683ce790e593524b2105945ee0d81bf6608f0c85eb5e0c1082cc74ff03d",
+        "chartDigest": "sha256:e60afaea935d8b9dfa11f2a30b3ccacf5479afe56de8c342493186392d442295",
         "name": "local-path-provisioner",
         "namespace": "local-path-provisioner",
-        "settings": {
-          "properties": {
-            "nodePathMap": {
-              "description": "The directories where volumes are stored, by node. Each node not listed by name uses the entry DEFAULT_PATH_FOR_NON_LISTED_NODES.\n",
-              "items": {
-                "properties": {
-                  "node": {
-                    "description": "The name of a node, or DEFAULT_PATH_FOR_NON_LISTED_NODES for every node not listed by name.\n",
-                    "type": "string"
-                  },
-                  "paths": {
-                    "items": {
-                      "description": "A directory on the node where volumes are stored, as an absolute path. k3s keeps its own volumes in /var/lib/rancher/k3s/storage. Use /var/lib/rancher/rke2/storage on RKE2, or another path on a disk with enough room. Existing volumes stay where they are when you change it.\n",
-                      "pattern": "^/",
-                      "type": "string"
-                    },
-                    "minItems": 1,
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "node",
-                  "paths"
-                ],
-                "type": "object"
-              },
-              "type": "array"
-            },
-            "storageClass": {
-              "properties": {
-                "defaultClass": {
-                  "description": "Make local-path the default StorageClass, so claims without a class use it. Leave it false where another default class exists, such as the one k3s ships.\n",
-                  "type": "boolean"
-                },
-                "reclaimPolicy": {
-                  "description": "What happens to a volume's data when its claim is deleted: Delete removes the directory, Retain leaves it on the node for you to remove.\n",
-                  "enum": [
-                    "Delete",
-                    "Retain"
-                  ],
-                  "type": "string"
-                }
-              },
-              "type": "object"
-            }
-          },
-          "type": "object"
-        },
         "type": "helm",
         "values": {
           "fullnameOverride": "local-path-provisioner",
           "helperImage": {
             "repository": "docker.io/library/busybox",
-            "tag": "1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4"
+            "tag": "1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
           },
           "image": {
             "repository": "docker.io/rancher/local-path-provisioner",
-            "tag": "v0.0.37@sha256:e757967a5ec338f6a9b371c5a9688bedaa8c3578ea3dd4db329ea0084be0a86f"
+            "tag": "v0.0.39@sha256:1032cd465cdc5be1a30ac0516d19faa853effcb8affba6b5a3d9c71779dc54a7"
           },
           "nodePathMap": [
             {
@@ -153,38 +208,21 @@
             "volumeBindingMode": "WaitForFirstConsumer"
           }
         },
-        "version": "0.0.37"
+        "version": "0.0.39"
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "ClusterRole 可读取节点、ConfigMap、Pod 和 StorageClass，读取和更新 PVC，并创建、更新和删除 PV。所在命名空间的 Role 可创建和删除 Pod。辅助 Pod 以 root 运行，通过 hostPath 挂载节点的数据目录，因此命名空间采用 privileged 级别。"
+        },
+        "zh-TW": {
+          "summary": "ClusterRole 可讀取節點、ConfigMap、Pod 和 StorageClass，讀取和更新 PVC，並建立、更新和刪除 PV。所在命名空間的 Role 可建立和刪除 Pod。輔助 Pod 以 root 執行，透過 hostPath 掛載節點的資料目錄，因此命名空間採用 privileged 等級。"
+        }
+      },
       "podSecurity": "privileged",
       "summary": "ClusterRole: reads nodes, ConfigMaps, Pods and StorageClasses; reads and updates PersistentVolumeClaims; creates, updates and deletes PersistentVolumes. Role in its namespace: creates and deletes Pods. Those helper Pods run as root with a hostPath mount of the data directory of a node, so the namespace is privileged.\n"
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "local-path-provisioner",
-        "namespace": "local-path-provisioner",
-        "name": "local-path-provisioner",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "local-path-provisioner",
-            "requests": {
-              "cpu": "10m",
-              "memory": "32Mi"
-            },
-            "limits": {
-              "memory": "128Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

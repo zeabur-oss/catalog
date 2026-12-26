@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Probes HTTP, TCP and DNS targets; it comes from the Prometheus project, and
 # uptime alerts are plain rules. It needs VictoriaMetrics, so it follows
 # VictoriaMetrics' defaults.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Prometheus Blackbox Exporter
@@ -64,4 +64,9 @@ detection:
 
 security:
   summary: Has no API access and only makes outbound probes.
+  locales:
+    zh-TW:
+      summary: "沒有 API 存取權，只會主動對外探測。"
+    zh-CN:
+      summary: "没有 API 访问权限，只会主动向外探测。"
   podSecurity: restricted

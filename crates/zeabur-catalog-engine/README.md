@@ -18,7 +18,7 @@ reads. Zeabur and the catalog's own tests call the same code.
   served resources and the platform of the nodes.
 - `inputs`: the values an install starts from: the person's layer of each chart release and the
   value of each Secret key, given, kept on the cluster or generated, with free Service addresses
-  for `generate: {type: clusterIP}`.
+  for `generate: {type: clusterIP}`. It validates both Helm and inline input values.
 - `install`: what installing or removing a component writes: the components it needs first, the
   refusals and warnings, and the steps that write again what other components add to a release.
   The caller passes its own steps and the labels of the namespaces.
@@ -37,7 +37,6 @@ reads. Zeabur and the catalog's own tests call the same code.
 - `progress`: how far a chart, an object or a health check has come.
 - `quantity`: the canonical text of a resource quantity, as Kubernetes writes it.
 - `readiness`: whether an object has reached the state its spec asks for, as kstatus computes it.
-- `settings`: the checks of a release's `settings` schema over the values a person sets.
 - `snapshot`: one catalog release, read from the files of its static API. The tests read the
   files in `tests/api/`, from `nix build .#api`.
 - `steps`: the objects each release of a component writes, in order, and the files of its

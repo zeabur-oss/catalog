@@ -29,7 +29,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use zeabur_catalog_e2e::components::release_values_with_test;
 use zeabur_catalog_engine::inputs::Settings;
-use zeabur_catalog_engine::pod_security;
+use zeabur_catalog_engine::{kube_version, pod_security};
 use zeabur_catalog_format::Catalog;
 use zeabur_catalog_format::common::{Architecture, PodSecurity};
 use zeabur_catalog_format::component::{
@@ -231,6 +231,11 @@ pub(crate) fn fetch(root: &Path, cache: &Cache) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether an install on the Kubernetes version writes `release`.
+pub(crate) fn installs_on(release: &Release, version: &str) -> bool {
+    (release.kube_version()).is_none_or(|range| kube_version::admits(range, version) == Some(true))
+}
+
 /// The one `.tgz` in `dir`.
 fn tgz(dir: &Path) -> Option<PathBuf> {
     let found: Vec<PathBuf> = fs::read_dir(dir)
@@ -306,6 +311,7 @@ fn run_with_input(cmd: &mut Command, input: &[u8]) -> Result<Vec<u8>, String> {
 /// Without [`KUBERNETES_SCHEMAS`] it renders and lints, and says that kubeconform did not run.
 pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Problem>, String> {
     let catalog = Catalog::read(root).map_err(|e| e.to_string())?;
+    let lint = crate::lint::Config::read(root, &catalog)?;
     let (components, templates) = selection(&catalog, ids)?;
     let versions = kube_versions(root)?;
     let kubernetes = kubernetes_schemas(&versions)?;
@@ -329,7 +335,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         let mut seen = crd_releases::Seen::default();
         for release in accounts.iter().chain(&component.releases) {
             let name = release.name().unwrap_or_default();
-            for version in &versions {
+            for version in versions.iter().filter(|v| installs_on(release, v)) {
                 let on = Rendering {
                     release: name.to_owned(),
                     version: version.clone(),
@@ -354,23 +360,21 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                         continue;
                     }
                 };
-                if versions.first() == Some(version)
-                    && let Err(message) = seen.note(release, name, &objects, &docs)
-                {
+                let first = versions.first() == Some(version);
+                if first && let Err(message) = seen.note(release, name, &objects, &docs) {
                     let on = on.clone();
                     found.push(FieldPath::root(), RenderProblem::NotYaml { on, message });
                 }
                 webhook |= docs.iter().any(is_webhook);
                 crds.extend(docs.iter().filter_map(crd_scope));
-                let first = versions.first() == Some(version);
-                let images = unpinned_allowed(release).filter(|_| first);
+                let images =
+                    unpinned_allowed(release, lint.unpinned_images.get(id)).filter(|_| first);
                 for refused in refusals(&on, component.security.pod_security, images, &docs) {
                     found.push(FieldPath::root(), refused);
                 }
                 // Only `helm test` creates a test hook, so its images and nodes do not count.
                 rendered.extend(docs.into_iter().filter(|doc| first && !is_test_hook(doc)));
-                // The same values must give the same objects on every install, so a chart
-                // must not generate secrets or certificates.
+                // Reject charts that generate fresh secrets or certificates.
                 if first
                     && matches!(release, Release::Helm(_))
                     && cache
@@ -390,15 +394,11 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
     if let Some(kubernetes) = &kubernetes {
         problems.extend(check_components(&versions, out, &schemas, kubernetes));
     }
-    for (id, dir) in catalog
-        .templates
-        .iter()
-        .filter(|(id, _)| templates.contains(*id))
-    {
+    for id in templates {
         problems.extend(template::check(
             &catalog,
-            id,
-            dir,
+            &lint,
+            &id,
             &versions,
             out,
             kubernetes.as_deref(),
@@ -758,9 +758,16 @@ fn catalog_images(
 
 /// The images a release may use without a digest, or `None` when its images are not checked: a
 /// URL release is pinned by the digest of its files, and its images are the upstream's choice.
-fn unpinned_allowed(release: &Release) -> Option<&[String]> {
+fn unpinned_allowed<'a>(
+    release: &Release,
+    exceptions: Option<&'a std::collections::BTreeMap<String, Vec<String>>>,
+) -> Option<&'a [String]> {
     match release {
-        Release::Helm(helm) => Some(&helm.unpinned_images),
+        Release::Helm(helm) => Some(
+            exceptions
+                .and_then(|m| m.get(&helm.name))
+                .map_or(&[], Vec::as_slice),
+        ),
         Release::Inline(_) | Release::Unknown => Some(&[]),
         Release::Manifest(_) => None,
     }

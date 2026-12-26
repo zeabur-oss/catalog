@@ -1,11 +1,11 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Volumes on the disk of the node that runs the pod: a hostPath directory per
 # claim, with no network hop and no replication. Light enough for a single-node
 # cluster, where it fits a database that replicates itself or is backed up
 # elsewhere. k3s and KubeSolo already ship it as `local-path`; this component
 # is for clusters that do not (RKE2, or k3s started with `--disable=local-storage`)
 # or that want the storage class chosen and tuned from the catalog.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Local Path Provisioner
@@ -20,6 +20,42 @@ metadata:
 provides: {capability: local-storage}
 kubeVersion: ">=1.34.0-0"
 distributions: [k3s, rke2, kubesolo]
+
+inputs:
+  - name: defaultClass
+    label: Default storage class
+    description: "Volumes without a storage class use local-path. Leave it off if another default class exists, such as the one K3s ships."
+    locales:
+      zh-TW: {label: 預設儲存類別, description: "沒有指定儲存類別的磁碟區會用 local-path。已經有別的預設類別（例如 K3s 內建的）時請保持關閉。"}
+      zh-CN: {label: 默认存储类, description: "没有指定存储类的卷会用 local-path。已经有别的默认类（例如 K3s 自带的）时请保持关闭。"}
+    required: false
+    schema: {type: boolean, default: false}
+    patches:
+      - release: local-path-provisioner
+        patch: [{op: replace, path: /storageClass/defaultClass, value: $value}]
+  - name: reclaimPolicy
+    label: When a volume is deleted
+    description: "Delete removes its files from the node. Retain leaves them for you to remove. Choose before the install, because it can't change later."
+    locales:
+      zh-TW: {label: 刪除磁碟區時, description: "Delete 會一併刪掉節點上的檔案，Retain 會留下來由你自己清。請在安裝前決定，之後不能改。"}
+      zh-CN: {label: 删除卷时, description: "Delete 会一并删掉节点上的文件，Retain 会留下来由你自己清理。请在安装前决定，之后不能改。"}
+    required: false
+    schema: {type: string, enum: [Delete, Retain], default: Delete}
+    patches:
+      - release: local-path-provisioner
+        patch: [{op: replace, path: /storageClass/reclaimPolicy, value: $value}]
+  # The entry for every node that nodePathMap does not name.
+  - name: directory
+    label: Directory on every server
+    description: "Absolute path where each server stores new volumes."
+    locales:
+      zh-TW: {label: 每台伺服器的目錄, description: "每台伺服器存放新磁碟區的絕對路徑。"}
+      zh-CN: {label: 每台服务器的目录, description: "每台服务器存放新卷的绝对路径。"}
+    required: false
+    schema: {type: string, pattern: '^/[A-Za-z0-9._/-]*$', default: /var/lib/rancher/k3s/storage}
+    patches:
+      - release: local-path-provisioner
+        patch: [{op: replace, path: /nodePathMap/0/paths/0, value: $value}]
 
 releases:
   - name: local-path-provisioner
@@ -76,75 +112,6 @@ releases:
         # It watches claims and volumes and holds little state.
         requests: {cpu: 10m, memory: 32Mi}
         limits: {memory: 128Mi}
-    # The values most people decide on, as a form shows them.
-    inputs:
-      - name: defaultClass
-        label: Default storage class
-        description: "Volumes without a storage class use local-path. Leave it off if another default class exists, such as the one K3s ships."
-        locales:
-          zh-TW: {label: 預設儲存類別, description: "沒有指定儲存類別的磁碟區會用 local-path。已經有別的預設類別（例如 K3s 內建的）時請保持關閉。"}
-          zh-CN: {label: 默认存储类, description: "没有指定存储类的卷会用 local-path。已经有别的默认类（例如 K3s 自带的）时请保持关闭。"}
-        required: false
-        schema: {type: boolean, default: false}
-        patches:
-          - patch: [{op: replace, path: /storageClass/defaultClass, value: $value}]
-      - name: reclaimPolicy
-        label: When a volume is deleted
-        description: "Delete removes its files from the node. Retain leaves them for you to remove. Choose before the install, because it can't change later."
-        locales:
-          zh-TW: {label: 刪除磁碟區時, description: "Delete 會一併刪掉節點上的檔案，Retain 會留下來由你自己清。請在安裝前決定，之後不能改。"}
-          zh-CN: {label: 删除卷时, description: "Delete 会一并删掉节点上的文件，Retain 会留下来由你自己清理。请在安装前决定，之后不能改。"}
-        required: false
-        schema: {type: string, enum: [Delete, Retain], default: Delete}
-        patches:
-          - patch: [{op: replace, path: /storageClass/reclaimPolicy, value: $value}]
-    # The values a person may change. A person sets a list as a whole, since
-    # Helm replaces a list and does not merge it.
-    settings:
-      type: object
-      properties:
-        nodePathMap:
-          type: array
-          description: >
-            The directories where volumes are stored, by node. Each node not
-            listed by name uses the entry DEFAULT_PATH_FOR_NON_LISTED_NODES.
-          items:
-            type: object
-            required: [node, paths]
-            properties:
-              node:
-                type: string
-                description: >
-                  The name of a node, or DEFAULT_PATH_FOR_NON_LISTED_NODES for
-                  every node not listed by name.
-              paths:
-                type: array
-                minItems: 1
-                items:
-                  type: string
-                  pattern: "^/"
-                  description: >
-                    A directory on the node where volumes are stored, as an
-                    absolute path. k3s keeps its own volumes in
-                    /var/lib/rancher/k3s/storage. Use /var/lib/rancher/rke2/storage
-                    on RKE2, or another path on a disk with enough room.
-                    Existing volumes stay where they are when you change it.
-        storageClass:
-          type: object
-          properties:
-            defaultClass:
-              type: boolean
-              description: >
-                Make local-path the default StorageClass, so claims without a
-                class use it. Leave it false where another default class
-                exists, such as the one k3s ships.
-            reclaimPolicy:
-              type: string
-              enum: [Delete, Retain]
-              description: >
-                What happens to a volume's data when its claim is deleted:
-                Delete removes the directory, Retain leaves it on the node for
-                you to remove.
 
 detection:
   helmCharts: [local-path-provisioner]
@@ -162,4 +129,9 @@ security:
     PersistentVolumes. Role in its namespace: creates and deletes Pods. Those
     helper Pods run as root with a hostPath mount of the data directory of a
     node, so the namespace is privileged.
+  locales:
+    zh-TW:
+      summary: "ClusterRole 可讀取節點、ConfigMap、Pod 和 StorageClass，讀取和更新 PVC，並建立、更新和刪除 PV。所在命名空間的 Role 可建立和刪除 Pod。輔助 Pod 以 root 執行，透過 hostPath 掛載節點的資料目錄，因此命名空間採用 privileged 等級。"
+    zh-CN:
+      summary: "ClusterRole 可读取节点、ConfigMap、Pod 和 StorageClass，读取和更新 PVC，并创建、更新和删除 PV。所在命名空间的 Role 可创建和删除 Pod。辅助 Pod 以 root 运行，通过 hostPath 挂载节点的数据目录，因此命名空间采用 privileged 级别。"
   podSecurity: privileged

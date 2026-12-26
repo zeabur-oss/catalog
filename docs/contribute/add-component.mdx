@@ -28,7 +28,7 @@ A license that isn't OSI-approved, such as `SSPL-1.0`, must appear in `optInOnly
 
 Use a similar component as a reference to create `components/<id>/component.yaml`, and its READMEs next to it. The ID is the upstream's name, such as `traefik`. Name the capability in `provides`, such as `provides: {capability: ingress}`.
 
-Specify one set of values for each release in `values`. The same values install on clusters with one or three nodes. Add a comment that explains each choice. Describe configurable values in `settings` and Secret keys in `secrets`. See [Settings, generated values and Secrets](../reference/component-format.mdx#settings-generated-values-and-secrets).
+Explain each release’s `values` in comments. Describe configurable values and Secret keys in [inputs](../reference/component-format.mdx#inputs).
 
 When a container of the component connects to the Kubernetes API, add its image to `zeabur_known_api_callers` in [`components/falco/component.yaml`](../../components/falco/component.yaml). Include the images of containers that the component starts later, such as those of a backup Job or an agent next to a database. Otherwise Falco raises an alert each time they connect. Leave out images that people also use for other things, such as `kubectl` or a base image.
 
@@ -50,7 +50,7 @@ scripts/ci/check.sh                          # what every pull request runs
 
 On a Linux machine or VM with Docker, run `nix develop -c scripts/ci/e2e.sh component::<id>`.
 
-`validate` checks the schema, license, references, and comments. `render` runs `helm template` and kubeconform. Every pull request runs the `check` tier.
+`check` checks the schema, license, references, and comments. `render` runs `helm template` and kubeconform. Every pull request runs the `check` tier.
 
 </Step>
 

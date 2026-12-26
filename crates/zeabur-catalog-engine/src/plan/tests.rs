@@ -10,6 +10,7 @@ use k8s_openapi::api::core::v1::Node;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::{ManagedFieldsEntry, OwnerReference};
 use serde_json::json;
 use zeabur_catalog_format::common::PodSecurity;
+use zeabur_catalog_format::component::InlineRelease;
 
 use super::*;
 use crate::apply::apply_next;
@@ -264,6 +265,43 @@ fn k3s_with_victoria_logs() -> FakeCluster {
     )
 }
 
+/// A release for newer versions of Kubernetes is left out on an older one, whose API server does
+/// not serve its kinds, and the component installs without it.
+#[test]
+fn a_release_outside_its_kubernetes_versions_is_left_out() {
+    let releases = |range: &str| {
+        let mut snapshot = snapshot();
+        let id = "system-upgrade-controller";
+        let file = snapshot.components.get_mut(id).unwrap();
+        file.declaration
+            .releases
+            .push(Release::Inline(InlineRelease {
+                name: "policy".to_owned(),
+                namespace: "system-upgrade".to_owned(),
+                kube_version: Some(range.to_owned()),
+                manifests: "apiVersion: admissionregistration.k8s.io/v1\n\
+                        kind: MutatingAdmissionPolicy\nmetadata: {name: waits}\n"
+                    .to_owned(),
+            }));
+        let values = Values::new();
+        plan_in(
+            &snapshot,
+            &manifests(),
+            &k3s(true),
+            Action::Install,
+            id,
+            &values,
+            &[],
+        )
+        .unwrap()
+        .steps
+        .into_iter()
+        .any(|s| s.release == "policy")
+    };
+    assert!(releases(">=1.36.0-0"));
+    assert!(!releases(">=1.37.0-0"));
+}
+
 /// Given KEDA's steps written and its Deployments not there yet, when the add-on that needs it
 /// is planned, then the plan is held: KEDA's checks wait and the add-on's step is not written.
 /// Once the Deployments are available, the hold ends and the add-on's step is next.
@@ -494,29 +532,42 @@ fn a_removal_writes_the_target_again_deletes_and_lists_the_leftovers() {
 
 /// The person's layer for Velero's release.
 fn velero_given() -> Values {
-    let velero = &snapshot().components["velero"];
-    let release = velero
-        .declaration
-        .release("velero")
-        .unwrap()
-        .helm()
-        .unwrap();
-    let mut item = release.values["configuration"]["backupStorageLocation"][0].clone();
-    item["bucket"] = json!("backups");
-    item["config"]["s3Url"] = json!("https://minio.minio:9000");
-    let Value::Object(layer) = json!({"configuration": {"backupStorageLocation": [item]}}) else {
+    let Value::Object(layer) = json!({"configuration": {"backupSyncPeriod": "5m"}}) else {
         unreachable!()
     };
     Values::from([(
         "velero".to_owned(),
         Settings {
             releases: BTreeMap::from([("velero".to_owned(), layer)]),
-            secrets: BTreeMap::from([(
-                "velero/velero-credentials/cloud".to_owned(),
-                "[default]\naws_access_key_id=a\n".to_owned(),
-            )]),
+            secrets: BTreeMap::new(),
         },
     )])
+}
+
+#[test]
+fn a_second_install_keeps_both_oauth_keys_from_the_cluster() {
+    let cluster = k3s(true);
+    let id = "tailscale-operator";
+    let settings = Settings {
+        secrets: BTreeMap::from([
+            ("tailscale/operator-oauth/client_id".into(), "id".into()),
+            (
+                "tailscale/operator-oauth/client_secret".into(),
+                "token".into(),
+            ),
+        ]),
+        ..Settings::default()
+    };
+    let given = Values::from([(id.to_owned(), settings)]);
+    let first = plan(&cluster, Action::Install, id, &given).unwrap();
+    write(&cluster, &first, &[id]);
+    let again = plan(&cluster, Action::Install, id, &Values::new()).unwrap();
+    assert_eq!(again.missing, None);
+    for (key, expected) in [("client_id", "id"), ("client_secret", "token")] {
+        let kept = again.secrets.iter().find(|s| s.secret.key == key).unwrap();
+        assert_eq!(kept.state, crate::inputs::InputState::Kept);
+        assert_eq!(kept.value.as_deref(), Some(expected));
+    }
 }
 
 /// Given a layer the person sets, when the install is planned, then the layer's
@@ -669,11 +720,9 @@ fn only_the_places_taken_over_are_forced() {
     assert_eq!(forced, [&chart]);
 }
 
-/// Given VictoriaLogs, whose `logs` release is inline with a `storageClass` input, when its
-/// install is planned, then the release's settings are marked inline and their schema is the
-/// inputs' JSON Schema, which takes no other value.
+/// An inline release uses the component's typed form.
 #[test]
-fn an_inline_release_has_the_schema_of_its_inputs() {
+fn an_inline_release_has_its_inputs() {
     let vlsingle = served(
         "operator.victoriametrics.com",
         "v1",
@@ -687,11 +736,16 @@ fn an_inline_release_has_the_schema_of_its_inputs() {
         .find(|r| r.component == "victoria-logs" && r.release == "logs")
         .unwrap();
     assert!(logs.inline);
-    assert_eq!(logs.schema["type"], "object");
-    assert_eq!(logs.schema["additionalProperties"], false);
-    let storage_class = &logs.schema["properties"]["storageClass"];
-    assert_eq!(storage_class["type"], "string");
-    assert!(storage_class["description"].is_string());
+    let field = logs
+        .inputs
+        .iter()
+        .find(|i| i.name == "storageClass")
+        .unwrap();
+    assert_eq!(
+        field.schema.kind,
+        zeabur_catalog_format::input::ValueType::String
+    );
+    assert_ne!(field.description, "");
     assert!(
         (install.settings.iter())
             .filter(|r| r.release != "logs")

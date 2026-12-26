@@ -7,9 +7,8 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use crate::check::StrictProblem;
-use crate::common::{Architecture, LicenseUrlProblem, PodSecurity};
+use crate::common::{Architecture, PodSecurity};
 use crate::order::OrderError;
-use crate::values::ValuesError;
 
 /// One problem of one file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,9 +36,7 @@ impl fmt::Display for Problem {
 pub enum ProblemKind {
     /// A field or value the types do not know, or text that is no valid file.
     Strict(StrictProblem),
-    /// A `LicenseRef-` id and its link.
-    LicenseUrl(LicenseUrlProblem),
-    /// The file does not pass its schema in `schema/v3/`.
+    /// The file does not pass its schema in `schema/v4/`.
     Schema(SchemaProblem),
     /// A component, alone or with the others.
     Component(ComponentProblem),
@@ -65,7 +62,6 @@ impl fmt::Display for ProblemKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Strict(p) => p.fmt(f),
-            Self::LicenseUrl(p) => p.fmt(f),
             Self::Schema(p) => p.fmt(f),
             Self::Component(p) => p.fmt(f),
             Self::Template(p) => p.fmt(f),
@@ -83,12 +79,6 @@ impl fmt::Display for ProblemKind {
 impl From<StrictProblem> for ProblemKind {
     fn from(p: StrictProblem) -> Self {
         Self::Strict(p)
-    }
-}
-
-impl From<LicenseUrlProblem> for ProblemKind {
-    fn from(p: LicenseUrlProblem) -> Self {
-        Self::LicenseUrl(p)
     }
 }
 
@@ -156,7 +146,7 @@ impl From<LintProblem> for ProblemKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LintProblem {
     /// The object as `<kind>/<name>`, with `/<container>` or another part of it after, or the
-    /// field of `template.yaml`, such as `security.unauthenticated`. Empty for the render as a
+    /// field of `template.yaml` or `config/lint.yaml`. Empty for the render as a
     /// whole.
     pub at: String,
     /// The rule.
@@ -255,12 +245,13 @@ pub enum LintRule {
     EmptyPeer,
     /// An IP block of every address, and `security.risks` is empty.
     PublicNetworkWithoutRisk,
-    /// `security.unauthenticated` names a service that no ingress NetworkPolicy selects.
+    /// `unauthenticated` in `config/lint.yaml` names a service that no ingress NetworkPolicy
+    /// selects.
     IngressPolicy {
         /// The service.
         service: String,
     },
-    /// `security.unauthenticated` names a service the template does not declare.
+    /// The lint configuration names a service the template does not declare.
     UnknownService {
         /// The service.
         service: String,
@@ -523,12 +514,12 @@ impl fmt::Display for LintRule {
             }
             Self::IngressPolicy { service } => write!(
                 f,
-                "a service listed in security.unauthenticated needs an ingress NetworkPolicy \
+                "a service listed under unauthenticated in config/lint.yaml needs an ingress NetworkPolicy \
                  whose podSelector names it: {service}"
             ),
             Self::UnknownService { service } => write!(
                 f,
-                "security.unauthenticated names a service the template does not declare: \
+                "config/lint.yaml names a service the template does not declare: \
                  {service}"
             ),
             Self::UnsupportedOverride { field } => {
@@ -933,7 +924,7 @@ impl fmt::Display for RenderProblem {
             ),
             Self::NotReproducible { on } => write!(
                 f,
-                "{on}: output differs between renders; give generated values in `secrets` or `generated`"
+                "{on}: output differs between renders; declare generated values in `inputs[].generate`"
             ),
             Self::CrdRelease { release, message } => write!(
                 f,
@@ -1151,11 +1142,6 @@ pub enum ComponentProblem {
         /// How many URLs the release has.
         urls: usize,
     },
-    /// `settings` is no JSON Schema of draft 2020-12.
-    Settings {
-        /// The validator's message.
-        message: String,
-    },
     /// The inputs of an inline release do not fit its objects.
     Inputs {
         /// What is wrong.
@@ -1171,21 +1157,6 @@ pub enum ComponentProblem {
         /// What is wrong.
         message: String,
     },
-    /// The release's values, with its test values, do not pass its `settings`.
-    OutsideSettings {
-        /// The validator's message.
-        message: String,
-    },
-    /// A setting that holds no other settings has no `description`, which Zeabur shows as the
-    /// field's help.
-    SettingWithoutDescription,
-    /// A generated value's path does not fit the release's values.
-    GeneratedPath {
-        /// Why.
-        error: ValuesError,
-    },
-    /// A Secret is generated as something other than random bytes.
-    SecretNotRandom,
     /// A required Secret has no test value in its Rust fixture, so CI cannot install the component.
     SecretWithoutTestValue,
     /// The Rust test fixture gives values to a release that is no chart release of the component.
@@ -1264,23 +1235,11 @@ impl fmt::Display for ComponentProblem {
             Self::UrlDigests { urls } => {
                 write!(f, "needs one digest for each of the {urls} urls")
             }
-            Self::Settings { message } => write!(f, "no JSON Schema 2020-12: {message}"),
             Self::Inputs { message } => write!(f, "the inputs do not fit the objects: {message}"),
             Self::ValuesInput { message } => write!(f, "the input does not fit: {message}"),
             Self::OutsideInputs { message } => {
                 write!(f, "release values with the test overrides: {message}")
             }
-            Self::OutsideSettings { message } => {
-                write!(
-                    f,
-                    "release values with the test overrides fail the settings schema: {message}"
-                )
-            }
-            Self::SettingWithoutDescription => {
-                f.write_str("a setting needs a description, which Zeabur shows as its help")
-            }
-            Self::GeneratedPath { error } => error.fmt(f),
-            Self::SecretNotRandom => f.write_str("a Secret is generated as random bytes only"),
             Self::SecretWithoutTestValue => {
                 f.write_str("CI needs a value for this required Secret key")
             }

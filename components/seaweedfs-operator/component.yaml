@@ -1,9 +1,9 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Runs SeaweedFS from a Seaweed object in the tenant's namespace and serves its
 # S3 API, with buckets, users, keys and policies as objects. Beta: almost all of
 # the chart comes from one maintainer, and its features and CRDs still change
 # from release to release.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: SeaweedFS Operator
@@ -20,6 +20,22 @@ distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 # The webhook's serving certificate comes from cert-manager.
 requires: [{capability: certificates}]
+
+inputs:
+  - name: watchNamespaces
+    label: Projects
+    description: "Choose the projects that can use SeaweedFS. Leave empty for all projects, which lets the operator read and write every Secret."
+    locales:
+      zh-TW: {label: 專案, description: "選擇可以使用 SeaweedFS 的專案。留空表示所有專案都能使用，Operator 也能讀寫叢集裡所有 Secret。"}
+      zh-CN: {label: 项目, description: "选择可以使用 SeaweedFS 的项目。留空表示所有项目都能使用，Operator 也能读写集群中的所有 Secret。"}
+    required: false
+    schema: {type: array, items: {type: string, format: namespace}}
+    patches:
+      - release: seaweedfs-operator
+        # The chart refuses a namespace list together with cluster-wide access.
+        patch:
+          - {op: add, path: /watchNamespaces, value: $value}
+          - {op: replace, path: /rbac/clusterWide, value: false}
 
 releases:
   - name: seaweedfs-operator
@@ -64,53 +80,6 @@ releases:
         # Chart 0.2 watches only its own namespace by default. Every namespace
         # keeps the behaviour of chart 0.1 and serves every project.
         clusterWide: true
-    # The values most people decide on, as a form shows them.
-    inputs:
-      - name: clusterWide
-        label: All projects
-        description: "SeaweedFS works in every project, and the operator can read every Secret in the cluster. Turn it off to choose projects below."
-        locales:
-          zh-TW: {label: 所有專案, description: "每個專案都能用 SeaweedFS，Operator 也能讀取叢集裡所有 Secret。關閉後在下面選專案。"}
-          zh-CN: {label: 所有项目, description: "每个项目都能用 SeaweedFS，Operator 也能读取集群里所有 Secret。关闭后在下面选项目。"}
-        required: false
-        schema: {type: boolean, default: true}
-        patches:
-          - patch: [{op: replace, path: /rbac/clusterWide, value: $value}]
-      - name: watchNamespaces
-        label: Projects
-        description: "The projects that can use SeaweedFS when All projects is off."
-        locales:
-          zh-TW: {label: 專案, description: "關閉「所有專案」時，可以用 SeaweedFS 的專案。"}
-          zh-CN: {label: 项目, description: "关闭“所有项目”时，可以用 SeaweedFS 的项目。"}
-        required: false
-        schema: {type: array, items: {type: string, format: namespace}}
-        patches:
-          - patch: [{op: add, path: /watchNamespaces, value: $value}]
-    # Watching chosen namespaces is the advanced setting. The chart refuses a
-    # list together with clusterWide.
-    settings:
-      type: object
-      properties:
-        watchNamespaces:
-          type: array
-          items:
-            type: string
-            format: namespace
-            description: A namespace where the operator manages SeaweedFS clusters.
-        rbac:
-          type: object
-          properties:
-            clusterWide:
-              type: boolean
-              description: Manage SeaweedFS clusters in every namespace, with rights to read and write every Secret in the cluster.
-      not:
-        required: [watchNamespaces, rbac]
-        properties:
-          watchNamespaces: {minItems: 1}
-          rbac:
-            required: [clusterWide]
-            properties:
-              clusterWide: {const: true}
 
 detection:
   crds: [seaweeds.seaweed.seaweedfs.com]
@@ -123,7 +92,12 @@ security:
   summary: >
     Reads and writes pods, StatefulSets, Services, Secrets, PVCs, Jobs and
     Ingresses for Seaweed objects in every namespace, or only in the chosen
-    namespaces when clusterWide is off, and calls each cluster's admin API.
+    namespaces when projects are chosen, and calls each cluster's admin API.
+  locales:
+    zh-TW:
+      summary: "可讀寫所有命名空間中 Seaweed 物件的 Pod、StatefulSet、Service、Secret、PVC、Job 和 Ingress，並呼叫各叢集的管理 API。選了專案後，讀寫範圍限於那些命名空間。"
+    zh-CN:
+      summary: "可读写所有命名空间中 Seaweed 对象的 Pod、StatefulSet、Service、Secret、PVC、Job 和 Ingress，并调用各集群的管理 API。选了项目后，读写范围仅限那些命名空间。"
   podSecurity: restricted
 
 # The chart annotates its CRDs helm.sh/resource-policy: keep.

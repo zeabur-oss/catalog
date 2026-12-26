@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Blocks brute-force attempts and scanners that show up in Traefik's access
 # logs, for every app behind the ingress. It fails open, and the online API is
 # off by default.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: CrowdSec
@@ -20,28 +20,65 @@ kubeVersion: ">=1.34.0-0"
 requires: [{component: traefik}, {capability: certificates}]
 
 # Zeabur makes each key once, at first install.
-secrets:
-  - secretRef: {name: crowdsec-bouncer-key, key: key, namespace: crowdsec}
+inputs:
+  - name: bouncerKey
+    schema: {type: string}
+    secretRef: {name: crowdsec-bouncer-key, key: key, namespace: crowdsec}
     description: The Traefik bouncer uses this key to call the CrowdSec local API.
     label: Bouncer key
     locales:
       zh-TW: {label: Bouncer 金鑰, description: "Traefik bouncer 用這把金鑰呼叫 CrowdSec 的本機 API。"}
       zh-CN: {label: Bouncer 密钥, description: "Traefik bouncer 用这把密钥调用 CrowdSec 的本地 API。"}
     generate: {type: random, bytes: 64, encoding: hex}
-  - secretRef: {name: crowdsec-lapi, key: csLapiSecret, namespace: crowdsec}
+  - name: csLapiSecret
+    schema: {type: string}
+    secretRef: {name: crowdsec-lapi, key: csLapiSecret, namespace: crowdsec}
     description: The local API (LAPI) signs agent sessions with this shared secret.
     label: Agent session secret
     locales:
       zh-TW: {label: Agent 工作階段密鑰, description: "本機 API（LAPI）用這個共用密鑰簽署 agent 的工作階段。"}
       zh-CN: {label: Agent 会话密钥, description: "本地 API（LAPI）用这个共享密钥签署 agent 的会话。"}
     generate: {type: random, bytes: 64, encoding: hex}
-  - secretRef: {name: crowdsec-lapi, key: registrationToken, namespace: crowdsec}
+  - name: registrationToken
+    schema: {type: string}
+    secretRef: {name: crowdsec-lapi, key: registrationToken, namespace: crowdsec}
     description: The chart's LAPI reads this token. Auto-registration is off, so nothing uses it.
     label: Registration token
     locales:
       zh-TW: {label: 註冊權杖, description: "LAPI 會讀取這個權杖。自動註冊已關閉，所以目前沒有用到。"}
       zh-CN: {label: 注册令牌, description: "LAPI 会读取这个令牌。自动注册已关闭，所以目前没有用到。"}
     generate: {type: random, bytes: 64, encoding: hex}
+  - name: block
+    label: Block attackers
+    description: "Attackers get a 403 page from every site. Turn it off to only record them, for example to check first that no real visitor would be blocked."
+    locales:
+      zh-TW: {label: 封鎖攻擊者, description: "攻擊者連到任何網站都會看到 403。關閉後只記錄、不封鎖，可以先觀察會不會誤擋正常訪客。"}
+      zh-CN: {label: 封禁攻击者, description: "攻击者访问任何网站都会看到 403。关闭后只记录、不封禁，可以先观察会不会误拦正常访客。"}
+    required: false
+    schema: {type: boolean, default: true}
+    patches:
+      - release: bouncer-middleware
+        target: {group: traefik.io, kind: Middleware, name: bouncer}
+        patch: [{op: replace, path: /spec/plugin/crowdsec-bouncer/enabled, value: $value}]
+  - name: neverBlock
+    label: Addresses never blocked
+    description: "Your office or home, for example. Requests from them always pass, even when CrowdSec takes them for an attack."
+    locales:
+      zh-TW: {label: 永不封鎖的位址, description: "例如公司或家裡的 IP。就算 CrowdSec 判斷是攻擊，來自這些位址的請求也會通過。"}
+      zh-CN: {label: 永不封禁的地址, description: "例如公司或家里的 IP。即使 CrowdSec 判断是攻击，来自这些地址的请求也会通过。"}
+    required: false
+    schema:
+      type: array
+      items:
+        type: string
+        # An IPv4 or IPv6 address or range. The plugin does not start with any other text, and
+        # then no site answers.
+        pattern: '^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}(/([1-9]|[12][0-9]|3[0-2]))?|(([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,7}:|([0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,5}(:[0-9A-Fa-f]{1,4}){1,2}|([0-9A-Fa-f]{1,4}:){1,4}(:[0-9A-Fa-f]{1,4}){1,3}|([0-9A-Fa-f]{1,4}:){1,3}(:[0-9A-Fa-f]{1,4}){1,4}|([0-9A-Fa-f]{1,4}:){1,2}(:[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(:[0-9A-Fa-f]{1,4}){1,6}|:(:[0-9A-Fa-f]{1,4}){1,7})(/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))?)$'
+      default: []
+    patches:
+      - release: bouncer-middleware
+        target: {group: traefik.io, kind: Middleware, name: bouncer}
+        patch: [{op: replace, path: /spec/plugin/crowdsec-bouncer/clientTrustedIPs, value: $value}]
 
 releases:
   # The chart's own CA has no duration setting, so the CA comes from here.
@@ -178,36 +215,6 @@ releases:
   - name: bouncer-middleware
     type: inline
     namespace: crowdsec
-    inputs:
-      - name: block
-        label: Block attackers
-        description: "Attackers get a 403 page from every site. Turn it off to only record them, for example to check first that no real visitor would be blocked."
-        locales:
-          zh-TW: {label: 封鎖攻擊者, description: "攻擊者連到任何網站都會看到 403。關閉後只記錄、不封鎖，可以先觀察會不會誤擋正常訪客。"}
-          zh-CN: {label: 封禁攻击者, description: "攻击者访问任何网站都会看到 403。关闭后只记录、不封禁，可以先观察会不会误拦正常访客。"}
-        required: false
-        schema: {type: boolean, default: true}
-        patches:
-          - target: {group: traefik.io, kind: Middleware, name: bouncer}
-            patch: [{op: replace, path: /spec/plugin/crowdsec-bouncer/enabled, value: $value}]
-      - name: neverBlock
-        label: Addresses never blocked
-        description: "Your office or home, for example. Requests from them always pass, even when CrowdSec takes them for an attack."
-        locales:
-          zh-TW: {label: 永不封鎖的位址, description: "例如公司或家裡的 IP。就算 CrowdSec 判斷是攻擊，來自這些位址的請求也會通過。"}
-          zh-CN: {label: 永不封禁的地址, description: "例如公司或家里的 IP。即使 CrowdSec 判断是攻击，来自这些地址的请求也会通过。"}
-        required: false
-        schema:
-          type: array
-          items:
-            type: string
-            # An IPv4 or IPv6 address or range. The plugin does not start with any other text, and
-            # then no site answers.
-            pattern: '^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}(/([1-9]|[12][0-9]|3[0-2]))?|(([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,7}:|([0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,5}(:[0-9A-Fa-f]{1,4}){1,2}|([0-9A-Fa-f]{1,4}:){1,4}(:[0-9A-Fa-f]{1,4}){1,3}|([0-9A-Fa-f]{1,4}:){1,3}(:[0-9A-Fa-f]{1,4}){1,4}|([0-9A-Fa-f]{1,4}:){1,2}(:[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(:[0-9A-Fa-f]{1,4}){1,6}|:(:[0-9A-Fa-f]{1,4}){1,7})(/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))?)$'
-          default: []
-        patches:
-          - target: {group: traefik.io, kind: Middleware, name: bouncer}
-            patch: [{op: replace, path: /spec/plugin/crowdsec-bouncer/clientTrustedIPs, value: $value}]
     manifests: |
       # Referenced from Traefik's entrypoints as crowdsec-bouncer@kubernetescrd.
       apiVersion: traefik.io/v1alpha1
@@ -289,6 +296,11 @@ security:
   summary: >
     The agent reads node log files read-only. Its certificate gives a
     machine's rights to send and read alerts and to delete decisions.
+  locales:
+    zh-TW:
+      summary: "Agent 只能讀取節點的日誌檔。它的憑證授予機器傳送和讀取警示、刪除處置決策的權限。"
+    zh-CN:
+      summary: "Agent 对节点日志文件只有读取权限。它的证书授予机器发送和读取告警、删除处置决策的权限。"
   podSecurity: privileged
 
 leftovers: [persistentvolumeclaims]

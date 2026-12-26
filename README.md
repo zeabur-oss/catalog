@@ -67,7 +67,7 @@ components/<id>/component.yaml            One upstream; provides names its capab
 components/<id>/README*.md                Its READMEs: README.md, README.zh-TW.md, README.zh-CN.md
 templates/<id>/template.yaml              one application: inputs, security
 templates/<id>/manifests.yaml             its Kubernetes objects
-schema/v3/                                JSON Schemas for both, generated from crates/
+schema/v4/                                JSON Schemas for both, generated from crates/
 config/licenses.yaml                      OSI-approved SPDX identifiers; opt-in-only exceptions
 config/kubernetes.yaml                    Kubernetes versions; kind node version for e2e
 config/budget.yaml                        memory budget of one node for the listed components (MiB)
@@ -81,14 +81,18 @@ docs/                                     the documentation
 Both kinds of file share one envelope:
 
 ```yaml
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component                   # or Template
 metadata:
   name: Traefik Proxy
   license: MIT                    # SPDX
   homepage: https://traefik.io/traefik/
 requires: [{capability: certificates}]   # or {component: <id>}
+inputs: []
+groups: []
 ```
+
+Components and templates share top-level `inputs` and `groups`. A component patch names a `release`. A template patch names only its object in `target`. Render checks read exceptions from `config/lint.yaml`, which stays out of the API.
 
 The directory name is the ID: `components/traefik/` is `traefik`, `templates/n8n/` is
 `n8n`. A component names the capability it offers in `provides`, such as

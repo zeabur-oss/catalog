@@ -1,5 +1,5 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
-apiVersion: catalog.zeabur.com/v3
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: Mailpit
@@ -59,7 +59,6 @@ security:
       summary: "Mailpit 不用 root 權限執行，根檔案系統唯讀。網頁和 API 要用產生的密碼登入。SMTP 連接埠不用登入，只有同一個專案的服務連得到。"
     zh-CN:
       summary: "Mailpit 不用 root 权限运行，根文件系统只读。网页和 API 要用生成的密码登录。SMTP 端口不用登录，只有同一个项目的服务能连接。"
-  unauthenticated: [mailpit]
   risks:
     - risk: >-
         SMTP on port 1025 needs no password, so every service in the project

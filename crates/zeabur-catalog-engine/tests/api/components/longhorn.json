@@ -1,8 +1,8 @@
 {
   "id": "longhorn",
-  "sourceDigest": "h1:DZQJFJ7Y2ote8hpFDwiB3u5ceZM167zA9U7OqWkir2c=",
+  "sourceDigest": "h1:JKqInylgg+zckAUF1F7QVcnm02njAYJuW/6E3k9dZ1U=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "crds": [
         "volumes.longhorn.io",
@@ -41,6 +41,74 @@
         "timeout": "60s"
       }
     ],
+    "inputs": [
+      {
+        "description": "Volumes without a storage class use Longhorn. Leave it off if another default class exists, such as local-path on K3s.",
+        "label": "Default storage class",
+        "locales": {
+          "zh-CN": {
+            "description": "没有指定存储类的卷会用 Longhorn。已经有别的默认存储类时请保持关闭，例如 K3s 的 local-path。",
+            "label": "默认存储类"
+          },
+          "zh-TW": {
+            "description": "沒有指定儲存類別的磁碟區會用 Longhorn。已經有別的預設類別時請保持關閉，例如 K3s 的 local-path。",
+            "label": "預設儲存類別"
+          }
+        },
+        "name": "defaultClass",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/persistence/defaultClass",
+                "value": "$value"
+              }
+            ],
+            "release": "longhorn"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      {
+        "description": "How many copies of each new volume Longhorn keeps, each on a different node. Use 3 with three or more nodes, 2 with two and 1 with one. Existing volumes keep their count, which you can change in the Longhorn UI.",
+        "label": "Copies of each volume",
+        "locales": {
+          "zh-CN": {
+            "description": "每个新卷在 Longhorn 保留几份，每份放在不同节点。三个节点以上填 3，两个节点填 2，单个节点填 1。已有卷的份数不变，要改请到 Longhorn UI。",
+            "label": "每个卷的副本数"
+          },
+          "zh-TW": {
+            "description": "每個新磁碟區在 Longhorn 保留幾份，每份放在不同節點。三個節點以上填 3，兩個節點填 2，單一節點填 1。既有磁碟區的份數不變，要改請到 Longhorn UI。",
+            "label": "每個磁碟區的副本數"
+          }
+        },
+        "name": "defaultReplicaCount",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/defaultSettings/defaultReplicaCount",
+                "value": "$value"
+              }
+            ],
+            "release": "longhorn"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        }
+      }
+    ],
     "kind": "Component",
     "kubeVersion": ">=1.34.0-0",
     "leftovers": [
@@ -66,7 +134,7 @@
     "releases": [
       {
         "chart": "longhorn",
-        "chartDigest": "sha256:e57f010d2a8bcf0da5b8b03ffecf49c5bc35ddc2663588ce8f22b7567b6133ed",
+        "chartDigest": "sha256:8f1fce6959cb6fd900213d56a2b9ae39764302bfc26f08df6e81d12c7f834f4d",
         "name": "longhorn",
         "namespace": "longhorn-system",
         "repo": "https://charts.longhorn.io",
@@ -82,6 +150,7 @@
             "allowCollectingLonghornUsageMetrics": false,
             "allowVolumeCreationWithDegradedAvailability": true,
             "concurrentAutomaticEngineUpgradePerNodeLimit": 1,
+            "defaultReplicaCount": 1,
             "replicaAutoBalance": "best-effort",
             "upgradeChecker": false
           },
@@ -89,15 +158,15 @@
             "longhorn": {
               "manager": {
                 "repository": "longhornio/longhorn-manager",
-                "tag": "v1.13.0@sha256:7372f3c59239e9a67c0017b3af32fabdf08c4dcc0631140161da9a47e3b142f0"
+                "tag": "v1.13.1@sha256:3f09dedea6a8615ec696c934361d0c152494d1e6336da92e1f90d748b20e5ff9"
               },
               "shareManager": {
                 "repository": "longhornio/longhorn-share-manager",
-                "tag": "v1.13.0@sha256:53950f78b7af38b8a943c298cd3020622191a4661a13036f69d83c154cc8690d"
+                "tag": "v1.13.1@sha256:54a09fa3b02e19e6307ac2aaf7f6f03bd6b7ed0924efd45b8b2c7be72290ecba"
               },
               "ui": {
                 "repository": "longhornio/longhorn-ui",
-                "tag": "v1.13.0@sha256:f22fb0254ae50195c1635ce428dfae26375956b3d7bd39640fae8fe33a236023"
+                "tag": "v1.13.1@sha256:9fd7f90c9fbd2720b7ca8787833a10199271edae51b2cb4c8efd8e45daa87c97"
               }
             }
           },
@@ -117,11 +186,17 @@
           },
           "persistence": {
             "defaultClass": false,
-            "defaultClassReplicaCount": 1,
+            "defaultClassReplicaCount": 0,
             "reclaimPolicy": "Delete"
           }
         },
-        "version": "1.13.0"
+        "version": "1.13.1"
+      },
+      {
+        "manifests": "apiVersion: storage.k8s.io/v1\nkind: StorageClass\nmetadata:\n  name: longhorn-local\nprovisioner: driver.longhorn.io\nallowVolumeExpansion: true\n# As the class longhorn.\nreclaimPolicy: Delete\n# The replica is placed on the node of the first attach, and the\n# volume then stays there.\nvolumeBindingMode: Immediate\nparameters:\n  # strict-local takes exactly one replica.\n  numberOfReplicas: \"1\"\n  dataLocality: strict-local\n  # The rest as the class longhorn.\n  staleReplicaTimeout: \"30\"\n  fsType: ext4\n  disableRevisionCounter: \"true\"\n  dataEngine: v1\n",
+        "name": "local-class",
+        "namespace": "longhorn-system",
+        "type": "inline"
       },
       {
         "manifests": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: longhorn-ui-port-forward-only\n  namespace: longhorn-system\nspec:\n  podSelector:\n    matchLabels: {app: longhorn-ui}\n  policyTypes: [Ingress]\n",
@@ -131,74 +206,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "每个节点都会运行特权 Pod，挂载主机的 /dev、/proc、/boot、/etc 和 /var/lib/longhorn，在主机的命名空间运行 iscsiadm 和 mount，并管理整个集群的 Pod、PV 和存储类。Chart 将 longhorn-support-bundle 服务账号绑定到 cluster-admin，只有收集支持信息的 Pod 会挂载它的令牌。"
+        },
+        "zh-TW": {
+          "summary": "每個節點都會執行特權 Pod，掛載主機的 /dev、/proc、/boot、/etc 和 /var/lib/longhorn，在主機的命名空間執行 iscsiadm 和 mount，並管理整個叢集的 Pod、PV 和儲存類別。Chart 將 longhorn-support-bundle 服務帳戶綁定至 cluster-admin，只有收集支援資料的 Pod 會掛載它的權杖。"
+        }
+      },
       "podSecurity": "privileged",
       "summary": "Privileged pods on every node: they mount /dev, /proc, /boot, /etc and /var/lib/longhorn from the host, run iscsiadm and mount in the host's namespaces, and manage pods, PVs and storage classes cluster-wide. The chart binds the longhorn-support-bundle ServiceAccount to cluster-admin; only support bundle pods mount its token.\n"
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "longhorn",
-        "namespace": "longhorn-system",
-        "name": "longhorn-manager",
-        "kind": "DaemonSet",
-        "containers": [
-          {
-            "name": "longhorn-manager",
-            "requests": {
-              "cpu": "25m",
-              "memory": "128Mi"
-            }
-          },
-          {
-            "name": "pre-pull-share-manager-image"
-          }
-        ]
-      },
-      {
-        "release": "longhorn",
-        "namespace": "longhorn-system",
-        "name": "longhorn-driver-deployer",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "longhorn-driver-deployer"
-          }
-        ],
-        "initContainers": [
-          {
-            "name": "wait-longhorn-manager"
-          }
-        ]
-      },
-      {
-        "release": "longhorn",
-        "namespace": "longhorn-system",
-        "name": "longhorn-global-manager",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "longhorn-global-manager"
-          }
-        ]
-      },
-      {
-        "release": "longhorn",
-        "namespace": "longhorn-system",
-        "name": "longhorn-ui",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "longhorn-ui"
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

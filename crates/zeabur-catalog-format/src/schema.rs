@@ -1,4 +1,4 @@
-//! The JSON Schemas of `schema/v3/`, generated from the types of this crate.
+//! The JSON Schemas of `schema/v4/`, generated from the types of this crate.
 #![expect(
     clippy::disallowed_types,
     reason = "a JSON Schema is a document of any shape, which the generated schemas are edited as"
@@ -15,9 +15,9 @@ use crate::select::SelectCase;
 use crate::template::Template;
 
 /// The address of the published schemas. They name each other by relative `$ref`.
-pub const BASE: &str = "https://oss-catalog.zeabur.com/v3/schema/";
+pub const BASE: &str = "https://oss-catalog.zeabur.com/v4/schema/";
 
-/// Each schema of `schema/v3/`: its file name and its text.
+/// Each schema of `schema/v4/`: its file name and its text.
 #[must_use]
 pub fn schemas() -> Vec<(&'static str, String)> {
     vec![
@@ -38,14 +38,10 @@ pub(crate) mod pattern {
     pub(crate) const NAME: &str = "^[a-z0-9-]+$";
     /// An input name.
     pub(crate) const INPUT: &str = "^[a-z][A-Za-z0-9]*$";
-    /// A dotted path into Helm values, such as `service.clusterIP` or `args.0`.
-    pub(crate) const VALUES_PATH: &str = "^[^.]+(\\.[^.]+)*$";
     /// One line of text.
     pub(crate) const LINE: &str = "^[^\\n]+$";
     /// A BCP 47 tag in its recommended case, such as `zh-TW`.
     pub(crate) const LOCALE: &str = "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$";
-    /// A `LicenseRef-` id of SPDX.
-    pub(crate) const LICENSE_REF: &str = "^LicenseRef-[A-Za-z0-9.-]+$";
     /// A `sha256:` digest.
     pub(crate) const DIGEST: &str = "^sha256:[a-f0-9]{64}$";
     /// A manifest URL, which names its version.
@@ -102,6 +98,21 @@ pub(crate) fn name(_: &mut SchemaGenerator) -> Schema {
 /// name, and a field that may be left out is not `null`.
 fn closed(schema: &mut Schema) {
     if let Some(object) = schema.as_object_mut() {
+        // A single allowed string (apiVersion or kind) should appear in validation errors.
+        if let Some([only]) = object
+            .get("oneOf")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            && let Some(name) = only
+                .as_object()
+                .and_then(|o| o.get("const"))
+                .and_then(Value::as_str)
+        {
+            let name = Value::String(name.to_owned());
+            object.remove("oneOf");
+            object.insert("const".into(), name);
+            object.insert("type".into(), "string".into());
+        }
         if object.get("type") == Some(&json!("object"))
             && object.contains_key("properties")
             && !object.contains_key("additionalProperties")

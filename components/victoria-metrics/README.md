@@ -12,7 +12,16 @@ In Zeabur OSS, a service's **Usage** tab shows the usage history from this store
 
 ### Choose the volume's storage class
 
-The history volume takes the cluster's default storage class. To use another one, set `vmsingle.spec.storage.storageClassName` in the settings of the `k8s-stack` release before the install. On a cluster with Longhorn, `longhorn-local` suits it: it keeps one copy on the node that runs the store, so the store's steady writes do not cross the network, and lost metrics are scraped again. The setting applies to a new volume only. An existing volume keeps its class.
+The history volume takes the cluster's default storage class. To use another one, choose **Storage class** before the install. On a cluster with Longhorn, `longhorn-local` suits it: it keeps one copy on the node that runs the store, so the store's steady writes do not cross the network, and lost metrics are scraped again. The setting applies to a new volume only. An existing volume keeps its class.
+
+### Change the disk size
+
+Set **Disk size** when you install, or make it larger later. What happens to an existing volume depends on its storage class:
+
+- **Longhorn** grows the volume and keeps the data.
+- **local-path** can't grow a volume. The operator refuses the new size and marks the store `failed`. The store keeps running, but takes no other change until you set the old size again. local-path doesn't limit a volume to its size, so the metrics can use the node's free disk space without a larger size.
+
+A volume never shrinks. The operator refuses a smaller size in the same way.
 
 ## Remove it
 

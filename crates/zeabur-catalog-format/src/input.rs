@@ -1,4 +1,4 @@
-//! Inputs of a template or of a component's release, and how their values patch the objects or the
+//! Inputs of a template or of a component, and how their values patch the objects or the
 //! release's Helm values.
 //!
 //! The objects are plain Kubernetes YAML whose fields hold working values. A value a deploy gives
@@ -25,11 +25,34 @@ use serde::{Deserialize, Serialize};
 use crate::common::{Generate, Locales, SecretRef};
 use crate::dns::is_dns_label;
 
-/// A value the person installing gives, or the installer generates into a Secret.
+/// A block of a form: the inputs whose `group` names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "schema", schemars(rename = "InputGroup"))]
+#[serde(rename_all = "camelCase")]
+pub struct Group {
+    /// Its name, camelCase, as an input's `group` gives it.
+    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::INPUT)))]
+    pub name: String,
+    /// A short title for the block, in English.
+    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 40)))]
+    pub label: String,
+    /// What the inputs of the block set, in English.
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
+    pub description: String,
+    /// The label and description in other languages.
+    #[cfg_attr(feature = "schema", schemars(extend("propertyNames" = {"type": "string", "pattern": crate::schema::pattern::LOCALE})))]
+    pub locales: Locales<InputLocale>,
+}
+
+/// A value the person installing gives, or the installer generates.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [{"not": {"anyOf": [{"required": ["required"]}, {"required": ["patches"]}, {"required": ["group"]}]}, "required": ["generate", "secretRef"]}, {"not": {"anyOf": [{"required": ["generate"]}, {"required": ["secretRef"]}]}, "required": ["required", "label", "locales", "patches"]}])))]
+#[cfg_attr(feature = "schema", schemars(extend("oneOf" = [
+    {"required": ["secretRef"], "not": {"required": ["patches"]}},
+    {"required": ["patches"], "not": {"required": ["secretRef"]}}
+], "if" = {"required": ["generate"]}, "then" = {"not": {"anyOf": [{"required": ["group"]}, {"properties": {"required": {"const": true}}, "required": ["required"]}]}}, "else" = {"required": ["required", "label", "locales"]})))]
 pub struct Input {
     /// Its name, camelCase.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::INPUT)))]
@@ -45,7 +68,7 @@ pub struct Input {
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(extend("propertyNames" = {"type": "string", "pattern": crate::schema::pattern::LOCALE})))]
     pub locales: Locales<InputLocale>,
-    /// The `name` of the template's group that a form shows it in. Absent puts it in the first
+    /// The `name` of the form group that a form shows it in. Absent puts it in the first
     /// block, before the groups.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::INPUT)))]
@@ -56,9 +79,8 @@ pub struct Input {
     /// A deploy needs a value.
     #[serde(default)]
     pub required: bool,
-    /// The Secret key in the template's namespace that a generated value is stored in.
+    /// The destination Secret key. Templates inherit the deployment namespace.
     #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(extend("not" = {"required": ["namespace"]})))]
     pub secret_ref: Option<SecretRef>,
     /// What a value is.
     pub schema: ValueSchema,
@@ -68,23 +90,22 @@ pub struct Input {
 }
 
 impl Input {
-    /// The keys of each Helm value this input of a chart release sets: the path of each operation
-    /// of its one patch, an `add` or `replace` of [`VALUE`] without a target. `None` for any other
-    /// input.
+    /// Paths that hold the input in Helm values. Literal operations do not hold it.
     #[must_use]
     pub fn values_paths(&self) -> Option<Vec<Vec<String>>> {
-        let [
-            Patch {
-                target: None,
-                patch,
-            },
-        ] = self.patches.as_slice()
-        else {
-            return None;
-        };
-        (!patch.is_empty())
-            .then(|| patch.iter().map(Operation::values_path).collect())
-            .flatten()
+        let mut paths = Vec::new();
+        for patch in &self.patches {
+            if patch.target.is_some() {
+                return None;
+            }
+            for operation in &patch.patch {
+                let (keys, value) = operation.assignment()?;
+                if value == VALUE {
+                    paths.push(keys);
+                }
+            }
+        }
+        (!paths.is_empty()).then_some(paths)
     }
 }
 
@@ -393,11 +414,15 @@ pub enum ValueProblem {
     Item,
 }
 
+#[expect(clippy::struct_field_names, reason = "the file's key is `patch`")]
 /// JSON Patch operations on one object, or on the Helm values of a chart release.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Patch {
+    /// The release to patch. Only components specify a release.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release: Option<String>,
     /// The object, as the file writes it. Absent in an input of a chart release, whose patch
     /// changes the release's Helm values.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -415,9 +440,6 @@ pub struct Target {
     /// The API group; absent for the core group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
-    /// The API version; absent for any.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
     /// The kind.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::KIND)))]
     pub kind: String,
@@ -488,17 +510,24 @@ pub enum Operation {
 }
 
 impl Operation {
-    /// The keys of the pointer this `add` or `replace` of [`VALUE`] sets.
-    fn values_path(&self) -> Option<Vec<String>> {
+    /// The keys holding the input itself, excluding literal operations.
+    #[must_use]
+    pub fn values_path(&self) -> Option<Vec<String>> {
+        let (keys, value) = self.assignment()?;
+        (value == VALUE).then_some(keys)
+    }
+
+    /// The decoded Helm pointer and the value to write.
+    pub(crate) fn assignment(&self) -> Option<(Vec<String>, &serde_json::Value)> {
         let (Self::Add { path, value } | Self::Replace { path, value }) = self else {
             return None;
         };
-        let path = path.strip_prefix('/')?;
-        (value.as_str() == Some(VALUE)).then(|| {
-            path.split('/')
-                .map(|key| key.replace("~1", "/").replace("~0", "~"))
-                .collect()
-        })
+        let keys = path
+            .strip_prefix('/')?
+            .split('/')
+            .map(|key| key.replace("~1", "/").replace("~0", "~"))
+            .collect();
+        Some((keys, value))
     }
 }
 
@@ -594,14 +623,8 @@ impl Target {
         let Ok(head) = Head::deserialize(object) else {
             return false;
         };
-        let (group, version) = match head.api_version.rsplit_once('/') {
-            Some((group, version)) => (Some(group), version),
-            None => (None, head.api_version.as_str()),
-        };
-        head.kind == self.kind
-            && head.metadata.name == self.name
-            && group == self.group.as_deref()
-            && self.version.as_deref().is_none_or(|v| v == version)
+        let group = head.api_version.rsplit_once('/').map(|(group, _)| group);
+        head.kind == self.kind && head.metadata.name == self.name && group == self.group.as_deref()
     }
 }
 
@@ -805,7 +828,6 @@ mod tests {
             json!([]),
             json!([{"patch": []}]),
             json!([{"patch": [set, {"op": "remove", "path": "/a"}]}]),
-            json!([{"patch": [set]}, {"patch": [set]}]),
             json!([{"target": target, "patch": [set]}]),
             json!([{"patch": [{"op": "add", "path": "/a", "value": "x-$value"}]}]),
             json!([{"patch": [{"op": "remove", "path": "/a"}]}]),

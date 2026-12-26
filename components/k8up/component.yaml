@@ -1,7 +1,7 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Backs up each namespace with restic to any S3-compatible store, so tenants can
 # safely manage their own backups.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: K8up
@@ -60,6 +60,11 @@ detection:
 
 security:
   summary: Watches K8up objects cluster-wide; backup Jobs mount PVCs in their own namespace.
+  locales:
+    zh-TW:
+      summary: "監看整個叢集的 K8up 物件。備份 Job 會掛載所在命名空間的 PVC。"
+    zh-CN:
+      summary: "监视整个集群的 K8up 对象。备份 Job 会挂载所在命名空间的 PVC。"
   podSecurity: baseline
 
 # The chart's crds/ directory: Helm never deletes it.
@@ -87,18 +92,14 @@ placement:
         kind: PersistentVolumeClaim
         selectorsPath: spec.labelSelectors
         matchAnnotations: {k8up.io/backup: "true"}
-    run: {}
   - apiVersion: k8up.io/v1
     kind: Restore
     capability: backups
     parent:
       name: {path: spec.restoreMethod.folder.claimName, apiVersion: v1, kind: PersistentVolumeClaim}
-    run: {}
   - apiVersion: k8up.io/v1
     kind: Prune
     capability: backups
-    run: {}
   - apiVersion: k8up.io/v1
     kind: Check
     capability: backups
-    run: {}

@@ -18,6 +18,8 @@ Rules for every task:
 - Write only what `zeaburctl` prints. Choose no chart version, edit no `HelmChart` and run no `helm install` of your own.
 - The steps after "Install a component" are for the `helmchart` format. For a component installed with `helm`, `flux` or `argocd`, there is no `HelmChart`, `HelmChartConfig` or `helm-install-<name>` Job: change, upgrade or remove it with that tool, and still follow the rules about CRDs, data and asking first.
 
+Use `catalog.zeabur.com/v4` and `/v4/`. Components and templates share top-level `inputs` and `groups`. A component patch names a `release`. A template patch names only its object in `target`. Render checks read exceptions from `config/lint.yaml`, which stays out of the API. For Helm, keep the entire outer list when changing an element. Reuse existing Secret keys and generated values.
+
 ## Install a component
 
 Steps: [install-a-component](https://github.com/zeabur-oss/catalog/blob/main/docs/use-the-catalog/install-a-component.mdx).

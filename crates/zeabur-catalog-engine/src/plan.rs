@@ -12,7 +12,7 @@
 //! for them: a chart can need the webhook of an operator installed before it. While they wait,
 //! the plan is [`Plan::held`]. Steps of the same component do not wait for its checks. A release
 //! with `skipIfPresent` is left out when every CRD it lists exists and the engine did not write
-//! it.
+//! it. A release with `kubeVersion` is left out on the Kubernetes versions outside that range.
 //!
 //! A component that adds values to another's release writes that release again, as
 //! [`install`] describes. The engine never changes a `HelmChartConfig` it did not write: the
@@ -68,11 +68,10 @@ use zeabur_catalog_format::component::{Health, LabelSelector, Release, SelectorO
 use crate::cluster::{Cluster, ClusterError};
 use crate::detect::{detect, distribution};
 use crate::facts::{Facts, failed};
-use crate::inputs::{
-    Inputs, ServiceAddresses, Settings, Values, input_secrets, lookup, secret_key,
-};
+use crate::inputs::{Inputs, ServiceAddresses, Settings, Values, held, input_secrets, secret_key};
 use crate::install::{self, Install, PackagedChart, Refusal, Target, Warning};
 use crate::installed::{InstallSource, semver, written};
+use crate::kube_version;
 use crate::objects::{
     CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, HelmChart, HelmChartConfig, INPUTS, MANAGED_BY,
     MANAGED_BY_ZEABUR, SETTINGS_FIELD_MANAGER, ServedResource,
@@ -190,7 +189,7 @@ pub struct Plan {
     /// nothing yet.
     pub held: bool,
     /// The first required Secret key without a value, or release whose values fail its
-    /// `settings`: the caller writes nothing while there is one.
+    /// `inputs`: the caller writes nothing while there is one.
     pub missing: Option<Refusal>,
     /// The engine wrote an object of a step of the plan.
     pub ours: bool,
@@ -584,8 +583,7 @@ impl<'a> World<'a> {
                 }
             }
             let mut secrets = BTreeMap::new();
-            for secret in &file.declaration.secrets {
-                let at = &secret.secret_ref;
+            for (_, at) in file.declaration.secrets() {
                 let namespace = at.namespace.clone().unwrap_or_default();
                 let key = (namespace.clone(), at.name.clone());
                 if !secrets.contains_key(&key) {
@@ -598,7 +596,7 @@ impl<'a> World<'a> {
                     .and_then(|values| values.get(&at.key))
                     .and_then(|b| String::from_utf8(b.clone()).ok());
                 if let Some(value) = value {
-                    settings.secrets.insert(secret_key(secret), value);
+                    settings.secrets.insert(secret_key(at), value);
                 }
             }
             if settings != Settings::default() {
@@ -617,22 +615,13 @@ impl<'a> World<'a> {
         given: &Values,
         kept: &Values,
     ) -> Result<Option<ServiceAddresses>, PlanError> {
-        let has = |values: &Values, id: &str, release: &str, path: &str| {
-            values
-                .get(id)
-                .and_then(|s| s.releases.get(release))
-                .and_then(|layer| lookup(layer, path))
-                .is_some_and(|v| !v.is_null() && v.as_str() != Some(""))
-        };
         let needed = order.iter().any(|id| {
             self.snapshot.components.get(id).is_some_and(|file| {
-                let mut releases = file.declaration.releases.iter().filter_map(Release::helm);
-                releases.any(|r| {
-                    r.generated.iter().any(|g| {
-                        g.generate == Generate::ClusterIp
-                            && !has(given, id, &r.name, &g.path)
-                            && !has(kept, id, &r.name, &g.path)
-                    })
+                file.declaration.inputs.iter().any(|input| {
+                    input.generate == Some(Generate::ClusterIp)
+                        && [given, kept]
+                            .iter()
+                            .all(|v| v.get(id).and_then(|s| held(s, input)).is_none())
                 })
             })
         });
@@ -1044,9 +1033,9 @@ impl<'a> World<'a> {
     }
 
     /// The engine's install of `request`, with the given values over the kept ones, and the
-    /// releases whose layer the caller moved. A step whose `skipIfPresent` CRDs the cluster has
-    /// keeps only its namespaces: the engine writes each namespace in the first release that
-    /// uses it, and later releases need it.
+    /// releases whose layer the caller moved. A step the cluster has no
+    /// use for keeps only its namespaces: the engine writes each namespace in the first release
+    /// that uses it, and later releases need it.
     async fn engine_install(
         &self,
         cluster: &impl Cluster,
@@ -1090,7 +1079,7 @@ impl<'a> World<'a> {
             random,
         )?;
         for step in &mut install.steps {
-            if skipped(cluster, step).await? {
+            if self.skipped(cluster, step).await? {
                 refuse_older_crds(cluster, step).await?;
                 step.objects.retain(|d| kind(&d.object) == Namespace::KIND);
             }
@@ -1098,6 +1087,15 @@ impl<'a> World<'a> {
         install.steps.retain(|s| !s.objects.is_empty());
         set_failure_policy(&mut install.steps, self.facts.failure_policy);
         Ok((install, unmigrated))
+    }
+
+    /// Whether the install leaves the step out: the cluster's Kubernetes is outside the step's
+    /// range, or it already has what the release installs.
+    async fn skipped(&self, cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError> {
+        let version = &self.facts.cluster.version;
+        let elsewhere = (step.kube_version.as_deref())
+            .is_some_and(|range| !kube_version::admits(range, version).unwrap_or(false));
+        Ok(elsewhere || already_present(cluster, step).await?)
     }
 
     /// The components that `ids` add values to.
@@ -1175,7 +1173,7 @@ impl<'a> World<'a> {
         let mut planned_steps: Vec<Planned> = Vec::new();
         let mut emptied = Vec::new();
         for mut step in rewrites {
-            if skipped(cluster, &step).await? {
+            if self.skipped(cluster, &step).await? {
                 step.objects.retain(|d| kind(&d.object) == Namespace::KIND);
                 if step.objects.is_empty() {
                     continue;
@@ -1587,7 +1585,7 @@ async fn check_objects(
 
 /// Whether every CRD of the step's `skipIfPresent` exists and the engine did not write it for
 /// the component: the cluster already has what the release installs.
-async fn skipped(cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError> {
+async fn already_present(cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError> {
     if step.skip_if_present.is_empty() {
         return Ok(false);
     }

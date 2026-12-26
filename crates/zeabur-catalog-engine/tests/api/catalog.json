@@ -1,22 +1,16 @@
 {
   "catalog": {
     "version": "0.0.0",
-    "commit": "67a7c9f24fab7420527c588fc3af13e9f6218328"
+    "commit": "2467f1443947de79c7367f863fa523b0b08a357b"
   },
-  "kubernetes": [
-    "1.34.0",
-    "1.35.0",
-    "1.36.0",
-    "1.37.0"
-  ],
   "distributions": [
     {
       "name": "k3s",
-      "version": "v1.37.3+k3s1"
+      "version": "v1.37.4+k3s1"
     },
     {
       "name": "rke2",
-      "version": "v1.37.3+rke2r1"
+      "version": "v1.37.4+rke2r1"
     },
     {
       "name": "kubesolo",
@@ -26,125 +20,125 @@
   "components": [
     {
       "id": "blackbox-exporter",
-      "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk="
+      "sourceDigest": "h1:mnF27p7E7lfcWlve/vehr6EPaI6AdxUHaT/Un0IxNcE="
     },
     {
       "id": "cert-manager",
-      "sourceDigest": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc="
+      "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI="
     },
     {
       "id": "cloudnative-pg",
-      "sourceDigest": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98="
+      "sourceDigest": "h1:0TJ1W9sGVDHu0w+4Prdk9W3AovTEAL0qp6l2oHxkpyE="
     },
     {
       "id": "crowdsec",
-      "sourceDigest": "h1:zyoEf2EDJKVq5CtN6D4QBbrh+tPe6TQHrJmYGWYekL0="
+      "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU="
     },
     {
       "id": "dragonfly-operator",
-      "sourceDigest": "h1:PBCpMQ2tfnoZwfvSsVOeSVf66/fA1DW/CcyhBw/zljc="
+      "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw="
     },
     {
       "id": "external-secrets",
-      "sourceDigest": "h1:hc/oo18nRoe8VvKLAg1GnL6QkLHyk1Ge8g/rye68tRI="
+      "sourceDigest": "h1:F0563yzQKxFArlpBfPOunqhlx7hhB+/LJ4+XVSIePJY="
     },
     {
       "id": "falco",
-      "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk="
+      "sourceDigest": "h1:jqQtJXeK6RAl7AHfAR5Sfq2VMaA2MC2dsJjY2xUaCOU="
     },
     {
       "id": "k8up",
-      "sourceDigest": "h1:kyfMRfo8rm3Gpz65L5fb4X8wVofYJn0cXJ2taU+8L/A="
+      "sourceDigest": "h1:w5jlnN91KRBBSoq9gF7rjOSIijkIcovZGlfGxtOCfwM="
     },
     {
       "id": "keda",
-      "sourceDigest": "h1:nOvc7blA73VLFbCGxMA2mxdgZO8uSpreGfeLYiKh60U="
+      "sourceDigest": "h1:Z6hZSedLNP8GkIwAJxQElr4agLU+l8nqC4ZHSYJnGXw="
     },
     {
       "id": "keda-http-add-on",
-      "sourceDigest": "h1:s1tOyEj7XxgGr00aUMCjSl2RohBsBodBNzwVgiik1fE="
+      "sourceDigest": "h1:AtZxPnowmt8NZeRH98wBJCtVS9u/vH2Bc4yZqLtZ/6M="
     },
     {
       "id": "keel",
-      "sourceDigest": "h1:ZBOme9Yl7Cv8E0A5arxgS0WtmHCzWnI1wDT2bFu9+nM="
+      "sourceDigest": "h1:1mNgr0yLbikqlcDrPq3MFXtbbNLXNbc0IK/S5td0pDI="
     },
     {
       "id": "local-path-provisioner",
-      "sourceDigest": "h1:xbYXniQc0UNyD2E0XlTaWSBhsptnh3kx2YWn0k2+Vvo="
+      "sourceDigest": "h1:Dwti5ZJNEpZhBV1lwr8QI5eUxToMQ8rrCoYCdyuTr4c="
     },
     {
       "id": "longhorn",
-      "sourceDigest": "h1:DZQJFJ7Y2ote8hpFDwiB3u5ceZM167zA9U7OqWkir2c="
+      "sourceDigest": "h1:JKqInylgg+zckAUF1F7QVcnm02njAYJuW/6E3k9dZ1U="
     },
     {
       "id": "mariadb-operator",
-      "sourceDigest": "h1:gUSw4AgYrsHoEBpdRYMEp6UJm91KJsCQKFVc6MJn+EI="
+      "sourceDigest": "h1:3+xkNc6ZR31fc9zh/L5zedEDZaJbSBynk5ZTzMXkIFw="
     },
     {
       "id": "metrics-server",
-      "sourceDigest": "h1:5dqLGNdJFq2mhFqGEmd7TO8n1blDKWs6yPrwq3KUBN8="
+      "sourceDigest": "h1:wYFEzduzCKrhNk5sDUskzpaxjUepG3u4rvjDJAviSyw="
     },
     {
       "id": "moco",
-      "sourceDigest": "h1:0BqW37/no1hfulo+h1n8aGJGOix3cTdcYoqv+4BfjGA="
+      "sourceDigest": "h1:UtqqGr4FwIquxRlGZ++kzO+dmn147KZ7UwHV8CTiclM="
     },
     {
       "id": "percona-mongodb",
-      "sourceDigest": "h1:aRMN1YKVz2pCUA7DnIkh8VLCSUGTXZQcOw7j8fUVD08="
+      "sourceDigest": "h1:vCjKl5ajmHhCurgZLHh7kr7eERjNWeOMZL+pLiPZEbU="
     },
     {
       "id": "reloader",
-      "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs="
+      "sourceDigest": "h1:x7p6BLqVhyFldQ9VgTuc3s3qLeLMNWa6vOP4l/ikPWM="
     },
     {
       "id": "seaweedfs-operator",
-      "sourceDigest": "h1:vfHrvJx6DuOAidccjtLp1FntWOPnsB1WYz0u65T+Q4A="
+      "sourceDigest": "h1:Ic0gaFHVHO90WqTHfSf+k0SzeDVShTSnPpN/Vg6ZyZo="
     },
     {
       "id": "system-upgrade-controller",
-      "sourceDigest": "h1:lGilXi2t8g4uDt8d6CZviVhxcoApWZdt5DaJ5ZqscdQ="
+      "sourceDigest": "h1:x0H1ncgE+62SGYjavvUciQhcYFGarYpFVSArx46MgMM="
     },
     {
       "id": "tailscale-operator",
-      "sourceDigest": "h1:iogRBvOIbYO2vPLPqi//9USVnW1WU8bl7aTuCMKnf7Q="
+      "sourceDigest": "h1:iDPrlzm7swmwl6hRWJYVjaZ6fsR/thzNEDNPwdr1GM0="
     },
     {
       "id": "traefik",
-      "sourceDigest": "h1:m7DCLwyLg3k2E1ARvMa8PFhOpxH0SKGXu6S+III8ynw="
+      "sourceDigest": "h1:5yrFZSwKW6xH0nuCU1lzjjKn+Fo2NIqxO6T3WMsR3N4="
     },
     {
       "id": "trivy-operator",
-      "sourceDigest": "h1:s75jxERMmEbaJIV+PlxlC0dP267nXK8wKmkJLTAvy3g="
+      "sourceDigest": "h1:CozhK1O7BK8dsKarKHWVxu9Gw1on0tcnl4h438lsFHA="
     },
     {
       "id": "velero",
-      "sourceDigest": "h1:wX3cackj9Yn9FTMPeBRNUSrJ+2QHvpaDIF96/28vGiw="
+      "sourceDigest": "h1:68pxDba73UPVi5slNPTtRsKDfeeqlRXTCvRBTKlP0UE="
     },
     {
       "id": "vertical-pod-autoscaler",
-      "sourceDigest": "h1:A+zzOSsXKjGZaoqU2YNwMOGR5JzBDaMqoiLfv/XqzAw="
+      "sourceDigest": "h1:5g3IKzPdF2ywzYZ+UHgoAa0DBufsWCYzbE3eEgs4w5o="
     },
     {
       "id": "victoria-logs",
-      "sourceDigest": "h1:lO2TxE4zcn6pO3YkMCMJRlfMHnYRzVxRPjE8VVMT/fk="
+      "sourceDigest": "h1:Scat9hzNbQ0cpEBDKWUZUSrpIet9ezPDBo00RCjOQV4="
     },
     {
       "id": "victoria-metrics",
-      "sourceDigest": "h1:4tmImMMXxNq9P9iXsOl3g9rwhLNvKEOyhyRJW+FFxDY="
+      "sourceDigest": "h1:Df6PTyKIJp6AMhamf3r5BQBlV9iZikanIMyFVZCLfuY="
     },
     {
       "id": "victoria-metrics-operator",
-      "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok="
+      "sourceDigest": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0="
     },
     {
       "id": "zeabur-builder",
-      "sourceDigest": "h1:Vc2Mx2T/lYn48+7cFS+6kR+OB+VjtnjCdqzHrdAcnOA="
+      "sourceDigest": "h1:EnWrsoKQL80y6zzHHCcDlfzUdKNo1ibYypbUIojQSzQ="
     }
   ],
   "templates": [
     {
       "id": "ghost",
-      "sourceDigest": "h1:Ceg66Q+KExz4hUGBsVx84t9HxQJGpkV8stlaru3BQTQ="
+      "sourceDigest": "h1:H/x1WbBFIV3+y2qLuIoQmz77Ypy636o0vuy/k5+m1jE="
     }
   ]
 }

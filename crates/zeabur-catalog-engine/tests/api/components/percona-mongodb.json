@@ -1,8 +1,8 @@
 {
   "id": "percona-mongodb",
-  "sourceDigest": "h1:aRMN1YKVz2pCUA7DnIkh8VLCSUGTXZQcOw7j8fUVD08=",
+  "sourceDigest": "h1:vCjKl5ajmHhCurgZLHh7kr7eERjNWeOMZL+pLiPZEbU=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "crds": [
         "perconaservermongodbs.psmdb.percona.com"
@@ -49,8 +49,20 @@
     },
     "releases": [
       {
+        "name": "psmdb-operator-crds",
+        "namespace": "psmdb-operator",
+        "type": "manifest",
+        "urlDigests": [
+          "sha256:cb751279e4478687bc1428523788690f8bf42baafdcdf0ab5270dbb704dad04b"
+        ],
+        "urls": [
+          "https://raw.githubusercontent.com/percona/percona-helm-charts/psmdb-operator-{version}/charts/psmdb-operator/crds/crd.yaml"
+        ],
+        "version": "1.24.0"
+      },
+      {
         "chart": "psmdb-operator",
-        "chartDigest": "sha256:80e629dc31f8cfe2615a5efb8b0d1d2ed418f25e8c0b168f981412c8594a07e9",
+        "chartDigest": "sha256:1ba288803f1b2a758e7da3ec27d4e137f69fc68b5a5456c6c25b23cca539ed8d",
         "name": "psmdb-operator",
         "namespace": "psmdb-operator",
         "repo": "https://percona.github.io/percona-helm-charts",
@@ -59,7 +71,7 @@
           "disableTelemetry": true,
           "image": {
             "repository": "percona/percona-server-mongodb-operator",
-            "tag": "1.23.1@sha256:78c87b933e184b9af36dbb0078751862c75934c1521c33d3be4d0a38aa58dd0a"
+            "tag": "1.24.0@sha256:3175d33bdf68922a694947cf200180fe99b329361255a7553c78ede9c9654af3"
           },
           "podSecurityContext": {
             "runAsNonRoot": true,
@@ -86,38 +98,21 @@
           },
           "watchAllNamespaces": true
         },
-        "version": "1.23.2"
+        "version": "1.24.0"
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "在所有命名空间管理 MongoDB 集群的 Pod、Service、Secret 和 PVC。"
+        },
+        "zh-TW": {
+          "summary": "在所有命名空間管理 MongoDB 叢集的 Pod、Service、Secret 和 PVC。"
+        }
+      },
       "podSecurity": "restricted",
       "summary": "Manages pods, Services, Secrets and PVCs for MongoDB clusters in every namespace."
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "psmdb-operator",
-        "namespace": "psmdb-operator",
-        "name": "psmdb-operator",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "psmdb-operator",
-            "requests": {
-              "cpu": "10m",
-              "memory": "64Mi"
-            },
-            "limits": {
-              "memory": "256Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

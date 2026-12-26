@@ -38,7 +38,7 @@ const WORKLOADS: [&str; 2] = ["Deployment", "StatefulSet"];
 struct Database {
     group: &'static str,
     kind: &'static str,
-    port: (&'static str, u16),
+    port: u16,
     resources: fn(DatabaseSpec) -> Vec<Option<ResourceRequirements>>,
 }
 
@@ -46,25 +46,25 @@ const DATABASES: [Database; 9] = [
     Database {
         group: "postgresql.cnpg.io",
         kind: "Cluster",
-        port: ("postgresql", 5432),
+        port: 5432,
         resources: |spec| vec![spec.resources],
     },
     Database {
         group: "dragonflydb.io",
         kind: "Dragonfly",
-        port: ("redis", 6379),
+        port: 6379,
         resources: |spec| vec![spec.resources],
     },
     Database {
         group: "k8s.mariadb.com",
         kind: "MariaDB",
-        port: ("database", 3306),
+        port: 3306,
         resources: |spec| vec![spec.resources],
     },
     Database {
         group: "moco.cybozu.com",
         kind: "MySQLCluster",
-        port: ("mysql", 3306),
+        port: 3306,
         resources: |spec| {
             vec![
                 spec.pod_template
@@ -77,7 +77,7 @@ const DATABASES: [Database; 9] = [
     Database {
         group: "psmdb.percona.com",
         kind: "PerconaServerMongoDB",
-        port: ("mongodb", 27017),
+        port: 27017,
         resources: |spec| vec![spec.replsets.into_iter().next().and_then(|r| r.resources)],
     },
     // Object storage: the S3 gateway is the service, and each server of the cluster counts.
@@ -85,7 +85,7 @@ const DATABASES: [Database; 9] = [
     Database {
         group: "seaweed.seaweedfs.com",
         kind: "Seaweed",
-        port: ("s3-http", 8333),
+        port: 8333,
         resources: |spec| {
             [spec.master, spec.volume, spec.filer, spec.s3]
                 .into_iter()
@@ -99,19 +99,19 @@ const DATABASES: [Database; 9] = [
     Database {
         group: "operator.victoriametrics.com",
         kind: "VMSingle",
-        port: ("http", 8429),
+        port: 8429,
         resources: |spec| vec![spec.resources],
     },
     Database {
         group: "operator.victoriametrics.com",
         kind: "VLSingle",
-        port: ("http", 9428),
+        port: 9428,
         resources: |spec| vec![spec.resources],
     },
     Database {
         group: "operator.victoriametrics.com",
         kind: "VTSingle",
-        port: ("http", 10428),
+        port: 10428,
         resources: |spec| vec![spec.resources],
     },
 ];
@@ -212,6 +212,8 @@ struct BackendRef {
 pub struct Derived {
     /// The services, in the order of their objects.
     pub services: Vec<TemplateService>,
+    /// The least permissive level that admits every workload.
+    pub pod_security: Option<PodSecurity>,
     /// Each object that does not read as a service, its Services or its routes.
     pub problems: Vec<LintProblem>,
 }
@@ -263,9 +265,9 @@ pub fn derive(objects: &[Value]) -> Derived {
         let Some(resources) = sum(&source.resources, &source.at, &mut derived) else {
             continue;
         };
+        derived.pod_security = derived.pod_security.max(Some(source.pod_security));
         derived.services.push(TemplateService {
             name: source.name,
-            pod_security: source.pod_security,
             ports: source.ports,
             resources,
         });
@@ -333,7 +335,7 @@ fn workloads(objects: &[Value], heads: &[Head], derived: &mut Derived) -> Vec<So
                     continue;
                 }
             };
-            let (port_name, default) = database.port;
+            let default = database.port;
             let port = match &spec.port {
                 Some(IntOrString::Int(port)) => u16::try_from(*port).unwrap_or(default),
                 Some(IntOrString::String(port)) => port.parse().unwrap_or(default),
@@ -346,10 +348,7 @@ fn workloads(objects: &[Value], heads: &[Head], derived: &mut Derived) -> Vec<So
                 container_ports: Vec::new(),
                 resources: (database.resources)(spec),
                 pod_security: PodSecurity::Restricted,
-                ports: vec![Port {
-                    name: port_name.to_owned(),
-                    port,
-                }],
+                ports: vec![Port { port }],
             });
         }
     }
@@ -430,20 +429,12 @@ fn select(
                     .iter()
                     .any(|i| sources.get(*i).is_some_and(reaches))
             {
-                derived.push(
-                    &at,
-                    LintRule::UnroutedPort {
-                        port: port_name.clone(),
-                    },
-                );
+                derived.push(&at, LintRule::UnroutedPort { port: port_name });
             }
             let Ok(number) = u16::try_from(port.port) else {
                 continue;
             };
-            let named = Port {
-                name: port_name,
-                port: number,
-            };
+            let named = Port { port: number };
             for i in &selected {
                 if let Some(source) = sources.get_mut(*i)
                     && !source.ports.contains(&named)
@@ -753,12 +744,8 @@ mod tests {
         };
         assert_eq!(service.name, "files");
         assert_eq!(
-            service
-                .ports
-                .iter()
-                .map(|p| (p.name.as_str(), p.port))
-                .collect::<Vec<_>>(),
-            [("s3-http", 8333)]
+            service.ports.iter().map(|p| p.port).collect::<Vec<_>>(),
+            [8333]
         );
         let resources = &service.resources;
         assert_eq!(

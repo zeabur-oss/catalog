@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Runs MariaDB from a MariaDB object in the tenant's namespace, standalone or
 # replicated, with users, grants and databases as objects and backups to S3. A
 # MySQL-compatible database under an OSI licence.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: MariaDB Operator
@@ -97,6 +97,11 @@ detection:
 
 security:
   summary: Manages pods, Services, Secrets, PVCs, Jobs and RBAC for MariaDB objects in every namespace.
+  locales:
+    zh-TW:
+      summary: "在所有命名空間管理 MariaDB 物件的 Pod、Service、Secret、PVC、Job 和 RBAC 權限。"
+    zh-CN:
+      summary: "在所有命名空间管理 MariaDB 对象的 Pod、Service、Secret、PVC、Job 和 RBAC 权限。"
   podSecurity: restricted
 
 leftovers: [persistentvolumeclaims]
@@ -119,10 +124,8 @@ placement:
     capability: backups
     parent:
       name: {path: spec.mariaDbRef.name, apiVersion: k8s.mariadb.com/v1alpha1, kind: MariaDB}
-    run: {unlessSet: spec.schedule}
   - apiVersion: k8s.mariadb.com/v1alpha1
     kind: Restore
     capability: backups
     parent:
       name: {path: spec.mariaDbRef.name, apiVersion: k8s.mariadb.com/v1alpha1, kind: MariaDB}
-    run: {}

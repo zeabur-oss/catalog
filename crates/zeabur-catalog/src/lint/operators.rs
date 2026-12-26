@@ -1486,9 +1486,9 @@ mod tests {
              resources:\n    requests: {{cpu: 10m, memory: 16Mi}}\n    limits: {{cpu: 100m, memory: 32Mi}}\n",
             digest()
         );
-        let traefik = with_risk(template(&[], &["traefik"]));
+        let traefik = with_risk(template(&["traefik"]));
         assert_breaks!(safety(&traefik, &manifest), LintRule::CnpgProvider);
-        let cnpg = with_risk(template(&[], &["cloudnative-pg"]));
+        let cnpg = with_risk(template(&["cloudnative-pg"]));
         assert_eq!(safety(&cnpg, &manifest), []);
         let unlabelled = replace(
             &manifest,
@@ -1508,7 +1508,7 @@ mod tests {
                  requests: {{cpu: 10m, memory: 16Mi}}\n    limits: {{cpu: 100m, memory: 32Mi}}\n"
             )
         };
-        let cnpg = with_risk(template(&[], &["cloudnative-pg"]));
+        let cnpg = with_risk(template(&["cloudnative-pg"]));
         let catalog = |kind: &str, extra: &str| {
             cluster(&format!(
                 "  imageCatalogRef: {{apiGroup: postgresql.cnpg.io, kind: {kind}, name: pg, major: 18}}\n{extra}"
@@ -1528,7 +1528,7 @@ mod tests {
 
     #[test]
     fn a_middleware_is_an_explicit_ip_allow_list_only() {
-        let app = template(&[], &["traefik"]);
+        let app = template(&["traefik"]);
         let prefix = format!(
             "{SAFE}---\napiVersion: traefik.io/v1alpha1\nkind: Middleware\nmetadata: {{name: admin}}\nspec:\n"
         );
@@ -1557,11 +1557,8 @@ mod tests {
             "{SAFE}---\napiVersion: gateway.networking.k8s.io/v1\nkind: HTTPRoute\nmetadata: {{name: app}}\n\
              spec:\n  hostnames: [app.example.com]\n  rules:\n    - backendRefs: [{{name: app, port: 80}}]\n"
         );
-        assert_eq!(safety(&template(&[], &["traefik"]), &route), []);
-        assert_breaks!(
-            safety(&template(&[], &[]), &route),
-            LintRule::HttpRouteProvider
-        );
+        assert_eq!(safety(&template(&["traefik"]), &route), []);
+        assert_breaks!(safety(&template(&[]), &route), LintRule::HttpRouteProvider);
     }
 
     #[test]
@@ -1571,12 +1568,12 @@ mod tests {
              annotations: {{cert-manager.io/cluster-issuer: issuer}}\nspec:\n  ingressClassName: traefik\n"
         );
         assert_eq!(
-            safety(&template(&[], &["traefik", "cert-manager"]), &manifest),
+            safety(&template(&["traefik", "cert-manager"]), &manifest),
             []
         );
-        let rules = safety(&template(&[], &["traefik"]), &manifest);
+        let rules = safety(&template(&["traefik"]), &manifest);
         assert_breaks!(rules, LintRule::ClusterIssuerProvider);
-        let rules = safety(&template(&[], &["cert-manager"]), &manifest);
+        let rules = safety(&template(&["cert-manager"]), &manifest);
         assert_breaks!(rules, LintRule::TraefikProvider);
     }
 
@@ -1762,7 +1759,7 @@ spec:
 
     /// The rules `manifest` breaks for a template with a risk that requires `provider`.
     fn database(manifest: &str, provider: &str) -> Vec<LintRule> {
-        safety(&with_risk(template(&[], &[provider])), manifest)
+        safety(&with_risk(template(&[provider])), manifest)
     }
 
     #[test]
@@ -1889,7 +1886,7 @@ spec:
         assert_eq!(database(&seaweed, provider), []);
         assert_breaks!(database(&seaweed, "moco"), LintRule::SeaweedProvider);
         assert_breaks!(
-            safety(&template(&[], &[provider]), &seaweed),
+            safety(&template(&[provider]), &seaweed),
             LintRule::SeaweedRisks
         );
         let tag = replace(&seaweed, &format!("seaweedfs{digest}"), "seaweedfs:4.55");
@@ -1998,7 +1995,7 @@ spec:
     };
 
     fn backup(case: Backup<'_>) -> Vec<LintRule> {
-        let template = template(&[], &[case.provider]);
+        let template = template(&[case.provider]);
         let mut doc = json!({
             "apiVersion": "psmdb.percona.com/v1",
             "kind": "PerconaServerMongoDBBackup",
@@ -2089,7 +2086,7 @@ spec:
         reason = "the backup spec is written as JSON"
     )]
     fn cluster_backup(backup: Option<serde_json::Value>) -> Vec<LintRule> {
-        let template = template(&[], &["percona-mongodb"]);
+        let template = template(&["percona-mongodb"]);
         let mut spec = json!({
             "image": format!("example.test/mongod{}", digest()),
             "initImage": format!("example.test/init{}", digest()),

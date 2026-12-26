@@ -20,14 +20,9 @@
       "type": "object"
     },
     "ApiVersion": {
+      "const": "catalog.zeabur.com/v4",
       "description": "The `apiVersion` of every component and template file.",
-      "oneOf": [
-        {
-          "const": "catalog.zeabur.com/v3",
-          "description": "`catalog.zeabur.com/v3`.",
-          "type": "string"
-        }
-      ]
+      "type": "string"
     },
     "Architecture": {
       "description": "A CPU architecture, as the node label `kubernetes.io/arch` names it.",
@@ -75,14 +70,9 @@
       ]
     },
     "ComponentKind": {
+      "const": "Component",
       "description": "The `kind` of a component file.",
-      "oneOf": [
-        {
-          "const": "Component",
-          "description": "`Component`.",
-          "type": "string"
-        }
-      ]
+      "type": "string"
     },
     "Contribution": {
       "additionalProperties": false,
@@ -279,26 +269,6 @@
         }
       ]
     },
-    "Generated": {
-      "additionalProperties": false,
-      "description": "A value of a chart release that an installer makes once.",
-      "properties": {
-        "generate": {
-          "$ref": "#/$defs/Generate",
-          "description": "How an installer makes it."
-        },
-        "path": {
-          "description": "Where it goes in the release's values: a dotted path, where a number indexes a list.",
-          "pattern": "^[^.]+(\\.[^.]+)*$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "path",
-        "generate"
-      ],
-      "type": "object"
-    },
     "Health": {
       "additionalProperties": false,
       "description": "A read-only check of an installed component.\n\nThe objects of `resource` are ready when kstatus [kstatus] finds them `Current`. kstatus\ncounts an object as `Current` when it has none of the conditions kstatus knows, so a check of\nsuch a kind, such as `APIService` or `GatewayClass`, names its `condition`.\n\n[kstatus]: https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md",
@@ -405,52 +375,37 @@
     },
     "Input": {
       "additionalProperties": false,
-      "description": "A value the person installing gives, or the installer generates into a Secret.",
+      "description": "A value the person installing gives, or the installer generates.",
+      "else": {
+        "required": [
+          "required",
+          "label",
+          "locales"
+        ]
+      },
+      "if": {
+        "required": [
+          "generate"
+        ]
+      },
       "oneOf": [
         {
           "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "required"
-                ]
-              },
-              {
-                "required": [
-                  "patches"
-                ]
-              },
-              {
-                "required": [
-                  "group"
-                ]
-              }
+            "required": [
+              "patches"
             ]
           },
           "required": [
-            "generate",
             "secretRef"
           ]
         },
         {
           "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "generate"
-                ]
-              },
-              {
-                "required": [
-                  "secretRef"
-                ]
-              }
+            "required": [
+              "secretRef"
             ]
           },
           "required": [
-            "required",
-            "label",
-            "locales",
             "patches"
           ]
         }
@@ -467,7 +422,7 @@
           "description": "How the installer makes it."
         },
         "group": {
-          "description": "The `name` of the template's group that a form shows it in. Absent puts it in the first\nblock, before the groups.",
+          "description": "The `name` of the form group that a form shows it in. Absent puts it in the first\nblock, before the groups.",
           "pattern": "^[a-z][A-Za-z0-9]*$",
           "type": "string"
         },
@@ -513,18 +468,74 @@
         "secretRef": {
           "$ref": "#/$defs/SecretRef",
           "default": null,
-          "description": "The Secret key in the template's namespace that a generated value is stored in.",
-          "not": {
-            "required": [
-              "namespace"
-            ]
-          }
+          "description": "The destination Secret key. Templates inherit the deployment namespace."
         }
       },
       "required": [
         "name",
         "description",
         "schema"
+      ],
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "group"
+              ]
+            },
+            {
+              "properties": {
+                "required": {
+                  "const": true
+                }
+              },
+              "required": [
+                "required"
+              ]
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "InputGroup": {
+      "additionalProperties": false,
+      "description": "A block of a form: the inputs whose `group` names it.",
+      "properties": {
+        "description": {
+          "description": "What the inputs of the block set, in English.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "label": {
+          "description": "A short title for the block, in English.",
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputLocale"
+          },
+          "description": "The label and description in other languages.",
+          "propertyNames": {
+            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "name": {
+          "description": "Its name, camelCase, as an input's `group` gives it.",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "description",
+        "locales"
       ],
       "type": "object"
     },
@@ -566,14 +577,9 @@
       "description": "The value of an input."
     },
     "ItemFormat": {
+      "const": "namespace",
       "description": "What a string item is.",
-      "oneOf": [
-        {
-          "const": "namespace",
-          "description": "The name of a namespace, an RFC 1123 label. Zeabur shows the list as a project picker.",
-          "type": "string"
-        }
-      ]
+      "type": "string"
     },
     "ItemSchema": {
       "additionalProperties": false,
@@ -705,19 +711,6 @@
         "license": {
           "description": "An SPDX expression.",
           "type": "string"
-        },
-        "licenseUrls": {
-          "additionalProperties": {
-            "format": "uri",
-            "pattern": "^https://",
-            "type": "string"
-          },
-          "description": "The URL of the text of each `LicenseRef-` licence in `license`, by its id.",
-          "propertyNames": {
-            "pattern": "^LicenseRef-[A-Za-z0-9.-]+$",
-            "type": "string"
-          },
-          "type": "object"
         },
         "locales": {
           "additionalProperties": {
@@ -950,6 +943,10 @@
           "minItems": 1,
           "type": "array"
         },
+        "release": {
+          "description": "The release to patch. Only components specify a release.",
+          "type": "string"
+        },
         "target": {
           "$ref": "#/$defs/Target",
           "description": "The object, as the file writes it. Absent in an input of a chart release, whose patch\nchanges the release's Helm values."
@@ -981,10 +978,6 @@
         "parent": {
           "$ref": "#/$defs/Parent",
           "description": "How an object names its parent. A controller owner reference wins over it; without\neither, the object is not placed."
-        },
-        "run": {
-          "$ref": "#/$defs/Run",
-          "description": "Marks its objects as runs: only the newest run of a parent and kind counts toward the\ntab's state."
         }
       },
       "required": [
@@ -1038,12 +1031,6 @@
       "description": "Kubernetes quantities by resource name.",
       "minProperties": 1,
       "properties": {
-        "cpu": {
-          "default": null,
-          "description": "CPU, such as `100m`.",
-          "minLength": 1,
-          "type": "string"
-        },
         "memory": {
           "default": null,
           "description": "Memory, such as `256Mi`.",
@@ -1161,20 +1148,6 @@
               "pattern": "^sha256:[a-f0-9]{64}$",
               "type": "string"
             },
-            "generated": {
-              "description": "Values an installer makes once, at the first install, and writes into the person's layer,\nso they never change.",
-              "items": {
-                "$ref": "#/$defs/Generated"
-              },
-              "type": "array"
-            },
-            "inputs": {
-              "description": "Values a person may set, one by one, each with a label. A form shows them in place of\n`settings` and writes each at the path of its patch into the person's own layer.",
-              "items": {
-                "$ref": "#/$defs/Input"
-              },
-              "type": "array"
-            },
             "name": {
               "description": "Its name in the file.",
               "pattern": "^[a-z0-9-]+$",
@@ -1195,30 +1168,9 @@
               "pattern": "^https://",
               "type": "string"
             },
-            "settings": {
-              "additionalProperties": true,
-              "description": "A JSON Schema (draft 2020-12) over the values a person may set. Zeabur draws its form\nfrom it and writes what a person sets into the person's own layer, a `HelmChartConfig`\nwith the release's name. `required` names a value a person sets before install.",
-              "type": "object"
-            },
-            "skipIfPresent": {
-              "default": [],
-              "description": "Skip it when these CRDs exist.",
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
             "type": {
               "const": "helm",
               "type": "string"
-            },
-            "unpinnedImages": {
-              "default": [],
-              "description": "Images, without tag, that the chart cannot pin by digest.",
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
             },
             "values": {
               "additionalProperties": true,
@@ -1300,12 +1252,10 @@
           "additionalProperties": false,
           "description": "Objects written in the file.",
           "properties": {
-            "inputs": {
-              "description": "Values a person may give, which patch the objects.",
-              "items": {
-                "$ref": "#/$defs/Input"
-              },
-              "type": "array"
+            "kubeVersion": {
+              "description": "The Kubernetes versions it installs on, as a `SemVer` range like the component's\n`kubeVersion`; the install leaves it out on others. Absent means every version.",
+              "minLength": 1,
+              "type": "string"
             },
             "manifests": {
               "description": "The objects, as YAML.",
@@ -1319,14 +1269,6 @@
             "namespace": {
               "description": "The namespace it installs into.",
               "type": "string"
-            },
-            "skipIfPresent": {
-              "default": [],
-              "description": "Skip it when these CRDs exist.",
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
             },
             "type": {
               "const": "inline",
@@ -1381,18 +1323,6 @@
       ],
       "type": "object"
     },
-    "Run": {
-      "additionalProperties": false,
-      "description": "Which objects of the kind are runs.",
-      "properties": {
-        "unlessSet": {
-          "description": "A field that makes the object a schedule rather than a run when it is set, such as a\nmariadb-operator `Backup`'s `spec.schedule`. Without it every object is a run.",
-          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
     "Scalar": {
       "anyOf": [
         {
@@ -1410,67 +1340,6 @@
         }
       ],
       "description": "A string, an integer or a boolean."
-    },
-    "Secret": {
-      "additionalProperties": false,
-      "description": "A Secret key an installer creates before the releases.\n\nWith `required`, a person gives the value. With `generate`, the installer makes it. With\nneither, a person may give it, and the installer otherwise creates the key empty.",
-      "not": {
-        "properties": {
-          "required": {
-            "const": true
-          }
-        },
-        "required": [
-          "required",
-          "generate"
-        ]
-      },
-      "properties": {
-        "description": {
-          "description": "What it is, in English.",
-          "minLength": 1,
-          "type": "string"
-        },
-        "generate": {
-          "$ref": "#/$defs/Generate",
-          "description": "How an installer makes the value."
-        },
-        "label": {
-          "description": "A short name for the field, in English.",
-          "maxLength": 40,
-          "minLength": 1,
-          "type": "string"
-        },
-        "locales": {
-          "additionalProperties": {
-            "$ref": "#/$defs/InputLocale"
-          },
-          "description": "The label and description in other languages.",
-          "propertyNames": {
-            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
-            "type": "string"
-          },
-          "type": "object"
-        },
-        "required": {
-          "description": "A person gives the value before install.",
-          "type": "boolean"
-        },
-        "secretRef": {
-          "$ref": "#/$defs/SecretRef",
-          "description": "The Secret key.",
-          "required": [
-            "namespace"
-          ]
-        }
-      },
-      "required": [
-        "secretRef",
-        "description",
-        "label",
-        "locales"
-      ],
-      "type": "object"
     },
     "SecretRef": {
       "additionalProperties": false,
@@ -1501,6 +1370,18 @@
       "additionalProperties": false,
       "description": "What a component's RBAC lets it do and what its namespaces must allow.",
       "properties": {
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Summary"
+          },
+          "default": {},
+          "description": "The summary in other languages.",
+          "propertyNames": {
+            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
+            "type": "string"
+          },
+          "type": "object"
+        },
         "podSecurity": {
           "$ref": "#/$defs/PodSecurity",
           "description": "The level its namespaces need."
@@ -1606,10 +1487,6 @@
           "description": "`metadata.name`.",
           "minLength": 1,
           "type": "string"
-        },
-        "version": {
-          "description": "The API version; absent for any.",
-          "type": "string"
         }
       },
       "required": [
@@ -1696,39 +1573,12 @@
     },
     "Work": {
       "additionalProperties": false,
-      "anyOf": [
-        {
-          "required": [
-            "requests"
-          ]
-        },
-        {
-          "required": [
-            "limits"
-          ]
-        },
-        {
-          "required": [
-            "use"
-          ]
-        }
-      ],
       "description": "One kind of work a component does.",
       "properties": {
-        "limits": {
-          "$ref": "#/$defs/Quantities",
-          "default": null,
-          "description": "The limits of each pod doing one unit of work."
-        },
         "name": {
           "description": "Its name.",
           "pattern": "^[a-z0-9-]+$",
           "type": "string"
-        },
-        "requests": {
-          "$ref": "#/$defs/Quantities",
-          "default": null,
-          "description": "The requests of each pod doing one unit of work."
         },
         "use": {
           "$ref": "#/$defs/Quantities",
@@ -1762,14 +1612,14 @@
       ]
     }
   },
-  "$id": "https://oss-catalog.zeabur.com/v3/schema/component.schema.json",
+  "$id": "https://oss-catalog.zeabur.com/v4/schema/component.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "One upstream project that a cluster administrator installs.",
   "properties": {
     "apiVersion": {
       "$ref": "#/$defs/ApiVersion",
-      "description": "`catalog.zeabur.com/v3`."
+      "description": "`catalog.zeabur.com/v4`."
     },
     "architectures": {
       "description": "The CPU architectures of the nodes it runs on, as the node label `kubernetes.io/arch`\nnames them. Absent means every architecture the catalog tests.",
@@ -1801,11 +1651,44 @@
       "type": "array",
       "uniqueItems": true
     },
+    "groups": {
+      "description": "The blocks a form shows inputs in, in order, after the inputs without a `group`.",
+      "items": {
+        "$ref": "#/$defs/InputGroup"
+      },
+      "type": "array"
+    },
     "health": {
       "default": [],
       "description": "Read-only checks of an installed component.",
       "items": {
         "$ref": "#/$defs/Health"
+      },
+      "type": "array"
+    },
+    "inputs": {
+      "default": [],
+      "description": "Values a person gives or the installer generates.",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/Input"
+          }
+        ],
+        "properties": {
+          "patches": {
+            "items": {
+              "required": [
+                "release"
+              ]
+            }
+          },
+          "secretRef": {
+            "required": [
+              "namespace"
+            ]
+          }
+        }
       },
       "type": "array"
     },
@@ -1871,13 +1754,6 @@
       "$ref": "#/$defs/Resources",
       "default": null,
       "description": "What it needs beyond its measured idle use."
-    },
-    "secrets": {
-      "description": "The Secrets an installer creates before the releases: given by a person, or generated.",
-      "items": {
-        "$ref": "#/$defs/Secret"
-      },
-      "type": "array"
     },
     "security": {
       "$ref": "#/$defs/Security",

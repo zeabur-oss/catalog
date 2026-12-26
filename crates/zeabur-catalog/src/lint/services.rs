@@ -31,7 +31,7 @@ mod tests {
 
     /// The rules the objects of `manifest` break of all the lint rules.
     fn rules(manifest: &str) -> Vec<LintRule> {
-        let template = template(&[], &[]);
+        let template = template(&[]);
         let subject = super::super::tests::subject(&template);
         super::super::lint(&subject, &docs(manifest))
             .into_iter()
@@ -67,14 +67,11 @@ mod tests {
         assert_eq!(rules(&manifest), []);
         let [app] = services(&manifest).try_into().unwrap();
         assert_eq!(app.name, "app");
-        assert_eq!(app.pod_security, PodSecurity::Restricted);
         assert_eq!(
-            app.ports,
-            [Port {
-                name: "http".to_owned(),
-                port: 80
-            }]
+            derive(&docs(&manifest)).pod_security,
+            Some(PodSecurity::Restricted)
         );
+        assert_eq!(app.ports, [Port { port: 80 }]);
         assert_eq!(app.resources.requests.cpu, "10m");
         assert_eq!(app.resources.limits.memory, "32Mi");
     }
@@ -199,13 +196,19 @@ mod tests {
     #[test]
     fn a_pod_that_needs_baseline_is_a_baseline_service() {
         let root = replace(SAFE, "runAsNonRoot: true", "runAsNonRoot: false");
-        assert_eq!(services(&root)[0].pod_security, PodSecurity::Baseline);
+        assert_eq!(
+            derive(&docs(&root)).pod_security,
+            Some(PodSecurity::Baseline)
+        );
         let host = replace(
             SAFE,
             "automountServiceAccountToken: false",
             "automountServiceAccountToken: false\n      hostNetwork: true",
         );
-        assert_eq!(services(&host)[0].pod_security, PodSecurity::Privileged);
+        assert_eq!(
+            derive(&docs(&host)).pod_security,
+            Some(PodSecurity::Privileged)
+        );
     }
 
     #[test]
@@ -224,13 +227,7 @@ spec:
 ";
         let [db] = services(manifest).try_into().unwrap();
         assert_eq!(db.name, "db");
-        assert_eq!(
-            db.ports,
-            [Port {
-                name: "mysql".to_owned(),
-                port: 3306
-            }]
-        );
+        assert_eq!(db.ports, [Port { port: 3306 }]);
         assert_eq!(db.resources.limits.cpu, "1");
         assert_eq!(db.resources.limits.memory, "1Gi");
     }

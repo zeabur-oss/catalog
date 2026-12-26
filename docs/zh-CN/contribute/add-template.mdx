@@ -26,7 +26,7 @@ description: 创建符合模板标准的模板，完成本地检查并提交 Pul
 按照[模板标准](../reference/template-standards.mdx)检查模板：
 
 - 固定镜像版本。
-- 符合 Restricted Pod Security，或把服务列在 `security.baseline`，并用一项风险说明原因。
+- 符合 Restricted Pod Security，或把服务列在 `config/lint.yaml` → `templates.<id>.baseline`，并用一项风险说明原因。
 - 为没有登录功能的服务添加入站 NetworkPolicy。
 - 设置资源上限。
 - 为有状态的数据提供备份。

@@ -23,14 +23,14 @@ description: 客户端渲染模板前要做的检查、怎样判断模板需要�
 | 提供的每个值都要符合该输入字段的 `schema`：`type`、`enum`、`maxLength`、`minimum`、`maximum` 和 `pattern` | `invalid-value` | `input` |
 | 提供的每个名称都是模板里的输入字段 | `unknown-input` | `input` |
 
-pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 读法都一样的语法：ASCII 字符、由字符和范围组成的方括号字符类（例如 `[a-z0-9_-]`）、分组 `( )` 和 `(?: )`、`|`、重复 `?`、`*`、`+`、`{n}`、`{n,}` 和 `{n,m}`（次数最多 1000），以及 `^` 和 `$`。每个 pattern 都以 `^` 开头、`$` 结尾，匹配整个值。特殊字符要用 `\` 转义，字符类里的 `]` 一律要转义。其他写法，例如 `.`、否定字符类 `[^...]`、重复再重复（例如 `a++`）、`\d`、`\s`、`\w`、`\b`、`\p{...}`、标志和命名分组，这几种引擎的读法不同，目录的检查会拒绝。
+pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 读法都一样的语法：ASCII 字符、由字符和范围组成的方括号字符类（例如 `[a-z0-9_-]`）、分组 `( )` 和 `(?: )`、`|`、重复 `?`、`*`、`+`、`{n}`、`{n,}` 和 `{n,m}`（次数最多 1000），以及 `^` 和 `$`。每个 pattern 都以 `^` 开头。要匹配整个值，请用 `$` 结尾。特殊字符要用 `\` 转义，字符类里的 `]` 一律要转义。其他写法，例如 `.`、否定字符类 `[^...]`、重复再重复（例如 `a++`）、`\d`、`\s`、`\w`、`\b`、`\p{...}`、标志和命名分组，这几种引擎的读法不同，目录的检查会拒绝。
 
 有多项检查不通过时，客户端报告其中一项即可。每个测试用例只违反一条规则，所以检查顺序不影响结果。
 
 ## 渲染
 
 1. 读出 `manifests.yaml` 的对象。空的 YAML 文档不算对象。
-2. 按 `inputs` 的顺序，为每个有值的输入找出每个修补 `target` 指向的对象。比对的是文件原本写的对象：`kind` 和 `metadata.name` 相同，`apiVersion` 的组等于 `group`（核心组没有组），写了 `version` 时版本也要相同。target 也可以指向自动生成输入的 Secret：`kind: Secret`、不写 `group`，名称是它 `secretRef` 的名称。
+2. 按 `inputs` 的顺序，为每个有值的输入找出每个修补 `target` 指向的对象。比对的是文件原本写的对象：`kind` 和 `metadata.name` 相同，`apiVersion` 的组等于 `group`（核心组没有组）。target 也可以指向自动生成输入的 Secret：`kind: Secret`、不写 `group`，名称是它 `secretRef` 的名称。
 3. 按同样的顺序，以 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 应用修补，每个值是字符串 `$value` 的 `value` 换成输入的值；较长的字符串 `value` 里夹着的 `$value` 换成值的文本，例如布尔值写成 `true`、整数写成 `3`。修补自动生成输入的 Secret，只会改客户端给这个 Secret 的名称。没有值的输入不应用任何修补，对象保留 `manifests.yaml` 写的内容。
 4. 把每个对象的 `metadata.namespace` 设为命名空间。
 
@@ -77,7 +77,7 @@ CRD 名称的格式是 `<plural>.<group>`，例如 `clusters.postgresql.cnpg.io`
 
 ## 测试用例
 
-上面每条规则在 `conformance/template/` 都有一个用例。这个目录在仓库里，也包含在 `bundle.tar.gz` 中，所以固定某个 catalog commit 或版本的客户端，读到的就是那个版本的用例。格式定义在 [`schema/v3/template-case.schema.json`](../../../schema/v3/template-case.schema.json)。用例分为三种。
+上面每条规则在 `conformance/template/` 都有一个用例。这个目录在仓库里，也包含在 `bundle.tar.gz` 中，所以固定某个 catalog commit 或版本的客户端，读到的就是那个版本的用例。格式定义在 [`schema/v4/template-case.schema.json`](../../../schema/v4/template-case.schema.json)。用例分为三种。
 
 渲染用例有 `manifests`：
 

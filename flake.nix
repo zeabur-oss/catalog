@@ -73,24 +73,11 @@
           inherit pkgs;
           components = ./components;
         };
-        # The static API of the release: api-v<N>.tar.gz holds this directory. It renders from
-        # the charts only; a chart or manifest that is not there fails the build.
-        api =
-          pkgs.runCommand "catalog-api-${version}"
-            {
-              nativeBuildInputs = [
-                zeabur-catalog
-                pkgs.kubernetes-helm
-              ];
-            }
-            ''
-              export HOME=$TMPDIR
-              cp -r ${charts} $TMPDIR/cache
-              chmod -R u+w $TMPDIR/cache
-              cd ${self}
-              zeabur-catalog api --version ${version} --commit ${commit} \
-                --cache $TMPDIR/cache --offline --out $out
-            '';
+        # Publishing declarations needs no chart downloads.
+        api = pkgs.runCommand "catalog-api-${version}" { nativeBuildInputs = [ zeabur-catalog ]; } ''
+          cd ${self}
+          zeabur-catalog api --version ${version} --commit ${commit} --out $out
+        '';
         # The schemas that zeabur-catalog render checks objects with, for the versions of
         # config/kubernetes.yaml. kubeconform asks only for the names that end in a version. The
         # versions are part of the name, so that Nix fetches again when they change. Then set hash
@@ -170,8 +157,8 @@
             cd src
             zeabur-catalog crosscheck --out crosscheck.json
             tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u+w,go-w,a+rX \
-              -c crosscheck.json conformance schema/v3/select-case.schema.json \
-              schema/v3/template-case.schema.json LICENSE README.md |
+              -c crosscheck.json conformance schema/v4/select-case.schema.json \
+              schema/v4/template-case.schema.json LICENSE README.md |
               gzip -9n > bundle.tar.gz
             mkdir $out
             cp bundle.tar.gz $out/

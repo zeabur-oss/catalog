@@ -1,8 +1,8 @@
 {
   "id": "falco",
-  "sourceDigest": "h1:OGfKNAStYU6PDFmTr8X0NrvcdYhBWRjeWFHKXeLZDQk=",
+  "sourceDigest": "h1:jqQtJXeK6RAl7AHfAR5Sfq2VMaA2MC2dsJjY2xUaCOU=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "helmCharts": [
         "falco"
@@ -66,11 +66,14 @@
       },
       {
         "chart": "oci://ghcr.io/falcosecurity/charts/falco",
-        "chartDigest": "sha256:0e1fb8c9a069659f19427ee96695416dc4152bb43c8fd5234108dd05c34ef3b1",
+        "chartDigest": "sha256:08cd4fd501f12b33c8220886a595bb0cc6a6b5bf9713b5fad9e3381148409d6f",
         "name": "falco",
         "namespace": "falco",
         "type": "helm",
         "values": {
+          "customRules": {
+            "zz-zeabur-known-callers.yaml": "# Images that connect to the Kubernetes API, as Falco reports them, for the rule\n# \"Contact K8S API Server From Container\".\n- list: zeabur_known_api_callers\n  items:\n    - docker.dragonflydb.io/dragonflydb/operator\n    - docker.io/chrislusf/seaweedfs-operator\n    - docker.io/falcosecurity/falcosidekick\n    - docker.io/library/traefik\n    - docker.io/longhornio/csi-attacher\n    - docker.io/longhornio/csi-provisioner\n    - docker.io/longhornio/csi-resizer\n    - docker.io/longhornio/csi-snapshotter\n    - docker.io/longhornio/longhorn-manager\n    - docker.io/longhornio/support-bundle-kit\n    - docker.io/percona/percona-server-mongodb-operator\n    - docker.io/rancher/local-path-provisioner\n    - docker.io/rancher/system-upgrade-controller\n    - docker.io/tailscale/k8s-operator\n    - docker.io/tailscale/tailscale\n    - docker.io/victoriametrics/operator\n    - docker.io/victoriametrics/vlagent\n    - docker.io/victoriametrics/vmagent\n    - ghcr.io/cloudnative-pg/cloudnative-pg\n    - ghcr.io/cloudnative-pg/plugin-barman-cloud\n    - ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar\n    - ghcr.io/cybozu-go/moco\n    - ghcr.io/cybozu-go/moco-backup\n    - ghcr.io/external-secrets/external-secrets\n    - ghcr.io/k8up-io/k8up\n    - ghcr.io/kedacore/http-add-on-interceptor\n    - ghcr.io/kedacore/http-add-on-operator\n    - ghcr.io/kedacore/http-add-on-scaler\n    - ghcr.io/kedacore/keda\n    - ghcr.io/kedacore/keda-admission-webhooks\n    - ghcr.io/kedacore/keda-metrics-apiserver\n    - ghcr.io/keel-hq/keel\n    - ghcr.io/mariadb-operator/mariadb-operator\n    - ghcr.io/stakater/reloader\n    - ghcr.io/victoriametrics/sync-job\n    - ghcr.io/zeabur-oss/builder\n    - mirror.gcr.io/aquasec/trivy-operator\n    - quay.io/jetstack/cert-manager-controller\n    - quay.io/jetstack/cert-manager-startupapicheck\n    - quay.io/jetstack/cert-manager-webhook\n    - registry.k8s.io/autoscaling/vpa-recommender\n    - registry.k8s.io/kube-state-metrics/kube-state-metrics\n    # Zeabur OSS itself is no catalog component, but it installs Falco and uses the API too.\n    - ghcr.io/zeabur-oss/identity\n    - ghcr.io/zeabur-oss/zeabur\n# These are a database and its pooler, so only the path of CloudNativePG's program counts.\n- macro: user_known_contact_k8s_api_server_activities\n  condition: >\n    or (container.image.repository in (zeabur_known_api_callers))\n    or (container.image.repository in (ghcr.io/cloudnative-pg/pgbouncer, ghcr.io/cloudnative-pg/postgresql)\n    and proc.exepath = /controller/manager)\n  override: {condition: append}\n# Shells that PostgreSQL starts in a CloudNativePG database, for the rule \"Run shell\n# untrusted\". Each entry is the whole command line. Images on Debian trixie start\n# \"sh -c -- \", older ones \"sh -c \".\n- macro: user_shell_container_exclusions\n  condition: >\n    or (container.image.repository = ghcr.io/cloudnative-pg/postgresql\n    and proc.pname = postgres\n    and (proc.cmdline regex \"^sh -c (-- )?/controller/manager wal-archive --log-destination /controller/log/postgres[.]json pg_wal/([0-9A-F]{24}([.]partial|[.][0-9A-F]{8}[.]backup)?|[0-9A-F]{8}[.]history)$\"\n    or proc.cmdline regex \"^sh -c (-- )?/controller/manager wal-restore --log-destination /controller/log/postgres[.]json ([0-9A-F]{24} pg_wal/RECOVERYXLOG|[0-9A-F]{8}[.]history pg_wal/RECOVERYHISTORY)$\"\n    or proc.cmdline in (\"sh -c -- locale -a\", \"sh -c -- false\", \"sh -c false\")))\n  override: {condition: append}\n# Longhorn's instance manager empties the log of its iSCSI daemon at each start, for\n# the rule \"Clear Log Activities\".\n- macro: allowed_clear_log_files\n  condition: >\n    or (container.image.repository = docker.io/longhornio/longhorn-instance-manager\n    and proc.pexepath = /usr/local/bin/longhorn-instance-manager\n    and proc.cmdline = \"tee /var/log/tgtd.log\"\n    and fd.name = /var/log/tgtd.log)\n  override: {condition: append}\n# iscsiadm loads the kernel's iSCSI modules when Longhorn attaches the first volume after\n# a start of the node. This rule has no macro, only a list that frees a whole image.\n- rule: Linux Kernel Module Injection Detected\n  condition: >\n    and not (container.image.repository = docker.io/longhornio/longhorn-instance-manager\n    and proc.exepath = /usr/sbin/iscsiadm\n    and proc.aexepath[2] = /usr/local/bin/longhorn-instance-manager\n    and proc.cmdline regex \"^iscsiadm -m discovery -t sendtargets -p [0-9a-f.:]+$\")\n  override: {condition: append}"
+          },
           "driver": {
             "kind": "modern_ebpf"
           },
@@ -126,62 +129,21 @@
             }
           }
         },
-        "version": "9.2.1"
+        "version": "9.2.2"
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "读取 Pod 和节点的元数据，补充告警内容。falcosidekick 可在所有命名空间写入 PolicyReport。"
+        },
+        "zh-TW": {
+          "summary": "讀取 Pod 和節點的中繼資料，補充警示內容。falcosidekick 可在所有命名空間寫入 PolicyReport。"
+        }
+      },
       "podSecurity": "privileged",
       "summary": "Reads pod and node metadata to enrich alerts; falcosidekick writes PolicyReports in every namespace.\n"
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "falco",
-        "namespace": "falco",
-        "name": "falco",
-        "kind": "DaemonSet",
-        "containers": [
-          {
-            "name": "falco",
-            "requests": {
-              "cpu": "50m",
-              "memory": "128Mi"
-            },
-            "limits": {
-              "cpu": "1",
-              "memory": "768Mi"
-            }
-          }
-        ],
-        "initContainers": [
-          {
-            "name": "falcoctl-artifact-install"
-          }
-        ]
-      },
-      {
-        "release": "falco",
-        "namespace": "falco",
-        "name": "falco-falcosidekick",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "falcosidekick",
-            "requests": {
-              "cpu": "10m",
-              "memory": "32Mi"
-            },
-            "limits": {
-              "memory": "128Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

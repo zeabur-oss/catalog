@@ -1,8 +1,8 @@
 {
   "id": "blackbox-exporter",
-  "sourceDigest": "h1:UdNLBnf5HSfSWL+WKCG6OpcdnURiEt8ujHJoAIbthPk=",
+  "sourceDigest": "h1:mnF27p7E7lfcWlve/vehr6EPaI6AdxUHaT/Un0IxNcE=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "helmCharts": [
         "prometheus-blackbox-exporter"
@@ -43,7 +43,7 @@
     "releases": [
       {
         "chart": "oci://ghcr.io/prometheus-community/charts/prometheus-blackbox-exporter",
-        "chartDigest": "sha256:dff2a707004310c712745e884f548c4c63e6af43be14b831673b519b530c0fe8",
+        "chartDigest": "sha256:1e1311a073a0b32c1ec8cf37b5066c583a2915facce39322ef047bf2ee1a260e",
         "name": "blackbox-exporter",
         "namespace": "observability",
         "type": "helm",
@@ -72,7 +72,7 @@
           "image": {
             "registry": "quay.io",
             "repository": "prometheus/blackbox-exporter",
-            "tag": "v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13"
+            "tag": "v0.30.0@sha256:d3ba6493692667093eba46635d7ab4ea31bc462825572990faac0bb824bdbd95"
           },
           "podSecurityContext": {
             "seccompProfile": {
@@ -89,7 +89,7 @@
             }
           }
         },
-        "version": "11.20.2"
+        "version": "12.2.0"
       }
     ],
     "requires": [
@@ -98,34 +98,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "没有 API 访问权限，只会主动向外探测。"
+        },
+        "zh-TW": {
+          "summary": "沒有 API 存取權，只會主動對外探測。"
+        }
+      },
       "podSecurity": "restricted",
       "summary": "Has no API access and only makes outbound probes."
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "blackbox-exporter",
-        "namespace": "observability",
-        "name": "blackbox-exporter-prometheus-blackbox-exporter",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "blackbox-exporter",
-            "requests": {
-              "cpu": "10m",
-              "memory": "16Mi"
-            },
-            "limits": {
-              "memory": "64Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

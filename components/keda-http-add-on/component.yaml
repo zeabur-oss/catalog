@@ -1,7 +1,7 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Scales HTTP services on request rate, including to zero; the interceptor holds
 # the first request while the workload wakes.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: KEDA HTTP Add-on
@@ -27,12 +27,6 @@ releases:
     chart: keda-add-ons-http
     version: 0.16.0
     chartDigest: sha256:363f7250851f948661f7301c7e3bcb33c2cf19f4e26e2247f71ae61d339abe82
-    # The chart writes each image as <name>:<images.tag> and also puts
-    # images.tag in labels, so no value can add a digest.
-    unpinnedImages:
-      - ghcr.io/kedacore/http-add-on-operator
-      - ghcr.io/kedacore/http-add-on-scaler
-      - ghcr.io/kedacore/http-add-on-interceptor
     values:
       # The chart's pod context lacks runAsNonRoot and seccomp, which Pod Security restricted requires.
       podSecurityContext:
@@ -59,4 +53,9 @@ detection:
 
 security:
   summary: Reads HTTPScaledObjects, Services and EndpointSlices cluster-wide; creates ScaledObjects.
+  locales:
+    zh-TW:
+      summary: "可讀取整個叢集的 HTTPScaledObject、Service 和 EndpointSlice，並建立 ScaledObject。"
+    zh-CN:
+      summary: "可读取整个集群的 HTTPScaledObject、Service 和 EndpointSlice，并创建 ScaledObject。"
   podSecurity: restricted

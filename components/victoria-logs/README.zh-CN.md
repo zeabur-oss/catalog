@@ -1,6 +1,6 @@
 ## 简介
 
-VictoriaLogs 保存并搜索容器日志。每个节点上的采集器读取容器日志，发送到同一个日志存储服务。日志保留 14 天，累积到 10 Gi 卷的 8 GiB 时，保留的天数会更少。
+VictoriaLogs 保存并搜索容器日志。每个节点上的采集器读取容器日志，发送到同一个日志存储服务。日志保留 14 天，10 GiB 的卷快满时，保留的天数会更少。
 
 想在服务的日志中看到**历史记录**（已经不存在的副本的日志）时，就安装它。需要 Kubernetes 1.34 以上，以及 VictoriaMetrics operator。
 
@@ -18,6 +18,15 @@ curl localhost:9428/select/logsql/query -d 'query=kubernetes.pod_namespace:shop'
 ```
 
 查询语法详见[查询指南](https://docs.victoriametrics.com/victorialogs/querying/)。
+
+### 调整磁盘大小
+
+安装时可以设置**磁盘大小**，之后也能扩大。已经创建的卷会怎样，取决于它的存储类：
+
+- **Longhorn** 会扩大卷，数据保留。
+- **local-path** 无法扩大卷。Operator 会拒绝新的大小，并把存储服务标为 `failed`。服务会继续运行，但在改回原来的大小之前，不会应用其他变更。想在这里保留更多日志，要先移除组件、删除卷，再用更大的值重新安装，已保存的日志会一并删除。
+
+卷不能缩小。设置更小的值时，Operator 也会拒绝，结果相同。
 
 ## 移除
 

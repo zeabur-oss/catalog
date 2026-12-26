@@ -1,8 +1,8 @@
 {
   "id": "cloudnative-pg",
-  "sourceDigest": "h1:DcjGCj64gXHNGDDPXe/5uNb/Ukmv0VcvwxzR5E1eG98=",
+  "sourceDigest": "h1:0TJ1W9sGVDHu0w+4Prdk9W3AovTEAL0qp6l2oHxkpyE=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "crds": [
         "clusters.postgresql.cnpg.io",
@@ -89,8 +89,7 @@
             "kind": "Cluster",
             "path": "spec.cluster.name"
           }
-        },
-        "run": {}
+        }
       }
     ],
     "provides": {
@@ -99,7 +98,7 @@
     "releases": [
       {
         "chart": "cloudnative-pg",
-        "chartDigest": "sha256:9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887655960",
+        "chartDigest": "sha256:993da831f6ef8dd38b8d22da88a4c21fc4d5a520c02a1ceee4cde4f593e77c3c",
         "name": "cloudnative-pg",
         "namespace": "cnpg-system",
         "releaseName": "cnpg",
@@ -111,7 +110,7 @@
           },
           "image": {
             "repository": "ghcr.io/cloudnative-pg/cloudnative-pg",
-            "tag": "1.30.1@sha256:923c267ec29636db3bee20f993d0ec4973fa22998e1adad37da79e4d32b5bc07"
+            "tag": "1.31.0@sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e"
           },
           "monitoring": {
             "grafanaDashboard": {
@@ -129,7 +128,7 @@
             }
           }
         },
-        "version": "0.29.2"
+        "version": "0.30.0"
       },
       {
         "chart": "plugin-barman-cloud",
@@ -145,7 +144,7 @@
           "image": {
             "registry": "ghcr.io",
             "repository": "cloudnative-pg/plugin-barman-cloud",
-            "tag": "v0.15.1@sha256:c75acad19a36e8176cfe2885761ff1b836c6ef977d7257e298c99a28b5c302ef"
+            "tag": "v0.16.0@sha256:6404a416718bd7aad943c67a25a7bb20d0558b43edfeab0bf167f013ca435882"
           },
           "resources": {
             "limits": {
@@ -160,7 +159,7 @@
         "version": "0.9.0"
       },
       {
-        "manifests": "apiVersion: postgresql.cnpg.io/v1\nkind: ClusterImageCatalog\nmetadata:\n  name: postgresql-standard-trixie\nspec:\n  images:\n  - major: 16\n    image: ghcr.io/cloudnative-pg/postgresql:16.16-202611300810-standard-trixie@sha256:fd5815e556d77de35e1a01ebbbdd6a3b51912a96f512ce54588de053701c90d0\n  - major: 17\n    image: ghcr.io/cloudnative-pg/postgresql:17.12-202611300810-standard-trixie@sha256:1c5cf41945f978ab5d0147b48f73f5b39baa06c6c7e369726a25645c69db834f\n  - major: 18\n    image: ghcr.io/cloudnative-pg/postgresql:18.7-202611300810-standard-trixie@sha256:642f8994614f9cd395c59d29092d2c4b6e8d36694b27c76f16a3a5fecfb0343d\n  - major: 19\n    image: ghcr.io/cloudnative-pg/postgresql:19.0-202611300810-standard-trixie@sha256:9a7265791a44b34f03d87782b3e727b2b5ced6e0cad518ed14818bd25265a587\n",
+        "manifests": "apiVersion: postgresql.cnpg.io/v1\nkind: ClusterImageCatalog\nmetadata:\n  name: postgresql-standard-trixie\nspec:\n  images:\n  - major: 16\n    image: ghcr.io/cloudnative-pg/postgresql:16.16-202612210809-standard-trixie@sha256:d113a4d06ea216c8a52a971f538f73008a94c5ddcc717617c5496b3ea6501264\n  - major: 17\n    image: ghcr.io/cloudnative-pg/postgresql:17.12-202612210809-standard-trixie@sha256:dc2d793bc3dcadc6b956ebe666f0f16e56e8112feda6d3940b9f7d6f37cd7e8b\n  - major: 18\n    image: ghcr.io/cloudnative-pg/postgresql:18.7-202612210809-standard-trixie@sha256:098d55e73d851849dc7eb0cc4d7f2c93c33c57696bcccccedbde746641e21b54\n  - major: 19\n    image: ghcr.io/cloudnative-pg/postgresql:19.0-202612210809-standard-trixie@sha256:3cf030e4f55fe5cc8f1ca8b8cd8ae0de8f6a3e532500a6d6e4c13131e99f559c\n",
         "name": "image-catalog",
         "namespace": "cnpg-system",
         "type": "inline"
@@ -172,53 +171,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "在所有命名空间管理 Cluster 的 Pod、Service、Secret 和 PVC。"
+        },
+        "zh-TW": {
+          "summary": "在所有命名空間管理 Cluster 的 Pod、Service、Secret 和 PVC。"
+        }
+      },
       "podSecurity": "restricted",
       "summary": "Manages pods, Services, Secrets and PVCs for Clusters in every namespace."
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "cloudnative-pg",
-        "namespace": "cnpg-system",
-        "name": "cnpg-cloudnative-pg",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "manager",
-            "requests": {
-              "cpu": "10m",
-              "memory": "56Mi"
-            },
-            "limits": {
-              "memory": "256Mi"
-            }
-          }
-        ]
-      },
-      {
-        "release": "plugin-barman-cloud",
-        "namespace": "cnpg-system",
-        "name": "plugin-barman-cloud",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "barman-cloud",
-            "requests": {
-              "cpu": "10m",
-              "memory": "32Mi"
-            },
-            "limits": {
-              "memory": "128Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

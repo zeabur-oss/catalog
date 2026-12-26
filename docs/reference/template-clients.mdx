@@ -23,14 +23,14 @@ The client checks the options before it renders. When a check fails, it renders 
 | Each given value fits the `schema` of its input: its `type`, `enum`, `maxLength`, `minimum`, `maximum` and `pattern` | `invalid-value` | `input` |
 | Each given name is an input of the template | `unknown-input` | `input` |
 
-A pattern uses only the syntax that RE2, Rust's `regex` crate and JavaScript read the same way: ASCII characters, bracket classes of characters and ranges such as `[a-z0-9_-]`, groups `( )` and `(?: )`, `|`, the repetitions `?`, `*`, `+`, `{n}`, `{n,}` and `{n,m}` with counts up to 1000, and `^` and `$`. Every pattern starts with `^` and ends with `$`, so it matches the whole value. Escape a special character with `\`, and always escape `]` inside a class. The catalog's check refuses every other construct, such as `.`, negated classes `[^...]`, a repetition of a repetition such as `a++`, `\d`, `\s`, `\w`, `\b`, `\p{...}`, flags and named groups, because these engines read them differently.
+A pattern uses only the syntax that RE2, Rust's `regex` crate and JavaScript read the same way: ASCII characters, bracket classes of characters and ranges such as `[a-z0-9_-]`, groups `( )` and `(?: )`, `|`, the repetitions `?`, `*`, `+`, `{n}`, `{n,}` and `{n,m}` with counts up to 1000, and `^` and `$`. Every pattern starts with `^`. End it with `$` for a whole-value match. Escape a special character with `\`, and always escape `]` inside a class. The catalog's check refuses every other construct, such as `.`, negated classes `[^...]`, a repetition of a repetition such as `a++`, `\d`, `\s`, `\w`, `\b`, `\p{...}`, flags and named groups, because these engines read them differently.
 
 When several checks fail, the client reports one of them. Each case breaks one rule, so the order doesn't change the result.
 
 ## Render
 
 1. Read the objects of `manifests.yaml`. An empty YAML document isn't an object.
-2. For each input with a value, in the order of `inputs`, find the object of each patch `target` among the objects as the file writes them: the same `kind` and `metadata.name`, the group of `apiVersion` equal to `group` (none for the core group), and, when `version` is given, the same version. A target may also name the Secret of a generated input: `kind: Secret`, no `group`, and the name in its `secretRef`.
+2. For each input with a value, in the order of `inputs`, find the object of each patch `target` among the objects as the file writes them: the same `kind` and `metadata.name`, the group of `apiVersion` equal to `group` (none for the core group). A target may also name the Secret of a generated input: `kind: Secret`, no `group`, and the name in its `secretRef`.
 3. Apply the patches in that order as [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902), with each `value` that is the string `$value` set to the input's value, and `$value` inside a longer string `value` set to the value as text, such as `true` or `3` for a boolean or an integer. A patch of a generated input's Secret changes only the name the client gives that Secret. An input without a value applies nothing, so the objects keep what `manifests.yaml` says.
 4. Set `metadata.namespace` of every object to the namespace.
 
@@ -77,7 +77,7 @@ For each block, show `locales.<language>` when the reader's language is a key th
 
 ## Test cases
 
-`conformance/template/` has one case for each rule above. The directory is in the repository and in `bundle.tar.gz`, so a client that pins a catalog commit or release reads the cases of that version. [`schema/v3/template-case.schema.json`](../../schema/v3/template-case.schema.json) defines the format. There are three kinds of case.
+`conformance/template/` has one case for each rule above. The directory is in the repository and in `bundle.tar.gz`, so a client that pins a catalog commit or release reads the cases of that version. [`schema/v4/template-case.schema.json`](../../schema/v4/template-case.schema.json) defines the format. There are three kinds of case.
 
 A render case has `manifests`:
 

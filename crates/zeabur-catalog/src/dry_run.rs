@@ -22,7 +22,7 @@ use zeabur_catalog_format::input::Scalar;
 use zeabur_catalog_format::problem::{DryRunProblem, FieldPath, Problem};
 
 use self::server::{ApiServer, Kubectl};
-use crate::render::{documents, kube_versions};
+use crate::render::{documents, installs_on, kube_versions};
 
 /// The name of the second instance of a template with a `name` input.
 const SECOND_NAME: &str = "second";
@@ -142,7 +142,7 @@ pub(crate) fn dry_run(root: &Path, render: &Path) -> Result<Vec<Problem>, String
         })?;
     let dir = render.join(version);
     let mut plan = Plan::default();
-    components(&catalog, &dir, &mut plan)?;
+    components(&catalog, version, &dir, &mut plan)?;
     templates(&catalog, &dir, &mut plan)?;
     prepare(&plan, &server.kubectl)?;
     let problems = send(&plan.sends, &server.kubectl)?;
@@ -169,12 +169,16 @@ pub(crate) fn stream<'a>(docs: impl IntoIterator<Item = &'a str>) -> String {
     })
 }
 
-/// Adds every release rendered under `dir`.
-fn components(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), String> {
+/// Adds every release rendered under `dir` for the Kubernetes `version`.
+fn components(catalog: &Catalog, version: &str, dir: &Path, plan: &mut Plan) -> Result<(), String> {
     for (id, component) in &catalog.components {
         let file = Path::new("components").join(id).join("component.yaml");
         let accounts = default_accounts(component);
-        for release in accounts.iter().chain(&component.releases) {
+        for release in accounts
+            .iter()
+            .chain(&component.releases)
+            .filter(|r| installs_on(r, version))
+        {
             let (Some(name), Some(namespace)) = (release.name(), release.namespace()) else {
                 continue;
             };
@@ -216,13 +220,8 @@ fn templates(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), Strin
         let run = crate::render::template::e2e(id, template)?;
         let services = zeabur_catalog_engine::template::services(id, template)
             .map_err(|e| format!("templates/{id}: {e}"))?
-            .services;
-        let level = services
-            .iter()
-            .map(|s| s.pod_security)
-            .max()
-            .unwrap_or(PodSecurity::Restricted)
-            .as_str();
+            .pod_security;
+        let level = services.unwrap_or(PodSecurity::Restricted).as_str();
         let namespace = json!({
             "apiVersion": "v1",
             "kind": "Namespace",

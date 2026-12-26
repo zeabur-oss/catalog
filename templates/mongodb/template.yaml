@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/template.schema.json
 # The Percona Server for MongoDB image is SSPL-1.0
 # (https://www.mongodb.com/legal/licensing/server-side-public-license); read
 # section 13 on service-offering obligations before you offer this to others.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: MongoDB

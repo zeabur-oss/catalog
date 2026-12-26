@@ -1,7 +1,7 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Keeps and searches log history with low memory and disk use. It is Apache-2.0,
 # unlike Loki, and runs on the VictoriaMetrics operator.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: VictoriaLogs
@@ -31,46 +31,67 @@ distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 requires: [{component: victoria-metrics-operator}]
 
+inputs:
+  - name: retention
+    label: Keep logs for
+    description: "How long logs stay, such as 14d or 4w. The oldest go earlier when the volume is almost full."
+    locales:
+      zh-TW: {label: 保留多久, description: "日誌保留多久，例如 14d（14 天）或 4w（4 週）。磁碟區快滿時，會提早刪掉最舊的。"}
+      zh-CN: {label: 保留多久, description: "日志保留多久，例如 14d（14 天）或 4w（4 周）。卷快满时，会提前删掉最旧的。"}
+    required: false
+    schema: {type: string, maxLength: 6, pattern: '^[1-9][0-9]*[dwy]$', default: 14d}
+    patches:
+      - release: logs
+        target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
+        patch: [{op: replace, path: /spec/retentionPeriod, value: $value}]
+  # The operator (v0.76.0) refuses to shrink the claim, and to grow it on a class without
+  # allowVolumeExpansion, such as local-path. It then stops updating the store, until the
+  # size is the claim's again.
+  - name: storage
+    label: Disk size (GiB)
+    description: The size of the log volume in GiB. An existing volume can grow only if its storage class allows it. Longhorn does, local-path does not. It can never shrink.
+    locales:
+      zh-TW: {label: 磁碟大小（GiB）, description: "日誌磁碟區的大小，單位是 GiB。已經建立的磁碟區只能加大，不能縮小，而且儲存類別要支援擴充：Longhorn 可以，local-path 不行。"}
+      zh-CN: {label: 磁盘大小（GiB）, description: "日志卷的大小，单位是 GiB。已经创建的卷只能扩大，不能缩小，而且存储类要支持扩容：Longhorn 可以，local-path 不行。"}
+    required: false
+    schema: {type: integer, minimum: 1, maximum: 10000, default: 10}
+    patches:
+      - release: logs
+        target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
+        patch:
+          - {op: replace, path: /spec/storage/resources/requests/storage, value: $valueGi}
+          - {op: replace, path: /spec/retentionMaxDiskSpaceUsageBytes, value: $valueGB}
+  - name: storageClass
+    label: Storage class
+    description: The StorageClass of the log volume. Leave it empty for the cluster's default.
+    locales:
+      zh-TW: {label: 儲存類別, description: "日誌磁碟區用的 StorageClass。留空就用叢集的預設值。"}
+      zh-CN: {label: 存储类, description: "日志卷用的 StorageClass。留空就用集群的默认值。"}
+    required: false
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - release: logs
+        target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
+        patch:
+          - {op: add, path: /spec/storage/storageClassName, value: $value}
+  - name: memoryLimit
+    label: Memory limit
+    description: The memory limit of the log store, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled.
+    locales:
+      zh-TW: {label: 記憶體上限, description: "日誌儲存服務的記憶體上限，例如 512Mi 或 1Gi。服務因 OOMKilled 重啟時請調高。"}
+      zh-CN: {label: 内存上限, description: "日志存储服务的内存上限，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。"}
+    required: false
+    schema: {type: string, maxLength: 12, pattern: '^[1-9][0-9]*(Mi|Gi)$', default: 768Mi}
+    patches:
+      - release: logs
+        target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
+        patch:
+          - {op: replace, path: /spec/resources/limits/memory, value: $value}
+
 releases:
   - name: logs
     type: inline
     namespace: observability
-    inputs:
-      - name: retention
-        label: Keep logs for
-        description: "How long logs stay, such as 14d or 4w. The oldest go earlier when they reach 8 GiB."
-        locales:
-          zh-TW: {label: 保留多久, description: "日誌保留多久，例如 14d（14 天）或 4w（4 週）。日誌累積到 8 GiB 時，會提早刪掉最舊的。"}
-          zh-CN: {label: 保留多久, description: "日志保留多久，例如 14d（14 天）或 4w（4 周）。日志累积到 8 GiB 时，会提前删掉最旧的。"}
-        required: false
-        schema: {type: string, maxLength: 6, pattern: '^[1-9][0-9]*[dwy]$', default: 14d}
-        patches:
-          - target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
-            patch: [{op: replace, path: /spec/retentionPeriod, value: $value}]
-      - name: storageClass
-        label: Storage class
-        description: The StorageClass of the log volume. Leave it empty for the cluster's default.
-        locales:
-          zh-TW: {label: 儲存類別, description: "日誌磁碟區用的 StorageClass。留空就用叢集的預設值。"}
-          zh-CN: {label: 存储类, description: "日志卷用的 StorageClass。留空就用集群的默认值。"}
-        required: false
-        schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
-        patches:
-          - target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
-            patch:
-              - {op: add, path: /spec/storage/storageClassName, value: $value}
-      - name: memoryLimit
-        label: Memory limit
-        description: The memory limit of the log store, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled.
-        locales:
-          zh-TW: {label: 記憶體上限, description: "日誌儲存服務的記憶體上限，例如 512Mi 或 1Gi。服務因 OOMKilled 重啟時請調高。"}
-          zh-CN: {label: 内存上限, description: "日志存储服务的内存上限，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。"}
-        required: false
-        schema: {type: string, maxLength: 12, pattern: '^[1-9][0-9]*(Mi|Gi)$', default: 768Mi}
-        patches:
-          - target: {group: operator.victoriametrics.com, kind: VLSingle, name: victoria-logs}
-            patch:
-              - {op: replace, path: /spec/resources/limits/memory, value: $value}
     manifests: |
       # The log store.
       apiVersion: operator.victoriametrics.com/v1
@@ -79,9 +100,11 @@ releases:
         name: victoria-logs
         namespace: observability
       spec:
-        # Two weeks, or less when the volume reaches 8GiB of its 10Gi.
+        # Two weeks, or less when the logs reach the limit. The same number in GB is 93% of the
+        # volume in GiB, so the oldest day goes before the volume is full. local-path does not
+        # limit a volume's size, and there only this limit keeps the logs from filling the node.
         retentionPeriod: 14d
-        retentionMaxDiskSpaceUsageBytes: 8GiB
+        retentionMaxDiskSpaceUsageBytes: 10GB
         storage:
           resources:
             requests: {storage: 10Gi}
@@ -103,7 +126,7 @@ releases:
       spec:
         k8sCollector:
           enabled: true
-          # Their lines are noise that shares the 8GiB budget with the project logs, and
+          # Their lines are noise that shares the disk with the project logs, and
           # observability would feed the collector's own errors back.
           excludeFilter: kubernetes.pod_namespace:in(kube-system, kube-public, kube-node-lease, observability)
         # Namespace, pod and container suffice; labels add cardinality. The
@@ -144,6 +167,11 @@ detection:
 
 security:
   summary: The collector reads pod metadata, node log files and kube-apiserver's audit log.
+  locales:
+    zh-TW:
+      summary: "收集器可讀取 Pod 的中繼資料、節點的日誌檔和 kube-apiserver 的稽核日誌。"
+    zh-CN:
+      summary: "采集器可读取 Pod 的元数据、节点的日志文件和 kube-apiserver 的审计日志。"
   podSecurity: privileged
 
 leftovers: [persistentvolumeclaims]

@@ -13,7 +13,6 @@ use std::path::Path;
 use serde::Deserialize;
 use serde_json::Value;
 use zeabur_catalog_engine::kube_version;
-use zeabur_catalog_format::common::{LicenseUrlProblem, LicenseUrls, license_url_problems};
 use zeabur_catalog_format::problem::{FieldPath, PolicyProblem, Problem, Problems, ValuesProblem};
 use zeabur_catalog_format::{Component, Template};
 
@@ -78,7 +77,10 @@ impl Config {
     }
 }
 
-fn read_yaml<T: for<'de> Deserialize<'de>>(root: &Path, path: &str) -> Result<T, String> {
+pub(crate) fn read_yaml<T: for<'de> Deserialize<'de>>(
+    root: &Path,
+    path: &str,
+) -> Result<T, String> {
     let text = fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
     serde_saphyr::from_str(&text).map_err(|e| format!("{path}: {e}"))
 }
@@ -134,10 +136,9 @@ pub(crate) fn component_problems(
 ) -> Vec<Problem> {
     let mut found = Problems::new(&dir.join("component.yaml"));
     license_problems(&config.licenses, component, &mut found);
-    let metadata = &component.metadata;
-    license_urls(&metadata.license, &metadata.license_urls, &mut found);
     missing_locales(raw, &config.locales, &mut found);
     let mut out = kube_version_problems(config, &component.kube_version, &mut found);
+    release_range_problems(config, component, &mut found);
     let needs_setup = needs_setup(component);
     for (lang, want, text) in readmes(root, dir, &config.locales, COMPONENT_SECTIONS, &mut out) {
         let mut required = vec![want[0], want[2], want[3]];
@@ -163,15 +164,16 @@ pub(crate) fn component_problems(
     problems
 }
 
-/// Whether an install needs a value from a person: a required Secret, or a value that the
-/// settings or inputs of a chart release require and its values leave out.
+/// Whether installation requires a value beyond the catalog defaults.
 fn needs_setup(component: &Component) -> bool {
-    let required_setting = component
-        .releases
-        .iter()
-        .filter_map(|r| r.helm())
-        .any(|r| !zeabur_catalog_engine::inputs::chart_problems(r, &r.values).is_empty());
-    required_setting || component.secrets.iter().any(|s| s.required)
+    component.secrets().any(|(i, _)| i.required)
+        || component.releases.iter().filter_map(|r| r.helm()).any(|r| {
+            !zeabur_catalog_engine::inputs::values_problems(
+                &component.release_inputs(&r.name),
+                &r.values,
+            )
+            .is_empty()
+        })
 }
 
 /// The problem of `range` against the versions `config/kubernetes.yaml` tests: the first version
@@ -200,6 +202,20 @@ fn kube_version_problems(config: &Config, range: &str, found: &mut Problems) -> 
         }
     }
     Vec::new()
+}
+
+/// Adds a problem for each release whose `kubeVersion` does not read.
+fn release_range_problems(config: &Config, component: &Component, found: &mut Problems) {
+    for (i, release) in component.releases.iter().enumerate() {
+        if let Some(range) = release.kube_version()
+            && let Some(version) = config.kube_versions.first()
+            && kube_version::admits(range, version).is_none()
+        {
+            let at = FieldPath::root().key("releases").index(i);
+            let range = range.to_owned();
+            found.push(at.key("kubeVersion"), PolicyProblem::NotARange { range });
+        }
+    }
 }
 
 /// Adds a problem for each Helm value of `component`, read from `text`, that no comment explains.
@@ -258,8 +274,6 @@ pub(crate) fn template_problems(
     raw: &Value,
 ) -> Vec<Problem> {
     let mut found = Problems::new(&dir.join("template.yaml"));
-    let metadata = &template.metadata;
-    license_urls(&metadata.license, &metadata.license_urls, &mut found);
     missing_locales(raw, &config.locales, &mut found);
     let mut out = found.into_vec();
     for (lang, want, text) in readmes(root, dir, &config.locales, TEMPLATE_SECTIONS, &mut out) {
@@ -385,19 +399,6 @@ fn license_problems(licenses: &Licenses, component: &Component, found: &mut Prob
         if !licenses.opt_in_only.contains(&license) {
             found.push(at.clone(), PolicyProblem::NotOsiApproved { license });
         }
-    }
-}
-
-/// Adds a problem for each `LicenseRef-` id of `license` without a link, and each link to an id
-/// it does not use.
-fn license_urls(license: &str, urls: &LicenseUrls, found: &mut Problems) {
-    let at = FieldPath::root().key("metadata");
-    for problem in license_url_problems(license, urls) {
-        let at = match &problem {
-            LicenseUrlProblem::Unlinked { .. } => at.clone().key("license"),
-            LicenseUrlProblem::Unused { id } => at.clone().key("licenseUrls").key(id.as_str()),
-        };
-        found.push(at, problem);
     }
 }
 

@@ -45,7 +45,7 @@ components/<id>/component.yaml            一个上游；用途写在 provides
 components/<id>/README*.md                它的 README：README.md、README.zh-TW.md、README.zh-CN.md
 templates/<id>/template.yaml              一个应用：输入、安全
 templates/<id>/manifests.yaml             它的 Kubernetes 对象
-schema/v3/                                两种文件的 JSON Schema
+schema/v4/                                两种文件的 JSON Schema
 config/licenses.yaml                      OSI 批准的 SPDX 标识符，以及只能手动启用的例外
 config/kubernetes.yaml                    Kubernetes 版本；e2e 使用的 kind 节点版本
 config/budget.yaml                        所列组件在一个节点上的内存预算（MiB）
@@ -58,14 +58,18 @@ docs/                                     文档
 两种文件使用同一个外层格式：
 
 ```yaml
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component                   # 或 Template
 metadata:
   name: Traefik Proxy
   license: MIT                    # SPDX
   homepage: https://traefik.io/traefik/
 requires: [{capability: certificates}]   # 或 {component: <id>}
+inputs: []
+groups: []
 ```
+
+组件和模板共用顶层的 `inputs` 和 `groups`。组件的修补要指定 `release`，模板的修补只用 `target` 指定对象。渲染检查从 `config/lint.yaml` 读取例外，API 不会发布这份文件。
 
 目录名就是 ID：`components/traefik/` 的 ID 是 `traefik`，`templates/n8n/` 的 ID 是 `n8n`。组件在 `provides` 中写明它提供的用途，例如 `provides: {capability: ingress}`。组件 ID 不会与模板 ID 重复。
 

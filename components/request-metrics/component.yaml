@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Counts from Traefik's access log, not its metrics: the service label of its
 # metrics joins namespace, name and port with hyphens, so shop/api-web and
 # shop-api/web look the same.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Request metrics
@@ -129,4 +129,9 @@ detection:
 
 security:
   summary: Reads the log store and writes to the metrics store. It has no Kubernetes API access.
+  locales:
+    zh-TW:
+      summary: "讀取日誌儲存區並寫入指標儲存區，沒有 Kubernetes API 存取權。"
+    zh-CN:
+      summary: "读取日志存储并写入指标存储，没有 Kubernetes API 访问权限。"
   podSecurity: baseline

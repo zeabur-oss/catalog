@@ -11,28 +11,21 @@ use std::path::Path;
 use std::process::Command;
 
 use jsonschema::{Retrieve, Uri};
-use k8s_openapi::api::core::v1::{Container, PersistentVolumeClaim, PodTemplateSpec};
-use k8s_openapi::apimachinery::pkg::api::resource::Quantity;
-use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use zeabur_catalog_engine::digest::source_digest;
-use zeabur_catalog_engine::{quantity, template};
+use zeabur_catalog_engine::template;
 use zeabur_catalog_format::api::{
-    CatalogRelease, Entry, Environment, Index, MeasurementFile, PinnedDistribution, Render,
-    RenderedClaim, RenderedContainer, RenderedWorkload,
+    CatalogRelease, Entry, Environment, Index, MeasurementFile, PinnedDistribution,
 };
-use zeabur_catalog_format::common::{Distribution, WorkloadKind};
-use zeabur_catalog_format::component::{Component, Release};
-use zeabur_catalog_format::contributions::Contributions;
+use zeabur_catalog_format::common::Distribution;
 use zeabur_catalog_format::problem::{Problem, ProblemKind, Problems, SchemaProblem};
 use zeabur_catalog_format::{Catalog, TemplateDir};
 
 use crate::check::field_path;
-use crate::render::{Cache, documents, kube_versions};
 
 /// The N of the `/vN/` path. It changes only on an incompatible change.
-pub(crate) const MAJOR: u32 = 3;
+pub(crate) const MAJOR: u32 = 4;
 
 /// The schemas the API publishes under `schema/`.
 const SCHEMAS: [&str; 5] = [
@@ -64,7 +57,6 @@ struct WrittenComponent<'a> {
     id: &'a str,
     source_digest: &'a str,
     declaration: Value,
-    render: Render,
     measurements: Vec<Environment>,
     readmes: Vec<String>,
 }
@@ -96,25 +88,10 @@ fn published(root: &Path, id: &str, dir: &TemplateDir) -> Result<Value, String> 
     Ok(written)
 }
 
-/// Replaces `dir` with the API of the checkout at `root`, for the catalog `version` at `commit`,
-/// with the charts and manifests of `cache`.
-pub(crate) fn write(
-    root: &Path,
-    version: &str,
-    commit: &str,
-    dir: &Path,
-    cache: &Cache,
-) -> Result<(), String> {
+/// Writes the static API for this release.
+pub(crate) fn write(root: &Path, version: &str, commit: &str, dir: &Path) -> Result<(), String> {
     let catalog = Catalog::read(root).map_err(|e| e.to_string())?;
-    let kubernetes = kube_versions(root)?;
-    let kube_version = kubernetes
-        .last()
-        .ok_or("config/kubernetes.yaml: no versions")?;
     let pins: Pins = read_yaml(&root.join("config/kubernetes.yaml"))?;
-    let contributions = Contributions::of(
-        &catalog.components,
-        catalog.components.keys().map(String::as_str),
-    );
     if dir.exists() {
         fs::remove_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
@@ -123,7 +100,6 @@ pub(crate) fn write(
             version: version.to_owned(),
             commit: commit.to_owned(),
         },
-        kubernetes: kubernetes.clone(),
         distributions: [
             (Distribution::K3s, pins.k3s),
             (Distribution::Rke2, pins.rke2),
@@ -138,16 +114,12 @@ pub(crate) fn write(
         components: Vec::new(),
         templates: Vec::new(),
     };
-    for (id, component) in &catalog.components {
+    for id in catalog.components.keys() {
         let entry = entry(root, "components", id)?;
-        let e2e = crate::render::component_e2e(id);
-        let render = rendered(cache, component, &e2e, id, kube_version, &contributions)
-            .map_err(|e| format!("{id}: {e}"))?;
         let file = WrittenComponent {
             id: &entry.id,
             source_digest: &entry.source_digest,
             declaration: read_yaml(&root.join(format!("components/{id}/component.yaml")))?,
-            render,
             measurements: measurements(&root.join(format!("measurements/components/{id}.json")))?,
             readmes: readmes(
                 &root.join("components").join(id),
@@ -178,7 +150,7 @@ pub(crate) fn write(
     let schemas = dir.join("schema");
     fs::create_dir_all(&schemas).map_err(|e| format!("{}: {e}", schemas.display()))?;
     for name in SCHEMAS {
-        let from = root.join("schema/v3").join(name);
+        let from = root.join("schema/v4").join(name);
         fs::copy(&from, schemas.join(name)).map_err(|e| format!("{}: {e}", from.display()))?;
     }
     Ok(())
@@ -283,143 +255,6 @@ pub(crate) fn check_as(
     Ok(problems)
 }
 
-/// The objects of each release of `component`, with the test values of `e2e`.
-pub(crate) fn rendered(
-    cache: &Cache,
-    component: &Component,
-    e2e: &zeabur_catalog_engine::inputs::Settings,
-    id: &str,
-    kube_version: &str,
-    contributions: &Contributions,
-) -> Result<Render, String> {
-    let mut rendered = Render {
-        kubernetes_version: kube_version.to_owned(),
-        workloads: Vec::new(),
-        persistent_volume_claims: Vec::new(),
-    };
-    for release in &component.releases {
-        let objects = cache.render(e2e, release, kube_version, contributions, id)?;
-        let name = release.name().unwrap_or_default();
-        read_objects(&objects, release, &mut rendered).map_err(|e| format!("{name}: {e}"))?;
-    }
-    Ok(rendered)
-}
-
-#[derive(Deserialize)]
-struct Head {
-    #[serde(default)]
-    kind: String,
-    #[serde(default)]
-    metadata: ObjectMeta,
-}
-
-#[derive(Deserialize)]
-struct Workload {
-    spec: WorkloadSpec,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct WorkloadSpec {
-    replicas: Option<i32>,
-    template: PodTemplateSpec,
-    #[serde(default)]
-    volume_claim_templates: Vec<PersistentVolumeClaim>,
-}
-
-/// Adds the workloads and `PersistentVolumeClaims` of `objects`, the objects of `release`.
-fn read_objects(objects: &[u8], release: &Release, rendered: &mut Render) -> Result<(), String> {
-    let release_name = release.name().unwrap_or_default().to_owned();
-    for doc in documents(objects)? {
-        let head: Head = serde_json::from_value(doc.clone()).map_err(|e| e.to_string())?;
-        let name = head.metadata.name.unwrap_or_default();
-        let namespace = head
-            .metadata
-            .namespace
-            .unwrap_or_else(|| release.namespace().unwrap_or_default().to_owned());
-        if head.kind == "PersistentVolumeClaim" {
-            let pvc: PersistentVolumeClaim =
-                serde_json::from_value(doc).map_err(|e| format!("{name}: {e}"))?;
-            rendered.persistent_volume_claims.push(RenderedClaim {
-                release: Some(release_name.clone()),
-                namespace: Some(namespace),
-                name,
-                storage: storage(&pvc)?,
-            });
-            continue;
-        }
-        let kind = match head.kind.as_str() {
-            "Deployment" => WorkloadKind::Deployment,
-            "StatefulSet" => WorkloadKind::StatefulSet,
-            "DaemonSet" => WorkloadKind::DaemonSet,
-            _ => continue,
-        };
-        let workload: Workload = serde_json::from_value(doc).map_err(|e| format!("{name}: {e}"))?;
-        let spec = workload.spec;
-        let pod = spec.template.spec.unwrap_or_default();
-        rendered.workloads.push(RenderedWorkload {
-            release: release_name.clone(),
-            namespace,
-            name,
-            kind,
-            // A DaemonSet runs one pod on each node; the others default to one replica.
-            replicas: (kind != WorkloadKind::DaemonSet).then(|| spec.replicas.unwrap_or(1)),
-            containers: containers(&pod.containers)?,
-            init_containers: containers(pod.init_containers.as_deref().unwrap_or_default())?,
-            volume_claim_templates: if kind == WorkloadKind::StatefulSet {
-                spec.volume_claim_templates
-                    .iter()
-                    .map(|claim| {
-                        Ok(RenderedClaim {
-                            release: None,
-                            namespace: None,
-                            name: claim.metadata.name.clone().unwrap_or_default(),
-                            storage: storage(claim)?,
-                        })
-                    })
-                    .collect::<Result<_, String>>()?
-            } else {
-                Vec::new()
-            },
-        });
-    }
-    Ok(())
-}
-
-fn containers(list: &[Container]) -> Result<Vec<RenderedContainer>, String> {
-    list.iter()
-        .map(|c| {
-            let resources = c.resources.clone().unwrap_or_default();
-            Ok(RenderedContainer {
-                name: c.name.clone(),
-                requests: quantities(resources.requests.unwrap_or_default())?,
-                limits: quantities(resources.limits.unwrap_or_default())?,
-            })
-        })
-        .collect()
-}
-
-fn quantities(list: BTreeMap<String, Quantity>) -> Result<BTreeMap<String, String>, String> {
-    list.into_iter()
-        .map(|(name, q)| Ok((name, canonical(&q)?)))
-        .collect()
-}
-
-/// The requested storage of a claim, `0` if it requests none.
-fn storage(claim: &PersistentVolumeClaim) -> Result<String, String> {
-    claim
-        .spec
-        .as_ref()
-        .and_then(|spec| spec.resources.as_ref())
-        .and_then(|r| r.requests.as_ref())
-        .and_then(|r| r.get("storage"))
-        .map_or_else(|| Ok("0".to_owned()), canonical)
-}
-
-fn canonical(q: &Quantity) -> Result<String, String> {
-    quantity::canonical(&q.0).ok_or_else(|| format!("{}: not a quantity", q.0))
-}
-
 /// Every recorded run in the measurement file at `path`, none if there is no file.
 fn measurements(path: &Path) -> Result<Vec<Environment>, String> {
     if !path.exists() {
@@ -515,7 +350,7 @@ pub(crate) mod tests {
 
     use super::*;
 
-    const WEB: &str = r#"apiVersion: catalog.zeabur.com/v3
+    const WEB: &str = r#"apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Web
@@ -565,10 +400,10 @@ releases:
       metadata: {name: cache}
       spec: {resources: {requests: {storage: 5Gi}}}
 detection: {crds: [webs.example.com]}
-security: {summary: Reads nothing., podSecurity: restricted}
+security: {summary: Reads nothing., locales: {}, podSecurity: restricted}
 "#;
 
-    const BLOG: &str = r#"apiVersion: catalog.zeabur.com/v3
+    const BLOG: &str = r#"apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: Blog
@@ -626,7 +461,7 @@ kubesolo: {version: v1.3.0}
         "cpu": "1m"}], "measuredOn": "2026-11-21"}]}"#;
 
     /// A catalog with the component `web`, the template `blog`, a run and READMEs of each, and its
-    /// API in `out/v3`.
+    /// API in `out/v4`.
     pub(crate) struct Api(pub(crate) PathBuf);
 
     impl Api {
@@ -634,7 +469,7 @@ kubesolo: {version: v1.3.0}
             let root = std::env::temp_dir()
                 .join(format!("zeabur-catalog-api-{}-{name}", std::process::id()));
             fs::remove_dir_all(&root).unwrap_or_default();
-            let schemas = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../schema/v3"));
+            let schemas = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../schema/v4"));
             for (path, text) in [
                 ("components/web/component.yaml", WEB),
                 ("templates/blog/template.yaml", BLOG),
@@ -650,24 +485,16 @@ kubesolo: {version: v1.3.0}
                 fs::create_dir_all(path.parent().unwrap()).unwrap();
                 fs::write(path, text).unwrap();
             }
-            fs::create_dir_all(root.join("schema/v3")).unwrap();
+            fs::create_dir_all(root.join("schema/v4")).unwrap();
             for name in SCHEMAS {
-                fs::copy(schemas.join(name), root.join("schema/v3").join(name)).unwrap();
+                fs::copy(schemas.join(name), root.join("schema/v4").join(name)).unwrap();
             }
-            let cache = Cache::at(root.join("cache"), true);
-            write(
-                &root,
-                "0.5.0",
-                &"a".repeat(40),
-                &root.join("out/v3"),
-                &cache,
-            )
-            .unwrap();
+            write(&root, "0.5.0", &"a".repeat(40), &root.join("out/v4")).unwrap();
             Self(root)
         }
 
         pub(crate) fn dir(&self) -> PathBuf {
-            self.0.join("out/v3")
+            self.0.join("out/v4")
         }
 
         pub(crate) fn problems(&self) -> Vec<Problem> {
@@ -690,47 +517,16 @@ kubesolo: {version: v1.3.0}
     }
 
     #[test]
-    fn publishes_the_declaration_render_and_measurements() {
+    fn publishes_the_declaration_and_measurements() {
         let api = Api::new("component");
         assert_eq!(api.problems(), []);
         let doc = api.json("components/web.json");
         let written: Value = read_yaml(&api.0.join("components/web/component.yaml")).unwrap();
         assert_eq!(doc["declaration"], written, "component.yaml as written");
 
+        assert!(doc.get("render").is_none());
+        assert!(api.json("catalog.json").get("kubernetes").is_none());
         let file: ComponentFile = serde_json::from_value(doc).unwrap();
-        assert_eq!(file.render.kubernetes_version, "1.37.0");
-        let render = &file.render;
-        let workload = |name: &str| render.workloads.iter().find(|w| w.name == name).unwrap();
-        let web = workload("web");
-        assert_eq!((web.replicas, web.namespace.as_str()), (Some(2), "web"));
-        assert_eq!(
-            serde_json::to_value(&web.containers[0]).unwrap(),
-            json!({"name": "web", "requests": {"cpu": "10m", "memory": "64Mi"},
-                   "limits": {"cpu": "500m", "memory": "1Gi"}})
-        );
-        let db = workload("db");
-        assert_eq!(db.replicas, Some(1));
-        assert_eq!(
-            (
-                db.volume_claim_templates[0].name.as_str(),
-                db.volume_claim_templates[0].storage.as_str()
-            ),
-            ("data", "1Gi")
-        );
-        let agent = workload("agent");
-        assert_eq!(
-            (agent.replicas, agent.namespace.as_str()),
-            (None, "kube-system")
-        );
-        let cache = &render.persistent_volume_claims[0];
-        assert_eq!(
-            (
-                cache.name.as_str(),
-                cache.namespace.as_deref(),
-                cache.storage.as_str()
-            ),
-            ("cache", Some("web"), "5Gi")
-        );
         assert_eq!(file.measurements[0].pods[0].memory, "30Mi");
         assert_eq!(file.readmes, ["en", "zh-TW"]);
         let mut older = api.json("components/web.json");
@@ -753,8 +549,7 @@ kubesolo: {version: v1.3.0}
             doc["template"]["services"],
             serde_json::json!([{
                 "name": "blog",
-                "podSecurity": "restricted",
-                "ports": [{"name": "http", "port": 8080}],
+                "ports": [{"port": 8080}],
                 "resources": {
                     "requests": {"cpu": "10m", "memory": "64Mi"},
                     "limits": {"cpu": "100m", "memory": "128Mi"},

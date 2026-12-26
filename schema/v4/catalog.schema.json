@@ -81,7 +81,7 @@
       "type": "object"
     }
   },
-  "$id": "https://oss-catalog.zeabur.com/v3/schema/catalog.schema.json",
+  "$id": "https://oss-catalog.zeabur.com/v4/schema/catalog.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "`catalog.json`: the release, its test environments, its components and its templates.",
@@ -104,13 +104,6 @@
       },
       "type": "array"
     },
-    "kubernetes": {
-      "description": "The Kubernetes versions every component is rendered against.",
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
-    },
     "templates": {
       "description": "Each template's id and digest.",
       "items": {
@@ -121,7 +114,6 @@
   },
   "required": [
     "catalog",
-    "kubernetes",
     "distributions",
     "components",
     "templates"

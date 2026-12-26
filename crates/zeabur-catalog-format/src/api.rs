@@ -1,5 +1,5 @@
 //! The static API of a catalog release [releases]: `catalog.json`, `components/<id>.json` and
-//! `templates/<id>.json` under `/v3/`, and the measurement files they carry.
+//! `templates/<id>.json` under `/v4/`, and the measurement files they carry.
 //!
 //! [releases]: https://github.com/zeabur-oss/catalog/blob/main/docs/reference/releases.mdx
 
@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::common::{Distribution, WorkloadKind};
+use crate::common::Distribution;
 use crate::component::Component;
 use crate::template::Published;
 
@@ -20,8 +20,6 @@ use crate::template::Published;
 pub struct Index {
     /// The release.
     pub catalog: CatalogRelease,
-    /// The Kubernetes versions every component is rendered against.
-    pub kubernetes: Vec<String>,
     /// The release of each host distribution that e2e installs.
     pub distributions: Vec<PinnedDistribution>,
     /// Each component's id and digest.
@@ -93,8 +91,6 @@ pub struct ComponentFile {
         schemars(schema_with = "crate::schema::component_ref")
     )]
     pub declaration: Component,
-    /// What it renders.
-    pub render: Render,
     /// Every recorded run of its e2e test.
     pub measurements: Vec<Environment>,
     /// The locales of its READMEs, such as `en` and `zh-TW`. Each is a Markdown file next to this
@@ -182,80 +178,6 @@ pub struct TestedOn {
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
     #[cfg_attr(feature = "schema", schemars(inner(regex(pattern = crate::schema::pattern::PLATFORM))))]
     pub platforms: Vec<String>,
-}
-
-/// What `helm template` renders with the test inputs and every contribution.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct Render {
-    /// The Kubernetes version of the render.
-    pub kubernetes_version: String,
-    /// Its workloads.
-    pub workloads: Vec<RenderedWorkload>,
-    /// Its `PersistentVolumeClaims`.
-    pub persistent_volume_claims: Vec<RenderedClaim>,
-}
-
-/// A rendered workload. One that an operator creates later is missing.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct RenderedWorkload {
-    /// The release that renders it.
-    pub release: String,
-    /// Its namespace.
-    pub namespace: String,
-    /// Its name.
-    pub name: String,
-    /// Its kind.
-    pub kind: WorkloadKind,
-    /// `spec.replicas`; a `DaemonSet` has none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub replicas: Option<i32>,
-    /// Its containers.
-    pub containers: Vec<RenderedContainer>,
-    /// Its init containers.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub init_containers: Vec<RenderedContainer>,
-    /// The claims a `StatefulSet` makes for each pod.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub volume_claim_templates: Vec<RenderedClaim>,
-}
-
-/// The requests and limits of a container, by resource name.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct RenderedContainer {
-    /// Its name.
-    pub name: String,
-    /// Its requests.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(extend("additionalProperties" = {"type": "string", "pattern": crate::schema::pattern::QUANTITY})))]
-    pub requests: BTreeMap<String, String>,
-    /// Its limits.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(extend("additionalProperties" = {"type": "string", "pattern": crate::schema::pattern::QUANTITY})))]
-    pub limits: BTreeMap<String, String>,
-}
-
-/// The requested storage of a `PersistentVolumeClaim`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct RenderedClaim {
-    /// The release that renders it; a `volumeClaimTemplates` entry has none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub release: Option<String>,
-    /// Its namespace; a `volumeClaimTemplates` entry has none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub namespace: Option<String>,
-    /// Its name.
-    pub name: String,
-    /// The storage it requests.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::QUANTITY)))]
-    pub storage: String,
 }
 
 /// `templates/<id>.json`: the two files of a template as written, and the services its manifests

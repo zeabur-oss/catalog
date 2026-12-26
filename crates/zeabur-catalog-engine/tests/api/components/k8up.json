@@ -1,8 +1,8 @@
 {
   "id": "k8up",
-  "sourceDigest": "h1:kyfMRfo8rm3Gpz65L5fb4X8wVofYJn0cXJ2taU+8L/A=",
+  "sourceDigest": "h1:w5jlnN91KRBBSoq9gF7rjOSIijkIcovZGlfGxtOCfwM=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "crds": [
         "schedules.k8up.io",
@@ -73,8 +73,7 @@
             },
             "selectorsPath": "spec.labelSelectors"
           }
-        },
-        "run": {}
+        }
       },
       {
         "apiVersion": "k8up.io/v1",
@@ -86,26 +85,35 @@
             "kind": "PersistentVolumeClaim",
             "path": "spec.restoreMethod.folder.claimName"
           }
-        },
-        "run": {}
+        }
       },
       {
         "apiVersion": "k8up.io/v1",
         "capability": "backups",
-        "kind": "Prune",
-        "run": {}
+        "kind": "Prune"
       },
       {
         "apiVersion": "k8up.io/v1",
         "capability": "backups",
-        "kind": "Check",
-        "run": {}
+        "kind": "Check"
       }
     ],
     "provides": {
       "capability": "volume-backup"
     },
     "releases": [
+      {
+        "name": "k8up-crds",
+        "namespace": "k8up-system",
+        "type": "manifest",
+        "urlDigests": [
+          "sha256:dbaf1832f46d5bf87c6a442b82661a726def2a03782469369955d284042b71c1"
+        ],
+        "urls": [
+          "https://github.com/k8up-io/k8up/releases/download/k8up-{version}/k8up-crd.yaml"
+        ],
+        "version": "4.10.1"
+      },
       {
         "chart": "k8up",
         "chartDigest": "sha256:6d8a2e69ea3b75e25de80b4d173b2858e337586edf603c485567c5bf1ec8697a",
@@ -137,34 +145,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "监视整个集群的 K8up 对象。备份 Job 会挂载所在命名空间的 PVC。"
+        },
+        "zh-TW": {
+          "summary": "監看整個叢集的 K8up 物件。備份 Job 會掛載所在命名空間的 PVC。"
+        }
+      },
       "podSecurity": "baseline",
       "summary": "Watches K8up objects cluster-wide; backup Jobs mount PVCs in their own namespace."
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "k8up",
-        "namespace": "k8up-system",
-        "name": "k8up",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "k8up-operator",
-            "requests": {
-              "cpu": "10m",
-              "memory": "32Mi"
-            },
-            "limits": {
-              "memory": "256Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

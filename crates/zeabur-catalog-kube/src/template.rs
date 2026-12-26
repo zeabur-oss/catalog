@@ -50,6 +50,7 @@ pub async fn apply_template(
     let mut applied = None;
     let work = async {
         let rendered = template::render(id, published, manifests, &options)?;
+        let level = zeabur_catalog_engine::services::derive(&rendered).pod_security;
         let secrets = template::generated_secrets(id, published, manifests, &options, &mut random)?;
         let served = cluster.served_resources().await?;
         let objects = setup
@@ -70,7 +71,7 @@ pub async fn apply_template(
             .collect::<Result<Vec<_>, _>>()?;
 
         let api = Api::<Namespace>::all(cluster.client().clone());
-        let ns = namespace(id, published, options.namespace);
+        let ns = namespace(id, published, options.namespace, level);
         let params = PostParams {
             field_manager: Some(FIELD_MANAGER.to_owned()),
             ..PostParams::default()
@@ -209,12 +210,8 @@ async fn delete_and_wait(
         .map_err(|_elapsed| RunError::Deadline(format!("deleting {what}")))?
 }
 
-fn namespace(id: &str, published: &Published, name: &str) -> Namespace {
-    let enforce = if published
-        .services
-        .iter()
-        .any(|service| service.pod_security == PodSecurity::Baseline)
-    {
+fn namespace(id: &str, published: &Published, name: &str, level: Option<PodSecurity>) -> Namespace {
+    let enforce = if level == Some(PodSecurity::Baseline) {
         Level::Baseline
     } else {
         Level::Restricted

@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/template.schema.json
 # Open WebUI's license
 # (https://github.com/open-webui/open-webui/blob/main/LICENSE) requires you to
 # keep its branding.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: Open WebUI
@@ -15,8 +15,7 @@ metadata:
     zh-CN:
       summary: "需要登录的 LLM 聊天界面，许可要求保留其品牌标识。"
   license: LicenseRef-Open-WebUI AND MIT
-  licenseUrls:
-    LicenseRef-Open-WebUI: https://github.com/open-webui/open-webui/blob/main/LICENSE
+  # LicenseRef-Open-WebUI: https://github.com/open-webui/open-webui/blob/main/LICENSE
   # Also: https://github.com/open-webui/pipelines
   homepage: https://github.com/open-webui/open-webui
   docs: https://docs.openwebui.com/reference/env-configuration

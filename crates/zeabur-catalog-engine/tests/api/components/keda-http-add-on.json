@@ -1,8 +1,8 @@
 {
   "id": "keda-http-add-on",
-  "sourceDigest": "h1:s1tOyEj7XxgGr00aUMCjSl2RohBsBodBNzwVgiik1fE=",
+  "sourceDigest": "h1:AtZxPnowmt8NZeRH98wBJCtVS9u/vH2Bc4yZqLtZ/6M=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "crds": [
         "httpscaledobjects.http.keda.sh"
@@ -53,11 +53,6 @@
         "releaseName": "keda-add-ons-http",
         "repo": "https://kedacore.github.io/charts",
         "type": "helm",
-        "unpinnedImages": [
-          "ghcr.io/kedacore/http-add-on-operator",
-          "ghcr.io/kedacore/http-add-on-scaler",
-          "ghcr.io/kedacore/http-add-on-interceptor"
-        ],
         "values": {
           "interceptor": {
             "pdb": {
@@ -87,75 +82,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "可读取整个集群的 HTTPScaledObject、Service 和 EndpointSlice，并创建 ScaledObject。"
+        },
+        "zh-TW": {
+          "summary": "可讀取整個叢集的 HTTPScaledObject、Service 和 EndpointSlice，並建立 ScaledObject。"
+        }
+      },
       "podSecurity": "restricted",
       "summary": "Reads HTTPScaledObjects, Services and EndpointSlices cluster-wide; creates ScaledObjects."
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "http-add-on",
-        "namespace": "keda",
-        "name": "keda-add-ons-http-interceptor",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "keda-add-ons-http-interceptor",
-            "requests": {
-              "cpu": "250m",
-              "memory": "20Mi"
-            },
-            "limits": {
-              "cpu": "500m",
-              "memory": "64Mi"
-            }
-          }
-        ]
-      },
-      {
-        "release": "http-add-on",
-        "namespace": "keda",
-        "name": "keda-add-ons-http-controller-manager",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "keda-add-ons-http-operator",
-            "requests": {
-              "cpu": "250m",
-              "memory": "20Mi"
-            },
-            "limits": {
-              "cpu": "500m",
-              "memory": "64Mi"
-            }
-          }
-        ]
-      },
-      {
-        "release": "http-add-on",
-        "namespace": "keda",
-        "name": "keda-add-ons-http-external-scaler",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "keda-add-ons-http-external-scaler",
-            "requests": {
-              "cpu": "250m",
-              "memory": "20Mi"
-            },
-            "limits": {
-              "cpu": "500m",
-              "memory": "64Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

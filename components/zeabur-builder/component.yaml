@@ -1,11 +1,11 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Builds container images from Git in the cluster, with a Dockerfile or
 # Railpack, and keeps them in zot, an OCI registry installed with it, so builds
 # need no external registry account. Zeabur OSS needs it to deploy services from
 # Git. Optional: without it, services deploy from images only. Nodes pull from
 # zot at a fixed ClusterIP that Zeabur picks at first install; the zot-node DaemonSet points
 # each node there and gives it zot's CA.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Zeabur Builder
@@ -24,10 +24,6 @@ requires: [{capability: certificates}]
 resources:
   work:
     - name: build
-      # The build pod, which the controller creates and no render shows. A copy
-      # of buildkitd.resources in the chart. Change it with the chart.
-      requests: {cpu: 100m, memory: 256Mi}
-      limits: {cpu: "1", memory: 1Gi}
       # buildkitd running one small Railpack build, pushing to zot.
       use: {memory: 500Mi}
 
@@ -36,6 +32,45 @@ provides:
   registry:
     host: zot.zot.svc:5000
     caSecretRef: {name: registry-ca, key: ca.crt, namespace: builder-system}
+
+inputs:
+  # A node's container runtime cannot resolve zot.zot.svc. With a fixed
+  # ClusterIP, the zot-node DaemonSet sends zot.zot.svc:5000 there on each
+  # node, and the certificate names that address. A Service's ClusterIP
+  # cannot change, so it is no setting.
+  - name: clusterIP
+    label: Registry address
+    description: A free cluster IP for zot, allocated once at installation.
+    locales:
+      zh-TW: {label: 映像檔倉庫位址, description: "安裝時為 zot 配發一個未使用的叢集 IP，之後沿用這個位址。"}
+      zh-CN: {label: 镜像仓库地址, description: "安装时为 zot 分配一个未使用的集群 IP，之后沿用这个地址。"}
+    schema: {type: string}
+    generate: {type: clusterIP}
+    patches:
+      - release: zot
+        patch: [{op: replace, path: /service/clusterIP, value: $value}]
+  - name: cacheSize
+    label: Build cache size
+    description: "Volume size per project, such as 10Gi. Changing it clears each cache when its builder becomes idle."
+    locales:
+      zh-TW: {label: 建置快取大小, description: "每個專案的快取磁碟區大小，例如 10Gi。變更後，各專案的建置器會在閒置時清空快取。"}
+      zh-CN: {label: 构建缓存大小, description: "每个项目的缓存卷大小，例如 10Gi。更改后，各项目的构建器会在空闲时清空缓存。"}
+    required: false
+    schema: {type: string, maxLength: 8, pattern: '^[1-9][0-9]*(Mi|Gi|Ti)$', default: 10Gi}
+    patches:
+      - release: builder
+        patch: [{op: replace, path: /buildkitd/cacheSize, value: $value}]
+  - name: storageClass
+    label: Build cache storage class
+    description: "Leave blank for the cluster default. Changing the class clears each cache when its builder becomes idle."
+    locales:
+      zh-TW: {label: 建置快取的儲存類別, description: "留空使用叢集的預設儲存類別。變更後，各專案的建置器會在閒置時清空快取。"}
+      zh-CN: {label: 构建缓存的存储类, description: "留空使用集群的默认存储类。更改后，各项目的构建器会在空闲时清空缓存。"}
+    required: false
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - release: builder
+        patch: [{op: add, path: /buildkitd/storageClass, value: $value}]
 
 releases:
   # Nodes pull from zot over the host network, so the policy can't select
@@ -143,7 +178,7 @@ releases:
         type: ClusterIP
         port: 5000
         # Empty here: Zeabur writes a free address at first install (see
-        # generated below), and the certificate below names it.
+        # the clusterIP input), and the certificate below names it.
         clusterIP: ""
       httpGet:
         # The probes must speak TLS once zot does.
@@ -359,20 +394,15 @@ releases:
         requests: {cpu: 20m, memory: 104Mi}
         limits: {memory: 512Mi}
 
-    # A node's container runtime cannot resolve zot.zot.svc. With a fixed
-    # ClusterIP, the zot-node DaemonSet sends zot.zot.svc:5000 there on each
-    # node, and the certificate names that address. A Service's ClusterIP
-    # cannot change, so it is no setting.
-    generated:
-      - path: service.clusterIP
-        generate: {type: clusterIP}
-
   - name: builder
     type: helm
     namespace: builder-system
     chart: oci://ghcr.io/zeabur-oss/charts/zeabur-builder
-    version: 0.3.9
-    chartDigest: sha256:27024a0838328a4f556244af6da21ee62a58a306fecabda2e6e60c80604c521c
+    # The released chart pins the controller, job (including the AI agent) and planner images.
+    # Create the agent ClusterBuilder after installation. Each model call costs tokens
+    # and sends repository contents to the provider.
+    version: 0.4.0
+    chartDigest: sha256:a8faae6bbc271ff70e4fa57889daf30a5ae343ac63e382c255f2e81efd2963af
     values:
       registry:
         # zot above: images go to zot.zot.svc:5000/<namespace>/<build>.
@@ -398,135 +428,9 @@ releases:
         # The controller only; each namespace's buildkitd sizes itself. Idles near 6Mi.
         requests: {cpu: 10m, memory: 16Mi}
         limits: {memory: 256Mi}
-      extraArgs:
-        # Each namespace's build cache. No --buildkitd-storage-class: the
-        # cache claims take the cluster's default class.
-        - --buildkitd-cache-size=10Gi
-      agent:
-        # Off: each Dockerfile it writes costs tokens, and the model reads the
-        # repository. A person turns it on.
-        enabled: false
-    settings:
-      type: object
-      properties:
-        # The chart has no value for the cache's class, only the
-        # controller's flag. A person sets the list as a whole.
-        extraArgs:
-          type: array
-          description: >
-            Flags of the controller for each namespace's build cache. Keep
-            --buildkitd-cache-size=10Gi, or set another size. Add
-            --buildkitd-storage-class=<class> to put the caches on that
-            StorageClass; without it they take the cluster's default class.
-            With Longhorn, longhorn-local keeps one copy on the build node
-            instead of copying every write to other nodes; a lost cache is
-            built again. A namespace's running buildkitd keeps its cache
-            until it scales to zero when idle; the next build then gets a
-            new, empty cache of the new class and size.
-          items:
-            type: string
-            pattern: "^--buildkitd-(cache-size|storage-class)=.+$"
-            description: --buildkitd-cache-size=<size> or --buildkitd-storage-class=<class>.
-        # The `agent` ClusterBuilder: a model writes the Dockerfile for a
-        # repository that has none (Builder's docs/builds/ai-builder.mdx).
-        # These are the chart's agent values, and auth is the
-        # ClusterBuilder's spec.agent.model.auth.
-        agent:
-          type: object
-          properties:
-            enabled:
-              type: boolean
-              description: >
-                Off by default. Set true to install the `agent` builder, which
-                asks a model to write a Dockerfile for a repository without
-                one and sends the repository's files to the model provider.
-                provider, model and auth are then required.
-            provider:
-              type: string
-              minLength: 1
-              description: >
-                The model provider by its name in Rig, such as anthropic,
-                openai, gcp.gemini or openrouter. It sets the endpoint and the
-                API format.
-            model:
-              type: string
-              minLength: 1
-              description: >
-                The model as the provider names it, such as claude-opus-5-5.
-                Pick one that supports tool calls.
-            baseUrl:
-              type: string
-              description: >
-                Another endpoint of the same API, such as a proxy or a server
-                you run. Leave it empty for the provider's own.
-            auth:
-              type: object
-              description: >
-                How runs sign in to the model API. Every namespace with a
-                Build on the agent builder needs the Secret or the
-                ServiceAccount it names.
-              required: [type]
-              properties:
-                type:
-                  type: string
-                  enum: [apiKey, anthropicFederation, openaiFederation, tokenExchange]
-                  description: >
-                    apiKey: an API key in a Secret. anthropicFederation and
-                    openaiFederation: the provider's workload identity
-                    federation. tokenExchange: another OAuth 2.0 token
-                    endpoint. Set only the object of the same name.
-                apiKey:
-                  type: object
-                  required: [name, key]
-                  properties:
-                    name: {type: string, minLength: 1, description: "The Secret, in each Build's own namespace."}
-                    key: {type: string, minLength: 1, description: "The Secret key that holds the API key."}
-                anthropicFederation:
-                  type: object
-                  required: [federationRuleId, organizationId, serviceAccountName]
-                  properties:
-                    federationRuleId: {type: string, minLength: 1, description: "The federation rule, fdrl_…."}
-                    organizationId: {type: string, minLength: 1, description: "The Anthropic organization."}
-                    serviceAccountName: {type: string, minLength: 1, description: "The Kubernetes ServiceAccount, in each Build's own namespace, whose token the run exchanges."}
-                    serviceAccountId: {type: string, minLength: 1, description: "Anthropic's service account, svac_…, when the rule names none."}
-                    workspaceId: {type: string, minLength: 1, description: "The workspace, wrkspc_…, when the rule has several."}
-                openaiFederation:
-                  type: object
-                  required: [identityProviderId, serviceAccountId, serviceAccountName]
-                  properties:
-                    identityProviderId: {type: string, minLength: 1, description: "The workload identity provider."}
-                    serviceAccountId: {type: string, minLength: 1, description: "OpenAI's service account the token maps to."}
-                    serviceAccountName: {type: string, minLength: 1, description: "The Kubernetes ServiceAccount, in each Build's own namespace, whose token the run exchanges."}
-                tokenExchange:
-                  type: object
-                  required: [url, audience, serviceAccountName, subjectField]
-                  properties:
-                    url: {type: string, pattern: "^https://", description: "The token endpoint, https://…."}
-                    audience: {type: string, minLength: 1, description: "The audience of the projected ServiceAccount token, such as api://AzureADTokenExchange."}
-                    serviceAccountName: {type: string, minLength: 1, description: "The Kubernetes ServiceAccount, in each Build's own namespace, whose token the run exchanges."}
-                    subjectField: {type: string, minLength: 1, description: "The form field that carries the ServiceAccount token, such as client_assertion or subject_token."}
-                    form:
-                      type: object
-                      description: "The other form fields, sent as they are. Put no secret here; the ClusterBuilder is not a Secret."
-                      additionalProperties: {type: string, description: "A form field value."}
-              # The ClusterBuilder refuses an auth object with another type's
-              # settings, so each type needs its own object and no other.
-              allOf:
-                - if: {properties: {type: {const: apiKey}}}
-                  then: {required: [apiKey]}
-                  else: {not: {required: [apiKey]}}
-                - if: {properties: {type: {const: anthropicFederation}}}
-                  then: {required: [anthropicFederation]}
-                  else: {not: {required: [anthropicFederation]}}
-                - if: {properties: {type: {const: openaiFederation}}}
-                  then: {required: [openaiFederation]}
-                  else: {not: {required: [openaiFederation]}}
-                - if: {properties: {type: {const: tokenExchange}}}
-                  then: {required: [tokenExchange]}
-                  else: {not: {required: [tokenExchange]}}
-          # The agent builder needs a model and a way to sign in.
-          if: {properties: {enabled: {const: true}}, required: [enabled]}
-          then: {required: [provider, model, auth]}
+      buildkitd:
+        # Keep a 10Gi cache per namespace. Claims use the cluster's default class.
+        cacheSize: 10Gi
 
 detection:
   crds: [builds.builder.zeabur.com]
@@ -549,6 +453,11 @@ security:
     cluster. zot-node: a DaemonSet that runs as root on every node, without
     capabilities, and writes zot's address and CA into the container
     runtime's registry directory under /var/lib.
+  locales:
+    zh-TW:
+      summary: "Builder 的 ClusterRole 可管理所有命名空間的 Build、BuildRun 和 Job，讀取 Pod、Namespace 和 ServiceAccount，讀寫和刪除各命名空間的 Secret（包括 Git 認證資料和建置用的副本），並讀取 zot 的權杖簽署金鑰。每個有建置作業的命名空間都會在 Builder 的命名空間執行一個特權 buildkitd，使用使用者命名空間和對外連線政策。准入政策限制可建立的 Job 和 StatefulSet。zot 的服務帳戶沒有角色，在叢集內透過連接埠 5000 提供使用 TLS 的 OCI 映像檔倉庫。zot-node 是以 root 在每個節點執行的 DaemonSet，沒有額外的 Linux 能力，會將 zot 的位址和 CA 寫入 /var/lib 下容器執行環境的倉庫目錄。"
+    zh-CN:
+      summary: "Builder 的 ClusterRole 可管理所有命名空间的 Build、BuildRun 和 Job，读取 Pod、Namespace 和 ServiceAccount，读写和删除各命名空间的 Secret（包括 Git 凭证和构建用的副本），并读取 zot 的令牌签名密钥。每个执行构建的命名空间都会在 Builder 的命名空间运行一个特权 buildkitd，使用用户命名空间和出站策略。准入策略限制可创建的 Job 和 StatefulSet。zot 的服务账号没有角色，在集群内通过端口 5000 提供使用 TLS 的 OCI 镜像仓库。zot-node 是以 root 在每个节点运行的 DaemonSet，没有额外的 Linux 能力，会将 zot 的地址和 CA 写入 /var/lib 下容器运行时的仓库目录。"
   podSecurity: privileged
 
 # zot's volumeClaimTemplate claims outlive the StatefulSet, with every image;

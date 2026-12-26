@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Keeps metrics history and evaluates alerts with a fraction of Prometheus'
 # memory. Its Alertmanager sends the alerts of every VMRule in the cluster:
 # each namespace's VMAlertmanagerConfig routes that namespace's alerts.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: VictoriaMetrics (k8s stack)
@@ -25,6 +25,55 @@ provides: {capability: metrics}
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.25.0-0"
 requires: [{component: victoria-metrics-operator}]
+
+inputs:
+  - name: retention
+    label: Keep metrics for
+    description: "How long the history stays, such as 7d, 4w or 1y. A longer history needs more disk space."
+    locales:
+      zh-TW: {label: 保留多久, description: "歷史資料保留多久，例如 7d（7 天）、4w（4 週）或 1y（1 年）。保留越久，用的磁碟空間越多。"}
+      zh-CN: {label: 保留多久, description: "历史数据保留多久，例如 7d（7 天）、4w（4 周）或 1y（1 年）。保留越久，用的磁盘空间越多。"}
+    required: false
+    schema: {type: string, maxLength: 6, pattern: '^[1-9][0-9]*[dwy]$', default: 7d}
+    patches:
+      - release: k8s-stack
+        patch: [{op: replace, path: /vmsingle/spec/retentionPeriod, value: $value}]
+  # The operator (v0.76.0) refuses to shrink the claim, and to grow it on a class without
+  # allowVolumeExpansion, such as local-path. It then stops updating vmsingle, until the
+  # size is the claim's again.
+  - name: storage
+    label: Disk size
+    description: "The size of the metrics volume, such as 5Gi. An existing volume can grow only if its storage class allows it. Longhorn does, local-path does not. It can never shrink."
+    locales:
+      zh-TW: {label: 磁碟大小, description: "指標磁碟區的大小，例如 5Gi。已經建立的磁碟區只能加大，不能縮小，而且儲存類別要支援擴充：Longhorn 可以，local-path 不行。"}
+      zh-CN: {label: 磁盘大小, description: "指标卷的大小，例如 5Gi。已经创建的卷只能扩大，不能缩小，而且存储类要支持扩容：Longhorn 可以，local-path 不行。"}
+    required: false
+    schema: {type: string, maxLength: 8, pattern: '^[1-9][0-9]{0,5}(Gi|Ti)$', default: 5Gi}
+    patches:
+      - release: k8s-stack
+        patch: [{op: replace, path: /vmsingle/spec/storage/resources/requests/storage, value: $value}]
+  - name: memoryLimit
+    label: Memory limit
+    description: "The most memory the metrics store may use, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled."
+    locales:
+      zh-TW: {label: 記憶體上限, description: "指標儲存服務最多用多少記憶體，例如 512Mi 或 1Gi。服務因 OOMKilled 重新啟動時請調高。"}
+      zh-CN: {label: 内存上限, description: "指标存储服务最多用多少内存，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。"}
+    required: false
+    schema: {type: string, maxLength: 12, pattern: '^[1-9][0-9]*(Mi|Gi)$', default: 512Mi}
+    patches:
+      - release: k8s-stack
+        patch: [{op: replace, path: /vmsingle/spec/resources/limits/memory, value: $value}]
+  - name: storageClass
+    label: Storage class
+    description: "Where the metrics are stored. Leave it empty for the cluster's default. It applies to a new volume only."
+    locales:
+      zh-TW: {label: 儲存類別, description: "指標存在哪一種磁碟區。留空就用叢集的預設值。只對新建立的磁碟區有效。"}
+      zh-CN: {label: 存储类, description: "指标存在哪一种卷。留空就用集群的默认值。只对新建的卷有效。"}
+    required: false
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
+    patches:
+      - release: k8s-stack
+        patch: [{op: add, path: /vmsingle/spec/storage/storageClassName, value: $value}]
 
 releases:
   - name: k8s-stack
@@ -314,10 +363,7 @@ releases:
             limits: {memory: 128Mi}
       vmsingle:
         spec:
-          # One size for every cluster: the operator won't grow a local-path
-          # claim or shrink any, and then stops updating vmsingle. local-path
-          # ignores the size; on Longhorn, grow the claim when the history no
-          # longer fits.
+          # local-path ignores the size.
           storage:
             resources:
               requests: {storage: 5Gi}
@@ -344,63 +390,6 @@ releases:
       kubeEtcd:
         # k3s single-node uses SQLite (kine), not etcd.
         enabled: false
-    # The values most people decide on, as a form shows them.
-    inputs:
-      - name: retention
-        label: Keep metrics for
-        description: "How long the history stays, such as 7d, 4w or 1y. A longer history needs more disk space."
-        locales:
-          zh-TW: {label: 保留多久, description: "歷史資料保留多久，例如 7d（7 天）、4w（4 週）或 1y（1 年）。保留越久，用的磁碟空間越多。"}
-          zh-CN: {label: 保留多久, description: "历史数据保留多久，例如 7d（7 天）、4w（4 周）或 1y（1 年）。保留越久，用的磁盘空间越多。"}
-        required: false
-        schema: {type: string, maxLength: 6, pattern: '^[1-9][0-9]*[dwy]$', default: 7d}
-        patches:
-          - patch: [{op: replace, path: /vmsingle/spec/retentionPeriod, value: $value}]
-      - name: memoryLimit
-        label: Memory limit
-        description: "The most memory the metrics store may use, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled."
-        locales:
-          zh-TW: {label: 記憶體上限, description: "指標儲存服務最多用多少記憶體，例如 512Mi 或 1Gi。服務因 OOMKilled 重新啟動時請調高。"}
-          zh-CN: {label: 内存上限, description: "指标存储服务最多用多少内存，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。"}
-        required: false
-        schema: {type: string, maxLength: 12, pattern: '^[1-9][0-9]*(Mi|Gi)$', default: 512Mi}
-        patches:
-          - patch: [{op: replace, path: /vmsingle/spec/resources/limits/memory, value: $value}]
-      - name: storageClass
-        label: Storage class
-        description: "Where the metrics are stored. Leave it empty for the cluster's default. It applies to a new volume only."
-        locales:
-          zh-TW: {label: 儲存類別, description: "指標存在哪一種磁碟區。留空就用叢集的預設值。只對新建立的磁碟區有效。"}
-          zh-CN: {label: 存储类, description: "指标存在哪一种卷。留空就用集群的默认值。只对新建的卷有效。"}
-        required: false
-        schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'}
-        patches:
-          - patch: [{op: add, path: /vmsingle/spec/storage/storageClassName, value: $value}]
-    # The values a person may change. vmsingle's claim has no class in the
-    # values, so it takes the cluster's default class.
-    settings:
-      type: object
-      properties:
-        vmsingle:
-          type: object
-          properties:
-            spec:
-              type: object
-              properties:
-                storage:
-                  type: object
-                  properties:
-                    storageClassName:
-                      type: string
-                      minLength: 1
-                      description: >
-                        The StorageClass of the metrics volume. Leave it unset
-                        for the cluster's default class. With Longhorn,
-                        longhorn-local keeps one copy on the node of the pod
-                        instead of copying every write to other nodes; lost
-                        metrics are scraped again. It applies to a new claim
-                        only; the operator leaves the class of an existing
-                        claim as it is.
 
   - name: alertmanager-access
     type: inline
@@ -474,6 +463,11 @@ security:
     Manages VictoriaMetrics objects, scrapes pods in all namespaces, and reads
     builds, databases, backups and certificates in all namespaces for alerts.
     node-exporter reads the host's /proc and /sys on the host network.
+  locales:
+    zh-TW:
+      summary: "管理 VictoriaMetrics 物件，擷取所有命名空間的 Pod 指標，並讀取各命名空間的建置、資料庫、備份和憑證資訊以發出警示。node-exporter 使用主機網路，讀取主機的 /proc 和 /sys。"
+    zh-CN:
+      summary: "管理 VictoriaMetrics 对象，抓取所有命名空间的 Pod 指标，并读取各命名空间的构建、数据库、备份和证书信息以发送告警。node-exporter 使用主机网络，读取主机的 /proc 和 /sys。"
   podSecurity: privileged
 
 leftovers: [persistentvolumeclaims]

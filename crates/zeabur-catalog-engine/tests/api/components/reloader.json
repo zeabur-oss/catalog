@@ -1,8 +1,8 @@
 {
   "id": "reloader",
-  "sourceDigest": "h1:nR2XMrKL4HmG6HZcyRHXi/Bm7Nv4ShGnulOP1f9BqSs=",
+  "sourceDigest": "h1:x7p6BLqVhyFldQ9VgTuc3s3qLeLMNWa6vOP4l/ikPWM=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "helmCharts": [
         "reloader"
@@ -54,7 +54,7 @@
         "values": {
           "image": {
             "repository": "ghcr.io/stakater/reloader",
-            "tag": "v1.4.22@sha256:def2480040adc164b3a57340e77674eadfd88fb7f0593df25e93297f29c7fd7c"
+            "tag": "v1.4.25@sha256:db8b1818f5da373ab85c05b30220fcae80a9ac0532052e6d68a6a5999111f18f"
           },
           "reloader": {
             "autoReloadAll": false,
@@ -87,34 +87,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "ClusterRole 可读取、列出和监视所有 Secret 和 ConfigMap，读取、更新和修补 Deployment、StatefulSet 和 DaemonSet，并创建 Event。所在命名空间的 Role 可列出、读取、监视、创建和更新所有 ConfigMap，包括其他服务的 ConfigMap。启用 enableHA 后，这些权限也适用于选主的 Lease。"
+        },
+        "zh-TW": {
+          "summary": "ClusterRole 可讀取、列出和監看所有 Secret 和 ConfigMap，讀取、更新和修補 Deployment、StatefulSet 和 DaemonSet，並建立 Event。所在命名空間的 Role 可列出、讀取、監看、建立和更新所有 ConfigMap，包括其他服務的 ConfigMap。啟用 enableHA 後，這些權限也適用於選出主節點的 Lease。"
+        }
+      },
       "podSecurity": "restricted",
       "summary": "ClusterRole: reads, lists and watches every Secret and ConfigMap; reads, updates and patches Deployments, StatefulSets and DaemonSets; creates Events. Role in its namespace: lists, reads, watches, creates and updates every ConfigMap there, not only its own, and with enableHA the leader-election Lease.\n"
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "reloader",
-        "namespace": "reloader",
-        "name": "reloader-reloader",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "reloader-reloader",
-            "requests": {
-              "cpu": "10m",
-              "memory": "64Mi"
-            },
-            "limits": {
-              "memory": "256Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

@@ -31,7 +31,7 @@ mod tests {
         fill(
             &mut file,
             &json!({
-                "apiVersion": "catalog.zeabur.com/v3",
+                "apiVersion": "catalog.zeabur.com/v4",
                 "kind": "Template",
                 "metadata": {
                     "name": "A",

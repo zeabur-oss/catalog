@@ -1,6 +1,6 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Recommender only: nothing changes pods unless you apply a suggestion.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Vertical Pod Autoscaler (recommender only)
@@ -58,6 +58,11 @@ detection:
 
 security:
   summary: Reads pods, workloads and metrics in all namespaces; writes VPA status.
+  locales:
+    zh-TW:
+      summary: "讀取所有命名空間的 Pod、工作負載和指標，並寫入 VPA 狀態。"
+    zh-CN:
+      summary: "读取所有命名空间的 Pod、工作负载和指标，并写入 VPA 状态。"
   podSecurity: restricted
 
 # The chart annotates its CRDs helm.sh/resource-policy: keep.

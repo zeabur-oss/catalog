@@ -51,7 +51,7 @@ pub struct ObjectWritten {
 /// Why [`apply_next`] stopped.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum ApplyError {
-    /// A required Secret key has no value, or a release's values fail its `settings`.
+    /// A required Secret key has no value, or a release's values fail its `inputs`.
     #[error(transparent)]
     Missing(Refusal),
     /// A write or its dry run failed.

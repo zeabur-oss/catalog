@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum ApiVersion {
-    /// `catalog.zeabur.com/v3`.
-    #[serde(rename = "catalog.zeabur.com/v3")]
-    V3,
+    /// `catalog.zeabur.com/v4`.
+    #[serde(rename = "catalog.zeabur.com/v4")]
+    V4,
 }
 
 /// A CPU architecture, as the node label `kubernetes.io/arch` names it.
@@ -145,54 +145,6 @@ pub struct Summary {
 /// Text in other languages, by BCP 47 tag (`zh-TW`). `config/locales.yaml` lists the tags.
 pub type Locales<T> = BTreeMap<String, T>;
 
-/// The URL of each `LicenseRef-` licence's text, by its id in `license`.
-pub type LicenseUrls = BTreeMap<String, String>;
-
-/// What is wrong with the link of a `LicenseRef-` id.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LicenseUrlProblem {
-    /// `license` uses the id, and `licenseUrls` has no URL for it.
-    Unlinked {
-        /// The `LicenseRef-` id.
-        id: String,
-    },
-    /// `licenseUrls` has a URL for the id, and `license` does not use it.
-    Unused {
-        /// The `LicenseRef-` id.
-        id: String,
-    },
-}
-
-impl fmt::Display for LicenseUrlProblem {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Unlinked { id } => write!(f, "license {id} has no URL in licenseUrls"),
-            Self::Unused { id } => write!(f, "licenseUrls names {id}, which license does not use"),
-        }
-    }
-}
-
-/// What is wrong with the links of `license`'s `LicenseRef-` ids.
-#[must_use]
-pub fn license_url_problems(license: &str, urls: &LicenseUrls) -> Vec<LicenseUrlProblem> {
-    let used: Vec<&str> = license
-        .split(|c: char| c.is_whitespace() || c == '(' || c == ')')
-        .map(|token| token.trim_end_matches('+'))
-        .filter(|token| token.starts_with("LicenseRef-"))
-        .collect();
-    let unlinked =
-        used.iter()
-            .filter(|id| !urls.contains_key(**id))
-            .map(|id| LicenseUrlProblem::Unlinked {
-                id: (*id).to_owned(),
-            });
-    let unused = urls
-        .keys()
-        .filter(|id| !used.contains(&id.as_str()))
-        .map(|id| LicenseUrlProblem::Unused { id: id.clone() });
-    unlinked.chain(unused).collect()
-}
-
 /// A key of a Secret.
 ///
 /// A component's reference names the namespace. A template's reference does not: the Secret is
@@ -260,40 +212,4 @@ pub enum WorkloadKind {
     #[serde(other)]
     #[cfg_attr(feature = "schema", schemars(skip))]
     Unknown,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{LicenseUrlProblem, LicenseUrls, license_url_problems};
-
-    fn urls(ids: &[&str]) -> LicenseUrls {
-        ids.iter()
-            .map(|id| ((*id).to_owned(), "https://example.com/license".to_owned()))
-            .collect()
-    }
-
-    #[test]
-    fn every_license_ref_needs_a_url() {
-        let license = "(MIT OR LicenseRef-A) AND LicenseRef-B+";
-        assert_eq!(
-            license_url_problems(license, &urls(&["LicenseRef-A", "LicenseRef-B"])),
-            []
-        );
-        assert_eq!(
-            license_url_problems(license, &urls(&["LicenseRef-A"])),
-            [LicenseUrlProblem::Unlinked {
-                id: "LicenseRef-B".to_owned()
-            }]
-        );
-    }
-
-    #[test]
-    fn a_url_needs_its_license_ref() {
-        assert_eq!(
-            license_url_problems("MIT", &urls(&["LicenseRef-A"])),
-            [LicenseUrlProblem::Unused {
-                id: "LicenseRef-A".to_owned()
-            }]
-        );
-    }
 }

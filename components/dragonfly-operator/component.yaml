@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Runs Dragonfly, a Redis-compatible in-memory store, from a Dragonfly object in
 # the tenant's namespace: a primary with replicas, failover, and snapshots to a
 # volume or S3. Dragonfly is source-available, so it is never on by default.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Dragonfly Operator
@@ -69,6 +69,11 @@ detection:
 
 security:
   summary: Manages pods, StatefulSets, Services and PDBs for Dragonfly objects in every namespace.
+  locales:
+    zh-TW:
+      summary: "在所有命名空間管理 Dragonfly 物件的 Pod、StatefulSet、Service 和 PDB。"
+    zh-CN:
+      summary: "在所有命名空间管理 Dragonfly 对象的 Pod、StatefulSet、Service 和 PDB。"
   podSecurity: restricted
 
 # crds.keep annotates the CRDs helm.sh/resource-policy: keep.

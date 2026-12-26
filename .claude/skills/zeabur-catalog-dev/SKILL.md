@@ -8,20 +8,23 @@ description: Development loop for the Zeabur Catalog repository — the checks C
 Data format and how to add a component or template: `docs/contribute/add-component.mdx`, `docs/contribute/add-template.mdx`. Template rules:
 `docs/reference/template-standards.mdx`. Pull request rules: `CONTRIBUTING.md`.
 
+Use `catalog.zeabur.com/v4` and `/v4/`. Components and templates share top-level `inputs` and `groups`. A component patch names a `release`. A template patch names only its object in `target`. Render checks read exceptions from `config/lint.yaml`, which stays out of the API. For Helm, keep the entire outer list when changing an element. Reuse existing Secret keys and generated values.
+
 ## Checks (what CI runs)
 Each pull request job is `nix develop -c scripts/ci/<job>.sh` (the jobs of `.github/workflows/ci.yml`).
 The Release workflow builds its files with `scripts/ci/release.sh <version> <dir>`. Underneath:
 ```sh
 nix develop -c cargo run -p zeabur-catalog -- check  # schema, licences, references, value comments, template rules
-nix develop -c cargo run -p zeabur-catalog -- schema # writes schema/v3 from the Rust types; edit those, not the output
-nix build .#api  # the static API into result/v3, checked against the schemas; Nix reads chartDigest and urlDigests from component.yaml
+nix develop -c cargo run -p zeabur-catalog -- schema # writes schema/v4 from the Rust types; edit those, not the output
+nix build .#api  # the static API into result/v4, checked against the schemas
+nix build .#charts  # read chartDigest and urlDigests for offline rendering
 nix develop -c cargo run -p zeabur-catalog -- render  # helm template every profile, the template lint, kubeconform
 nix develop -c cargo run -p zeabur-catalog -- render <id>  # one component, or one template with its e2e values and what it installs
 ```
 `crates/zeabur-catalog-format` is the typed model and the installer rules in Rust, and
 `crates/zeabur-catalog-engine` decides what an install does from them (today, template rendering);
 the `rust` job runs `scripts/ci/rust.sh` (rustfmt, `cargo lint`, docs, nextest with every
-`conformance/select/` and `conformance/template/` case, the check that `schema/v3` matches the Rust types, cargo-deny). Iterate with `nix develop -c cargo nextest run -p zeabur-catalog-format`.
+`conformance/select/` and `conformance/template/` case, the check that `schema/v4` matches the Rust types, cargo-deny). Iterate with `nix develop -c cargo nextest run -p zeabur-catalog-format`.
 Cluster tests run on a disposable Linux machine or VM with Docker. The pull request check
 uses its own local API server and needs no Docker.
 

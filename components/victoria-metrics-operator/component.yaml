@@ -1,7 +1,7 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # One operator runs both the metrics and the logs stack from CRDs, and accepts
 # Prometheus operator objects so existing app manifests keep working.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: VictoriaMetrics operator
@@ -70,6 +70,11 @@ security:
     Manages VictoriaMetrics and VictoriaLogs objects and their workloads in all
     namespaces. It can read every Secret, create pods in any namespace, and
     create ClusterRoles and bindings, so its token equals cluster-admin.
+  locales:
+    zh-TW:
+      summary: "在所有命名空間管理 VictoriaMetrics、VictoriaLogs 物件及其工作負載。可讀取所有 Secret、在任意命名空間建立 Pod，並建立 ClusterRole 和繫結，因此權杖的權限等同 cluster-admin。"
+    zh-CN:
+      summary: "在所有命名空间管理 VictoriaMetrics、VictoriaLogs 对象及其工作负载。可读取所有 Secret、在任意命名空间创建 Pod，并创建 ClusterRole 和绑定，因此令牌的权限等同 cluster-admin。"
   podSecurity: restricted
 
 leftovers:

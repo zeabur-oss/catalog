@@ -1,8 +1,8 @@
 {
   "id": "cert-manager",
-  "sourceDigest": "h1:fWQFibBgvEB0zQi5ewZCg+QOf/csZ8i/MWzr1Wf4CRc=",
+  "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "crds": [
         "certificates.cert-manager.io",
@@ -182,72 +182,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "可写入所有命名空间的 Secret，并管理 webhook 的 CA 证书包。"
+        },
+        "zh-TW": {
+          "summary": "可寫入所有命名空間的 Secret，並管理 webhook 的 CA 憑證組。"
+        }
+      },
       "podSecurity": "restricted",
       "summary": "Writes Secrets in all namespaces and manages webhook CA bundles."
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "cert-manager",
-        "namespace": "cert-manager",
-        "name": "cert-manager-cainjector",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "cert-manager-cainjector",
-            "requests": {
-              "cpu": "10m",
-              "memory": "48Mi"
-            },
-            "limits": {
-              "memory": "128Mi"
-            }
-          }
-        ]
-      },
-      {
-        "release": "cert-manager",
-        "namespace": "cert-manager",
-        "name": "cert-manager",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "cert-manager-controller",
-            "requests": {
-              "cpu": "10m",
-              "memory": "56Mi"
-            },
-            "limits": {
-              "memory": "128Mi"
-            }
-          }
-        ]
-      },
-      {
-        "release": "cert-manager",
-        "namespace": "cert-manager",
-        "name": "cert-manager-webhook",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "cert-manager-webhook",
-            "requests": {
-              "cpu": "10m",
-              "memory": "24Mi"
-            },
-            "limits": {
-              "memory": "64Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

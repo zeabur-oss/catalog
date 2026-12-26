@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Rolls Deployments, StatefulSets and DaemonSets when a ConfigMap or Secret they
 # use changes, whoever changed it. Optional: only workloads that opt in with an
 # annotation restart.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Stakater Reloader
@@ -65,6 +65,11 @@ security:
     Events. Role in its namespace: lists, reads, watches, creates and updates
     every ConfigMap there, not only its own, and with enableHA the
     leader-election Lease.
+  locales:
+    zh-TW:
+      summary: "ClusterRole 可讀取、列出和監看所有 Secret 和 ConfigMap，讀取、更新和修補 Deployment、StatefulSet 和 DaemonSet，並建立 Event。所在命名空間的 Role 可列出、讀取、監看、建立和更新所有 ConfigMap，包括其他服務的 ConfigMap。啟用 enableHA 後，這些權限也適用於選出主節點的 Lease。"
+    zh-CN:
+      summary: "ClusterRole 可读取、列出和监视所有 Secret 和 ConfigMap，读取、更新和修补 Deployment、StatefulSet 和 DaemonSet，并创建 Event。所在命名空间的 Role 可列出、读取、监视、创建和更新所有 ConfigMap，包括其他服务的 ConfigMap。启用 enableHA 后，这些权限也适用于选主的 Lease。"
   podSecurity: restricted
 
 # Reloader creates reloader-meta-info itself, without an owner, so helm
