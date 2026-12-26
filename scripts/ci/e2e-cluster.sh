@@ -10,7 +10,7 @@ pin() {
 
 download() {
   local url=$1 sha=$2 file=$3
-  curl -fsSL --retry 4 -o "$file" "$url"
+  curl -fsSL --retry 7 -o "$file" "$url"
   printf '%s  %s\n' "$sha" "$file" | sha256sum --check
 }
 

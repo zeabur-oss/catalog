@@ -88,6 +88,7 @@ pub fn manifest(cache: &Path, offline: bool, url: &str) -> Result<Vec<u8>, Strin
             cache.display()
         ));
     }
+    // curl waits 1, 2, 4 ... 64 s between the tries, about two minutes together.
     let output = Command::new("curl")
         .args([
             "-fsSL",
@@ -96,7 +97,7 @@ pub fn manifest(cache: &Path, offline: bool, url: &str) -> Result<Vec<u8>, Strin
             "--max-time",
             "120",
             "--retry",
-            "4",
+            "7",
             "--retry-max-time",
             "150",
             "--",

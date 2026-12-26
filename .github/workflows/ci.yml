@@ -79,6 +79,9 @@ jobs:
           fetch-depth: 0
       - name: Set up Nix
         uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
+      # On main this job saves the copy that later pull requests and merge groups start from.
+      - name: Restore the downloads
+        uses: ./.github/actions/downloads
       - name: Check the catalog
         run: nix develop -c scripts/ci/check.sh
 

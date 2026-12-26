@@ -37,7 +37,7 @@ asset() { # <repo> <tag> <asset name> <yq path of its hash>
 
 file() { # <repo> <tag> <path in the repository> <yq path of its hash>
   local found _
-  curl -fsSL --retry 3 -o "$download" "https://raw.githubusercontent.com/$1/${2//+/%2B}/$3"
+  curl -fsSL --retry 7 -o "$download" "https://raw.githubusercontent.com/$1/${2//+/%2B}/$3"
   read -r found _ < <(sha256sum "$download")
   compare "$1 $2 $3" "$(pinned "$4")" "$found"
 }
