@@ -30,6 +30,8 @@ Use a similar component as a reference to create `components/<id>/component.yaml
 
 Specify one set of values for each release in `values`. The same values install on clusters with one or three nodes. Add a comment that explains each choice. Describe configurable values in `settings` and Secret keys in `secrets`. See [Settings, generated values and Secrets](../reference/component-format.mdx#settings-generated-values-and-secrets).
 
+When a container of the component connects to the Kubernetes API, add its image to `zeabur_known_api_callers` in [`components/falco/component.yaml`](../../components/falco/component.yaml). Include the images that the component starts later, such as a backup Job or an agent next to a database. Otherwise Falco raises an alert each time they connect. Leave out images that people also use for other things, such as `kubectl` or a base image.
+
 Add `crates/zeabur-catalog-e2e/src/components/<id>.rs` when the default install, health and removal test needs test values, node setup or a functional check. Register the file in `src/components.rs`.
 
 </Step>

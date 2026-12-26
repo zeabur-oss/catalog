@@ -30,6 +30,8 @@ description: 建立元件檔案、完成本機檢查，再提交包含 signed-of
 
 在 `values` 裡為每個 release 設定一組值。單節點與三節點叢集共用這組值。替每個值加上註解，說明設定原因。使用者能修改的值寫在 `settings`，Secret key 寫在 `secrets`。詳見[設定、自動產生的值與 Secret](../reference/component-format.mdx#設定自動產生的值與-secret)。
 
+元件的容器會連到 Kubernetes API 時，把它的映像檔加進 [`components/falco/component.yaml`](../../../components/falco/component.yaml) 的 `zeabur_known_api_callers`。元件之後才啟動的映像檔也要加，例如備份 Job，或資料庫旁的 agent。少了這一步，它們每次連線，Falco 都會發出警示。`kubectl` 或基礎映像檔這類也有其他用途的映像檔不要加。
+
 預設測試會安裝元件、執行健康檢查，再解除安裝。需要測試值、節點設定或功能檢查時，建立 `crates/zeabur-catalog-e2e/src/components/<id>.rs`，並在 `src/components.rs` 註冊。
 
 </Step>

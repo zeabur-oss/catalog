@@ -14,6 +14,18 @@ Falco 在每個節點以特權模式執行。Falcosidekick 讀取 Pod 和節點�
 
 在 Zeabur 開源版，服務的**概覽**會列出它的**執行期警示**。沒有 Namespace 的警示，出現在**叢集** → **概覽**的**節點警示**。詳見[執行期警示（Falco）](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/diagnosis/#執行期警示falco)。要把警示送到 Slack 或信箱，詳見[把叢集警示送到通知管道](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/notifications/)。
 
+Zeabur Catalog 的元件本來就要連到 Kubernetes API，所以 Falco 的規則 **Contact K8S API Server From Container** 會略過它們的映像檔，其他映像檔連線時照樣發出警示。清單是元件 `customRules` 裡的 `zz-zeabur-known-callers.yaml`。想加入自己的映像檔，或是改從其他 registry 拉取的元件映像檔，就在元件的值裡新增一個不同檔名的檔案：
+
+```yaml
+customRules:
+  my-rules.yaml: |-
+    - macro: user_known_contact_k8s_api_server_activities
+      condition: or (container.image.repository in (ghcr.io/example/app))
+      override: {condition: append}
+```
+
+`append` 會保留 Zeabur Catalog 的清單。檔名同樣是 `zz-zeabur-known-callers.yaml` 時，你的檔案會取代原本的清單。
+
 ## 移除
 
 移除會刪除 Falco DaemonSet 和 falcosidekick，偵測隨之停止。警示存在 `PolicyReport` 物件裡，先用 `kubectl get policyreport -A -o yaml` 複製需要的內容。詳見[移除元件](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/components/#移除元件)。
