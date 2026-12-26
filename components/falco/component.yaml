@@ -80,11 +80,12 @@ releases:
             # Rules change only with chart upgrades; no background downloads.
             enabled: false
       customRules:
-        # Images of the catalog's components that connect to the Kubernetes API, as Falco
-        # reports them. They would raise the rule "Contact K8S API Server From Container".
+        # Normal work of the catalog's components that Falco's rules would report.
         # Falco reads these files in name order. zz- sorts this one last, and append keeps
         # what an earlier file of a person sets in the same macro.
         zz-zeabur-known-callers.yaml: |-
+          # Images that connect to the Kubernetes API, as Falco reports them, for the rule
+          # "Contact K8S API Server From Container".
           - list: zeabur_known_api_callers
             items:
               - docker.dragonflydb.io/dragonflydb/operator
@@ -138,6 +139,26 @@ releases:
               or (container.image.repository in (zeabur_known_api_callers))
               or (container.image.repository in (ghcr.io/cloudnative-pg/pgbouncer, ghcr.io/cloudnative-pg/postgresql)
               and proc.exepath = /controller/manager)
+            override: {condition: append}
+          # Shells that PostgreSQL starts in a CloudNativePG database, for the rule "Run shell
+          # untrusted". Each entry is the whole command line. Images on Debian trixie start
+          # "sh -c -- ", older ones "sh -c ".
+          - macro: user_shell_container_exclusions
+            condition: >
+              or (container.image.repository = ghcr.io/cloudnative-pg/postgresql
+              and proc.pname = postgres
+              and (proc.cmdline regex "^sh -c (-- )?/controller/manager wal-archive --log-destination /controller/log/postgres[.]json pg_wal/([0-9A-F]{24}([.]partial|[.][0-9A-F]{8}[.]backup)?|[0-9A-F]{8}[.]history)$"
+              or proc.cmdline regex "^sh -c (-- )?/controller/manager wal-restore --log-destination /controller/log/postgres[.]json ([0-9A-F]{24} pg_wal/RECOVERYXLOG|[0-9A-F]{8}[.]history pg_wal/RECOVERYHISTORY)$"
+              or proc.cmdline in ("sh -c -- locale -a", "sh -c -- false", "sh -c false")))
+            override: {condition: append}
+          # Longhorn's instance manager empties the log of its iSCSI daemon at each start, for
+          # the rule "Clear Log Activities".
+          - macro: allowed_clear_log_files
+            condition: >
+              or (container.image.repository = docker.io/longhornio/longhorn-instance-manager
+              and proc.pexepath = /usr/local/bin/longhorn-instance-manager
+              and proc.cmdline = "tee /var/log/tgtd.log"
+              and fd.name = /var/log/tgtd.log)
             override: {condition: append}
       falcosidekick:
         # Forwards alerts to PolicyReports in the namespace they concern.
