@@ -1,8 +1,8 @@
 {
   "id": "keel",
-  "sourceDigest": "h1:ZBOme9Yl7Cv8E0A5arxgS0WtmHCzWnI1wDT2bFu9+nM=",
+  "sourceDigest": "h1:1mNgr0yLbikqlcDrPq3MFXtbbNLXNbc0IK/S5td0pDI=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "helmCharts": [
         "keel"
@@ -161,35 +161,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "ClusterRole 可读取、列出和监视所有 Secret（包括受跟踪工作负载的镜像仓库凭证）、Namespace 和 Node。它还可在所有命名空间读取、更新和删除 Pod、ReplicaSet、ReplicationController、Deployment、StatefulSet、DaemonSet、Job 和 CronJob。"
+        },
+        "zh-TW": {
+          "summary": "ClusterRole 可讀取、列出和監看所有 Secret（包括受追蹤工作負載的映像檔倉庫認證資料）、Namespace 和 Node。它也可在所有命名空間讀取、更新和刪除 Pod、ReplicaSet、ReplicationController、Deployment、StatefulSet、DaemonSet、Job 和 CronJob。"
+        }
+      },
       "podSecurity": "restricted",
       "summary": "ClusterRole: reads, lists and watches every Secret (registry credentials of tracked workloads), Namespace and Node; reads, updates and deletes Pods, ReplicaSets, ReplicationControllers, Deployments, StatefulSets, DaemonSets, Jobs and CronJobs in every namespace.\n"
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "keel",
-        "namespace": "keel",
-        "name": "keel",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "keel",
-            "requests": {
-              "cpu": "10m",
-              "memory": "32Mi"
-            },
-            "limits": {
-              "cpu": "100m",
-              "memory": "128Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

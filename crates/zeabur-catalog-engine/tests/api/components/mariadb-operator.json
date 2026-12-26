@@ -1,8 +1,8 @@
 {
   "id": "mariadb-operator",
-  "sourceDigest": "h1:gUSw4AgYrsHoEBpdRYMEp6UJm91KJsCQKFVc6MJn+EI=",
+  "sourceDigest": "h1:3+xkNc6ZR31fc9zh/L5zedEDZaJbSBynk5ZTzMXkIFw=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "crds": [
         "mariadbs.k8s.mariadb.com"
@@ -78,9 +78,6 @@
             "kind": "MariaDB",
             "path": "spec.mariaDbRef.name"
           }
-        },
-        "run": {
-          "unlessSet": "spec.schedule"
         }
       },
       {
@@ -93,8 +90,7 @@
             "kind": "MariaDB",
             "path": "spec.mariaDbRef.name"
           }
-        },
-        "run": {}
+        }
       }
     ],
     "provides": {
@@ -129,7 +125,7 @@
           ],
           "image": {
             "repository": "ghcr.io/mariadb-operator/mariadb-operator",
-            "tag": "26.10.1@sha256:37714fb240a53b2a496fd77d784879961b098bdbe0ef344ac7ba703ee3632017"
+            "tag": "26.10.2@sha256:f4b1f260a85f52ba54e537eb18ec9f7502aaa5d3234ce84f07cc43481d6a3076"
           },
           "podSecurityContext": {
             "runAsNonRoot": true,
@@ -163,7 +159,7 @@
             },
             "image": {
               "repository": "ghcr.io/mariadb-operator/mariadb-operator",
-              "tag": "26.10.1@sha256:37714fb240a53b2a496fd77d784879961b098bdbe0ef344ac7ba703ee3632017"
+              "tag": "26.10.2@sha256:f4b1f260a85f52ba54e537eb18ec9f7502aaa5d3234ce84f07cc43481d6a3076"
             },
             "podSecurityContext": {
               "runAsNonRoot": true,
@@ -200,53 +196,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "在所有命名空间管理 MariaDB 对象的 Pod、Service、Secret、PVC、Job 和 RBAC 权限。"
+        },
+        "zh-TW": {
+          "summary": "在所有命名空間管理 MariaDB 物件的 Pod、Service、Secret、PVC、Job 和 RBAC 權限。"
+        }
+      },
       "podSecurity": "restricted",
       "summary": "Manages pods, Services, Secrets, PVCs, Jobs and RBAC for MariaDB objects in every namespace."
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "mariadb-operator",
-        "namespace": "mariadb-operator",
-        "name": "mariadb-operator",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "controller",
-            "requests": {
-              "cpu": "10m",
-              "memory": "64Mi"
-            },
-            "limits": {
-              "memory": "256Mi"
-            }
-          }
-        ]
-      },
-      {
-        "release": "mariadb-operator",
-        "namespace": "mariadb-operator",
-        "name": "mariadb-operator-webhook",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "webhook",
-            "requests": {
-              "cpu": "10m",
-              "memory": "32Mi"
-            },
-            "limits": {
-              "memory": "128Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

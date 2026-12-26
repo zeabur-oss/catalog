@@ -39,7 +39,7 @@ fi
 nix build .#release
 install -m 644 result/bundle.tar.gz "$dir/bundle.tar.gz"
 # The bundle is the test kit only; readers take components, templates and measurements from the API.
-kit='^(crosscheck\.json|conformance/.*|schema/v3/(select|template)-case\.schema\.json|LICENSE|README\.md)$'
+kit='^(crosscheck\.json|conformance/.*|schema/v4/(select|template)-case\.schema\.json|LICENSE|README\.md)$'
 extra=0
 while read -r entry; do
   if [[ ! $entry =~ $kit ]]; then
@@ -60,11 +60,11 @@ if [[ $# != 0 ]]; then
 fi
 
 # The latest release, and every release a released Zeabur still reads the API with.
-readers=()
+readers=(latest)
 while read -r tag _; do
   [[ -z $tag || $tag == \#* ]] || readers+=("$tag")
 done <config/readers.txt
-for tag in latest "${readers[@]}"; do
+for tag in "${readers[@]}"; do
   if [[ $tag == latest ]]; then
     url="https://github.com/zeabur-oss/catalog/releases/latest/download/api-$major.tar.gz"
   else

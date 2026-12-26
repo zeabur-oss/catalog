@@ -1,8 +1,8 @@
 {
   "id": "keda",
-  "sourceDigest": "h1:nOvc7blA73VLFbCGxMA2mxdgZO8uSpreGfeLYiKh60U=",
+  "sourceDigest": "h1:Z6hZSedLNP8GkIwAJxQElr4agLU+l8nqC4ZHSYJnGXw=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "apiServices": [
         "v1beta1.external.metrics.k8s.io"
@@ -99,18 +99,21 @@
             "keda": {
               "registry": "",
               "repository": "ghcr.io/kedacore/keda",
-              "tag": "2.21.0@sha256:81fe6547ce8d1cc29273f887b76507e9b853e5bc1f875ec23fe60061a38ed809"
+              "tag": "2.21.2@sha256:23a924c8e5af169e337d6dd2615428b568e7512aeafb09cf292805ddd623a9f0"
             },
             "metricsApiServer": {
               "registry": "",
               "repository": "ghcr.io/kedacore/keda-metrics-apiserver",
-              "tag": "2.21.0@sha256:255375037fe592732eeb554743aae360c2da88cf0b9b1258d0a987ef885f0881"
+              "tag": "2.21.2@sha256:312450410c89ef0e0aa0d3f93457f6ffa474d34931da2050d45e4ff63fe7c3ca"
             },
             "webhooks": {
               "registry": "",
               "repository": "ghcr.io/kedacore/keda-admission-webhooks",
-              "tag": "2.21.0@sha256:e1969628cca6123e32eea13c47c75817091af2657fa68d9d0d58a8620d1b75b1"
+              "tag": "2.21.2@sha256:6cdf87de6a64d0822bc575d6a630d77256ebc5ec64a8e4de3b3d021192ab8804"
             }
+          },
+          "rbac": {
+            "aggregateToDefaultRoles": true
           },
           "resources": {
             "metricServer": {
@@ -146,75 +149,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "读取整个集群的扩缩容目标和触发器使用的 Secret，提供外部指标 API，并将 KEDA 对象加入 view、edit 和 admin 角色的权限范围。"
+        },
+        "zh-TW": {
+          "summary": "讀取整個叢集的擴縮目標和觸發器用的 Secret，提供外部指標 API，並將 KEDA 物件加入 view、edit 和 admin 角色的權限範圍。"
+        }
+      },
       "podSecurity": "restricted",
-      "summary": "Reads scale targets and trigger secrets cluster-wide; serves the external metrics API."
+      "summary": "Reads scale targets and trigger secrets cluster-wide; serves the external metrics API. Adds its objects to the roles view, edit and admin.\n"
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "keda",
-        "namespace": "keda",
-        "name": "keda-operator",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "keda-operator",
-            "requests": {
-              "cpu": "20m",
-              "memory": "64Mi"
-            },
-            "limits": {
-              "cpu": "1",
-              "memory": "256Mi"
-            }
-          }
-        ]
-      },
-      {
-        "release": "keda",
-        "namespace": "keda",
-        "name": "keda-operator-metrics-apiserver",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "keda-operator-metrics-apiserver",
-            "requests": {
-              "cpu": "20m",
-              "memory": "48Mi"
-            },
-            "limits": {
-              "cpu": "1",
-              "memory": "256Mi"
-            }
-          }
-        ]
-      },
-      {
-        "release": "keda",
-        "namespace": "keda",
-        "name": "keda-admission-webhooks",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "keda-admission-webhooks",
-            "requests": {
-              "cpu": "10m",
-              "memory": "32Mi"
-            },
-            "limits": {
-              "cpu": "1",
-              "memory": "128Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

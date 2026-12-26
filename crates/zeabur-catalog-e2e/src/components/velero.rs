@@ -3,6 +3,7 @@
 use k8s_openapi::api::batch::v1::Job;
 use serde_json::json;
 use zeabur_catalog_engine::inputs::Settings;
+use zeabur_catalog_engine::steps::dynamic;
 use zeabur_catalog_format::values::Values;
 
 use super::ComponentTest;
@@ -10,40 +11,18 @@ use crate::checks::{Context, field};
 use crate::{Result, S3};
 
 /// The test fixture and its functional check.
-pub(super) fn test(store: &S3) -> ComponentTest {
-    let configuration = json!({
-        // Velero must not restore the test Backup after the check deletes it.
-        "backupSyncPeriod": "0s",
-        "backupStorageLocation": [{
-            "name": "default",
-            "annotations": {"helm.sh/resource-policy": "keep"},
-            "provider": "aws",
-            "default": true,
-            "caCertRef": {"name": "velero-ca", "key": "ca.crt"},
-            "bucket": store.bucket,
-            "config": {
-                "region": "us-east-1",
-                "s3ForcePathStyle": "true",
-                "customerKeyEncryptionSecret": "velero-backup-key/key",
-                "s3Url": store.endpoint,
-            },
-        }],
-    });
-    let values = Values::from_iter([("configuration".to_owned(), configuration)]);
-    let credentials = format!(
-        "[default]\naws_access_key_id={}\naws_secret_access_key={}\n",
-        store.access_key, store.secret_key,
-    );
+pub(super) fn test(_store: &S3) -> ComponentTest {
+    // Velero must not restore the test Backup after the check deletes it.
+    let values = Values::from_iter([(
+        "configuration".to_owned(),
+        json!({"backupSyncPeriod": "0s"}),
+    )]);
     ComponentTest {
         settings: Settings {
             releases: [("velero".to_owned(), values)].into(),
-            secrets: [
-                ("velero/velero-credentials/cloud".to_owned(), credentials),
-                ("velero/velero-ca/ca.crt".to_owned(), store.ca.clone()),
-            ]
-            .into(),
+            ..Settings::default()
         },
-        s3: super::StoreUse::Install,
+        s3: true,
         check: Some(|ctx| Box::pin(check(ctx))),
         reinstall: Some(|ctx| Box::pin(after_reinstall(ctx))),
         ..ComponentTest::default()
@@ -52,6 +31,34 @@ pub(super) fn test(store: &S3) -> ComponentTest {
 
 /// Exercises the installed component.
 async fn check(ctx: &mut Context<'_>) -> Result {
+    let store = &ctx.store;
+    let mut keys = crate::s3::secret(
+        "backup-credentials",
+        [("cloud", credentials(store)), ("ca.crt", store.ca.clone())],
+    );
+    keys.metadata.namespace = Some("velero".into());
+    let location = json!({
+        "apiVersion": "velero.io/v1",
+        "kind": "BackupStorageLocation",
+        "metadata": {"name": "default", "namespace": "velero"},
+        "spec": {
+            "default": true,
+            "provider": "aws",
+            "credential": {"name": "backup-credentials", "key": "cloud"},
+            "objectStorage": {
+                "bucket": store.bucket,
+                "caCertRef": {"name": "backup-credentials", "key": "ca.crt"}
+            },
+            "config": {
+                "region": "us-east-1",
+                "s3ForcePathStyle": "true",
+                "s3Url": store.endpoint,
+                "customerKeyEncryptionSecret": "velero-backup-key/key"
+            }
+        }
+    });
+    ctx.apply_object(dynamic(&keys)?).await?;
+    ctx.apply_object(serde_json::from_value(location)?).await?;
     // Velero trusts the test CA and authenticates to S3.
     ctx.until(
         Some("velero"),
@@ -122,6 +129,7 @@ kind: BackupStorageLocation
 metadata: {name: smoke-without-ca, namespace: velero}
 spec:
   provider: aws
+  credential: {name: backup-credentials, key: cloud}
   objectStorage: {bucket: e2e}
   config: {region: us-east-1, s3ForcePathStyle: "true", s3Url: "https://s3.catalog-e2e-s3.svc"}
 "#;
@@ -169,10 +177,17 @@ spec:
             - {name: ca, mountPath: /ca, readOnly: true}
             - {name: backup-key, mountPath: /backup-key, readOnly: true}
       volumes:
-        - {name: credentials, secret: {secretName: velero-credentials}}
-        - {name: ca, secret: {secretName: velero-ca}}
+        - {name: credentials, secret: {secretName: backup-credentials}}
+        - {name: ca, secret: {secretName: backup-credentials}}
         - {name: backup-key, secret: {secretName: velero-backup-key}}
 "#;
+
+fn credentials(store: &S3) -> String {
+    format!(
+        "[default]\naws_access_key_id={}\naws_secret_access_key={}\n",
+        store.access_key, store.secret_key
+    )
+}
 
 #[cfg(test)]
 mod tests {
@@ -180,8 +195,7 @@ mod tests {
 
     #[test]
     fn credentials_are_one_key_per_line() {
-        let test = test(&S3::placeholder());
-        let credentials = &test.settings.secrets["velero/velero-credentials/cloud"];
+        let credentials = credentials(&S3::placeholder());
         assert!(
             credentials
                 .lines()

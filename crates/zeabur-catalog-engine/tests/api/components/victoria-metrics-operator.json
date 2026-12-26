@@ -1,8 +1,8 @@
 {
   "id": "victoria-metrics-operator",
-  "sourceDigest": "h1:qwYubYPVfbNqSAgCqfI43kSY14Kro04ISMJBM3ohTok=",
+  "sourceDigest": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "crds": [
         "vmsingles.operator.victoriametrics.com",
@@ -65,7 +65,7 @@
     "releases": [
       {
         "chart": "oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-operator",
-        "chartDigest": "sha256:1817be5446c975a306e404d6b605eafc45dbe6512a64d25b80d72f458fa4664a",
+        "chartDigest": "sha256:d5a14921a8ecb46bc593b1101cc539b0d09dc29405f9560937d4a56cdf960cff",
         "name": "operator",
         "namespace": "observability",
         "releaseName": "victoria-metrics-operator",
@@ -81,7 +81,7 @@
               "enabled": true,
               "image": {
                 "repository": "registry.k8s.io/kubectl",
-                "tag": "v1.36.0@sha256:63e5e76b746bb8b891a94968d380736c035e768dab0d56ddad1f50c750a4be39"
+                "tag": "v1.38.0@sha256:7e9c684fa950b451d3e0a1a70f58ed5896873280819abdf83987bddbac65e9c5"
               }
             }
           },
@@ -93,7 +93,7 @@
           ],
           "image": {
             "repository": "victoriametrics/operator",
-            "tag": "v0.75.2@sha256:237fac68b608c7ed7bc4c47ad25ebcb1cbe973c9a789661d2b6cfaa83093f87a"
+            "tag": "v0.76.0@sha256:c0655485e33b4bcac00839f4842778fa807a9344d33729684a14f26e5a1e2755"
           },
           "resources": {
             "limits": {
@@ -112,7 +112,7 @@
             }
           }
         },
-        "version": "0.68.1"
+        "version": "0.69.0"
       }
     ],
     "requires": [
@@ -121,34 +121,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "在所有命名空间管理 VictoriaMetrics、VictoriaLogs 对象及其工作负载。可读取所有 Secret、在任意命名空间创建 Pod，并创建 ClusterRole 和绑定，因此令牌的权限等同 cluster-admin。"
+        },
+        "zh-TW": {
+          "summary": "在所有命名空間管理 VictoriaMetrics、VictoriaLogs 物件及其工作負載。可讀取所有 Secret、在任意命名空間建立 Pod，並建立 ClusterRole 和繫結，因此權杖的權限等同 cluster-admin。"
+        }
+      },
       "podSecurity": "restricted",
       "summary": "Manages VictoriaMetrics and VictoriaLogs objects and their workloads in all namespaces. It can read every Secret, create pods in any namespace, and create ClusterRoles and bindings, so its token equals cluster-admin.\n"
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "operator",
-        "namespace": "observability",
-        "name": "victoria-metrics-operator",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "operator",
-            "requests": {
-              "cpu": "10m",
-              "memory": "72Mi"
-            },
-            "limits": {
-              "memory": "256Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

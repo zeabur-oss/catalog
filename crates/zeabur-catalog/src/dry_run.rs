@@ -216,13 +216,8 @@ fn templates(catalog: &Catalog, dir: &Path, plan: &mut Plan) -> Result<(), Strin
         let run = crate::render::template::e2e(id, template)?;
         let services = zeabur_catalog_engine::template::services(id, template)
             .map_err(|e| format!("templates/{id}: {e}"))?
-            .services;
-        let level = services
-            .iter()
-            .map(|s| s.pod_security)
-            .max()
-            .unwrap_or(PodSecurity::Restricted)
-            .as_str();
+            .pod_security;
+        let level = services.unwrap_or(PodSecurity::Restricted).as_str();
         let namespace = json!({
             "apiVersion": "v1",
             "kind": "Namespace",

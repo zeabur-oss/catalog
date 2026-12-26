@@ -7,6 +7,8 @@ A catalog release pins every chart version and image. You upgrade a component or
 
 ## Before you upgrade
 
+Before upgrading Velero with a backup location in Helm values, set `configuration.backupStorageLocation` to `[]`, then re-enter the credentials in Backups. Upgrading first interrupts backups. For Builder with `agent.enabled`, [preserve the AI builder](https://github.com/zeabur-oss/builder/blob/main/docs/operations/upgrade-ai-builder.mdx) before upgrading.
+
 1. Read the component's README and the upstream release notes between the installed version and the new one. Look for a new major version, which Zeabur OSS marks as **Major version**.
 2. Back up what the component stores, and rehearse the upgrade on a copy when you can.
 3. Check that the cluster is healthy: no `HelmChart` has a failed Job, as [When something fails](troubleshoot.mdx) describes.

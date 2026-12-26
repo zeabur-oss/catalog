@@ -7,6 +7,8 @@ catalog 的每個版本都固定了所有 chart 版本和映像檔。要升級�
 
 ## 升級前
 
+若 Helm 設定裡有 Velero 備份位置，先把 `configuration.backupStorageLocation` 改成 `[]`，再到「備份」頁重填金鑰，最後才升級，以免備份中斷。Builder 若開了 `agent.enabled`，升級前請先[保留 AI 建置器](https://github.com/zeabur-oss/builder/blob/main/docs/operations/upgrade-ai-builder.mdx)。
+
 1. 讀元件的 README，以及已安裝版本到新版本之間的上游發行說明。留意新的主版本，Zeabur 開源版會標示 **大版本**。
 2. 備份元件存放的資料，可以的話先在副本上演練升級。
 3. 確認叢集狀況正常：沒有任何 `HelmChart` 的 Job 在失敗，見[出問題時](troubleshoot.mdx)。

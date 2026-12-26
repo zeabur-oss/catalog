@@ -145,7 +145,7 @@ where
     F: Future<Output = Result<(), String>>,
 {
     let cache = args.cache.open(false)?;
-    let snapshot = snapshot(root, args.api.as_deref(), &cache)?;
+    let snapshot = snapshot(root, args.api.as_deref())?;
     let runtime = Runtime::new().map_err(|e| e.to_string())?;
     runtime.block_on(async move {
         let cluster = KubeCluster::from_kubeconfig(args.kubeconfig)
@@ -231,7 +231,7 @@ fn read_values<T: DeserializeOwned + Default>(file: Option<&Path>) -> Result<T, 
     )
 }
 
-fn snapshot(root: &Path, from: Option<&Path>, cache: &render::Cache) -> Result<Snapshot, String> {
+fn snapshot(root: &Path, from: Option<&Path>) -> Result<Snapshot, String> {
     let version_dir = format!("v{}", api::MAJOR);
     if let Some(from) = from {
         return zeabur_catalog_kube::load_snapshot(&from.join(version_dir));
@@ -240,6 +240,6 @@ fn snapshot(root: &Path, from: Option<&Path>, cache: &render::Cache) -> Result<S
         .map_err(|e| format!("cannot create a directory for the checkout API: {e}"))?;
     let dir = temp.path().join(version_dir);
     // A checkout is no release; a release's version and measurements are in its files.
-    api::write(root, "0.0.0", &api::commit(root)?, &dir, cache)?;
+    api::write(root, "0.0.0", &api::commit(root)?, &dir)?;
     zeabur_catalog_kube::load_snapshot(&dir)
 }

@@ -39,10 +39,6 @@ pub struct Placement {
     /// either, the object is not placed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Parent>,
-    /// Marks its objects as runs: only the newest run of a parent and kind counts toward the
-    /// tab's state.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub run: Option<Run>,
 }
 
 /// A tab of a service, database or volume. The reader owns this list.
@@ -151,33 +147,4 @@ pub struct Selects {
     /// Annotations a selected object carries with exactly these values.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub match_annotations: BTreeMap<String, String>,
-}
-
-/// Which objects of the kind are runs.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct Run {
-    /// A field that makes the object a schedule rather than a run when it is set, such as a
-    /// mariadb-operator `Backup`'s `spec.schedule`. Without it every object is a run.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = FIELD_PATH)))]
-    pub unless_set: Option<String>,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_reader_keeps_a_declaration_with_a_tab_it_does_not_know() {
-        let read: Placement = serde_json::from_value(serde_json::json!({
-            "apiVersion": "example.com/v1",
-            "kind": "Thing",
-            "capability": "logs",
-            "parent": {"name": {"path": "spec.target", "apiVersion": "apps/v1", "kind": "Deployment"}}
-        }))
-        .unwrap();
-        assert_eq!(read.capability, Capability::Unknown);
-    }
 }

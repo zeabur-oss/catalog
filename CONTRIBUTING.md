@@ -24,6 +24,8 @@ existing branch: `git rebase --signoff main`, then force-push.
 - Explain why the catalog offers a component in a comment at the top of its file,
   and why each value is set in a comment next to it. Its `metadata.summary` says
   what it gives the cluster in one plain sentence, in English, zh-TW and zh-CN.
+- Use `catalog.zeabur.com/v4` and `/v4/`. Components and templates share top-level `inputs` and `groups`. A component patch names a `release`. A template patch names only its object in `target`. Render checks read exceptions from `config/lint.yaml`, which stays out of the API. For Helm, keep the entire outer list when changing an element. Reuse existing Secret keys and generated values.
+
 - A template meets the [template standards](docs/reference/template-standards.mdx).
 - Never copy secrets, account IDs, domains, IP addresses or cloud-specific
   settings into values. When a default test needs more, add a Rust fixture under

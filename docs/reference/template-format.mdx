@@ -9,10 +9,10 @@ A template consists of `template.yaml` and `manifests.yaml`. `manifests.yaml` is
 
 ## template.yaml
 
-The following is a minimal example. For the complete list of fields, see the [template schema](../../schema/v3/template.schema.json). For template requirements, see [Template standards](./template-standards.mdx).
+The following is a minimal example. For the complete list of fields, see the [template schema](../../schema/v4/template.schema.json). For template requirements, see [Template standards](./template-standards.mdx).
 
 ```yaml
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: PostgreSQL
@@ -26,8 +26,7 @@ metadata:
     zh-TW: {summary: "PostgreSQL 18 資料庫。"}
     zh-CN: {summary: "PostgreSQL 18 数据库。"}
   license: PostgreSQL AND Apache-2.0
-  # From n8n: each LicenseRef- id in license needs the URL of its text.
-  # licenseUrls: {LicenseRef-n8n-sustainable-use: https://docs.n8n.io/sustainable-use-license/}
+  # For a LicenseRef, put the URL of the text beside the license as a comment.
   homepage: https://www.postgresql.org/
   docs: https://www.postgresql.org/docs/18/   # upstream usage docs
 
@@ -54,7 +53,7 @@ inputs:
   #   secretRef: {name: n8n-secrets, key: encryption-key}
   #   schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
 
-security: {...}      # summary, risks with mitigations, unauthenticated and baseline services
+security: {...}      # summary, locales, risks and mitigations
 ```
 
 Put extra inputs, setup and functional checks in `crates/zeabur-catalog-e2e/src/templates/<id>.rs`. See [Template standards](./template-standards.mdx).
@@ -63,22 +62,24 @@ Put extra inputs, setup and functional checks in `crates/zeabur-catalog-e2e/src/
 
 ## Services
 
-`template.yaml` has no list of services. `templates/<id>.json` publishes `services`, which the catalog reads from `manifests.yaml`:
+`template.yaml` has no list of services. `templates/<id>.json` publishes `template.services`, which the catalog reads from `manifests.yaml`:
 
 - Each Deployment and StatefulSet is a service with its `metadata.name`.
-- Each database of an operator is a service: a CloudNativePG `Cluster` (port `postgresql`, 5432), a `Dragonfly` (`redis`, 6379), a `MariaDB` (`database`, 3306), a MOCO `MySQLCluster` (`mysql`, 3306), a `PerconaServerMongoDB` (`mongodb`, 27017), a SeaweedFS `Seaweed` (`s3-http`, 8333), and a `VMSingle` (`http`, 8429), `VLSingle` (`http`, 9428) or `VTSingle` (`http`, 10428) of the VictoriaMetrics operator. The `port` of its spec, if set, replaces that number. Its resources come from its spec; those of a `Seaweed` are the sum of its master, volume, filer and S3 servers.
-- The ports of a service are the named ports of the Services that select its pods.
+- Each database of an operator is a service: a CloudNativePG `Cluster` (5432), a `Dragonfly` (6379), a `MariaDB` (3306), a MOCO `MySQLCluster` (3306), a `PerconaServerMongoDB` (27017), a SeaweedFS `Seaweed` (8333), and a `VMSingle` (8429), `VLSingle` (9428) or `VTSingle` (10428) of the VictoriaMetrics operator. The `port` of its spec, if set, replaces that number. Its resources come from its spec; those of a `Seaweed` are the sum of its master, volume, filer and S3 servers.
+- The API publishes port numbers in `ports[].port`.
 - The resources of a service are the sum of the requests and limits of its containers and its native sidecars (init containers with `restartPolicy: Always`). A quantity that the schema does not take, such as `1.5Gi` or `100u`, is written as whole bytes (`1536Mi`) or whole millicores (`1m`), rounded up.
-- The `podSecurity` of a service is the most restrictive Pod Security level that its pods pass.
 
 The template lint refuses manifests that it cannot read this way: a Service that selects no Deployment or StatefulSet, a Service port without a name or that reaches no container port, a host of an Ingress or HTTPRoute that reaches no service, and two services with the same name.
 
-Pods run at the `restricted` level. If a service needs `baseline`, add the `metadata.name` of its Deployment or StatefulSet to `security.baseline`, and add a risk that tells why:
+List exceptions to Restricted in `config/lint.yaml` and explain the risk in the template.
 
 ```yaml
-security:
-  baseline: [dify-sandbox]
+templates:
+  dify:
+    baseline: [dify-sandbox]
 ```
+
+Template patches omit `release`. A `secretRef` inherits the namespace and must omit `namespace`.
 
 ## manifests.yaml
 
@@ -94,9 +95,9 @@ security:
 
 An input has a `schema` for its value and `patches` that put the value into the objects. A generated input has `generate` and `secretRef` in their place, and patches nothing.
 
-`schema` is a JSON Schema with only these keywords: `type` (`string`, `integer`, `boolean` or `array`), `items`, `enum`, `pattern`, `maxLength`, `minimum`, `maximum` and `default`. A `pattern` starts with `^` and ends with `$`, and uses only the syntax that [How clients render templates](template-clients.mdx) lists. A form shows an input with `enum` as a list of choices. A list has the type of its strings, integers or booleans in `items`, and strings that are namespace names have `format: namespace` there, such as `{type: array, items: {type: string, format: namespace}}`. A form shows them as a choice of projects. Strings may have a `pattern` in `items`, which each of them matches.
+`schema` is a JSON Schema with only these keywords: `type` (`string`, `integer`, `boolean` or `array`), `items`, `enum`, `pattern`, `maxLength`, `minimum`, `maximum` and `default`. A `pattern` starts with `^`, and uses only the syntax that [How clients render templates](template-clients.mdx) lists. A form shows an input with `enum` as a list of choices. A list has the type of its strings, integers or booleans in `items`, and strings that are namespace names have `format: namespace` there, such as `{type: array, items: {type: string, format: namespace}}`. A form shows them as a choice of projects. Strings may have a `pattern` in `items`, which each of them matches.
 
-Each patch has a `target`, an object of `manifests.yaml` by its `group` (left out for the core group), `version` (left out for any), `kind` and `metadata.name`, and `patch`, a list of [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) operations. A `value` that is the string `$value` stands for the value of the input, of its type. A string `value` may also hold `$value` inside it, such as `$value-auth` or `moco-$value-primary`, and gets the value as text in its place. `$value` inside a list or a mapping isn't replaced, and `zeabur-catalog check` refuses it.
+Each patch has a `target`, an object of `manifests.yaml` by its `group` (left out for the core group), `kind` and `metadata.name`, and `patch`, a list of [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) operations. A `value` that is the string `$value` stands for the value of the input, of its type. A string `value` may also hold `$value` inside it, such as `$value-auth` or `moco-$value-primary`, and gets the value as text in its place. `$value` inside a list or a mapping isn't replaced, and `zeabur-catalog check` refuses it.
 
 - An input that isn't given, or is given an empty string, applies no patch, so the objects keep what `manifests.yaml` says.
 - The `default` of an input is the value that the objects hold at each path that it replaces, and `zeabur-catalog check` checks this. Where a string holds `$value` inside it, the object holds that string with the default in its place. An optional input without a working value, such as `storageClass`, has no default and adds its field with `add`.

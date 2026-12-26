@@ -7,10 +7,8 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::common::{
-    ApiVersion, Architecture, Generate, LicenseUrls, Locales, PodSecurity, Reference, Summary,
-};
-pub use crate::input::{Input, InputLocale};
+use crate::common::{ApiVersion, Architecture, Generate, Locales, Reference, Summary};
+pub use crate::input::{Group, Input, InputLocale};
 
 /// The `kind` of a template file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,7 +23,7 @@ pub enum TemplateKind {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Template {
-    /// `catalog.zeabur.com/v3`.
+    /// `catalog.zeabur.com/v4`.
     pub api_version: ApiVersion,
     /// `Template`.
     pub kind: TemplateKind,
@@ -46,29 +44,13 @@ pub struct Template {
     pub groups: Vec<Group>,
     /// Values a person gives or the installer generates.
     #[serde(default)]
+    #[cfg_attr(feature = "schema", schemars(extend("items" = {"allOf": [{"$ref": "#/$defs/Input"}], "properties": {
+        "secretRef": {"not": {"required": ["namespace"]}},
+        "patches": {"items": {"required": ["target"], "not": {"required": ["release"]}}}
+    }})))]
     pub inputs: Vec<Input>,
     /// What it exposes and how its risks are mitigated.
     pub security: Security,
-}
-
-/// A block of a template's form: the inputs whose `group` names it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(feature = "schema", schemars(rename = "InputGroup"))]
-#[serde(rename_all = "camelCase")]
-pub struct Group {
-    /// Its name, camelCase, as an input's `group` gives it.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::INPUT)))]
-    pub name: String,
-    /// A short title for the block, in English.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 40)))]
-    pub label: String,
-    /// What the inputs of the block set, in English.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub description: String,
-    /// The label and description in other languages.
-    #[cfg_attr(feature = "schema", schemars(extend("propertyNames" = {"type": "string", "pattern": crate::schema::pattern::LOCALE})))]
-    pub locales: Locales<InputLocale>,
 }
 
 /// A template as `templates/<id>.json` publishes it: `template.yaml` with the services that
@@ -87,19 +69,14 @@ pub struct Published {
 }
 
 impl Published {
-    /// Whether this reader can install it: the pod security level of every service and the
-    /// `generate` type of every input are known. One it cannot install is not offered.
+    /// Whether the reader knows every generator.
     #[must_use]
     pub fn known(&self) -> bool {
         !self
-            .services
+            .template
+            .inputs
             .iter()
-            .any(|s| s.pod_security == PodSecurity::Unknown)
-            && !self
-                .template
-                .inputs
-                .iter()
-                .any(|i| i.generate == Some(Generate::Unknown))
+            .any(|i| i.generate == Some(Generate::Unknown))
     }
 }
 
@@ -121,13 +98,6 @@ pub struct Metadata {
     /// An SPDX expression for the application, its images and charts.
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub license: String,
-    /// The URL of the text of each `LicenseRef-` licence in `license`, by its id.
-    #[serde(default, skip_serializing_if = "LicenseUrls::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(extend(
-        "propertyNames" = {"type": "string", "pattern": crate::schema::pattern::LICENSE_REF},
-        "additionalProperties" = {"type": "string", "format": "uri", "pattern": crate::schema::pattern::HTTPS}
-    )))]
-    pub license_urls: LicenseUrls,
     /// The project's home page.
     #[cfg_attr(feature = "schema", schemars(url))]
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::HTTP)))]
@@ -150,9 +120,6 @@ pub struct Service {
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::SERVICE)))]
     #[cfg_attr(feature = "schema", schemars(length(max = 53)))]
     pub name: String,
-    /// The most restrictive level its pods meet.
-    #[cfg_attr(feature = "schema", schemars(extend("enum" = ["restricted", "baseline"])))]
-    pub pod_security: PodSecurity,
     /// The ports of the Services that select its pods.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ports: Vec<Port>,
@@ -160,14 +127,11 @@ pub struct Service {
     pub resources: ServiceResources,
 }
 
-/// A named port of a service.
+/// A port of a service.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Port {
-    /// Its name.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub name: String,
     /// Its number.
     #[cfg_attr(feature = "schema", schemars(range(min = 1)))]
     pub port: u16,
@@ -212,16 +176,6 @@ pub struct Security {
     pub locales: Locales<Summary>,
     /// Its risks.
     pub risks: Vec<Risk>,
-    /// Services with no sign-in or key of their own.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
-    pub unauthenticated: Vec<String>,
-    /// Services whose pods run at the `baseline` Pod Security level, by the `metadata.name` of
-    /// their Deployment or StatefulSet. The pods of all other services run at `restricted`. A risk
-    /// tells why the service needs the lower level.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
-    pub baseline: Vec<String>,
 }
 
 /// A risk of a template and its mitigation.

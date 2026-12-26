@@ -1,7 +1,7 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # cert-manager is the standard Kubernetes certificate controller (CNCF
 # graduated). Its issuers live in the cluster, so it renews certificates itself.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: cert-manager
@@ -133,6 +133,11 @@ detection:
 
 security:
   summary: Writes Secrets in all namespaces and manages webhook CA bundles.
+  locales:
+    zh-TW:
+      summary: "可寫入所有命名空間的 Secret，並管理 webhook 的 CA 憑證組。"
+    zh-CN:
+      summary: "可写入所有命名空间的 Secret，并管理 webhook 的 CA 证书包。"
   podSecurity: restricted
 
 # ACME account keys have no owner; keeping them keeps the accounts on reinstall.

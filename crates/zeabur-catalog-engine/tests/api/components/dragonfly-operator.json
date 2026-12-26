@@ -1,8 +1,8 @@
 {
   "id": "dragonfly-operator",
-  "sourceDigest": "h1:PBCpMQ2tfnoZwfvSsVOeSVf66/fA1DW/CcyhBw/zljc=",
+  "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "crds": [
         "dragonflies.dragonflydb.io"
@@ -49,7 +49,7 @@
     "releases": [
       {
         "chart": "oci://ghcr.io/dragonflydb/dragonfly-operator/helm/dragonfly-operator",
-        "chartDigest": "sha256:334cdd6cd58e08e77289b87ec8756b9f65fd085929ac8bb31e8b847981023376",
+        "chartDigest": "sha256:c1a84b25795fe9254358cf9dd6c216658c89422d1c1e85df86f1d23628116db9",
         "name": "dragonfly-operator",
         "namespace": "dragonfly-operator-system",
         "type": "helm",
@@ -57,10 +57,11 @@
           "crds": {
             "keep": true
           },
+          "dragonflyImage": "docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.1@sha256:5fb33b152ccf54d304e1914cb6b94e0a18f06a70140762f50ed51a63de49c858",
           "manager": {
             "image": {
               "repository": "docker.dragonflydb.io/dragonflydb/operator",
-              "tag": "v1.7.1@sha256:bc0067369a456810d00715d7292da32b82f6df491fd51d6c57f2b2b3193ab490"
+              "tag": "v1.9.0@sha256:f8e9af77aaa4d82714eea7cf919c1ae2250eef7502b4cfd9f8a975854d2a00e5"
             },
             "resources": {
               "limits": {
@@ -81,7 +82,7 @@
           "rbacProxy": {
             "image": {
               "repository": "quay.io/brancz/kube-rbac-proxy",
-              "tag": "v0.20.2@sha256:ad0fa9f0adc928b557663297bd22c610533960d77acdec289ce8a636f0ea2114"
+              "tag": "v0.23.1@sha256:c280684dd23793fb2f287d1f4efc84b7800b3e01205d770b98694827bfe514cb"
             },
             "resources": {
               "limits": {
@@ -94,49 +95,21 @@
             }
           }
         },
-        "version": "v1.7.1"
+        "version": "v1.9.0"
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "在所有命名空间管理 Dragonfly 对象的 Pod、StatefulSet、Service 和 PDB。"
+        },
+        "zh-TW": {
+          "summary": "在所有命名空間管理 Dragonfly 物件的 Pod、StatefulSet、Service 和 PDB。"
+        }
+      },
       "podSecurity": "restricted",
       "summary": "Manages pods, StatefulSets, Services and PDBs for Dragonfly objects in every namespace."
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "dragonfly-operator",
-        "namespace": "dragonfly-operator-system",
-        "name": "dragonfly-operator",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "kube-rbac-proxy",
-            "requests": {
-              "cpu": "5m",
-              "memory": "32Mi"
-            },
-            "limits": {
-              "cpu": "500m",
-              "memory": "128Mi"
-            }
-          },
-          {
-            "name": "manager",
-            "requests": {
-              "cpu": "10m",
-              "memory": "64Mi"
-            },
-            "limits": {
-              "memory": "256Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

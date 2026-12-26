@@ -18,14 +18,14 @@ use regex_syntax::ast::{
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use zeabur_catalog_format::common::Generate;
+use zeabur_catalog_format::component::Release;
 use zeabur_catalog_format::dns::is_dns_label;
 use zeabur_catalog_format::input::{
     self, ApplyError, Input, InputValue, ItemType, Operation, Scalar, VALUE, ValueProblem,
     ValueSchema, ValueType,
 };
-use zeabur_catalog_format::problem::FieldPath;
 use zeabur_catalog_format::template::{Group, Published};
-use zeabur_catalog_format::{Template, TemplateDir};
+use zeabur_catalog_format::{Component, Template, TemplateDir};
 
 use crate::services::{self, Derived};
 
@@ -205,34 +205,100 @@ pub fn check(id: &str, template: &Template, manifests: &str) -> Result<(), Rende
             ));
         }
     }
-    check_inputs(&template.inputs, &objects).map_err(broken)?;
-    check_groups(&template.groups, &template.inputs).map_err(broken)?;
+    check_form(&template.groups, &template.inputs, None).map_err(broken)?;
+    check_inputs(&template.inputs, &objects).map_err(broken)
+}
+
+/// Checks the shared form and the destinations available to its kind.
+///
+/// # Errors
+///
+/// An input, group, Secret or release reference is invalid.
+pub fn check_form(
+    groups: &[Group],
+    inputs: &[Input],
+    component: Option<&Component>,
+) -> Result<(), String> {
+    check_groups(groups, inputs)?;
+    let mut names = BTreeSet::new();
     let mut secrets = BTreeSet::new();
-    for input in &template.inputs {
-        if let Some(secret) = &input.secret_ref
-            && !secrets.insert((secret.name.as_str(), secret.key.as_str()))
-        {
-            return Err(broken(format!(
-                "duplicate Secret key {}/{}",
-                secret.name, secret.key
-            )));
+    for input in inputs {
+        let name = &input.name;
+        if !names.insert(name) {
+            return Err(format!("duplicate input {name}"));
         }
-        match (&input.generate, &input.secret_ref) {
-            (None, None) => {}
-            (Some(Generate::Random { .. }), Some(_))
-                if input.patches.is_empty() && input.schema.kind == ValueType::String => {}
-            _ => {
-                return Err(broken(format!(
-                    "input {}: a generated input makes a random string into a Secret and patches nothing",
-                    input.name
-                )));
+        check_schema(&input.schema).map_err(|e| format!("input {name}: {e}"))?;
+        if input.generate.is_some() && (input.required || input.schema.kind != ValueType::String) {
+            return Err(format!(
+                "input {name}: a generated input must be an optional string"
+            ));
+        }
+        if let Some(secret) = &input.secret_ref {
+            if secret.namespace.is_some() != component.is_some()
+                || secret.namespace.as_deref() == Some("")
+            {
+                return Err(format!(
+                    "input {name}: secretRef.namespace is required only in components"
+                ));
+            }
+            if !secrets.insert((&secret.namespace, &secret.name, &secret.key)) {
+                return Err(format!(
+                    "duplicate Secret key {}/{}",
+                    secret.name, secret.key
+                ));
+            }
+            if input
+                .generate
+                .is_some_and(|g| !matches!(g, Generate::Random { .. }))
+            {
+                return Err(format!(
+                    "input {name}: a Secret is generated as random bytes only"
+                ));
+            }
+            if !input.patches.is_empty()
+                || input.schema.kind != ValueType::String
+                || (component.is_none() && input.generate.is_none())
+            {
+                return Err(format!(
+                    "input {name}: a Secret takes a string and no patches; templates generate it at random"
+                ));
+            }
+            continue;
+        }
+        if input.patches.is_empty() {
+            return Err(format!("input {name} patches nothing"));
+        }
+        for patch in &input.patches {
+            let helm = match (component, patch.release.as_deref()) {
+                (None, None) => false,
+                (None, Some(_)) => {
+                    return Err(format!("input {name}: a template patch takes no release"));
+                }
+                (Some(_), None) => {
+                    return Err(format!("input {name}: a component patch needs a release"));
+                }
+                (Some(c), Some(id)) => match c.release(id) {
+                    Some(Release::Helm(_)) => true,
+                    Some(Release::Inline(_)) => false,
+                    Some(Release::Manifest(_) | Release::Unknown) | None => {
+                        return Err(format!("input {name}: cannot patch release {id}"));
+                    }
+                },
+            };
+            if helm && patch.target.is_some() {
+                return Err(format!("input {name}: a Helm patch takes no target"));
+            }
+            if !helm && (patch.target.is_none() || input.generate.is_some()) {
+                return Err(format!(
+                    "input {name}: an object patch needs a target and a supplied value"
+                ));
             }
         }
     }
     Ok(())
 }
 
-/// Checks the form groups of a template, or `&[]` for an inline release: names are unique, each
+/// Checks the form groups: names are unique, each
 /// input's `group` names one of `groups`, a generated input names none, and each group has an
 /// input.
 ///
@@ -282,19 +348,8 @@ pub fn check_groups(groups: &[Group], inputs: &[Input]) -> Result<(), String> {
 )]
 pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
     let secrets = input::generated_secrets(inputs);
-    let mut names = BTreeSet::new();
     for input in inputs {
         let name = &input.name;
-        if !names.insert(name.as_str()) {
-            return Err(format!("duplicate input {name}"));
-        }
-        check_schema(&input.schema).map_err(|e| format!("input {name}: {e}"))?;
-        if input.generate.is_some() {
-            continue;
-        }
-        if input.patches.is_empty() {
-            return Err(format!("input {name} patches nothing"));
-        }
         for patch in &input.patches {
             let target = patch
                 .target
@@ -360,79 +415,19 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
     Ok(())
 }
 
-/// What is wrong with an input of a chart release, and where: its place in `inputs`, then the
-/// place in the input.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ValuesInputProblem {
-    /// The place, from `inputs`.
-    pub at: FieldPath,
-    /// What is wrong.
-    pub message: String,
-}
-
-/// Checks the inputs of a chart release against its `values`: each one sets one value, which
-/// `values` holds with the type and the default of its schema, or has a mapping for.
-///
-/// # Errors
-///
-/// The first problem.
-#[expect(clippy::disallowed_types, reason = "Helm values of any chart's shape")]
-pub fn check_values_inputs(
-    inputs: &[Input],
-    values: &Map<String, Value>,
-) -> Result<(), ValuesInputProblem> {
-    let values = Value::Object(values.clone());
-    let mut names = BTreeSet::new();
-    for (i, input) in inputs.iter().enumerate() {
-        let root = FieldPath::root().index(i);
-        let problem = |at: FieldPath, message: String| Err(ValuesInputProblem { at, message });
-        if !names.insert(input.name.as_str()) {
-            return problem(root.key("name"), "another input has this name".to_owned());
-        }
-        if input.generate.is_some() {
-            return problem(
-                root.key("generate"),
-                "only a template generates inputs".to_owned(),
-            );
-        }
-        if input.group.is_some() {
-            return problem(root.key("group"), "only a template has groups".to_owned());
-        }
-        if let Err(message) = check_schema(&input.schema) {
-            return problem(root.key("schema"), message);
-        }
-        if input.values_paths().is_none() {
-            return problem(
-                root.key("patches"),
-                format!(
-                    "needs one patch without a target, whose operations add or replace {VALUE}"
-                ),
-            );
-        }
-        let operations = input.patches.iter().flat_map(|p| &p.patch);
-        for (j, operation) in operations.enumerate() {
-            if let Err(message) = check_values_patch(&input.schema, operation, &values) {
-                let at = root.key("patches").index(0).key("patch").index(j);
-                return problem(at, message);
-            }
-        }
-    }
-    Ok(())
-}
-
 /// Checks the `operation` of an input of a chart release against its `values`.
 #[expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,
     reason = "Helm values of any chart's shape"
 )]
-fn check_values_patch(
+pub fn check_values_patch(
     schema: &ValueSchema,
     operation: &Operation,
     values: &Value,
 ) -> Result<(), String> {
-    let (Operation::Add { path, .. } | Operation::Replace { path, .. }) = operation else {
-        return Ok(());
+    let (Operation::Add { path, value } | Operation::Replace { path, value }) = operation else {
+        return Err("Helm values take only add or replace".to_owned());
     };
     let parent = path.rsplit_once('/').and_then(|(p, _)| values.pointer(p));
     if matches!(operation, Operation::Add { .. }) && parent.is_some_and(Value::is_array) {
@@ -440,6 +435,13 @@ fn check_values_patch(
     }
     input::try_patch(values, std::slice::from_ref(operation))
         .map_err(|e| format!("does not apply to the values: {e}"))?;
+    if value != VALUE {
+        return if contains_value(value) {
+            Err(format!("use {VALUE} as a whole Helm value"))
+        } else {
+            Ok(())
+        };
+    }
     let held = values.pointer(path).filter(|v| !v.is_null());
     if let Some(held) = held {
         let value = InputValue::deserialize(held)

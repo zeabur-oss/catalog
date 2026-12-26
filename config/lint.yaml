@@ -1,0 +1,33 @@
+# Render checks only. Keys under unpinnedImages are component and Helm release IDs.
+unpinnedImages:
+  keda-http-add-on:
+    # The chart writes each image as <name>:<images.tag> and also puts
+    # images.tag in labels, so no value can add a digest.
+    http-add-on:
+      - ghcr.io/kedacore/http-add-on-operator
+      - ghcr.io/kedacore/http-add-on-scaler
+      - ghcr.io/kedacore/http-add-on-interceptor
+templates:
+  dify:
+    unauthenticated: [dify-sandbox, dify-proxy]
+    baseline: [dify-sandbox]
+  loki:
+    unauthenticated: [loki]
+  mailpit:
+    unauthenticated: [mailpit]
+  n8n-ai-brain:
+    unauthenticated: [n8n-runners]
+  ollama:
+    unauthenticated: [ollama]
+  openclaw-browser-sandbox:
+    unauthenticated: [openclaw-sandbox-browser]
+  opentelemetry-collector:
+    unauthenticated: [opentelemetry-collector]
+  prometheus:
+    unauthenticated: [prometheus]
+  supabase:
+    unauthenticated: [supabase-studio, supabase-meta]
+  tempo:
+    unauthenticated: [tempo]
+  temporal:
+    unauthenticated: [temporal, temporal-ui]

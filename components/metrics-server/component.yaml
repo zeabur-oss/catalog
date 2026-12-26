@@ -1,7 +1,7 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Serves metrics.k8s.io for HPA and `kubectl top`. It keeps no history, so it is
 # the cheapest source of live CPU and memory.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Kubernetes Metrics Server
@@ -68,6 +68,11 @@ detection:
 
 security:
   summary: Reads kubelet metrics; registers an aggregated API.
+  locales:
+    zh-TW:
+      summary: "讀取 kubelet 指標，並註冊彙總 API。"
+    zh-CN:
+      summary: "读取 kubelet 指标，并注册聚合 API。"
   podSecurity: restricted
 
 health:

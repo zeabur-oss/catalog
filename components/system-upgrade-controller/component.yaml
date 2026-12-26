@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Upgrades k3s or RKE2 and node packages one node at a time from declarative
 # Plans, with cordon, drain and concurrency limits. The catalog installs it from
 # upstream manifests because the Rancher chart lags behind releases.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: System Upgrade Controller
@@ -50,4 +50,9 @@ detection:
 
 security:
   summary: Cordons and drains nodes, and creates privileged Jobs that run Plan images on the host.
+  locales:
+    zh-TW:
+      summary: "將節點標為不可排程並疏散 Pod，再建立特權 Job，在主機上執行 Plan 指定的映像檔。"
+    zh-CN:
+      summary: "将节点标记为不可调度并驱逐 Pod，再创建特权 Job，在主机上运行 Plan 指定的镜像。"
   podSecurity: privileged

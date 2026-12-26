@@ -1,10 +1,10 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Puts a Service or Ingress on the tailnet with no port open to the internet. An
 # Ingress gets a MagicDNS name with a Let's Encrypt certificate, so a host
 # without a domain still serves trusted HTTPS; a Service is proxied as it is,
 # without TLS. Optional: it needs a Tailscale account, and an Ingress needs
 # HTTPS and MagicDNS enabled on the tailnet.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Tailscale Kubernetes operator
@@ -20,8 +20,10 @@ provides: {capability: remote-access}
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
 # The OAuth client a person gives; the operator reads both keys of operator-oauth.
-secrets:
-  - secretRef: {name: operator-oauth, key: client_id, namespace: tailscale}
+inputs:
+  - name: clientId
+    schema: {type: string}
+    secretRef: {name: operator-oauth, key: client_id, namespace: tailscale}
     description: >
       The operator uses the Tailscale OAuth client with this ID. The client
       needs write scope for Services, Devices Core and Auth Keys, and the tag
@@ -32,7 +34,9 @@ secrets:
       zh-TW: {label: OAuth 用戶端 ID, description: "在 Tailscale 建立的 OAuth 用戶端 ID。它需要 Services、Devices Core 和 Auth Keys 的寫入權限，以及標籤 tag:k8s-operator。tailnet 政策裡，tag:k8s-operator 必須是 tag:k8s（代理的預設標籤）的擁有者。"}
       zh-CN: {label: OAuth 客户端 ID, description: "在 Tailscale 创建的 OAuth 客户端 ID。它需要 Services、Devices Core 和 Auth Keys 的写入权限，以及标签 tag:k8s-operator。tailnet 策略里，tag:k8s-operator 必须是 tag:k8s（代理的默认标签）的所有者。"}
     required: true
-  - secretRef: {name: operator-oauth, key: client_secret, namespace: tailscale}
+  - name: clientSecret
+    schema: {type: string}
+    secretRef: {name: operator-oauth, key: client_secret, namespace: tailscale}
     description: The operator authenticates with this OAuth client secret.
     label: OAuth client secret
     locales:
@@ -88,4 +92,9 @@ security:
     Roles and RoleBindings. Installs eight CRDs (connectors, dnsconfigs,
     peerrelays, proxyclasses, proxygrouppolicies, proxygroups, recorders,
     tailnets) and the IngressClass tailscale.
+  locales:
+    zh-TW:
+      summary: "可在所有命名空間建立、更新和刪除 Service 和 Ingress，也能更新其狀態。可讀取節點和 EndpointSlice，管理 ValidatingAdmissionPolicy 和相關繫結。在自己的命名空間管理 Secret、ConfigMap、ServiceAccount、StatefulSet、Deployment、Role 和 RoleBinding。安裝 connectors、dnsconfigs、peerrelays、proxyclasses、proxygrouppolicies、proxygroups、recorders、tailnets 八個 CRD 和名為 tailscale 的 IngressClass。"
+    zh-CN:
+      summary: "可在所有命名空间创建、更新和删除 Service 和 Ingress，也能更新其状态。可读取节点和 EndpointSlice，管理 ValidatingAdmissionPolicy 和相关绑定。在自己的命名空间管理 Secret、ConfigMap、ServiceAccount、StatefulSet、Deployment、Role 和 RoleBinding。安装 connectors、dnsconfigs、peerrelays、proxyclasses、proxygrouppolicies、proxygroups、recorders、tailnets 八个 CRD 和名为 tailscale 的 IngressClass。"
   podSecurity: privileged

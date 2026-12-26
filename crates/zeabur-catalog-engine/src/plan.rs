@@ -68,9 +68,7 @@ use zeabur_catalog_format::component::{Health, LabelSelector, Release, SelectorO
 use crate::cluster::{Cluster, ClusterError};
 use crate::detect::{detect, distribution};
 use crate::facts::{Facts, failed};
-use crate::inputs::{
-    Inputs, ServiceAddresses, Settings, Values, input_secrets, lookup, secret_key,
-};
+use crate::inputs::{Inputs, ServiceAddresses, Settings, Values, held, input_secrets, secret_key};
 use crate::install::{self, Install, PackagedChart, Refusal, Target, Warning};
 use crate::installed::{InstallSource, semver, written};
 use crate::objects::{
@@ -190,7 +188,7 @@ pub struct Plan {
     /// nothing yet.
     pub held: bool,
     /// The first required Secret key without a value, or release whose values fail its
-    /// `settings`: the caller writes nothing while there is one.
+    /// `inputs`: the caller writes nothing while there is one.
     pub missing: Option<Refusal>,
     /// The engine wrote an object of a step of the plan.
     pub ours: bool,
@@ -584,8 +582,7 @@ impl<'a> World<'a> {
                 }
             }
             let mut secrets = BTreeMap::new();
-            for secret in &file.declaration.secrets {
-                let at = &secret.secret_ref;
+            for (_, at) in file.declaration.secrets() {
                 let namespace = at.namespace.clone().unwrap_or_default();
                 let key = (namespace.clone(), at.name.clone());
                 if !secrets.contains_key(&key) {
@@ -598,7 +595,7 @@ impl<'a> World<'a> {
                     .and_then(|values| values.get(&at.key))
                     .and_then(|b| String::from_utf8(b.clone()).ok());
                 if let Some(value) = value {
-                    settings.secrets.insert(secret_key(secret), value);
+                    settings.secrets.insert(secret_key(at), value);
                 }
             }
             if settings != Settings::default() {
@@ -617,22 +614,13 @@ impl<'a> World<'a> {
         given: &Values,
         kept: &Values,
     ) -> Result<Option<ServiceAddresses>, PlanError> {
-        let has = |values: &Values, id: &str, release: &str, path: &str| {
-            values
-                .get(id)
-                .and_then(|s| s.releases.get(release))
-                .and_then(|layer| lookup(layer, path))
-                .is_some_and(|v| !v.is_null() && v.as_str() != Some(""))
-        };
         let needed = order.iter().any(|id| {
             self.snapshot.components.get(id).is_some_and(|file| {
-                let mut releases = file.declaration.releases.iter().filter_map(Release::helm);
-                releases.any(|r| {
-                    r.generated.iter().any(|g| {
-                        g.generate == Generate::ClusterIp
-                            && !has(given, id, &r.name, &g.path)
-                            && !has(kept, id, &r.name, &g.path)
-                    })
+                file.declaration.inputs.iter().any(|input| {
+                    input.generate == Some(Generate::ClusterIp)
+                        && [given, kept]
+                            .iter()
+                            .all(|v| v.get(id).and_then(|s| held(s, input)).is_none())
                 })
             })
         });

@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Scales workloads on events, down to zero, with scaling configured per
 # namespace. Optional on a single node: there it costs more memory than scaling
 # saves.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: KEDA
@@ -70,6 +70,11 @@ security:
   summary: >
     Reads scale targets and trigger secrets cluster-wide; serves the external metrics API.
     Adds its objects to the roles view, edit and admin.
+  locales:
+    zh-TW:
+      summary: "讀取整個叢集的擴縮目標和觸發器用的 Secret，提供外部指標 API，並將 KEDA 物件加入 view、edit 和 admin 角色的權限範圍。"
+    zh-CN:
+      summary: "读取整个集群的扩缩容目标和触发器使用的 Secret，提供外部指标 API，并将 KEDA 对象加入 view、edit 和 admin 角色的权限范围。"
   podSecurity: restricted
 
 health:

@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/template.schema.json
 # Licensed under the n8n Sustainable Use License
 # (https://docs.n8n.io/sustainable-use-license/): internal business, personal or
 # noncommercial use only.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: n8n (AI Brain)
@@ -15,8 +15,7 @@ metadata:
     zh-CN:
       summary: "和 n8n PostgreSQL 相同，但为 n8n 预留的 CPU 和内存只有一半，也没有额外的 AI 组件。"
   license: LicenseRef-n8n-sustainable-use AND PostgreSQL AND Apache-2.0
-  licenseUrls:
-    LicenseRef-n8n-sustainable-use: https://docs.n8n.io/sustainable-use-license/
+  # LicenseRef-n8n-sustainable-use: https://docs.n8n.io/sustainable-use-license/
   # Also: https://cloudnative-pg.io/
   homepage: https://github.com/n8n-io/n8n
   docs: https://docs.n8n.io/hosting/configuration/environment-variables/user-management-smtp-2fa/
@@ -110,7 +109,6 @@ security:
       summary: "應用程式用非 root 使用者執行，限制很嚴。外部執行器是隔離的。應用程式沒有 Kubernetes API 權杖，根檔案系統唯讀。編輯器、webhook 和表單都開放在公開的 HTTPS 網域上。執行器只能連到 n8n 和 DNS，其他對外連線沒有限制。資料庫 operator（CloudNativePG）自己管範圍很小的資料庫權限和權杖。"
     zh-CN:
       summary: "应用用非 root 用户运行，限制很严。外部执行器是隔离的。应用没有 Kubernetes API 令牌，根文件系统只读。编辑器、webhook 和表单都开放在公开的 HTTPS 域名上。执行器只能连到 n8n 和 DNS，其他对外连接没有限制。数据库 operator（CloudNativePG）自己管范围很小的数据库权限和令牌。"
-  unauthenticated: [n8n-runners]
   risks:
     - risk: >-
         n8n uses the Sustainable Use License, which limits how you can use and

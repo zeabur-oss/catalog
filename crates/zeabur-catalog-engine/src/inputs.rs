@@ -2,7 +2,7 @@
 //! engine generates.
 //!
 //! A release's person's layer is the given one, else the kept one: a chart release's Helm values,
-//! or an inline release's input values. Each `generated` value
+//! or an inline release's input values. Each generated value
 //! that the layer does not hold is the kept one, else the engine makes it. A Secret key is given,
 //! else kept, else generated. The engine does no I/O: the caller reads what is kept and the
 //! cluster's Service addresses, and passes the source of random bytes.
@@ -14,15 +14,48 @@ use std::net::IpAddr;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use zeabur_catalog_format::common::{Encoding, Generate};
-use zeabur_catalog_format::component::{
-    HelmRelease, InlineRelease, Release, Secret as CatalogSecret,
-};
-use zeabur_catalog_format::input::{Input, InputValue, ValueProblem};
-use zeabur_catalog_format::values::{merge as merge_values, set_path};
+use zeabur_catalog_format::common::{Encoding, Generate, SecretRef};
+use zeabur_catalog_format::component::Release;
+use zeabur_catalog_format::input::{Input, InputValue, Scalar, ValueProblem};
+use zeabur_catalog_format::values::{merge as merge_values, set_input};
 
-use crate::settings::{self, SettingsProblem, Unmet};
 use crate::snapshot::{ComponentFile, Snapshot};
+
+/// Where the values a person sets fail an input.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SettingsProblem {
+    /// The dotted path of the value; empty for the values as a whole.
+    pub at: String,
+    /// What the value does not meet.
+    pub unmet: Unmet,
+}
+
+/// What a value does not meet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unmet {
+    /// A required input needs a value that is not null.
+    Required,
+    /// An input of the release refuses the value.
+    Input(ValueProblem),
+    /// An inline release has no input of this name.
+    NoInput,
+}
+
+impl std::fmt::Display for SettingsProblem {
+    /// `<dotted path>: <what is wrong>`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = if self.at.is_empty() {
+            "the values"
+        } else {
+            &self.at
+        };
+        match &self.unmet {
+            Unmet::Required => write!(f, "{name}: needs a value"),
+            Unmet::Input(problem) => write!(f, "{name}: {problem}"),
+            Unmet::NoInput => write!(f, "{name}: is not an input"),
+        }
+    }
+}
 
 /// What a person sets for one component: the person's layer of each chart release and of each
 /// inline release with inputs, and the value of each Secret key.
@@ -131,8 +164,7 @@ pub enum InputState {
 
 /// The name of a Secret key in [`Settings::secrets`]: `namespace/name/key`.
 #[must_use]
-pub fn secret_key(secret: &CatalogSecret) -> String {
-    let at = &secret.secret_ref;
+pub fn secret_key(at: &SecretRef) -> String {
     format!(
         "{}/{}/{}",
         at.namespace.as_deref().unwrap_or_default(),
@@ -148,11 +180,8 @@ pub struct ReleaseSettings {
     pub component: String,
     /// The release.
     pub release: String,
-    /// The release's `settings`, or for an inline release its inputs as properties: the JSON
-    /// Schema of the values a person may set.
-    pub schema: Map<String, Value>,
     /// The release's inputs, in the order a form shows them.
-    pub inputs: Vec<ReleaseInput>,
+    pub inputs: Vec<Input>,
     /// An inline release, whose values are its inputs' and patch its objects.
     pub inline: bool,
     /// The catalog's layer: the release's values; empty for an inline release.
@@ -161,22 +190,11 @@ pub struct ReleaseSettings {
     pub layer: Map<String, Value>,
     /// The paths of the values the engine made in this plan.
     pub generated: Vec<String>,
-    /// Where the values fail `schema` or `inputs`; the install is refused until there is none.
+    /// Where the values fail `inputs`; the install is refused until there is none.
     pub problems: Vec<SettingsProblem>,
-    /// The plan writes `layer`: the person gave it, the engine made a value in it, or it is in
+    /// The plan writes `layer` if given, changed by generation, or in
     /// [`Inputs::unmigrated`]. Otherwise the plan does not write the person's layer.
     pub write: bool,
-}
-
-/// An input of a release and where a form reads and writes its value.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReleaseInput {
-    /// The input, as the catalog declares it.
-    pub input: Input,
-    /// The keys to each place of its value in [`ReleaseSettings::layer`], and in
-    /// [`ReleaseSettings::catalog`] when the layer has none: one or more, which a form sets to the
-    /// same value. A key indexes a list where the value there is one.
-    pub paths: Vec<Vec<String>>,
 }
 
 /// One Secret key of a component, with the value the plan writes.
@@ -185,7 +203,7 @@ pub struct SecretValue {
     /// The component.
     pub component: String,
     /// The key, as the catalog declares it.
-    pub secret: CatalogSecret,
+    pub secret: SecretRef,
     /// Where the value comes from.
     pub state: InputState,
     /// The value; `None` when [`InputState::Missing`].
@@ -219,38 +237,39 @@ pub fn fixed_addresses(
     order: &[String],
     inputs: Inputs<'_>,
 ) -> BTreeSet<IpAddr> {
-    let mut fixed = BTreeSet::new();
-    for file in order.iter().filter_map(|id| snapshot.components.get(id)) {
-        for release in file.declaration.releases.iter().filter_map(Release::helm) {
-            for generated in &release.generated {
-                if generated.generate != Generate::ClusterIp {
-                    continue;
-                }
-                let set = [inputs.given, inputs.kept].map(|values| {
-                    values
-                        .get(&file.id)
-                        .and_then(|s| s.releases.get(&release.name))
-                        .and_then(|layer| lookup(layer, &generated.path))
-                });
-                for value in set.into_iter().flatten() {
-                    if let Some(address) = value.as_str().and_then(|t| t.parse().ok()) {
-                        fixed.insert(address);
-                    }
-                }
-            }
-        }
-    }
-    fixed
+    order
+        .iter()
+        .filter_map(|id| snapshot.components.get(id))
+        .flat_map(|file| {
+            file.declaration
+                .inputs
+                .iter()
+                .filter(|i| i.generate == Some(Generate::ClusterIp))
+                .flat_map(move |input| {
+                    [inputs.given, inputs.kept]
+                        .into_iter()
+                        .filter_map(move |values| held(values.get(&file.id)?, input)?.parse().ok())
+                })
+        })
+        .collect()
 }
 
-/// The value of `layer` at `path`, unless it is absent, null or empty.
-fn held<'a>(layer: &'a Map<String, Value>, path: &str) -> Option<&'a Value> {
-    lookup(layer, path).filter(|v| !v.is_null() && v.as_str() != Some(""))
+/// A generated value already in a person's layer.
+pub(crate) fn held<'a>(settings: &'a Settings, input: &Input) -> Option<&'a str> {
+    input.patches.iter().find_map(|patch| {
+        let layer = settings.releases.get(patch.release.as_ref()?)?;
+        patch.patch.iter().find_map(|op| {
+            let path = op.values_path()?;
+            value_at(layer, path.iter().map(String::as_str))?
+                .as_str()
+                .filter(|s| !s.is_empty())
+        })
+    })
 }
 
 /// The person's layer of each chart release of `file` and the value of each Secret key.
 ///
-/// A release's layer is the given one, else the kept one; each `generated` value it does not
+/// A release's layer is the given one, else the kept one; each generated value it does not
 /// hold is the kept one, else is made, and goes in. A Secret key is given, else kept, else
 /// generated. An address it generates goes into `picked`, so no other value takes it. `random`
 /// fills its buffer with random bytes.
@@ -267,44 +286,66 @@ pub fn resolve(
     let given = inputs.given.get(&file.id);
     let kept = inputs.kept.get(&file.id);
     let mut resolved = Resolved::default();
+    let mut generated = BTreeMap::new();
+    for input in &file.declaration.inputs {
+        let Some(how) = input.generate else { continue };
+        if input.secret_ref.is_some() {
+            continue;
+        }
+        let old = given
+            .and_then(|s| held(s, input))
+            .or_else(|| kept.and_then(|s| held(s, input)));
+        let value = match old {
+            Some(value) => value.to_owned(),
+            None => {
+                let Some(value) = generate(file, how, inputs.addresses, picked, random)? else {
+                    continue;
+                };
+                value
+            }
+        };
+        generated.insert(
+            &input.name,
+            (InputValue::from(Scalar::String(value)), old.is_none()),
+        );
+    }
     for release in file.declaration.releases.iter().filter_map(Release::helm) {
         let given_layer = given.and_then(|s| s.releases.get(&release.name));
         let kept_layer = kept.and_then(|s| s.releases.get(&release.name));
         let mut layer = given_layer.or(kept_layer).cloned().unwrap_or_default();
+        let fields = file.declaration.release_inputs(&release.name);
         let mut made = Vec::new();
-        for generated in &release.generated {
-            if held(&layer, &generated.path).is_some() {
+        for input in &fields {
+            let Some((value, fresh)) = generated.get(&input.name) else {
                 continue;
-            }
-            // A given layer that leaves a generated value out keeps the one made before.
-            let value = if let Some(value) = kept_layer.and_then(|k| held(k, &generated.path)) {
-                value.clone()
-            } else {
-                let Some(value) =
-                    generate(file, generated.generate, inputs.addresses, picked, random)?
-                else {
-                    continue;
-                };
-                made.push(generated.path.clone());
-                Value::String(value)
             };
-            set_path(&mut layer, &generated.path, value).map_err(|e| InputError {
-                component: file.id.clone(),
-                message: format!("{}: {e}", generated.path),
+            set_input(&mut layer, &release.values, input, Some(value)).map_err(|message| {
+                InputError {
+                    component: file.id.clone(),
+                    message,
+                }
             })?;
+            if *fresh {
+                made.extend(
+                    input
+                        .values_paths()
+                        .unwrap_or_default()
+                        .iter()
+                        .map(|p| p.join(".")),
+                );
+            }
         }
         let mut values = release.values.clone();
         merge_values(&mut values, layer.clone());
         resolved.releases.push(ReleaseSettings {
             component: file.id.clone(),
             release: release.name.clone(),
-            schema: release.settings.clone(),
-            inputs: chart_inputs(&release.inputs).collect(),
             inline: false,
             catalog: release.values.clone(),
-            problems: chart_problems(release, &values),
+            problems: values_problems(&fields, &values),
+            inputs: fields,
             write: given_layer.is_some()
-                || !made.is_empty()
+                || (!layer.is_empty() && kept_layer != Some(&layer))
                 || inputs
                     .unmigrated
                     .contains(&format!("{}/{}", file.id, release.name)),
@@ -313,8 +354,21 @@ pub fn resolve(
         });
     }
     resolved.releases.extend(inline_settings(file, inputs));
-    for secret in &file.declaration.secrets {
-        let key = secret_key(secret);
+    resolved.secrets = resolve_secrets(file, inputs, picked, random)?;
+    Ok(resolved)
+}
+
+fn resolve_secrets(
+    file: &ComponentFile,
+    inputs: Inputs<'_>,
+    picked: &mut BTreeSet<IpAddr>,
+    random: &mut impl FnMut(&mut [u8]) -> Result<(), String>,
+) -> Result<Vec<SecretValue>, InputError> {
+    let given = inputs.given.get(&file.id);
+    let kept = inputs.kept.get(&file.id);
+    let mut secrets = Vec::new();
+    for (secret, at) in file.declaration.secrets() {
+        let key = secret_key(at);
         let of = |settings: Option<&Settings>| {
             settings
                 .and_then(|s| s.secrets.get(&key))
@@ -335,14 +389,14 @@ pub fn resolve(
         } else {
             (InputState::Empty, Some(String::new()))
         };
-        resolved.secrets.push(SecretValue {
+        secrets.push(SecretValue {
             component: file.id.clone(),
-            secret: secret.clone(),
+            secret: at.clone(),
             state,
             value,
         });
     }
-    Ok(resolved)
+    Ok(secrets)
 }
 
 /// The person's layer of each inline release of `file` with inputs: the given one, else the kept
@@ -358,67 +412,47 @@ pub fn inline_settings(file: &ComponentFile, inputs: Inputs<'_>) -> Vec<ReleaseS
     file.declaration
         .releases
         .iter()
-        .filter_map(inline_with_inputs)
-        .map(|release| {
+        .filter_map(|release| {
+            let Release::Inline(release) = release else {
+                return None;
+            };
+            let fields = file.declaration.release_inputs(&release.name);
+            if fields.is_empty() {
+                return None;
+            }
+
             let given = layer_of(inputs.given, &release.name);
             let write = given.is_some();
             let layer = given
                 .or_else(|| layer_of(inputs.kept, &release.name))
                 .unwrap_or_default();
-            ReleaseSettings {
+            Some(ReleaseSettings {
                 component: file.id.clone(),
                 release: release.name.clone(),
-                schema: inputs_schema(&release.inputs),
-                inputs: (release.inputs.iter())
-                    .map(|input| ReleaseInput {
-                        input: input.clone(),
-                        paths: vec![vec![input.name.clone()]],
-                    })
-                    .collect(),
                 inline: true,
                 catalog: Map::new(),
-                problems: input_problems(&release.inputs, &layer),
+                problems: input_problems(&fields, &layer),
+                inputs: fields,
                 write,
                 layer,
                 generated: Vec::new(),
-            }
+            })
         })
         .collect()
-}
-
-/// The inputs of a chart release that set Helm values, which `check` makes sure each does.
-fn chart_inputs(inputs: &[Input]) -> impl Iterator<Item = ReleaseInput> {
-    inputs.iter().filter_map(|input| {
-        Some(ReleaseInput {
-            paths: input.values_paths()?,
-            input: input.clone(),
-        })
-    })
-}
-
-/// Where `values`, the merged Helm values of `release`, fail its `settings` or its inputs. A
-/// value that both refuse is one problem.
-#[must_use]
-pub fn chart_problems(release: &HelmRelease, values: &Map<String, Value>) -> Vec<SettingsProblem> {
-    let mut problems = settings::problems(&release.settings, values);
-    let refused = values_problems(&release.inputs, values);
-    let new: Vec<_> = (refused.into_iter())
-        .filter(|p| !problems.iter().any(|known| known.at == p.at))
-        .collect();
-    problems.extend(new);
-    problems
 }
 
 /// Where `values`, the merged Helm values of a chart release, fail its `inputs`, by dotted path.
 #[must_use]
 pub fn values_problems(inputs: &[Input], values: &Map<String, Value>) -> Vec<SettingsProblem> {
-    chart_inputs(inputs)
-        .flat_map(|ReleaseInput { input, paths }| {
+    inputs
+        .iter()
+        .flat_map(|input| {
+            let paths = input.values_paths().unwrap_or_default();
             paths.into_iter().filter_map(move |path| {
                 // Helm takes a null out of the values, and gets an empty string as it is.
                 let value = value_at(values, path.iter().map(String::as_str))
                     .filter(|v| !(v.is_null() || input.required && is_empty(v)));
-                let unmet = unmet(&input, value)?;
+                let unmet = unmet(input, value)?;
                 let at = path.join(".");
                 Some(SettingsProblem { at, unmet })
             })
@@ -441,47 +475,6 @@ fn unmet(input: &Input, value: Option<&Value>) -> Option<Unmet> {
 /// Whether `value` is the empty string.
 fn is_empty(value: &Value) -> bool {
     value.as_str() == Some("")
-}
-
-/// The JSON Schema of an inline release's values: an object with one property per input, with
-/// the input's label as its `title` and its description, and no other property.
-fn inputs_schema(inputs: &[Input]) -> Map<String, Value> {
-    let properties: Map<String, Value> = inputs
-        .iter()
-        .map(|input| {
-            let mut property = match serde_json::to_value(&input.schema) {
-                Ok(Value::Object(schema)) => schema,
-                _ => Map::new(),
-            };
-            if let Some(label) = &input.label {
-                property.insert("title".to_owned(), Value::String(label.clone()));
-            }
-            property.insert(
-                "description".to_owned(),
-                Value::String(input.description.clone()),
-            );
-            (input.name.clone(), Value::Object(property))
-        })
-        .collect();
-    let required: Vec<Value> = (inputs.iter())
-        .filter(|i| i.required)
-        .map(|i| Value::String(i.name.clone()))
-        .collect();
-    Map::from_iter([
-        ("type".to_owned(), Value::from("object")),
-        ("properties".to_owned(), Value::Object(properties)),
-        ("required".to_owned(), Value::Array(required)),
-        ("additionalProperties".to_owned(), Value::Bool(false)),
-    ])
-}
-
-/// An inline release that has inputs.
-#[must_use]
-pub const fn inline_with_inputs(release: &Release) -> Option<&InlineRelease> {
-    match release {
-        Release::Inline(inline) if !inline.inputs.is_empty() => Some(inline),
-        Release::Helm(_) | Release::Inline(_) | Release::Manifest(_) | Release::Unknown => None,
-    }
 }
 
 /// Where `layer` does not fit `inputs`: a name no input has, a required input without a value, or
@@ -575,16 +568,14 @@ pub fn random(
     })
 }
 
-/// The Secrets of a component's `secrets`, as `namespace/name`; a removal leaves them, since a
+/// The Secrets of a component's inputs, as `namespace/name`; a removal leaves them, since a
 /// new install reads their keys back.
 #[must_use]
 pub fn input_secrets(file: &ComponentFile) -> Vec<String> {
     let mut names: Vec<String> = file
         .declaration
-        .secrets
-        .iter()
-        .map(|s| {
-            let at = &s.secret_ref;
+        .secrets()
+        .map(|(_, at)| {
             format!(
                 "{}/{}",
                 at.namespace.as_deref().unwrap_or_default(),
@@ -592,6 +583,7 @@ pub fn input_secrets(file: &ComponentFile) -> Vec<String> {
             )
         })
         .collect();
+    names.sort();
     names.dedup();
     names
 }
@@ -599,7 +591,6 @@ pub fn input_secrets(file: &ComponentFile) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use zeabur_catalog_format::component::Generated;
 
     use super::*;
     use crate::snapshot::fixture;
@@ -676,30 +667,12 @@ mod tests {
         resolved(&fixture::snapshot(), id, inputs)
     }
 
-    /// Velero's layer with a store: the catalog's list item with a bucket and an S3 URL, since
-    /// Helm replaces a list as a whole.
-    fn velero_layer(bucket: &str) -> Value {
-        let velero = &fixture::snapshot().components["velero"];
-        let release = velero
-            .declaration
-            .release("velero")
-            .unwrap()
-            .helm()
-            .unwrap();
-        let mut item = release.values["configuration"]["backupStorageLocation"][0].clone();
-        item["bucket"] = json!(bucket);
-        item["config"]["s3Url"] = json!("https://minio.minio:9000");
-        json!({"configuration": {"backupStorageLocation": [item]}})
+    fn velero_layer(value: &str) -> Value {
+        json!({"podAnnotations": {"example": value}})
     }
 
-    const CLOUD: &str = "velero/velero-credentials/cloud";
-
     fn velero_given() -> Values {
-        settings_of(
-            "velero",
-            &[("velero", velero_layer("backups"))],
-            &[(CLOUD, "[default]\naws_access_key_id=a\n")],
-        )
+        settings_of("velero", &[("velero", velero_layer("backups"))], &[])
     }
 
     fn key<'a>(resolved: &'a Resolved, key: &str) -> &'a SecretValue {
@@ -752,14 +725,17 @@ mod tests {
     fn with_cluster_ips(given: &Values, kept: &Values, at: Option<&ServiceAddresses>) -> Resolved {
         let mut snapshot = fixture::snapshot();
         let velero = snapshot.components.get_mut("velero").unwrap();
-        let Some(Release::Helm(release)) = velero.declaration.releases.first_mut() else {
-            unreachable!()
-        };
-        for path in ["service.clusterIP", "other.clusterIP"] {
-            release.generated.push(Generated {
-                path: path.to_owned(),
-                generate: Generate::ClusterIp,
-            });
+        for name in ["service", "other"] {
+            velero.declaration.inputs.push(
+                serde_json::from_value(json!({
+                    "name": name, "description": "Test address", "schema": {"type": "string"},
+                    "generate": {"type": "clusterIP"},
+                    "patches": [{"release": "velero", "patch": [
+                        {"op": "add", "path": format!("/{name}/clusterIP"), "value": "$value"}
+                    ]}]
+                }))
+                .unwrap(),
+            );
         }
         let inputs = Inputs {
             given,
@@ -768,6 +744,34 @@ mod tests {
             ..none()
         };
         resolved(&snapshot, "velero", inputs)
+    }
+
+    #[test]
+    fn zot_keeps_its_generated_address_when_the_next_install_has_no_cidr() {
+        let snapshot = fixture::snapshot();
+        let id = "zeabur-builder";
+        let addresses = addresses("10.43.0.0/16", &["10.43.0.1"]);
+        let zot = |inputs| {
+            resolved(&snapshot, id, inputs)
+                .releases
+                .into_iter()
+                .find(|r| r.release == "zot")
+                .unwrap()
+        };
+        let first = zot(Inputs {
+            addresses: Some(&addresses),
+            ..none()
+        });
+        assert_eq!(first.layer["service"]["clusterIP"], "10.43.0.2");
+        assert!(first.write);
+        let kept = settings_of(id, &[("zot", Value::Object(first.layer.clone()))], &[]);
+        let again = zot(Inputs {
+            kept: &kept,
+            ..none()
+        });
+        assert_eq!(again.layer, first.layer);
+        assert!(!again.write);
+        assert!(again.generated.is_empty());
     }
 
     #[test]
@@ -788,7 +792,7 @@ mod tests {
         let mut kept = velero_layer("backups");
         kept["service"] = json!({"clusterIP": "10.43.0.2"});
         kept["other"] = json!({"clusterIP": "10.43.0.3"});
-        let kept = settings_of("velero", &[("velero", kept)], &[(CLOUD, "c")]);
+        let kept = settings_of("velero", &[("velero", kept)], &[]);
         let again = with_cluster_ips(&Values::new(), &kept, Some(&held));
         let own = velero_settings(&again);
         assert_eq!(own.generated, Vec::<String>::new());
@@ -804,7 +808,7 @@ mod tests {
         // A given address that no Service holds yet is not generated for another value.
         let mut layer = velero_layer("backups");
         layer["other"] = json!({"clusterIP": "10.43.0.2"});
-        let given = settings_of("velero", &[("velero", layer)], &[(CLOUD, "c")]);
+        let given = settings_of("velero", &[("velero", layer)], &[]);
         let resolved = with_cluster_ips(&given, &Values::new(), Some(&k3s));
         assert_eq!(
             velero_settings(&resolved).layer["service"]["clusterIP"],
@@ -827,90 +831,20 @@ mod tests {
     }
 
     #[test]
-    fn a_given_key_is_used_an_unneeded_one_is_empty_and_the_rest_are_generated() {
-        let resolved = with_inputs("velero", &velero_given(), &Values::new());
-        let own = velero_settings(&resolved);
-        assert_eq!(own.layer, map(velero_layer("backups")));
-        assert!(own.write);
-        assert_eq!(own.problems, []);
-
-        let cloud = key(&resolved, CLOUD);
-        assert_eq!(cloud.state, InputState::Given);
-        assert_eq!(
-            cloud.value.as_deref(),
-            Some("[default]\naws_access_key_id=a\n")
-        );
-        // A key that is neither required nor generated is created empty.
-        let ca = key(&resolved, "velero/velero-ca/ca.crt");
-        assert_eq!(
-            (ca.state, ca.value.as_deref()),
-            (InputState::Empty, Some(""))
-        );
-        let password = key(
-            &resolved,
-            "velero/velero-repo-credentials/repository-password",
-        );
-        assert_eq!(password.state, InputState::Generated);
-        let password = password.value.as_deref().unwrap();
-        assert_eq!(password.len(), 128);
-        assert!(password.chars().all(|c| c.is_ascii_hexdigit()));
-        let backup = key(&resolved, "velero/velero-backup-key/key");
-        assert_eq!(backup.state, InputState::Generated);
-        assert_eq!(backup.value.as_deref().map(str::len), Some(32));
-    }
-
-    #[test]
-    fn a_required_key_without_a_value_is_missing_and_a_layer_that_fails_settings_has_problems() {
-        let resolved = with_inputs("velero", &Values::new(), &Values::new());
-        let cloud = key(&resolved, CLOUD);
-        assert_eq!(
-            (cloud.state, cloud.value.as_deref()),
-            (InputState::Missing, None)
-        );
-        // An empty text is no value.
-        let given = settings_of("velero", &[], &[(CLOUD, "")]);
-        let resolved = with_inputs("velero", &given, &Values::new());
-        assert_eq!(key(&resolved, CLOUD).state, InputState::Missing);
-
-        let given = settings_of("velero", &[], &[(CLOUD, "c")]);
-        let resolved = with_inputs("velero", &given, &Values::new());
-        assert_ne!(velero_settings(&resolved).problems, []);
-    }
-
-    #[test]
-    fn a_kept_layer_and_kept_keys_are_reused_and_never_generated_again() {
-        let kept = settings_of(
-            "velero",
-            &[("velero", velero_layer("old"))],
-            &[
-                (CLOUD, "old credentials"),
-                (
-                    "velero/velero-repo-credentials/repository-password",
-                    "kept password",
-                ),
-            ],
-        );
-        let resolved = with_inputs("velero", &Values::new(), &kept);
-        assert_eq!(key(&resolved, CLOUD).state, InputState::Kept);
-        let password = key(
-            &resolved,
-            "velero/velero-repo-credentials/repository-password",
-        );
-        assert_eq!(
-            (password.state, password.value.as_deref()),
-            (InputState::Kept, Some("kept password"))
-        );
-        let own = velero_settings(&resolved);
-        assert_eq!(own.layer, map(velero_layer("old")));
-        assert!(!own.write);
-
-        // A given layer replaces the kept one; a key left out is kept.
-        let given = settings_of("velero", &[("velero", velero_layer("new"))], &[]);
-        let resolved = with_inputs("velero", &given, &kept);
-        let own = velero_settings(&resolved);
-        assert_eq!(own.layer, map(velero_layer("new")));
-        assert!(own.write);
-        assert_eq!(key(&resolved, CLOUD).state, InputState::Kept);
+    fn a_component_keeps_a_generated_key_and_a_required_oauth_secret() {
+        for (id, path) in [
+            ("velero", "velero/velero-backup-key/key"),
+            (
+                "tailscale-operator",
+                "tailscale/operator-oauth/client_secret",
+            ),
+        ] {
+            let kept = settings_of(id, &[], &[(path, "already present")]);
+            let resolved = with_inputs(id, &Values::new(), &kept);
+            let secret = key(&resolved, path);
+            assert_eq!(secret.state, InputState::Kept);
+            assert_eq!(secret.value.as_deref(), Some("already present"));
+        }
     }
 
     #[test]
@@ -949,12 +883,7 @@ mod tests {
         let snapshot = fixture::snapshot();
         assert_eq!(
             input_secrets(&snapshot.components["velero"]),
-            [
-                "velero/velero-credentials",
-                "velero/velero-ca",
-                "velero/velero-repo-credentials",
-                "velero/velero-backup-key",
-            ]
+            ["velero/velero-backup-key",]
         );
         assert_eq!(
             input_secrets(&snapshot.components["tailscale-operator"]),
@@ -962,28 +891,22 @@ mod tests {
         );
     }
 
-    /// A snapshot whose longhorn chart holds `values` and has `inputs`, and no settings.
+    /// A snapshot whose longhorn chart holds `values` and has `inputs`.
     fn with_chart_inputs(values: Value, inputs: Value) -> Snapshot {
         let mut snapshot = fixture::snapshot();
-        let releases = &mut snapshot
-            .components
-            .get_mut("longhorn")
-            .unwrap()
-            .declaration
-            .releases;
-        let Some(Release::Helm(chart)) = releases.first_mut() else {
+        let declaration = &mut snapshot.components.get_mut("longhorn").unwrap().declaration;
+        let Some(Release::Helm(chart)) = declaration.releases.first_mut() else {
             panic!("longhorn starts with a chart release");
         };
         chart.values = map(values);
-        chart.settings = Map::new();
-        chart.inputs = serde_json::from_value(inputs).unwrap();
+        declaration.inputs = serde_json::from_value(inputs).unwrap();
         snapshot
     }
 
     fn chart_input(name: &str, required: bool, schema: &Value, operation: &Value) -> Value {
         json!({
             "name": name, "description": name, "required": required, "schema": schema,
-            "patches": [{"patch": [operation]}],
+            "patches": [{"release": "longhorn", "patch": [operation]}],
         })
     }
 
@@ -999,7 +922,7 @@ mod tests {
                 {
                     "name": "proxies", "description": "x", "required": false,
                     "schema": {"type": "array", "items": {"type": "string", "pattern": "^[0-9.]+$"}},
-                    "patches": [{"patch": [replace("/web/proxies"), replace("/websecure/proxies")]}],
+                    "patches": [{"release": "longhorn", "patch": [replace("/web/proxies"), replace("/websecure/proxies")]}],
                 },
                 chart_input(
                     "defaultClass",
@@ -1051,7 +974,7 @@ mod tests {
             ["websecure.proxies: an item is not what the items of the list are"]
         );
         let paths: Vec<_> = (of(json!({})).inputs.into_iter())
-            .map(|i| i.paths)
+            .map(|i| i.values_paths().unwrap())
             .collect();
         assert_eq!(
             paths,
@@ -1103,26 +1026,71 @@ mod tests {
     }
 
     #[test]
-    fn a_value_that_the_settings_and_an_input_refuse_is_one_problem() {
+    fn editing_a_nested_item_copies_the_outer_list_and_preserves_other_entries() {
         let snapshot = fixture::snapshot();
-        let Some(Release::Helm(chart)) =
-            snapshot.components["longhorn"].declaration.releases.first()
-        else {
-            panic!("longhorn starts with a chart release");
-        };
-        let mut chart = chart.clone();
-        chart.settings = map(json!({"properties": {"n": {"type": "integer"}}}));
-        chart.inputs = serde_json::from_value(json!([chart_input(
-            "n",
-            false,
-            &json!({"type": "integer"}),
-            &json!({"op": "add", "path": "/n", "value": "$value"}),
-        )]))
+        let c = &snapshot.components["local-path-provisioner"].declaration;
+        let input = c.inputs.iter().find(|i| i.name == "directory").unwrap();
+        let mut base = c
+            .release("local-path-provisioner")
+            .unwrap()
+            .helm()
+            .unwrap()
+            .values
+            .clone();
+        base["nodePathMap"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"node":"other","paths":["/other"]}));
+        let mut layer = Map::new();
+        set_input(
+            &mut layer,
+            &base,
+            input,
+            Some(&input.schema.parse("/data").unwrap()),
+        )
         .unwrap();
-        let problems = chart_problems(&chart, &map(json!({"n": "two"})));
         assert_eq!(
-            problems.iter().map(|p| p.at.as_str()).collect::<Vec<_>>(),
-            ["n"]
+            lookup(&layer, "nodePathMap.0.paths.0"),
+            Some(&json!("/data"))
         );
+        assert_eq!(
+            layer["nodePathMap"][0]["node"],
+            "DEFAULT_PATH_FOR_NON_LISTED_NODES"
+        );
+        assert_eq!(layer["nodePathMap"][1], base["nodePathMap"][1]);
+        assert!(values_problems(std::slice::from_ref(input), &layer).is_empty());
+        set_input(&mut layer, &base, input, None).unwrap();
+        assert!(layer.is_empty());
+    }
+
+    #[test]
+    fn choosing_and_clearing_projects_also_sets_and_clears_the_literal() {
+        let snapshot = fixture::snapshot();
+        let c = &snapshot.components["seaweedfs-operator"].declaration;
+        let input = &c.inputs[0];
+        let base = &c
+            .release("seaweedfs-operator")
+            .unwrap()
+            .helm()
+            .unwrap()
+            .values;
+        let mut layer = map(json!({"rbac":{"other":true}}));
+        let original = layer.clone();
+        for clear in [None, Some(input.schema.parse("[]").unwrap())] {
+            set_input(&mut layer, base, input, clear.as_ref()).unwrap();
+            assert_eq!(layer, original);
+            set_input(
+                &mut layer,
+                base,
+                input,
+                Some(&input.schema.parse(r#"["team-a"]"#).unwrap()),
+            )
+            .unwrap();
+            assert_eq!(layer["watchNamespaces"], json!(["team-a"]));
+            assert_eq!(layer["rbac"]["clusterWide"], false);
+            assert!(values_problems(std::slice::from_ref(input), &layer).is_empty());
+            set_input(&mut layer, base, input, clear.as_ref()).unwrap();
+            assert_eq!(layer, original);
+        }
     }
 }

@@ -13,7 +13,6 @@ workspace = true
 
 [dependencies]
 base64.workspace = true
-jsonschema.workspace = true
 k8s-openapi.workspace = true
 kube-core.workspace = true
 regex.workspace = true

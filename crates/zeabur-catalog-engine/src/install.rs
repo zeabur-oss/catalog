@@ -32,15 +32,14 @@ use zeabur_catalog_format::common::{Architecture, Reference};
 use zeabur_catalog_format::component::Release;
 
 use crate::inputs::{
-    InputError, InputState, Inputs, ReleaseSettings, Resolved, SecretValue, fixed_addresses,
-    inline_settings, resolve, secret_key,
+    InputError, InputState, Inputs, ReleaseSettings, Resolved, SecretValue, SettingsProblem,
+    fixed_addresses, inline_settings, resolve, secret_key,
 };
 use crate::objects::{
     CATALOG_VERSION, CHART_NAMESPACE, FIELD_MANAGER, HelmChartConfig, HelmChartConfigSpec,
     SETTINGS_FIELD_MANAGER,
 };
 use crate::pod_security::Level;
-use crate::settings::SettingsProblem;
 use crate::snapshot::{ComponentFile, Snapshot};
 use crate::steps::{
     Desired, Manifests, Step, chart_of, config_of, dynamic, label_release, mark, release_steps,
@@ -152,7 +151,7 @@ pub struct Install {
 
 impl Install {
     /// The refusal of the first required Secret key without a value, else of the first release
-    /// whose values fail its `settings`.
+    /// whose values fail its `inputs`.
     #[must_use]
     pub fn missing(&self) -> Option<Refusal> {
         let secret = self
@@ -232,7 +231,7 @@ pub enum Refusal {
         /// The key, `namespace/name/key`.
         input: String,
     },
-    /// The values of a release fail its `settings`.
+    /// The values of a release fail its `inputs`.
     #[error("the {release} release of {component}: {problem}.")]
     Invalid {
         /// The component.
@@ -333,7 +332,7 @@ fn contributions_of(snapshot: &Snapshot, contributors: &BTreeSet<String>) -> Con
 /// releases. `random` fills its buffer with random bytes for the generated inputs.
 ///
 /// A required Secret key without a value is [`InputState::Missing`], and values that fail a
-/// release's `settings` are its `problems`. [`Install::missing`] refuses both, so a plan can
+/// release's `inputs` are its `problems`. [`Install::missing`] refuses both, so a plan can
 /// still show the form.
 ///
 /// # Errors
@@ -956,8 +955,7 @@ mod tests {
     use k8s_openapi::api::core::v1::Secret;
     use kube_core::DynamicObject;
     use serde_json::json;
-    use zeabur_catalog_format::common::Generate;
-    use zeabur_catalog_format::component::{self, Contribution, ReleaseRef};
+    use zeabur_catalog_format::component::{Contribution, ReleaseRef};
 
     use super::fixture::{fixed_bytes, manifests, snapshot};
     use super::*;
@@ -1079,30 +1077,12 @@ mod tests {
         )
     }
 
-    /// Velero's layer with a store: the catalog's list item with a bucket and an S3 URL, since
-    /// Helm replaces a list as a whole.
-    fn velero_layer(bucket: &str) -> Value {
-        let velero = &snapshot().components["velero"];
-        let release = velero
-            .declaration
-            .release("velero")
-            .unwrap()
-            .helm()
-            .unwrap();
-        let mut item = release.values["configuration"]["backupStorageLocation"][0].clone();
-        item["bucket"] = json!(bucket);
-        item["config"]["s3Url"] = json!("https://minio.minio:9000");
-        json!({"configuration": {"backupStorageLocation": [item]}})
+    fn velero_layer(value: &str) -> Value {
+        json!({"podAnnotations": {"example": value}})
     }
 
-    const CLOUD: &str = "velero/velero-credentials/cloud";
-
     fn velero_given() -> Values {
-        settings_of(
-            "velero",
-            &[("velero", velero_layer("backups"))],
-            &[(CLOUD, "[default]\naws_access_key_id=a\n")],
-        )
+        settings_of("velero", &[("velero", velero_layer("backups"))], &[])
     }
 
     /// The objects of an install, by `kind/name`.
@@ -1188,14 +1168,17 @@ mod tests {
     fn with_cluster_ips(given: &Values, kept: &Values, at: Option<&ServiceAddresses>) -> Install {
         let mut snapshot = snapshot();
         let velero = snapshot.components.get_mut("velero").unwrap();
-        let Some(Release::Helm(release)) = velero.declaration.releases.first_mut() else {
-            unreachable!()
-        };
-        for path in ["service.clusterIP", "other.clusterIP"] {
-            release.generated.push(component::Generated {
-                path: path.to_owned(),
-                generate: Generate::ClusterIp,
-            });
+        for name in ["service", "other"] {
+            velero.declaration.inputs.push(
+                serde_json::from_value(json!({
+                    "name": name, "description": "Test address", "schema": {"type": "string"},
+                    "generate": {"type": "clusterIP"},
+                    "patches": [{"release": "velero", "patch": [
+                        {"op": "add", "path": format!("/{name}/clusterIP"), "value": "$value"}
+                    ]}]
+                }))
+                .unwrap(),
+            );
         }
         let (empty, packaged) = (BTreeSet::new(), BTreeMap::new());
         let inputs = Inputs {
@@ -1238,7 +1221,7 @@ mod tests {
         let mut kept = velero_layer("backups");
         kept["service"] = json!({"clusterIP": "10.43.0.2"});
         kept["other"] = json!({"clusterIP": "10.43.0.3"});
-        let kept = settings_of("velero", &[("velero", kept)], &[(CLOUD, "c")]);
+        let kept = settings_of("velero", &[("velero", kept)], &[]);
         let again = with_cluster_ips(&Values::new(), &kept, Some(&held));
         assert!(!velero_settings(&again).write);
         assert_eq!(layer_written(&again), None);
@@ -1252,9 +1235,6 @@ mod tests {
             objects(&install),
             [
                 "Namespace/velero",
-                "Secret/velero-credentials",
-                "Secret/velero-ca",
-                "Secret/velero-repo-credentials",
                 "Secret/velero-backup-key",
                 "HelmChartConfig/velero",
                 "HelmChart/velero",
@@ -1265,28 +1245,11 @@ mod tests {
         assert_eq!(layer, velero_layer("backups"));
         // The chart has the catalog's layer only.
         let values = chart_values(&install);
-        assert_eq!(
-            values["configuration"]["backupStorageLocation"][0].get("bucket"),
-            None
-        );
+        assert_eq!(values.get("podAnnotations"), None);
         assert_eq!(values["deployNodeAgent"], false);
         let chart = desired_of(&install, HelmChart::KIND).unwrap();
         assert_eq!(chart.field_manager, FIELD_MANAGER);
 
-        assert_eq!(state(&install, CLOUD), InputState::Given);
-        assert_eq!(
-            secret(&install, "velero-credentials")["cloud"],
-            "[default]\naws_access_key_id=a\n"
-        );
-        // A key that is neither required nor generated is created empty.
-        assert_eq!(
-            state(&install, "velero/velero-ca/ca.crt"),
-            InputState::Empty
-        );
-        assert_eq!(secret(&install, "velero-ca")["ca.crt"], "");
-        let password = &secret(&install, "velero-repo-credentials")["repository-password"];
-        assert_eq!(password.len(), 128);
-        assert!(password.chars().all(|c| c.is_ascii_hexdigit()));
         let key = &secret(&install, "velero-backup-key")["key"];
         assert_eq!(key.len(), 32);
         assert_eq!(
@@ -1358,55 +1321,32 @@ mod tests {
     }
 
     #[test]
-    fn a_required_key_without_a_value_or_a_layer_that_fails_settings_is_refused() {
-        let install = with_inputs("velero", &Values::new(), &Values::new()).unwrap();
-        assert_eq!(state(&install, CLOUD), InputState::Missing);
+    fn a_required_key_without_a_value_is_refused() {
+        let id = "tailscale-operator";
+        let path = "tailscale/operator-oauth/client_id";
+        let given = settings_of(id, &[], &[(path, "")]);
+        let install = with_inputs(id, &given, &Values::new()).unwrap();
+        assert_eq!(state(&install, path), InputState::Missing);
         assert_eq!(
             install.missing(),
             Some(Refusal::Missing {
-                component: "velero".to_owned(),
-                input: CLOUD.to_owned(),
+                component: id.into(),
+                input: path.into()
             })
         );
-        // An empty text is no value.
-        let given = settings_of("velero", &[], &[(CLOUD, "")]);
-        let install = with_inputs("velero", &given, &Values::new()).unwrap();
-        assert_eq!(state(&install, CLOUD), InputState::Missing);
-
-        let given = settings_of("velero", &[], &[(CLOUD, "c")]);
-        let install = with_inputs("velero", &given, &Values::new()).unwrap();
-        let Some(Refusal::Invalid {
-            component,
-            release,
-            problem,
-        }) = install.missing()
-        else {
-            panic!("velero's settings are not refused as invalid");
-        };
-        assert_eq!((component.as_str(), release.as_str()), ("velero", "velero"));
-        assert_eq!(Some(&problem), velero_settings(&install).problems.first());
     }
 
     #[test]
-    fn a_kept_layer_and_kept_keys_are_reused_and_never_generated_again() {
+    fn a_kept_layer_and_key_are_reused() {
+        let key = "velero/velero-backup-key/key";
         let kept = settings_of(
             "velero",
             &[("velero", velero_layer("old"))],
-            &[
-                (CLOUD, "old credentials"),
-                (
-                    "velero/velero-repo-credentials/repository-password",
-                    "kept password",
-                ),
-            ],
+            &[(key, "existing")],
         );
         let install = with_inputs("velero", &Values::new(), &kept).unwrap();
-        assert_eq!(install.missing(), None);
-        assert_eq!(state(&install, CLOUD), InputState::Kept);
-        assert_eq!(
-            secret(&install, "velero-repo-credentials")["repository-password"],
-            "kept password"
-        );
+        assert_eq!(state(&install, key), InputState::Kept);
+        assert_eq!(secret(&install, "velero-backup-key")["key"], "existing");
         assert_eq!(velero_settings(&install).layer, map(velero_layer("old")));
         assert_eq!(layer_written(&install), None);
 
@@ -1414,7 +1354,7 @@ mod tests {
         let given = settings_of("velero", &[("velero", velero_layer("new"))], &[]);
         let install = with_inputs("velero", &given, &kept).unwrap();
         assert_eq!(layer_written(&install).unwrap().0, velero_layer("new"));
-        assert_eq!(state(&install, CLOUD), InputState::Kept);
+        assert_eq!(state(&install, key), InputState::Kept);
     }
 
     #[test]
@@ -1848,11 +1788,7 @@ mod tests {
                 values: map(json!({"added": "keda"})),
             });
         let cluster = Cluster::new(&["velero"], &["velero"]);
-        let kept = settings_of(
-            "velero",
-            &[("velero", velero_layer("old"))],
-            &[(CLOUD, "old credentials")],
-        );
+        let kept = settings_of("velero", &[("velero", velero_layer("old"))], &[]);
         let inputs = Inputs {
             kept: &kept,
             ..none()
@@ -1869,10 +1805,7 @@ mod tests {
         assert_eq!(kinds(velero), [("HelmChart".to_owned(), FIELD_MANAGER)]);
         let values = values_of(velero);
         assert_eq!(values["added"], "keda");
-        assert_eq!(
-            values["configuration"]["backupStorageLocation"][0].get("bucket"),
-            None
-        );
+        assert_eq!(values.get("podAnnotations"), None);
         assert!(install.settings.iter().all(|r| r.component != "velero"));
 
         // An unmigrated release gets its kept layer before the chart.

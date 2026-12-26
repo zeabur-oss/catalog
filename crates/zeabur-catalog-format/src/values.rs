@@ -7,28 +7,10 @@
 use serde_json::{Map, Value};
 
 use crate::component::HelmRelease;
+use crate::input::{Input, InputValue, VALUE};
 
 /// A values document: a YAML mapping.
 pub type Values = Map<String, Value>;
-
-/// A path that does not fit the values.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum ValuesError {
-    /// The path runs into a value that is no mapping or list.
-    #[error("cannot set {key} inside a {found}")]
-    Path {
-        /// The key of the path.
-        key: String,
-        /// What is there.
-        found: &'static str,
-    },
-    /// The path gives a key, not an index, for a list.
-    #[error("{key} is a list")]
-    NotIndex {
-        /// The key of the list.
-        key: String,
-    },
-}
 
 /// Merges `src` into `dst`: a mapping in both merges key by key; anything else in `src` replaces.
 pub fn merge(dst: &mut Values, src: Values) {
@@ -42,84 +24,121 @@ pub fn merge(dst: &mut Values, src: Values) {
     }
 }
 
-/// Sets `value` at a dotted `path`, such as `controller.replicas` or `args.0`.
-///
-/// A missing key becomes a list when the next key is a number and a mapping otherwise; a list
-/// grows with empty mappings up to the index.
-///
-/// An installer uses it to write each generated value into the person's layer.
+/// Writes or clears all operations of a Helm input in the person's layer.
+/// Use the inputs of one release. An empty field clears its overrides.
 ///
 /// # Errors
 ///
-/// The path runs into a scalar, or gives a list a key that is no index.
-pub fn set_path(values: &mut Values, path: &str, value: Value) -> Result<(), ValuesError> {
-    let keys: Vec<&str> = path.split('.').collect();
-    let mut node = values;
-    let mut rest = keys.as_slice();
-    loop {
-        let Some((key, next)) = rest.split_first() else {
-            return Ok(());
-        };
-        let Some(after) = next.first() else {
-            node.insert((*key).to_owned(), value);
-            return Ok(());
-        };
-        let child = node.entry(*key).or_insert_with(|| {
-            if after.parse::<usize>().is_ok() {
-                Value::Array(Vec::new())
-            } else {
-                Value::Object(Map::new())
-            }
-        });
-        match child {
-            Value::Object(map) => {
-                node = map;
-                rest = next;
-            }
-            Value::Array(list) => {
-                let Ok(index) = after.parse::<usize>() else {
-                    return Err(ValuesError::NotIndex {
-                        key: (*key).to_owned(),
-                    });
-                };
-                while list.len() <= index {
-                    list.push(Value::Object(Map::new()));
-                }
-                let Some(slot) = list.get_mut(index) else {
-                    return Ok(());
-                };
-                let Some(deeper) = next.get(1..).filter(|d| !d.is_empty()) else {
-                    *slot = value;
-                    return Ok(());
-                };
-                let Value::Object(map) = slot else {
-                    return Err(ValuesError::Path {
-                        key: (*after).to_owned(),
-                        found: kind(slot),
-                    });
-                };
-                node = map;
-                rest = deeper;
-            }
-            other @ (Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_)) => {
-                return Err(ValuesError::Path {
-                    key: (*after).to_owned(),
-                    found: kind(other),
-                });
-            }
+/// The patch does not address Helm values or its path no longer fits.
+pub fn set_input(
+    layer: &mut Values,
+    catalog: &Values,
+    input: &Input,
+    value: Option<&InputValue>,
+) -> Result<(), String> {
+    let value = value
+        .filter(|v| !v.is_empty() && !matches!(v, InputValue::List(items) if items.is_empty()));
+    let value = value
+        .map(serde_json::to_value)
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    let mut next = layer.clone();
+    for patch in &input.patches {
+        if patch.target.is_some() {
+            return Err("expected a Helm patch".into());
+        }
+        for op in &patch.patch {
+            let (keys, literal) = op.assignment().ok_or("expected add or replace")?;
+            let replacement = value
+                .as_ref()
+                .map(|v| if literal == VALUE { v } else { literal });
+            assign(&mut next, catalog, &keys, replacement)?;
         }
     }
+    *layer = next;
+    Ok(())
 }
 
-const fn kind(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "null",
-        Value::Bool(_) => "boolean",
-        Value::Number(_) => "number",
-        Value::String(_) => "string",
-        Value::Array(_) => "list",
-        Value::Object(_) => "mapping",
+/// Helm merges mappings but replaces the first list on the path in full.
+fn assign(
+    layer: &mut Values,
+    base: &Values,
+    path: &[String],
+    value: Option<&Value>,
+) -> Result<(), String> {
+    let (key, rest) = path.split_first().ok_or("empty Helm path")?;
+    if rest.is_empty() {
+        if let Some(value) = value {
+            layer.insert(key.clone(), value.clone());
+        } else {
+            layer.remove(key);
+        }
+        return Ok(());
     }
+    if value.is_none() && !layer.contains_key(key) {
+        return Ok(());
+    }
+    let default = base.get(key);
+    let node = layer.entry(key.clone()).or_insert_with(|| {
+        default
+            .filter(|v| v.is_array())
+            .cloned()
+            .unwrap_or_else(|| Value::Object(Values::new()))
+    });
+    let remove = match node {
+        Value::Object(map) => {
+            assign(
+                map,
+                default.and_then(Value::as_object).unwrap_or(&Values::new()),
+                rest,
+                value,
+            )?;
+            map.is_empty()
+        }
+        Value::Array(_) => {
+            let (leaf, parents) = rest.split_last().ok_or("missing list index")?;
+            let mut parent = &mut *node;
+            let mut original = default;
+            for part in parents {
+                if let Value::Array(items) = parent {
+                    let i = part.parse::<usize>().map_err(|e| e.to_string())?;
+                    parent = items.get_mut(i).ok_or("missing list item")?;
+                    original = original.and_then(|v| v.get(i));
+                } else {
+                    parent = parent.get_mut(part).ok_or("missing field in list item")?;
+                    original = original.and_then(|v| v.get(part));
+                }
+            }
+            match parent {
+                Value::Object(map) => {
+                    if let Some(v) = value.or_else(|| original.and_then(|v| v.get(leaf))) {
+                        map.insert(leaf.clone(), v.clone());
+                    } else {
+                        map.remove(leaf);
+                    }
+                }
+                Value::Array(items) => {
+                    let i = leaf.parse::<usize>().map_err(|e| e.to_string())?;
+                    let slot = items.get_mut(i).ok_or("missing list item")?;
+                    *slot = value
+                        .or_else(|| original.and_then(|v| v.get(i)))
+                        .ok_or("missing default")?
+                        .clone();
+                }
+                Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {
+                    return Err(format!("cannot edit a scalar inside {key}"));
+                }
+            }
+            value.is_none() && Some(&*node) == default
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {
+            return Err(format!("cannot set a field inside {key}"));
+        }
+    };
+    if remove {
+        layer.remove(key);
+    }
+    Ok(())
 }
 
 /// The values a chart release installs with: its own values, then `contributed`, what the
@@ -159,34 +178,5 @@ mod tests {
             Value::Object(dst),
             json!({"a": {"x": 1, "y": [2], "z": 3}, "b": {"c": 1}})
         );
-    }
-
-    #[test]
-    fn set_path_makes_mappings_and_lists() {
-        let mut values = Values::new();
-        set_path(&mut values, "a.b", json!(1)).unwrap();
-        set_path(&mut values, "l.1.name", json!("x")).unwrap();
-        set_path(&mut values, "s.0", json!(true)).unwrap();
-        assert_eq!(
-            Value::Object(values),
-            json!({"a": {"b": 1}, "l": [{}, {"name": "x"}], "s": [true]})
-        );
-    }
-
-    #[test]
-    fn set_path_refuses_to_go_through_a_scalar() {
-        let mut values = map(json!({"a": 1, "l": [1]}));
-        assert!(matches!(
-            set_path(&mut values, "a.b", json!(1)),
-            Err(ValuesError::Path { .. })
-        ));
-        assert!(matches!(
-            set_path(&mut values, "l.key", json!(1)),
-            Err(ValuesError::NotIndex { .. })
-        ));
-        assert!(matches!(
-            set_path(&mut values, "l.0.x", json!(1)),
-            Err(ValuesError::Path { .. })
-        ));
     }
 }

@@ -4,13 +4,13 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use serde::Deserialize;
 use zeabur_catalog_e2e::measurements;
 use zeabur_catalog_engine::inputs::Settings;
 use zeabur_catalog_engine::quantity::Quantity;
 use zeabur_catalog_format::Catalog;
 use zeabur_catalog_format::api::{Environment, MeasuredDistribution, PodUsage, RunResult};
-use zeabur_catalog_format::common::WorkloadKind;
 use zeabur_catalog_format::contributions::Contributions;
 
 use crate::render::Cache;
@@ -49,21 +49,23 @@ pub(crate) fn check(root: &Path, measurements: &Path, cache: &Cache) -> Result<(
             .as_ref()
             .and_then(|file| latest(&file.environments))
             .ok_or_else(|| format!("{id}: not measured on 1-node kind amd64"))?;
-        let render = crate::api::rendered(cache, component, &settings, id, version, &contributions)
-            .map_err(|e| format!("{id}: {e}"))?;
-        let replicas = render
-            .workloads
-            .iter()
-            .filter_map(|w| {
-                let kind = match w.kind {
-                    WorkloadKind::DaemonSet => "DaemonSet",
-                    WorkloadKind::Deployment => "Deployment",
-                    WorkloadKind::StatefulSet => "StatefulSet",
-                    WorkloadKind::Unknown => return None,
-                };
-                Some(((kind, w.name.as_str()), w.replicas.unwrap_or(1)))
-            })
-            .collect();
+        let mut replicas = BTreeMap::new();
+        for release in &component.releases {
+            let objects = cache.render(&settings, release, version, &contributions, id)?;
+            for doc in crate::render::documents(&objects)? {
+                let head = Head::deserialize(&doc).map_err(|e| e.to_string())?;
+                if matches!(
+                    head.kind.as_str(),
+                    "Deployment" | "StatefulSet" | "DaemonSet"
+                ) {
+                    let spec = Workload::deserialize(&doc).map_err(|e| e.to_string())?.spec;
+                    replicas.insert(
+                        (head.kind, head.metadata.name.unwrap_or_default()),
+                        spec.replicas.unwrap_or(1),
+                    );
+                }
+            }
+        }
         let memory = bytes(pods, &replicas)?;
         total = total
             .checked_add(memory)
@@ -78,16 +80,34 @@ pub(crate) fn check(root: &Path, measurements: &Path, cache: &Cache) -> Result<(
     Ok(())
 }
 
+#[derive(Deserialize)]
+struct Head {
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    metadata: ObjectMeta,
+}
+
+#[derive(Deserialize)]
+struct Workload {
+    spec: Scale,
+}
+
+#[derive(Deserialize)]
+struct Scale {
+    replicas: Option<i32>,
+}
+
 fn parse(memory: &str) -> Result<i128, String> {
     Quantity::parse(memory)
         .and_then(|quantity| quantity.scaled_value(0))
         .ok_or_else(|| format!("invalid memory quantity {memory}"))
 }
 
-fn bytes(pods: &[PodUsage], replicas: &BTreeMap<(&str, &str), i32>) -> Result<i128, String> {
+fn bytes(pods: &[PodUsage], replicas: &BTreeMap<(String, String), i32>) -> Result<i128, String> {
     pods.iter().try_fold(0_i128, |total, pod| {
         let replicas = replicas
-            .get(&(pod.kind.as_str(), pod.workload.as_str()))
+            .get(&(pod.kind.clone(), pod.workload.clone()))
             .copied()
             .unwrap_or(1);
         parse(&pod.memory)?
@@ -176,7 +196,11 @@ mod tests {
             pod("StatefulSet", "operator-created", "5Mi"),
         ];
         assert_eq!(
-            bytes(&pods, &BTreeMap::from([(("Deployment", "web"), 2)])).unwrap(),
+            bytes(
+                &pods,
+                &BTreeMap::from([(("Deployment".into(), "web".into()), 2)])
+            )
+            .unwrap(),
             27 * 1024 * 1024
         );
     }

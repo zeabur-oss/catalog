@@ -1,9 +1,9 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Flags suspicious runtime behavior (container shells, privilege escalation)
 # from kernel events, and keeps each namespace's recent alerts in a PolicyReport
 # there, readable with namespace admin rights. Optional: it needs a privileged
 # eBPF probe and a kernel with BTF (5.8 or later).
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Falco
@@ -207,4 +207,9 @@ security:
   summary: >
     Reads pod and node metadata to enrich alerts; falcosidekick writes
     PolicyReports in every namespace.
+  locales:
+    zh-TW:
+      summary: "讀取 Pod 和節點的中繼資料，補充警示內容。falcosidekick 可在所有命名空間寫入 PolicyReport。"
+    zh-CN:
+      summary: "读取 Pod 和节点的元数据，补充告警内容。falcosidekick 可在所有命名空间写入 PolicyReport。"
   podSecurity: privileged

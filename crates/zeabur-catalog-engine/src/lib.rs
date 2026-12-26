@@ -18,7 +18,6 @@ pub mod progress;
 pub mod quantity;
 pub mod readiness;
 pub mod services;
-pub mod settings;
 pub mod snapshot;
 pub mod steps;
 pub mod template;

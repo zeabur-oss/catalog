@@ -78,13 +78,18 @@ pub(super) fn installs(
 /// kubeconform does not run. It returns the problems.
 pub(super) fn check(
     catalog: &Catalog,
+    config: &lint::Config,
     id: &str,
-    dir: &TemplateDir,
     versions: &[String],
     out: &Path,
     kubernetes: Option<&Path>,
     cache: &super::Cache,
 ) -> Result<Vec<Problem>, String> {
+    let dir = catalog
+        .templates
+        .get(id)
+        .ok_or_else(|| format!("unknown template {id}"))?;
+    let services = config.templates.get(id).cloned().unwrap_or_default();
     let mut found = Problems::new(&Path::new("templates").join(id).join("manifests.yaml"));
     let run = e2e(id, dir)?;
     let rendered = template::publish(id, dir)
@@ -111,11 +116,7 @@ pub(super) fn check(
         files.push((version, file));
     }
     crate::output::info(&format!("rendered template {id}"));
-    let subject = Subject {
-        id,
-        template: &dir.template,
-        namespace: &run.namespace,
-    };
+    let subject = Subject::new(catalog, id, &dir.template, &run.namespace, services)?;
     let mut declared = Problems::new(&Path::new("templates").join(id).join("template.yaml"));
     super::architecture_problems(cache, &dir.template.architectures, &docs, &mut declared);
     let declared = declared.into_vec();
@@ -209,6 +210,34 @@ mod tests {
 
     fn root() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    #[test]
+    fn rendered_templates_pass_the_repository_lint_offline() {
+        let catalog = Catalog::read(&root()).unwrap();
+        let mut config = super::lint::Config::read(&root(), &catalog).unwrap();
+        for (id, dir) in &catalog.templates {
+            let run = super::e2e(id, dir).unwrap();
+            let published = super::template::publish(id, dir).unwrap();
+            let docs =
+                super::template::render(id, &published, &dir.manifests, &run.options()).unwrap();
+            let services = config.templates.remove(id).unwrap_or_default();
+            let subject =
+                super::Subject::new(&catalog, id, &dir.template, &run.namespace, services).unwrap();
+            assert_eq!(super::lint::lint(&subject, &docs), [], "{id}");
+        }
+    }
+
+    #[test]
+    fn a_template_can_require_a_capability() {
+        let catalog = Catalog::read(&root()).unwrap();
+        let mut template = catalog.templates["ghost"].template.clone();
+        template.requires = vec![zeabur_catalog_format::common::Reference::Capability(
+            "certificates".into(),
+        )];
+        let subject =
+            super::Subject::new(&catalog, "ghost", &template, "test", Default::default()).unwrap();
+        assert!(subject.providers.iter().any(|p| p == "cert-manager"));
     }
 
     #[test]

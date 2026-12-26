@@ -1,6 +1,6 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/template.schema.json
 # Generates its signing secret and answers both HTML and JSON searches.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: SearXNG

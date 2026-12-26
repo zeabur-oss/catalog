@@ -34,7 +34,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Writes the static API of the release to `<out>/v3/` and checks it against its schemas.
+    /// Writes the static API of the release to `<out>/v4/` and checks it against its schemas.
     Api {
         /// The release version.
         #[arg(long)]
@@ -44,14 +44,8 @@ enum Command {
         /// The Git commit the API names; by default the checkout's `HEAD`.
         #[arg(long)]
         commit: Option<String>,
-        #[command(flatten)]
-        cache: CacheArgs,
-        /// Read charts and manifests only from the cache, and fail on one that is not in it.
-        #[arg(long)]
-        offline: bool,
     },
-    /// Pulls the chart and downloads the manifests of every component release into the cache:
-    /// what `api` reads.
+    /// Downloads the chart and manifest cache for offline use.
     Fetch {
         #[command(flatten)]
         cache: CacheArgs,
@@ -86,7 +80,7 @@ enum Command {
         #[arg(required = true)]
         dirs: Vec<PathBuf>,
     },
-    /// Writes `schema/v3/` from the types of `zeabur-catalog-format`.
+    /// Writes `schema/v4/` from the types of `zeabur-catalog-format`.
     Schema,
     /// Prints, as one JSON object by template ID, the services that the manifests of each
     /// template give, as `templates/<id>.json` publishes them.
@@ -170,11 +164,7 @@ fn main() -> ExitCode {
             version,
             out,
             commit,
-            cache,
-            offline,
-        } => cache
-            .open(offline)
-            .and_then(|cache| api(&version, &out, commit, &cache)),
+        } => api(&version, &out, commit),
         Command::Fetch { cache } => cache
             .open(false)
             .and_then(|cache| render::fetch(root, &cache)),
@@ -244,19 +234,14 @@ fn report<P: std::fmt::Display>(problems: &[P]) -> Result<(), String> {
     }
 }
 
-fn api(
-    version: &str,
-    out: &Path,
-    commit: Option<String>,
-    cache: &render::Cache,
-) -> Result<(), String> {
+fn api(version: &str, out: &Path, commit: Option<String>) -> Result<(), String> {
     let dir = out.join(format!("v{}", api::MAJOR));
     let root = Path::new(".");
     let commit = match commit {
         Some(commit) => commit,
         None => api::commit(root)?,
     };
-    api::write(root, version, &commit, &dir, cache)?;
+    api::write(root, version, &commit, &dir)?;
     report(&api::check(
         &dir,
         &api::Schemas::read(&dir.join("schema"))?,
@@ -288,8 +273,9 @@ fn services(root: &Path) -> Result<(), String> {
 }
 
 fn schema() -> Result<(), String> {
+    std::fs::create_dir_all("schema/v4").map_err(|e| e.to_string())?;
     for (name, text) in zeabur_catalog_format::schema::schemas() {
-        let path = format!("schema/v3/{name}");
+        let path = format!("schema/v4/{name}");
         std::fs::write(&path, text).map_err(|e| format!("{path}: {e}"))?;
     }
     Ok(())

@@ -1,7 +1,7 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Scans running images and workload configs and writes namespaced reports next
 # to each workload. Optional: scan jobs cost noticeable CPU and memory.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Trivy Operator
@@ -16,6 +16,20 @@ metadata:
 provides: {capability: vulnerability-scanning}
 distributions: [k3s, rke2, kubesolo]
 kubeVersion: ">=1.34.0-0"
+inputs:
+# The values most people decide on, as a form shows them.
+  - name: severity
+    label: Severities to report
+    description: "The vulnerabilities that show up. Fewer severities mean less to look through."
+    locales:
+      zh-TW: {label: 回報的嚴重程度, description: "要列出哪些程度的弱點。選得越少，要看的越少。"}
+      zh-CN: {label: 报告的严重程度, description: "要列出哪些程度的漏洞。选得越少，要看的越少。"}
+    required: false
+    schema: {type: string, enum: ["CRITICAL", "HIGH,CRITICAL", "MEDIUM,HIGH,CRITICAL", "LOW,MEDIUM,HIGH,CRITICAL"], default: "MEDIUM,HIGH,CRITICAL"}
+    patches:
+      - release: trivy-operator
+        patch: [{op: replace, path: /trivy/severity, value: $value}]
+
 releases:
   - name: trivy-operator-crds
     type: manifest
@@ -100,18 +114,6 @@ releases:
         # The operator idles under 100Mi; scan jobs set their own.
         requests: {cpu: 20m, memory: 64Mi}
         limits: {memory: 512Mi}
-    # The values most people decide on, as a form shows them.
-    inputs:
-      - name: severity
-        label: Severities to report
-        description: "The vulnerabilities that show up. Fewer severities mean less to look through."
-        locales:
-          zh-TW: {label: 回報的嚴重程度, description: "要列出哪些程度的弱點。選得越少，要看的越少。"}
-          zh-CN: {label: 报告的严重程度, description: "要列出哪些程度的漏洞。选得越少，要看的越少。"}
-        required: false
-        schema: {type: string, enum: ["CRITICAL", "HIGH,CRITICAL", "MEDIUM,HIGH,CRITICAL", "LOW,MEDIUM,HIGH,CRITICAL"], default: "MEDIUM,HIGH,CRITICAL"}
-        patches:
-          - patch: [{op: replace, path: /trivy/severity, value: $value}]
 
 detection:
   crds: [vulnerabilityreports.aquasecurity.github.io]
@@ -125,6 +127,11 @@ internalCRDs: [vulnerabilityreports.aquasecurity.github.io]
 
 security:
   summary: Reads workloads cluster-wide, runs scan Jobs and writes reports next to workloads.
+  locales:
+    zh-TW:
+      summary: "讀取整個叢集的工作負載，執行掃描 Job，並將報告寫入工作負載所在的命名空間。"
+    zh-CN:
+      summary: "读取整个集群的工作负载，运行扫描 Job，并将报告写入工作负载所在的命名空间。"
   podSecurity: restricted
 
 # The chart's crds/ directory: Helm never deletes it.

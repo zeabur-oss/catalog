@@ -11,33 +11,106 @@ mod safety;
 mod services;
 mod view;
 
+use std::collections::{BTreeMap, BTreeSet};
+
 #[expect(
     clippy::disallowed_types,
     reason = "a template renders objects of any kind, custom resources included"
 )]
 use serde_json::Value;
-use zeabur_catalog_format::common::Reference;
 use zeabur_catalog_format::problem::{LintProblem, LintRule};
 use zeabur_catalog_format::template::Template;
+use zeabur_catalog_format::{Catalog, order};
+
+/// Repository-only checks in config/lint.yaml.
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub(crate) struct Config {
+    pub(crate) unpinned_images: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    pub(crate) templates: BTreeMap<String, Services>,
+}
+
+#[derive(Debug, Default, Clone, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Services {
+    pub(crate) baseline: Vec<String>,
+    pub(crate) unauthenticated: Vec<String>,
+}
+
+impl Config {
+    pub(crate) fn read(root: &std::path::Path, catalog: &Catalog) -> Result<Self, String> {
+        let config: Self = crate::policy::read_yaml(root, "config/lint.yaml")?;
+        for (id, services) in &config.templates {
+            for names in [&services.baseline, &services.unauthenticated] {
+                let mut seen = BTreeSet::new();
+                for name in names {
+                    if !seen.insert(name) {
+                        return Err(format!("config/lint.yaml: repeated service {id}/{name}"));
+                    }
+                }
+            }
+            if !catalog.templates.contains_key(id) {
+                return Err(format!("config/lint.yaml: unknown template {id}"));
+            }
+        }
+        for (id, releases) in &config.unpinned_images {
+            for name in releases.keys() {
+                if catalog
+                    .components
+                    .get(id)
+                    .and_then(|c| c.release(name))
+                    .and_then(|r| r.helm())
+                    .is_none()
+                {
+                    return Err(format!(
+                        "config/lint.yaml: unknown Helm release {id}/{name}"
+                    ));
+                }
+            }
+        }
+        Ok(config)
+    }
+}
 
 /// What the lint checks: a template, rendered into a namespace.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) struct Subject<'a> {
     /// The template ID.
     pub(crate) id: &'a str,
     /// `template.yaml`.
     pub(crate) template: &'a Template,
+    pub(crate) services: Services,
+    pub(crate) providers: Vec<String>,
     /// The namespace the objects are rendered for.
     pub(crate) namespace: &'a str,
 }
 
-impl Subject<'_> {
-    /// Whether the template requires the component `id` by its ID.
-    fn requires(&self, id: &str) -> bool {
-        self.template
+impl<'a> Subject<'a> {
+    pub(crate) fn new(
+        catalog: &Catalog,
+        id: &'a str,
+        template: &'a Template,
+        namespace: &'a str,
+        services: Services,
+    ) -> Result<Self, String> {
+        let providers = template
             .requires
             .iter()
-            .any(|r| matches!(r, Reference::Component(c) if c == id))
+            .map(|r| order::provider(&catalog.components, r, id).map(str::to_owned))
+            .collect::<Result<_, _>>()
+            .map_err(|e| e.to_string())?;
+        Ok(Self {
+            id,
+            template,
+            services,
+            providers,
+            namespace,
+        })
+    }
+
+    /// Whether the template requires `id` directly or by capability.
+    fn requires(&self, id: &str) -> bool {
+        self.providers.iter().any(|p| p == id)
     }
 
     /// Whether `security.risks` lists a risk.
@@ -75,6 +148,7 @@ impl Found {
 
 #[cfg(test)]
 mod tests {
+
     #[expect(
         clippy::disallowed_types,
         reason = "a template renders objects of any kind"
@@ -135,11 +209,10 @@ spec:
         )
     }
 
-    /// A template whose services `baseline` run at the `baseline` level, which requires the
-    /// components `requires`.
-    pub(super) fn template(baseline: &[&str], requires: &[&str]) -> Template {
+    /// A template with the given requirements.
+    pub(super) fn template(requires: &[&str]) -> Template {
         let mut template: Template = serde_saphyr::from_str(
-            "apiVersion: catalog.zeabur.com/v3
+            "apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: App
@@ -153,7 +226,6 @@ security: {summary: An app., risks: []}
 ",
         )
         .unwrap();
-        template.security.baseline = baseline.iter().map(|s| (*s).to_owned()).collect();
         template.requires = requires
             .iter()
             .map(|id| Reference::Component((*id).to_owned()))
@@ -179,10 +251,19 @@ security: {summary: An app., risks: []}
     }
 
     /// The template `app` in the namespace `test`.
-    pub(super) const fn subject(template: &Template) -> Subject<'_> {
+    pub(super) fn subject(template: &Template) -> Subject<'_> {
         Subject {
             id: "app",
             template,
+            services: super::Services::default(),
+            providers: template
+                .requires
+                .iter()
+                .filter_map(|r| match r {
+                    Reference::Component(id) => Some(id.clone()),
+                    Reference::Capability(_) => None,
+                })
+                .collect(),
             namespace: "test",
         }
     }
@@ -190,10 +271,14 @@ security: {summary: An app., risks: []}
     /// The rules the objects of `manifest` break of the rules for every object, the operator
     /// rules included.
     pub(super) fn safety(template: &Template, manifest: &str) -> Vec<LintRule> {
+        configured(&subject(template), manifest)
+    }
+
+    pub(super) fn configured(subject: &Subject<'_>, manifest: &str) -> Vec<LintRule> {
         let mut found = Found::default();
         let docs = docs(manifest);
         let services = zeabur_catalog_engine::services::derive(&docs).services;
-        super::safety::check(&subject(template), &services, &docs, &mut found);
+        super::safety::check(subject, &services, &docs, &mut found);
         found.0.into_iter().map(|p| p.rule).collect()
     }
 

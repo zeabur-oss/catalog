@@ -1,11 +1,11 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/template.schema.json
 # Licensed under the n8n Sustainable Use License
 # (https://docs.n8n.io/sustainable-use-license/): internal business, personal or
 # noncommercial use only. The Dragonfly engine is BUSL-1.1
 # (https://github.com/dragonflydb/dragonfly/blob/main/LICENSE.md): offering it
 # to third parties as a hosted service or in-memory data store product needs a
 # separate license.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: n8n with workers
@@ -18,8 +18,7 @@ metadata:
     zh-CN:
       summary: "队列模式的工作流自动化，由 worker 运行工作流，带任务执行器、PostgreSQL 和 Dragonfly 队列。"
   license: LicenseRef-n8n-sustainable-use AND PostgreSQL AND BUSL-1.1 AND Apache-2.0
-  licenseUrls:
-    LicenseRef-n8n-sustainable-use: https://docs.n8n.io/sustainable-use-license/
+  # LicenseRef-n8n-sustainable-use: https://docs.n8n.io/sustainable-use-license/
   # Also: https://docs.n8n.io/hosting/, https://github.com/dragonflydb/dragonfly-operator
   homepage: https://github.com/n8n-io/n8n
   docs: https://docs.n8n.io/hosting/scaling/queue-mode/

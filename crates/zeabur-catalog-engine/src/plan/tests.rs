@@ -494,29 +494,42 @@ fn a_removal_writes_the_target_again_deletes_and_lists_the_leftovers() {
 
 /// The person's layer for Velero's release.
 fn velero_given() -> Values {
-    let velero = &snapshot().components["velero"];
-    let release = velero
-        .declaration
-        .release("velero")
-        .unwrap()
-        .helm()
-        .unwrap();
-    let mut item = release.values["configuration"]["backupStorageLocation"][0].clone();
-    item["bucket"] = json!("backups");
-    item["config"]["s3Url"] = json!("https://minio.minio:9000");
-    let Value::Object(layer) = json!({"configuration": {"backupStorageLocation": [item]}}) else {
+    let Value::Object(layer) = json!({"configuration": {"backupSyncPeriod": "5m"}}) else {
         unreachable!()
     };
     Values::from([(
         "velero".to_owned(),
         Settings {
             releases: BTreeMap::from([("velero".to_owned(), layer)]),
-            secrets: BTreeMap::from([(
-                "velero/velero-credentials/cloud".to_owned(),
-                "[default]\naws_access_key_id=a\n".to_owned(),
-            )]),
+            secrets: BTreeMap::new(),
         },
     )])
+}
+
+#[test]
+fn a_second_install_keeps_both_oauth_keys_from_the_cluster() {
+    let cluster = k3s(true);
+    let id = "tailscale-operator";
+    let settings = Settings {
+        secrets: BTreeMap::from([
+            ("tailscale/operator-oauth/client_id".into(), "id".into()),
+            (
+                "tailscale/operator-oauth/client_secret".into(),
+                "token".into(),
+            ),
+        ]),
+        ..Settings::default()
+    };
+    let given = Values::from([(id.to_owned(), settings)]);
+    let first = plan(&cluster, Action::Install, id, &given).unwrap();
+    write(&cluster, &first, &[id]);
+    let again = plan(&cluster, Action::Install, id, &Values::new()).unwrap();
+    assert_eq!(again.missing, None);
+    for (key, expected) in [("client_id", "id"), ("client_secret", "token")] {
+        let kept = again.secrets.iter().find(|s| s.secret.key == key).unwrap();
+        assert_eq!(kept.state, crate::inputs::InputState::Kept);
+        assert_eq!(kept.value.as_deref(), Some(expected));
+    }
 }
 
 /// Given a layer the person sets, when the install is planned, then the layer's
@@ -669,11 +682,9 @@ fn only_the_places_taken_over_are_forced() {
     assert_eq!(forced, [&chart]);
 }
 
-/// Given VictoriaLogs, whose `logs` release is inline with a `storageClass` input, when its
-/// install is planned, then the release's settings are marked inline and their schema is the
-/// inputs' JSON Schema, which takes no other value.
+/// An inline release uses the component's typed form.
 #[test]
-fn an_inline_release_has_the_schema_of_its_inputs() {
+fn an_inline_release_has_its_inputs() {
     let vlsingle = served(
         "operator.victoriametrics.com",
         "v1",
@@ -687,11 +698,16 @@ fn an_inline_release_has_the_schema_of_its_inputs() {
         .find(|r| r.component == "victoria-logs" && r.release == "logs")
         .unwrap();
     assert!(logs.inline);
-    assert_eq!(logs.schema["type"], "object");
-    assert_eq!(logs.schema["additionalProperties"], false);
-    let storage_class = &logs.schema["properties"]["storageClass"];
-    assert_eq!(storage_class["type"], "string");
-    assert!(storage_class["description"].is_string());
+    let field = logs
+        .inputs
+        .iter()
+        .find(|i| i.name == "storageClass")
+        .unwrap();
+    assert_eq!(
+        field.schema.kind,
+        zeabur_catalog_format::input::ValueType::String
+    );
+    assert!(!field.description.is_empty());
     assert!(
         (install.settings.iter())
             .filter(|r| r.release != "logs")

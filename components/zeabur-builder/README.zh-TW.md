@@ -11,6 +11,8 @@ Builder 會讀取、建立、更新和刪除每個 Namespace 的 Secret（Git �
 - 先安裝 cert-manager，由它簽發 zot 的憑證。
 - 節點用固定位址從 zot 拉映像檔。這是叢集 Service CIDR 裡一個沒人用的位址，Zeabur 第一次安裝時挑選，寫進 zot release 的 `service.clusterIP`。在 K3s、RKE2 和 KubeSolo 上，`zot-node` DaemonSet 會讓每個節點改連這個位址，並給節點 `zot-tls` Secret 裡的 CA。其他發行版要自己在每個節點設定 `zot.zot.svc:5000` 指向這個位址的映像檔倉庫鏡像，並信任這個 CA。
 
+從 0.3 升級前，若曾開啟 `agent.enabled`，請依[保留 AI 建置器](https://github.com/zeabur-oss/builder/blob/main/docs/operations/upgrade-ai-builder.mdx)操作。升級後請重新儲存 GitHub App 授權，讓命名空間包含 UID（`<namespace>/<UID>`）。授權給 `*` 的不用改。
+
 ## 使用方式
 
 在 Zeabur 開源版專案裡選**新增** → **從 Git 部署**，輸入儲存庫。詳見[從 Git 建置並部署服務](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/git/)，同一頁也說明上傳資料夾。建置完成的映像檔由 Keel 部署，所以也要安裝 Keel。
@@ -19,11 +21,11 @@ Builder 會讀取、建立、更新和刪除每個 Namespace 的 Secret（Git �
 
 AI 建置器（`builderRef: agent`）會請模型替沒有 Dockerfile、Railpack 也建置不了的儲存庫寫一份 Dockerfile。模型會讀取儲存庫的檔案，這些檔案會傳給模型供應商，而且每寫一份 Dockerfile 都會用掉 token。之後的建置沿用這份 Dockerfile，不再呼叫模型。這個建置器預設關閉，詳見[用 AI 建置器建置](https://oss.zeabur.com/zh-TW/docs/builder/builds/ai-builder/)。
 
-1. 決定 run 怎麼登入模型 API，並在每個有 Build 使用 AI 建置器的 Namespace 建立它需要的東西：放 API 金鑰的 Secret；用權杖交換時，則是 `agent.auth` 指定的 ServiceAccount。
-2. 設定 `builder` release 的設定：`agent.enabled` 設為 `true`，再設定 `agent.provider`（供應商在 Rig 裡的名稱，例如 `anthropic` 或 `openai`）、`agent.model` 和 `agent.auth`。只有要把要求送到代理伺服器或自己架的伺服器時，才設定 `agent.baseUrl`。設定好後，元件會安裝名為 `agent` 的 ClusterBuilder。
+1. 決定 run 怎麼登入模型 API，並在每個有 Build 使用 AI 建置器的 Namespace 建立它需要的東西：放 API 金鑰的 Secret；用權杖交換時，則是 `spec.agent.model.auth` 指定的 ServiceAccount。
+2. 安裝後，依上方指南用 `kubectl` 建立名為 `agent` 的 ClusterBuilder，在 `spec.agent.model` 填入供應商、模型和驗證方式。若用 `tokenExchange`，把 audience 加進 chart 的 `admissionPolicy.extraAudiences`。工作映像檔已包含 agent，請省略 `spec.agent.image`。
 3. 把 Build 的 `spec.builderRef` 設為 `agent`。Zeabur 開源版的介面還不能選 AI 建置器（[zeabur-oss/zeabur#1021](https://github.com/zeabur-oss/zeabur/issues/1021)）。
 
-`agent.auth` 就是 ClusterBuilder 的 `spec.agent.model.auth`。API 金鑰放在 Secret `model` 的 key `anthropic` 時：
+API 金鑰放在 Secret `model` 的 `anthropic` 時，請這樣設定 `spec.agent.model.auth`。
 
 ```yaml
 type: apiKey
@@ -50,7 +52,7 @@ ClusterBuilder 不是 Secret，所以 `form` 裡不要放任何機密。上面�
 
 ### 選擇建置快取的儲存類別
 
-每個命名空間的 buildkitd 把快取放在一個 10Gi 的磁碟區，使用叢集的預設儲存類別。要改用其他類別，請把 `builder` release 設定中的 `extraArgs` 設為 `[--buildkitd-cache-size=10Gi, --buildkitd-storage-class=<類別>]`。有 Longhorn 的叢集適合用 `longhorn-local`：它只在建置節點上保留一份副本，所以快取的寫入不經過網路，快取遺失了也會重新建立。執行中的 buildkitd 會保留原本的快取，直到閒置後縮減為零；下一次建置就會在新類別裡從空的快取開始。
+每個命名空間的 buildkitd 把快取放在一個 10Gi 的磁碟區，使用叢集的預設儲存類別。用 builder release 的 `buildkitd.cacheSize` 和 `buildkitd.storageClass` 調整大小和儲存類別。`extraArgs` 中對應的旗標優先。有 Longhorn 的叢集適合用 `longhorn-local`：它只在建置節點上保留一份副本，所以快取的寫入不經過網路，快取遺失了也會重新建立。執行中的 buildkitd 會保留原本的快取，直到閒置後縮減為零；下一次建置就會在新類別裡從空的快取開始。
 
 ## 移除
 
@@ -70,4 +72,4 @@ Pod 停在 `ImagePullBackOff`。執行 `kubectl describe pod <name>` 看事件�
 
 ### AI 建置器的 run 停在 `ModelKeyMissing` 等待
 
-Build 所在的 Namespace 少了 `agent.auth` 指定的 Secret、Secret 裡的 key 或 ServiceAccount。執行 `kubectl -n <namespace> get buildrun` 看訊息，建立它說缺少的東西。補好後 run 會自己開始。
+Build 所在的 Namespace 少了 `spec.agent.model.auth` 指定的 Secret、Secret 裡的 key 或 ServiceAccount。執行 `kubectl -n <namespace> get buildrun` 看訊息，建立它說缺少的東西。補好後 run 會自己開始。

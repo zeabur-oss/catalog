@@ -1,7 +1,7 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Runs PostgreSQL clusters from a Cluster object in the tenant's namespace:
 # replicas, failover, and backups to S3 through the Barman Cloud plugin.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: CloudNativePG
@@ -109,6 +109,11 @@ detection:
 
 security:
   summary: Manages pods, Services, Secrets and PVCs for Clusters in every namespace.
+  locales:
+    zh-TW:
+      summary: "在所有命名空間管理 Cluster 的 Pod、Service、Secret 和 PVC。"
+    zh-CN:
+      summary: "在所有命名空间管理 Cluster 的 Pod、Service、Secret 和 PVC。"
   podSecurity: restricted
 
 # The chart annotates its CRDs helm.sh/resource-policy: keep.
@@ -132,4 +137,3 @@ placement:
     capability: backups
     parent:
       name: {path: spec.cluster.name, apiVersion: postgresql.cnpg.io/v1, kind: Cluster}
-    run: {}

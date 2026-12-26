@@ -1,8 +1,8 @@
 {
   "id": "tailscale-operator",
-  "sourceDigest": "h1:iogRBvOIbYO2vPLPqi//9USVnW1WU8bl7aTuCMKnf7Q=",
+  "sourceDigest": "h1:iDPrlzm7swmwl6hRWJYVjaZ6fsR/thzNEDNPwdr1GM0=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "crds": [
         "proxyclasses.tailscale.com",
@@ -19,6 +19,56 @@
       "k3s",
       "rke2",
       "kubesolo"
+    ],
+    "inputs": [
+      {
+        "description": "The operator uses the Tailscale OAuth client with this ID. The client needs write scope for Services, Devices Core and Auth Keys, and the tag tag:k8s-operator. The tailnet policy must make tag:k8s-operator an owner of tag:k8s, the proxies' default tag.\n",
+        "label": "OAuth client ID",
+        "locales": {
+          "zh-CN": {
+            "description": "在 Tailscale 创建的 OAuth 客户端 ID。它需要 Services、Devices Core 和 Auth Keys 的写入权限，以及标签 tag:k8s-operator。tailnet 策略里，tag:k8s-operator 必须是 tag:k8s（代理的默认标签）的所有者。",
+            "label": "OAuth 客户端 ID"
+          },
+          "zh-TW": {
+            "description": "在 Tailscale 建立的 OAuth 用戶端 ID。它需要 Services、Devices Core 和 Auth Keys 的寫入權限，以及標籤 tag:k8s-operator。tailnet 政策裡，tag:k8s-operator 必須是 tag:k8s（代理的預設標籤）的擁有者。",
+            "label": "OAuth 用戶端 ID"
+          }
+        },
+        "name": "clientId",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "client_id",
+          "name": "operator-oauth",
+          "namespace": "tailscale"
+        }
+      },
+      {
+        "description": "The operator authenticates with this OAuth client secret.",
+        "label": "OAuth client secret",
+        "locales": {
+          "zh-CN": {
+            "description": "同一个 OAuth 客户端的密钥，Operator 用它登录 Tailscale。",
+            "label": "OAuth 客户端密钥"
+          },
+          "zh-TW": {
+            "description": "同一個 OAuth 用戶端的密鑰，Operator 用它登入 Tailscale。",
+            "label": "OAuth 用戶端密鑰"
+          }
+        },
+        "name": "clientSecret",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "client_secret",
+          "name": "operator-oauth",
+          "namespace": "tailscale"
+        }
+      }
     ],
     "kind": "Component",
     "kubeVersion": ">=1.34.0-0",
@@ -42,7 +92,7 @@
     "releases": [
       {
         "chart": "tailscale-operator",
-        "chartDigest": "sha256:55d1df3c16b2ac1871908b78f37b4c341b963b3bb626ab1c18ed48b69620ef8b",
+        "chartDigest": "sha256:7dae354b0c036482552d637c27744c4712f2fccecff457b1a2b287cfd7c3e55f",
         "name": "tailscale-operator",
         "namespace": "tailscale",
         "repo": "https://pkgs.tailscale.com/helmcharts",
@@ -60,7 +110,7 @@
             "image": {
               "pullPolicy": "IfNotPresent",
               "repository": "tailscale/k8s-operator",
-              "tag": "v1.104.7@sha256:51ba104ff02afcc39f93189415c8b2f44fb6037e8592d626bfa52c3c8afc02f6"
+              "tag": "v1.106.6@sha256:b19cdc26d7e66fad97a70f1c79e332702bb116a835e473705a86a3f58b995580"
             },
             "resources": {
               "limits": {
@@ -75,62 +125,25 @@
           "proxyConfig": {
             "image": {
               "repository": "tailscale/tailscale",
-              "tag": "v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
+              "tag": "v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45"
             }
           }
         },
-        "version": "1.104.7"
-      }
-    ],
-    "secrets": [
-      {
-        "description": "The operator uses the Tailscale OAuth client with this ID. The client needs write scope for Services, Devices Core and Auth Keys, and the tag tag:k8s-operator. The tailnet policy must make tag:k8s-operator an owner of tag:k8s, the proxies' default tag.\n",
-        "required": true,
-        "secretRef": {
-          "key": "client_id",
-          "name": "operator-oauth",
-          "namespace": "tailscale"
-        }
-      },
-      {
-        "description": "The operator authenticates with this OAuth client secret.",
-        "required": true,
-        "secretRef": {
-          "key": "client_secret",
-          "name": "operator-oauth",
-          "namespace": "tailscale"
-        }
+        "version": "1.106.6"
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "可在所有命名空间创建、更新和删除 Service 和 Ingress，也能更新其状态。可读取节点和 EndpointSlice，管理 ValidatingAdmissionPolicy 和相关绑定。在自己的命名空间管理 Secret、ConfigMap、ServiceAccount、StatefulSet、Deployment、Role 和 RoleBinding。安装 connectors、dnsconfigs、peerrelays、proxyclasses、proxygrouppolicies、proxygroups、recorders、tailnets 八个 CRD 和名为 tailscale 的 IngressClass。"
+        },
+        "zh-TW": {
+          "summary": "可在所有命名空間建立、更新和刪除 Service 和 Ingress，也能更新其狀態。可讀取節點和 EndpointSlice，管理 ValidatingAdmissionPolicy 和相關繫結。在自己的命名空間管理 Secret、ConfigMap、ServiceAccount、StatefulSet、Deployment、Role 和 RoleBinding。安裝 connectors、dnsconfigs、peerrelays、proxyclasses、proxygrouppolicies、proxygroups、recorders、tailnets 八個 CRD 和名為 tailscale 的 IngressClass。"
+        }
+      },
       "podSecurity": "privileged",
       "summary": "Creates, updates and deletes Services and Ingresses (and their status) in every namespace; reads nodes and EndpointSlices; manages ValidatingAdmissionPolicies and their bindings. In its own namespace it manages Secrets, ConfigMaps, ServiceAccounts, StatefulSets, Deployments, Roles and RoleBindings. Installs eight CRDs (connectors, dnsconfigs, peerrelays, proxyclasses, proxygrouppolicies, proxygroups, recorders, tailnets) and the IngressClass tailscale.\n"
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "tailscale-operator",
-        "namespace": "tailscale",
-        "name": "operator",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "operator",
-            "requests": {
-              "cpu": "20m",
-              "memory": "64Mi"
-            },
-            "limits": {
-              "memory": "256Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

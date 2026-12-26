@@ -28,7 +28,7 @@ description: 创建组件文件、通过本地检查，并提交包含 signed-of
 
 参考类似的组件，创建 `components/<id>/component.yaml`，并在同一个目录写好 README。ID 是上游的名称，例如 `traefik`。在 `provides` 写明 capability，例如 `provides: {capability: ingress}`。
 
-在 `values` 中为每个 release 指定一组值。单节点和三节点集群使用同一组值。为每个值添加注释，说明设置原因。用户可修改的值写在 `settings`，Secret key 写在 `secrets`。详见[设置、自动生成的值与 Secret](../reference/component-format.mdx#设置自动生成的值与-secret)。
+在注释中说明各 release 的 `values`，用 [inputs](../reference/component-format.mdx#inputs) 列出可调整的值和 Secret 密钥。
 
 组件的容器会连接 Kubernetes API 时，把它的镜像加进 [`components/falco/component.yaml`](../../../components/falco/component.yaml) 的 `zeabur_known_api_callers`。组件之后才启动的容器，镜像也要加，例如备份 Job 或数据库旁的 agent 用的那些。少了这一步，它们每次连接，Falco 都会发出告警。`kubectl` 或基础镜像这类还有其他用途的镜像不要加。
 
@@ -50,7 +50,7 @@ scripts/ci/check.sh                          # what every pull request runs
 
 在安装 Docker 的 Linux 主机或虚拟机上运行 `nix develop -c scripts/ci/e2e.sh component::<id>`。
 
-`validate` 检查 schema、许可证、引用和注释。`render` 运行 `helm template` 和 kubeconform。每个 pull request 都会运行 `check` 层。
+`check` 检查 schema、许可证、引用和注释。`render` 运行 `helm template` 和 kubeconform。每个 pull request 都会运行 `check` 层。
 
 </Step>
 

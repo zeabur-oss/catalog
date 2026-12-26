@@ -1,8 +1,8 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/template.schema.json
 # The image includes the litellm_enterprise package under the BerriAI Enterprise
 # license (https://github.com/BerriAI/litellm/blob/main/enterprise/LICENSE.md),
 # which allows production use only with a subscription.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: LiteLLM
@@ -17,8 +17,7 @@ metadata:
   # enterprise/ and the bundled litellm_enterprise package use the BerriAI
   # Enterprise license; the rest of LiteLLM is MIT.
   license: MIT AND LicenseRef-LiteLLM-Enterprise AND PostgreSQL AND Apache-2.0
-  licenseUrls:
-    LicenseRef-LiteLLM-Enterprise: https://github.com/BerriAI/litellm/blob/main/enterprise/LICENSE.md
+  # LicenseRef-LiteLLM-Enterprise: https://github.com/BerriAI/litellm/blob/main/enterprise/LICENSE.md
   # Also: https://cloudnative-pg.io/
   homepage: https://www.litellm.ai/
   docs: https://docs.litellm.ai/docs/proxy/ui

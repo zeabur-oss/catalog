@@ -1,8 +1,8 @@
 {
   "id": "traefik",
-  "sourceDigest": "h1:m7DCLwyLg3k2E1ARvMa8PFhOpxH0SKGXu6S+III8ynw=",
+  "sourceDigest": "h1:5yrFZSwKW6xH0nuCU1lzjjKn+Fo2NIqxO6T3WMsR3N4=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "addons": [
         {
@@ -73,6 +73,117 @@
           "name": "traefik"
         },
         "timeout": "60s"
+      }
+    ],
+    "inputs": [
+      {
+        "description": "Deployment runs the number of Pods below. DaemonSet runs one on every node, for a load balancer in front of all nodes. Empty means Deployment.",
+        "label": "Where Traefik runs",
+        "locales": {
+          "zh-CN": {
+            "description": "Deployment 运行下面设置的 Pod 数。DaemonSet 在每个节点各运行一个，适合所有节点前面有负载均衡器的集群。没有选就是 Deployment。",
+            "label": "在哪些节点上运行"
+          },
+          "zh-TW": {
+            "description": "Deployment 執行下面設定的 Pod 數。DaemonSet 在每個節點各執行一個，適合所有節點前面有負載平衡器的叢集。沒有選就是 Deployment。",
+            "label": "在哪些節點上執行"
+          }
+        },
+        "name": "kind",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "add",
+                "path": "/deployment/kind",
+                "value": "$value"
+              }
+            ],
+            "release": "traefik"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "enum": [
+            "Deployment",
+            "DaemonSet"
+          ],
+          "type": "string"
+        }
+      },
+      {
+        "description": "Two or more keep your sites reachable while one restarts. A DaemonSet does not use it.",
+        "label": "Traefik Pods",
+        "locales": {
+          "zh-CN": {
+            "description": "2 个以上时，其中一个重启，网站仍能访问。DaemonSet 不看这个值。",
+            "label": "Traefik 的 Pod 数"
+          },
+          "zh-TW": {
+            "description": "2 個以上時，其中一個重新啟動，網站仍連得到。DaemonSet 不看這個值。",
+            "label": "Traefik 的 Pod 數"
+          }
+        },
+        "name": "replicas",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/deployment/replicas",
+                "value": "$value"
+              }
+            ],
+            "release": "traefik"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      {
+        "description": "The addresses of your CDN or load balancer, such as Cloudflare. Traefik then sees each visitor's address, not the proxy's. Leave it empty when visitors connect directly.",
+        "label": "Proxies in front of Traefik",
+        "locales": {
+          "zh-CN": {
+            "description": "CDN 或负载均衡器的地址，例如 Cloudflare。填了之后，Traefik 看到的是访客的地址，不是代理的地址。访客直接连接时请留空。",
+            "label": "Traefik 前面的代理"
+          },
+          "zh-TW": {
+            "description": "CDN 或負載平衡器的位址，例如 Cloudflare。填了之後，Traefik 看到的是訪客的位址，不是代理的位址。訪客直接連線時請留空。",
+            "label": "Traefik 前面的代理"
+          }
+        },
+        "name": "trustedProxies",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/ports/web/forwardedHeaders/trustedIPs",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/ports/websecure/forwardedHeaders/trustedIPs",
+                "value": "$value"
+              }
+            ],
+            "release": "traefik"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": [],
+          "items": {
+            "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}(/([1-9]|[12][0-9]|3[0-2]))?|(([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,7}:|([0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,5}(:[0-9A-Fa-f]{1,4}){1,2}|([0-9A-Fa-f]{1,4}:){1,4}(:[0-9A-Fa-f]{1,4}){1,3}|([0-9A-Fa-f]{1,4}:){1,3}(:[0-9A-Fa-f]{1,4}){1,4}|([0-9A-Fa-f]{1,4}:){1,2}(:[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(:[0-9A-Fa-f]{1,4}){1,6}|:(:[0-9A-Fa-f]{1,4}){1,7})(/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))?)$",
+            "type": "string"
+          },
+          "type": "array"
+        }
       }
     ],
     "kind": "Component",
@@ -195,34 +306,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "可读取整个集群的 Service、Secret 和路由，并写入路由状态。"
+        },
+        "zh-TW": {
+          "summary": "可讀取整個叢集的 Service、Secret 和路由，並寫入路由狀態。"
+        }
+      },
       "podSecurity": "restricted",
       "summary": "Reads Services, Secrets and routes cluster-wide; writes route status."
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "traefik",
-        "namespace": "traefik",
-        "name": "traefik",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "traefik",
-            "requests": {
-              "cpu": "50m",
-              "memory": "64Mi"
-            },
-            "limits": {
-              "memory": "256Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

@@ -7,7 +7,7 @@ use crate::{Result, S3};
 /// The test fixture and its functional check.
 pub(super) fn test(_store: &S3) -> ComponentTest {
     ComponentTest {
-        s3: super::StoreUse::Check,
+        s3: true,
         check: Some(|ctx| Box::pin(check(ctx))),
         ..ComponentTest::default()
     }

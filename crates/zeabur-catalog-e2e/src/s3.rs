@@ -133,7 +133,7 @@ async fn start_in_namespace(ctx: &mut Context<'_>) -> Result<S3> {
 }
 
 /// A Secret fixture with string values.
-fn secret<const N: usize>(name: &str, values: [(&str, String); N]) -> Secret {
+pub(crate) fn secret<const N: usize>(name: &str, values: [(&str, String); N]) -> Secret {
     Secret {
         metadata: ObjectMeta {
             name: Some(name.to_owned()),

@@ -9,10 +9,10 @@ description: 了解 template.yaml 的字段、输入如何修补 manifests.yaml�
 
 ## template.yaml
 
-以下是精简示例。完整字段请查阅[模板 schema](../../../schema/v3/template.schema.json)，模板要求请参考[模板标准](./template-standards.mdx)。
+以下是精简示例。完整字段请查阅[模板 schema](../../../schema/v4/template.schema.json)，模板要求请参考[模板标准](./template-standards.mdx)。
 
 ```yaml
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: PostgreSQL
@@ -26,8 +26,7 @@ metadata:
     zh-TW: {summary: "PostgreSQL 18 資料庫。"}
     zh-CN: {summary: "PostgreSQL 18 数据库。"}
   license: PostgreSQL AND Apache-2.0
-  # From n8n: each LicenseRef- id in license needs the URL of its text.
-  # licenseUrls: {LicenseRef-n8n-sustainable-use: https://docs.n8n.io/sustainable-use-license/}
+  # For a LicenseRef, put the URL of the text beside the license as a comment.
   homepage: https://www.postgresql.org/
   docs: https://www.postgresql.org/docs/18/   # upstream usage docs
 
@@ -54,7 +53,7 @@ inputs:
   #   secretRef: {name: n8n-secrets, key: encryption-key}
   #   schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
 
-security: {...}      # summary, risks with mitigations, unauthenticated and baseline services
+security: {...}      # summary, locales, risks and mitigations
 ```
 
 额外输入、前置对象和功能检查放在 `crates/zeabur-catalog-e2e/src/templates/<id>.rs` 中。请参阅[模板标准](./template-standards.mdx)。
@@ -63,22 +62,24 @@ security: {...}      # summary, risks with mitigations, unauthenticated and base
 
 ## 服务
 
-`template.yaml` 不列出服务。`templates/<id>.json` 发布的 `services` 由目录从 `manifests.yaml` 读出：
+`template.yaml` 不列出服务。`templates/<id>.json` 发布的 `template.services` 由目录从 `manifests.yaml` 读出：
 
 - 每个 Deployment 和 StatefulSet 都是一个服务，名称是 `metadata.name`。
-- operator 的每个数据库也是一个服务：CloudNativePG `Cluster`（端口 `postgresql`，5432）、`Dragonfly`（`redis`，6379）、`MariaDB`（`database`，3306）、MOCO `MySQLCluster`（`mysql`，3306）、`PerconaServerMongoDB`（`mongodb`，27017）、SeaweedFS `Seaweed`（`s3-http`，8333），以及 VictoriaMetrics operator 的 `VMSingle`（`http`，8429）、`VLSingle`（`http`，9428）和 `VTSingle`（`http`，10428）。spec 设置了 `port` 时，以那个端口为准。服务的资源取自数据库对象的 spec，`Seaweed` 则是 master、volume、filer 和 S3 服务器四部分的总和。
-- 服务的端口，是选中这个服务的 Pod 的 Service 上的命名端口。
+- operator 的每个数据库也是一个服务：CloudNativePG `Cluster`（5432）、`Dragonfly`（6379）、`MariaDB`（3306）、MOCO `MySQLCluster`（3306）、`PerconaServerMongoDB`（27017）、SeaweedFS `Seaweed`（8333），以及 VictoriaMetrics operator 的 `VMSingle`（8429）、`VLSingle`（9428）和 `VTSingle`（10428）。spec 设置了 `port` 时，以那个端口为准。服务的资源取自数据库对象的 spec，`Seaweed` 则是 master、volume、filer 和 S3 服务器四部分的总和。
+- API 用 `ports[].port` 提供端口号。
 - 服务的资源，是所有容器和原生 sidecar（`restartPolicy: Always` 的 init 容器）的请求与上限之和。schema 不接受的数量（例如 `1.5Gi` 或 `100u`）会向上取整，写成整数字节（`1536Mi`）或整数毫核（`1m`）。
-- 服务的 `podSecurity`，是 Pod 能通过的最严格 Pod Security 级别。
 
 如果无法这样从 manifests 读出服务，模板 lint 会拒绝：Service 没有选中任何 Deployment 或 StatefulSet、Service 端口没有名称或对应不到容器端口、Ingress 或 HTTPRoute 的主机名对应不到任何服务，或两个服务同名。
 
-Pod 以 `restricted` 级别运行。如果服务需要 `baseline`，请把这个服务的 Deployment 或 StatefulSet 的 `metadata.name` 加入 `security.baseline`，并添加一项风险说明原因：
+在 `config/lint.yaml` 列出 Restricted 的例外，并在模板中说明风险。
 
 ```yaml
-security:
-  baseline: [dify-sandbox]
+templates:
+  dify:
+    baseline: [dify-sandbox]
 ```
+
+模板修补不得填 `release`。`secretRef` 沿用模板的命名空间，不得填 `namespace`。
 
 ## manifests.yaml
 
@@ -94,9 +95,9 @@ security:
 
 输入用 `schema` 描述它的值，用 `patches` 把值写进对象。自动生成的输入改用 `generate` 和 `secretRef`，不修补任何对象。
 
-`schema` 是 JSON Schema，只能用这些关键字：`type`（`string`、`integer`、`boolean` 或 `array`）、`items`、`enum`、`pattern`、`maxLength`、`minimum`、`maximum` 和 `default`。`pattern` 以 `^` 开头、`$` 结尾，语法限于[客户端如何渲染模板](template-clients.mdx)列出的部分。有 `enum` 的输入，表单会显示成选项列表。list 用 `items` 写明各项的类型（字符串、整数或布尔值）；各项是 namespace 名称时，加上 `format: namespace`，例如 `{type: array, items: {type: string, format: namespace}}`，表单会显示成项目选择器。`items` 里的字符串也可以写 `pattern`，每一项都要符合。
+`schema` 是 JSON Schema，只能用这些关键字：`type`（`string`、`integer`、`boolean` 或 `array`）、`items`、`enum`、`pattern`、`maxLength`、`minimum`、`maximum` 和 `default`。`pattern` 以 `^` 开头，语法限于[客户端如何渲染模板](template-clients.mdx)列出的部分。有 `enum` 的输入，表单会显示成选项列表。list 用 `items` 写明各项的类型（字符串、整数或布尔值）；各项是 namespace 名称时，加上 `format: namespace`，例如 `{type: array, items: {type: string, format: namespace}}`，表单会显示成项目选择器。`items` 里的字符串也可以写 `pattern`，每一项都要符合。
 
-每个修补有 `target` 和 `patch`。`target` 用 `group`（核心组不写）、`version`（不限版本时不写）、`kind` 和 `metadata.name` 指定 `manifests.yaml` 里的一个对象；`patch` 是一组 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 操作。操作的 `value` 写字符串 `$value` 时，代表输入的值，类型按输入的类型。字符串 `value` 里也可以夹着 `$value`，例如 `$value-auth` 或 `moco-$value-primary`，这时换成值的文本。列表或映射里的 `$value` 不会替换，`zeabur-catalog check` 也不接受。
+每个修补有 `target` 和 `patch`。`target` 用 `group`（核心组不写）、`kind` 和 `metadata.name` 指定 `manifests.yaml` 里的一个对象；`patch` 是一组 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 操作。操作的 `value` 写字符串 `$value` 时，代表输入的值，类型按输入的类型。字符串 `value` 里也可以夹着 `$value`，例如 `$value-auth` 或 `moco-$value-primary`，这时换成值的文本。列表或映射里的 `$value` 不会替换，`zeabur-catalog check` 也不接受。
 
 - 没有提供的输入，或提供空字符串的输入，不应用任何修补，对象保留 `manifests.yaml` 写的内容。
 - 输入的 `default` 就是对象在它替换的每个路径上原本的值，`zeabur-catalog check` 会检查这一点。字符串里夹着 `$value` 时，对象上的值是把 `$value` 换成默认值后的字符串。没有可用默认值的选填输入（例如 `storageClass`）不写 `default`，用 `add` 加上字段。

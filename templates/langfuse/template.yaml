@@ -1,5 +1,5 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
-apiVersion: catalog.zeabur.com/v3
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: Langfuse
@@ -14,8 +14,7 @@ metadata:
   # Langfuse is MIT, except for its ee directories. ClickHouse, SeaweedFS and
   # CloudNativePG are Apache-2.0. The queue runs on Dragonfly, which is BUSL-1.1.
   license: MIT AND LicenseRef-langfuse-ee AND Apache-2.0 AND PostgreSQL AND BUSL-1.1
-  licenseUrls:
-    LicenseRef-langfuse-ee: https://github.com/langfuse/langfuse/blob/v4.104.0/ee/LICENSE
+  # LicenseRef-langfuse-ee: https://github.com/langfuse/langfuse/blob/v4.104.0/ee/LICENSE
   homepage: https://langfuse.com/
   docs: https://langfuse.com/docs
 

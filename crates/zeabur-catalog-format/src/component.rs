@@ -9,9 +9,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::common::{
-    ApiVersion, Architecture, Distribution, Generate, LicenseUrls, Locales, PodSecurity, Reference,
-    SecretRef, Summary, WorkloadKind,
+    ApiVersion, Architecture, Distribution, Generate, Locales, PodSecurity, Reference, SecretRef,
+    Summary, WorkloadKind,
 };
+use crate::input::{Group, Input};
 use crate::values::Values;
 
 /// The `kind` of a component file.
@@ -27,7 +28,7 @@ pub enum ComponentKind {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Component {
-    /// `catalog.zeabur.com/v3`.
+    /// `catalog.zeabur.com/v4`.
     pub api_version: ApiVersion,
     /// `Component`.
     pub kind: ComponentKind,
@@ -50,9 +51,16 @@ pub struct Component {
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(extend("uniqueItems" = true)))]
     pub requires: Vec<Reference>,
-    /// The Secrets an installer creates before the releases: given by a person, or generated.
+    /// The blocks a form shows inputs in, in order, after the inputs without a `group`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub secrets: Vec<Secret>,
+    pub groups: Vec<Group>,
+    /// Values a person gives or the installer generates.
+    #[serde(default)]
+    #[cfg_attr(feature = "schema", schemars(extend("items" = {"allOf": [{"$ref": "#/$defs/Input"}], "properties": {
+        "secretRef": {"required": ["namespace"]},
+        "patches": {"items": {"required": ["release"]}}
+    }})))]
+    pub inputs: Vec<Input>,
     /// What it installs, in order.
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
     pub releases: Vec<Release>,
@@ -91,6 +99,26 @@ impl AsRef<Self> for Component {
 }
 
 impl Component {
+    /// The form inputs that patch this release, with only its own patches.
+    #[must_use]
+    pub fn release_inputs(&self, name: &str) -> Vec<Input> {
+        self.inputs
+            .iter()
+            .filter_map(|input| {
+                let mut input = input.clone();
+                input.patches.retain(|p| p.release.as_deref() == Some(name));
+                (!input.patches.is_empty()).then_some(input)
+            })
+            .collect()
+    }
+
+    /// The Secret inputs and their destinations.
+    pub fn secrets(&self) -> impl Iterator<Item = (&Input, &SecretRef)> {
+        self.inputs
+            .iter()
+            .filter_map(|i| Some((i, i.secret_ref.as_ref()?)))
+    }
+
     /// The capability it provides.
     #[must_use]
     pub fn capability(&self) -> Option<&str> {
@@ -108,15 +136,12 @@ impl Component {
     /// not offered.
     #[must_use]
     pub fn known(&self) -> bool {
-        let generates = self.secrets.iter().filter_map(|s| s.generate).chain(
-            self.releases
-                .iter()
-                .filter_map(Release::helm)
-                .flat_map(|r| r.generated.iter().map(|g| g.generate)),
-        );
         !self.releases.iter().any(|r| matches!(r, Release::Unknown))
             && self.security.pod_security != PodSecurity::Unknown
-            && !generates.into_iter().any(|g| g == Generate::Unknown)
+            && !self
+                .inputs
+                .iter()
+                .any(|i| i.generate == Some(Generate::Unknown))
     }
 }
 
@@ -135,13 +160,6 @@ pub struct Metadata {
     pub locales: Locales<Summary>,
     /// An SPDX expression.
     pub license: String,
-    /// The URL of the text of each `LicenseRef-` licence in `license`, by its id.
-    #[serde(default, skip_serializing_if = "LicenseUrls::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(extend(
-        "propertyNames" = {"type": "string", "pattern": crate::schema::pattern::LICENSE_REF},
-        "additionalProperties" = {"type": "string", "format": "uri", "pattern": crate::schema::pattern::HTTPS}
-    )))]
-    pub license_urls: LicenseUrls,
     /// The project's home page.
     #[cfg_attr(feature = "schema", schemars(url))]
     pub homepage: String,
@@ -154,6 +172,10 @@ pub struct Metadata {
 pub struct Security {
     /// What its RBAC lets it do.
     pub summary: String,
+    /// The summary in other languages.
+    #[serde(default)]
+    #[cfg_attr(feature = "schema", schemars(extend("propertyNames" = {"type": "string", "pattern": crate::schema::pattern::LOCALE})))]
+    pub locales: Locales<Summary>,
     /// The level its namespaces need.
     pub pod_security: PodSecurity,
 }
@@ -200,17 +222,10 @@ pub struct Resources {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("anyOf" = [{"required": ["requests"]}, {"required": ["limits"]}, {"required": ["use"]}])))]
 pub struct Work {
     /// Its name.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::NAME)))]
     pub name: String,
-    /// The requests of each pod doing one unit of work.
-    #[serde(default)]
-    pub requests: Option<Quantities>,
-    /// The limits of each pod doing one unit of work.
-    #[serde(default)]
-    pub limits: Option<Quantities>,
     /// What one unit of work uses on top of the idle use.
     #[serde(default, rename = "use")]
     pub uses: Option<Quantities>,
@@ -222,10 +237,6 @@ pub struct Work {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "schema", schemars(extend("minProperties" = 1)))]
 pub struct Quantities {
-    /// CPU, such as `100m`.
-    #[serde(default)]
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub cpu: Option<String>,
     /// Memory, such as `256Mi`.
     #[serde(default)]
     #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
@@ -276,10 +287,8 @@ impl Release {
     #[must_use]
     pub fn skip_if_present(&self) -> &[String] {
         match self {
-            Self::Helm(r) => &r.skip_if_present,
             Self::Manifest(r) => &r.skip_if_present,
-            Self::Inline(r) => &r.skip_if_present,
-            Self::Unknown => &[],
+            Self::Helm(_) | Self::Inline(_) | Self::Unknown => &[],
         }
     }
 
@@ -306,9 +315,6 @@ pub struct HelmRelease {
     /// The Helm release name, when it is not `name`.
     #[serde(default)]
     pub release_name: Option<String>,
-    /// Skip it when these CRDs exist.
-    #[serde(default)]
-    pub skip_if_present: Vec<String>,
     /// `oci://registry/path/chart`, or a chart name in `repo`.
     pub chart: String,
     /// The HTTP chart repository.
@@ -320,25 +326,9 @@ pub struct HelmRelease {
     /// The OCI manifest digest, or the SHA-256 of the chart archive.
     #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::DIGEST)))]
     pub chart_digest: String,
-    /// Images, without tag, that the chart cannot pin by digest.
-    #[serde(default, rename = "unpinnedImages")]
-    pub unpinned_images: Vec<String>,
     /// Helm values.
     #[serde(default, skip_serializing_if = "Values::is_empty")]
     pub values: Values,
-    /// A JSON Schema (draft 2020-12) over the values a person may set. Zeabur draws its form
-    /// from it and writes what a person sets into the person's own layer, a `HelmChartConfig`
-    /// with the release's name. `required` names a value a person sets before install.
-    #[serde(default, skip_serializing_if = "Values::is_empty")]
-    pub settings: Values,
-    /// Values a person may set, one by one, each with a label. A form shows them in place of
-    /// `settings` and writes each at the path of its patch into the person's own layer.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub inputs: Vec<crate::input::Input>,
-    /// Values an installer makes once, at the first install, and writes into the person's layer,
-    /// so they never change.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub generated: Vec<Generated>,
 }
 
 impl HelmRelease {
@@ -393,61 +383,8 @@ pub struct InlineRelease {
     pub name: String,
     /// The namespace it installs into.
     pub namespace: String,
-    /// Skip it when these CRDs exist.
-    #[serde(default)]
-    pub skip_if_present: Vec<String>,
-    /// Values a person may give, which patch the objects.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub inputs: Vec<crate::input::Input>,
     /// The objects, as YAML.
     pub manifests: String,
-}
-
-/// A value of a chart release that an installer makes once.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct Generated {
-    /// Where it goes in the release's values: a dotted path, where a number indexes a list.
-    #[cfg_attr(feature = "schema", schemars(regex(pattern = crate::schema::pattern::VALUES_PATH)))]
-    pub path: String,
-    /// How an installer makes it.
-    pub generate: Generate,
-}
-
-/// A Secret key an installer creates before the releases.
-///
-/// With `required`, a person gives the value. With `generate`, the installer makes it. With
-/// neither, a person may give it, and the installer otherwise creates the key empty.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "schema", schemars(extend("not" = {"properties": {"required": {"const": true}}, "required": ["required", "generate"]}, "required" = ["secretRef", "description", "label", "locales"])))]
-pub struct Secret {
-    /// The Secret key.
-    #[expect(
-        clippy::struct_field_names,
-        reason = "the key is secretRef, as everywhere else in the format"
-    )]
-    #[cfg_attr(feature = "schema", schemars(extend("required" = ["namespace"])))]
-    pub secret_ref: SecretRef,
-    /// What it is, in English.
-    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
-    pub description: String,
-    /// A short name for the field, in English.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", schemars(length(min = 1, max = 40)))]
-    pub label: Option<String>,
-    /// The label and description in other languages.
-    #[serde(default, skip_serializing_if = "Locales::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(extend("propertyNames" = {"type": "string", "pattern": crate::schema::pattern::LOCALE})))]
-    pub locales: Locales<crate::input::InputLocale>,
-    /// A person gives the value before install.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub required: bool,
-    /// How an installer makes the value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub generate: Option<Generate>,
 }
 
 /// Values a component adds to a release of another component.
@@ -700,8 +637,6 @@ pub fn default_accounts(component: &Component) -> Vec<Release> {
             Release::Inline(InlineRelease {
                 name: format!("{DEFAULT_ACCOUNT_PREFIX}{namespace}"),
                 namespace: namespace.to_owned(),
-                skip_if_present: Vec::new(),
-                inputs: Vec::new(),
                 manifests: default_account(namespace),
             })
         })

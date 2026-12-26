@@ -1,8 +1,8 @@
 {
   "id": "victoria-metrics",
-  "sourceDigest": "h1:4tmImMMXxNq9P9iXsOl3g9rwhLNvKEOyhyRJW+FFxDY=",
+  "sourceDigest": "h1:Df6PTyKIJp6AMhamf3r5BQBlV9iZikanIMyFVZCLfuY=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "contributes": [
       {
         "target": {
@@ -37,6 +37,109 @@
       "rke2",
       "kubesolo"
     ],
+    "inputs": [
+      {
+        "description": "How long the history stays, such as 7d, 4w or 1y. A longer history needs more disk space.",
+        "label": "Keep metrics for",
+        "locales": {
+          "zh-CN": {
+            "description": "历史数据保留多久，例如 7d（7 天）、4w（4 周）或 1y（1 年）。保留越久，用的磁盘空间越多。",
+            "label": "保留多久"
+          },
+          "zh-TW": {
+            "description": "歷史資料保留多久，例如 7d（7 天）、4w（4 週）或 1y（1 年）。保留越久，用的磁碟空間越多。",
+            "label": "保留多久"
+          }
+        },
+        "name": "retention",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/vmsingle/spec/retentionPeriod",
+                "value": "$value"
+              }
+            ],
+            "release": "k8s-stack"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "7d",
+          "maxLength": 6,
+          "pattern": "^[1-9][0-9]*[dwy]$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The most memory the metrics store may use, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled.",
+        "label": "Memory limit",
+        "locales": {
+          "zh-CN": {
+            "description": "指标存储服务最多用多少内存，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。",
+            "label": "内存上限"
+          },
+          "zh-TW": {
+            "description": "指標儲存服務最多用多少記憶體，例如 512Mi 或 1Gi。服務因 OOMKilled 重新啟動時請調高。",
+            "label": "記憶體上限"
+          }
+        },
+        "name": "memoryLimit",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/vmsingle/spec/resources/limits/memory",
+                "value": "$value"
+              }
+            ],
+            "release": "k8s-stack"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "512Mi",
+          "maxLength": 12,
+          "pattern": "^[1-9][0-9]*(Mi|Gi)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Where the metrics are stored. Leave it empty for the cluster's default. It applies to a new volume only.",
+        "label": "Storage class",
+        "locales": {
+          "zh-CN": {
+            "description": "指标存在哪一种卷。留空就用集群的默认值。只对新建的卷有效。",
+            "label": "存储类"
+          },
+          "zh-TW": {
+            "description": "指標存在哪一種磁碟區。留空就用叢集的預設值。只對新建立的磁碟區有效。",
+            "label": "儲存類別"
+          }
+        },
+        "name": "storageClass",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "add",
+                "path": "/vmsingle/spec/storage/storageClassName",
+                "value": "$value"
+              }
+            ],
+            "release": "k8s-stack"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      }
+    ],
     "kind": "Component",
     "kubeVersion": ">=1.25.0-0",
     "leftovers": [
@@ -62,7 +165,7 @@
     "releases": [
       {
         "chart": "oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-k8s-stack",
-        "chartDigest": "sha256:5f3e783289f25f6498a9f0f66a8d1b2aa54256df48452863f449bc36dae0ee39",
+        "chartDigest": "sha256:10048f346ee832f80c363a91db88ab5ef874db20f2ba7f4875fee5be9ca47245",
         "name": "k8s-stack",
         "namespace": "observability",
         "releaseName": "vm",
@@ -453,7 +556,7 @@
             "image": {
               "registry": "registry.k8s.io",
               "repository": "kube-state-metrics/kube-state-metrics",
-              "tag": "v2.20.0@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b"
+              "tag": "v2.21.0@sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47"
             },
             "metricLabelsAllowlist": [
               "pods=[app.kubernetes.io/name,app.kubernetes.io/component]",
@@ -605,6 +708,10 @@
             }
           },
           "prometheus-node-exporter": {
+            "defaultArgs": [
+              "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|run/k3s/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)",
+              "--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tracefs)$"
+            ],
             "enabled": true,
             "extraArgs": [
               "--collector.disable-defaults",
@@ -621,14 +728,12 @@
               "--collector.timex",
               "--collector.mdadm",
               "--collector.bonding",
-              "--collector.textfile",
-              "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|run/k3s/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)",
-              "--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tracefs)$"
+              "--collector.textfile"
             ],
             "image": {
               "registry": "quay.io",
               "repository": "prometheus/node-exporter",
-              "tag": "v1.12.1@sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0"
+              "tag": "v1.13.1@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7"
             },
             "resources": {
               "limits": {
@@ -639,12 +744,12 @@
                 "memory": "16Mi"
               }
             },
-            "version": "1.12.1"
+            "version": "1.13.1"
           },
           "syncJob": {
             "image": {
               "repository": "ghcr.io/victoriametrics/sync-job",
-              "tag": "v0.0.17@sha256:b6f233532a85cda65e645264d24f995e5ee97f88b60610643f01f170516f444b"
+              "tag": "v0.0.20@sha256:ebd9bb386c9efed68bbcc81941f796c30a0080dae810c6cd4f0033b74513fdda"
             }
           },
           "victoria-metrics-operator": {
@@ -674,6 +779,18 @@
                   "cpu": "10m",
                   "memory": "64Mi"
                 }
+              },
+              "ruleNamespaceSelector": {},
+              "ruleSelector": {
+                "matchExpressions": [
+                  {
+                    "key": "oss-catalog.zeabur.com/datasource",
+                    "operator": "NotIn",
+                    "values": [
+                      "victoria-logs"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -699,7 +816,7 @@
             }
           }
         },
-        "version": "0.96.0"
+        "version": "0.100.2"
       },
       {
         "manifests": "# Only the alert senders and the scraper reach Alertmanager. Without\n# this, any pod could post alerts with another project's namespace, or\n# silence them. kubectl port-forward does not pass through\n# NetworkPolicies, so it still works.\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: vmalertmanager-senders-only\n  namespace: observability\nspec:\n  podSelector:\n    matchLabels: {app.kubernetes.io/name: vmalertmanager}\n  policyTypes: [Ingress]\n  ingress:\n    - from:\n        - podSelector:\n            matchLabels: {app.kubernetes.io/name: vmalert}\n      ports:\n        - {port: 9093, protocol: TCP}\n    - from:\n        - namespaceSelector:\n            matchLabels: {kubernetes.io/metadata.name: falco}\n          podSelector:\n            matchLabels: {app.kubernetes.io/name: falcosidekick}\n      ports:\n        - {port: 9093, protocol: TCP}\n    - from:\n        - podSelector:\n            matchLabels: {app.kubernetes.io/name: vmagent}\n      ports:\n        - {port: 9093, protocol: TCP}\n        - {port: 8435, protocol: TCP}\n    # Replicas gossip silences and notification state.\n    - from:\n        - podSelector:\n            matchLabels: {app.kubernetes.io/name: vmalertmanager}\n      ports:\n        - {port: 9094, protocol: TCP}\n        - {port: 9094, protocol: UDP}\n",
@@ -724,49 +841,17 @@
       ]
     },
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "管理 VictoriaMetrics 对象，抓取所有命名空间的 Pod 指标，并读取各命名空间的构建、数据库、备份和证书信息以发送告警。node-exporter 使用主机网络，读取主机的 /proc 和 /sys。"
+        },
+        "zh-TW": {
+          "summary": "管理 VictoriaMetrics 物件，擷取所有命名空間的 Pod 指標，並讀取各命名空間的建置、資料庫、備份和憑證資訊以發出警示。node-exporter 使用主機網路，讀取主機的 /proc 和 /sys。"
+        }
+      },
       "podSecurity": "privileged",
       "summary": "Manages VictoriaMetrics objects, scrapes pods in all namespaces, and reads builds, databases, backups and certificates in all namespaces for alerts. node-exporter reads the host's /proc and /sys on the host network.\n"
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "k8s-stack",
-        "namespace": "observability",
-        "name": "vm-prometheus-node-exporter",
-        "kind": "DaemonSet",
-        "containers": [
-          {
-            "name": "node-exporter",
-            "requests": {
-              "cpu": "10m",
-              "memory": "16Mi"
-            },
-            "limits": {
-              "memory": "64Mi"
-            }
-          }
-        ]
-      },
-      {
-        "release": "k8s-stack",
-        "namespace": "observability",
-        "name": "vm-kube-state-metrics",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "kube-state-metrics",
-            "requests": {
-              "cpu": "10m",
-              "memory": "64Mi"
-            }
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

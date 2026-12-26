@@ -1,11 +1,11 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/component.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/component.schema.json
 # Block storage replicated across nodes: a volume survives losing its node,
 # follows its pod to another node, and can be expanded in place. The values keep
 # one replica and leave local-path the default class; on more nodes, raise
 # defaultSettings.defaultReplicaCount. On one node it still gives expandable
 # volumes and snapshots. The class longhorn-local keeps one replica on the
 # node that runs the pod, for data that needs no copy on another node.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Longhorn
@@ -36,6 +36,31 @@ distributions: [k3s, rke2]
 # CRDs and controller (RKE2 ships them) and a VolumeSnapshotClass for
 # driver.longhorn.io; type "snap" stays on the cluster's own disks, type
 # "bak" needs Longhorn's own backup target, which is left unset here.
+# Zeabur suggests defaultReplicaCount and defaultClass when the node count changes.
+inputs:
+  - name: defaultClass
+    label: Default storage class
+    description: Volumes without a storage class use Longhorn. Leave it off if another default class exists, such as local-path on K3s.
+    locales:
+      zh-TW: {label: 預設儲存類別, description: "沒有指定儲存類別的磁碟區會用 Longhorn。已經有別的預設類別時請保持關閉，例如 K3s 的 local-path。"}
+      zh-CN: {label: 默认存储类, description: "没有指定存储类的卷会用 Longhorn。已经有别的默认存储类时请保持关闭，例如 K3s 的 local-path。"}
+    required: false
+    schema: {type: boolean, default: false}
+    patches:
+      - release: longhorn
+        patch: [{op: replace, path: /persistence/defaultClass, value: $value}]
+  - name: defaultReplicaCount
+    label: Copies of each volume
+    description: How many copies of each new volume Longhorn keeps, each on a different node. Use 3 with three or more nodes, 2 with two and 1 with one. Existing volumes keep their count, which you can change in the Longhorn UI.
+    locales:
+      zh-TW: {label: 每個磁碟區的副本數, description: "每個新磁碟區在 Longhorn 保留幾份，每份放在不同節點。三個節點以上填 3，兩個節點填 2，單一節點填 1。既有磁碟區的份數不變，要改請到 Longhorn UI。"}
+      zh-CN: {label: 每个卷的副本数, description: "每个新卷在 Longhorn 保留几份，每份放在不同节点。三个节点以上填 3，两个节点填 2，单个节点填 1。已有卷的份数不变，要改请到 Longhorn UI。"}
+    required: false
+    schema: {type: integer, minimum: 1, maximum: 20, default: 1}
+    patches:
+      - release: longhorn
+        patch: [{op: replace, path: /defaultSettings/defaultReplicaCount, value: $value}]
+
 releases:
   - name: longhorn
     type: helm
@@ -102,84 +127,6 @@ releases:
       longhornGlobalManager:
         # One node: the chart's three warm standbys gain nothing.
         replicas: 1
-    # The values most people decide on, as a form shows them. The replica counts of the
-    # controllers stay in settings, for the YAML editor.
-    inputs:
-      - name: defaultClass
-        label: Default storage class
-        description: Volumes without a storage class use Longhorn. Leave it off if another default class exists, such as local-path on K3s.
-        locales:
-          zh-TW: {label: 預設儲存類別, description: "沒有指定儲存類別的磁碟區會用 Longhorn。已經有別的預設類別時請保持關閉，例如 K3s 的 local-path。"}
-          zh-CN: {label: 默认存储类, description: "没有指定存储类的卷会用 Longhorn。已经有别的默认存储类时请保持关闭，例如 K3s 的 local-path。"}
-        required: false
-        schema: {type: boolean, default: false}
-        patches:
-          - patch: [{op: replace, path: /persistence/defaultClass, value: $value}]
-      - name: defaultReplicaCount
-        label: Copies of each volume
-        description: How many copies of each new volume Longhorn keeps, each on a different node. Use 3 with three or more nodes, 2 with two and 1 with one. Existing volumes keep their count, which you can change in the Longhorn UI.
-        locales:
-          zh-TW: {label: 每個磁碟區的副本數, description: "每個新磁碟區在 Longhorn 保留幾份，每份放在不同節點。三個節點以上填 3，兩個節點填 2，單一節點填 1。既有磁碟區的份數不變，要改請到 Longhorn UI。"}
-          zh-CN: {label: 每个卷的副本数, description: "每个新卷在 Longhorn 保留几份，每份放在不同节点。三个节点以上填 3，两个节点填 2，单个节点填 1。已有卷的份数不变，要改请到 Longhorn UI。"}
-        required: false
-        schema: {type: integer, minimum: 1, maximum: 20, default: 1}
-        patches:
-          - patch: [{op: replace, path: /defaultSettings/defaultReplicaCount, value: $value}]
-    # Every value a person may set. Zeabur suggests defaultReplicaCount and defaultClass when the
-    # node count changes.
-    settings:
-      type: object
-      properties:
-        defaultSettings:
-          type: object
-          properties:
-            defaultReplicaCount:
-              type: integer
-              minimum: 1
-              maximum: 20
-              description: >
-                How many copies of each new volume of the class longhorn
-                Longhorn keeps, each on another node. Longhorn suggests 3 with
-                three or more nodes, otherwise 2, and 1 on one node. Existing
-                volumes keep their count; change it on each volume in the
-                Longhorn UI.
-        persistence:
-          type: object
-          properties:
-            defaultClass:
-              type: boolean
-              description: >
-                Make longhorn the default StorageClass, so claims without a
-                class use it. Leave it false where another default class
-                exists, such as local-path on k3s.
-        csi:
-          type: object
-          properties:
-            attacherReplicaCount:
-              type: integer
-              minimum: 1
-              description: Pods of the CSI attacher. More than one keeps attaching volumes while a node is down.
-            provisionerReplicaCount:
-              type: integer
-              minimum: 1
-              description: Pods of the CSI provisioner. More than one keeps creating volumes while a node is down.
-            resizerReplicaCount:
-              type: integer
-              minimum: 1
-              description: Pods of the CSI resizer. More than one keeps growing volumes while a node is down.
-            snapshotterReplicaCount:
-              type: integer
-              minimum: 1
-              description: Pods of the CSI snapshotter. More than one keeps taking snapshots while a node is down.
-        longhornGlobalManager:
-          type: object
-          properties:
-            replicas:
-              type: integer
-              minimum: 1
-              description: >
-                Pods of the global manager. One leads and the others wait to
-                take over when its node is down.
 
   # One replica on the node that runs the pod, with no copy on another node:
   # for data that is cheap to lose or that copies itself, such as metrics,
@@ -244,6 +191,11 @@ security:
     namespaces, and manage pods, PVs and storage classes cluster-wide. The
     chart binds the longhorn-support-bundle ServiceAccount to cluster-admin;
     only support bundle pods mount its token.
+  locales:
+    zh-TW:
+      summary: "每個節點都會執行特權 Pod，掛載主機的 /dev、/proc、/boot、/etc 和 /var/lib/longhorn，在主機的命名空間執行 iscsiadm 和 mount，並管理整個叢集的 Pod、PV 和儲存類別。Chart 將 longhorn-support-bundle 服務帳戶綁定至 cluster-admin，只有收集支援資料的 Pod 會掛載它的權杖。"
+    zh-CN:
+      summary: "每个节点都会运行特权 Pod，挂载主机的 /dev、/proc、/boot、/etc 和 /var/lib/longhorn，在主机的命名空间运行 iscsiadm 和 mount，并管理整个集群的 Pod、PV 和存储类。Chart 将 longhorn-support-bundle 服务账号绑定到 cluster-admin，只有收集支持信息的 Pod 会挂载它的令牌。"
   podSecurity: privileged
 
 # The manager creates the storage class longhorn-static itself, without an

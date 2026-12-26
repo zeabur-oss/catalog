@@ -1,5 +1,5 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
-apiVersion: catalog.zeabur.com/v3
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: Supabase
@@ -115,7 +115,6 @@ security:
       summary: "所有東西都在自己的命名空間裡執行。映像檔以 digest 固定版本，每個工作負載都用非 root 使用者執行，根檔案系統唯讀。所有密碼和金鑰都在部署時產生。只有閘道對外公開，走 HTTPS，Studio 有密碼保護。"
     zh-CN:
       summary: "所有东西都在自己的命名空间里运行。镜像以 digest 固定版本，每个工作负载都用非 root 用户运行，根文件系统只读。所有密码和密钥都在部署时生成。只有网关对外公开，走 HTTPS，Studio 有密码保护。"
-  unauthenticated: [supabase-studio, supabase-meta]
   risks:
     - risk: >-
         Studio, the dashboard, has no sign-in of its own, and postgres-meta,

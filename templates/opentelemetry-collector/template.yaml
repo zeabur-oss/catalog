@@ -1,5 +1,5 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
-apiVersion: catalog.zeabur.com/v3
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/template.schema.json
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: OpenTelemetry Collector
@@ -174,7 +174,6 @@ security:
       summary: "以 UID 10001 執行，根檔案系統唯讀，沒有 Kubernetes 權杖，也沒有額外的系統權限。Collector 沒有登入機制，所以只有同一個專案裡的應用程式連得到。"
     zh-CN:
       summary: "以 UID 10001 运行，根文件系统只读，没有 Kubernetes 令牌，也没有额外的系统权限。Collector 没有登录机制，所以只有同一个项目里的应用能访问。"
-  unauthenticated: [opentelemetry-collector]
   risks:
     - risk: >-
         The collector has no sign-in. Every app in the project can send data

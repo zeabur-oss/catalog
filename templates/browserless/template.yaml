@@ -1,9 +1,9 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/template.schema.json
 # Authenticated headless Chromium for trusted automation clients. Browserless is
 # SSPL-1.0 (https://github.com/browserless/browserless/blob/main/LICENSE), which
 # is not OSI-approved; closed-source commercial sites, apps or CI may need a
 # commercial license.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: Browserless
@@ -16,8 +16,7 @@ metadata:
     zh-CN:
       summary: "让自动化工具用令牌操作的无头 Chrome 浏览器。"
   license: SSPL-1.0 OR LicenseRef-Browserless-Commercial
-  licenseUrls:
-    LicenseRef-Browserless-Commercial: https://github.com/browserless/browserless/blob/main/LICENSE
+  # LicenseRef-Browserless-Commercial: https://github.com/browserless/browserless/blob/main/LICENSE
   # Also: https://docs.browserless.io/
   homepage: https://github.com/browserless/browserless
   docs: https://docs.browserless.io/baas/docker/quickstart

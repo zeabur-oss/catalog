@@ -1,8 +1,8 @@
 {
   "id": "system-upgrade-controller",
-  "sourceDigest": "h1:lGilXi2t8g4uDt8d6CZviVhxcoApWZdt5DaJ5ZqscdQ=",
+  "sourceDigest": "h1:x0H1ncgE+62SGYjavvUciQhcYFGarYpFVSArx46MgMM=",
   "declaration": {
-    "apiVersion": "catalog.zeabur.com/v3",
+    "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
       "crds": [
         "plans.upgrade.cattle.io"
@@ -69,27 +69,17 @@
       }
     ],
     "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "将节点标记为不可调度并驱逐 Pod，再创建特权 Job，在主机上运行 Plan 指定的镜像。"
+        },
+        "zh-TW": {
+          "summary": "將節點標為不可排程並疏散 Pod，再建立特權 Job，在主機上執行 Plan 指定的映像檔。"
+        }
+      },
       "podSecurity": "privileged",
       "summary": "Cordons and drains nodes, and creates privileged Jobs that run Plan images on the host."
     }
-  },
-  "render": {
-    "kubernetesVersion": "1.37.0",
-    "workloads": [
-      {
-        "release": "controller",
-        "namespace": "system-upgrade",
-        "name": "system-upgrade-controller",
-        "kind": "Deployment",
-        "replicas": 1,
-        "containers": [
-          {
-            "name": "system-upgrade-controller"
-          }
-        ]
-      }
-    ],
-    "persistentVolumeClaims": []
   },
   "measurements": [],
   "readmes": [

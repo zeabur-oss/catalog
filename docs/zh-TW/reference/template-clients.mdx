@@ -28,14 +28,14 @@ description: 用戶端渲染範本前要做的檢查、怎麼判斷範本需要�
 
 {/* vale ZeaburZhTW.Terms = YES */}
 
-pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 讀法都一樣的語法：ASCII 字元、由字元和範圍組成的方括號字元類別（例如 `[a-z0-9_-]`）、群組 `( )` 和 `(?: )`、`|`、重複 `?`、`*`、`+`、`{n}`、`{n,}` 和 `{n,m}`（次數最多 1000），以及 `^` 和 `$`。每個 pattern 都以 `^` 開頭、`$` 結尾，比對整個值。特殊字元要用 `\` 跳脫，字元類別裡的 `]` 一律要跳脫。其他寫法，例如 `.`、否定字元類別 `[^...]`、重複再重複（例如 `a++`）、`\d`、`\s`、`\w`、`\b`、`\p{...}`、旗標和具名群組，這幾種引擎的讀法不同，目錄的檢查會拒絕。
+pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 讀法都一樣的語法：ASCII 字元、由字元和範圍組成的方括號字元類別（例如 `[a-z0-9_-]`）、群組 `( )` 和 `(?: )`、`|`、重複 `?`、`*`、`+`、`{n}`、`{n,}` 和 `{n,m}`（次數最多 1000），以及 `^` 和 `$`。每個 pattern 都以 `^` 開頭。要比對整個值，請用 `$` 結尾。特殊字元要用 `\` 跳脫，字元類別裡的 `]` 一律要跳脫。其他寫法，例如 `.`、否定字元類別 `[^...]`、重複再重複（例如 `a++`）、`\d`、`\s`、`\w`、`\b`、`\p{...}`、旗標和具名群組，這幾種引擎的讀法不同，目錄的檢查會拒絕。
 
 有好幾項檢查沒過時，用戶端回報其中一項即可。每個測試案例只違反一條規則，所以檢查順序不影響結果。
 
 ## 渲染
 
 1. 讀出 `manifests.yaml` 的物件。空的 YAML 文件不算物件。
-2. 依 `inputs` 的順序，替每個有值的輸入找出每個修補 `target` 指向的物件。比對的是檔案原本寫的物件：`kind` 和 `metadata.name` 相同，`apiVersion` 的群組等於 `group`（核心群組沒有群組），有寫 `version` 時版本也要相同。target 也可以指向自動產生輸入的 Secret：`kind: Secret`、不寫 `group`，名稱是它 `secretRef` 的名稱。
+2. 依 `inputs` 的順序，替每個有值的輸入找出每個修補 `target` 指向的物件。比對的是檔案原本寫的物件：`kind` 和 `metadata.name` 相同，`apiVersion` 的群組等於 `group`（核心群組沒有群組）。target 也可以指向自動產生輸入的 Secret：`kind: Secret`、不寫 `group`，名稱是它 `secretRef` 的名稱。
 3. 依同樣的順序，以 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 套用修補，每個值是字串 `$value` 的 `value` 換成輸入的值；較長的字串 `value` 裡夾著的 `$value` 換成值的文字，例如布林值寫成 `true`、整數寫成 `3`。修補自動產生輸入的 Secret，只會改用戶端給這個 Secret 的名稱。沒有值的輸入不套用任何修補，物件保留 `manifests.yaml` 寫的內容。
 4. 把每個物件的 `metadata.namespace` 設成命名空間。
 
@@ -82,7 +82,7 @@ CRD 名稱的格式是 `<plural>.<group>`，例如 `clusters.postgresql.cnpg.io`
 
 ## 測試案例
 
-上面每條規則在 `conformance/template/` 都有一個案例。這個目錄在儲存庫裡，也包含在 `bundle.tar.gz` 中，所以固定某個 catalog commit 或版本的用戶端，讀到的就是那個版本的案例。格式定義在 [`schema/v3/template-case.schema.json`](../../../schema/v3/template-case.schema.json)。案例分成三種。
+上面每條規則在 `conformance/template/` 都有一個案例。這個目錄在儲存庫裡，也包含在 `bundle.tar.gz` 中，所以固定某個 catalog commit 或版本的用戶端，讀到的就是那個版本的案例。格式定義在 [`schema/v4/template-case.schema.json`](../../../schema/v4/template-case.schema.json)。案例分成三種。
 
 渲染案例有 `manifests`：
 

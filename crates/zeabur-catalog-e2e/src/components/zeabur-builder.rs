@@ -12,23 +12,10 @@ use crate::{Result, S3};
 
 /// The test fixture and its functional check.
 pub(super) fn test(_store: &S3) -> ComponentTest {
-    let agent = json!({
-        "enabled": true,
-        "provider": "openai",
-        "model": "catalog-e2e",
-        "baseUrl": "https://model.invalid/v1",
-        "auth": {
-            "type": "tokenExchange",
-            "tokenExchange": {
-                "serviceAccountName": "builder-agent",
-                "audience": "api://catalog-e2e",
-                "url": "https://token.invalid/token",
-                "subjectField": "subject_token",
-                "form": {"grant_type": "urn:ietf:params:oauth:grant-type:token-exchange"},
-            },
-        },
-    });
-    let values = Values::from_iter([("agent".to_owned(), agent)]);
+    let values = Values::from_iter([(
+        "admissionPolicy".to_owned(),
+        json!({"extraAudiences":["api://catalog-e2e"]}),
+    )]);
     ComponentTest {
         settings: Settings {
             releases: [("builder".to_owned(), values)].into(),
@@ -61,6 +48,7 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     )
     .await?;
     // Agent.
+    ctx.apply_custom(CLUSTER_BUILDER).await?;
     ctx.apply_custom(AGENT).await?;
     ctx.until(None, "clusterbuilders.builder.zeabur.com/agent", 180, |o| {
         field(
@@ -122,6 +110,28 @@ spec:
           volumeMounts: [{name: tls, mountPath: /tls}]
       volumes: [{name: tls, secret: {secretName: zot-tls}}]
 "#;
+
+/// The administrator creates the agent after the chart is installed.
+const CLUSTER_BUILDER: &str = r"apiVersion: builder.zeabur.com/v1alpha1
+kind: ClusterBuilder
+metadata: {name: agent}
+spec:
+  type: agent
+  frontend: {type: dockerfile.v0}
+  agent:
+    model:
+      provider: openai
+      model: catalog-e2e
+      baseUrl: https://model.invalid/v1
+      auth:
+        type: tokenExchange
+        tokenExchange:
+          serviceAccountName: builder-agent
+          audience: api://catalog-e2e
+          url: https://token.invalid/token
+          subjectField: subject_token
+          form: {grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange'}
+";
 
 /// `Build` applied for agent.
 const AGENT: &str = r#"apiVersion: builder.zeabur.com/v1alpha1

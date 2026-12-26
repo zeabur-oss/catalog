@@ -27,7 +27,7 @@ use zeabur_catalog_format::component::{HelmRelease, InlineRelease, Release};
 use zeabur_catalog_format::input::{self, InputValue};
 use zeabur_catalog_format::values::merge as merge_values;
 
-use crate::inputs::{Resolved, SecretValue, inline_with_inputs};
+use crate::inputs::{Resolved, SecretValue};
 use crate::install::{Refusal, broken};
 use crate::namespace::is_system_namespace;
 use crate::objects::{
@@ -332,7 +332,7 @@ fn manifest_objects(
 fn secrets(keys: &[SecretValue]) -> Vec<Secret> {
     let mut secrets: Vec<Secret> = Vec::new();
     for r in keys {
-        let (at, Some(value)) = (&r.secret.secret_ref, &r.value) else {
+        let (at, Some(value)) = (&r.secret, &r.value) else {
             continue;
         };
         let namespace = at.namespace.clone().unwrap_or_default();
@@ -559,7 +559,7 @@ fn inline_objects(
         .map(serde_json::to_value)
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())?;
-    input::apply(&mut documents, &release.inputs, &values).map_err(|e| e.to_string())?;
+    input::apply(&mut documents, &own.inputs, &values).map_err(|e| e.to_string())?;
     let annotation = Value::Object(own.layer.clone()).to_string();
     documents
         .into_iter()
@@ -582,8 +582,14 @@ pub(crate) fn input_holders(file: &ComponentFile) -> Vec<(String, Desired)> {
     file.declaration
         .releases
         .iter()
-        .filter_map(inline_with_inputs)
         .filter_map(|release| {
+            let Release::Inline(release) = release else {
+                return None;
+            };
+            if file.declaration.release_inputs(&release.name).is_empty() {
+                return None;
+            }
+
             let object = objects_of(&release.manifests).ok()?.into_iter().next()?;
             Some((
                 release.name.clone(),
@@ -697,15 +703,7 @@ mod tests {
                 .flat_map(|s| &s.objects)
                 .all(|d| kind(&d.object) != "Secret")
         );
-        assert_eq!(
-            input_secrets(velero),
-            [
-                "velero/velero-credentials",
-                "velero/velero-ca",
-                "velero/velero-repo-credentials",
-                "velero/velero-backup-key",
-            ]
-        );
+        assert_eq!(input_secrets(velero), ["velero/velero-backup-key",]);
     }
 
     #[test]

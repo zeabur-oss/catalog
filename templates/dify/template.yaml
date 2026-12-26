@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v3/schema/template.schema.json
+# yaml-language-server: $schema=https://oss-catalog.zeabur.com/v4/schema/template.schema.json
 # Dify uses a modified Apache license
 # (https://github.com/langgenius/dify/blob/main/LICENSE): one workspace only
 # without written permission, and keep the frontend logo and copyright. The
@@ -6,7 +6,7 @@
 # (https://github.com/dragonflydb/dragonfly/blob/main/LICENSE.md): offering it
 # to third parties as a hosted service or in-memory data store product needs a
 # separate license.
-apiVersion: catalog.zeabur.com/v3
+apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: Dify
@@ -19,8 +19,7 @@ metadata:
     zh-CN:
       summary: "构建 LLM 应用的平台，内含 PostgreSQL、队列、代码沙箱和 S3 存储。"
   license: LicenseRef-Dify-Modified-Apache-2.0 AND BUSL-1.1 AND Apache-2.0 AND PostgreSQL
-  licenseUrls:
-    LicenseRef-Dify-Modified-Apache-2.0: https://github.com/langgenius/dify/blob/main/LICENSE
+  # LicenseRef-Dify-Modified-Apache-2.0: https://github.com/langgenius/dify/blob/main/LICENSE
   # Also: https://github.com/langgenius/dify-sandbox, https://cloudnative-pg.io/docs/, https://github.com/dragonflydb/dragonfly, https://github.com/dragonflydb/dragonfly-operator
   homepage: https://github.com/langgenius/dify
   docs: https://docs.dify.ai/en/self-host/quick-start/docker-compose
@@ -263,8 +262,6 @@ security:
       summary: "應用程式、Dragonfly、閘道和代理的 Pod 都是受限的。沙盒只拿到一個有理由的小例外，使用基準等級的政策。沙盒和代理沒有登入機制，所以用 NetworkPolicy 限制誰能呼叫它們：沙盒只能連到代理和 DNS。其他對外連線沒有限制。機密都是自動產生的，Ingress 使用 TLS，PostgreSQL/pgvector 和 Dragonfly 由 operator 管理。"
     zh-CN:
       summary: "应用、Dragonfly、网关和代理的 Pod 都是受限的。沙箱只拿到一个有理由的小例外，使用基线级别的策略。沙箱和代理没有登录机制，所以用 NetworkPolicy 限制谁能调用它们：沙箱只能访问代理和 DNS。其他对外连接没有限制。机密都是自动生成的，Ingress 使用 TLS，PostgreSQL/pgvector 和 Dragonfly 由 operator 管理。"
-  unauthenticated: [dify-sandbox, dify-proxy]
-  baseline: [dify-sandbox]
   risks:
     - risk: "The Dragonfly engine uses the BUSL-1.1 license, which is source-available. Its Additional Use Grant excludes offering Dragonfly to third parties as a hosted or managed service or as an in-memory data store product."
       mitigation: "The template description names the license. Use it only within the pinned license grant, or get a separate license. The Apache-2.0 operator does not change the engine's license. The pinned engine version changes to Apache-2.0 on 2030-11-01."
