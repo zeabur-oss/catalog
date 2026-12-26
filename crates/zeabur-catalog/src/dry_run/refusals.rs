@@ -123,6 +123,9 @@ pub(crate) fn judge(found: Vec<Refusal>, major: bool) -> Vec<Problem> {
 /// Renders the merge-base of `HEAD` and the base branch, `$CATALOG_BASE` or `origin/main`, with
 /// its own `zeabur-catalog render` into `out/render-base`. It returns the merge-base and the
 /// directory, or nothing when `HEAD` is the merge-base or there is none.
+///
+/// It renders without the Kubernetes schemas: the base passed that check, and the schemas of this
+/// checkout may no longer have the oldest Kubernetes version of the base.
 fn render_base(root: &Path) -> Result<Option<(String, PathBuf)>, String> {
     let reference = std::env::var("CATALOG_BASE").unwrap_or_else(|_| "origin/main".to_owned());
     if !is_ref_name(&reference) {
@@ -172,6 +175,7 @@ fn render_base(root: &Path) -> Result<Option<(String, PathBuf)>, String> {
             "--out",
         ])
         .arg(&out)
+        .env_remove(crate::render::KUBERNETES_SCHEMAS)
         .current_dir(&src)
         .output()
         .map_err(|e| format!("cargo: {e}"))?;

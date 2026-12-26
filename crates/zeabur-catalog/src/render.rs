@@ -46,6 +46,10 @@ struct Kubernetes {
     versions: Vec<String>,
 }
 
+/// The folder of the Kubernetes schemas, in the layout of yannh/kubernetes-json-schema. The dev
+/// shell of `flake.nix` sets it.
+pub(crate) const KUBERNETES_SCHEMAS: &str = "ZEABUR_CATALOG_KUBERNETES_SCHEMAS";
+
 /// The Kubernetes versions of `config/kubernetes.yaml`, oldest first.
 pub(crate) fn kube_versions(root: &Path) -> Result<Vec<String>, String> {
     let path = root.join("config/kubernetes.yaml");
@@ -298,10 +302,13 @@ fn run_with_input(cmd: &mut Command, input: &[u8]) -> Result<Vec<u8>, String> {
 /// kubeconform. A template renders with its e2e values into `out/<version>/templates/<id>.yaml`,
 /// with the components its e2e run installs, and is checked with the template lint and then
 /// kubeconform. It returns the problems.
+///
+/// Without [`KUBERNETES_SCHEMAS`] it renders and lints, and says that kubeconform did not run.
 pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Problem>, String> {
     let catalog = Catalog::read(root).map_err(|e| e.to_string())?;
     let (components, templates) = selection(&catalog, ids)?;
     let versions = kube_versions(root)?;
+    let kubernetes = kubernetes_schemas(&versions)?;
     let cache = Cache::user()?;
     let contributions = Contributions::of(
         &catalog.components,
@@ -387,13 +394,23 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         problems.extend(found.into_vec());
         crate::output::info(&format!("rendered {id}"));
     }
-    problems.extend(check_components(&versions, out, &schemas));
+    if let Some(kubernetes) = &kubernetes {
+        problems.extend(check_components(&versions, out, &schemas, kubernetes));
+    }
     for (id, dir) in catalog
         .templates
         .iter()
         .filter(|(id, _)| templates.contains(*id))
     {
-        problems.extend(template::check(&catalog, id, dir, &versions, out, &cache)?);
+        problems.extend(template::check(
+            &catalog,
+            id,
+            dir,
+            &versions,
+            out,
+            kubernetes.as_deref(),
+            &cache,
+        )?);
     }
     Ok(problems)
 }
@@ -475,43 +492,64 @@ fn selection(
 fn empty_dirs(out: &Path) -> Result<PathBuf, String> {
     let schemas = PathBuf::from(format!("{}-schemas", out.display()));
     let template_schemas = PathBuf::from(format!("{}-template-schemas", out.display()));
-    let downloads = downloaded_schemas(out);
-    for dir in [out, &schemas, &template_schemas, &downloads] {
+    for dir in [out, &schemas, &template_schemas] {
         if dir.exists() {
             fs::remove_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
     }
-    fs::create_dir_all(&downloads).map_err(|e| format!("{}: {e}", downloads.display()))?;
     Ok(schemas)
 }
 
-/// Where kubeconform keeps the Kubernetes schemas it downloads during the render into `out`. Each
-/// render starts with an empty directory: kubeconform writes these files in place, so one from a
-/// render that was stopped may be incomplete.
-fn downloaded_schemas(out: &Path) -> PathBuf {
-    PathBuf::from(format!("{}-downloaded-schemas", out.display()))
+/// The folder that [`KUBERNETES_SCHEMAS`] names, with the schemas of each of `versions`, or
+/// nothing when it is not set.
+fn kubernetes_schemas(versions: &[String]) -> Result<Option<PathBuf>, String> {
+    let Some(dir) = std::env::var_os(KUBERNETES_SCHEMAS).map(PathBuf::from) else {
+        crate::output::info(&format!(
+            "kubeconform does not check the objects: {KUBERNETES_SCHEMAS} is not set. nix develop \
+             sets it; without Nix, set it to a checkout of \
+             https://github.com/yannh/kubernetes-json-schema"
+        ));
+        return Ok(None);
+    };
+    has_versions(&dir, versions)?;
+    Ok(Some(dir))
 }
 
-/// Checks `path` with kubeconform for Kubernetes `version`, with the CRDs in `schemas` and with
-/// `args`. It returns what kubeconform says, as an error when the check fails.
-///
-/// The CRDs come first, because kubeconform does not cache that a download was not found.
+/// Fails unless `dir` has the schemas of each of `versions`.
+fn has_versions(dir: &Path, versions: &[String]) -> Result<(), String> {
+    let missing = versions
+        .iter()
+        .find(|version| !dir.join(format!("v{version}-standalone-strict")).is_dir());
+    match missing {
+        None => Ok(()),
+        Some(version) => Err(format!(
+            "config/kubernetes.yaml names Kubernetes {version}, but {} has no schemas for it: \
+             move rev and hash of kubernetes-schemas in flake.nix to a commit of \
+             yannh/kubernetes-json-schema that has v{version}-standalone-strict",
+            dir.display()
+        )),
+    }
+}
+
+/// Checks `path` with kubeconform for Kubernetes `version`, with the CRDs in `schemas`, the
+/// Kubernetes schemas in `kubernetes` and with `args`. It returns what kubeconform says, as an
+/// error when the check fails.
 fn kubeconform(
     version: &str,
     schemas: &Path,
-    out: &Path,
+    kubernetes: &Path,
     args: &[&str],
     path: &Path,
 ) -> Result<String, String> {
     let output = Command::new("kubeconform")
-        .args(["-kubernetes-version", version, "-strict", "-cache"])
-        .arg(downloaded_schemas(out))
+        .args(["-kubernetes-version", version, "-strict"])
         .arg("-schema-location")
         .arg(format!(
             "{}/{{{{.Group}}}}/{{{{.ResourceKind}}}}_{{{{.ResourceAPIVersion}}}}.json",
             schemas.display()
         ))
-        .args(["-schema-location", "default"])
+        .arg("-schema-location")
+        .arg(kubernetes)
         .args(args)
         .arg(path)
         .output()
@@ -526,9 +564,14 @@ fn kubeconform(
     }
 }
 
-/// Checks the rendered components of each version against its Kubernetes schemas and the CRDs
+/// Checks the rendered components of each version against its schemas in `kubernetes` and the CRDs
 /// in `schemas`.
-fn check_components(versions: &[String], out: &Path, schemas: &Path) -> Vec<Problem> {
+fn check_components(
+    versions: &[String],
+    out: &Path,
+    schemas: &Path,
+    kubernetes: &Path,
+) -> Vec<Problem> {
     let mut problems = Vec::new();
     for version in versions {
         let dir = out.join(version).join("components");
@@ -536,7 +579,7 @@ fn check_components(versions: &[String], out: &Path, schemas: &Path) -> Vec<Prob
             continue;
         }
         let args = ["-summary", "-skip", "CustomResourceDefinition"];
-        let message = match kubeconform(version, schemas, out, &args, &dir) {
+        let message = match kubeconform(version, schemas, kubernetes, &args, &dir) {
             Ok(summary) => {
                 crate::output::info(&summary);
                 continue;
@@ -1151,7 +1194,8 @@ spec:
         let dir = tempfile::tempdir().unwrap();
         let out = dir.path().join("render");
         let schemas = dir.path().join("schemas");
-        fs::create_dir_all(downloaded_schemas(&out)).unwrap();
+        let kubernetes = dir.path().join("kubernetes");
+        fs::create_dir_all(kubernetes.join("v1.37.0-standalone-strict")).unwrap();
         fs::create_dir_all(schemas.join("example.com")).unwrap();
         fs::create_dir_all(out.join("1.37.0/components")).unwrap();
         fs::write(
@@ -1160,14 +1204,38 @@ spec:
         )
         .unwrap();
         fs::write(
-            out.join("1.37.0/components/widget.yaml"),
-            "apiVersion: example.com/v1\nkind: Widget\nmetadata: {name: web}\nsize: big\n",
+            kubernetes.join("v1.37.0-standalone-strict/configmap-v1.json"),
+            json!({
+                "type": "object",
+                "properties": {"apiVersion": {}, "kind": {}, "metadata": {}, "data": {}},
+                "additionalProperties": false
+            })
+            .to_string(),
         )
         .unwrap();
-        let problems = check_components(&["1.37.0".to_owned()], &out, &schemas);
+        fs::write(
+            out.join("1.37.0/components/widget.yaml"),
+            "apiVersion: example.com/v1\nkind: Widget\nmetadata: {name: web}\nsize: big\n---\n\
+             apiVersion: v1\nkind: ConfigMap\nmetadata: {name: settings}\ndate: {}\n",
+        )
+        .unwrap();
+        let problems = check_components(&["1.37.0".to_owned()], &out, &schemas, &kubernetes);
         let said = problems.iter().map(ToString::to_string).collect::<String>();
         assert!(said.contains("Widget web is invalid"), "{said}");
         assert!(said.contains("got string, want integer"), "{said}");
+        assert!(said.contains("ConfigMap settings is invalid"), "{said}");
+        assert!(said.contains("'date' not allowed"), "{said}");
+    }
+
+    #[test]
+    fn a_version_without_schemas_says_what_to_change() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("v1.36.0-standalone-strict")).unwrap();
+        let versions = |names: &[&str]| names.iter().map(ToString::to_string).collect::<Vec<_>>();
+        assert_eq!(has_versions(dir.path(), &versions(&["1.36.0"])), Ok(()));
+        let error = has_versions(dir.path(), &versions(&["1.36.0", "1.37.0"])).unwrap_err();
+        assert!(error.contains("Kubernetes 1.37.0"), "{error}");
+        assert!(error.contains("kubernetes-schemas in flake.nix"), "{error}");
     }
 
     #[test]

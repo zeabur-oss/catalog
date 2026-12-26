@@ -73,14 +73,16 @@ pub(super) fn installs(
 }
 
 /// Renders the template `id`, writes it for each of `versions`, lints it, and when the lint
-/// finds nothing, checks it with kubeconform against the CRDs that `components`, rendered under
-/// `out/<last version>/components`, install. It returns the problems.
+/// finds nothing, checks it with kubeconform against the schemas in `kubernetes` and the CRDs that
+/// `components`, rendered under `out/<last version>/components`, install. Without `kubernetes`,
+/// kubeconform does not run. It returns the problems.
 pub(super) fn check(
     catalog: &Catalog,
     id: &str,
     dir: &TemplateDir,
     versions: &[String],
     out: &Path,
+    kubernetes: Option<&Path>,
     cache: &super::Cache,
 ) -> Result<Vec<Problem>, String> {
     let mut found = Problems::new(&Path::new("templates").join(id).join("manifests.yaml"));
@@ -134,13 +136,16 @@ pub(super) fn check(
             return Ok([found.into_vec(), declared].concat());
         }
     };
+    let Some(kubernetes) = kubernetes else {
+        return Ok([found.into_vec(), declared].concat());
+    };
     let schemas = PathBuf::from(format!("{}-template-schemas", out.display())).join(id);
     if let Some(last) = versions.last() {
         let rendered = out.join(last).join("components");
         order_schemas(&rendered, &components, &schemas)?;
     }
     for (version, file) in files {
-        if let Err(message) = super::kubeconform(version, &schemas, out, &[], &file) {
+        if let Err(message) = super::kubeconform(version, &schemas, kubernetes, &[], &file) {
             let version = version.clone();
             found.push(
                 FieldPath::root(),
