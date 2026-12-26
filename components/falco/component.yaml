@@ -129,6 +129,9 @@ releases:
               - quay.io/jetstack/cert-manager-webhook
               - registry.k8s.io/autoscaling/vpa-recommender
               - registry.k8s.io/kube-state-metrics/kube-state-metrics
+              # Zeabur OSS itself is no catalog component, but it installs Falco and uses the API too.
+              - ghcr.io/zeabur-oss/identity
+              - ghcr.io/zeabur-oss/zeabur
           # These are a database and its pooler, so only the path of CloudNativePG's program counts.
           - macro: user_known_contact_k8s_api_server_activities
             condition: >
