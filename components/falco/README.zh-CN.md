@@ -14,7 +14,7 @@ Falco 在每个节点以特权模式运行。Falcosidekick 读取 Pod 和节点�
 
 在 Zeabur 开源版中，服务的**概览**会列出它的**运行时告警**。没有 Namespace 的告警，出现在**集群** → **概览**的**节点告警**。详见[运行时告警（Falco）](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/diagnosis/#运行时告警falco)。要把告警发到 Slack 或邮箱，详见[将集群告警发送到通知渠道](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/notifications/)。
 
-Zeabur Catalog 的组件本来就要连接 Kubernetes API，所以 Falco 的规则 **Contact K8S API Server From Container** 会跳过它们的镜像，其他镜像连接时照常发出告警。列表是组件 `customRules` 里的 `zz-zeabur-known-callers.yaml`。想加入自己的镜像，或者改从其他 registry 拉取的组件镜像，就在组件的值里新增一个不同文件名的文件：
+Zeabur Catalog 的组件本来就要连接 Kubernetes API，所以 Falco 的规则 **Contact K8S API Server From Container** 会跳过它们的镜像，其他镜像连接时，照样会有告警。列表是组件 `customRules` 里的 `zz-zeabur-known-callers.yaml`。想加入自己的镜像，或者改从其他 registry 拉取的组件镜像，就在组件的设置值里加一个文件，文件名不要和它相同：
 
 ```yaml
 customRules:

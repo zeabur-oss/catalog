@@ -81,9 +81,9 @@ releases:
             enabled: false
       customRules:
         # Images of the catalog's components that connect to the Kubernetes API, as Falco
-        # reports them. Without it, the rule "Contact K8S API Server From Container" alerts
-        # each time one connects. Falco reads these files in name order: zz- puts this one
-        # after a person's file, and append keeps what that file sets in the same macro.
+        # reports them. They would raise the rule "Contact K8S API Server From Container".
+        # Falco reads these files in name order. zz- sorts this one last, and append keeps
+        # what an earlier file of a person sets in the same macro.
         zz-zeabur-known-callers.yaml: |-
           - list: zeabur_known_api_callers
             items:
@@ -129,7 +129,7 @@ releases:
               - quay.io/jetstack/cert-manager-webhook
               - registry.k8s.io/autoscaling/vpa-recommender
               - registry.k8s.io/kube-state-metrics/kube-state-metrics
-          # People replace these two images, so only CloudNativePG's own program counts in them.
+          # These are a database and its pooler, so only the path of CloudNativePG's program counts.
           - macro: user_known_contact_k8s_api_server_activities
             condition: >
               or (container.image.repository in (zeabur_known_api_callers))
