@@ -293,6 +293,15 @@ impl Release {
         }
     }
 
+    /// The Kubernetes versions it installs on; `None` means every version.
+    #[must_use]
+    pub fn kube_version(&self) -> Option<&str> {
+        match self {
+            Self::Inline(r) => r.kube_version.as_deref(),
+            Self::Helm(_) | Self::Manifest(_) | Self::Unknown => None,
+        }
+    }
+
     /// The chart release, if it is one.
     #[must_use]
     pub const fn helm(&self) -> Option<&HelmRelease> {
@@ -384,6 +393,11 @@ pub struct InlineRelease {
     pub name: String,
     /// The namespace it installs into.
     pub namespace: String,
+    /// The Kubernetes versions it installs on, as a `SemVer` range like the component's
+    /// `kubeVersion`; the install leaves it out on others. Absent means every version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(length(min = 1)))]
+    pub kube_version: Option<String>,
     /// The objects, as YAML.
     pub manifests: String,
 }
@@ -638,6 +652,7 @@ pub fn default_accounts(component: &Component) -> Vec<Release> {
             Release::Inline(InlineRelease {
                 name: format!("{DEFAULT_ACCOUNT_PREFIX}{namespace}"),
                 namespace: namespace.to_owned(),
+                kube_version: None,
                 manifests: default_account(namespace),
             })
         })

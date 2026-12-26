@@ -2,7 +2,7 @@
 
 MOCO 依据 `MySQLCluster` 对象运行 MySQL，可以是单个实例，也可以是半同步的主节点加副本。MOCO 会备份到 S3，并能还原到某个时间点。应用需要 MySQL 本身时就装它。Operator 采用 Apache-2.0 许可，运行的 MySQL 镜像则是 GPL-2.0。
 
-MOCO 需要 cert-manager 签发证书，用于 webhook，以及控制器与代理之间的 mTLS。集群还没有 cert-manager 时，安装对话框会先装它。控制器会为每个 Namespace 的 `MySQLCluster` 对象管理 Pod、StatefulSet、Service、Secret、PVC、CronJob、Job 和 Role，并把证书复制进去。
+MOCO 需要 cert-manager 签发证书，用于 webhook，以及控制器与代理之间的 mTLS。集群还没有 cert-manager 时，安装对话框会先装它。控制器会为每个 Namespace 的 `MySQLCluster` 对象管理 Pod、StatefulSet、Service、Secret、PVC、CronJob、Job 和 Role，并把证书复制进去。在 Kubernetes 1.36 及以上的集群，还会添加一条 admission policy，让每次备份的 Pod 等到能连上数据库才开始，因为在有网络策略的项目里，新 Pod 最初的连接可能会被拒绝。
 
 ## 使用方法
 

@@ -2,7 +2,7 @@
 
 MOCO runs MySQL from a `MySQLCluster` object: one instance, or a semi-synchronous primary with replicas. It backs up to S3 and restores to a point in time. Install it when applications need MySQL itself. The operator is Apache-2.0. The MySQL images it runs are GPL-2.0.
 
-MOCO needs cert-manager for the webhook and for the mTLS between the controller and its agents. The install dialog adds cert-manager first when the cluster has none. The controller manages Pods, StatefulSets, Services, Secrets, PVCs, CronJobs, Jobs and Roles for `MySQLCluster` objects in every namespace, and it copies certificates into them.
+MOCO needs cert-manager for the webhook and for the mTLS between the controller and its agents. The install dialog adds cert-manager first when the cluster has none. The controller manages Pods, StatefulSets, Services, Secrets, PVCs, CronJobs, Jobs and Roles for `MySQLCluster` objects in every namespace, and it copies certificates into them. On Kubernetes 1.36 or later, an admission policy also has the Pod of each backup wait until it can reach the database, because a new Pod's first connections can be refused in a project with network policies.
 
 ## Use it
 

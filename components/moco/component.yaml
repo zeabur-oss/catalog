@@ -41,6 +41,46 @@ releases:
         requests: {cpu: 10m, memory: 64Mi}
         limits: {memory: 256Mi}
 
+  # A new Pod's first connections can be refused until the cluster's network
+  # policies count it in, about a second on K3s. A backup of MOCO connects once
+  # and fails, so this has its Pod wait for the database, 60 seconds at most.
+  # Remove it once MOCO waits by itself.
+  - name: backup-wait
+    type: inline
+    namespace: moco-system
+    # The first Kubernetes that serves these kinds in v1.
+    kubeVersion: ">=1.36.0-0"
+    manifests: |
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: MutatingAdmissionPolicy
+      metadata: {name: moco-backup-wait}
+      spec:
+        failurePolicy: Ignore
+        reinvocationPolicy: Never
+        matchConstraints:
+          resourceRules:
+            - {apiGroups: [""], apiVersions: [v1], operations: [CREATE], resources: [pods]}
+          objectSelector:
+            matchLabels: {app.kubernetes.io/name: mysql-backup, app.kubernetes.io/created-by: moco}
+        matchConditions:
+          - name: backs-up
+            expression: >-
+              object.spec.containers[0].args[0] == "backup" && !has(object.spec.initContainers)
+        mutations:
+          - patchType: JSONPatch
+            jsonPatch:
+              expression: >-
+                [JSONPatch{op: "add", path: "/spec/initContainers", value: [Object.spec.initContainers{
+                  name: "wait-for-network", image: object.spec.containers[0].image,
+                  command: ["bash", "-c", "for i in {1..60}; do (: </dev/tcp/moco-" + object.metadata.labels["app.kubernetes.io/instance"] + "-primary/3306) 2>/dev/null && exit; sleep 1; done"],
+                  resources: Object.spec.initContainers.resources{requests: {"cpu": "10m", "memory": "16Mi"}},
+                  securityContext: Object.spec.initContainers.securityContext{allowPrivilegeEscalation: false, runAsNonRoot: true}}]}]
+      ---
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: MutatingAdmissionPolicyBinding
+      metadata: {name: moco-backup-wait}
+      spec: {policyName: moco-backup-wait}
+
 detection:
   crds: [mysqlclusters.moco.cybozu.com]
   helmCharts: [moco]

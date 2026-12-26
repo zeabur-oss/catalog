@@ -12,7 +12,7 @@
 //! for them: a chart can need the webhook of an operator installed before it. While they wait,
 //! the plan is [`Plan::held`]. Steps of the same component do not wait for its checks. A release
 //! with `skipIfPresent` is left out when every CRD it lists exists and the engine did not write
-//! it.
+//! it. A release with `kubeVersion` is left out on the Kubernetes versions outside that range.
 //!
 //! A component that adds values to another's release writes that release again, as
 //! [`install`] describes. The engine never changes a `HelmChartConfig` it did not write: the
@@ -71,6 +71,7 @@ use crate::facts::{Facts, failed};
 use crate::inputs::{Inputs, ServiceAddresses, Settings, Values, held, input_secrets, secret_key};
 use crate::install::{self, Install, PackagedChart, Refusal, Target, Warning};
 use crate::installed::{InstallSource, semver, written};
+use crate::kube_version;
 use crate::objects::{
     CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, HelmChart, HelmChartConfig, INPUTS, MANAGED_BY,
     MANAGED_BY_ZEABUR, SETTINGS_FIELD_MANAGER, ServedResource,
@@ -1032,9 +1033,9 @@ impl<'a> World<'a> {
     }
 
     /// The engine's install of `request`, with the given values over the kept ones, and the
-    /// releases whose layer the caller moved. A step whose `skipIfPresent` CRDs the cluster has
-    /// keeps only its namespaces: the engine writes each namespace in the first release that
-    /// uses it, and later releases need it.
+    /// releases whose layer the caller moved. A step the cluster has no
+    /// use for keeps only its namespaces: the engine writes each namespace in the first release
+    /// that uses it, and later releases need it.
     async fn engine_install(
         &self,
         cluster: &impl Cluster,
@@ -1078,7 +1079,7 @@ impl<'a> World<'a> {
             random,
         )?;
         for step in &mut install.steps {
-            if skipped(cluster, step).await? {
+            if self.skipped(cluster, step).await? {
                 refuse_older_crds(cluster, step).await?;
                 step.objects.retain(|d| kind(&d.object) == Namespace::KIND);
             }
@@ -1086,6 +1087,15 @@ impl<'a> World<'a> {
         install.steps.retain(|s| !s.objects.is_empty());
         set_failure_policy(&mut install.steps, self.facts.failure_policy);
         Ok((install, unmigrated))
+    }
+
+    /// Whether the install leaves the step out: the cluster's Kubernetes is outside the step's
+    /// range, or it already has what the release installs.
+    async fn skipped(&self, cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError> {
+        let version = &self.facts.cluster.version;
+        let elsewhere = (step.kube_version.as_deref())
+            .is_some_and(|range| !kube_version::admits(range, version).unwrap_or(false));
+        Ok(elsewhere || already_present(cluster, step).await?)
     }
 
     /// The components that `ids` add values to.
@@ -1163,7 +1173,7 @@ impl<'a> World<'a> {
         let mut planned_steps: Vec<Planned> = Vec::new();
         let mut emptied = Vec::new();
         for mut step in rewrites {
-            if skipped(cluster, &step).await? {
+            if self.skipped(cluster, &step).await? {
                 step.objects.retain(|d| kind(&d.object) == Namespace::KIND);
                 if step.objects.is_empty() {
                     continue;
@@ -1575,7 +1585,7 @@ async fn check_objects(
 
 /// Whether every CRD of the step's `skipIfPresent` exists and the engine did not write it for
 /// the component: the cluster already has what the release installs.
-async fn skipped(cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError> {
+async fn already_present(cluster: &impl Cluster, step: &Step) -> Result<bool, PlanError> {
     if step.skip_if_present.is_empty() {
         return Ok(false);
     }

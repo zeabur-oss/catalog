@@ -798,6 +798,7 @@ fn rewrite(
             field_manager: FIELD_MANAGER,
         }],
         skip_if_present: Vec::new(),
+        kube_version: None,
     });
     Ok(steps)
 }
@@ -844,6 +845,7 @@ fn rewrite_chart(
         release: release.to_owned(),
         objects,
         skip_if_present: Vec::new(),
+        kube_version: None,
     }])
 }
 
@@ -1625,6 +1627,7 @@ mod tests {
             release: "own".to_owned(),
             objects: Vec::new(),
             skip_if_present: Vec::new(),
+            kube_version: None,
         };
         let extra = BTreeMap::from([("velero".to_owned(), vec![own.clone()])]);
         let (empty, packaged) = (BTreeSet::new(), BTreeMap::new());

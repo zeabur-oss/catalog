@@ -29,7 +29,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use zeabur_catalog_e2e::components::release_values_with_test;
 use zeabur_catalog_engine::inputs::Settings;
-use zeabur_catalog_engine::pod_security;
+use zeabur_catalog_engine::{kube_version, pod_security};
 use zeabur_catalog_format::Catalog;
 use zeabur_catalog_format::common::{Architecture, PodSecurity};
 use zeabur_catalog_format::component::{
@@ -231,6 +231,11 @@ pub(crate) fn fetch(root: &Path, cache: &Cache) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether an install on the Kubernetes version writes `release`.
+pub(crate) fn installs_on(release: &Release, version: &str) -> bool {
+    (release.kube_version()).is_none_or(|range| kube_version::admits(range, version) == Some(true))
+}
+
 /// The one `.tgz` in `dir`.
 fn tgz(dir: &Path) -> Option<PathBuf> {
     let found: Vec<PathBuf> = fs::read_dir(dir)
@@ -330,7 +335,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         let mut seen = crd_releases::Seen::default();
         for release in accounts.iter().chain(&component.releases) {
             let name = release.name().unwrap_or_default();
-            for version in &versions {
+            for version in versions.iter().filter(|v| installs_on(release, v)) {
                 let on = Rendering {
                     release: name.to_owned(),
                     version: version.clone(),

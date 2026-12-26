@@ -50,6 +50,9 @@ pub struct Step {
     /// CRDs, as `plural.group`: when every one exists and the engine did not write it, the step
     /// is left out.
     pub skip_if_present: Vec<String>,
+    /// The Kubernetes versions it goes to; on others the step is left out. `None` means every
+    /// version.
+    pub kube_version: Option<String>,
 }
 
 /// The text of each file of the manifest releases, by URL.
@@ -300,6 +303,7 @@ pub(crate) fn release_steps<'a>(
             release: name.to_owned(),
             objects,
             skip_if_present: release.skip_if_present().to_vec(),
+            kube_version: release.kube_version().map(str::to_owned),
         });
     }
     Ok(steps)
@@ -687,6 +691,7 @@ mod tests {
                 field_manager: FIELD_MANAGER,
             }],
             skip_if_present: Vec::new(),
+            kube_version: None,
         }];
         set_failure_policy(&mut steps, FailurePolicy::Retry);
         let written = serde_json::to_value(&steps[0].objects[0].object).unwrap();

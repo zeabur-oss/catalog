@@ -1252,6 +1252,11 @@
           "additionalProperties": false,
           "description": "Objects written in the file.",
           "properties": {
+            "kubeVersion": {
+              "description": "The Kubernetes versions it installs on, as a `SemVer` range like the component's\n`kubeVersion`; the install leaves it out on others. Absent means every version.",
+              "minLength": 1,
+              "type": "string"
+            },
             "manifests": {
               "description": "The objects, as YAML.",
               "type": "string"

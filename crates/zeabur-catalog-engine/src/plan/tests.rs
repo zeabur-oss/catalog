@@ -10,6 +10,7 @@ use k8s_openapi::api::core::v1::Node;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::{ManagedFieldsEntry, OwnerReference};
 use serde_json::json;
 use zeabur_catalog_format::common::PodSecurity;
+use zeabur_catalog_format::component::InlineRelease;
 
 use super::*;
 use crate::apply::apply_next;
@@ -262,6 +263,43 @@ fn k3s_with_victoria_logs() -> FakeCluster {
             ),
         ],
     )
+}
+
+/// A release for newer versions of Kubernetes is left out on an older one, whose API server does
+/// not serve its kinds, and the component installs without it.
+#[test]
+fn a_release_outside_its_kubernetes_versions_is_left_out() {
+    let releases = |range: &str| {
+        let mut snapshot = snapshot();
+        let id = "system-upgrade-controller";
+        let file = snapshot.components.get_mut(id).unwrap();
+        file.declaration
+            .releases
+            .push(Release::Inline(InlineRelease {
+                name: "policy".to_owned(),
+                namespace: "system-upgrade".to_owned(),
+                kube_version: Some(range.to_owned()),
+                manifests: "apiVersion: admissionregistration.k8s.io/v1\n\
+                        kind: MutatingAdmissionPolicy\nmetadata: {name: waits}\n"
+                    .to_owned(),
+            }));
+        let values = Values::new();
+        plan_in(
+            &snapshot,
+            &manifests(),
+            &k3s(true),
+            Action::Install,
+            id,
+            &values,
+            &[],
+        )
+        .unwrap()
+        .steps
+        .into_iter()
+        .any(|s| s.release == "policy")
+    };
+    assert!(releases(">=1.36.0-0"));
+    assert!(!releases(">=1.37.0-0"));
 }
 
 /// Given KEDA's steps written and its Deployments not there yet, when the add-on that needs it

@@ -138,6 +138,7 @@ pub(crate) fn component_problems(
     license_problems(&config.licenses, component, &mut found);
     missing_locales(raw, &config.locales, &mut found);
     let mut out = kube_version_problems(config, &component.kube_version, &mut found);
+    release_range_problems(config, component, &mut found);
     let needs_setup = needs_setup(component);
     for (lang, want, text) in readmes(root, dir, &config.locales, COMPONENT_SECTIONS, &mut out) {
         let mut required = vec![want[0], want[2], want[3]];
@@ -201,6 +202,20 @@ fn kube_version_problems(config: &Config, range: &str, found: &mut Problems) -> 
         }
     }
     Vec::new()
+}
+
+/// Adds a problem for each release whose `kubeVersion` does not read.
+fn release_range_problems(config: &Config, component: &Component, found: &mut Problems) {
+    for (i, release) in component.releases.iter().enumerate() {
+        if let Some(range) = release.kube_version()
+            && let Some(version) = config.kube_versions.first()
+            && kube_version::admits(range, version).is_none()
+        {
+            let at = FieldPath::root().key("releases").index(i);
+            let range = range.to_owned();
+            found.push(at.key("kubeVersion"), PolicyProblem::NotARange { range });
+        }
+    }
 }
 
 /// Adds a problem for each Helm value of `component`, read from `text`, that no comment explains.

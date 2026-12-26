@@ -164,6 +164,8 @@ health:
 
 带 `skipIfPresent` （仅适用于 manifest） 的 release，在列出的 CRD 全都已经存在时会跳过，例如集群上已有其他安装装好的 Gateway API CRD。`releaseName` 用在 Helm release 名称与 `name` 不同的时候。
 
+带 `kubeVersion` 的 `inline` release，只会安装在这个范围内的 Kubernetes 版本上，写法与组件的 `kubeVersion` 相同。旧版 Kubernetes 没有、组件缺少它也能运行的对象类型，例如 `MutatingAdmissionPolicy`，就用这个字段。其他版本的集群会跳过这个 release，`zeabur-catalog render` 也不会为那些版本生成它。
+
 Helm 只在第一次安装时写入 chart `crds/` 目录里的 CRD，之后不会升级。有这个目录的 chart，在它前面加一个叫 `<chart>-crds` 的 `manifest` release，用 `urls` 和 `urlDigests` 固定 chart 这个版本的 CRD 文件。它的对象和 chart 的 `crds/` 不同时，`zeabur-catalog render` 会失败。
 
 `contributes` 会把配置值加到另一个组件的 release。`target` 写明组件和 release，`values` 放配置值。组件本身要有一个 `helm` release：安装工具靠 Helm release 找出自己装过的组件，每次写入目标时再把这些组件的配置值加回去。目标是发行版内置的附加组件（`detection.addons`）时，安装工具只把贡献的配置值写进和附加组件同名的 `HelmChartConfig`。附加组件保留自己的配置值，例如 Service 的对外方式，所以贡献要写齐自己需要的每个配置值。
