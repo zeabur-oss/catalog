@@ -235,8 +235,14 @@ mod tests {
         template.requires = vec![zeabur_catalog_format::common::Reference::Capability(
             "certificates".into(),
         )];
-        let subject =
-            super::Subject::new(&catalog, "ghost", &template, "test", Default::default()).unwrap();
+        let subject = super::Subject::new(
+            &catalog,
+            "ghost",
+            &template,
+            "test",
+            crate::lint::Services::default(),
+        )
+        .unwrap();
         assert!(subject.providers.iter().any(|p| p == "cert-manager"));
     }
 

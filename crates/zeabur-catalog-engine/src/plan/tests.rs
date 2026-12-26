@@ -707,7 +707,7 @@ fn an_inline_release_has_its_inputs() {
         field.schema.kind,
         zeabur_catalog_format::input::ValueType::String
     );
-    assert!(!field.description.is_empty());
+    assert_ne!(field.description, "");
     assert!(
         (install.settings.iter())
             .filter(|r| r.release != "logs")

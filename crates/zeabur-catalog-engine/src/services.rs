@@ -429,12 +429,7 @@ fn select(
                     .iter()
                     .any(|i| sources.get(*i).is_some_and(reaches))
             {
-                derived.push(
-                    &at,
-                    LintRule::UnroutedPort {
-                        port: port_name.clone(),
-                    },
-                );
+                derived.push(&at, LintRule::UnroutedPort { port: port_name });
             }
             let Ok(number) = u16::try_from(port.port) else {
                 continue;

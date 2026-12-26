@@ -60,6 +60,10 @@ pub fn set_input(
 }
 
 /// Helm merges mappings but replaces the first list on the path in full.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the values of charts have any shape"
+)]
 fn assign(
     layer: &mut Values,
     base: &Values,
@@ -87,12 +91,9 @@ fn assign(
     });
     let remove = match node {
         Value::Object(map) => {
-            assign(
-                map,
-                default.and_then(Value::as_object).unwrap_or(&Values::new()),
-                rest,
-                value,
-            )?;
+            let empty = Values::new();
+            let base = default.and_then(Value::as_object).unwrap_or(&empty);
+            assign(map, base, rest, value)?;
             map.is_empty()
         }
         Value::Array(_) => {

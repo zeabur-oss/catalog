@@ -295,14 +295,12 @@ pub fn resolve(
         let old = given
             .and_then(|s| held(s, input))
             .or_else(|| kept.and_then(|s| held(s, input)));
-        let value = match old {
-            Some(value) => value.to_owned(),
-            None => {
-                let Some(value) = generate(file, how, inputs.addresses, picked, random)? else {
-                    continue;
-                };
-                value
-            }
+        let value = if let Some(value) = old {
+            value.to_owned()
+        } else if let Some(value) = generate(file, how, inputs.addresses, picked, random)? {
+            value
+        } else {
+            continue;
         };
         generated.insert(
             &input.name,
@@ -771,7 +769,7 @@ mod tests {
         });
         assert_eq!(again.layer, first.layer);
         assert!(!again.write);
-        assert!(again.generated.is_empty());
+        assert_eq!(again.generated, Vec::<String>::new());
     }
 
     #[test]
@@ -1037,10 +1035,10 @@ mod tests {
             .unwrap()
             .values
             .clone();
-        base["nodePathMap"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({"node":"other","paths":["/other"]}));
+        let Some(Value::Array(nodes)) = base.get_mut("nodePathMap") else {
+            panic!("no nodePathMap")
+        };
+        nodes.push(json!({"node":"other","paths":["/other"]}));
         let mut layer = Map::new();
         set_input(
             &mut layer,
@@ -1058,7 +1056,7 @@ mod tests {
             "DEFAULT_PATH_FOR_NON_LISTED_NODES"
         );
         assert_eq!(layer["nodePathMap"][1], base["nodePathMap"][1]);
-        assert!(values_problems(std::slice::from_ref(input), &layer).is_empty());
+        assert_eq!(values_problems(std::slice::from_ref(input), &layer), []);
         set_input(&mut layer, &base, input, None).unwrap();
         assert!(layer.is_empty());
     }
@@ -1088,7 +1086,7 @@ mod tests {
             .unwrap();
             assert_eq!(layer["watchNamespaces"], json!(["team-a"]));
             assert_eq!(layer["rbac"]["clusterWide"], false);
-            assert!(values_problems(std::slice::from_ref(input), &layer).is_empty());
+            assert_eq!(values_problems(std::slice::from_ref(input), &layer), []);
             set_input(&mut layer, base, input, clear.as_ref()).unwrap();
             assert_eq!(layer, original);
         }

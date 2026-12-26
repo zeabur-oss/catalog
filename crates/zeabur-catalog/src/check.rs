@@ -791,13 +791,13 @@ mod tests {
             |i| i.patches = patch(add),
             &at_input().key("patches").index(0),
         );
-        assert!(!longhorn_input(|i| i.patches[0].target = Some(target)).is_empty());
+        assert_ne!(longhorn_input(|i| i.patches[0].target = Some(target)), []);
         let items = ItemSchema {
             kind: ItemType::String,
             format: None,
             pattern: None,
         };
-        assert!(!longhorn_input(|i| i.schema.items = Some(items)).is_empty());
+        assert_ne!(longhorn_input(|i| i.schema.items = Some(items)), []);
     }
 
     #[test]

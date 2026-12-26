@@ -414,6 +414,7 @@ pub enum ValueProblem {
     Item,
 }
 
+#[expect(clippy::struct_field_names, reason = "the file's key is `patch`")]
 /// JSON Patch operations on one object, or on the Helm values of a chart release.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]

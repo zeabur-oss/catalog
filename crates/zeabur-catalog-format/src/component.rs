@@ -165,6 +165,7 @@ pub struct Metadata {
     pub homepage: String,
 }
 
+#[expect(clippy::struct_field_names, reason = "the file's key is `podSecurity`")]
 /// What a component's RBAC lets it do and what its namespaces must allow.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]

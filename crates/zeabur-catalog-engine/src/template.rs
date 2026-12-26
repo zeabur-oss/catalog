@@ -416,6 +416,10 @@ pub fn check_inputs(inputs: &[Input], objects: &[Value]) -> Result<(), String> {
 }
 
 /// Checks the `operation` of an input of a chart release against its `values`.
+///
+/// # Errors
+///
+/// It does not apply, or the values or the default do not fit the input.
 #[expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

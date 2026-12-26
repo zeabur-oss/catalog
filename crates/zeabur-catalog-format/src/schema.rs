@@ -103,7 +103,10 @@ fn closed(schema: &mut Schema) {
             .get("oneOf")
             .and_then(Value::as_array)
             .map(Vec::as_slice)
-            && let Some(name) = only.get("const").and_then(Value::as_str)
+            && let Some(name) = only
+                .as_object()
+                .and_then(|o| o.get("const"))
+                .and_then(Value::as_str)
         {
             let name = Value::String(name.to_owned());
             object.remove("oneOf");
