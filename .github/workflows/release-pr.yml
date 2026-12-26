@@ -101,7 +101,7 @@ jobs:
             echo "::error::$version is not after the latest release, $latest"
             exit 1
           fi
-          delimiter=$(uuidgen)
+          delimiter=$(< /proc/sys/kernel/random/uuid)
           {
             echo "version=$version"
             echo "changes<<$delimiter"
@@ -142,7 +142,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           nix develop -c bun install --frozen-lockfile
-          delimiter=$(uuidgen)
+          delimiter=$(< /proc/sys/kernel/random/uuid)
           {
             echo "report<<$delimiter"
             nix develop -c bun x zeabur-oss-release deps-report
