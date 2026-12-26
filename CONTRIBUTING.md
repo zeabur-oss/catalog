@@ -31,6 +31,8 @@ existing branch: `git rebase --signoff main`, then force-push.
 - Run `cargo run -p zeabur-catalog -- check` and `cargo run -p zeabur-catalog -- render`
   before pushing (inside `nix develop`). The render also runs the template lint;
   `render <id>` renders one component or template.
+- When you change `versions` in `config/kubernetes.yaml`, run `nix build .#kubernetes-schemas`
+  and set `hash` of `kubernetes-schemas` in `flake.nix` to the hash that Nix prints.
 
 ## When tests run
 

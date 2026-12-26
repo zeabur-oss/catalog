@@ -91,6 +91,26 @@
               zeabur-catalog api --version ${version} --commit ${commit} \
                 --cache $TMPDIR/cache --offline --out $out
             '';
+        # The schemas that zeabur-catalog render checks objects with, for the versions of
+        # config/kubernetes.yaml. kubeconform asks only for the names that end in a version. The
+        # versions are part of the name, so that Nix fetches again when they change. Then set hash
+        # to the one it prints, and rev to a later commit when this one has no such version.
+        kubernetesVersions = builtins.fromJSON (
+          pkgs.lib.removePrefix "versions: " (
+            pkgs.lib.findFirst (pkgs.lib.hasPrefix "versions: ")
+              (throw "config/kubernetes.yaml: expected the versions on one line, as versions: [\"1.37.0\"]")
+              (pkgs.lib.splitString "\n" (builtins.readFile ./config/kubernetes.yaml))
+          )
+        );
+        kubernetes-schemas = pkgs.fetchFromGitHub {
+          name = "kubernetes-schemas-${builtins.concatStringsSep "-" kubernetesVersions}";
+          owner = "yannh";
+          repo = "kubernetes-json-schema";
+          rev = "d1c4696e4196b30341bd6831f1eaead0585ce936";
+          nonConeMode = true;
+          sparseCheckout = map (version: "/v${version}-standalone-strict/*-v*.json") kubernetesVersions;
+          hash = "sha256-qTW1xwIo99KL9g+6YnuzisoBiTT172zypWKkTmHb2II=";
+        };
         # The check tier runs this API server with etcd and no nodes. Keep its minor
         # equal to the RKE2 release in config/kubernetes.yaml.
         kube-apiserver =
@@ -138,6 +158,7 @@
           inherit
             zeabur-catalog
             kube-apiserver
+            kubernetes-schemas
             charts
             api
             ;
@@ -179,6 +200,7 @@
             ]
             ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.inotify-tools ];
           RUST_SRC_PATH = "${rustToolchain}/lib/rustlib/src/rust/library";
+          ZEABUR_CATALOG_KUBERNETES_SCHEMAS = kubernetes-schemas;
           # The pre-commit hook checks formatting (scripts/hooks/pre-commit).
           shellHook = ''
             git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath scripts/hooks
