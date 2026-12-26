@@ -74,7 +74,10 @@ releases:
                   name: "wait-for-network", image: object.spec.containers[0].image,
                   command: ["bash", "-c", "for i in {1..60}; do (: </dev/tcp/moco-" + object.metadata.labels["app.kubernetes.io/instance"] + "-primary/3306) 2>/dev/null && exit; sleep 1; done"],
                   resources: Object.spec.initContainers.resources{requests: {"cpu": "10m", "memory": "16Mi"}},
-                  securityContext: Object.spec.initContainers.securityContext{allowPrivilegeEscalation: false, runAsNonRoot: true}}]}]
+                  securityContext: Object.spec.initContainers.securityContext{
+                    allowPrivilegeEscalation: false, runAsNonRoot: true,
+                    capabilities: Object.spec.initContainers.securityContext.capabilities{drop: ["ALL"]},
+                    seccompProfile: Object.spec.initContainers.securityContext.seccompProfile{type: "RuntimeDefault"}}}]}]
       ---
       apiVersion: admissionregistration.k8s.io/v1
       kind: MutatingAdmissionPolicyBinding
