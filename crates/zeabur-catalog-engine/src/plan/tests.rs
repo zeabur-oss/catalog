@@ -622,6 +622,30 @@ fn a_complete_job_of_a_failed_release_is_not_ready() {
     assert_eq!(record(11, "deployed"), Progress::Ready);
 }
 
+/// Given a chart without a `targetNamespace`, when another namespace holds a failed release of the
+/// same name, then the chart is ready: its release is in its own namespace.
+#[test]
+fn a_failed_release_of_the_same_name_elsewhere_is_not_the_charts() {
+    let cluster = k3s(true);
+    let chart: HelmChart = serde_json::from_value(json!({
+        "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+        "metadata": {"name": "app", "namespace": CHART_NAMESPACE}, "spec": {}
+    }))
+    .unwrap();
+    let progress = |namespace: &str| {
+        cluster.put(
+            &erase::<Secret>(),
+            object(json!({"apiVersion": "v1", "kind": "Secret",
+                "metadata": {"name": "sh.helm.release.v1.app.v1", "namespace": namespace,
+                             "labels": {"owner": "helm", "name": "app", "status": "failed",
+                                        "version": "1"}}})),
+        );
+        ready(helm_progress(&cluster, &chart, Progress::Ready)).unwrap()
+    };
+    assert_eq!(progress("shop"), Progress::Ready);
+    assert!(matches!(progress(CHART_NAMESPACE), Progress::Failed(_)));
+}
+
 /// Given an install whose caller takes over the fields of Velero's `HelmChart`, when it is
 /// planned, then that write is forced, and its other writes are not.
 #[test]

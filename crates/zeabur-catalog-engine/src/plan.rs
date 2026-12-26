@@ -1530,10 +1530,13 @@ async fn helm_progress(
     let (Progress::Ready, Some(name)) = (&progress, &chart.metadata.name) else {
         return Ok(progress);
     };
+    // Where helm-controller puts the release.
+    let target = chart.spec.target_namespace.as_ref();
+    let namespace = (target.filter(|n| !n.is_empty())).or(chart.metadata.namespace.as_ref());
     let records = cluster
         .list_metadata(
             &erase::<Secret>(),
-            chart.spec.target_namespace.as_deref(),
+            namespace.map(String::as_str),
             Some(&format!("owner=helm,name={name}")),
         )
         .await;
