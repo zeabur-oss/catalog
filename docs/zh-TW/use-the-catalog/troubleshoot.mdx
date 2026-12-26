@@ -49,11 +49,11 @@ kubectl -n reloader describe pod <pod>
 
 </Steps>
 
-## `failurePolicy: abort` 的作用
+## `failurePolicy: retry` 的作用
 
-catalog 在每個 `HelmChart` 設 `failurePolicy: abort`。Helm 失敗時，helm-controller 會讓 release 維持原樣，讓你看到失敗的原因。沒有它時，helm-controller 預設是 `reinstall`：解除安裝 release 再重新安裝，你就看不到失敗的狀態了。
+Zeabur Catalog 的安裝程式在每個 `HelmChart` 設 `failurePolicy: retry`。Helm 失敗時，元件照原樣繼續執行，helm-controller 會再試一次升級；改好設定值或版本後會自己裝好。helm-controller 預設是 `reinstall`：解除安裝 release 再重新安裝。v1.34.10、v1.35.7 和 v1.36.3 之前的 K3s 和 RKE2 不認得 `retry`，安裝程式在那裡設 `abort`，會保留失敗的 release，但不會再試。
 
-`HelmChartConfig` 有自己的 `failurePolicy`，設定存在時，helm-controller 用它，不用 `HelmChart` 的。請照[修改設定值](change-settings.mdx)在你寫的 `HelmChartConfig` 加上 `failurePolicy: abort`；沒有它，Job 會以 `reinstall` 執行。檢查 Job 用的是哪一個：
+`HelmChartConfig` 有自己的 `failurePolicy`，設定存在時，helm-controller 用它，不用 `HelmChart` 的。請照[修改設定值](change-settings.mdx)在你寫的 `HelmChartConfig` 加上 `failurePolicy: retry`；沒有它，Job 會以 `reinstall` 執行。檢查 Job 用的是哪一個：
 
 ```sh
 kubectl -n kube-system get job helm-install-reloader -o yaml | grep -A1 FAILURE_POLICY
@@ -73,7 +73,7 @@ helm -n reloader history reloader
   kubectl -n kube-system delete job helm-install-reloader
   ```
 
-- **最後一個 revision 的狀態是 `failed`。** 有 `failurePolicy: abort` 時，Job 的記錄會寫 `Release status is 'failed' and failure policy is 'abort'; waiting for operator intervention`，改好設定值也不會開始安裝。先修復 release，再刪除 Job：
+- **最後一個 revision 的狀態是 `failed`。** 有 `failurePolicy: retry` 時，修正設定值後套用，helm-controller 會升級失敗的 release。用 `abort` 時，Job 的記錄會寫 `Release status is 'failed' and failure policy is 'abort'; waiting for operator intervention`，改好設定值也不會開始安裝。先修復 release，再刪除 Job：
 
   - 如果較早的 revision 是 `deployed` 或 `superseded`，回復到最後一個正常的。把 `3` 換成它的編號：
 

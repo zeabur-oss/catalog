@@ -49,11 +49,11 @@ kubectl -n reloader describe pod <pod>
 
 </Steps>
 
-## What `failurePolicy: abort` does
+## What `failurePolicy: retry` does
 
-The catalog sets `failurePolicy: abort` on each `HelmChart`. When Helm fails, helm-controller keeps the release as it is, so you can read what failed. Without it, helm-controller's default is `reinstall`: it uninstalls the release and installs it again, and you lose the failed state.
+Zeabur Catalog's installer sets `failurePolicy: retry` on each `HelmChart`. When Helm fails, the component keeps running as it is, and helm-controller tries the upgrade again. A corrected value or version installs by itself. helm-controller's default is `reinstall`: it uninstalls the release and installs it again. K3s and RKE2 before v1.34.10, v1.35.7 and v1.36.3 don't know `retry`, so the installer sets `abort` there, which keeps the failed release but doesn't try again.
 
-A `HelmChartConfig` has its own `failurePolicy`, and helm-controller uses it in place of the `HelmChart`'s when the config exists. Set `failurePolicy: abort` in the `HelmChartConfig` you write, as [Change settings](change-settings.mdx) shows. Without it, the Job runs with `reinstall`. Check what a Job uses:
+A `HelmChartConfig` has its own `failurePolicy`, and helm-controller uses it in place of the `HelmChart`'s when the config exists. Set `failurePolicy: retry` in the `HelmChartConfig` you write, as [Change settings](change-settings.mdx) shows. Without it, the Job runs with `reinstall`. Check what a Job uses:
 
 ```sh
 kubectl -n kube-system get job helm-install-reloader -o yaml | grep -A1 FAILURE_POLICY
@@ -73,7 +73,7 @@ helm -n reloader history reloader
   kubectl -n kube-system delete job helm-install-reloader
   ```
 
-- **The last revision has the status `failed`.** With `failurePolicy: abort`, the Job log says `Release status is 'failed' and failure policy is 'abort'; waiting for operator intervention`, and no fix of the values starts an install. Repair the release first, then delete the Job:
+- **The last revision has the status `failed`.** With `failurePolicy: retry`, fix the values and apply them: helm-controller upgrades the failed release. With `abort`, the Job log says `Release status is 'failed' and failure policy is 'abort'; waiting for operator intervention`, and no fix of the values starts an install. Repair the release first, then delete the Job:
 
   - If an earlier revision is `deployed` or `superseded`, roll back to the last good one. Replace `3` with its number:
 

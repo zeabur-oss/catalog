@@ -20,7 +20,7 @@ use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::{ByteString, Resource};
 use kube_core::DynamicObject;
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use sha2::{Digest as _, Sha256};
 use zeabur_catalog_format::Contributions;
 use zeabur_catalog_format::component::{HelmRelease, InlineRelease, Release};
@@ -391,9 +391,28 @@ pub(crate) fn config_of(
         },
         spec: HelmChartConfigSpec {
             values: Some(layer.clone()),
+            failure_policy: Some(FailurePolicy::default()),
             ..HelmChartConfigSpec::default()
         },
     })
+}
+
+/// Writes `policy` into each `HelmChart` and `HelmChartConfig` of `steps`. Every other field stays,
+/// also one that [`HelmChart`] does not model.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the spec of a chart may hold fields that the partial type would drop"
+)]
+pub(crate) fn set_failure_policy(steps: &mut [Step], policy: FailurePolicy) {
+    let objects = steps.iter_mut().flat_map(|step| &mut step.objects);
+    for Desired { object, .. } in objects {
+        let kind = object.types.as_ref().map(|t| t.kind.as_str());
+        if matches!(kind, Some(HelmChart::KIND | HelmChartConfig::KIND))
+            && let Some(Value::Object(spec)) = object.data.get_mut("spec")
+        {
+            spec.insert("failurePolicy".to_owned(), json!(policy));
+        }
+    }
 }
 
 /// `object` as a [`DynamicObject`], with its `apiVersion` and `kind`: the plan's working object,
@@ -460,8 +479,9 @@ pub struct ChartRelease<'a> {
 
 /// A chart release as a `HelmChart` with `values`.
 ///
-/// `failurePolicy: abort` keeps a failed install or upgrade as it is, for a person to see, rather
-/// than helm-controller's default of uninstalling and installing again.
+/// `failurePolicy: abort` keeps a failed install or upgrade, where helm-controller's default
+/// uninstalls it. A plan writes `retry` instead when the cluster accepts it,
+/// [`crate::facts::Facts::failure_policy`].
 ///
 /// # Errors
 ///
@@ -482,7 +502,7 @@ pub fn chart_object(
             repo: chart.repo.map(str::to_owned),
             version: Some(chart.version.to_owned()),
             target_namespace: Some(chart.namespace.to_owned()),
-            failure_policy: Some(FailurePolicy::Abort),
+            failure_policy: Some(FailurePolicy::default()),
             values_content,
         },
         status: None,
@@ -638,6 +658,33 @@ mod tests {
             &NO_LABELS,
             &[],
         )
+    }
+
+    /// Given a `HelmChart` with fields that the engine's type does not model, when its failure
+    /// policy is set, then those fields stay.
+    #[test]
+    fn the_failure_policy_changes_no_other_field() {
+        let chart = |policy: &str| {
+            json!({
+                "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+                "metadata": {"name": "a", "namespace": "kube-system"},
+                "spec": {"chartContent": "H4sI", "set": {"a": "b"}, "authSecret": {"name": "login"},
+                         "failurePolicy": policy}
+            })
+        };
+        let mut steps = [Step {
+            component: "a".to_owned(),
+            release: "a".to_owned(),
+            objects: vec![Desired {
+                object: serde_json::from_value(chart("abort")).unwrap(),
+                namespace: "kube-system".to_owned(),
+                field_manager: FIELD_MANAGER,
+            }],
+            skip_if_present: Vec::new(),
+        }];
+        set_failure_policy(&mut steps, FailurePolicy::Retry);
+        let written = serde_json::to_value(&steps[0].objects[0].object).unwrap();
+        assert_eq!(written, chart("retry"));
     }
 
     #[test]

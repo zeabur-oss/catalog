@@ -67,7 +67,7 @@ use zeabur_catalog_format::component::{Health, LabelSelector, Release, SelectorO
 
 use crate::cluster::{Cluster, ClusterError};
 use crate::detect::{detect, distribution};
-use crate::facts::Facts;
+use crate::facts::{Facts, failed};
 use crate::inputs::{
     Inputs, ServiceAddresses, Settings, Values, input_secrets, lookup, secret_key,
 };
@@ -86,6 +86,7 @@ use crate::readiness::Reason;
 use crate::snapshot::{ComponentFile, Snapshot, needed_by};
 use crate::steps::{
     Desired, Download, Manifests, Step, downloads, input_holders, removal_steps_of,
+    set_failure_policy,
 };
 
 mod holds;
@@ -529,7 +530,8 @@ impl<'a> World<'a> {
     /// What earlier installs of `components` wrote: the `spec.values` of the `HelmChartConfig`
     /// of each chart release, the [`INPUTS`] of each inline release, and the keys of each Secret,
     /// where the engine wrote them for the component. A release whose layer the caller's [`Moved`]
-    /// changes goes into the second set, as `component/release`.
+    /// changes goes into the second set, as `component/release`, and so does one whose
+    /// `HelmChartConfig` has another failure policy.
     async fn kept(
         &self,
         cluster: &impl Cluster,
@@ -544,10 +546,15 @@ impl<'a> World<'a> {
             let mut settings = Settings::default();
             for release in file.declaration.releases.iter().filter_map(Release::helm) {
                 let name = release.helm_name();
-                let mut layer = find::<HelmChartConfig>(cluster, Some(CHART_NAMESPACE), name, id)
+                let config = find::<HelmChartConfig>(cluster, Some(CHART_NAMESPACE), name, id)
                     .await?
-                    .and_then(|c| c.spec.values)
-                    .unwrap_or_default();
+                    .map(|c| c.spec);
+                if (config.as_ref())
+                    .is_some_and(|c| c.failure_policy != Some(self.facts.failure_policy))
+                {
+                    unmigrated.insert(format!("{id}/{}", release.name));
+                }
+                let mut layer = config.and_then(|c| c.values).unwrap_or_default();
                 let chart = find::<HelmChart>(cluster, Some(CHART_NAMESPACE), name, id).await?;
                 if let Some(chart) = chart
                     && let Some(moved) = (self.moved)(file, &release.name, &chart.metadata, &layer)
@@ -1089,6 +1096,7 @@ impl<'a> World<'a> {
             }
         }
         install.steps.retain(|s| !s.objects.is_empty());
+        set_failure_policy(&mut install.steps, self.facts.failure_policy);
         Ok((install, unmigrated))
     }
 
@@ -1162,7 +1170,8 @@ impl<'a> World<'a> {
             packaged: &packaged,
             ..self.target()
         };
-        let rewrites = install::without(self.snapshot, id, &target, manifests, inputs)?;
+        let mut rewrites = install::without(self.snapshot, id, &target, manifests, inputs)?;
+        set_failure_policy(&mut rewrites, self.facts.failure_policy);
         let mut planned_steps: Vec<Planned> = Vec::new();
         let mut emptied = Vec::new();
         for mut step in rewrites {
@@ -1329,7 +1338,8 @@ impl<'a> World<'a> {
                 .map_err(read_error(what))?
                 .unwrap_or_default();
             let job = job(cluster, &chart).await?;
-            return Ok(config_progress(&found.metadata, &chart, job.as_ref()));
+            let progress = config_progress(&found.metadata, &chart, job.as_ref());
+            return helm_progress(cluster, &chart, progress).await;
         }
         if kind != HelmChart::KIND {
             return Ok(component_object_progress(
@@ -1342,7 +1352,7 @@ impl<'a> World<'a> {
         }
         let chart: HelmChart = parse(found).unwrap_or_default();
         let job = job(cluster, &chart).await?;
-        Ok(chart_progress(&chart, job.as_ref()))
+        helm_progress(cluster, &chart, chart_progress(&chart, job.as_ref())).await
     }
 
     /// The health checks of `file`: read once its steps are `ready`, pending before.
@@ -1505,6 +1515,40 @@ async fn job(cluster: &impl Cluster, chart: &HelmChart) -> Result<Option<Job>, P
         .await
         .map_err(read_error(format!("Job {name}")))?
         .and_then(|o| parse(&o).ok()))
+}
+
+/// `progress` of `chart` from its Job, or a failure when the Job is complete and the newest record
+/// of the release is `failed`: with the `retry` policy the Job completes after it stored a failed
+/// release [klipper-helm]. A caller that may not list Secrets gets the answer of the Job.
+///
+/// [klipper-helm]: https://github.com/k3s-io/klipper-helm/blob/v0.14.2-build20261207/entry
+async fn helm_progress(
+    cluster: &impl Cluster,
+    chart: &HelmChart,
+    progress: Progress,
+) -> Result<Progress, PlanError> {
+    let (Progress::Ready, Some(name)) = (&progress, &chart.metadata.name) else {
+        return Ok(progress);
+    };
+    // Where helm-controller puts the release.
+    let target = chart.spec.target_namespace.as_ref();
+    let namespace = (target.filter(|n| !n.is_empty())).or(chart.metadata.namespace.as_ref());
+    let records = cluster
+        .list_metadata(
+            &erase::<Secret>(),
+            namespace.map(String::as_str),
+            Some(&format!("owner=helm,name={name}")),
+        )
+        .await;
+    match records {
+        Ok(records) if failed(&records) => Ok(Progress::Failed(format!(
+            "Helm could not install or upgrade the release {name}"
+        ))),
+        Err(error) if !error.is_refused() => Err(read_error(format!(
+            "the records of the Helm release {name}"
+        ))(error)),
+        _ => Ok(progress),
+    }
 }
 
 /// The objects of a health check: the one it names, or those its selector selects. A check of

@@ -38,7 +38,7 @@ metadata:
   name: reloader
   namespace: kube-system
 spec:
-  failurePolicy: abort
+  failurePolicy: retry
   values:
     reloader:
       deployment:
@@ -47,7 +47,7 @@ spec:
             memory: 512Mi
 ```
 
-`failurePolicy: abort` 让失败的 release 保持原样。配置存在时，helm-controller 从 `HelmChartConfig` 取失败策略，默认是 `reinstall`。见[`failurePolicy: abort` 的作用](troubleshoot.mdx#failurepolicy-abort-的作用)。
+`failurePolicy: retry` 会保留失败的 release，并再试一次升级。配置存在时，helm-controller 从 `HelmChartConfig` 取失败策略，默认的 `reinstall` 会卸载组件。v1.34.10、v1.35.7 和 v1.36.3 之前的 K3s 和 RKE2 不认得 `retry`，请改写 `abort`。见[`failurePolicy: retry` 的作用](troubleshoot.mdx#failurepolicy-retry-的作用)。
 
 用你自己的 field manager 应用，并先检查差异：
 

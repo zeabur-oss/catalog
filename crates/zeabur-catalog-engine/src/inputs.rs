@@ -56,7 +56,8 @@ pub struct Inputs<'a> {
     /// leaves such a value empty.
     pub addresses: Option<&'a ServiceAddresses>,
     /// The releases, as `component/release`, whose kept layer holds values that the caller moved
-    /// there and that the cluster does not hold yet. A plan writes their layer.
+    /// there and that the cluster does not hold yet, or whose `HelmChartConfig` has another
+    /// failure policy than the plan writes. A plan writes their layer.
     pub unmigrated: &'a BTreeSet<String>,
 }
 

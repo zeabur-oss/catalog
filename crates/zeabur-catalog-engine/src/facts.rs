@@ -12,9 +12,10 @@ use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::kube_aggregator::pkg::apis::apiregistration::v1::APIService;
 use kube_core::{ApiResource, DynamicObject, GroupVersionKind, Status};
 use serde::Deserialize;
+use serde_json::json;
 
 use crate::cluster::{Cluster, ClusterError};
-use crate::objects::{HelmChart, HelmChartConfig, ServedResource};
+use crate::objects::{FailurePolicy, HelmChart, HelmChartConfig, ServedResource};
 
 /// Facts about the whole cluster, for capability detection.
 ///
@@ -91,8 +92,11 @@ pub struct Facts {
     /// The `kubernetes.io/arch` label of every node.
     pub architectures: BTreeSet<String>,
     /// The cluster's `HelmChartConfig` CRD has `spec.values` in a version it serves:
-    /// helm-controller has it from v0.16.27.
+    /// helm-controller has it from v0.16.20.
     pub config_values: bool,
+    /// The policy that keeps a failed release and that the CRD accepts: `retry`, or `abort` with
+    /// an older helm-controller.
+    pub failure_policy: FailurePolicy,
 }
 
 /// Reads [`Facts`] from `cluster`.
@@ -171,12 +175,14 @@ pub async fn facts(cluster: &impl Cluster) -> Result<Facts, ClusterError> {
         .and_then(arch)
         .map_or_else(|| "linux/amd64".to_owned(), |arch| format!("linux/{arch}"));
     let architectures = nodes.iter().filter_map(arch).collect();
+    let (config_values, failure_policy) = config_crd(cluster).await?;
     Ok(Facts {
         cluster: found,
         served: cluster.served_resources().await?,
         platform,
         architectures,
-        config_values: config_values(cluster).await?,
+        config_values,
+        failure_policy,
     })
 }
 
@@ -289,8 +295,10 @@ fn gateway_classes() -> ApiResource {
     )
 }
 
-/// Whether the cluster's `HelmChartConfig` CRD has `spec.values` in a version it serves.
-async fn config_values(cluster: &impl Cluster) -> Result<bool, ClusterError> {
+/// What the cluster's `HelmChartConfig` CRD accepts in a version it serves: whether it has
+/// `spec.values`, and the failure policy. helm-controller installs it with the `HelmChart` CRD,
+/// which has the same policies.
+async fn config_crd(cluster: &impl Cluster) -> Result<(bool, FailurePolicy), ClusterError> {
     let name = format!(
         "{}.{}",
         HelmChartConfig::URL_PATH_SEGMENT,
@@ -300,16 +308,40 @@ async fn config_values(cluster: &impl Cluster) -> Result<bool, ClusterError> {
         .get(&erase::<CustomResourceDefinition>(), None, &name)
         .await?;
     let Some(found) = found else {
-        return Ok(false);
+        return Ok((false, FailurePolicy::default()));
     };
     let crd: CustomResourceDefinition = parse(&found)?;
-    Ok(crd.spec.versions.iter().filter(|v| v.served).any(|v| {
-        v.schema
-            .as_ref()
-            .and_then(|s| s.open_api_v3_schema.as_ref())
-            .and_then(|s| s.properties.as_ref()?.get("spec")?.properties.as_ref())
-            .is_some_and(|p| p.contains_key("values"))
-    }))
+    let specs = || {
+        crd.spec
+            .versions
+            .iter()
+            .filter(|v| v.served)
+            .filter_map(|v| {
+                let schema = v.schema.as_ref()?.open_api_v3_schema.as_ref()?;
+                schema.properties.as_ref()?.get("spec")?.properties.as_ref()
+            })
+    };
+    let retry = specs()
+        .filter_map(|p| p.get("failurePolicy")?.enum_.as_ref())
+        .flatten()
+        .any(|policy| policy.0 == json!(FailurePolicy::Retry));
+    Ok((
+        specs().any(|p| p.contains_key("values")),
+        if retry {
+            FailurePolicy::Retry
+        } else {
+            FailurePolicy::default()
+        },
+    ))
+}
+
+/// Whether the newest of a release's `records` has the status `failed`.
+pub(crate) fn failed(records: &[ObjectMeta]) -> bool {
+    let label = |record: &ObjectMeta, key: &str| record.labels.as_ref()?.get(key).cloned();
+    records
+        .iter()
+        .max_by_key(|r| label(r, "version").and_then(|v| v.parse::<u64>().ok()))
+        .is_some_and(|r| label(r, "status").as_deref() == Some("failed"))
 }
 
 /// `namespace/name` of an object.
@@ -584,19 +616,19 @@ mod tests {
         assert!(ready(facts(&cluster)).is_err_and(|e| e.is_refused()));
     }
 
-    /// Given no `HelmChartConfig` CRD, or one older than helm-controller v0.16.27, when the
+    /// Given no `HelmChartConfig` CRD, or one older than helm-controller v0.16.20, when the
     /// engine reads the facts, then the cluster has no `spec.values`.
     #[test]
     fn config_values_need_the_field_in_a_served_version() {
         let crds = erase::<CustomResourceDefinition>();
         let none = FakeCluster::new("v1.36.5+k3s1", Vec::new());
-        assert_eq!(ready(config_values(&none)), Ok(false));
+        assert_eq!(ready(config_crd(&none)), Ok((false, FailurePolicy::Abort)));
         let old = k3s();
         let mut crd = (old.object(&crds, None, "helmchartconfigs.helm.cattle.io")).unwrap();
         crd.data["spec"]["versions"][0]["schema"]["openAPIV3Schema"]["properties"]["spec"]["properties"] =
             json!({"valuesContent": {"type": "string"}});
         old.put(&crds, crd);
-        assert_eq!(ready(config_values(&old)), Ok(false));
+        assert_eq!(ready(config_crd(&old)), Ok((false, FailurePolicy::Abort)));
     }
 
     #[test]

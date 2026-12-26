@@ -109,6 +109,17 @@ fn k3s_serving(config_values: bool, extra: Vec<ServedResource>) -> FakeCluster {
     cluster
 }
 
+/// [`k3s`], whose `HelmChartConfig` CRD accepts the failure `policies`.
+fn k3s_accepting(policies: &[&str]) -> FakeCluster {
+    let cluster = k3s(true);
+    let crds = erase::<CustomResourceDefinition>();
+    let mut crd = (cluster.object(&crds, None, "helmchartconfigs.helm.cattle.io")).unwrap();
+    crd.data["spec"]["versions"][0]["schema"]["openAPIV3Schema"]["properties"]["spec"]["properties"]
+        ["failurePolicy"] = json!({"type": "string", "enum": policies});
+    cluster.put(&crds, crd);
+    cluster
+}
+
 /// The plan of `action` on `component`, on `cluster` as it is now.
 fn plan(
     cluster: &FakeCluster,
@@ -544,6 +555,95 @@ fn the_layer_is_the_one_forced_write() {
         plan(&k3s(false), Action::Install, "velero", &velero_given()),
         Err(PlanError::NoConfigValues)
     );
+}
+
+/// Given a component with settings whose `HelmChartConfig` has the policy that the CRD fills in,
+/// when it is planned again without a change of the settings, then both objects get a policy that
+/// keeps a failed release and that the CRD accepts, the settings stay, and once written nothing is
+/// left to write.
+#[test]
+fn an_installed_component_gets_the_policy_that_keeps_a_failed_release() {
+    for (accepted, policy) in [
+        (&["abort", "reinstall", "retry"][..], "retry"),
+        (&["abort", "reinstall"], "abort"),
+    ] {
+        let cluster = k3s_accepting(accepted);
+        let first = plan(&cluster, Action::Install, "velero", &velero_given()).unwrap();
+        write(&cluster, &first, &["velero"]);
+        let configs = erase::<HelmChartConfig>();
+        let mut config = (cluster.object(&configs, Some(CHART_NAMESPACE), "velero")).unwrap();
+        let values = config.data["spec"]["values"].clone();
+        config.data["spec"]["failurePolicy"] = json!("reinstall");
+        cluster.put(&configs, config);
+
+        let again = plan(&cluster, Action::Install, "velero", &Values::new()).unwrap();
+        assert_eq!(
+            release_progress(&again, "velero", "velero"),
+            Progress::Pending
+        );
+        write(&cluster, &again, &["velero"]);
+        let spec = |resource| {
+            let object = cluster.object(&resource, Some(CHART_NAMESPACE), "velero");
+            object.unwrap().data["spec"].clone()
+        };
+        assert_eq!(spec(configs)["failurePolicy"], policy);
+        assert_eq!(spec(erase::<HelmChart>())["failurePolicy"], policy);
+        assert_eq!(spec(erase::<HelmChartConfig>())["values"], values);
+
+        let settled = plan(&cluster, Action::Install, "velero", &Values::new()).unwrap();
+        assert_eq!(
+            release_progress(&settled, "velero", "velero"),
+            Progress::Ready
+        );
+    }
+}
+
+/// Given a complete Helm Job, when the newest record of the release is `failed`, then the step is
+/// a failure, and once a later record is `deployed` it is ready.
+#[test]
+fn a_complete_job_of_a_failed_release_is_not_ready() {
+    let cluster = k3s_accepting(&["abort", "reinstall", "retry"]);
+    let first = plan(&cluster, Action::Install, "velero", &velero_given()).unwrap();
+    write(&cluster, &first, &["velero"]);
+    let record = |version: u32, status: &str| {
+        cluster.put(
+            &erase::<Secret>(),
+            object(json!({"apiVersion": "v1", "kind": "Secret",
+                "metadata": {"name": format!("sh.helm.release.v1.velero.v{version}"),
+                             "namespace": "velero",
+                             "labels": {"owner": "helm", "name": "velero", "status": status,
+                                        "version": version.to_string()}}})),
+        );
+        let now = plan(&cluster, Action::Install, "velero", &Values::new()).unwrap();
+        release_progress(&now, "velero", "velero")
+    };
+    assert_eq!(record(9, "deployed"), Progress::Ready);
+    assert!(matches!(record(10, "failed"), Progress::Failed(_)));
+    assert_eq!(record(11, "deployed"), Progress::Ready);
+}
+
+/// Given a chart without a `targetNamespace`, when another namespace holds a failed release of the
+/// same name, then the chart is ready: its release is in its own namespace.
+#[test]
+fn a_failed_release_of_the_same_name_elsewhere_is_not_the_charts() {
+    let cluster = k3s(true);
+    let chart: HelmChart = serde_json::from_value(json!({
+        "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
+        "metadata": {"name": "app", "namespace": CHART_NAMESPACE}, "spec": {}
+    }))
+    .unwrap();
+    let progress = |namespace: &str| {
+        cluster.put(
+            &erase::<Secret>(),
+            object(json!({"apiVersion": "v1", "kind": "Secret",
+                "metadata": {"name": "sh.helm.release.v1.app.v1", "namespace": namespace,
+                             "labels": {"owner": "helm", "name": "app", "status": "failed",
+                                        "version": "1"}}})),
+        );
+        ready(helm_progress(&cluster, &chart, Progress::Ready)).unwrap()
+    };
+    assert_eq!(progress("shop"), Progress::Ready);
+    assert!(matches!(progress(CHART_NAMESPACE), Progress::Failed(_)));
 }
 
 /// Given an install whose caller takes over the fields of Velero's `HelmChart`, when it is
