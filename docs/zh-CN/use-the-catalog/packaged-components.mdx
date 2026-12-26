@@ -12,7 +12,7 @@ K3s 和 RKE2 会自己安装一些组件，例如 Traefik，形式是 `kube-syst
 
 ## 修改内置的 Traefik
 
-不要编辑发行版的 `HelmChart`，也不要改 manifests 目录里它的文件：发行版启动时会重新写入。改写一个 `HelmChartConfig`。下面的例子让 Traefik 信任来自 `10.0.0.0/8` 负载均衡器、送到 `web` 入口点的 `X-Forwarded-*` 请求头。在 RKE2 上，把 `metadata.name` 改成 `rke2-traefik`。
+不要编辑发行版的 `HelmChart`，也不要改 manifests 目录里它的文件：发行版启动时会重新写入。改写一个 `HelmChartConfig`。下面的例子让 Traefik 信任来自 `10.0.0.0/8` 负载均衡器、送到 `web` 入口点的 `X-Forwarded-*` 请求头。使用 RKE2 时，将 `metadata.name` 改为 `rke2-traefik`。
 
 ```yaml
 apiVersion: helm.cattle.io/v1
@@ -29,19 +29,22 @@ spec:
             - 10.0.0.0/8
 ```
 
-把 `10.0.0.0/8` 换成你的负载均衡器地址。应用并检查：
+把 `10.0.0.0/8` 换成你的负载均衡器地址。将 YAML 保存为 `traefik-config.yaml`。
 
 ```sh
 kubectl apply --server-side --field-manager me -f traefik-config.yaml
-kubectl -n kube-system get deployment traefik -o jsonpath='{.spec.template.spec.containers[0].args}'
+kubectl -n kube-system get pods \
+  -o custom-columns='NAME:.metadata.name,ARGS:.spec.containers[*].args' |
+  grep -E '^(rke2-)?traefik-'
 ```
 
-一分钟内，helm-controller 会再运行一次 chart，参数会包含 `--entryPoints.web.forwardedHeaders.trustedIPs=10.0.0.0/8`。chart 的值见它自己的文档；RKE2 的 chart 在 [RKE2 charts 仓库](https://github.com/rancher/rke2-charts/tree/main/charts)。
+等 helm-controller 重新应用 chart 后，检查 Traefik Pod 的启动参数。确认 `--entryPoints.web.forwardedHeaders.trustedIPs` 包含你配置的负载均衡器地址。chart 的值见它自己的文档；RKE2 的 chart 在 [RKE2 charts 仓库](https://github.com/rancher/rke2-charts/tree/main/charts)。
 
 要复原这项设置，只移除这个值，`HelmChartConfig` 里的其他设置都会保留：
 
 ```sh
-kubectl -n kube-system patch helmchartconfig traefik --type=json \
+CHART=traefik  # RKE2 请改用 rke2-traefik
+kubectl -n kube-system patch helmchartconfig "$CHART" --type=json \
   -p '[{"op":"remove","path":"/spec/values/ports/web/forwardedHeaders/trustedIPs"}]'
 ```
 
@@ -51,7 +54,7 @@ catalog 里替 Traefik 加值的组件，例如 CrowdSec，会写进同名的 `H
 
 ## 关掉内置的 Traefik，改用 catalog 的
 
-catalog 的 Traefik 会写入同名的 `HelmChart`，而且两个 Traefik 会抢 80 和 443 端口，无法并存。所以先在每台 server 关掉内置的：
+catalog 的 Traefik 会写入名为 `traefik` 的 `HelmChart`，与 K3s 内置的同名，而且两个 Traefik 会抢 80 和 443 端口，无法并存。所以先在每台 server 关掉内置的：
 
 - **K3s**：把 `traefik` 加进 `/etc/rancher/k3s/config.yaml` 的 `disable`，再重新启动 `k3s`。
 

@@ -22,14 +22,14 @@ description: 移除组件或模板，哪些会删除、哪些会留下，以及�
 遇到下列情况时，Zeabur 开源版会拒绝移除组件：
 
 - 另一个已安装的组件需要它，
-- 它的自订资源对象存在于它的 namespace 之外，或
+- 其他应用或组件仍在使用它的自定义资源，或
 - 有卷在使用它的 CSI 驱动程序。
 
 它会告诉你是哪一项。先移除需要它的组件、删除或搬走那些对象，或搬走卷，再试一次。手动移除时，请自己检查同样三项。
 
 ## 在 Zeabur 开源版
 
-在组件卡片上点击 **管理**，检查步骤后点击 **移除**。见 Zeabur 开源版文档的[查看与安装集群组件](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/components/)。
+点击组件名称，再点击**移除**。确认要移除和保留的内容后，再次点击**移除**。见 Zeabur 开源版文档的[查看与安装集群组件](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/components/)。
 
 ## 手动移除
 
@@ -39,12 +39,21 @@ description: 移除组件或模板，哪些会删除、哪些会留下，以及�
 
 ### 检查有什么依赖它
 
+先确认是否还有其他服务在使用这个组件。查看 `component.yaml` 中的 `detection.crds`，只检查集群仍提供的资源。跳过 `internalCRDs` 中的项目。以 Longhorn 为例，列出卷、引擎和各个 PersistentVolume 的驱动程序。
+
 ```sh
-kubectl get crd | grep <组件 CRD 的 group>
-kubectl get pvc -A
+kubectl get volumes.longhorn.io -A -L catalog.zeabur.com/component
+kubectl get engines.longhorn.io -A -L catalog.zeabur.com/component
+kubectl get pv -o custom-columns='NAME:.metadata.name,DRIVER:.spec.csi.driver'
 ```
 
-列出组件自订资源的对象，以及使用它的卷，先移除或搬走。
+只要符合以下任意一项，就说明这个组件还在使用中：
+
+- 对象的组件标签是其他组件。
+- 对象没有这个标签，并且不在组件自己的命名空间里。Longhorn 的命名空间是 `longhorn-system`。
+- 卷的驱动程序列在 `detection.csiDrivers` 中。Longhorn 的驱动程序是 `driver.longhorn.io`。
+
+先让这些应用和数据改用别的组件，再继续。
 
 </Step>
 
@@ -86,10 +95,8 @@ release 已不见，namespace 里也没有工作负载。namespace 本身会留�
 
 ## 模板
 
-删除你应用的文件里的对象：
+删除 `app.yaml` 中的对象前，请先备份数据。文件中列出的 PersistentVolumeClaim 也会一并删除。由 Operator 创建的卷可能会保留，例如 WordPress 模板中的 MariaDB 卷。
 
 ```sh
 kubectl delete -f app.yaml
 ```
-
-这会删掉卷，也就是应用的数据。请先备份。
