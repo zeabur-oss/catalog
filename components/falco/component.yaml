@@ -79,6 +79,66 @@ releases:
           follow:
             # Rules change only with chart upgrades; no background downloads.
             enabled: false
+      customRules:
+        # Images of the catalog's components that connect to the Kubernetes API, as Falco
+        # reports them. They would raise the rule "Contact K8S API Server From Container".
+        # Falco reads these files in name order. zz- sorts this one last, and append keeps
+        # what an earlier file of a person sets in the same macro.
+        zz-zeabur-known-callers.yaml: |-
+          - list: zeabur_known_api_callers
+            items:
+              - docker.dragonflydb.io/dragonflydb/operator
+              - docker.io/chrislusf/seaweedfs-operator
+              - docker.io/falcosecurity/falcosidekick
+              - docker.io/library/traefik
+              - docker.io/longhornio/csi-attacher
+              - docker.io/longhornio/csi-provisioner
+              - docker.io/longhornio/csi-resizer
+              - docker.io/longhornio/csi-snapshotter
+              - docker.io/longhornio/longhorn-manager
+              - docker.io/longhornio/support-bundle-kit
+              - docker.io/percona/percona-server-mongodb-operator
+              - docker.io/rancher/local-path-provisioner
+              - docker.io/rancher/system-upgrade-controller
+              - docker.io/tailscale/k8s-operator
+              - docker.io/tailscale/tailscale
+              - docker.io/victoriametrics/operator
+              - docker.io/victoriametrics/vlagent
+              - docker.io/victoriametrics/vmagent
+              - ghcr.io/cloudnative-pg/cloudnative-pg
+              - ghcr.io/cloudnative-pg/plugin-barman-cloud
+              - ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar
+              - ghcr.io/cybozu-go/moco
+              - ghcr.io/cybozu-go/moco-backup
+              - ghcr.io/external-secrets/external-secrets
+              - ghcr.io/k8up-io/k8up
+              - ghcr.io/kedacore/http-add-on-interceptor
+              - ghcr.io/kedacore/http-add-on-operator
+              - ghcr.io/kedacore/http-add-on-scaler
+              - ghcr.io/kedacore/keda
+              - ghcr.io/kedacore/keda-admission-webhooks
+              - ghcr.io/kedacore/keda-metrics-apiserver
+              - ghcr.io/keel-hq/keel
+              - ghcr.io/mariadb-operator/mariadb-operator
+              - ghcr.io/stakater/reloader
+              - ghcr.io/victoriametrics/sync-job
+              - ghcr.io/zeabur-oss/builder
+              - mirror.gcr.io/aquasec/trivy-operator
+              - quay.io/jetstack/cert-manager-controller
+              - quay.io/jetstack/cert-manager-startupapicheck
+              - quay.io/jetstack/cert-manager-webhook
+              - registry.k8s.io/autoscaling/vpa-recommender
+              - registry.k8s.io/kube-state-metrics/kube-state-metrics
+              # Zeabur OSS itself is no catalog component, but it installs Falco and uses the API too.
+              - ghcr.io/zeabur-oss/identity
+              - ghcr.io/zeabur-oss/zeabur
+          # These are a database and its pooler, so only the path of CloudNativePG's program counts.
+          - macro: user_known_contact_k8s_api_server_activities
+            condition: >
+              or (container.image.repository in (zeabur_known_api_callers))
+              or (container.image.repository in (ghcr.io/cloudnative-pg/pgbouncer, ghcr.io/cloudnative-pg/postgresql)
+              and proc.exepath = /controller/manager)
+            override: {condition: append}
       falcosidekick:
         # Forwards alerts to PolicyReports in the namespace they concern.
         enabled: true

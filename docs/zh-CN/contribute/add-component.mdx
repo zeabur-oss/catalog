@@ -30,6 +30,8 @@ description: 创建组件文件、通过本地检查，并提交包含 signed-of
 
 在 `values` 中为每个 release 指定一组值。单节点和三节点集群使用同一组值。为每个值添加注释，说明设置原因。用户可修改的值写在 `settings`，Secret key 写在 `secrets`。详见[设置、自动生成的值与 Secret](../reference/component-format.mdx#设置自动生成的值与-secret)。
 
+组件的容器会连接 Kubernetes API 时，把它的镜像加进 [`components/falco/component.yaml`](../../../components/falco/component.yaml) 的 `zeabur_known_api_callers`。组件之后才启动的容器，镜像也要加，例如备份 Job 或数据库旁的 agent 用的那些。少了这一步，它们每次连接，Falco 都会发出告警。`kubectl` 或基础镜像这类还有其他用途的镜像不要加。
+
 默认测试会安装组件、运行健康检查，再卸载组件。需要测试值、节点设置或功能检查时，创建 `crates/zeabur-catalog-e2e/src/components/<id>.rs`，并在 `src/components.rs` 中注册。
 
 </Step>

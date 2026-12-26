@@ -14,6 +14,18 @@ Each node needs a kernel with BTF, which means Linux 5.8 or later. Check that `/
 
 In Zeabur OSS, a service's **Overview** lists its **Runtime alerts**. Alerts without a namespace appear under **Node alerts** on **Cluster** → **Overview**. See [Runtime alerts (Falco)](https://oss.zeabur.com/docs/zeabur/cluster/diagnosis/#runtime-alerts-falco). To send them to Slack or email, see [Send cluster alerts to notification channels](https://oss.zeabur.com/docs/zeabur/cluster/notifications/).
 
+Zeabur OSS and the Zeabur Catalog components connect to the Kubernetes API as part of their work, so Falco's rule **Contact K8S API Server From Container** skips their images. Other images still raise it. The list is `zz-zeabur-known-callers.yaml` in the component's `customRules`. To add an image of your own, or a component image that you pull from another registry, add a file with another name to the component's values:
+
+```yaml
+customRules:
+  my-rules.yaml: |-
+    - macro: user_known_contact_k8s_api_server_activities
+      condition: or (container.image.repository in (ghcr.io/example/app))
+      override: {condition: append}
+```
+
+`append` keeps the catalog's list. A file named `zz-zeabur-known-callers.yaml` replaces it.
+
 ## Remove it
 
 Removal deletes the Falco DaemonSet and falcosidekick, so detection stops. Alerts live in `PolicyReport` objects. Copy what you need first with `kubectl get policyreport -A -o yaml`. See [Remove components](https://oss.zeabur.com/docs/zeabur/cluster/components/#remove-components).
