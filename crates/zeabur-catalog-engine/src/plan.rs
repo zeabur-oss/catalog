@@ -1096,7 +1096,7 @@ impl<'a> World<'a> {
             }
         }
         install.steps.retain(|s| !s.objects.is_empty());
-        set_failure_policy(&mut install.steps, self.facts.failure_policy);
+        set_failure_policy(&mut install.steps, self.facts.failure_policy)?;
         Ok((install, unmigrated))
     }
 
@@ -1171,7 +1171,7 @@ impl<'a> World<'a> {
             ..self.target()
         };
         let mut rewrites = install::without(self.snapshot, id, &target, manifests, inputs)?;
-        set_failure_policy(&mut rewrites, self.facts.failure_policy);
+        set_failure_policy(&mut rewrites, self.facts.failure_policy)?;
         let mut planned_steps: Vec<Planned> = Vec::new();
         let mut emptied = Vec::new();
         for mut step in rewrites {

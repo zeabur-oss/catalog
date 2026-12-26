@@ -20,7 +20,8 @@ use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::{ByteString, Resource};
 use kube_core::DynamicObject;
 use serde::Serialize;
-use serde_json::{Map, Value, json};
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 use zeabur_catalog_format::Contributions;
 use zeabur_catalog_format::component::{HelmRelease, InlineRelease, Release};
@@ -398,16 +399,37 @@ pub(crate) fn config_of(
 }
 
 /// Writes `policy` into each `HelmChart` and `HelmChartConfig` of `steps`.
-pub(crate) fn set_failure_policy(steps: &mut [Step], policy: FailurePolicy) {
-    for desired in steps.iter_mut().flat_map(|s| &mut s.objects) {
-        let object = &mut desired.object;
-        if (object.types.as_ref())
-            .is_some_and(|t| t.kind == HelmChart::KIND || t.kind == HelmChartConfig::KIND)
-            && let Some(spec) = object.data.get_mut("spec").and_then(Value::as_object_mut)
-        {
-            spec.insert("failurePolicy".to_owned(), json!(policy));
+///
+/// # Errors
+///
+/// An object does not read as its kind.
+pub(crate) fn set_failure_policy(steps: &mut [Step], policy: FailurePolicy) -> Result<(), Refusal> {
+    for step in steps {
+        for desired in &mut step.objects {
+            let object = &desired.object;
+            let written = match object.types.as_ref().map(|t| t.kind.as_str()) {
+                Some(HelmChart::KIND) => typed::<HelmChart>(object).and_then(|mut chart| {
+                    chart.spec.failure_policy = Some(policy);
+                    dynamic(&chart)
+                }),
+                Some(HelmChartConfig::KIND) => {
+                    typed::<HelmChartConfig>(object).and_then(|mut config| {
+                        config.spec.failure_policy = Some(policy);
+                        dynamic(&config)
+                    })
+                }
+                _ => continue,
+            };
+            desired.object = written.map_err(broken(&step.component))?;
         }
     }
+    Ok(())
+}
+
+fn typed<K: DeserializeOwned>(object: &DynamicObject) -> Result<K, String> {
+    serde_json::to_value(object)
+        .and_then(serde_json::from_value)
+        .map_err(|e| e.to_string())
 }
 
 /// `object` as a [`DynamicObject`], with its `apiVersion` and `kind`: the plan's working object,
