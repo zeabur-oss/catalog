@@ -11,7 +11,7 @@ Builder reads, creates, updates and deletes Secrets in every namespace (Git cred
 - Install cert-manager first. It issues zot's certificates.
 - Nodes pull images from zot at a fixed address, a free address in the cluster's Service CIDR that Zeabur picks at the first install and writes to the zot release's `service.clusterIP`. On K3s, RKE2 and KubeSolo, the `zot-node` DaemonSet points each node at that address and gives it the CA from the `zot-tls` Secret. On other distributions, set up a registry mirror for `zot.zot.svc:5000` to that address on each node, and trust that CA.
 
-Before upgrading from 0.3 with `agent.enabled`, follow [Keep the AI builder](https://github.com/zeabur-oss/builder/blob/main/docs/operations/upgrade-ai-builder.mdx). After upgrading, save GitHub App installation grants again so each namespace includes its UID (`<namespace>/<UID>`). Grants to `*` stay valid.
+Before upgrading from 0.3 with `agent.enabled`, follow [Keep the AI builder](https://oss.zeabur.com/docs/builder/operations/upgrade-ai-builder/). After upgrading, save GitHub App installation grants again so each namespace includes its UID (`<namespace>/<UID>`). Grants to `*` stay valid.
 
 ## Use it
 

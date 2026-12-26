@@ -11,7 +11,7 @@ Builder 会读取、创建、更新和删除每个 Namespace 的 Secret（Git �
 - 先安装 cert-manager，由它签发 zot 的证书。
 - 节点用固定地址从 zot 拉镜像。这是集群 Service CIDR 里的一个空闲地址，Zeabur 首次安装时选定，写进 zot release 的 `service.clusterIP`。在 K3s、RKE2 和 KubeSolo 上，`zot-node` DaemonSet 会让每个节点改连这个地址，并把 `zot-tls` Secret 里的 CA 交给节点。其他发行版要自己在每个节点配置 `zot.zot.svc:5000` 指向这个地址的镜像仓库镜像，并信任这个 CA。
 
-从 0.3 升级前，若已开启 `agent.enabled`，请按[保留 AI 构建器](https://github.com/zeabur-oss/builder/blob/main/docs/operations/upgrade-ai-builder.mdx)操作。升级后请重新保存 GitHub App 授权，让命名空间包含 UID（`<namespace>/<UID>`）。授权给 `*` 的不用改。
+从 0.3 升级前，若已开启 `agent.enabled`，请按[保留 AI 构建器](https://oss.zeabur.com/docs/builder/operations/upgrade-ai-builder/)操作。升级后请重新保存 GitHub App 授权，让命名空间包含 UID（`<namespace>/<UID>`）。授权给 `*` 的不用改。
 
 ## 使用方法
 

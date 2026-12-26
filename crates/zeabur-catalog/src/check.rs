@@ -646,20 +646,17 @@ mod tests {
         let errors =
             zeabur_catalog_format::check::from_yaml::<Component>(&path, &text).unwrap_err();
         assert!(
-            errors
-                .iter()
-                .any(|e| e.to_string().contains("catalog.zeabur.com/v4")),
+            matches!(
+                errors.as_slice(),
+                [Problem { kind: ProblemKind::Strict(StrictProblem::Decode { message }), .. }]
+                    if message.contains("catalog.zeabur.com/v4")
+            ),
             "{errors:?}"
         );
         let file: Value = serde_saphyr::from_str(&text).unwrap();
         let schema = schema_validator(root(), "component.schema.json").unwrap();
-        assert!(
-            schema
-                .validate(&file)
-                .unwrap_err()
-                .to_string()
-                .contains("catalog.zeabur.com/v4")
-        );
+        let refused = schema.validate(&file).unwrap_err();
+        assert_eq!(refused.instance_path().as_str(), "/apiVersion");
     }
 
     #[test]
@@ -898,8 +895,11 @@ mod tests {
             c.inputs[0].generate = Some(Generate::ClusterIp);
         });
         assert!(
-            got.iter()
-                .any(|p| p.to_string().contains("random bytes only")),
+            got.iter().any(|p| matches!(
+                &p.kind,
+                ProblemKind::Component(ComponentProblem::Inputs { message })
+                    if message.contains("random bytes only")
+            )),
             "{got:?}"
         );
     }

@@ -7,7 +7,7 @@ catalog 的每个版本都固定了所有 chart 版本和镜像。要升级组�
 
 ## 升级前
 
-若 Helm 设置里有 Velero 备份位置，先把 `configuration.backupStorageLocation` 改成 `[]`，再到“备份”页重填密钥，最后才升级，以免备份中断。Builder 若开启了 `agent.enabled`，升级前请先[保留 AI 构建器](https://github.com/zeabur-oss/builder/blob/main/docs/operations/upgrade-ai-builder.mdx)。
+若 Helm 设置里有 Velero 备份位置，先把 `configuration.backupStorageLocation` 改成 `[]`，再到“备份”页重填密钥，最后才升级，以免备份中断。Builder 若开启了 `agent.enabled`，升级前请先[保留 AI 构建器](https://oss.zeabur.com/docs/builder/operations/upgrade-ai-builder/)。
 
 1. 读组件的 README，以及已安装版本到新版本之间的上游发行说明。留意新的主版本，Zeabur 开源版会标示 **大版本**。
 2. 备份组件存放的数据，可以的话先在副本上演练升级。
