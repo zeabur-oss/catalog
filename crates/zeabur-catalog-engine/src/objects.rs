@@ -115,15 +115,18 @@ pub struct HelmChartSpec {
     pub values_content: Option<String>,
 }
 
-/// `HelmChart.spec.failurePolicy`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// `spec.failurePolicy` of a `HelmChart` and of a `HelmChartConfig`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FailurePolicy {
     /// Uninstall and install again, helm-controller's default.
     Reinstall,
-    /// Keep the failed release as it is.
+    /// Keep the failed release as it is, also after the chart's configuration changes. Every
+    /// version of the CRD accepts it.
+    #[default]
     Abort,
-    /// Try again when the chart's configuration changes; K3s sets it on its bundled charts.
+    /// Keep the failed release and upgrade it again. helm-controller accepts it from v0.16.26 and
+    /// v0.17.7. K3s sets it on its bundled charts.
     Retry,
 }
 
@@ -170,6 +173,10 @@ pub struct HelmChartConfigSpec {
     /// writes it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub values: Option<Values>,
+    /// What helm-controller does when an install or upgrade fails. It wins over the policy of the
+    /// `HelmChart`, and the CRD fills in `reinstall` when it is left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_policy: Option<FailurePolicy>,
     /// The values merged over the chart's, as YAML.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub values_content: Option<String>,
