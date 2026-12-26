@@ -42,9 +42,9 @@ releases:
         limits: {memory: 256Mi}
 
   # A new Pod's first connections can be refused until the cluster's network
-  # policies count it in, about a second on K3s. A backup of MOCO connects once
-  # and fails, so this has its Pod wait for the database, 60 seconds at most.
-  # Remove it once MOCO waits by itself.
+  # policies count it in, about a second on K3s. MOCO's backup gives up at once,
+  # so this has its Pod wait for the database, 60 seconds at most. Remove it once a
+  # MOCO release waits: https://github.com/cybozu-go/moco/issues/1011
   - name: backup-wait
     type: inline
     namespace: moco-system
