@@ -314,10 +314,7 @@ releases:
             limits: {memory: 128Mi}
       vmsingle:
         spec:
-          # One size for every cluster: the operator won't grow a local-path
-          # claim or shrink any, and then stops updating vmsingle. local-path
-          # ignores the size; on Longhorn, grow the claim when the history no
-          # longer fits.
+          # local-path ignores the size.
           storage:
             resources:
               requests: {storage: 5Gi}
@@ -356,6 +353,19 @@ releases:
         schema: {type: string, maxLength: 6, pattern: '^[1-9][0-9]*[dwy]$', default: 7d}
         patches:
           - patch: [{op: replace, path: /vmsingle/spec/retentionPeriod, value: $value}]
+      # The operator (v0.76.0) refuses to shrink the claim, and to grow it on a class without
+      # allowVolumeExpansion, such as local-path. It then stops updating vmsingle, until the
+      # size is the claim's again.
+      - name: storage
+        label: Disk size
+        description: "The size of the metrics volume, such as 5Gi. An existing volume can grow only if its storage class allows it. Longhorn does, local-path does not. It can never shrink."
+        locales:
+          zh-TW: {label: 磁碟大小, description: "指標磁碟區的大小，例如 5Gi。已經建立的磁碟區只能加大，不能縮小，而且儲存類別要支援擴充：Longhorn 可以，local-path 不行。"}
+          zh-CN: {label: 磁盘大小, description: "指标卷的大小，例如 5Gi。已经创建的卷只能扩大，不能缩小，而且存储类要支持扩容：Longhorn 可以，local-path 不行。"}
+        required: false
+        schema: {type: string, maxLength: 8, pattern: '^[1-9][0-9]{0,5}(Gi|Ti)$', default: 5Gi}
+        patches:
+          - patch: [{op: replace, path: /vmsingle/spec/storage/resources/requests/storage, value: $value}]
       - name: memoryLimit
         label: Memory limit
         description: "The most memory the metrics store may use, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled."
