@@ -67,6 +67,15 @@ releases:
       podSecurityContext:
         runAsNonRoot: true
         seccompProfile: {type: RuntimeDefault}
+      # The operator reads the scan Job settings only when it starts, and the chart does not
+      # restart it when they change. Change this value together with trivyOperator.
+      podAnnotations: {oss-catalog.zeabur.com/scan-jobs: restricted}
+      trivyOperator:
+        # The namespace enforces restricted, and the Trivy image runs as root.
+        scanJobPodTemplatePodSecurityContext:
+          runAsNonRoot: true
+          runAsUser: 10000
+          seccompProfile: {type: RuntimeDefault}
       operator:
         # Reading every Secret is too broad; list pull secrets explicitly.
         accessGlobalSecretsAndServiceAccount: false
@@ -75,7 +84,7 @@ releases:
         clusterComplianceEnabled: false
         # SBOMs duplicate vulnerability reports and inflate operator memory.
         sbomGenerationEnabled: false
-        # One scan at a time; each job loads an image and the DB.
+        # One scan Job at a time; each loads the images of a workload and the DB.
         scanJobsConcurrentLimit: 1
         # One report per (mostly system) role; RBAC review is an admin task.
         rbacAssessmentScannerEnabled: false
@@ -84,6 +93,9 @@ releases:
         ignoreUnfixed: true
         # Low severity is noise on a small cluster.
         severity: MEDIUM,HIGH,CRITICAL
+        # A scan Job runs a container for each image of a Pod, all on one cache directory.
+        # The default cache lets only one of them in at a time.
+        configFile: {cache: {backend: memory}}
       resources:
         # The operator idles under 100Mi; scan jobs set their own.
         requests: {cpu: 20m, memory: 64Mi}

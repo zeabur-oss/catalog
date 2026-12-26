@@ -100,6 +100,8 @@ mod seaweedfs_operator;
 #[path = "components/tailscale-operator.rs"]
 mod tailscale_operator;
 mod traefik;
+#[path = "components/trivy-operator.rs"]
+mod trivy_operator;
 mod velero;
 #[path = "components/victoria-logs.rs"]
 mod victoria_logs;
@@ -123,7 +125,7 @@ pub(crate) fn test(id: &str, store: &S3) -> ComponentTest {
         "crowdsec" => crowdsec::test(store),
         "dragonfly-operator" => dragonfly_operator::test(store),
         "external-secrets" => external_secrets::test(store),
-        "k8up" | "trivy-operator" => ComponentTest {
+        "k8up" => ComponentTest {
             reinstall: Some(|_| Box::pin(async { Ok(()) })),
             ..ComponentTest::default()
         },
@@ -140,6 +142,7 @@ pub(crate) fn test(id: &str, store: &S3) -> ComponentTest {
         "seaweedfs-operator" => seaweedfs_operator::test(store),
         "tailscale-operator" => tailscale_operator::test(store),
         "traefik" => traefik::test(store),
+        "trivy-operator" => trivy_operator::test(store),
         "velero" => velero::test(store),
         "victoria-logs" => victoria_logs::test(store),
         "victoria-metrics" => victoria_metrics::test(store),
