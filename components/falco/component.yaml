@@ -160,6 +160,15 @@ releases:
               and proc.cmdline = "tee /var/log/tgtd.log"
               and fd.name = /var/log/tgtd.log)
             override: {condition: append}
+          # iscsiadm loads the kernel's iSCSI modules when Longhorn attaches the first volume after
+          # a start of the node. This rule has no macro, only a list that frees a whole image.
+          - rule: Linux Kernel Module Injection Detected
+            condition: >
+              and not (container.image.repository = docker.io/longhornio/longhorn-instance-manager
+              and proc.exepath = /usr/sbin/iscsiadm
+              and proc.aexepath[2] = /usr/local/bin/longhorn-instance-manager
+              and proc.cmdline regex "^iscsiadm -m discovery -t sendtargets -p [0-9a-f.:]+$")
+            override: {condition: append}
       falcosidekick:
         # Forwards alerts to PolicyReports in the namespace they concern.
         enabled: true
