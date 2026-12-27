@@ -13,6 +13,12 @@ Before upgrading Velero with a backup location in Helm values, set `configuratio
 2. Back up what the component stores, and rehearse the upgrade on a copy when you can.
 3. Check that the cluster is healthy: no `HelmChart` has a failed Job, as [When something fails](troubleshoot.mdx) describes.
 
+## Private certificates
+
+Upgrading gives zot's server certificate and LibreChat's client certificate for MongoDB new P-384 keys from the same issuers. LibreChat restarts when its new certificate arrives, so expect a brief interruption.
+
+The certificate authorities `zot-ca` and `crowdsec-ca` keep their P-256 keys. Don't change their key size in place: cert-manager would replace the authority before the nodes and agents trust the new one, and image pulls would fail.
+
 ## In Zeabur OSS
 
 When Zeabur Catalog tests a newer version than the installed one, the component's card shows both versions and an **Update to** button. Click **Manage**, check the steps and install again. See [Check what's in the cluster](https://oss.zeabur.com/docs/zeabur/cluster/components/#check-whats-in-the-cluster).
