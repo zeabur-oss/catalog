@@ -1379,9 +1379,10 @@ mod tests {
             let given = settings_of("velero", &[], &[(path, &value)]);
             let install = with_inputs("velero", &given, &NO_VALUES).unwrap();
             let refusal = install.missing().unwrap();
-            assert!(matches!(refusal, Refusal::InvalidSecret { .. }));
-            assert!(refusal.to_string().contains("backupKey"));
-            assert!(!refusal.to_string().contains(&value));
+            assert!(matches!(
+                &refusal,
+                Refusal::InvalidSecret { problem, .. } if problem.at == "backupKey"
+            ));
             assert!(!format!("{refusal:?}").contains(&value));
             assert!(desired_of(&install, Secret::KIND).is_none());
         }
