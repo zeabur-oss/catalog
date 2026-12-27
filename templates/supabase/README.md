@@ -69,7 +69,7 @@ Stop Supabase during the backup so the files and database match:
 4. Click **Back up now** for each disk. Review and apply the changes. Wait for both disks to show **Succeeded**.
 5. When everything is backed up, set **Replicas** back to 1 for each service.
 
-To go back in the same project, restore the database with `pg_restore` and restore both disks under **Backups**. A new installation in another project doesn't list these disk backups. To restore them there, keep the Secrets `<disk>-backup` from the old project, which hold the backup passwords, and follow the [K8up restore guide](https://docs.k8up.io/k8up/2.16/how-tos/restore.html). See [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups) in the Supabase docs.
+To restore in the same project, restore the database with `pg_restore`, then restore both disks under **Backups**. A new installation in another project doesn't list these disk backups. To restore the disks there, you need the secrets `supabase-storage-backup` and `supabase-studio-backup` from the old project. They hold the S3 keys and the backup passwords, so save a copy before you delete that project. Then follow the [K8up restore guide](https://docs.k8up.io/k8up/2.16/how-tos/restore.html). See [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups) in the Supabase docs.
 
 ### Data, deletion and rollback
 

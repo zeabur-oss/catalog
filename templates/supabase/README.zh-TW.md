@@ -69,7 +69,7 @@ PostgreSQL 跑在一般的 Deployment 裡，所以 Zeabur 開源版的資料庫�
 4. 分別在兩個磁碟旁按**立即備份**。檢查並套用變更。等兩個磁碟都顯示**成功**。
 5. 全部備份完成後，把各服務的**副本數**調回 1。
 
-在原本的專案還原時，用 `pg_restore` 還原資料庫，再到**備份**還原兩個磁碟。裝在另一個專案的 Supabase 不會列出這些磁碟備份。要在那裡還原，請保管原本專案的機密變數 `<磁碟>-backup`，裡面有備份的密碼，並照 [K8up 的還原說明](https://docs.k8up.io/k8up/2.16/how-tos/restore.html)操作。詳見 Supabase 文件的 [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups)。
+要在同一個專案還原，先用 `pg_restore` 還原資料庫，再到**備份**還原兩個磁碟。在另一個專案重新安裝時，不會列出這些磁碟備份。要把磁碟還原到新專案，需要原本專案的機密變數 `supabase-storage-backup` 和 `supabase-studio-backup`。裡面有 S3 金鑰和備份密碼，刪除原本的專案之前請先另存一份。接著照 [K8up 的還原說明](https://docs.k8up.io/k8up/2.16/how-tos/restore.html)操作。詳見 Supabase 文件的 [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups)。
 
 ### 資料、刪除與回復
 
