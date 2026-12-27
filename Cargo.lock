@@ -2829,7 +2829,7 @@ dependencies = [
 
 [[package]]
 name = "zeabur-catalog"
-version = "0.7.23"
+version = "0.8.0"
 dependencies = [
  "clap",
  "getrandom 0.4.4",
@@ -2851,7 +2851,7 @@ dependencies = [
 
 [[package]]
 name = "zeabur-catalog-e2e"
-version = "0.7.23"
+version = "0.8.0"
 dependencies = [
  "bytes",
  "futures-util",
@@ -2876,7 +2876,7 @@ dependencies = [
 
 [[package]]
 name = "zeabur-catalog-engine"
-version = "0.7.23"
+version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
  "k8s-openapi",
@@ -2893,7 +2893,7 @@ dependencies = [
 
 [[package]]
 name = "zeabur-catalog-format"
-version = "0.7.23"
+version = "0.8.0"
 dependencies = [
  "json-patch 6.0.0",
  "regex",
@@ -2907,7 +2907,7 @@ dependencies = [
 
 [[package]]
 name = "zeabur-catalog-kube"
-version = "0.7.23"
+version = "0.8.0"
 dependencies = [
  "futures-util",
  "getrandom 0.4.4",
