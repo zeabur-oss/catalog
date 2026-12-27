@@ -1,0 +1,512 @@
+{
+  "id": "local-path-provisioner",
+  "sourceDigest": "h1:sD7stJZXVqdAvL77gkj0qyQ0euaM6S8WXRiW2kdARU4=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v4",
+    "detection": {
+      "helmCharts": [
+        "local-path-provisioner"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/name": "local-path-provisioner"
+          }
+        },
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app": "local-path-provisioner"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "inputs": [
+      {
+        "description": "Volumes without a storage class use local-path. Leave it off if another default class exists, such as the one K3s ships.",
+        "label": "Default storage class",
+        "locales": {
+          "zh-CN": {
+            "description": "没有指定存储类的卷会用 local-path。已经有别的默认类（例如 K3s 自带的）时请保持关闭。",
+            "label": "默认存储类"
+          },
+          "zh-TW": {
+            "description": "沒有指定儲存類別的磁碟區會用 local-path。已經有別的預設類別（例如 K3s 內建的）時請保持關閉。",
+            "label": "預設儲存類別"
+          }
+        },
+        "name": "defaultClass",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/storageClass/defaultClass",
+                "value": "$value"
+              }
+            ],
+            "release": "local-path-provisioner"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      {
+        "description": "Delete removes its files from the node. Retain leaves them for you to remove. Choose before the install, because it can't change later.",
+        "label": "When a volume is deleted",
+        "locales": {
+          "zh-CN": {
+            "description": "Delete 会一并删掉节点上的文件，Retain 会留下来由你自己清理。请在安装前决定，之后不能改。",
+            "label": "删除卷时"
+          },
+          "zh-TW": {
+            "description": "Delete 會一併刪掉節點上的檔案，Retain 會留下來由你自己清。請在安裝前決定，之後不能改。",
+            "label": "刪除磁碟區時"
+          }
+        },
+        "name": "reclaimPolicy",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/storageClass/reclaimPolicy",
+                "value": "$value"
+              }
+            ],
+            "release": "local-path-provisioner"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "Delete",
+          "enum": [
+            "Delete",
+            "Retain"
+          ],
+          "type": "string"
+        }
+      },
+      {
+        "description": "Absolute path where each server stores new volumes.",
+        "label": "Directory on every server",
+        "locales": {
+          "zh-CN": {
+            "description": "每台服务器存放新卷的绝对路径。",
+            "label": "每台服务器的目录"
+          },
+          "zh-TW": {
+            "description": "每台伺服器存放新磁碟區的絕對路徑。",
+            "label": "每台伺服器的目錄"
+          }
+        },
+        "name": "directory",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/nodePathMap/0/paths/0",
+                "value": "$value"
+              }
+            ],
+            "release": "local-path-provisioner"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "/var/lib/rancher/k3s/storage",
+          "pattern": "^/[A-Za-z0-9._/-]*$",
+          "type": "string"
+        }
+      }
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.34.0-0",
+    "metadata": {
+      "homepage": "https://github.com/rancher/local-path-provisioner",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "把每个卷存在单个节点的磁盘上。很轻量，但没有其他节点的副本。"
+        },
+        "zh-TW": {
+          "summary": "把每個磁碟區存在單一節點的磁碟上。很輕量，但沒有其他節點的副本。"
+        }
+      },
+      "name": "Local Path Provisioner",
+      "summary": "Stores each volume on the disk of one node. Light, but with no copy on another node."
+    },
+    "provides": {
+      "capability": "local-storage"
+    },
+    "releases": [
+      {
+        "chart": "oci://ghcr.io/rancher/local-path-provisioner/charts/local-path-provisioner",
+        "chartDigest": "sha256:e60afaea935d8b9dfa11f2a30b3ccacf5479afe56de8c342493186392d442295",
+        "name": "local-path-provisioner",
+        "namespace": "local-path-provisioner",
+        "type": "helm",
+        "values": {
+          "fullnameOverride": "local-path-provisioner",
+          "helperImage": {
+            "repository": "docker.io/library/busybox",
+            "tag": "1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
+          },
+          "image": {
+            "repository": "docker.io/rancher/local-path-provisioner",
+            "tag": "v0.0.39@sha256:1032cd465cdc5be1a30ac0516d19faa853effcb8affba6b5a3d9c71779dc54a7"
+          },
+          "nodePathMap": [
+            {
+              "node": "DEFAULT_PATH_FOR_NON_LISTED_NODES",
+              "paths": [
+                "/var/lib/rancher/k3s/storage"
+              ]
+            }
+          ],
+          "podSecurityContext": {
+            "runAsGroup": 65534,
+            "runAsNonRoot": true,
+            "runAsUser": 65534,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "replicaCount": 1,
+          "resources": {
+            "limits": {
+              "memory": "128Mi"
+            },
+            "requests": {
+              "cpu": "10m",
+              "memory": "32Mi"
+            }
+          },
+          "securityContext": {
+            "allowPrivilegeEscalation": false,
+            "capabilities": {
+              "drop": [
+                "ALL"
+              ]
+            }
+          },
+          "storageClass": {
+            "create": true,
+            "defaultClass": false,
+            "name": "local-path",
+            "reclaimPolicy": "Delete",
+            "volumeBindingMode": "WaitForFirstConsumer"
+          }
+        },
+        "version": "0.0.39"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "ClusterRole 可读取节点、ConfigMap、Pod 和 StorageClass，读取和更新 PVC，并创建、更新和删除 PV。所在命名空间的 Role 可创建和删除 Pod。辅助 Pod 以 root 运行，通过 hostPath 挂载节点的数据目录，因此命名空间采用 privileged 级别。"
+        },
+        "zh-TW": {
+          "summary": "ClusterRole 可讀取節點、ConfigMap、Pod 和 StorageClass，讀取和更新 PVC，並建立、更新和刪除 PV。所在命名空間的 Role 可建立和刪除 Pod。輔助 Pod 以 root 執行，透過 hostPath 掛載節點的資料目錄，因此命名空間採用 privileged 等級。"
+        }
+      },
+      "podSecurity": "privileged",
+      "summary": "ClusterRole: reads nodes, ConfigMaps, Pods and StorageClasses; reads and updates PersistentVolumeClaims; creates, updates and deletes PersistentVolumes. Role in its namespace: creates and deletes Pods. Those helper Pods run as root with a hostPath mount of the data directory of a node, so the namespace is privileged.\n"
+    }
+  },
+  "measurements": [
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.39"
+        }
+      ],
+      "sourceDigest": "h1:sD7stJZXVqdAvL77gkj0qyQ0euaM6S8WXRiW2kdARU4=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.39"
+        }
+      ],
+      "sourceDigest": "h1:sD7stJZXVqdAvL77gkj0qyQ0euaM6S8WXRiW2kdARU4=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.39"
+        }
+      ],
+      "sourceDigest": "h1:sD7stJZXVqdAvL77gkj0qyQ0euaM6S8WXRiW2kdARU4=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.39"
+        }
+      ],
+      "sourceDigest": "h1:sD7stJZXVqdAvL77gkj0qyQ0euaM6S8WXRiW2kdARU4=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.39"
+        }
+      ],
+      "sourceDigest": "h1:sD7stJZXVqdAvL77gkj0qyQ0euaM6S8WXRiW2kdARU4=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.39"
+        }
+      ],
+      "sourceDigest": "h1:sD7stJZXVqdAvL77gkj0qyQ0euaM6S8WXRiW2kdARU4=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.39"
+        }
+      ],
+      "sourceDigest": "h1:sD7stJZXVqdAvL77gkj0qyQ0euaM6S8WXRiW2kdARU4=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.39"
+        }
+      ],
+      "sourceDigest": "h1:sD7stJZXVqdAvL77gkj0qyQ0euaM6S8WXRiW2kdARU4=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.39"
+        }
+      ],
+      "sourceDigest": "h1:sD7stJZXVqdAvL77gkj0qyQ0euaM6S8WXRiW2kdARU4=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "local-path-provisioner",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "local-path-provisioner",
+          "version": "0.0.39"
+        }
+      ],
+      "sourceDigest": "h1:sD7stJZXVqdAvL77gkj0qyQ0euaM6S8WXRiW2kdARU4=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

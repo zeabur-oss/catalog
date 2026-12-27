@@ -1,0 +1,589 @@
+{
+  "id": "victoria-logs",
+  "sourceDigest": "h1:ufkCfklDzRfLdff4PvIG+YqRuEcvwhrdngm0XgR+S+0=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v4",
+    "detection": {
+      "crds": [
+        "vlsingles.operator.victoriametrics.com"
+      ],
+      "helmCharts": [
+        "victoria-logs-single",
+        "victoria-logs-collector"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/name": "vlsingle"
+          }
+        },
+        {
+          "kind": "StatefulSet",
+          "labels": {
+            "app.kubernetes.io/name": "victoria-logs-single"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "inputs": [
+      {
+        "description": "How long logs stay, such as 14d or 4w. The oldest go earlier when the volume is almost full.",
+        "label": "Keep logs for",
+        "locales": {
+          "zh-CN": {
+            "description": "日志保留多久，例如 14d（14 天）或 4w（4 周）。卷快满时，会提前删掉最旧的。",
+            "label": "保留多久"
+          },
+          "zh-TW": {
+            "description": "日誌保留多久，例如 14d（14 天）或 4w（4 週）。磁碟區快滿時，會提早刪掉最舊的。",
+            "label": "保留多久"
+          }
+        },
+        "name": "retention",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/retentionPeriod",
+                "value": "$value"
+              }
+            ],
+            "release": "logs",
+            "target": {
+              "group": "operator.victoriametrics.com",
+              "kind": "VLSingle",
+              "name": "victoria-logs"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "14d",
+          "maxLength": 6,
+          "pattern": "^[1-9][0-9]*[dwy]$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The size of the log volume in GiB. An existing volume can grow only if its storage class allows it. Longhorn does, local-path does not. It can never shrink.",
+        "label": "Disk size (GiB)",
+        "locales": {
+          "zh-CN": {
+            "description": "日志卷的大小，单位是 GiB。已经创建的卷只能扩大，不能缩小，而且存储类要支持扩容：Longhorn 可以，local-path 不行。",
+            "label": "磁盘大小（GiB）"
+          },
+          "zh-TW": {
+            "description": "日誌磁碟區的大小，單位是 GiB。已經建立的磁碟區只能加大，不能縮小，而且儲存類別要支援擴充：Longhorn 可以，local-path 不行。",
+            "label": "磁碟大小（GiB）"
+          }
+        },
+        "name": "storage",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/storage/resources/requests/storage",
+                "value": "$valueGi"
+              },
+              {
+                "op": "replace",
+                "path": "/spec/retentionMaxDiskSpaceUsageBytes",
+                "value": "$valueGB"
+              }
+            ],
+            "release": "logs",
+            "target": {
+              "group": "operator.victoriametrics.com",
+              "kind": "VLSingle",
+              "name": "victoria-logs"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": 10,
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      {
+        "description": "The StorageClass of the log volume. Leave it empty for the cluster's default.",
+        "label": "Storage class",
+        "locales": {
+          "zh-CN": {
+            "description": "日志卷用的 StorageClass。留空就用集群的默认值。",
+            "label": "存储类"
+          },
+          "zh-TW": {
+            "description": "日誌磁碟區用的 StorageClass。留空就用叢集的預設值。",
+            "label": "儲存類別"
+          }
+        },
+        "name": "storageClass",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "add",
+                "path": "/spec/storage/storageClassName",
+                "value": "$value"
+              }
+            ],
+            "release": "logs",
+            "target": {
+              "group": "operator.victoriametrics.com",
+              "kind": "VLSingle",
+              "name": "victoria-logs"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "The memory limit of the log store, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled.",
+        "label": "Memory limit",
+        "locales": {
+          "zh-CN": {
+            "description": "日志存储服务的内存上限，例如 512Mi 或 1Gi。服务因 OOMKilled 重启时请调高。",
+            "label": "内存上限"
+          },
+          "zh-TW": {
+            "description": "日誌儲存服務的記憶體上限，例如 512Mi 或 1Gi。服務因 OOMKilled 重啟時請調高。",
+            "label": "記憶體上限"
+          }
+        },
+        "name": "memoryLimit",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/resources/limits/memory",
+                "value": "$value"
+              }
+            ],
+            "release": "logs",
+            "target": {
+              "group": "operator.victoriametrics.com",
+              "kind": "VLSingle",
+              "name": "victoria-logs"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "768Mi",
+          "maxLength": 12,
+          "pattern": "^[1-9][0-9]*(Mi|Gi)$",
+          "type": "string"
+        }
+      }
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.34.0-0",
+    "leftovers": [
+      "persistentvolumeclaims"
+    ],
+    "metadata": {
+      "homepage": "https://docs.victoriametrics.com/victorialogs/",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "保存并搜索日志。"
+        },
+        "zh-TW": {
+          "summary": "保存並搜尋日誌。"
+        }
+      },
+      "name": "VictoriaLogs",
+      "summary": "Keeps and searches logs."
+    },
+    "provides": {
+      "capability": "logs"
+    },
+    "releases": [
+      {
+        "manifests": "# The log store.\napiVersion: operator.victoriametrics.com/v1\nkind: VLSingle\nmetadata:\n  name: victoria-logs\n  namespace: observability\nspec:\n  # Two weeks, or less when the logs reach the limit. The same number in GB is 93% of the\n  # volume in GiB, so the oldest day goes before the volume is full. local-path does not\n  # limit a volume's size, and there only this limit keeps the logs from filling the node.\n  retentionPeriod: 14d\n  retentionMaxDiskSpaceUsageBytes: 10GB\n  storage:\n    resources:\n      requests: {storage: 10Gi}\n  extraArgs:\n    # Caches follow the memory limit, so raising the limit raises them too.\n    memory.allowedPercent: \"30\"\n    search.maxConcurrentRequests: \"2\"\n    defaultParallelReaders: \"2\"\n  resources:\n    requests: {cpu: 50m, memory: 64Mi}\n    limits: {memory: 768Mi}\n---\n# One collector per node, reading container logs.\napiVersion: operator.victoriametrics.com/v1\nkind: VLAgent\nmetadata:\n  name: collector\n  namespace: observability\nspec:\n  k8sCollector:\n    enabled: true\n    # Their lines are noise that shares the disk with the project logs, and\n    # observability would feed the collector's own errors back.\n    excludeFilter: kubernetes.pod_namespace:in(kube-system, kube-public, kube-node-lease, observability)\n  # Namespace, pod and container suffice; labels add cardinality. The\n  # operator (v0.75.0) passes no flag for k8sCollector.includePodLabels:\n  # false, and vlagent's default is true.\n  extraArgs:\n    kubernetesCollector.includePodLabels: \"false\"\n    # kube-apiserver's audit log, under the /var/lib the collector already mounts\n    # read-only. K3s and RKE2 write it in their own directory, and only\n    # control-plane nodes have the file. Rotated backups are followed, not read again.\n    fileCollector.glob: /var/lib/rancher/*/server/logs/audit.log\n    fileCollector.extraFields: '{\"app\":\"kube-apiserver-audit\",\"node\":\"%{NODE_NAME}\"}'\n    fileCollector.streamFields: app,node\n    fileCollector.timeField: stageTimestamp\n    fileCollector.msgField: requestURI\n    envflag.enable: \"true\"\n  extraEnvs:\n    - name: NODE_NAME\n      valueFrom: {fieldRef: {fieldPath: spec.nodeName}}\n  remoteWriteSettings:\n    queues: 1\n    # What the node keeps while the log store is down.\n    maxDiskUsagePerURL: 512MiB\n  remoteWrite:\n    - url: http://vlsingle-victoria-logs.observability.svc:9428/internal/insert\n  resources:\n    requests: {cpu: 20m, memory: 16Mi}\n    limits: {memory: 128Mi}\n",
+        "name": "logs",
+        "namespace": "observability",
+        "type": "inline"
+      }
+    ],
+    "requires": [
+      {
+        "component": "victoria-metrics-operator"
+      }
+    ],
+    "resources": {
+      "work": [
+        {
+          "name": "load",
+          "use": {
+            "memory": "64Mi"
+          }
+        }
+      ]
+    },
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "采集器可读取 Pod 的元数据、节点的日志文件和 kube-apiserver 的审计日志。"
+        },
+        "zh-TW": {
+          "summary": "收集器可讀取 Pod 的中繼資料、節點的日誌檔和 kube-apiserver 的稽核日誌。"
+        }
+      },
+      "podSecurity": "privileged",
+      "summary": "The collector reads pod metadata, node log files and kube-apiserver's audit log."
+    }
+  },
+  "measurements": [
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vlagent-collector",
+          "kind": "DaemonSet",
+          "memory": "7Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "vlsingle-victoria-logs",
+          "kind": "Deployment",
+          "memory": "8Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:ufkCfklDzRfLdff4PvIG+YqRuEcvwhrdngm0XgR+S+0=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o=",
+        "victoria-metrics-operator": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vlagent-collector",
+          "kind": "DaemonSet",
+          "memory": "7Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "vlsingle-victoria-logs",
+          "kind": "Deployment",
+          "memory": "8Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:ufkCfklDzRfLdff4PvIG+YqRuEcvwhrdngm0XgR+S+0=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o=",
+        "victoria-metrics-operator": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vlagent-collector",
+          "kind": "DaemonSet",
+          "memory": "7Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "vlsingle-victoria-logs",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:ufkCfklDzRfLdff4PvIG+YqRuEcvwhrdngm0XgR+S+0=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o=",
+        "victoria-metrics-operator": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vlagent-collector",
+          "kind": "DaemonSet",
+          "memory": "8Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "vlsingle-victoria-logs",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:ufkCfklDzRfLdff4PvIG+YqRuEcvwhrdngm0XgR+S+0=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o=",
+        "victoria-metrics-operator": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vlagent-collector",
+          "kind": "DaemonSet",
+          "memory": "7Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "vlsingle-victoria-logs",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:ufkCfklDzRfLdff4PvIG+YqRuEcvwhrdngm0XgR+S+0=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o=",
+        "victoria-metrics-operator": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vlagent-collector",
+          "kind": "DaemonSet",
+          "memory": "7Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "vlsingle-victoria-logs",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:ufkCfklDzRfLdff4PvIG+YqRuEcvwhrdngm0XgR+S+0=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o=",
+        "victoria-metrics-operator": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vlagent-collector",
+          "kind": "DaemonSet",
+          "memory": "8Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "vlsingle-victoria-logs",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:ufkCfklDzRfLdff4PvIG+YqRuEcvwhrdngm0XgR+S+0=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o=",
+        "victoria-metrics-operator": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vlagent-collector",
+          "kind": "DaemonSet",
+          "memory": "8Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "vlsingle-victoria-logs",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:ufkCfklDzRfLdff4PvIG+YqRuEcvwhrdngm0XgR+S+0=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o=",
+        "victoria-metrics-operator": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vlagent-collector",
+          "kind": "DaemonSet",
+          "memory": "8Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "vlsingle-victoria-logs",
+          "kind": "Deployment",
+          "memory": "9Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:ufkCfklDzRfLdff4PvIG+YqRuEcvwhrdngm0XgR+S+0=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o=",
+        "victoria-metrics-operator": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "vlagent-collector",
+          "kind": "DaemonSet",
+          "memory": "8Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "vlsingle-victoria-logs",
+          "kind": "Deployment",
+          "memory": "10Mi",
+          "cpu": "1m"
+        }
+      ],
+      "sourceDigest": "h1:ufkCfklDzRfLdff4PvIG+YqRuEcvwhrdngm0XgR+S+0=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o=",
+        "victoria-metrics-operator": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

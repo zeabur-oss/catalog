@@ -1,0 +1,632 @@
+{
+  "id": "cert-manager",
+  "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v4",
+    "detection": {
+      "crds": [
+        "certificates.cert-manager.io",
+        "clusterissuers.cert-manager.io"
+      ],
+      "helmCharts": [
+        "cert-manager"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/name": "cert-manager"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "health": [
+      {
+        "advice": "No certificate is issued or renewed until cert-manager runs. Check its pods with kubectl -n cert-manager get pods.",
+        "name": "controller",
+        "resource": {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "cert-manager",
+          "namespace": "cert-manager"
+        },
+        "timeout": "60s"
+      },
+      {
+        "advice": "Certificates and issuers can't be created or changed until the cert-manager webhook runs. Check its pods with kubectl -n cert-manager get pods.",
+        "name": "webhook",
+        "resource": {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "cert-manager-webhook",
+          "namespace": "cert-manager"
+        },
+        "timeout": "60s"
+      },
+      {
+        "advice": "The CA bundles of webhooks, cert-manager's own included, aren't kept up to date until the cainjector runs. Check its pods with kubectl -n cert-manager get pods.",
+        "name": "cainjector",
+        "resource": {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "cert-manager-cainjector",
+          "namespace": "cert-manager"
+        },
+        "timeout": "60s"
+      }
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.22.0-0",
+    "leftovers": [
+      "customresourcedefinitions",
+      "secrets/letsencrypt-staging-account-key",
+      "secrets/letsencrypt-account-key"
+    ],
+    "metadata": {
+      "homepage": "https://cert-manager.io",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "为你的域名签发 TLS 证书，并自动续期。"
+        },
+        "zh-TW": {
+          "summary": "為你的網域簽發 TLS 憑證，並自動續期。"
+        }
+      },
+      "name": "cert-manager",
+      "summary": "Issues TLS certificates for your domains and renews them."
+    },
+    "provides": {
+      "capability": "certificates"
+    },
+    "releases": [
+      {
+        "chart": "oci://quay.io/jetstack/charts/cert-manager",
+        "chartDigest": "sha256:dbc23aaa355e78f3c7e0d4d0fdeb677935bcd5d999b02675d05ee57a7c134016",
+        "name": "cert-manager",
+        "namespace": "cert-manager",
+        "type": "helm",
+        "values": {
+          "cainjector": {
+            "image": {
+              "repository": "quay.io/jetstack/cert-manager-cainjector",
+              "tag": "v1.22.0@sha256:bdadc8b553f396f148ad62586b573f8faf47a1e4fc4891114374e1ac387aa7ca"
+            },
+            "resources": {
+              "limits": {
+                "memory": "128Mi"
+              },
+              "requests": {
+                "cpu": "10m",
+                "memory": "48Mi"
+              }
+            }
+          },
+          "config": {
+            "apiVersion": "controller.config.cert-manager.io/v1alpha1",
+            "enableGatewayAPI": true,
+            "kind": "ControllerConfiguration"
+          },
+          "crds": {
+            "enabled": true,
+            "keep": true
+          },
+          "enableCertificateOwnerRef": true,
+          "image": {
+            "repository": "quay.io/jetstack/cert-manager-controller",
+            "tag": "v1.22.0@sha256:cf1702d844d598bb53e8a4dd4effe4f841b3794859283f82fb8f450dd0e46802"
+          },
+          "prometheus": {
+            "enabled": true,
+            "servicemonitor": {
+              "enabled": false
+            }
+          },
+          "resources": {
+            "limits": {
+              "memory": "128Mi"
+            },
+            "requests": {
+              "cpu": "10m",
+              "memory": "56Mi"
+            }
+          },
+          "startupapicheck": {
+            "image": {
+              "repository": "quay.io/jetstack/cert-manager-startupapicheck",
+              "tag": "v1.22.0@sha256:311055fc234654f6a1fa2d2ab3056e4e50c78bd5bad8874122da53ff19cb151b"
+            },
+            "resources": {
+              "limits": {
+                "memory": "64Mi"
+              },
+              "requests": {
+                "cpu": "10m",
+                "memory": "16Mi"
+              }
+            }
+          },
+          "webhook": {
+            "image": {
+              "repository": "quay.io/jetstack/cert-manager-webhook",
+              "tag": "v1.22.0@sha256:22153db422d5069ee492b77d62891e4b8b9ab9dd11f18eaee0ff24d4af89ee5b"
+            },
+            "resources": {
+              "limits": {
+                "memory": "64Mi"
+              },
+              "requests": {
+                "cpu": "10m",
+                "memory": "24Mi"
+              }
+            }
+          }
+        },
+        "version": "v1.22.0"
+      },
+      {
+        "manifests": "# Try here first; production rate limits are far lower. Staging\n# certificates are not trusted by browsers.\napiVersion: cert-manager.io/v1\nkind: ClusterIssuer\nmetadata:\n  name: letsencrypt-staging\nspec:\n  acme:\n    server: https://acme-staging-v02.api.letsencrypt.org/directory\n    # No email: ACME accounts need no contact, and Let's Encrypt sends\n    # no expiry emails since 2025. Setting spec.acme.email later updates\n    # the registered account.\n    # Account key, created by cert-manager in its own namespace.\n    privateKeySecretRef:\n      name: letsencrypt-staging-account-key\n    solvers:\n      # HTTP-01 through Traefik's Ingress support; needs no Gateway, and\n      # also answers for names served by Gateway listeners. The name\n      # must reach port 80 of the cluster from the internet.\n      - http01:\n          ingress:\n            ingressClassName: traefik\n---\n# Trusted certificates; same settings as staging.\napiVersion: cert-manager.io/v1\nkind: ClusterIssuer\nmetadata:\n  name: letsencrypt\nspec:\n  acme:\n    server: https://acme-v02.api.letsencrypt.org/directory\n    privateKeySecretRef:\n      name: letsencrypt-account-key\n    solvers:\n      - http01:\n          ingress:\n            ingressClassName: traefik\n",
+        "name": "issuers",
+        "namespace": "cert-manager",
+        "type": "inline"
+      }
+    ],
+    "requires": [
+      {
+        "capability": "ingress"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "可写入所有命名空间的 Secret，并管理 webhook 的 CA 证书包。"
+        },
+        "zh-TW": {
+          "summary": "可寫入所有命名空間的 Secret，並管理 webhook 的 CA 憑證組。"
+        }
+      },
+      "podSecurity": "restricted",
+      "summary": "Writes Secrets in all namespaces and manages webhook CA bundles."
+    }
+  },
+  "measurements": [
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cert-manager",
+          "kind": "Deployment",
+          "memory": "29Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-webhook",
+          "kind": "Deployment",
+          "memory": "12Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cert-manager",
+          "version": "v1.22.0"
+        }
+      ],
+      "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+      "dependencies": {
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cert-manager",
+          "kind": "Deployment",
+          "memory": "28Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-webhook",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cert-manager",
+          "version": "v1.22.0"
+        }
+      ],
+      "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+      "dependencies": {
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cert-manager",
+          "kind": "Deployment",
+          "memory": "27Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-webhook",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cert-manager",
+          "version": "v1.22.0"
+        }
+      ],
+      "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+      "dependencies": {
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cert-manager",
+          "kind": "Deployment",
+          "memory": "26Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-webhook",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cert-manager",
+          "version": "v1.22.0"
+        }
+      ],
+      "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+      "dependencies": {
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cert-manager",
+          "kind": "Deployment",
+          "memory": "27Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-webhook",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cert-manager",
+          "version": "v1.22.0"
+        }
+      ],
+      "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+      "dependencies": {
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cert-manager",
+          "kind": "Deployment",
+          "memory": "28Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "18Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-webhook",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cert-manager",
+          "version": "v1.22.0"
+        }
+      ],
+      "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+      "dependencies": {
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cert-manager",
+          "kind": "Deployment",
+          "memory": "27Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-webhook",
+          "kind": "Deployment",
+          "memory": "12Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cert-manager",
+          "version": "v1.22.0"
+        }
+      ],
+      "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+      "dependencies": {
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cert-manager",
+          "kind": "Deployment",
+          "memory": "27Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-webhook",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cert-manager",
+          "version": "v1.22.0"
+        }
+      ],
+      "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+      "dependencies": {
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cert-manager",
+          "kind": "Deployment",
+          "memory": "29Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-webhook",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cert-manager",
+          "version": "v1.22.0"
+        }
+      ],
+      "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+      "dependencies": {
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "cert-manager",
+          "kind": "Deployment",
+          "memory": "27Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-cainjector",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "cert-manager-webhook",
+          "kind": "Deployment",
+          "memory": "11Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "cert-manager",
+          "version": "v1.22.0"
+        }
+      ],
+      "sourceDigest": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+      "dependencies": {
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

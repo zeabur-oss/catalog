@@ -1,0 +1,502 @@
+{
+  "id": "seaweedfs-operator",
+  "sourceDigest": "h1:5pASzcp6pR88MD2/UGjQVRt2MhYB5CNNoKu7kT1f5po=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v4",
+    "detection": {
+      "crds": [
+        "seaweeds.seaweed.seaweedfs.com"
+      ],
+      "helmCharts": [
+        "seaweedfs-operator"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/name": "seaweedfs-operator"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "health": [
+      {
+        "advice": "SeaweedFS clusters can't be created or changed until the SeaweedFS operator and its webhook run. Check its pods with kubectl -n seaweedfs-operator get pods.",
+        "name": "operator",
+        "resource": {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "seaweedfs-operator",
+          "namespace": "seaweedfs-operator"
+        },
+        "timeout": "60s"
+      }
+    ],
+    "inputs": [
+      {
+        "description": "Choose the projects that can use SeaweedFS. Leave empty for all projects, which lets the operator read and write every Secret.",
+        "label": "Projects",
+        "locales": {
+          "zh-CN": {
+            "description": "选择可以使用 SeaweedFS 的项目。留空表示所有项目都能使用，Operator 也能读写集群中的所有 Secret。",
+            "label": "项目"
+          },
+          "zh-TW": {
+            "description": "選擇可以使用 SeaweedFS 的專案。留空表示所有專案都能使用，Operator 也能讀寫叢集裡所有 Secret。",
+            "label": "專案"
+          }
+        },
+        "name": "watchNamespaces",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "add",
+                "path": "/watchNamespaces",
+                "value": "$value"
+              },
+              {
+                "op": "replace",
+                "path": "/rbac/clusterWide",
+                "value": false
+              }
+            ],
+            "release": "seaweedfs-operator"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "items": {
+            "format": "namespace",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      }
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.34.0-0",
+    "leftovers": [
+      "customresourcedefinitions",
+      "persistentvolumeclaims"
+    ],
+    "metadata": {
+      "homepage": "https://github.com/seaweedfs/seaweedfs-operator",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "运行提供 S3 API 的 SeaweedFS 对象存储，目前为 Beta。"
+        },
+        "zh-TW": {
+          "summary": "執行提供 S3 API 的 SeaweedFS 物件儲存，目前為 Beta。"
+        }
+      },
+      "name": "SeaweedFS Operator",
+      "summary": "Runs SeaweedFS object storage with an S3 API, in beta."
+    },
+    "provides": {
+      "capability": "object-storage"
+    },
+    "releases": [
+      {
+        "chart": "seaweedfs-operator",
+        "chartDigest": "sha256:9cbc15e77d6a00550de1d5a250de1d2ae6fe51b984d5167121542c0bc5b41581",
+        "name": "seaweedfs-operator",
+        "namespace": "seaweedfs-operator",
+        "repo": "https://seaweedfs.github.io/seaweedfs-operator/",
+        "type": "helm",
+        "values": {
+          "grafanaDashboard": {
+            "enabled": false
+          },
+          "image": {
+            "registry": "",
+            "repository": "chrislusf/seaweedfs-operator",
+            "tag": "1.0.50@sha256:fb6d56ba89b481f870394f6d3f30415aa5ca40521b01dffcc7f6ad06e54c969a"
+          },
+          "podSecurityContext": {
+            "fsGroup": 65532,
+            "runAsNonRoot": true,
+            "runAsUser": 65532,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "rbac": {
+            "clusterWide": true
+          },
+          "resources": {
+            "limits": {
+              "memory": "256Mi"
+            },
+            "requests": {
+              "cpu": "10m",
+              "memory": "64Mi"
+            }
+          },
+          "webhook": {
+            "certManager": {
+              "enabled": true
+            },
+            "podSecurityContext": {
+              "fsGroup": 65532,
+              "runAsNonRoot": true,
+              "runAsUser": 65532,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            }
+          }
+        },
+        "version": "0.2.3"
+      }
+    ],
+    "requires": [
+      {
+        "capability": "certificates"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "可读写所有命名空间中 Seaweed 对象的 Pod、StatefulSet、Service、Secret、PVC、Job 和 Ingress，并调用各集群的管理 API。选了项目后，读写范围仅限那些命名空间。"
+        },
+        "zh-TW": {
+          "summary": "可讀寫所有命名空間中 Seaweed 物件的 Pod、StatefulSet、Service、Secret、PVC、Job 和 Ingress，並呼叫各叢集的管理 API。選了專案後，讀寫範圍限於那些命名空間。"
+        }
+      },
+      "podSecurity": "restricted",
+      "summary": "Reads and writes pods, StatefulSets, Services, Secrets, PVCs, Jobs and Ingresses for Seaweed objects in every namespace, or only in the chosen namespaces when projects are chosen, and calls each cluster's admin API.\n"
+    }
+  },
+  "measurements": [
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "38Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.2.3"
+        }
+      ],
+      "sourceDigest": "h1:5pASzcp6pR88MD2/UGjQVRt2MhYB5CNNoKu7kT1f5po=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "36Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.2.3"
+        }
+      ],
+      "sourceDigest": "h1:5pASzcp6pR88MD2/UGjQVRt2MhYB5CNNoKu7kT1f5po=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "33Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.2.3"
+        }
+      ],
+      "sourceDigest": "h1:5pASzcp6pR88MD2/UGjQVRt2MhYB5CNNoKu7kT1f5po=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "35Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.2.3"
+        }
+      ],
+      "sourceDigest": "h1:5pASzcp6pR88MD2/UGjQVRt2MhYB5CNNoKu7kT1f5po=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "35Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.2.3"
+        }
+      ],
+      "sourceDigest": "h1:5pASzcp6pR88MD2/UGjQVRt2MhYB5CNNoKu7kT1f5po=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "34Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.2.3"
+        }
+      ],
+      "sourceDigest": "h1:5pASzcp6pR88MD2/UGjQVRt2MhYB5CNNoKu7kT1f5po=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "36Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.2.3"
+        }
+      ],
+      "sourceDigest": "h1:5pASzcp6pR88MD2/UGjQVRt2MhYB5CNNoKu7kT1f5po=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "35Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.2.3"
+        }
+      ],
+      "sourceDigest": "h1:5pASzcp6pR88MD2/UGjQVRt2MhYB5CNNoKu7kT1f5po=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "36Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.2.3"
+        }
+      ],
+      "sourceDigest": "h1:5pASzcp6pR88MD2/UGjQVRt2MhYB5CNNoKu7kT1f5po=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "seaweedfs-operator",
+          "kind": "Deployment",
+          "memory": "38Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "seaweedfs-operator",
+          "version": "0.2.3"
+        }
+      ],
+      "sourceDigest": "h1:5pASzcp6pR88MD2/UGjQVRt2MhYB5CNNoKu7kT1f5po=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

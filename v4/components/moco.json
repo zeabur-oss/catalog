@@ -1,0 +1,440 @@
+{
+  "id": "moco",
+  "sourceDigest": "h1:ePjaIxbEujnaQK76/Z574a5qzXbHD2P7rUnVEJ6mUfY=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v4",
+    "detection": {
+      "crds": [
+        "mysqlclusters.moco.cybozu.com"
+      ],
+      "helmCharts": [
+        "moco"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/name": "moco"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "health": [
+      {
+        "advice": "MySQL clusters can't be created or changed until the MOCO controller and its webhook run. Check its pods with kubectl -n moco-system get pods.",
+        "name": "controller",
+        "resource": {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "moco-controller",
+          "namespace": "moco-system"
+        },
+        "timeout": "60s"
+      }
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.22.0-0",
+    "leftovers": [
+      "customresourcedefinitions",
+      "persistentvolumeclaims"
+    ],
+    "metadata": {
+      "homepage": "https://cybozu-go.github.io/moco/",
+      "license": "Apache-2.0 AND GPL-2.0-only",
+      "locales": {
+        "zh-CN": {
+          "summary": "运行 MySQL 8 数据库，支持副本，并能备份到 S3。"
+        },
+        "zh-TW": {
+          "summary": "執行 MySQL 8 資料庫，支援副本，並能備份到 S3。"
+        }
+      },
+      "name": "MOCO",
+      "summary": "Runs MySQL 8 databases with replicas and backups to S3."
+    },
+    "provides": {
+      "capability": "databases"
+    },
+    "releases": [
+      {
+        "chart": "moco",
+        "chartDigest": "sha256:a5eb3e398c75c13fba2f0a05a14e290c9b35135a47ca441f807b13e90736ce9d",
+        "name": "moco",
+        "namespace": "moco-system",
+        "repo": "https://cybozu-go.github.io/moco/",
+        "type": "helm",
+        "values": {
+          "image": {
+            "repository": "ghcr.io/cybozu-go/moco",
+            "tag": "0.39.0@sha256:eb097a944bf577a3e26bbbf173c70dfc7f04ae7cbd0dd15ea51081a030965f63"
+          },
+          "replicaCount": 1,
+          "resources": {
+            "limits": {
+              "memory": "256Mi"
+            },
+            "requests": {
+              "cpu": "10m",
+              "memory": "64Mi"
+            }
+          }
+        },
+        "version": "0.29.0"
+      },
+      {
+        "kubeVersion": ">=1.36.0-0",
+        "manifests": "apiVersion: admissionregistration.k8s.io/v1\nkind: MutatingAdmissionPolicy\nmetadata: {name: moco-backup-wait}\nspec:\n  failurePolicy: Ignore\n  reinvocationPolicy: Never\n  matchConstraints:\n    resourceRules:\n      - {apiGroups: [\"\"], apiVersions: [v1], operations: [CREATE], resources: [pods]}\n    objectSelector:\n      matchLabels: {app.kubernetes.io/name: mysql-backup, app.kubernetes.io/created-by: moco}\n  matchConditions:\n    - name: backs-up\n      expression: >-\n        object.spec.containers[0].args[0] == \"backup\" && !has(object.spec.initContainers)\n  mutations:\n    - patchType: JSONPatch\n      jsonPatch:\n        expression: >-\n          [JSONPatch{op: \"add\", path: \"/spec/initContainers\", value: [Object.spec.initContainers{\n            name: \"wait-for-network\", image: object.spec.containers[0].image,\n            command: [\"bash\", \"-c\", \"for i in {1..60}; do (: </dev/tcp/moco-\" + object.metadata.labels[\"app.kubernetes.io/instance\"] + \"-primary/3306) 2>/dev/null && exit; sleep 1; done\"],\n            resources: Object.spec.initContainers.resources{requests: {\"cpu\": \"10m\", \"memory\": \"16Mi\"}},\n            securityContext: Object.spec.initContainers.securityContext{\n              allowPrivilegeEscalation: false, runAsNonRoot: true,\n              capabilities: Object.spec.initContainers.securityContext.capabilities{drop: [\"ALL\"]},\n              seccompProfile: Object.spec.initContainers.securityContext.seccompProfile{type: \"RuntimeDefault\"}}}]}]\n---\napiVersion: admissionregistration.k8s.io/v1\nkind: MutatingAdmissionPolicyBinding\nmetadata: {name: moco-backup-wait}\nspec: {policyName: moco-backup-wait}\n",
+        "name": "backup-wait",
+        "namespace": "moco-system",
+        "type": "inline"
+      }
+    ],
+    "requires": [
+      {
+        "capability": "certificates"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "在所有命名空间管理 MySQLCluster 的 Pod、StatefulSet、Service、Secret、PVC、CronJob、Job 和 Role，并将证书复制到这些命名空间。"
+        },
+        "zh-TW": {
+          "summary": "在所有命名空間管理 MySQLCluster 的 Pod、StatefulSet、Service、Secret、PVC、CronJob、Job 和 Role，並將憑證複製到這些命名空間。"
+        }
+      },
+      "podSecurity": "baseline",
+      "summary": "Manages pods, StatefulSets, Services, Secrets, PVCs, CronJobs, Jobs and Roles for MySQLClusters in every namespace, and copies certificates into them.\n"
+    }
+  },
+  "measurements": [
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:ePjaIxbEujnaQK76/Z574a5qzXbHD2P7rUnVEJ6mUfY=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:ePjaIxbEujnaQK76/Z574a5qzXbHD2P7rUnVEJ6mUfY=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:ePjaIxbEujnaQK76/Z574a5qzXbHD2P7rUnVEJ6mUfY=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:ePjaIxbEujnaQK76/Z574a5qzXbHD2P7rUnVEJ6mUfY=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:ePjaIxbEujnaQK76/Z574a5qzXbHD2P7rUnVEJ6mUfY=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:ePjaIxbEujnaQK76/Z574a5qzXbHD2P7rUnVEJ6mUfY=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "22Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:ePjaIxbEujnaQK76/Z574a5qzXbHD2P7rUnVEJ6mUfY=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "22Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:ePjaIxbEujnaQK76/Z574a5qzXbHD2P7rUnVEJ6mUfY=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "25Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:ePjaIxbEujnaQK76/Z574a5qzXbHD2P7rUnVEJ6mUfY=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "moco-controller",
+          "kind": "Deployment",
+          "memory": "26Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "moco",
+          "version": "0.29.0"
+        }
+      ],
+      "sourceDigest": "h1:ePjaIxbEujnaQK76/Z574a5qzXbHD2P7rUnVEJ6mUfY=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

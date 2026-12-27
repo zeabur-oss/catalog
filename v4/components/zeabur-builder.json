@@ -1,0 +1,1001 @@
+{
+  "id": "zeabur-builder",
+  "sourceDigest": "h1:sPEbE2JHUKOHnaLUKQXnOpyRI/QwTZDFlky0Okduc40=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v4",
+    "detection": {
+      "crds": [
+        "builds.builder.zeabur.com"
+      ],
+      "helmCharts": [
+        "zeabur-builder"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/name": "zeabur-builder"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "inputs": [
+      {
+        "description": "A free cluster IP for zot, allocated once at installation.",
+        "generate": {
+          "type": "clusterIP"
+        },
+        "label": "Registry address",
+        "locales": {
+          "zh-CN": {
+            "description": "安装时为 zot 分配一个未使用的集群 IP，之后沿用这个地址。",
+            "label": "镜像仓库地址"
+          },
+          "zh-TW": {
+            "description": "安裝時為 zot 配發一個未使用的叢集 IP，之後沿用這個位址。",
+            "label": "映像檔倉庫位址"
+          }
+        },
+        "name": "clusterIP",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/service/clusterIP",
+                "value": "$value"
+              }
+            ],
+            "release": "zot"
+          }
+        ],
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "description": "Volume size per project, such as 10Gi. Changing it clears each cache when its builder becomes idle.",
+        "label": "Build cache size",
+        "locales": {
+          "zh-CN": {
+            "description": "每个项目的缓存卷大小，例如 10Gi。更改后，各项目的构建器会在空闲时清空缓存。",
+            "label": "构建缓存大小"
+          },
+          "zh-TW": {
+            "description": "每個專案的快取磁碟區大小，例如 10Gi。變更後，各專案的建置器會在閒置時清空快取。",
+            "label": "建置快取大小"
+          }
+        },
+        "name": "cacheSize",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/buildkitd/cacheSize",
+                "value": "$value"
+              }
+            ],
+            "release": "builder"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "10Gi",
+          "maxLength": 8,
+          "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$",
+          "type": "string"
+        }
+      },
+      {
+        "description": "Leave blank for the cluster default. Changing the class clears each cache when its builder becomes idle.",
+        "label": "Build cache storage class",
+        "locales": {
+          "zh-CN": {
+            "description": "留空使用集群的默认存储类。更改后，各项目的构建器会在空闲时清空缓存。",
+            "label": "构建缓存的存储类"
+          },
+          "zh-TW": {
+            "description": "留空使用叢集的預設儲存類別。變更後，各專案的建置器會在閒置時清空快取。",
+            "label": "建置快取的儲存類別"
+          }
+        },
+        "name": "storageClass",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "add",
+                "path": "/buildkitd/storageClass",
+                "value": "$value"
+              }
+            ],
+            "release": "builder"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+          "type": "string"
+        }
+      }
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.34.0-0",
+    "leftovers": [
+      "persistentvolumeclaims",
+      "customresourcedefinitions"
+    ],
+    "metadata": {
+      "homepage": "https://github.com/zeabur-oss/builder",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "从 Git 仓库构建镜像并存放在集群里，让服务可以从 Git 部署。"
+        },
+        "zh-TW": {
+          "summary": "從 Git 儲存庫建置映像檔並存放在叢集裡，讓服務可以從 Git 部署。"
+        }
+      },
+      "name": "Zeabur Builder",
+      "summary": "Builds images from your Git repositories and keeps them in the cluster, so services can deploy from Git."
+    },
+    "provides": {
+      "capability": "builds",
+      "registry": {
+        "caSecretRef": {
+          "key": "ca.crt",
+          "name": "registry-ca",
+          "namespace": "builder-system"
+        },
+        "host": "zot.zot.svc:5000"
+      }
+    },
+    "releases": [
+      {
+        "manifests": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: zot-builder\n  namespace: zot\nspec:\n  podSelector:\n    matchLabels: {app.kubernetes.io/name: zot}\n  policyTypes: [Ingress]\n  ingress:\n    - ports:\n        - {port: 5000, protocol: TCP}\n",
+        "name": "network-policies",
+        "namespace": "zot",
+        "type": "inline"
+      },
+      {
+        "manifests": "# Signs the CA below; nothing else uses it.\napiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata:\n  name: zot-selfsigned\n  namespace: zot\nspec:\n  selfSigned: {}\n---\n# A CA of its own: no public CA signs *.svc names. Nodes and buildkitd\n# trust ca.crt from the zot-tls Secret; to use a CA you already\n# distribute, point zot-tls at your own issuer instead. Ten years,\n# because every node holds a copy and rotating it means redistributing.\napiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata:\n  name: zot-ca\n  namespace: zot\nspec:\n  isCA: true\n  commonName: zot-ca\n  secretName: zot-ca\n  duration: 87600h\n  privateKey:\n    algorithm: ECDSA\n    size: 256\n  issuerRef:\n    kind: Issuer\n    name: zot-selfsigned\n---\napiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata:\n  name: zot-ca\n  namespace: zot\nspec:\n  ca:\n    secretName: zot-ca\n---\n# The key that signs push tokens. Zeabur Builder reads tls.key and signs\n# a short-lived token for each push; zot checks it with tls.crt. Only\n# the key matters, so a renewal keeps it (rotationPolicy: Never). zot\n# reads tls.crt once at start: to rotate the key, delete the Secret\n# zot-token-signer, wait for cert-manager to issue it again, and restart\n# zot.\napiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata:\n  name: zot-token-signer\n  namespace: zot\nspec:\n  commonName: zot-token-signer\n  secretName: zot-token-signer\n  duration: 87600h\n  privateKey:\n    algorithm: Ed25519\n    encoding: PKCS8\n    rotationPolicy: Never\n  issuerRef:\n    kind: Issuer\n    name: zot-selfsigned\n",
+        "name": "tls",
+        "namespace": "zot",
+        "type": "inline"
+      },
+      {
+        "chart": "zot",
+        "chartDigest": "sha256:6a2dd8789e8e46e2775ecc6718e464abfc9b06a8c8142bb37bbc3536924292df",
+        "name": "zot",
+        "namespace": "zot",
+        "repo": "https://zotregistry.dev/helm-charts",
+        "type": "helm",
+        "values": {
+          "config": {
+            "distSpecVersion": "1.1.1",
+            "http": {
+              "accessControl": {
+                "repositories": {
+                  "**": {
+                    "anonymousPolicy": [
+                      "read"
+                    ]
+                  },
+                  "**/source": {
+                    "policies": []
+                  }
+                }
+              },
+              "address": "0.0.0.0",
+              "auth": {
+                "bearer": {
+                  "cert": "/token/tls.crt",
+                  "realm": "https://zot.zot.svc:5000/zot/auth/token",
+                  "service": "zot"
+                }
+              },
+              "port": "5000",
+              "tls": {
+                "cert": "/tls/tls.crt",
+                "key": "/tls/tls.key"
+              }
+            },
+            "log": {
+              "level": "info"
+            },
+            "storage": {
+              "dedupe": true,
+              "gc": true,
+              "gcDelay": "2h",
+              "gcInterval": "1h",
+              "retention": {
+                "delay": "2h",
+                "policies": [
+                  {
+                    "deleteReferrers": true,
+                    "deleteUntagged": true,
+                    "keepTags": [
+                      {
+                        "mostRecentlyPushedCount": 20
+                      }
+                    ],
+                    "repositories": [
+                      "**"
+                    ]
+                  }
+                ]
+              },
+              "rootDirectory": "/var/lib/registry"
+            }
+          },
+          "configFiles": {
+            "config.json": null
+          },
+          "externalSecrets": [
+            {
+              "mountPath": "/tls",
+              "secretName": "zot-tls"
+            }
+          ],
+          "extraObjects": [
+            {
+              "apiVersion": "cert-manager.io/v1",
+              "kind": "Certificate",
+              "metadata": {
+                "name": "zot-tls",
+                "namespace": "zot"
+              },
+              "spec": {
+                "dnsNames": [
+                  "zot.zot.svc",
+                  "zot.zot.svc.cluster.local",
+                  "localhost"
+                ],
+                "ipAddresses": [
+                  "127.0.0.1",
+                  "{{ .Values.service.clusterIP | default \"::1\" }}"
+                ],
+                "issuerRef": {
+                  "kind": "Issuer",
+                  "name": "zot-ca"
+                },
+                "privateKey": {
+                  "algorithm": "ECDSA",
+                  "size": 256
+                },
+                "secretName": "zot-tls"
+              }
+            },
+            {
+              "apiVersion": "apps/v1",
+              "kind": "DaemonSet",
+              "metadata": {
+                "name": "zot-node",
+                "namespace": "zot"
+              },
+              "spec": {
+                "selector": {
+                  "matchLabels": {
+                    "app.kubernetes.io/name": "zot-node"
+                  }
+                },
+                "template": {
+                  "metadata": {
+                    "labels": {
+                      "app.kubernetes.io/name": "zot-node"
+                    }
+                  },
+                  "spec": {
+                    "automountServiceAccountToken": false,
+                    "containers": [
+                      {
+                        "args": [
+                          "set -eu\n[ -n \"$ADDRESS\" ] || exec sleep 2147483647\ncase \"$ADDRESS\" in\n  *:*) at=\"[$ADDRESS]:5000\" ;;\n  *) at=\"$ADDRESS:5000\" ;;\nesac\nput() { cmp -s \"$1\" \"$2\" && rm \"$1\" || mv \"$1\" \"$2\"; }\nwhile :; do\n  for d in rancher/k3s/agent/etc/containerd/certs.d \\\n           rancher/rke2/agent/etc/containerd/certs.d \\\n           kubesolo/containerd/registry; do\n    [ -d \"/host/${d%/*}\" ] || continue\n    dir=\"$d/zot.zot.svc:5000\"\n    mkdir -p \"/host/$dir\"\n    cp /ca/ca.crt \"/host/$dir/.ca.crt\"\n    put \"/host/$dir/.ca.crt\" \"/host/$dir/ca.crt\"\n    printf '%s\\n' \\\n      \"server = \\\"https://$at\\\"\" \"\" \\\n      \"[host.\\\"https://$at\\\"]\" \\\n      '  capabilities = [\"pull\", \"resolve\"]' \\\n      \"  ca = \\\"/var/lib/$dir/ca.crt\\\"\" \\\n      > \"/host/$dir/.hosts.toml\"\n    put \"/host/$dir/.hosts.toml\" \"/host/$dir/hosts.toml\"\n  done\n  # Picks up a new CA after cert-manager issues one.\n  sleep 60\ndone\n"
+                        ],
+                        "command": [
+                          "sh",
+                          "-c"
+                        ],
+                        "env": [
+                          {
+                            "name": "ADDRESS",
+                            "value": "{{ .Values.service.clusterIP }}"
+                          }
+                        ],
+                        "image": "docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5",
+                        "name": "registry-host",
+                        "resources": {
+                          "limits": {
+                            "memory": "16Mi"
+                          },
+                          "requests": {
+                            "cpu": "1m",
+                            "memory": "4Mi"
+                          }
+                        },
+                        "securityContext": {
+                          "allowPrivilegeEscalation": false,
+                          "capabilities": {
+                            "drop": [
+                              "ALL"
+                            ]
+                          },
+                          "readOnlyRootFilesystem": true,
+                          "runAsUser": 0,
+                          "seccompProfile": {
+                            "type": "RuntimeDefault"
+                          }
+                        },
+                        "volumeMounts": [
+                          {
+                            "mountPath": "/ca",
+                            "name": "ca",
+                            "readOnly": true
+                          },
+                          {
+                            "mountPath": "/host",
+                            "name": "var-lib"
+                          }
+                        ]
+                      }
+                    ],
+                    "tolerations": [
+                      {
+                        "operator": "Exists"
+                      }
+                    ],
+                    "volumes": [
+                      {
+                        "name": "ca",
+                        "secret": {
+                          "items": [
+                            {
+                              "key": "ca.crt",
+                              "path": "ca.crt"
+                            }
+                          ],
+                          "secretName": "zot-tls"
+                        }
+                      },
+                      {
+                        "hostPath": {
+                          "path": "/var/lib",
+                          "type": "Directory"
+                        },
+                        "name": "var-lib"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "extraVolumeMounts": [
+            {
+              "mountPath": "/token",
+              "name": "token",
+              "readOnly": true
+            }
+          ],
+          "extraVolumes": [
+            {
+              "name": "token",
+              "secret": {
+                "items": [
+                  {
+                    "key": "tls.crt",
+                    "path": "tls.crt"
+                  }
+                ],
+                "secretName": "zot-token-signer"
+              }
+            }
+          ],
+          "httpGet": {
+            "scheme": "HTTPS"
+          },
+          "image": {
+            "repository": "ghcr.io/project-zot/zot",
+            "tag": "v2.1.24@sha256:d8e106547699efc16c0267d7ff29efd7b17d93ecfc8c3b4d76437c2a690d9030"
+          },
+          "mountConfig": false,
+          "persistence": true,
+          "podSecurityContext": {
+            "fsGroup": 65532,
+            "runAsGroup": 65532,
+            "runAsNonRoot": true,
+            "runAsUser": 65532,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "pvc": {
+            "storage": "20Gi"
+          },
+          "resources": {
+            "limits": {
+              "memory": "512Mi"
+            },
+            "requests": {
+              "cpu": "20m",
+              "memory": "104Mi"
+            }
+          },
+          "securityContext": {
+            "allowPrivilegeEscalation": false,
+            "capabilities": {
+              "drop": [
+                "ALL"
+              ]
+            }
+          },
+          "service": {
+            "clusterIP": "",
+            "port": 5000,
+            "type": "ClusterIP"
+          }
+        },
+        "version": "0.2.2"
+      },
+      {
+        "chart": "oci://ghcr.io/zeabur-oss/charts/zeabur-builder",
+        "chartDigest": "sha256:a8faae6bbc271ff70e4fa57889daf30a5ae343ac63e382c255f2e81efd2963af",
+        "name": "builder",
+        "namespace": "builder-system",
+        "type": "helm",
+        "values": {
+          "buildkitd": {
+            "cacheSize": "10Gi"
+          },
+          "registry": {
+            "caSecretRef": {
+              "name": "zot-tls",
+              "namespace": "zot"
+            },
+            "host": "zot.zot.svc:5000",
+            "inCluster": {
+              "namespace": "zot",
+              "podLabels": {
+                "app.kubernetes.io/name": "zot"
+              },
+              "port": 5000
+            },
+            "tokenSecretRef": {
+              "name": "zot-token-signer",
+              "namespace": "zot"
+            }
+          },
+          "resources": {
+            "limits": {
+              "memory": "256Mi"
+            },
+            "requests": {
+              "cpu": "10m",
+              "memory": "16Mi"
+            }
+          }
+        },
+        "version": "0.4.0"
+      }
+    ],
+    "requires": [
+      {
+        "capability": "certificates"
+      }
+    ],
+    "resources": {
+      "work": [
+        {
+          "name": "build",
+          "use": {
+            "memory": "500Mi"
+          }
+        }
+      ]
+    },
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "Builder 的 ClusterRole 可管理所有命名空间的 Build、BuildRun 和 Job，读取 Pod、Namespace 和 ServiceAccount，读写和删除各命名空间的 Secret（包括 Git 凭证和构建用的副本），并读取 zot 的令牌签名密钥。每个执行构建的命名空间都会在 Builder 的命名空间运行一个特权 buildkitd，使用用户命名空间和出站策略。准入策略限制可创建的 Job 和 StatefulSet。zot 的服务账号没有角色，在集群内通过端口 5000 提供使用 TLS 的 OCI 镜像仓库。zot-node 是以 root 在每个节点运行的 DaemonSet，没有额外的 Linux 能力，会将 zot 的地址和 CA 写入 /var/lib 下容器运行时的仓库目录。"
+        },
+        "zh-TW": {
+          "summary": "Builder 的 ClusterRole 可管理所有命名空間的 Build、BuildRun 和 Job，讀取 Pod、Namespace 和 ServiceAccount，讀寫和刪除各命名空間的 Secret（包括 Git 認證資料和建置用的副本），並讀取 zot 的權杖簽署金鑰。每個有建置作業的命名空間都會在 Builder 的命名空間執行一個特權 buildkitd，使用使用者命名空間和對外連線政策。准入政策限制可建立的 Job 和 StatefulSet。zot 的服務帳戶沒有角色，在叢集內透過連接埠 5000 提供使用 TLS 的 OCI 映像檔倉庫。zot-node 是以 root 在每個節點執行的 DaemonSet，沒有額外的 Linux 能力，會將 zot 的位址和 CA 寫入 /var/lib 下容器執行環境的倉庫目錄。"
+        }
+      },
+      "podSecurity": "privileged",
+      "summary": "Zeabur Builder: a ClusterRole that manages Builds, BuildRuns and Jobs in every namespace; reads Pods, Namespaces and ServiceAccounts; reads, creates, updates and deletes Secrets in every namespace (the Git credentials Builds name, and the copies it puts in build namespaces), and reads the zot token signer. Runs one privileged buildkitd per building namespace in its own namespace, with a user namespace and an egress policy. An admission policy limits the Jobs and StatefulSets it can create. zot: no RBAC, a ServiceAccount without roles; serves the OCI registry API over TLS on port 5000 inside the cluster. zot-node: a DaemonSet that runs as root on every node, without capabilities, and writes zot's address and CA into the container runtime's registry directory under /var/lib.\n"
+    }
+  },
+  "measurements": [
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "zot-node",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zeabur-builder",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zot",
+          "kind": "StatefulSet",
+          "memory": "49Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "zot",
+          "version": "0.2.2"
+        },
+        {
+          "release": "builder",
+          "version": "0.4.0"
+        }
+      ],
+      "sourceDigest": "h1:sPEbE2JHUKOHnaLUKQXnOpyRI/QwTZDFlky0Okduc40=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "zot-node",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zeabur-builder",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zot",
+          "kind": "StatefulSet",
+          "memory": "49Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "zot",
+          "version": "0.2.2"
+        },
+        {
+          "release": "builder",
+          "version": "0.4.0"
+        }
+      ],
+      "sourceDigest": "h1:sPEbE2JHUKOHnaLUKQXnOpyRI/QwTZDFlky0Okduc40=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "zot-node",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zeabur-builder",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zot",
+          "kind": "StatefulSet",
+          "memory": "50Mi",
+          "cpu": "3m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "zot",
+          "version": "0.2.2"
+        },
+        {
+          "release": "builder",
+          "version": "0.4.0"
+        }
+      ],
+      "sourceDigest": "h1:sPEbE2JHUKOHnaLUKQXnOpyRI/QwTZDFlky0Okduc40=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "zot-node",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zeabur-builder",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zot",
+          "kind": "StatefulSet",
+          "memory": "49Mi",
+          "cpu": "3m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "zot",
+          "version": "0.2.2"
+        },
+        {
+          "release": "builder",
+          "version": "0.4.0"
+        }
+      ],
+      "sourceDigest": "h1:sPEbE2JHUKOHnaLUKQXnOpyRI/QwTZDFlky0Okduc40=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "zot-node",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zeabur-builder",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zot",
+          "kind": "StatefulSet",
+          "memory": "49Mi",
+          "cpu": "3m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "zot",
+          "version": "0.2.2"
+        },
+        {
+          "release": "builder",
+          "version": "0.4.0"
+        }
+      ],
+      "sourceDigest": "h1:sPEbE2JHUKOHnaLUKQXnOpyRI/QwTZDFlky0Okduc40=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "zot-node",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zeabur-builder",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zot",
+          "kind": "StatefulSet",
+          "memory": "48Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "zot",
+          "version": "0.2.2"
+        },
+        {
+          "release": "builder",
+          "version": "0.4.0"
+        }
+      ],
+      "sourceDigest": "h1:sPEbE2JHUKOHnaLUKQXnOpyRI/QwTZDFlky0Okduc40=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "zot-node",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zeabur-builder",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zot",
+          "kind": "StatefulSet",
+          "memory": "49Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "zot",
+          "version": "0.2.2"
+        },
+        {
+          "release": "builder",
+          "version": "0.4.0"
+        }
+      ],
+      "sourceDigest": "h1:sPEbE2JHUKOHnaLUKQXnOpyRI/QwTZDFlky0Okduc40=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "zot-node",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zeabur-builder",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zot",
+          "kind": "StatefulSet",
+          "memory": "49Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "zot",
+          "version": "0.2.2"
+        },
+        {
+          "release": "builder",
+          "version": "0.4.0"
+        }
+      ],
+      "sourceDigest": "h1:sPEbE2JHUKOHnaLUKQXnOpyRI/QwTZDFlky0Okduc40=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "zot-node",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zeabur-builder",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zot",
+          "kind": "StatefulSet",
+          "memory": "48Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "zot",
+          "version": "0.2.2"
+        },
+        {
+          "release": "builder",
+          "version": "0.4.0"
+        }
+      ],
+      "sourceDigest": "h1:sPEbE2JHUKOHnaLUKQXnOpyRI/QwTZDFlky0Okduc40=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "zot-node",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zeabur-builder",
+          "kind": "Deployment",
+          "memory": "3Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "zot",
+          "kind": "StatefulSet",
+          "memory": "50Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "zot",
+          "version": "0.2.2"
+        },
+        {
+          "release": "builder",
+          "version": "0.4.0"
+        }
+      ],
+      "sourceDigest": "h1:sPEbE2JHUKOHnaLUKQXnOpyRI/QwTZDFlky0Okduc40=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

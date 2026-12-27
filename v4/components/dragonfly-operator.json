@@ -1,0 +1,399 @@
+{
+  "id": "dragonfly-operator",
+  "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v4",
+    "detection": {
+      "crds": [
+        "dragonflies.dragonflydb.io"
+      ],
+      "helmCharts": [
+        "dragonfly-operator"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/name": "dragonfly-operator"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.34.0-0",
+    "leftovers": [
+      "customresourcedefinitions"
+    ],
+    "metadata": {
+      "homepage": "https://www.dragonflydb.io/docs/managing-dragonfly/operator/installation",
+      "license": "Apache-2.0 AND BUSL-1.1",
+      "locales": {
+        "zh-CN": {
+          "summary": "运行与 Redis 兼容的 Dragonfly，支持副本和快照，但不是开源许可。"
+        },
+        "zh-TW": {
+          "summary": "執行與 Redis 相容的 Dragonfly，支援副本和快照，但不是開放原始碼授權。"
+        }
+      },
+      "name": "Dragonfly Operator",
+      "summary": "Runs Dragonfly, a Redis-compatible store, with replicas and snapshots, under a licence that is not open source."
+    },
+    "provides": {
+      "capability": "databases"
+    },
+    "releases": [
+      {
+        "chart": "oci://ghcr.io/dragonflydb/dragonfly-operator/helm/dragonfly-operator",
+        "chartDigest": "sha256:c1a84b25795fe9254358cf9dd6c216658c89422d1c1e85df86f1d23628116db9",
+        "name": "dragonfly-operator",
+        "namespace": "dragonfly-operator-system",
+        "type": "helm",
+        "values": {
+          "crds": {
+            "keep": true
+          },
+          "dragonflyImage": "docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.1@sha256:5fb33b152ccf54d304e1914cb6b94e0a18f06a70140762f50ed51a63de49c858",
+          "manager": {
+            "image": {
+              "repository": "docker.dragonflydb.io/dragonflydb/operator",
+              "tag": "v1.9.0@sha256:f8e9af77aaa4d82714eea7cf919c1ae2250eef7502b4cfd9f8a975854d2a00e5"
+            },
+            "resources": {
+              "limits": {
+                "memory": "256Mi"
+              },
+              "requests": {
+                "cpu": "10m",
+                "memory": "64Mi"
+              }
+            }
+          },
+          "podSecurityContext": {
+            "runAsNonRoot": true,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "rbacProxy": {
+            "image": {
+              "repository": "quay.io/brancz/kube-rbac-proxy",
+              "tag": "v0.23.1@sha256:c280684dd23793fb2f287d1f4efc84b7800b3e01205d770b98694827bfe514cb"
+            },
+            "resources": {
+              "limits": {
+                "memory": "128Mi"
+              },
+              "requests": {
+                "cpu": "5m",
+                "memory": "32Mi"
+              }
+            }
+          }
+        },
+        "version": "v1.9.0"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "在所有命名空间管理 Dragonfly 对象的 Pod、StatefulSet、Service 和 PDB。"
+        },
+        "zh-TW": {
+          "summary": "在所有命名空間管理 Dragonfly 物件的 Pod、StatefulSet、Service 和 PDB。"
+        }
+      },
+      "podSecurity": "restricted",
+      "summary": "Manages pods, StatefulSets, Services and PDBs for Dragonfly objects in every namespace."
+    }
+  },
+  "measurements": [
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly-operator",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "dragonfly-operator",
+          "version": "v1.9.0"
+        }
+      ],
+      "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly-operator",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "dragonfly-operator",
+          "version": "v1.9.0"
+        }
+      ],
+      "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly-operator",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "dragonfly-operator",
+          "version": "v1.9.0"
+        }
+      ],
+      "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly-operator",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "dragonfly-operator",
+          "version": "v1.9.0"
+        }
+      ],
+      "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly-operator",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "dragonfly-operator",
+          "version": "v1.9.0"
+        }
+      ],
+      "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly-operator",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "dragonfly-operator",
+          "version": "v1.9.0"
+        }
+      ],
+      "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly-operator",
+          "kind": "Deployment",
+          "memory": "19Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "dragonfly-operator",
+          "version": "v1.9.0"
+        }
+      ],
+      "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly-operator",
+          "kind": "Deployment",
+          "memory": "20Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "dragonfly-operator",
+          "version": "v1.9.0"
+        }
+      ],
+      "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly-operator",
+          "kind": "Deployment",
+          "memory": "22Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "dragonfly-operator",
+          "version": "v1.9.0"
+        }
+      ],
+      "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "dragonfly-operator",
+          "kind": "Deployment",
+          "memory": "21Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "dragonfly-operator",
+          "version": "v1.9.0"
+        }
+      ],
+      "sourceDigest": "h1:bnUF4MibJKAYrXJXuquCPMj3xHm6tpJ9TWinbqx3Mpw=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

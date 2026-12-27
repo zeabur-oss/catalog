@@ -1,0 +1,812 @@
+{
+  "id": "crowdsec",
+  "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v4",
+    "contributes": [
+      {
+        "target": {
+          "component": "traefik",
+          "release": "traefik"
+        },
+        "values": {
+          "accessLog": {
+            "enabled": true,
+            "fields": {
+              "defaultMode": "drop",
+              "headers": {
+                "defaultMode": "drop",
+                "names": {
+                  "User-Agent": "keep"
+                }
+              },
+              "names": {
+                "ClientHost": "keep",
+                "DownstreamContentSize": "keep",
+                "DownstreamStatus": "keep",
+                "Duration": "keep",
+                "RequestContentSize": "keep",
+                "RequestHost": "keep",
+                "RequestMethod": "keep",
+                "RequestPath": "keep",
+                "RequestProtocol": "keep",
+                "RouterName": "keep",
+                "StartUTC": "keep"
+              },
+              "queryParameters": {
+                "defaultMode": "drop"
+              }
+            },
+            "format": "json"
+          },
+          "experimental": {
+            "plugins": {
+              "crowdsec-bouncer": {
+                "moduleName": "github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin",
+                "version": "v1.8.5"
+              }
+            }
+          },
+          "ports": {
+            "web": {
+              "http": {
+                "middlewares": [
+                  "crowdsec-bouncer@kubernetescrd"
+                ]
+              }
+            },
+            "websecure": {
+              "http": {
+                "middlewares": [
+                  "crowdsec-bouncer@kubernetescrd"
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "detection": {
+      "helmCharts": [
+        "crowdsec"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "k8s-app": "crowdsec",
+            "type": "lapi"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "inputs": [
+      {
+        "description": "The Traefik bouncer uses this key to call the CrowdSec local API.",
+        "generate": {
+          "bytes": 64,
+          "encoding": "hex",
+          "type": "random"
+        },
+        "label": "Bouncer key",
+        "locales": {
+          "zh-CN": {
+            "description": "Traefik bouncer 用这把密钥调用 CrowdSec 的本地 API。",
+            "label": "Bouncer 密钥"
+          },
+          "zh-TW": {
+            "description": "Traefik bouncer 用這把金鑰呼叫 CrowdSec 的本機 API。",
+            "label": "Bouncer 金鑰"
+          }
+        },
+        "name": "bouncerKey",
+        "schema": {
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "key",
+          "name": "crowdsec-bouncer-key",
+          "namespace": "crowdsec"
+        }
+      },
+      {
+        "description": "The local API (LAPI) signs agent sessions with this shared secret.",
+        "generate": {
+          "bytes": 64,
+          "encoding": "hex",
+          "type": "random"
+        },
+        "label": "Agent session secret",
+        "locales": {
+          "zh-CN": {
+            "description": "本地 API（LAPI）用这个共享密钥签署 agent 的会话。",
+            "label": "Agent 会话密钥"
+          },
+          "zh-TW": {
+            "description": "本機 API（LAPI）用這個共用密鑰簽署 agent 的工作階段。",
+            "label": "Agent 工作階段密鑰"
+          }
+        },
+        "name": "csLapiSecret",
+        "schema": {
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "csLapiSecret",
+          "name": "crowdsec-lapi",
+          "namespace": "crowdsec"
+        }
+      },
+      {
+        "description": "The chart's LAPI reads this token. Auto-registration is off, so nothing uses it.",
+        "generate": {
+          "bytes": 64,
+          "encoding": "hex",
+          "type": "random"
+        },
+        "label": "Registration token",
+        "locales": {
+          "zh-CN": {
+            "description": "LAPI 会读取这个令牌。自动注册已关闭，所以目前没有用到。",
+            "label": "注册令牌"
+          },
+          "zh-TW": {
+            "description": "LAPI 會讀取這個權杖。自動註冊已關閉，所以目前沒有用到。",
+            "label": "註冊權杖"
+          }
+        },
+        "name": "registrationToken",
+        "schema": {
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "registrationToken",
+          "name": "crowdsec-lapi",
+          "namespace": "crowdsec"
+        }
+      },
+      {
+        "description": "Attackers get a 403 page from every site. Turn it off to only record them, for example to check first that no real visitor would be blocked.",
+        "label": "Block attackers",
+        "locales": {
+          "zh-CN": {
+            "description": "攻击者访问任何网站都会看到 403。关闭后只记录、不封禁，可以先观察会不会误拦正常访客。",
+            "label": "封禁攻击者"
+          },
+          "zh-TW": {
+            "description": "攻擊者連到任何網站都會看到 403。關閉後只記錄、不封鎖，可以先觀察會不會誤擋正常訪客。",
+            "label": "封鎖攻擊者"
+          }
+        },
+        "name": "block",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/plugin/crowdsec-bouncer/enabled",
+                "value": "$value"
+              }
+            ],
+            "release": "bouncer-middleware",
+            "target": {
+              "group": "traefik.io",
+              "kind": "Middleware",
+              "name": "bouncer"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      {
+        "description": "Your office or home, for example. Requests from them always pass, even when CrowdSec takes them for an attack.",
+        "label": "Addresses never blocked",
+        "locales": {
+          "zh-CN": {
+            "description": "例如公司或家里的 IP。即使 CrowdSec 判断是攻击，来自这些地址的请求也会通过。",
+            "label": "永不封禁的地址"
+          },
+          "zh-TW": {
+            "description": "例如公司或家裡的 IP。就算 CrowdSec 判斷是攻擊，來自這些位址的請求也會通過。",
+            "label": "永不封鎖的位址"
+          }
+        },
+        "name": "neverBlock",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/spec/plugin/crowdsec-bouncer/clientTrustedIPs",
+                "value": "$value"
+              }
+            ],
+            "release": "bouncer-middleware",
+            "target": {
+              "group": "traefik.io",
+              "kind": "Middleware",
+              "name": "bouncer"
+            }
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": [],
+          "items": {
+            "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}(/([1-9]|[12][0-9]|3[0-2]))?|(([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,7}:|([0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,5}(:[0-9A-Fa-f]{1,4}){1,2}|([0-9A-Fa-f]{1,4}:){1,4}(:[0-9A-Fa-f]{1,4}){1,3}|([0-9A-Fa-f]{1,4}:){1,3}(:[0-9A-Fa-f]{1,4}){1,4}|([0-9A-Fa-f]{1,4}:){1,2}(:[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(:[0-9A-Fa-f]{1,4}){1,6}|:(:[0-9A-Fa-f]{1,4}){1,7})(/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))?)$",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      }
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.34.0-0",
+    "leftovers": [
+      "persistentvolumeclaims"
+    ],
+    "metadata": {
+      "homepage": "https://www.crowdsec.net",
+      "license": "MIT",
+      "locales": {
+        "zh-CN": {
+          "summary": "在暴力破解和扫描碰到服务之前就拦下来。"
+        },
+        "zh-TW": {
+          "summary": "在暴力破解和掃描碰到服務之前就擋下來。"
+        }
+      },
+      "name": "CrowdSec",
+      "summary": "Blocks brute-force attempts and scanners before they reach your services."
+    },
+    "provides": {
+      "capability": "intrusion-prevention"
+    },
+    "releases": [
+      {
+        "manifests": "apiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata: {name: crowdsec-selfsigned, namespace: crowdsec}\nspec: {selfSigned: {}}\n---\napiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata: {name: crowdsec-ca, namespace: crowdsec}\nspec:\n  isCA: true\n  commonName: crowdsec-ca\n  secretName: crowdsec-ca\n  # Ten years, like the certificates it signs.\n  duration: 87600h\n  renewBefore: 720h\n  privateKey: {algorithm: ECDSA, size: 256}\n  issuerRef: {name: crowdsec-selfsigned, kind: Issuer}\n---\napiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata: {name: crowdsec-ca, namespace: crowdsec}\nspec:\n  ca: {secretName: crowdsec-ca}\n",
+        "name": "ca",
+        "namespace": "crowdsec",
+        "type": "inline"
+      },
+      {
+        "chart": "oci://ghcr.io/crowdsecurity/helm-charts/crowdsec",
+        "chartDigest": "sha256:cae3cb95b97e0e4de1e19060adf7ebe7ece799b9a0a9620294e2118a9822178b",
+        "name": "crowdsec",
+        "namespace": "crowdsec",
+        "type": "helm",
+        "values": {
+          "agent": {
+            "acquisition": [
+              {
+                "namespace": "traefik",
+                "podName": "traefik-*",
+                "program": "traefik"
+              },
+              {
+                "namespace": "kube-system",
+                "podName": "traefik-*",
+                "program": "traefik"
+              },
+              {
+                "namespace": "kube-system",
+                "podName": "rke2-traefik-*",
+                "program": "traefik"
+              }
+            ],
+            "env": [
+              {
+                "name": "COLLECTIONS",
+                "value": "crowdsecurity/traefik"
+              }
+            ],
+            "resources": {
+              "limits": {
+                "memory": "192Mi"
+              },
+              "requests": {
+                "cpu": "20m",
+                "memory": "48Mi"
+              }
+            },
+            "wait_for_lapi": {
+              "image": {
+                "repository": "crowdsecurity/crowdsec",
+                "tag": "v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42"
+              }
+            }
+          },
+          "config": {
+            "config.yaml.local": "db_config:\n  flush:\n    agents_autodelete:\n      # Deletes the machine a restarted agent leaves behind.\n      cert: 7d\n",
+            "parsers": {
+              "s02-enrich": {
+                "shared-address-space.yaml": "name: zeabur/shared-address-space\ndescription: Never ban RFC 6598 shared address space (100.64.0.0/10).\nwhitelist:\n  reason: node, tailnet or source-NAT address\n  cidr: [\"100.64.0.0/10\"]\n"
+              }
+            }
+          },
+          "container_runtime": "containerd",
+          "image": {
+            "repository": "crowdsecurity/crowdsec",
+            "tag": "v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42"
+          },
+          "lapi": {
+            "env": [
+              {
+                "name": "DISABLE_ONLINE_API",
+                "value": "true"
+              },
+              {
+                "name": "BOUNCER_KEY_traefik",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "key",
+                    "name": "crowdsec-bouncer-key"
+                  }
+                }
+              }
+            ],
+            "persistentVolume": {
+              "config": {
+                "enabled": false
+              },
+              "data": {
+                "enabled": true
+              }
+            },
+            "resources": {
+              "limits": {
+                "memory": "256Mi"
+              },
+              "requests": {
+                "cpu": "20m",
+                "memory": "64Mi"
+              }
+            }
+          },
+          "secrets": {
+            "externalSecret": {
+              "name": "crowdsec-lapi"
+            }
+          },
+          "tls": {
+            "certManager": {
+              "duration": "87600h",
+              "issuerRef": {
+                "kind": "Issuer",
+                "name": "crowdsec-ca"
+              },
+              "renewBefore": "720h",
+              "secretTemplate": {
+                "labels": {
+                  "app.kubernetes.io/part-of": "crowdsec"
+                }
+              }
+            },
+            "enabled": true
+          }
+        },
+        "version": "0.24.3"
+      },
+      {
+        "manifests": "# Referenced from Traefik's entrypoints as crowdsec-bouncer@kubernetescrd.\napiVersion: traefik.io/v1alpha1\nkind: Middleware\nmetadata:\n  name: bouncer\n  namespace: crowdsec\nspec:\n  plugin:\n    crowdsec-bouncer:\n      # Off, requests pass and CrowdSec still records its decisions.\n      enabled: true\n      clientTrustedIPs: []\n      # Local copy of decisions; requests never wait on LAPI.\n      crowdsecMode: stream\n      crowdsecLapiScheme: https\n      crowdsecLapiHost: crowdsec-service.crowdsec.svc.cluster.local:8080\n      # The CA from the ca release, which signs the LAPI certificate.\n      crowdsecLapiTlsCertificateAuthority: urn:k8s:secret:crowdsec-lapi-tls:ca.crt\n      # Read from the Secret in the Middleware's namespace.\n      crowdsecLapiKey: urn:k8s:secret:crowdsec-bouncer-key:key\n      # Fail open: if LAPI is unreachable, keep serving traffic.\n      updateMaxFailure: -1\n",
+        "name": "bouncer-middleware",
+        "namespace": "crowdsec",
+        "type": "inline"
+      }
+    ],
+    "requires": [
+      {
+        "component": "traefik"
+      },
+      {
+        "capability": "certificates"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "Agent 对节点日志文件只有读取权限。它的证书授予机器发送和读取告警、删除处置决策的权限。"
+        },
+        "zh-TW": {
+          "summary": "Agent 只能讀取節點的日誌檔。它的憑證授予機器傳送和讀取警示、刪除處置決策的權限。"
+        }
+      },
+      "podSecurity": "privileged",
+      "summary": "The agent reads node log files read-only. Its certificate gives a machine's rights to send and read alerts and to delete decisions.\n"
+    }
+  },
+  "measurements": [
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "41Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.3"
+        }
+      ],
+      "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "1Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "41Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.3"
+        }
+      ],
+      "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "44Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "41Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.3"
+        }
+      ],
+      "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "43Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "40Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.3"
+        }
+      ],
+      "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "48Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "42Mi",
+          "cpu": "0"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.3"
+        }
+      ],
+      "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "45Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "41Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.3"
+        }
+      ],
+      "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "44Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "42Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.3"
+        }
+      ],
+      "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "45Mi",
+          "cpu": "1m"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "40Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.3"
+        }
+      ],
+      "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "42Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "40Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.3"
+        }
+      ],
+      "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "crowdsec-agent",
+          "kind": "DaemonSet",
+          "memory": "47Mi",
+          "cpu": "0"
+        },
+        {
+          "workload": "crowdsec-lapi",
+          "kind": "Deployment",
+          "memory": "41Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "crowdsec",
+          "version": "0.24.3"
+        }
+      ],
+      "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU=",
+      "dependencies": {
+        "cert-manager": "h1:gF7u562tWYxW56dSYYCO5Xszb0uO65SkL8gWjCEJ9fI=",
+        "traefik": "h1:qBygifcoJyoSvR6lRexjDH2FV8nncdoAT4GJtvkF64o="
+      },
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}

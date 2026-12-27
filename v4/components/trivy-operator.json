@@ -1,0 +1,526 @@
+{
+  "id": "trivy-operator",
+  "sourceDigest": "h1:CozhK1O7BK8dsKarKHWVxu9Gw1on0tcnl4h438lsFHA=",
+  "declaration": {
+    "apiVersion": "catalog.zeabur.com/v4",
+    "detection": {
+      "crds": [
+        "vulnerabilityreports.aquasecurity.github.io"
+      ],
+      "helmCharts": [
+        "trivy-operator"
+      ],
+      "workloads": [
+        {
+          "kind": "Deployment",
+          "labels": {
+            "app.kubernetes.io/name": "trivy-operator"
+          }
+        }
+      ]
+    },
+    "distributions": [
+      "k3s",
+      "rke2",
+      "kubesolo"
+    ],
+    "inputs": [
+      {
+        "description": "The vulnerabilities that show up. Fewer severities mean less to look through.",
+        "label": "Severities to report",
+        "locales": {
+          "zh-CN": {
+            "description": "要列出哪些程度的漏洞。选得越少，要看的越少。",
+            "label": "报告的严重程度"
+          },
+          "zh-TW": {
+            "description": "要列出哪些程度的弱點。選得越少，要看的越少。",
+            "label": "回報的嚴重程度"
+          }
+        },
+        "name": "severity",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/trivy/severity",
+                "value": "$value"
+              }
+            ],
+            "release": "trivy-operator"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "MEDIUM,HIGH,CRITICAL",
+          "enum": [
+            "CRITICAL",
+            "HIGH,CRITICAL",
+            "MEDIUM,HIGH,CRITICAL",
+            "LOW,MEDIUM,HIGH,CRITICAL"
+          ],
+          "type": "string"
+        }
+      }
+    ],
+    "internalCRDs": [
+      "vulnerabilityreports.aquasecurity.github.io"
+    ],
+    "kind": "Component",
+    "kubeVersion": ">=1.34.0-0",
+    "leftovers": [
+      "customresourcedefinitions"
+    ],
+    "metadata": {
+      "homepage": "https://aquasecurity.github.io/trivy-operator/",
+      "license": "Apache-2.0",
+      "locales": {
+        "zh-CN": {
+          "summary": "扫描运行中的镜像和配置，找出已知漏洞。"
+        },
+        "zh-TW": {
+          "summary": "掃描執行中的映像檔與設定，找出已知弱點。"
+        }
+      },
+      "name": "Trivy Operator",
+      "summary": "Scans running images and settings for known vulnerabilities."
+    },
+    "provides": {
+      "capability": "vulnerability-scanning"
+    },
+    "releases": [
+      {
+        "name": "trivy-operator-crds",
+        "namespace": "trivy-system",
+        "type": "manifest",
+        "urlDigests": [
+          "sha256:43d7eee869b4ecccf92abbc023799fe7373504fec0766ee07f75f86cae0771dd",
+          "sha256:8f65fcf11110b9b1d32b8c9b346649a9e6337d149988977b7927c330507d5fe9",
+          "sha256:5fcca8034198a2da7b367f781ab8c179ee8245b18628bc2e484a08dd994c6ff8",
+          "sha256:f55d6fa1da58032c313e1118ca4677bf251ef7d10c23b828783793a1395f6bdb",
+          "sha256:468e94b5bf636770fbcf91b5641a10a5fe1e028061d767be4f49341fb196df59",
+          "sha256:f1eca94b114aeaddbf98398ab4bfb7dbf91b03f00ca150327d71eb4e89103157",
+          "sha256:f897f1d0e53f6a74f09b400e9c883c2c3d893eb540a0467b3f5bc9e8e7ca2e1c",
+          "sha256:8a6ec97078f86a20bd3ab28dcaf74afdde25d4ab6ff2f5820ccd51626a6b77af",
+          "sha256:3da034233fd1235d596363efddfb34124831089fa349b0534fada0be4d0c924d",
+          "sha256:2c3c1b937acf022182a11dbeddc122bd82632e28022b55bc8dc10626ab60529a",
+          "sha256:dfcba10c6676523bd5df03857b118d70b5077da5b5d1882bb5dbe8d1a5663ad3",
+          "sha256:9d5315dba7a0545c3fe78cbc44a9b70a10e011ad55232d297fc8a54b04aca3c8"
+        ],
+        "urls": [
+          "https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clustercompliancereports.yaml",
+          "https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clusterconfigauditreports.yaml",
+          "https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clusterinfraassessmentreports.yaml",
+          "https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clusterrbacassessmentreports.yaml",
+          "https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clustersbomreports.yaml",
+          "https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_clustervulnerabilityreports.yaml",
+          "https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_configauditreports.yaml",
+          "https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_exposedsecretreports.yaml",
+          "https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_infraassessmentreports.yaml",
+          "https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_rbacassessmentreports.yaml",
+          "https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_sbomreports.yaml",
+          "https://raw.githubusercontent.com/aquasecurity/trivy-operator/v{version}/deploy/helm/crds/aquasecurity.github.io_vulnerabilityreports.yaml"
+        ],
+        "version": "0.37.0"
+      },
+      {
+        "chart": "trivy-operator",
+        "chartDigest": "sha256:4a0ba2c97dd546fad3d4cd13ebe8139b007876a30904ad50e92b779017bd8aca",
+        "name": "trivy-operator",
+        "namespace": "trivy-system",
+        "repo": "https://aquasecurity.github.io/helm-charts",
+        "type": "helm",
+        "values": {
+          "image": {
+            "registry": "mirror.gcr.io",
+            "repository": "aquasec/trivy-operator",
+            "tag": "0.37.0@sha256:4dfe61ed257069e865b695f4bf9b7a03c858507aa14a281358902c7716048a46"
+          },
+          "operator": {
+            "accessGlobalSecretsAndServiceAccount": false,
+            "clusterComplianceEnabled": false,
+            "infraAssessmentScannerEnabled": false,
+            "rbacAssessmentScannerEnabled": false,
+            "sbomGenerationEnabled": false,
+            "scanJobsConcurrentLimit": 1
+          },
+          "podAnnotations": {
+            "oss-catalog.zeabur.com/scan-jobs": "restricted"
+          },
+          "podSecurityContext": {
+            "runAsNonRoot": true,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "resources": {
+            "limits": {
+              "memory": "512Mi"
+            },
+            "requests": {
+              "cpu": "20m",
+              "memory": "64Mi"
+            }
+          },
+          "trivy": {
+            "configFile": {
+              "cache": {
+                "backend": "memory"
+              }
+            },
+            "ignoreUnfixed": true,
+            "severity": "MEDIUM,HIGH,CRITICAL"
+          },
+          "trivyOperator": {
+            "scanJobPodTemplatePodSecurityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 10000,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            }
+          }
+        },
+        "version": "0.39.0"
+      }
+    ],
+    "security": {
+      "locales": {
+        "zh-CN": {
+          "summary": "读取整个集群的工作负载，运行扫描 Job，并将报告写入工作负载所在的命名空间。"
+        },
+        "zh-TW": {
+          "summary": "讀取整個叢集的工作負載，執行掃描 Job，並將報告寫入工作負載所在的命名空間。"
+        }
+      },
+      "podSecurity": "restricted",
+      "summary": "Reads workloads cluster-wide, runs scan Jobs and writes reports next to workloads."
+    }
+  },
+  "measurements": [
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "96Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator-crds",
+          "version": "0.37.0"
+        },
+        {
+          "release": "trivy-operator",
+          "version": "0.39.0"
+        }
+      ],
+      "sourceDigest": "h1:CozhK1O7BK8dsKarKHWVxu9Gw1on0tcnl4h438lsFHA=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "k3s",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+k3s1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "96Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator-crds",
+          "version": "0.37.0"
+        },
+        {
+          "release": "trivy-operator",
+          "version": "0.39.0"
+        }
+      ],
+      "sourceDigest": "h1:CozhK1O7BK8dsKarKHWVxu9Gw1on0tcnl4h438lsFHA=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "90Mi",
+          "cpu": "2m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator-crds",
+          "version": "0.37.0"
+        },
+        {
+          "release": "trivy-operator",
+          "version": "0.39.0"
+        }
+      ],
+      "sourceDigest": "h1:CozhK1O7BK8dsKarKHWVxu9Gw1on0tcnl4h438lsFHA=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "98Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator-crds",
+          "version": "0.37.0"
+        },
+        {
+          "release": "trivy-operator",
+          "version": "0.39.0"
+        }
+      ],
+      "sourceDigest": "h1:CozhK1O7BK8dsKarKHWVxu9Gw1on0tcnl4h438lsFHA=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "99Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator-crds",
+          "version": "0.37.0"
+        },
+        {
+          "release": "trivy-operator",
+          "version": "0.39.0"
+        }
+      ],
+      "sourceDigest": "h1:CozhK1O7BK8dsKarKHWVxu9Gw1on0tcnl4h438lsFHA=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kind",
+      "nodes": 3,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.0",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "90Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator-crds",
+          "version": "0.37.0"
+        },
+        {
+          "release": "trivy-operator",
+          "version": "0.39.0"
+        }
+      ],
+      "sourceDigest": "h1:CozhK1O7BK8dsKarKHWVxu9Gw1on0tcnl4h438lsFHA=",
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "99Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator-crds",
+          "version": "0.37.0"
+        },
+        {
+          "release": "trivy-operator",
+          "version": "0.39.0"
+        }
+      ],
+      "sourceDigest": "h1:CozhK1O7BK8dsKarKHWVxu9Gw1on0tcnl4h438lsFHA=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "kubesolo",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.36.6",
+      "distributionVersion": "v1.3.2",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "95Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator-crds",
+          "version": "0.37.0"
+        },
+        {
+          "release": "trivy-operator",
+          "version": "0.39.0"
+        }
+      ],
+      "sourceDigest": "h1:CozhK1O7BK8dsKarKHWVxu9Gw1on0tcnl4h438lsFHA=",
+      "addOns": {
+        "helm-controller": "v0.17.11"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "amd64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "100Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator-crds",
+          "version": "0.37.0"
+        },
+        {
+          "release": "trivy-operator",
+          "version": "0.39.0"
+        }
+      ],
+      "sourceDigest": "h1:CozhK1O7BK8dsKarKHWVxu9Gw1on0tcnl4h438lsFHA=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    },
+    {
+      "distribution": "rke2",
+      "nodes": 1,
+      "platform": {
+        "os": "linux",
+        "architecture": "arm64"
+      },
+      "kubernetesVersion": "v1.37.4",
+      "distributionVersion": "v1.37.4+rke2r1",
+      "result": "passed",
+      "pods": [
+        {
+          "workload": "trivy-operator",
+          "kind": "Deployment",
+          "memory": "105Mi",
+          "cpu": "1m"
+        }
+      ],
+      "versions": [
+        {
+          "release": "trivy-operator-crds",
+          "version": "0.37.0"
+        },
+        {
+          "release": "trivy-operator",
+          "version": "0.39.0"
+        }
+      ],
+      "sourceDigest": "h1:CozhK1O7BK8dsKarKHWVxu9Gw1on0tcnl4h438lsFHA=",
+      "addOns": {
+        "local-path-provisioner": "v0.0.39"
+      },
+      "measuredOn": "2026-12-27"
+    }
+  ],
+  "readmes": [
+    "en",
+    "zh-CN",
+    "zh-TW"
+  ]
+}
