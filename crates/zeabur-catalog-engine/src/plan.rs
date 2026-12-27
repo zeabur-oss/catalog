@@ -301,11 +301,22 @@ pub enum PlanError {
         /// The object, as `Kind name`.
         object: String,
     },
-    /// A Helm release of the component's chart exists, and no `HelmChart` of the engine made
-    /// it: removing the chart would uninstall someone else's release. Helm also refuses to
-    /// install under the name of a release that it uninstalled with `--keep-history`.
-    #[error("Helm has a release of {0}, or its kept history, and the engine did not make it")]
+    /// Removing the chart would uninstall someone else's Helm release.
+    #[error("Helm has a release of {0} that the engine did not install")]
     ReleaseElsewhere(String),
+    /// The helm-controller Job runs `helm install` without `--replace`, so Helm refuses a name
+    /// whose history it kept after `helm uninstall --keep-history`.
+    #[error(
+        "only the Helm history of {release} in {namespace} remains for {component}. Remove it with `helm uninstall {release} -n {namespace}`"
+    )]
+    ReleaseHistory {
+        /// The component.
+        component: String,
+        /// The Helm release name.
+        release: String,
+        /// The namespace of the release.
+        namespace: String,
+    },
     /// A release is left out because another installation has its CRDs, and one of those CRDs
     /// is older than the release's.
     #[error(
@@ -757,37 +768,43 @@ impl<'a> World<'a> {
         })
     }
 
-    /// Refuses a Helm release of the same name that no `HelmChart` of the engine made: removing
-    /// the chart would uninstall someone else's release. `charts` are the steps, as
-    /// `(component, release)`, whose `HelmChart` the engine wrote: each release is checked on its
-    /// own, as a component can have one release from the engine and another from `helm`.
+    /// Refuses a release name held by another installation or its history. `charts` are the steps,
+    /// as `(component, release)`, whose `HelmChart` the engine wrote: each release is checked on
+    /// its own, as a component can have one release from the engine and another from `helm`.
     fn refuse_releases_elsewhere(
         &self,
         steps: &[Step],
         charts: &BTreeSet<(String, String)>,
     ) -> Result<(), PlanError> {
         let cluster = &self.facts.cluster;
-        let elsewhere = steps.iter().find(|step| {
-            let Some(file) = self.snapshot.components.get(&step.component) else {
-                return false;
+        for step in steps {
+            if config_values(step).is_some()
+                || charts.contains(&(step.component.clone(), step.release.clone()))
+            {
+                continue;
+            }
+            let Some(release) = self
+                .snapshot
+                .components
+                .get(&step.component)
+                .and_then(|file| file.declaration.release(&step.release))
+                .and_then(Release::helm)
+            else {
+                continue;
             };
-            config_values(step).is_none()
-                && !charts.contains(&(step.component.clone(), step.release.clone()))
-                && file
-                    .declaration
-                    .releases
-                    .iter()
-                    .filter_map(Release::helm)
-                    .filter(|r| r.name == step.release)
-                    .map(|r| format!("{}/{}", r.namespace, r.helm_name()))
-                    .any(|name| {
-                        cluster.helm_releases.contains(&name)
-                            || cluster.uninstalled_releases.contains(&name)
-                    })
-        });
-        elsewhere.map_or(Ok(()), |step| {
-            Err(PlanError::ReleaseElsewhere(step.component.clone()))
-        })
+            let name = format!("{}/{}", release.namespace, release.helm_name());
+            if cluster.helm_releases.contains(&name) {
+                return Err(PlanError::ReleaseElsewhere(step.component.clone()));
+            }
+            if cluster.uninstalled_releases.contains(&name) {
+                return Err(PlanError::ReleaseHistory {
+                    component: step.component.clone(),
+                    release: release.helm_name().to_owned(),
+                    namespace: release.namespace.clone(),
+                });
+            }
+        }
+        Ok(())
     }
 
     /// One step of an install: how far it has come, its objects, and whether the engine wrote

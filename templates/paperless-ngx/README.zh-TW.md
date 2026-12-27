@@ -36,13 +36,17 @@ curl -H "Authorization: Token <token>" https://paperless.example.com/api/documen
 
 ### 備份資料
 
-Paperless-ngx 把紀錄存在 `paperless-ngx-db` 資料庫。在專案打開 `paperless-ngx-db`，到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。原始文件和封存文件放在磁碟區 `paperless-ngx-media`，掛載在 `/usr/src/paperless/media`。搜尋索引和分類模型放在磁碟區 `paperless-ngx-data`。用 `paperless-ngx` 服務的**檔案**分頁複製媒體磁碟區。資料夾很大時，改用 kubectl。`kubectl -n <namespace> get pods` 會列出副本名稱：
+Paperless-ngx 把紀錄存在 `paperless-ngx-db` 資料庫。原始文件和封存文件放在磁碟區 `paperless-ngx-media`，掛載在 `/usr/src/paperless/media`。搜尋索引和分類模型放在磁碟區 `paperless-ngx-data`。
 
-```sh
-kubectl -n <namespace> cp <replica>:/usr/src/paperless/media ./paperless-media
-```
+備份期間先停止 Paperless-ngx，讓檔案和資料庫的內容一致：
 
-`consume` 和 `export` 資料夾是暫時的，重新啟動後會是空的，請不要把檔案留在裡面。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+1. 到 `paperless-ngx` 的**設定** → **備份**，分別為兩個磁碟按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
+2. 到服務的**設定** → **副本與資源**，把**副本數**設為 0，或執行 `kubectl -n <namespace> scale deployment/paperless-ngx --replicas=0`。等服務停止後再繼續。
+3. 打開 `paperless-ngx-db`，按**更多** → **匯出**。
+4. 分別在兩個磁碟旁按**立即備份**。檢查並套用變更。等兩個磁碟都顯示**成功**。
+5. 全部備份完成後，把**副本數**調回 1。
+
+重新啟動後，`consume` 和 `export` 會清空。請不要把檔案留在裡面。資料庫和磁碟的排程備份在不同時間執行，內容可能對不起來。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
 
 ## 疑難排解
 

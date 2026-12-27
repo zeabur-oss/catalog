@@ -26,13 +26,17 @@ Mattermost 預設沒有郵件伺服器，設好之前，郵件邀請、重設密
 
 ### 備份資料
 
-Mattermost 把使用者、頻道和訊息存在 `mattermost-db` 資料庫。在專案打開 `mattermost-db`，到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。上傳的檔案放在磁碟區 `mattermost-data`，掛載在 `/mattermost/data`。用 `mattermost` 服務的**檔案**分頁複製。資料夾很大時，改用 kubectl。`kubectl -n <namespace> get pods` 會列出副本名稱：
+Mattermost 把使用者、頻道和訊息存在 `mattermost-db` 資料庫。上傳的檔案放在磁碟區 `mattermost-data`，掛載在 `/mattermost/data`。
 
-```sh
-kubectl -n <namespace> cp <replica>:/mattermost/data ./mattermost-data
-```
+備份期間先停止 Mattermost，讓檔案和資料庫的內容一致：
 
-詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+1. 到 `mattermost` 的**設定** → **備份**，按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
+2. 到服務的**設定** → **副本與資源**，把**副本數**設為 0，或執行 `kubectl -n <namespace> scale deployment/mattermost --replicas=0`。等服務停止後再繼續。
+3. 打開 `mattermost-db`，按**更多** → **匯出**。
+4. 在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
+5. 全部備份完成後，把**副本數**調回 1。
+
+資料庫和磁碟的排程備份在不同時間執行，內容可能對不起來。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
 
 ## 疑難排解
 

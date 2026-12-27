@@ -904,7 +904,11 @@ fn an_uninstalled_release_does_not_run_and_keeps_its_name() {
     record(2, "uninstalled");
     assert_eq!(
         add_on(),
-        Err(PlanError::ReleaseElsewhere("keda".to_owned()))
+        Err(PlanError::ReleaseHistory {
+            component: "keda".to_owned(),
+            release: "keda".to_owned(),
+            namespace: "keda".to_owned(),
+        })
     );
 }
 

@@ -72,7 +72,7 @@ releases:
         backupStorageLocation: []
         # No node agent, so no volume copy.
         defaultVolumesToFsBackup: false
-      # CSI snapshots need per-driver setup; use file-system backups instead.
+      # CSI snapshots need per-driver setup; K8up copies the files on volumes.
       snapshotsEnabled: false
       resources:
         # Idle between backups; chart sets none.

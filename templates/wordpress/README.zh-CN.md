@@ -38,13 +38,17 @@
 
 ### 备份数据
 
-在 Zeabur 开源版打开 `mariadb` 数据库，到**备份** → **设置备份**，就能按计划备份到 S3 存储桶。要现在就拿一份数据，在数据库页面右上角点击**更多** → **导出**，浏览器会下载 `mariadb-dump --single-transaction` 生成、gzip 压缩的 SQL。详见[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+WordPress 把文章和设置存在 `mariadb` 数据库。`wordpress-data` 卷挂载在 `/var/www/html`。上传的文件、主题和插件都在其中的 `wp-content` 文件夹。
 
-上传的文件、主题和插件不在数据库里，而是在 `wordpress-data` 卷上，挂载在 `wordpress` 服务的 `/var/www/html`。请把 `wp-content` 和数据库转储文件一起备份。在 Zeabur 开源版可以用**文件**选项卡下载文件夹，但文件夹很大时可能超时。`wp-content` 很大时，改用 kubectl 流式输出：
+备份期间先停止 WordPress，确保文件和数据库的内容一致：
 
-```sh
-kubectl -n <namespace> exec deploy/wordpress -c wordpress -- tar czf - -C /var/www/html wp-content > wp-content.tar.gz
-```
+1. 进入 `wordpress` 的**设置** → **备份**，点击**备份这个磁盘**。这需要先安装 K8up，配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
+2. 进入服务的**设置** → **副本与资源**，将**副本数**设为 0，或运行 `kubectl -n <namespace> scale deployment/wordpress --replicas=0`。等服务停止后再继续。
+3. 打开 `mariadb`，点击**更多** → **导出**。
+4. 在磁盘旁点击**立即备份**。检查并应用更改。等磁盘显示**成功**。
+5. 全部备份完成后，将**副本数**改回 1。
+
+数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
 
 ## 故障排除
 
