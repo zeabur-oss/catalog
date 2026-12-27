@@ -3,13 +3,13 @@ title: 升级
 description: 把组件或模板升级到新的 catalog 版本，设置和 CRD 会怎么处理，以及如何回滚。
 ---
 
-catalog 的每个版本都固定了所有 chart 版本和镜像。要升级组件或模板，就是换到较新的 catalog 版本。Zeabur 开源版包含一个 catalog 版本，所以新版本会随 Zeabur 开源版升级而来。`zeaburctl` 也包含一个版本，请用和你的 Zeabur 开源版相同的版本。
+安装哪个版本的 chart 和镜像，由 catalog 版本决定。要升级组件或模板，就是换到较新的 catalog 版本。Zeabur 开源版包含一个 catalog 版本，所以新版本会随 Zeabur 开源版升级而来。`zeaburctl` 也包含一个版本，请用和你的 Zeabur 开源版相同的版本。
 
 ## 升级前
 
 若 Helm 设置里有 Velero 备份位置，先把 `configuration.backupStorageLocation` 改成 `[]`，再到“备份”页重填密钥，最后才升级，以免备份中断。Builder 若开启了 `agent.enabled`，升级前请先[保留 AI 构建器](https://oss.zeabur.com/docs/builder/operations/upgrade-ai-builder/)。
 
-1. 读组件的 README，以及已安装版本到新版本之间的上游发行说明。留意新的主版本，Zeabur 开源版会标示 **大版本**。
+1. 读组件的 README，以及已安装版本到新版本之间的上游发行说明。留意新的主版本，Zeabur 开源版会在组件列表中标注出来。
 2. 备份组件存放的数据，可以的话先在副本上演练升级。
 3. 确认集群状况正常：没有任何 `HelmChart` 的 Job 在失败，见[出问题时](troubleshoot.mdx)。
 
@@ -77,7 +77,7 @@ Helm 创建的 CRD，field manager 是 Helm。chart 是 catalog 自己装的，�
 
 ## 模板
 
-模板没有控制器替它升级：用较新的 `zeaburctl` 导出，和集群比较后应用。每次导出都会产生新的密码，所以不要把新的导出直接应用到运行中的应用。先从新的导出删掉产生的 Secret，再应用其余部分。
+从模板部署的应用不会自己换成新版模板：用较新的 `zeaburctl` 导出，和集群比较后应用。每次导出都会产生新的密码，所以不要把新的导出直接应用到运行中的应用。先从新的导出删掉产生的 Secret，再应用其余部分。
 
 已完成的设置 `Job` 不能换镜像：Kubernetes 会以 `field is immutable` 拒绝改它的 Pod 模板。新的导出若改了 `Job` 的镜像，先删掉已完成的 `Job` 再应用。`Job` 会再运行一次，所以先看它做什么，确认运行两次是安全的。
 

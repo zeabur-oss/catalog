@@ -16,11 +16,10 @@ apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: PostgreSQL
-  # renovate: depName=ghcr.io/cloudnative-pg/postgresql
-  version: "18-standard-trixie"     # the tag of the main image in manifests.yaml,
-                                    # or of the image of the default of an input,
-                                    # or, with an image catalog, the default of the input version
-                                    # or, for a Dragonfly without an image, the major of dragonflyImage
+  # Usually the tag of the main image, in manifests.yaml or in the default of an input, with
+  # "# renovate: depName=<image>" on the line above. With an image catalog, as here, the default
+  # of the input version. For a Dragonfly without an image, the major version of dragonflyImage.
+  version: "18"
   summary: A PostgreSQL 18 database.
   locales:
     zh-TW: {summary: "PostgreSQL 18 資料庫。"}
@@ -58,7 +57,7 @@ security: {...}      # summary, locales, risks and mitigations
 
 Put extra inputs, setup and functional checks in `crates/zeabur-catalog-e2e/src/templates/<id>.rs`. See [Template standards](./template-standards.mdx).
 
-`architectures` names the CPU architectures, `amd64` or `arm64`, that the template runs on, with the same rules as the [`architectures` of a component](./component-format.mdx). Without it, the template runs on each architecture that the catalog tests. For example, the Mattermost image has no `arm64` image, so `templates/mattermost/template.yaml` has `architectures: [amd64]`, and its Deployment and its Job have `nodeSelector: {kubernetes.io/arch: amd64}`.
+`architectures` names the CPU architectures, `amd64` or `arm64`, that the template runs on, with the same rules as the [`architectures` of a component](./component-format.mdx). Without it, the template runs on each architecture that the catalog tests. For example, the Mattermost image has no `arm64` image, so `templates/mattermost/template.yaml` has `architectures: [amd64]`, and its Deployment and its CloudNativePG `Cluster` have `nodeSelector: {kubernetes.io/arch: amd64}`.
 
 ## Services
 
@@ -93,9 +92,9 @@ Template patches omit `release`. A `secretRef` inherits the namespace and must o
 
 ## Inputs
 
-An input has a `schema` for its value and `patches` that put the value into the objects. A generated input has `generate` and `secretRef` in their place, and patches nothing.
+An input has a `schema` for its value and `patches` that put the value into the objects. A generated input has `generate` and `secretRef` in place of `patches`, and its `schema` has `type: string`.
 
-`schema` is a JSON Schema with only these keywords: `type` (`string`, `integer`, `boolean` or `array`), `items`, `enum`, `pattern`, `maxLength`, `minimum`, `maximum` and `default`. A `pattern` starts with `^`, and uses only the syntax that [How clients render templates](template-clients.mdx) lists. A form shows an input with `enum` as a list of choices. A list has the type of its strings, integers or booleans in `items`, and strings that are namespace names have `format: namespace` there, such as `{type: array, items: {type: string, format: namespace}}`. A form shows them as a choice of projects. Strings may have a `pattern` in `items`, which each of them matches.
+`schema` is a JSON Schema with only these keywords: `type` (`string`, `integer`, `boolean` or `array`), `items`, `enum`, `pattern`, `maxLength`, `minimum`, `maximum` and `default`. A `pattern` starts with `^` and ends with `$`, and uses only the syntax that [How clients render templates](template-clients.mdx) lists. A form shows an input with `enum` as a list of choices. A list has the type of its strings, integers or booleans in `items`, and strings that are namespace names have `format: namespace` there, such as `{type: array, items: {type: string, format: namespace}}`. A form shows them as a choice of projects. Strings may have a `pattern` in `items`, which each of them matches.
 
 Each patch has a `target`, an object of `manifests.yaml` by its `group` (left out for the core group), `kind` and `metadata.name`, and `patch`, a list of [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) operations. A `value` that is the string `$value` stands for the value of the input, of its type. A string `value` may also hold `$value` inside it, such as `$value-auth` or `moco-$value-primary`, and gets the value as text in its place. `$value` inside a list or a mapping isn't replaced, and `zeabur-catalog check` refuses it.
 
@@ -103,7 +102,7 @@ Each patch has a `target`, an object of `manifests.yaml` by its `group` (left ou
 - The `default` of an input is the value that the objects hold at each path that it replaces, and `zeabur-catalog check` checks this. Where a string holds `$value` inside it, the object holds that string with the default in its place. An optional input without a working value, such as `storageClass`, has no default and adds its field with `add`.
 - Each target names one object of `manifests.yaml` as the file writes it, before any patch applies. An input may rename an object, and the targets of other inputs still find it by its first name.
 - A patch may also target the Secret of a generated input, as `{kind: Secret, name: <secretRef name>}`, and only replace its `/metadata/name`. The client writes the generated value into the Secret with the new name.
-- An input named `name` holds the name of the instance. A namespace holds two instances of a template when they have different names, so this input renames every object and generated Secret and changes each selector, and the objects keep their working values with its default. The tests render each template with two names and check that the renders share no object, Secret or selector.
+- An input named `name` holds the name of the instance. A namespace holds two instances of a template when they have different names, so this input renames every object and generated Secret and changes each selector, and the objects keep their working values with its default. The tests render each template that has this input with two names and check that the renders share no object, Secret or selector.
 - An input named `domain` holds the domain of the app, and one named `clusterIssuer` holds the name of a cert-manager `ClusterIssuer`. A client may fill them in for the person.
 
 ## Input groups
@@ -129,6 +128,6 @@ inputs:
 - `group` names an entry of `groups`, and each entry has at least one input. `zeabur-catalog check` refuses an unknown group, a group without inputs and two groups with the same name.
 - A generated input takes no `group`.
 
-The inline releases of a [component](component-format.mdx) take `inputs` with the same rules, without `group`.
+A component also has `inputs` and `groups`. [Component file format](component-format.mdx) gives the rules for its patches and Secrets.
 
 [How clients render templates](template-clients.mdx) gives the checks before rendering and the labels every object gets.

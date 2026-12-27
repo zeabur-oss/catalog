@@ -3,7 +3,7 @@ title: Templates from Zeabur
 description: Look up the catalog template for a popular Zeabur template, including name differences and templates not in the catalog yet.
 ---
 
-If you run a template on Zeabur, look it up here to find the template to deploy in Zeabur OSS. In Zeabur OSS, open **Add** → **App template** and search for the catalog template's name. Moving the data across is covered in the [Zeabur OSS docs](https://oss.zeabur.com/docs/zeabur/).
+If you run a template on Zeabur, look it up here to find the template to deploy in Zeabur OSS. When you add a service to a project in Zeabur OSS, search for the catalog template's name. Moving the data across is covered in the [Zeabur OSS docs](https://oss.zeabur.com/docs/zeabur/).
 
 ## Popular Zeabur templates
 
@@ -13,16 +13,16 @@ In the order of [Zeabur's template marketplace](https://zeabur.com/templates), m
 | --- | --- | --- |
 | OpenClaw 🦞 | OpenClaw | `openclaw` |
 | n8n | n8n PostgreSQL | `n8n` |
-| PostgreSQL | Not a template: [create a PostgreSQL database](https://oss.zeabur.com/docs/zeabur/deploy/databases/) in Zeabur OSS | |
-| MySQL | Not a template: [create a MySQL database](https://oss.zeabur.com/docs/zeabur/deploy/databases/) in Zeabur OSS | |
+| PostgreSQL | PostgreSQL ([create it as a database](https://oss.zeabur.com/docs/zeabur/deploy/databases/) in Zeabur OSS) | `postgresql` |
+| MySQL | MySQL ([create it as a database](https://oss.zeabur.com/docs/zeabur/deploy/databases/) in Zeabur OSS) | `mysql` |
 | SillyTavern | SillyTavern | `sillytavern` |
-| Redis | Not a template: [create a Dragonfly database](https://oss.zeabur.com/docs/zeabur/deploy/databases/) in Zeabur OSS, which is Redis-compatible | |
+| Redis | Dragonfly, which is Redis-compatible ([create it as a database](https://oss.zeabur.com/docs/zeabur/deploy/databases/) in Zeabur OSS) | `dragonfly` |
 | LunaTV | Not in the catalog yet | |
 | WeWe RSS | Not in the catalog yet | |
 | WordPress | WordPress | `wordpress` |
 | LobeChat | LobeChat | `lobechat` |
 | One-API | Not in the catalog yet | |
-| MongoDB | Not a template: [create a MongoDB database](https://oss.zeabur.com/docs/zeabur/deploy/databases/) in Zeabur OSS | |
+| MongoDB | MongoDB ([create it as a database](https://oss.zeabur.com/docs/zeabur/deploy/databases/) in Zeabur OSS) | `mongodb` |
 | Dify | Dify | `dify` |
 | RSSHub | RSSHub | `rsshub` |
 | Supabase | Supabase | `supabase` |
@@ -69,7 +69,7 @@ The [template list](../reference/templates.mdx) has every catalog template. To a
 
 ## Before you deploy
 
-A catalog template and the Zeabur template of the same application can differ in version, database and settings. Before you move data across, compare the application version on Zeabur with the version in the catalog template's `template.yaml`, and read the template's notes in Zeabur OSS under **Before you deploy**.
+A catalog template and the Zeabur template of the same application can differ in version, database and settings. Before you move data across, compare the application version on Zeabur with the version in the catalog template's `template.yaml`, and read the notes that Zeabur OSS shows with the template.
 
 To check a catalog template's version and the components it needs from a terminal, read it from the [static API](../reference/releases.mdx#the-api). The API holds the latest catalog release, which can be newer than the one your Zeabur OSS bundles. Replace `n8n` with the template ID:
 
@@ -80,5 +80,5 @@ curl -s https://oss-catalog.zeabur.com/v4/templates/n8n.json | jq -c '[.template
 The output is the application version, then the components:
 
 ```json
-["3.1.0",["traefik","cert-manager","cloudnative-pg"]]
+["3.6.2",["traefik","cert-manager","cloudnative-pg"]]
 ```

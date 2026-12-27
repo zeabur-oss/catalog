@@ -3,13 +3,13 @@ title: 升級
 description: 把元件或範本升級到新的 catalog 版本，設定和 CRD 會怎麼處理，以及如何回滾。
 ---
 
-catalog 的每個版本都固定了所有 chart 版本和映像檔。要升級元件或範本，就是換到較新的 catalog 版本。Zeabur 開源版內含一個 catalog 版本，所以新版本會隨 Zeabur 開源版升級而來。`zeaburctl` 也內含一個版本，請用和你的 Zeabur 開源版相同的版本。
+要裝哪個版本的 chart 和映像檔，由 catalog 版本決定。要升級元件或範本，就是換到較新的 catalog 版本。Zeabur 開源版內含一個 catalog 版本，所以新版本會隨 Zeabur 開源版升級而來。`zeaburctl` 也內含一個版本，請用和你的 Zeabur 開源版相同的版本。
 
 ## 升級前
 
 若 Helm 設定裡有 Velero 備份位置，先把 `configuration.backupStorageLocation` 改成 `[]`，再到「備份」頁重填金鑰，最後才升級，以免備份中斷。Builder 若開了 `agent.enabled`，升級前請先[保留 AI 建置器](https://oss.zeabur.com/docs/builder/operations/upgrade-ai-builder/)。
 
-1. 讀元件的 README，以及已安裝版本到新版本之間的上游發行說明。留意新的主版本，Zeabur 開源版會標示 **大版本**。
+1. 讀元件的 README，以及已安裝版本到新版本之間的上游發行說明。留意新的主版本，Zeabur 開源版會在元件清單標示出來。
 2. 備份元件存放的資料，可以的話先在副本上演練升級。
 3. 確認叢集狀況正常：沒有任何 `HelmChart` 的 Job 在失敗，見[出問題時](troubleshoot.mdx)。
 
@@ -77,7 +77,7 @@ Helm 建立的 CRD，field manager 是 Helm。chart 是 catalog 自己裝的，�
 
 ## 範本
 
-範本沒有控制器替它升級：用較新的 `zeaburctl` 匯出，和叢集比較後套用。每次匯出都會產生新的密碼，所以不要把新的匯出直接套用到執行中的應用程式。先從新的匯出刪掉產生的 Secret，再套用其餘部分。
+從範本部署的應用程式不會自己換成新版範本：用較新的 `zeaburctl` 匯出，和叢集比較後套用。每次匯出都會產生新的密碼，所以不要把新的匯出直接套用到執行中的應用程式。先從新的匯出刪掉產生的 Secret，再套用其餘部分。
 
 已完成的設定 `Job` 不能換映像檔：Kubernetes 會以 `field is immutable` 拒絕改它的 Pod 範本。新的匯出若改了 `Job` 的映像檔，先刪掉已完成的 `Job` 再套用。`Job` 會再執行一次，所以先看它做什麼，確認執行兩次是安全的。
 

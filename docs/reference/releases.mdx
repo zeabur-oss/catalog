@@ -3,7 +3,7 @@ title: Releases and the API
 description: Read the catalog from its static API, pin a Zeabur Catalog version and verify its Sigstore signature, or build the release files from a specific commit.
 ---
 
-When `main` differs from the latest release, a bot keeps a version pull request open. After it merges, the Release workflow runs the e2e of what changed and publishes the release when the tests pass. Each release has `bundle.tar.gz`, `api-v4.tar.gz`, and `SHA256SUMS` with its Sigstore signature bundle, and publishes its API at `https://oss-catalog.zeabur.com/v4/`. [How a release is made](#how-a-release-is-made) gives the steps. The Zeabur Catalog version numbers the releases of this repository and only goes up. A release can change `bundle.tar.gz` and the files in this repository, but the API on `v4/` changes only as [The API](#the-api) describes, so a reader of `v4` reads every release on it. Earlier paths, including `/v3/`, keep their last releases.
+When a released file on `main` differs from the latest release, a bot keeps a version pull request open. After it merges, the Release workflow runs the e2e of what changed and publishes the release when the tests pass. Each release has `bundle.tar.gz`, `api-v4.tar.gz`, `measurements.tar.gz`, and `SHA256SUMS` with its Sigstore signature bundle, and publishes its API at `https://oss-catalog.zeabur.com/v4/`. [How a release is made](#how-a-release-is-made) gives the steps. The Zeabur Catalog version numbers the releases of this repository and only goes up. A release can change `bundle.tar.gz` and the files in this repository, but the API on `v4/` changes only as [The API](#the-api) describes, so a reader of `v4` reads every release on it. Earlier paths, including `/v3/`, keep their last releases.
 
 ## Release files
 
@@ -13,6 +13,7 @@ Each archive has one job:
 | --- | --- | --- |
 | `api-v4.tar.gz` | The catalog. A tool reads it. | The [API](#the-api) of this release, under `v4/`. |
 | `bundle.tar.gz` | The test kit. A tool tests its reader with it. | `conformance/`, the [installer cases](installers.mdx) and [template client cases](template-clients.mdx), and `crosscheck.json`, the catalog's own renders of each template, with their schemas under `schema/`. |
+| `measurements.tar.gz` | The next release reads it, so that only what changed runs e2e again. | The measurements of this release. |
 
 Read components, templates and measurements from `api-v4.tar.gz` only. Then run the cases and the renders of `bundle.tar.gz` of the same release against your reader. `bundle.tar.gz` holds no component, template or measurement file.
 
@@ -22,7 +23,7 @@ The `release.yml` workflow of `zeabur-oss/catalog` signs each release from v0.5.
 
 ## The API
 
-The API is static JSON files. It holds facts: what each component declares, what e2e measured, and each template as written. It doesn't hold values worked out from them, such as totals or the distributions a component passed on. A reader works those out, as [How installers choose and install components](installers.mdx#what-the-installer-works-out) describes.
+The API is static JSON files. It holds facts: what each component declares, what e2e measured, and each template with the services of its manifests. It doesn't hold values worked out from them, such as the install order or the distributions a component passed on. A reader works those out, as [How installers choose and install components](installers.mdx#what-the-installer-works-out) describes.
 
 | Path | Contents | Schema |
 | --- | --- | --- |
@@ -39,7 +40,7 @@ The schemas are the contract, and the Rust types of `crates/zeabur-catalog-forma
 - Use `declaration.inputs` and `declaration.groups` for the form. Read translated security summaries from `declaration.security.locales`.
 - `measurements` lists each environment where e2e ran the component.
 - `template.services` lists service names, resources and port numbers.
-- `template` is `template.yaml` as written, as JSON. See [Template format](template-format.mdx).
+- `template` is `template.yaml` as JSON, with `services` added. See [Template format](template-format.mdx).
 - `manifests` is the text of `manifests.yaml` as written, as one string, so it keeps its comments. It is plain Kubernetes YAML, and the inputs of `template` patch its objects.
 - A template's `sourceDigest` is the digest of its directory, `template.yaml` and `manifests.yaml` together. The digest excludes the READMEs, so editing a README keeps the digest.
 
@@ -53,7 +54,7 @@ The latest v4 release is at `https://oss-catalog.zeabur.com/v4/`. Breaking chang
 | `architectures` of a component or template | Ignore the entry. A list that has no entry the reader knows allows no architecture that the reader knows. |
 | A measurement's `result` | The run didn't pass. |
 
-Each measurement names its environment with `distribution` (`kind`, `k3s`, `rke2` or `kubesolo`), `nodes`, the node count of the cluster (1 or 3), `platform`, `kubernetesVersion` and `distributionVersion`, the release of a distribution on the host. `result` is `passed` or `failed`, and `sourceDigest` is the digest of the component file that the run installed, and `dependencies` the `sourceDigest` of each component that the run installed before it, by ID. `addOns` gives the pinned release of each add-on that the run installed on the host, by name. `versions` gives the version of each release that the run installed.
+Each measurement names its environment with `distribution` (`kind`, `k3s`, `rke2` or `kubesolo`), `nodes` (the node count of the cluster, 1 or 3), `platform` and `kubernetesVersion`. A distribution on the host also has `distributionVersion`, its release. `result` is `passed` or `failed`, and `sourceDigest` is the digest of the component or template that the run installed, and `dependencies` the `sourceDigest` of each component that the run installed before it, by ID. `addOns` gives the pinned release of each add-on that the run installed on the host, by name. For a component, `versions` gives the version of each Helm and manifest release that the run installed. For a template, it gives the images of its objects.
 
 ```json
 "measurements": [
@@ -120,7 +121,7 @@ For deployment instructions, see [Deploy a template](../use-the-catalog/deploy-a
 ## How a release is made
 
 1. A push to `main` runs `.github/workflows/release-pr.yml`. When a released file differs from the latest release tag's, the bot opens or refreshes the version pull request, which lists the changes since that tag. A maintainer merges it to start the release.
-- **Rollback.** Run `gh workflow run release.yml --ref vX.Y.Z` on an earlier tag of the same API major. A v3 tag only republishes `/v3/`.
+2. `.github/workflows/release.yml` runs the full e2e tier on kind with 1 and 3 nodes, k3s, RKE2 and KubeSolo, on what is stale: what has no passing measurement of its current inputs in the latest release. When a job fails, it releases nothing and opens or updates the issue "The release failed". After the fix is on `main`, a maintainer runs the tests again with `gh workflow run release.yml --ref main`.
 3. The workflow merges the new measurements with those of the latest release, and zeabur-oss-bot tags the tested commit of `main` with the merged workspace version. A tag never points to a component or template that has not passed.
 4. The tag runs the workflow again. It builds the files with only signed Nix caches, such as cache.nixos.org, and builds the rest from source. The merged measurements go in the release as `measurements.tar.gz`. It then signs and attests `SHA256SUMS`, publishes the release with notes from the titles of the merged pull requests, and publishes the API under `/v4/`.
 
@@ -150,7 +151,7 @@ nix build .#api
 
 `nix build .#api` writes the schema-checked API to `result/v4/` without charts. `nix build .#charts` verifies the pins for offline rendering. `scripts/ci/release.sh <version> <dir>` packs `api-v4.tar.gz`.
 
-These commands build version 0.0.0 without measurements. A release has its version only in its tag and its measurements only in `measurements.tar.gz`. `scripts/ci/release.sh <version> <dir>` stages `VERSION` and `measurements/` for Nix during the build. To build files byte-for-byte identical to the files of a release, run at its tag:
+These commands build version 0.0.0 without measurements. The version of a release comes from its tag, and its measurements are in `measurements.tar.gz`. `scripts/ci/release.sh <version> <dir>` stages `VERSION` and `measurements/` for Nix during the build. To build files byte-for-byte identical to the files of a release, run at its tag:
 
 ```sh
 scripts/ci/release-measurements.sh vX.Y.Z

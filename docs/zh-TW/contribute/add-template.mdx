@@ -13,7 +13,7 @@ description: 建立符合標準的範本，完成本機檢查後提交 Pull Requ
 
 參考類似的範本，建立 `templates/<id>/template.yaml` 和 `manifests.yaml`。檔案結構請參考[範本檔案格式](../reference/template-format.mdx)。
 
-不要在 `template.yaml` 列出服務。目錄會從 `manifests.yaml` 裡的 Deployment、StatefulSet、Service、Ingress 和 HTTPRoute 讀出服務，所以每個 Service 連接埠都要有名稱。請見[服務](../reference/template-format.mdx#服務)。
+不要在 `template.yaml` 列出服務。目錄會從 `manifests.yaml` 裡的 Deployment、StatefulSet、operator 的資源（例如 CloudNativePG 的 `Cluster`）、Service、Ingress 和 HTTPRoute 讀出服務，所以每個 Service 連接埠都要有名稱。請見[服務](../reference/template-format.mdx#服務)。
 
 範本 ID 請使用小寫單字，字之間用連字號相連，最長 49 個字元。
 
@@ -45,9 +45,9 @@ description: 建立符合標準的範本，完成本機檢查後提交 Pull Requ
 
 ### 在本機檢查
 
-`zeabur-catalog render <id>` 會用範本有宣告的共用輸入值，以及 Rust 測試指定的輸入值渲染範本。接著用範本 lint 與 kubeconform 檢查物件。
+`zeabur-catalog render <id>` 會用範本有宣告的共用輸入值，以及 Rust 測試指定的輸入值渲染範本。接著先用範本 lint 檢查物件，再用 kubeconform 檢查。不在 `nix develop` 環境裡執行時，會略過 kubeconform。
 
-執行以下指令：
+在 `nix develop` 環境裡執行以下指令：
 
 ```sh
 cargo run -p zeabur-catalog -- check

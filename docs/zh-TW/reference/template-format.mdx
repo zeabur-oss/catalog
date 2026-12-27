@@ -16,11 +16,10 @@ apiVersion: catalog.zeabur.com/v4
 kind: Template
 metadata:
   name: PostgreSQL
-  # renovate: depName=ghcr.io/cloudnative-pg/postgresql
-  version: "18-standard-trixie"     # the tag of the main image in manifests.yaml,
-                                    # or of the image of the default of an input,
-                                    # or, with an image catalog, the default of the input version
-                                    # or, for a Dragonfly without an image, the major of dragonflyImage
+  # Usually the tag of the main image, in manifests.yaml or in the default of an input, with
+  # "# renovate: depName=<image>" on the line above. With an image catalog, as here, the default
+  # of the input version. For a Dragonfly without an image, the major version of dragonflyImage.
+  version: "18"
   summary: A PostgreSQL 18 database.
   locales:
     zh-TW: {summary: "PostgreSQL 18 資料庫。"}
@@ -58,7 +57,7 @@ security: {...}      # summary, locales, risks and mitigations
 
 額外的輸入、前置物件與功能檢查放在 `crates/zeabur-catalog-e2e/src/templates/<id>.rs`。請見[範本標準](./template-standards.mdx)。
 
-`architectures` 列出範本能執行的 CPU 架構：`amd64` 或 `arm64`，規則和[元件的 `architectures`](./component-format.mdx) 相同。沒有這個欄位時，範本能在 catalog 測試的每個架構上執行。例如 Mattermost 的映像檔沒有 `arm64` 映像，所以 `templates/mattermost/template.yaml` 寫了 `architectures: [amd64]`，範本的 Deployment 和 Job 也都有 `nodeSelector: {kubernetes.io/arch: amd64}`。
+`architectures` 列出範本能執行的 CPU 架構：`amd64` 或 `arm64`，規則和[元件的 `architectures`](./component-format.mdx) 相同。沒有這個欄位時，範本能在 catalog 測試的每個架構上執行。例如 Mattermost 的映像檔沒有 `arm64` 版本，所以 `templates/mattermost/template.yaml` 寫了 `architectures: [amd64]`，範本的 Deployment 和 CloudNativePG `Cluster` 也都有 `nodeSelector: {kubernetes.io/arch: amd64}`。
 
 ## 服務
 
@@ -93,9 +92,9 @@ templates:
 
 ## 輸入
 
-輸入用 `schema` 描述它的值，用 `patches` 把值寫進物件。自動產生的輸入改用 `generate` 和 `secretRef`，不修補任何物件。
+輸入用 `schema` 描述它的值，用 `patches` 把值寫進物件。自動產生的輸入用 `generate` 和 `secretRef` 取代 `patches`，`schema` 要寫 `type: string`。
 
-`schema` 是 JSON Schema，只能用這些關鍵字：`type`（`string`、`integer`、`boolean` 或 `array`）、`items`、`enum`、`pattern`、`maxLength`、`minimum`、`maximum` 和 `default`。`pattern` 以 `^` 開頭，語法限於[用戶端如何渲染範本](template-clients.mdx)列出的部分。有 `enum` 的輸入，表單會顯示成選項清單。list 用 `items` 寫出項目的型別（字串、整數或布林值）；項目是 namespace 名稱時，加上 `format: namespace`，例如 `{type: array, items: {type: string, format: namespace}}`，表單會顯示成專案選單。`items` 裡的字串也可以寫 `pattern`，每個項目都要符合。
+`schema` 是 JSON Schema，只能用這些關鍵字：`type`（`string`、`integer`、`boolean` 或 `array`）、`items`、`enum`、`pattern`、`maxLength`、`minimum`、`maximum` 和 `default`。`pattern` 以 `^` 開頭、`$` 結尾，語法限於[用戶端如何渲染範本](template-clients.mdx)列出的部分。有 `enum` 的輸入，表單會顯示成選項清單。list 用 `items` 寫出項目的型別（字串、整數或布林值）；項目是 namespace 名稱時，加上 `format: namespace`，例如 `{type: array, items: {type: string, format: namespace}}`，表單會顯示成專案選單。`items` 裡的字串也可以寫 `pattern`，每個項目都要符合。
 
 每個修補有 `target` 和 `patch`。`target` 用 `group`（核心群組不寫）、`kind` 和 `metadata.name` 指定 `manifests.yaml` 裡的一個物件；`patch` 是一串 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 操作。操作的 `value` 寫字串 `$value` 時，代表輸入的值，型別照輸入的型別。字串 `value` 裡也可以夾著 `$value`，例如 `$value-auth` 或 `moco-$value-primary`，這時換成值的文字。清單或對應裡的 `$value` 不會換掉，`zeabur-catalog check` 也不接受。
 
@@ -103,7 +102,7 @@ templates:
 - 輸入的 `default` 就是物件在它取代的每個路徑上原本的值，`zeabur-catalog check` 會檢查這點。字串裡夾著 `$value` 時，物件上的值是把 `$value` 換成預設值後的字串。沒有可用預設值的選填輸入（例如 `storageClass`）不寫 `default`，用 `add` 加上欄位。
 - 每個 target 都指向 `manifests.yaml` 裡剛好一個物件，以檔案原本的寫法為準，不受其他修補影響。某個輸入改了物件名稱，其他輸入的 target 仍用原本的名稱找到它。
 - 修補也可以指向自動產生輸入的 Secret，寫成 `{kind: Secret, name: <secretRef 的名稱>}`，而且只能取代它的 `/metadata/name`。用戶端會把產生的值寫進改名後的 Secret。
-- 名為 `name` 的輸入是這次部署的名稱。同一個命名空間可以有同一個範本的兩次部署，只要名稱不同，所以這個輸入要改掉每個物件和自動產生的 Secret 的名稱，也要改每個選擇器；物件寫的內容就是預設名稱下的可用值。測試會用兩個名稱渲染每個範本，確認兩份結果沒有共用的物件、Secret 或選擇器。
+- 名為 `name` 的輸入是這次部署的名稱。同一個命名空間可以有同一個範本的兩次部署，只要名稱不同，所以這個輸入要改掉每個物件和自動產生的 Secret 的名稱，也要改每個選擇器；物件寫的內容就是預設名稱下的可用值。測試會用兩個名稱渲染每個有這個輸入的範本，確認兩份結果沒有共用的物件、Secret 或選擇器。
 - 名為 `domain` 的輸入是應用程式的網域，名為 `clusterIssuer` 的輸入是 cert-manager `ClusterIssuer` 的名稱。用戶端可以替使用者先填好。
 
 ## 輸入分組
@@ -129,6 +128,6 @@ inputs:
 - `group` 要是 `groups` 裡有的名稱，每組至少要有一個輸入。不認得的組、沒有輸入的組、兩組同名，`zeabur-catalog check` 都會擋下。
 - 自動產生的輸入不寫 `group`。
 
-[元件](component-format.mdx)的 inline release 也能寫 `inputs`，規則相同，但不能寫 `group`。
+元件也有 `inputs` 和 `groups`，修補和 Secret 的規則見[元件檔案格式](component-format.mdx)。
 
 渲染前的檢查和每個物件都會加上的 label，見[用戶端如何渲染範本](template-clients.mdx)。

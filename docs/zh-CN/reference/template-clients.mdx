@@ -3,13 +3,13 @@ title: 客户端如何渲染模板
 description: 客户端渲染模板前要做的检查、怎样判断模板需要的组件是否已安装、显示哪种语言，以及用来测试客户端的用例。
 ---
 
-客户端把[模板](template-format.mdx)安装到一个命名空间时，先检查选项，再把已提供输入的修补应用到 `manifests.yaml` 的对象上，最后应用这些对象。本页列出要遵守的规则。`crates/zeabur-catalog-engine/src/template.rs` 按这些规则渲染，Zeabur 开源版也遵守同样的规则。每条规则在 `conformance/template/` 都有一个测试用例，用法见本页最后一节。
+客户端把[模板](template-format.mdx)安装到一个命名空间时，先检查选项，再把已提供输入的修补应用到 `manifests.yaml` 的对象上，最后应用这些对象。本页列出要遵守的规则。`crates/zeabur-catalog-engine/src/template.rs` 按这些规则渲染，Zeabur 开源版也遵守同样的规则。`conformance/template/` 里有测试客户端的用例，用法见本页最后一节。
 
 ## 渲染需要的数据
 
 - 模板的 `template.yaml` 和 `manifests.yaml`，以及模板 ID，也就是模板所在文件夹的名称。
 - 命名空间。
-- 各个输入字段的值，按名称对应，可以是字符串、整数或布尔值。值为空字符串时，视为没有提供。表单或命令行给的是文本，客户端按输入 `schema` 的 `type` 读取。
+- 各个输入字段的值，按名称对应，可以是字符串、整数、布尔值，或由其中一种类型组成的列表。值为空字符串时，视为没有提供。表单或命令行给的是文本，客户端按输入 `schema` 的 `type` 读取，`array` 的文本是 JSON 数组。
 
 ## 渲染前的检查
 
@@ -20,10 +20,10 @@ description: 客户端渲染模板前要做的检查、怎样判断模板需要�
 | 命名空间是 DNS label：最多 63 个字符，只含小写字母、数字和连字符，以字母或数字开头和结尾 | `invalid-namespace` | |
 | 不提供 `generate` 的输入字段 | `generated-input` | `input` |
 | 要提供 `required` 的输入字段 | `missing-input` | `input` |
-| 提供的每个值都要符合该输入字段的 `schema`：`type`、`enum`、`maxLength`、`minimum`、`maximum` 和 `pattern` | `invalid-value` | `input` |
+| 提供的每个值都要符合该输入字段的 `schema`：`type`、`items`、`enum`、`maxLength`、`minimum`、`maximum` 和 `pattern` | `invalid-value` | `input` |
 | 提供的每个名称都是模板里的输入字段 | `unknown-input` | `input` |
 
-pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 读法都一样的语法：ASCII 字符、由字符和范围组成的方括号字符类（例如 `[a-z0-9_-]`）、分组 `( )` 和 `(?: )`、`|`、重复 `?`、`*`、`+`、`{n}`、`{n,}` 和 `{n,m}`（次数最多 1000），以及 `^` 和 `$`。每个 pattern 都以 `^` 开头。要匹配整个值，请用 `$` 结尾。特殊字符要用 `\` 转义，字符类里的 `]` 一律要转义。其他写法，例如 `.`、否定字符类 `[^...]`、重复再重复（例如 `a++`）、`\d`、`\s`、`\w`、`\b`、`\p{...}`、标志和命名分组，这几种引擎的读法不同，目录的检查会拒绝。
+pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 读法都一样的语法：ASCII 字符、由字符和范围组成的方括号字符类（例如 `[a-z0-9_-]`）、分组 `( )` 和 `(?: )`、`|`、重复 `?`、`*`、`+`、`{n}`、`{n,}` 和 `{n,m}`（次数最多 1000），以及 `^` 和 `$`。每个 pattern 都以 `^` 开头、`$` 结尾。要匹配整个值，请把用 `|` 分隔的选项放进分组，例如 `^(?:465|587)$`。特殊字符要用 `\` 转义，字符类里的 `]` 一律要转义。其他写法，例如 `.`、否定字符类 `[^...]`、重复再重复（例如 `a++`）、`\d`、`\s`、`\w`、`\b`、`\p{...}`、标志和命名分组，这几种引擎的读法不同，目录的检查会拒绝。
 
 有多项检查不通过时，客户端报告其中一项即可。每个测试用例只违反一条规则，所以检查顺序不影响结果。
 
@@ -34,7 +34,7 @@ pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 读法都一样的语
 3. 按同样的顺序，以 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 应用修补，每个值是字符串 `$value` 的 `value` 换成输入的值；较长的字符串 `value` 里夹着的 `$value` 换成值的文本，例如布尔值写成 `true`、整数写成 `3`。修补自动生成输入的 Secret，只会改客户端给这个 Secret 的名称。没有值的输入不应用任何修补，对象保留 `manifests.yaml` 写的内容。
 4. 把每个对象的 `metadata.namespace` 设为命名空间。
 
-target 找不到对象或找到不止一个，或某个操作应用不上，说明模板有问题。目录的检查会拒绝这种模板，所以客户端只会在其他来源的模板中遇到。自动生成的值不会出现在对象里，对象要从 Secret 读取。
+target 找不到对象或找到不止一个，或某个操作应用不上，说明模板有问题。目录的检查会拒绝 target 有错的模板，但不会逐一测试每个操作，所以客户端渲染目录的模板时，也要处理这种错误。自动生成的值不会出现在对象里，对象要从 Secret 读取。
 
 ## 自动生成的值
 
@@ -77,7 +77,7 @@ CRD 名称的格式是 `<plural>.<group>`，例如 `clusters.postgresql.cnpg.io`
 
 ## 测试用例
 
-上面每条规则在 `conformance/template/` 都有一个用例。这个目录在仓库里，也包含在 `bundle.tar.gz` 中，所以固定某个 catalog commit 或版本的客户端，读到的就是那个版本的用例。格式定义在 [`schema/v4/template-case.schema.json`](../../../schema/v4/template-case.schema.json)。用例分为三种。
+`conformance/template/` 里有上面这些规则的用例。这个目录在仓库里，也包含在 `bundle.tar.gz` 中，所以固定某个 catalog commit 或版本的客户端，读到的就是那个版本的用例。用例分为三种。渲染用例的格式见下面第一个示例，另外两种的格式定义在 [`schema/v4/template-case.schema.json`](../../../schema/v4/template-case.schema.json)。
 
 渲染用例有 `manifests`：
 

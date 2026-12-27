@@ -18,7 +18,7 @@ metadata:
   name: Traefik Proxy
   license: MIT                    # SPDX
   homepage: https://traefik.io/traefik/
-requires: [{capability: certificates}]   # or {component: <id>}
+requires: []                      # {capability: <capability>} or {component: <id>} entries
 inputs: []
 groups: []
 ```
@@ -49,17 +49,17 @@ metadata:
 
 ## 元件欄位
 
-以下是精簡範例。`releases` 按安裝順序列出內容。
+以下是精簡範例：`…` 和 `{...}` 代表省略的內容，`metadata` 還要加上前面提到的 `summary` 和 `locales`。`releases` 按安裝順序列出內容。
 
 ```yaml
 apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Traefik Proxy
-  license: MIT                    # SPDX; OSI-approved, or opt-in only (see below)
+  license: MIT                    # SPDX; OSI-approved, or an opt-in exception (licenses.mdx)
   homepage: https://traefik.io/traefik/
 provides: {capability: ingress}         # the capability it offers; see below for registry
-requires: [{capability: certificates}]  # installed first
+requires: []                            # components installed first
 distributions: [k3s, rke2, kubesolo]    # distributions it supports and e2e tests it on
 kubeVersion: ">=1.30.0-0"               # Kubernetes versions it supports
 # architectures: [amd64]                # only when it doesn't run on each architecture
@@ -104,44 +104,15 @@ placement: []     # where objects of its CRDs belong in a project
 
 `provides.capability` 是元件提供的 capability（用途類別），例如 `ingress` 或 `logs`。`requires` 寫 `{capability: <capability>}` 時，會安裝提供這個 capability 的其中一個元件。不提供 capability 的元件不寫這個欄位，`requires` 要用 `{component: <id>}` 指定這個元件。安裝工具讀 `enable` 和 `disable` 裡的名稱時先當作元件 ID，所以 capability 不能和另一個提供其他 capability 的元件 ID 相同。
 
-`provides.registry` 是叢集裡的 OCI registry：`host` 是映像檔名稱裡的 `host:port`，`caSecretRef` 是 Secret key，存放替 registry 簽發憑證的 CA。Zeabur 和登入的使用者都會讀這個 Secret，所以裡面只放 CA，不放私鑰。移除元件前，會等到元件的命名空間以外沒有 Pod 在執行這個 host 的映像檔。
+`provides.registry` 是叢集裡的 OCI registry：`host` 是映像檔名稱裡的 `host:port`，`caSecretRef` 是 Secret key，存放替 registry 簽發憑證的 CA。Zeabur 和登入的使用者都會讀這個 Secret，所以裡面只放 CA，不放私鑰。安裝工具移除元件時，不會檢查是否還有 Pod 在用這個 host 的映像檔，所以要在 README 的**移除**一節請管理員先確認。
 
-## Inputs
+`detection.csiDrivers` 列出元件提供的磁碟區所用的 CSI driver。只要還有 PersistentVolume 使用其中任何一個，安裝工具就會拒絕移除元件。要找對應的 StorageClass，看 `provisioner`。
 
-元件和範本共用最上層的 `inputs` 和 `groups`。元件的修補要指定 `release`，範本的修補只用 `target` 指定物件。渲染檢查從 `config/lint.yaml` 讀取例外，API 不會發布這份檔案。
-
-Helm 修補省略 `target`，直接改 release 的值。inline 修補和[範本輸入](template-format.mdx)一樣要指定 `target`。manifest release 不接受修補。相依項目可指定元件或能力。
-
-```yaml
-inputs:
-  - name: directory
-    label: Directory on every server
-    description: "Absolute path where each server stores new volumes."
-    locales:
-      zh-TW: {label: 每台伺服器的目錄, description: "每台伺服器存放新磁碟區的絕對路徑。"}
-      zh-CN: {label: 每台服务器的目录, description: "每台服务器存放新卷的绝对路径。"}
-    required: false
-    schema: {type: string, pattern: '^/[A-Za-z0-9._/-]*$', default: /var/lib/rancher/k3s/storage}
-    patches:
-      - release: local-path-provisioner
-        patch: [{op: replace, path: /nodePathMap/0/paths/0, value: $value}]
-```
-
-將使用者的設定合併到目錄預設值上。Helm 會取代整份清單，所以編輯這個路徑時，要把整份 `nodePathMap` 複製到使用者的設定裡，並用同一個 JSON Pointer 讀值。輸入有值才一起套用常數和 `$value`，清除時一併移除。
-
-元件的 `secretRef` 要填 `namespace`、`name` 和 `key`。沿用已有的金鑰，缺少時才請使用者填寫必填值，或用 `generate` 產生。zot 用 `generate: {type: clusterIP}` 搭配 Helm 修補，首次選一個可用的 Service 位址，存入使用者的設定後沿用。
-
-## 測試資料
-
-在 `crates/zeabur-catalog-e2e/src/components/<id>.rs` 依 release 提供測試值，並依命名空間、名稱和 key 提供必填的 Secret。檢查會驗證合併後的輸入。
-
-`detection.csiDrivers` 列出元件提供的磁碟區所用的 CSI driver。移除元件前，會等到沒有 PersistentVolume 使用其中任何一個。要找對應的 StorageClass，看 `provisioner`。
-
-移除元件前，也會等到元件命名空間以外沒有 `detection.crds` 的物件，但 `internalCRDs` 列出的除外：這些 CRD 的物件是元件自己寫的，例如掃描報告。`internalCRDs` 的每一項都必須在 `detection.crds` 裡。
+`detection.crds` 的物件還有人使用時，安裝工具也會拒絕移除元件。物件的 `catalog.zeabur.com/component` 標籤寫的是另一個元件，或物件沒有這個標籤、又在元件的命名空間以外，就算有人使用。`internalCRDs` 列出的 CRD 不檢查：這些 CRD 的物件是元件自己寫的，例如掃描報告。`internalCRDs` 的每一項都必須在 `detection.crds` 裡。
 
 每項 `resources.work` 的 `name` 不可重複。`use.memory` 是每次工作（例如一次建置）額外使用的記憶體。
 
-`health` 列出唯讀檢查，讓安裝工具檢查已安裝的叢集。`resource` 用 Kubernetes 的方式指定物件：`apiVersion`、`kind`，該種類有命名空間時再加上 `namespace`，並且在下列兩種方式中只能選一種：用 `name` 指定單一物件，或用 `selector` 指定 Kubernetes 標籤選擇器選到的物件，選擇器可以有 `matchLabels` 和 `matchExpressions`。空的 `selector: {}` 會選到該種類的所有物件，和 Kubernetes 相同。[kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) 判定物件為 `Current` 時，物件就算就緒：工作負載已完成 rollout、Pod 已就緒、Job 已完成，其他物件則沒有回報 `Reconciling` 或 `Stalled` 狀況，而且有 `Ready` 狀況時該狀況為 `True`。物件沒有任何 kstatus 認得的狀況時，kstatus 也會判定為 `Current`，所以這類種類的檢查要填 `condition`，改為要求這個狀況是 `True`，不看 kstatus 的結果。`APIService` 和 `GatewayClass` 的檢查一定要填。`Deployment`、`DaemonSet`、`StatefulSet`、`Pod` 和 `Job` 的檢查不能填，因為 kstatus 會判定這些種類。每項檢查最多等待 `timeout`。檢查替 kstatus 會判定的種類填了 `condition`、有命名空間的內建種類缺少 `namespace`，或不分命名空間的種類填了 `namespace` 時，`zeabur-catalog check` 會失敗。自訂資源的 `namespace` 則由 `zeabur-catalog render` 和算繪結果中的 CRD 範圍比對。檢查失敗時，安裝工具會先顯示物件的原因和訊息，再顯示 `advice`，用英文告訴使用者該怎麼處理。健康檢查不會套用物件。需要建立物件的檢查放在 [Rust 測試](#測試資料)。
+`health` 列出唯讀檢查，讓安裝工具檢查已安裝的叢集。`resource` 用 Kubernetes 的方式指定物件：`apiVersion`、`kind`，該種類有命名空間時再加上 `namespace`，並且在下列兩種方式中只能選一種：用 `name` 指定單一物件，或用 `selector` 指定 Kubernetes 標籤選擇器選到的物件，選擇器可以有 `matchLabels` 和 `matchExpressions`。空的 `selector: {}` 會選到該種類的所有物件，和 Kubernetes 相同。[kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) 判定物件為 `Current` 時，物件就算就緒：工作負載已完成 rollout、Pod 已就緒或已結束（`Succeeded` 或 `Failed`）、Job 已開始且沒有失敗，其他物件的 `Reconciling` 和 `Stalled` 狀況都不是 `True`，而且有 `Ready` 狀況時該狀況為 `True`。物件沒有任何 kstatus 認得的狀況時，kstatus 也會判定為 `Current`，所以這類種類的檢查要填 `condition`，改為要求這個狀況是 `True`，不看 kstatus 的結果。`APIService` 和 `GatewayClass` 的檢查一定要填。`Deployment`、`DaemonSet`、`StatefulSet`、`Pod` 和 `Job` 的檢查不能填，因為 kstatus 會判定這些種類。每項檢查最多等待 `timeout`。如果某項檢查對 kstatus 會判定的種類填了 `condition`、對有命名空間的種類漏填 `namespace`，或對不分命名空間的種類填了 `namespace`，`zeabur-catalog check` 就會失敗。這個指令認得常用內建種類的範圍，例如 `Deployment`、`Service` 和 `Node`。自訂資源的 `namespace` 則由 `zeabur-catalog render` 和渲染結果中的 CRD 範圍比對。檢查失敗時，安裝工具會先顯示物件的原因和訊息，再顯示 `advice`，用英文告訴使用者該怎麼處理。健康檢查不會套用物件。需要建立物件的檢查放在 [Rust 測試](#測試資料)。
 
 提供 admission webhook（`ValidatingWebhookConfiguration` 或 `MutatingWebhookConfiguration`）的元件至少要有一項 `health` 檢查，這樣需要它的元件才會等 webhook 能回應後再安裝。沒有的話，`zeabur-catalog render` 會失敗。
 
@@ -156,13 +127,13 @@ health:
 
 `distributions` 列出元件支援的發行版，e2e 會在每個發行版上測試。通過測試的環境是另一份清單，由安裝工具根據 API 的量測資料算出，做法見[安裝工具如何選擇和安裝元件](installers.mdx#通過測試的環境)。元件在某個發行版和平台上沒有通過測試時，安裝工具會提醒使用者。
 
-`architectures` 列出元件能執行的 CPU 架構：`amd64` 或 `arm64`。沒有這個欄位時，元件能在 catalog 測試的每個架構上執行。`zeabur-catalog render` 會向元件每個映像檔的 registry 取得 manifest，映像檔沒有列出架構的 Linux 映像時就失敗。清單沒有涵蓋 catalog 測試的某個架構時，工作負載如果沒有用 `kubernetes.io/arch` 的 `nodeSelector` 或這個標籤的必要節點親和性（required node affinity），把 Pod 限制在列出的架構上，`zeabur-catalog render` 也會失敗。執行器的架構不在清單裡，或不在所需元件的清單裡時，e2e 會跳過這個元件。叢集沒有列出架構的節點時，安裝工具不會提供這個元件。
+`architectures` 列出元件能執行的 CPU 架構：`amd64` 或 `arm64`。沒有這個欄位時，元件能在 catalog 測試的每個架構上執行。填了這個欄位，`zeabur-catalog render` 就會向每個映像檔的 registry 取得 manifest，只要有映像檔缺少所列架構的 Linux 版本就會失敗。映像檔取自 catalog 測試的最舊 Kubernetes 版本的渲染結果，不含 Helm 測試 hook。清單沒有涵蓋 catalog 測試的某個架構時，工作負載如果沒有用 `kubernetes.io/arch` 的 `nodeSelector` 或這個標籤的必要節點親和性（required node affinity），把 Pod 限制在列出的架構上，`zeabur-catalog render` 也會失敗。執行器的架構不在清單裡，或不在所需元件的清單裡時，e2e 會跳過這個元件。叢集沒有列出架構的節點時，安裝工具不會提供這個元件。
 
-`kubeVersion` 是元件支援的 Kubernetes 版本範圍，寫法和 Helm chart 的 `kubeVersion` 相同。填入各 chart 裡最嚴格的範圍，chart 都沒寫時填 `">=1.34.0-0"`。範圍沒有涵蓋 catalog 測試的某個 Kubernetes 版本時，`zeabur-catalog check` 會失敗。叢集版本不在範圍內時，安裝工具不會提供這個元件。
+`kubeVersion` 是元件支援的 Kubernetes 版本範圍，用比較式來寫，例如 `">=1.30.0-0 <1.38.0-0"`，多個範圍之間用 `||` 分隔。Helm chart 的 `kubeVersion` 還能用 `~`、`^`、萬用字元和連字號範圍，但這裡用了，`zeabur-catalog check` 會失敗。填入各 chart 裡最嚴格的範圍，chart 都沒寫時填 `">=1.34.0-0"`。範圍沒有涵蓋 catalog 測試的某個 Kubernetes 版本時，`zeabur-catalog check` 會失敗。叢集版本不在範圍內時，安裝工具不會提供這個元件。
 
 `values` 是 YAML mapping，也就是 chart 讀到的 Helm values。每個值都要有註解說明原因。註解可以寫在值的那一行、key 的上方，或包住這個值的區塊的第一個項目上方。
 
-有 `skipIfPresent` 的 manifest release，在列出的 CRD 全都已經存在時會略過，例如叢集上已經有別的安裝裝好的 Gateway API CRD。`releaseName` 用在 Helm release 名稱和 `name` 不同的時候。
+有 `skipIfPresent` 的 manifest release，在列出的 CRD 都已經透過其他方式安裝到叢集上時會略過，例如 Gateway API 的 CRD。這些 Gateway API CRD 如果比 release 裡的舊，安裝工具會停止安裝，因為元件需要較新的版本。`releaseName` 用在 Helm release 名稱和 `name` 不同的時候。
 
 有 `kubeVersion` 的 `inline` release，只會裝在這個範圍內的 Kubernetes 版本上，寫法和元件的 `kubeVersion` 相同。舊版 Kubernetes 沒有、元件少了也能運作的物件種類，例如 `MutatingAdmissionPolicy`，就用這個欄位。其他版本的叢集會略過這個 release，`zeabur-catalog render` 也不會替那些版本產生它。
 
@@ -181,7 +152,7 @@ contributes:
 
 `detection.addons` 列出發行版自帶、安裝同一個上游的附加元件，例如 k3s 內建的 Traefik 寫成 `{distribution: k3s, name: traefik}`，RKE2 的寫成 `{distribution: rke2, name: rke2-traefik}`。名稱是該附加元件在 `kube-system` 裡的 HelmChart。讀取方遇到不認得的發行版時，略過那一項。
 
-在 `security.locales` 提供 `security.summary` 的繁簡中文翻譯。`security.podSecurity` 是元件自己的 namespace 需要的 Pod Security 等級：`restricted`、`baseline` 或 `privileged`。`zeabur-catalog render` 會用這個等級檢查渲染出的每個 Pod。
+在 `security.locales` 提供 `security.summary` 的繁簡中文翻譯。`security.podSecurity` 是元件自己的 namespace 需要的 Pod Security 等級：`restricted`、`baseline` 或 `privileged`。`zeabur-catalog render` 會用這個等級檢查渲染出的每個 Pod，Helm 測試 hook 除外。
 
 安裝工具可能預設擋掉每個命名空間的入站流量。元件需要從其他地方（例如 API server）進來的流量時，把放行這些流量的 NetworkPolicy 物件放在 `inline` release，並列在 `releases` 的第一個，讓這些物件在其他 releases 啟動前就存在。Metrics Server 的 `network-policies` release 就是一例。每個安裝工具都會像套用其他 release 一樣套用這些物件。
 
@@ -209,9 +180,40 @@ placement:
       ref: {path: spec.scaleTargetRef, default: {apiVersion: apps/v1, kind: Deployment}}
 ```
 
+## Inputs
+
+元件和範本共用最上層的 `inputs` 和 `groups`。元件的修補要指定 `release`，範本的修補只用 `target` 指定物件。渲染檢查從 `config/lint.yaml` 讀取例外，API 不會發布這份檔案。
+
+Helm 修補省略 `target`，直接改 release 的值。inline 修補和[範本輸入](template-format.mdx)一樣要指定 `target`。manifest release 不接受修補。相依項目可指定元件或能力。
+
+```yaml
+inputs:
+  - name: directory
+    label: Directory on every server
+    description: "Absolute path where each server stores new volumes."
+    locales:
+      zh-TW: {label: 每台伺服器的目錄, description: "每台伺服器存放新磁碟區的絕對路徑。"}
+      zh-CN: {label: 每台服务器的目录, description: "每台服务器存放新卷的绝对路径。"}
+    required: false
+    schema: {type: string, pattern: '^/[A-Za-z0-9._/-]*$', default: /var/lib/rancher/k3s/storage}
+    patches:
+      - release: local-path-provisioner
+        patch: [{op: replace, path: /nodePathMap/0/paths/0, value: $value}]
+```
+
+每個輸入都要有 `required`、`label` 和 `locales`，再加上 `patches` 或 `secretRef` 其中一個。有 `generate` 的輸入可以省略這三個欄位，但不能寫 `group` 或 `required: true`。
+
+將使用者的設定合併到 catalog 的預設值上。Helm 會取代整份清單，所以編輯這個路徑時，要把整份 `nodePathMap` 複製到使用者的設定裡，並用同一個 JSON Pointer 讀值。輸入有值才一起套用常數和 `$value`，清除時一併移除。
+
+元件的 `secretRef` 要填 `namespace`、`name` 和 `key`。沿用已有的金鑰，缺少時才請使用者填寫必填值，或用 `generate` 產生。zot 用 `generate: {type: clusterIP}` 搭配 Helm 修補，首次選一個可用的 Service 位址，存入使用者的設定後沿用。
+
+## 測試資料
+
+在 `crates/zeabur-catalog-e2e/src/components/<id>.rs` 依 release 提供測試值，並依命名空間、名稱和 key 提供必填的 Secret。檢查會驗證合併後的輸入。
+
 ## 用 digest 固定內容
 
-每個 `releases` 項目都要用 digest 固定內容。如果 chart 或 URL 的內容與 digest 不符，`zeabur-catalog render` 會停止，安裝工具也必須停止。
+Helm chart 用 `chartDigest` 固定內容，manifest 的 URL 用 `urlDigests`。`inline` release 的物件就寫在檔案裡，所以沒有 digest。如果 chart 或 URL 的內容與 digest 不符，`zeabur-catalog render` 會停止，安裝工具也必須停止。`zeabur-catalog-engine` 會檢查 URL 的內容，但不檢查 chart，因為 chart 是由 helm-controller 依版本拉取的。
 
 - HTTP chart 的 `chartDigest` 使用儲存庫 `index.yaml` 中對應項目的 `digest`，也就是 `.tgz` 的 sha256。
 - OCI chart 的 `chartDigest` 使用 manifest digest，也就是 `helm push` 輸出的值。`helm pull <chart>:<version>@sha256:…` 會檢查這個值。

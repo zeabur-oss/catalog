@@ -3,7 +3,7 @@ title: Zeabur 範本對照表
 description: 查詢熱門 Zeabur 範本在 catalog 裡對應的範本，包括名稱不同和還沒收錄的範本。
 ---
 
-在 Zeabur 上用過某個範本，可以在這裡查到 Zeabur 開源版要部署哪個範本。在 Zeabur 開源版開啟**新增** → **應用程式範本**，搜尋 catalog 範本的名稱即可。資料怎麼搬過來，請看 [Zeabur 開源版文件](https://oss.zeabur.com/zh-TW/docs/zeabur/)。
+在 Zeabur 上用過某個範本，可以在這裡查到 Zeabur 開源版要部署哪個範本。在 Zeabur 開源版的專案新增服務時，搜尋 catalog 範本的名稱即可。資料怎麼搬過來，請看 [Zeabur 開源版文件](https://oss.zeabur.com/zh-TW/docs/zeabur/)。
 
 ## 熱門的 Zeabur 範本
 
@@ -13,16 +13,16 @@ description: 查詢熱門 Zeabur 範本在 catalog 裡對應的範本，包括�
 | --- | --- | --- |
 | OpenClaw 🦞 | OpenClaw | `openclaw` |
 | n8n | n8n PostgreSQL | `n8n` |
-| PostgreSQL | 不是範本：在 Zeabur 開源版[建立 PostgreSQL 資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/) | |
-| MySQL | 不是範本：在 Zeabur 開源版[建立 MySQL 資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/) | |
+| PostgreSQL | PostgreSQL（在 Zeabur 開源版可直接[建立資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/)） | `postgresql` |
+| MySQL | MySQL（在 Zeabur 開源版可直接[建立資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/)） | `mysql` |
 | SillyTavern | SillyTavern | `sillytavern` |
-| Redis | 不是範本：在 Zeabur 開源版[建立 Dragonfly 資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/)，與 Redis 相容 | |
+| Redis | Dragonfly，與 Redis 相容（在 Zeabur 開源版可直接[建立資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/)） | `dragonfly` |
 | LunaTV | 還沒收錄 | |
 | WeWe RSS | 還沒收錄 | |
 | WordPress | WordPress | `wordpress` |
 | LobeChat | LobeChat | `lobechat` |
 | One-API | 還沒收錄 | |
-| MongoDB | 不是範本：在 Zeabur 開源版[建立 MongoDB 資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/) | |
+| MongoDB | MongoDB（在 Zeabur 開源版可直接[建立資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/)） | `mongodb` |
 | Dify | Dify | `dify` |
 | RSSHub | RSSHub | `rsshub` |
 | Supabase | Supabase | `supabase` |
@@ -69,7 +69,7 @@ description: 查詢熱門 Zeabur 範本在 catalog 裡對應的範本，包括�
 
 ## 部署前
 
-同一個應用程式，catalog 範本和 Zeabur 範本的版本、資料庫和設定可能不同。搬資料之前，先比對兩邊的應用程式版本：一邊是 Zeabur 上的版本，一邊是 catalog 範本 `template.yaml` 寫的版本。接著到 Zeabur 開源版讀範本的**部署前要知道的事**。
+同一個應用程式，catalog 範本和 Zeabur 範本的版本、資料庫和設定可能不同。搬資料之前，先比對兩邊的應用程式版本：一邊是 Zeabur 上的版本，一邊是 catalog 範本 `template.yaml` 寫的版本。接著到 Zeabur 開源版，看範本附上的注意事項。
 
 也可以在終端機讀取[靜態 API](../reference/releases.mdx#api)，查詢 catalog 範本的版本和需要的元件。API 提供的是最新的 catalog 版本，可能比你的 Zeabur 開源版內建的版本新。把 `n8n` 換成範本 ID：
 
@@ -80,5 +80,5 @@ curl -s https://oss-catalog.zeabur.com/v4/templates/n8n.json | jq -c '[.template
 輸出依序是應用程式版本和需要的元件：
 
 ```json
-["3.1.0",["traefik","cert-manager","cloudnative-pg"]]
+["3.6.2",["traefik","cert-manager","cloudnative-pg"]]
 ```
