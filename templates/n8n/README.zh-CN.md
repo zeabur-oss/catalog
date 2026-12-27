@@ -39,28 +39,28 @@ Webhook 节点有两个 URL。测试 URL 在你选 Listen for Test Event 时有�
 
 ### 备份或迁移数据
 
-n8n 把工作流、凭证和执行记录存在 `n8n-db` 数据库。`n8n-data` 卷挂载在 `/home/node/.n8n`，放二进制数据之类的文件。备份要有数据库、加密密钥和工作流保存的文件，要迁到另一个 n8n 时，还要导出工作流和凭证。
+n8n 把工作流、凭证和执行记录存在 `n8n-db` 数据库。`n8n-data` 卷挂载在 `/home/node/.n8n`。工作流把文件保存在 `/home/node/.n8n/binaryData`。数据库和导出的工作流都不包含这些文件。
 
-1. 备份数据库。在项目中打开 `n8n-db` 数据库。到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
-2. 留好“开始使用”里的加密密钥。没有它，n8n 读不了已保存的凭证。
-3. 导出工作流和凭证。点击 `n8n` 服务页面顶部的**终端**，运行：
+备份期间先停止 n8n，确保文件和数据库的内容一致：
 
-   ```sh
-   n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/
-   n8n export:credentials --backup --output=/home/node/.n8n/backups/credentials/
-   ```
+1. 进入 `n8n` 的**设置** → **备份**，点击**备份这个磁盘**。这需要先安装 K8up，配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
+2. 运行 `kubectl -n <namespace> scale deployment n8n task-runner --replicas=0`。也可以进入这些服务的**设置** → **副本与资源**，分别将**副本数**设为 0。等服务都停止后再继续。
+3. 打开 `n8n-db`，点击**更多** → **导出**。
+4. 在磁盘旁点击**立即备份**。检查并应用更改。等磁盘显示**成功**。
+5. 全部备份完成后，将各服务的**副本数**改回 1。
 
-   接着到 `n8n` 服务的**文件**标签页，下载这两个文件夹。不要下载整个卷，文件夹太大会超时。
+留好“开始使用”里的加密密钥。没有它，n8n 读不了已保存的凭证。数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
 
-4. 复制工作流保存的文件。这个模板把它们放在卷的 `/home/node/.n8n/binaryData`，数据库和导出都不包含它们。这个文件夹可能很大，所以用 kubectl 直接传到你的电脑，不要用**文件**标签页：
+要恢复 `binaryData`，请在**备份**中还原 `n8n-data` 磁盘。详见 n8n 文档的 [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/)。
 
-   ```sh
-   kubectl -n <namespace> exec deploy/n8n -c n8n -- busybox tar czf - -C /home/node/.n8n binaryData > n8n-binary-data.tgz
-   ```
+只有迁移到另一个 n8n 时才需要导出工作流和凭证。启动 `n8n` 服务后，在终端运行：
 
-   要放回新的 `n8n`，运行 `kubectl -n <namespace> exec -i deploy/n8n -c n8n -- busybox tar xzf - -C /home/node/.n8n < n8n-binary-data.tgz`。详见 n8n 文档的 [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/)。
+```sh
+n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/
+n8n export:credentials --backup --output=/home/node/.n8n/backups/credentials/
+```
 
-要迁到另一个 n8n，先在新 `n8n` 服务的**文件**标签页上传这两个文件夹，再用**终端**导入：
+在**文件**标签页下载这两个文件夹，每个文件夹会下载为一个 `.tar` 文件。解压后，在新 `n8n` 服务的**文件**标签页创建两个文件夹，把文件分别上传进去。然后在终端运行：
 
 ```sh
 n8n import:workflow --separate --input=<workflows folder>

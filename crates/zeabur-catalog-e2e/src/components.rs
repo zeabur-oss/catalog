@@ -70,6 +70,7 @@ mod dragonfly_operator;
 #[path = "components/external-secrets.rs"]
 mod external_secrets;
 mod falco;
+mod k8up;
 mod keda;
 mod keel;
 #[path = "components/local-path-provisioner.rs"]
@@ -82,7 +83,7 @@ pub(crate) mod metrics_server;
 mod moco;
 #[path = "components/percona-mongodb.rs"]
 mod percona_mongodb;
-mod reloader;
+pub(crate) mod reloader;
 #[path = "components/request-metrics.rs"]
 mod request_metrics;
 #[path = "components/seaweedfs-operator.rs"]
@@ -118,10 +119,7 @@ pub(crate) fn test(id: &str, store: &S3) -> ComponentTest {
         "dragonfly-operator" => dragonfly_operator::test(store),
         "external-secrets" => external_secrets::test(store),
         "falco" => falco::test(store),
-        "k8up" => ComponentTest {
-            reinstall: Some(|_| Box::pin(async { Ok(()) })),
-            ..ComponentTest::default()
-        },
+        "k8up" => k8up::test(store),
         "keda" => keda::test(store),
         "keel" => keel::test(store),
         "local-path-provisioner" => local_path_provisioner::test(store),

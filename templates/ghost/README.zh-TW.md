@@ -27,15 +27,17 @@ SMTP 只負責系統信件。要把文章寄成電子報，Ghost 需要大量寄
 
 ### 備份資料
 
-Ghost 把文章、會員和設定存在 `ghost-mysql` 資料庫。在專案打開 `ghost-mysql`，到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。圖片、佈景主題和其他上傳的檔案放在磁碟區 `ghost-data`，掛載在 `/var/lib/ghost/content`。
+Ghost 把文章、會員和設定存在 `ghost-mysql` 資料庫。圖片、佈景主題和其他上傳的檔案放在磁碟區 `ghost-data`，掛載在 `/var/lib/ghost/content`。
 
-內容資料夾用 `ghost` 服務的**檔案**分頁複製。資料夾很大時，改用 kubectl：
+備份期間先停止 Ghost，讓檔案和資料庫的內容一致：
 
-```sh
-kubectl -n <namespace> cp ghost-0:/var/lib/ghost/content ./ghost-content
-```
+1. 到 `ghost` 的**設定** → **備份**，按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
+2. 到服務的**設定** → **副本與資源**，把**副本數**設為 0，或執行 `kubectl -n <namespace> scale statefulset/ghost --replicas=0`。等服務停止後再繼續。
+3. 打開 `ghost-mysql`，按**更多** → **匯出**。
+4. 在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
+5. 全部備份完成後，把**副本數**調回 1。
 
-Ghost 管理後台的「設定 > 進階 > 匯入/匯出」可以把文章和設定匯出成 JSON，但自架網站的圖片不在裡面。詳見 Zeabur 開源版文件的[建立、備份與還原資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和 Ghost 文件的 [Exporting content and data](https://ghost.org/help/exports/)。
+Ghost 匯出的 JSON 有文章和設定。自架網站的圖片不包含在裡面。資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[建立、備份與還原資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和 Ghost 文件的 [Exporting content and data](https://ghost.org/help/exports/)。
 
 ### 更換資料庫密碼
 

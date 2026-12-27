@@ -59,13 +59,17 @@ psql 'postgres://postgres@127.0.0.1:5432/postgres'
 
 ### 备份数据
 
-数据库放在普通的 Deployment 里，所以 Zeabur 开源版的**备份**不覆盖它，请自己备份。按上面的做法转发端口后，用 `pg_dump` 导出，并把文件存在集群外面：
+PostgreSQL 运行在普通的 Deployment 中，所以 Zeabur 开源版的数据库备份不会备份它。上传的文件在 `supabase-storage` 卷的 `/var/lib/storage` 下。Studio 保存的 SQL 片段在 `supabase-studio` 卷的 `/app/snippets` 下。
 
-```sh
-pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump
-```
+备份期间先停止 Supabase，确保文件和数据库的内容一致：
 
-上传的文件在 `supabase-storage` 卷的 `/var/lib/storage` 下，Studio 保存的 SQL 片段在 `supabase-studio` 卷的 `/app/snippets` 下，都可以在同名服务的**文件**标签页下载。恢复时，在新的安装上用 `pg_restore` 导入，再把文件上传到原来的路径。详见 Supabase 文档的 [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups)。
+1. 进入 `supabase-storage` 和 `supabase-studio` 的**设置** → **备份**，分别为两个磁盘点击**备份这个磁盘**。这需要先安装 K8up，配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
+2. 运行 `kubectl -n <namespace> scale deployment supabase supabase-auth supabase-rest supabase-realtime supabase-storage supabase-meta supabase-studio --replicas=0`。也可以进入这些服务的**设置** → **副本与资源**，分别将**副本数**设为 0。等服务都停止后再继续。
+3. 按上面的步骤转发端口，再运行 `pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump`。将转储文件保存在集群外。
+4. 分别在两个磁盘旁点击**立即备份**。检查并应用更改。等两个磁盘都显示**成功**。
+5. 全部备份完成后，将各服务的**副本数**改回 1。
+
+要在同一个项目中还原，先用 `pg_restore` 还原数据库，再在**备份**中还原两个磁盘。在另一个项目重新安装时，不会列出这些磁盘备份。要把磁盘还原到新项目，需要原项目的机密变量 `supabase-storage-backup` 和 `supabase-studio-backup`。里面有 S3 密钥和备份密码，删除原项目之前请先另存一份。然后按 [K8up 的还原说明](https://docs.k8up.io/k8up/2.16/how-tos/restore.html)操作。详见 Supabase 文档的 [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups)。
 
 ### 数据、删除与回滚
 

@@ -39,28 +39,28 @@ The Webhook node has two URLs. The test URL works while you select Listen for Te
 
 ### Back up or move the data
 
-n8n keeps workflows, credentials and execution history in the `n8n-db` database. The `n8n-data` volume, mounted at `/home/node/.n8n`, holds files such as binary data. A backup needs the database, the encryption key, the workflow files and, to move to another n8n, an export of your workflows and credentials.
+n8n keeps workflows, credentials and execution history in the `n8n-db` database. The `n8n-data` volume is mounted at `/home/node/.n8n`. Workflows save files in `/home/node/.n8n/binaryData`. Neither the database nor the workflow export includes these files.
 
-1. Back up the database. In the project, open the `n8n-db` database. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
-2. Keep the encryption key from Getting started. Without it, n8n cannot read the saved credentials.
-3. Export the workflows and credentials. Click **Terminal** at the top of the `n8n` service page and run:
+Stop n8n during the backup so the files and database match:
 
-   ```sh
-   n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/
-   n8n export:credentials --backup --output=/home/node/.n8n/backups/credentials/
-   ```
+1. On `n8n`, open **Settings** → **Backups**. Click **Back up this disk**. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Run `kubectl -n <namespace> scale deployment n8n task-runner --replicas=0`. You can also set **Replicas** to 0 for each of these services under **Settings** → **Replicas and resources**. Wait for all listed services to stop.
+3. Open `n8n-db` and click **More** → **Export**.
+4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
+5. When everything is backed up, set **Replicas** back to 1 for each service.
 
-   Then open the **Files** tab of the `n8n` service and download these two folders. Do not download the whole volume. A big folder can time out.
+Keep the encryption key from Getting started. Without it, n8n cannot read the saved credentials. Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
 
-4. Copy the files that workflows saved. This template stores them on the volume, in `/home/node/.n8n/binaryData`, and neither the database nor the export holds them. The folder can be big, so stream it to your machine with kubectl instead of the **Files** tab:
+To recover `binaryData`, restore the `n8n-data` disk under **Backups**. See [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/) in the n8n docs.
 
-   ```sh
-   kubectl -n <namespace> exec deploy/n8n -c n8n -- busybox tar czf - -C /home/node/.n8n binaryData > n8n-binary-data.tgz
-   ```
+You need to export workflows and credentials only when you move to another n8n. Start `n8n`, then run these commands in its terminal:
 
-   To put it back on a new `n8n`, run `kubectl -n <namespace> exec -i deploy/n8n -c n8n -- busybox tar xzf - -C /home/node/.n8n < n8n-binary-data.tgz`. See [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/) in the n8n docs.
+```sh
+n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/
+n8n export:credentials --backup --output=/home/node/.n8n/backups/credentials/
+```
 
-To move to another n8n, upload the two folders on the **Files** tab of the new `n8n` service and run the import with **Terminal**:
+On the **Files** tab, download both folders. Each one downloads as a `.tar` file. Extract both. On the **Files** tab of the new `n8n` service, create the two folders and upload the files into them. Then run these commands in its terminal:
 
 ```sh
 n8n import:workflow --separate --input=<workflows folder>

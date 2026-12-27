@@ -31,11 +31,12 @@ distributions: [k3s, rke2]
 # `longhornctl check preflight` checks a node; each Node object's conditions
 # (kubectl get nodes.longhorn.io) show the same after install.
 #
-# Backups: the velero component sets up file-system backups. They read
-# Longhorn volumes like any other. CSI snapshots need the snapshot
-# CRDs and controller (RKE2 ships them) and a VolumeSnapshotClass for
-# driver.longhorn.io; type "snap" stays on the cluster's own disks, type
-# "bak" needs Longhorn's own backup target, which is left unset here.
+# Backups: the k8up component copies the files on Longhorn volumes like on any
+# other, and a database has its own backups. Velero copies no volume.
+# CSI snapshots need the snapshot CRDs and controller (RKE2 ships them)
+# and a VolumeSnapshotClass for driver.longhorn.io; type "snap" stays on
+# the cluster's own disks, type "bak" needs Longhorn's own backup target,
+# which is left unset here.
 # Zeabur suggests defaultReplicaCount and defaultClass when the node count changes.
 inputs:
   - name: defaultClass

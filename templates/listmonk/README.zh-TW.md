@@ -24,13 +24,17 @@ Listmonk 預設沒有郵件伺服器，加上之前，活動信件寄不出去�
 
 ### 備份資料
 
-Listmonk 把訂閱者、名單和活動存在 `listmonk-db` 資料庫。在專案打開 `listmonk-db`，到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。上傳的檔案放在磁碟區 `listmonk-uploads`，掛載在 `/listmonk/uploads`。用 `listmonk` 服務的**檔案**分頁複製。資料夾很大時，改用 kubectl。`kubectl -n <namespace> get pods` 會列出副本名稱：
+Listmonk 把訂閱者、名單和活動存在 `listmonk-db` 資料庫。上傳的檔案放在磁碟區 `listmonk-uploads`，掛載在 `/listmonk/uploads`。
 
-```sh
-kubectl -n <namespace> cp <replica>:/listmonk/uploads ./listmonk-uploads
-```
+備份期間先停止 Listmonk，讓檔案和資料庫的內容一致：
 
-詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+1. 到 `listmonk` 的**設定** → **備份**，按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
+2. 到服務的**設定** → **副本與資源**，把**副本數**設為 0，或執行 `kubectl -n <namespace> scale deployment/listmonk --replicas=0`。等服務停止後再繼續。
+3. 打開 `listmonk-db`，按**更多** → **匯出**。
+4. 在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
+5. 全部備份完成後，把**副本數**調回 1。
+
+資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
 
 ## 疑難排解
 

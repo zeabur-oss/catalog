@@ -26,9 +26,17 @@ Dify has no models until you connect a provider. In Dify, open Integrations > Mo
 
 ### Back up the data
 
-Dify keeps accounts, apps and settings in the `dify-db` database, which holds the two databases `dify` and `dify_plugin`. In the project, open `dify-db`. Under **Backups**, set up S3 backups. A backup of `dify-db` covers both databases. Documents and uploaded files are in the S3 bucket you entered in the install form, so back up that bucket with your storage service. Installed plugins are on the volume `dify-plugin-storage`, mounted at `/app/storage`.
+Dify keeps accounts, apps and settings in `dify-db`, which holds two databases, `dify` and `dify_plugin`. Documents and uploads are in the S3 bucket you chose during installation. Installed plugins are on the volume `dify-plugin-storage`, mounted at `/app/storage`.
 
-Keep the Secret `dify-secrets` with the backup. Dify uses `app-key` to sign tokens and file URLs and to encrypt OAuth client credentials. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) in the Zeabur OSS docs and [SECRET_KEY](https://docs.dify.ai/en/self-host/configuration/environments) in the Dify docs.
+Stop Dify during the backup so the files and databases match:
+
+1. Open `dify-db` and set up S3 backups under **Backups**. The database may restart. On `dify-plugin`, open **Settings** → **Backups** and click **Back up this disk**. You do this once, and the disk backup needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Run `kubectl -n <namespace> scale deployment dify-api dify-worker dify-beat dify-plugin --replicas=0`. You can also set **Replicas** to 0 for each of these services under **Settings** → **Replicas and resources**. Wait for all listed services to stop.
+3. On `dify-db`, click **Backups** → **Back up now** and apply the change. This covers both databases. Copy the S3 bucket with the uploads too. Wait for the database backup to finish.
+4. On `dify-plugin`, click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
+5. When everything is backed up, set **Replicas** back to 1 for each service.
+
+Keep the Secret `dify-secrets` with the backup. Dify uses `app-key` to sign tokens and file URLs and to encrypt OAuth client credentials. Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) in the Zeabur OSS docs and [SECRET_KEY](https://docs.dify.ai/en/self-host/configuration/environments) in the Dify docs.
 
 ## Troubleshooting
 

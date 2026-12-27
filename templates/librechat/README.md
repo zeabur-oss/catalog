@@ -27,13 +27,17 @@ See [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/opena
 
 ### Back up the data
 
-LibreChat keeps users and chats in the `mongodb` database, and the document embeddings in the `rag-db` database. In the project, open each of them. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. Files that people upload are on the volume `librechat-data`, mounted at `/app/uploads`. Copy it with the **Files** tab of the `librechat` service. For a large folder, use kubectl. `kubectl -n <namespace> get pods` lists the replica names:
+LibreChat keeps users and chats in the `mongodb` database. It keeps document embeddings in the `rag-db` database. Files that people upload are on the volume `librechat-data`, mounted at `/app/uploads`. Images are on the same volume under `/app/client/public/images`.
 
-```sh
-kubectl -n <namespace> cp <replica>:/app/uploads ./librechat-uploads
-```
+Stop LibreChat during the backup so the files and databases match:
 
-Keep the Secret `app-secrets` with the backup, as Getting started says. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+1. On `librechat`, open **Settings** → **Backups**. Click **Back up this disk**. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Run `kubectl -n <namespace> scale deployment librechat rag-api --replicas=0`. You can also set **Replicas** to 0 for each of these services under **Settings** → **Replicas and resources**. Wait for all listed services to stop.
+3. Open `mongodb` and `rag-db` in turn. Click **More** → **Export** for each database.
+4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
+5. When everything is backed up, set **Replicas** back to 1 for each service.
+
+Keep the Secret `app-secrets` with the backup, as Getting started says. Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
 
 ## Troubleshooting
 

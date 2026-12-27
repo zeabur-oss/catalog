@@ -27,15 +27,17 @@ SMTP 只负责系统邮件。要把文章作为邮件通讯发出去，Ghost 需
 
 ### 备份数据
 
-Ghost 把文章、会员和设置存在 `ghost-mysql` 数据库。在项目中打开 `ghost-mysql`，到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。图片、主题和其他上传的文件放在卷 `ghost-data` 上，挂载在 `/var/lib/ghost/content`。
+Ghost 把文章、会员和设置存在 `ghost-mysql` 数据库。图片、主题和其他上传的文件放在卷 `ghost-data` 上，挂载在 `/var/lib/ghost/content`。
 
-内容文件夹用 `ghost` 服务的**文件**标签页复制。文件夹很大时，改用 kubectl：
+备份期间先停止 Ghost，确保文件和数据库的内容一致：
 
-```sh
-kubectl -n <namespace> cp ghost-0:/var/lib/ghost/content ./ghost-content
-```
+1. 进入 `ghost` 的**设置** → **备份**，点击**备份这个磁盘**。这需要先安装 K8up，配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
+2. 进入服务的**设置** → **副本与资源**，将**副本数**设为 0，或运行 `kubectl -n <namespace> scale statefulset/ghost --replicas=0`。等服务停止后再继续。
+3. 打开 `ghost-mysql`，点击**更多** → **导出**。
+4. 在磁盘旁点击**立即备份**。检查并应用更改。等磁盘显示**成功**。
+5. 全部备份完成后，将**副本数**改回 1。
 
-Ghost 后台的“设置 > 高级 > 导入/导出”可以把文章和设置导出为 JSON，但自托管站点的图片不在其中。详见 Zeabur 开源版文档的[创建、备份与还原数据库](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和 Ghost 文档的 [Exporting content and data](https://ghost.org/help/exports/)。
+Ghost 导出的 JSON 包含文章和设置。自托管网站的图片不包含在内。数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[创建、备份与还原数据库](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和 Ghost 文档的 [Exporting content and data](https://ghost.org/help/exports/)。
 
 ### 更换数据库密码
 

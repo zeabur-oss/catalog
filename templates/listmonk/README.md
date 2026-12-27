@@ -24,13 +24,17 @@ Listmonk has no mail server by default, so campaigns are not delivered until you
 
 ### Back up the data
 
-Listmonk keeps subscribers, lists and campaigns in the `listmonk-db` database. In the project, open `listmonk-db`. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. Uploaded files are on the volume `listmonk-uploads`, mounted at `/listmonk/uploads`. Copy it with the **Files** tab of the `listmonk` service. For a large folder, use kubectl. `kubectl -n <namespace> get pods` lists the replica names:
+Listmonk keeps subscribers, lists and campaigns in the `listmonk-db` database. Uploaded files are on the volume `listmonk-uploads`, mounted at `/listmonk/uploads`.
 
-```sh
-kubectl -n <namespace> cp <replica>:/listmonk/uploads ./listmonk-uploads
-```
+Stop Listmonk during the backup so the files and database match:
 
-See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+1. On `listmonk`, open **Settings** → **Backups**. Click **Back up this disk**. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the service, or run `kubectl -n <namespace> scale deployment/listmonk --replicas=0`. Wait for the service to stop.
+3. Open `listmonk-db` and click **More** → **Export**.
+4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
+5. When everything is backed up, set **Replicas** back to 1.
+
+Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
 
 ## Troubleshooting
 

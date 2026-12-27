@@ -33,7 +33,17 @@ The template sets `root-password` once, on the first start. A later change to th
 
 ### Back up the data
 
-The users, conversations, and quotas are in the MySQL database `coai`. In the project, open `coai-mysql`. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. The admin settings are in `config.yaml` on the volume `coai-data`, mounted at `/config`, and uploaded files are under `/storage` on the same volume. Copy them with the **Files** tab of the `coai` service. The file holds the API keys of your channels, so keep the copy safe.
+The users, conversations, and quotas are in the MySQL database `coai`. The `coai-data` volume holds admin settings in `/config/config.yaml`. Uploads are under `/storage` on the same volume.
+
+Stop CoAI during the backup so the files and database match:
+
+1. On `coai`, open **Settings** → **Backups**. Click **Back up this disk**. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the service, or run `kubectl -n <namespace> scale statefulset/coai --replicas=0`. Wait for the service to stop.
+3. Open `coai-mysql` and click **More** → **Export**.
+4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
+5. When everything is backed up, set **Replicas** back to 1.
+
+`config.yaml` contains your channels' API keys. Keep the backup safe. Scheduled backups of the database and the disk run at different times, so they may not match.
 
 ## Troubleshooting
 

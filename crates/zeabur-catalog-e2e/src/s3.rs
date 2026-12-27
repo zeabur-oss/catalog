@@ -172,7 +172,7 @@ fn certificate(host: &str) -> Result<(String, String, String)> {
 }
 
 /// A random lowercase hexadecimal credential.
-fn token<const N: usize>() -> Result<String> {
+pub(crate) fn token<const N: usize>() -> Result<String> {
     let mut bytes = [0; N];
     getrandom::fill(&mut bytes)?;
     Ok(bytes

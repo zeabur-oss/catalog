@@ -27,13 +27,17 @@
 
 ### 备份数据
 
-LibreChat 把用户和对话存在 `mongodb` 数据库，文档的嵌入向量存在 `rag-db` 数据库。在项目中分别打开这两个数据库，到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。用户上传的文件放在卷 `librechat-data` 上，挂载在 `/app/uploads`。用 `librechat` 服务的**文件**标签页复制。文件夹很大时，改用 kubectl。`kubectl -n <namespace> get pods` 会列出副本名称：
+LibreChat 把用户和对话存在 `mongodb` 数据库。文档的嵌入向量存在 `rag-db` 数据库。用户上传的文件放在卷 `librechat-data` 上，挂载在 `/app/uploads`。图片在同一个卷的 `/app/client/public/images`。
 
-```sh
-kubectl -n <namespace> cp <replica>:/app/uploads ./librechat-uploads
-```
+备份期间先停止 LibreChat，确保文件和数据库的内容一致：
 
-如开始使用所说，备份时一并保管机密变量 `app-secrets`。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+1. 进入 `librechat` 的**设置** → **备份**，点击**备份这个磁盘**。这需要先安装 K8up，配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
+2. 运行 `kubectl -n <namespace> scale deployment librechat rag-api --replicas=0`。也可以进入这些服务的**设置** → **副本与资源**，分别将**副本数**设为 0。等服务都停止后再继续。
+3. 依次打开 `mongodb` 和 `rag-db`，分别点击**更多** → **导出**。
+4. 在磁盘旁点击**立即备份**。检查并应用更改。等磁盘显示**成功**。
+5. 全部备份完成后，将各服务的**副本数**改回 1。
+
+如“开始使用”所说，备份时一并保管机密变量 `app-secrets`。数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
 
 ## 故障排除
 

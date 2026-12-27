@@ -38,13 +38,17 @@ Go to Settings, Permalinks, pick a structure and click Save Changes. See [Settin
 
 ### Back up the data
 
-In Zeabur OSS, open the `mariadb` database and go to **Backups** → **Set up backups** to back up on a schedule to an S3 bucket. To get a copy now, click **More** at the top right of the database page, then **Export**. The browser downloads gzip-compressed SQL made by `mariadb-dump --single-transaction`. See [Set up S3 backups](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump).
+WordPress keeps posts and settings in the `mariadb` database. The `wordpress-data` volume is mounted at `/var/www/html`. Its `wp-content` folder holds uploads, themes and plugins.
 
-The uploads, themes and plugins are not in the database. They are in the `wordpress-data` volume, mounted at `/var/www/html` in the `wordpress` service. Back up `wp-content` together with the database dump. In Zeabur OSS, the **Files** tab can download a folder, but a big folder can time out. For a big `wp-content`, stream it out with kubectl:
+Stop WordPress during the backup so the files and database match:
 
-```sh
-kubectl -n <namespace> exec deploy/wordpress -c wordpress -- tar czf - -C /var/www/html wp-content > wp-content.tar.gz
-```
+1. On `wordpress`, open **Settings** → **Backups**. Click **Back up this disk**. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the service, or run `kubectl -n <namespace> scale deployment/wordpress --replicas=0`. Wait for the service to stop.
+3. Open `mariadb` and click **More** → **Export**.
+4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
+5. When everything is backed up, set **Replicas** back to 1.
+
+Scheduled backups of the database and the disk run at different times, so they may not match. See [Set up S3 backups](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump).
 
 ## Troubleshooting
 

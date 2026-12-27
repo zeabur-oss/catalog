@@ -59,13 +59,17 @@ psql 'postgres://postgres@127.0.0.1:5432/postgres'
 
 ### Back up the data
 
-The database runs in a plain Deployment, so the **Backups** tab of Zeabur OSS does not cover it. Back it up yourself. With the port forward above, dump it with `pg_dump` and keep the file outside the cluster:
+PostgreSQL runs in a plain Deployment, so Zeabur OSS database backups don't cover it. Uploaded files are on the `supabase-storage` volume under `/var/lib/storage`. SQL snippets saved in Studio are on the `supabase-studio` volume under `/app/snippets`.
 
-```sh
-pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump
-```
+Stop Supabase during the backup so the files and database match:
 
-Uploaded files are on the `supabase-storage` volume under `/var/lib/storage`. SQL snippets saved in Studio are on the `supabase-studio` volume under `/app/snippets`. Download both on the **Files** tab of the service with the same name. To restore, use `pg_restore` on a new install and upload the files to the same paths. See [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups) in the Supabase docs.
+1. On `supabase-storage` and `supabase-studio`, open **Settings** → **Backups**. Click **Back up this disk** for each disk. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Run `kubectl -n <namespace> scale deployment supabase supabase-auth supabase-rest supabase-realtime supabase-storage supabase-meta supabase-studio --replicas=0`. You can also set **Replicas** to 0 for each of these services under **Settings** → **Replicas and resources**. Wait for all listed services to stop.
+3. Use the port forward above to run `pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump`. Save the dump outside the cluster.
+4. Click **Back up now** for each disk. Review and apply the changes. Wait for both disks to show **Succeeded**.
+5. When everything is backed up, set **Replicas** back to 1 for each service.
+
+To restore in the same project, restore the database with `pg_restore`, then restore both disks under **Backups**. A new installation in another project doesn't list these disk backups. To restore the disks there, you need the secrets `supabase-storage-backup` and `supabase-studio-backup` from the old project. They hold the S3 keys and the backup passwords, so save a copy before you delete that project. Then follow the [K8up restore guide](https://docs.k8up.io/k8up/2.16/how-tos/restore.html). See [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups) in the Supabase docs.
 
 ### Data, deletion and rollback
 
