@@ -60,12 +60,17 @@ spec:
               echo '{"name": "@e2e/hello", "version": "1.0.0", "main": "index.js"}' > package/package.json
               echo 'console.log("installed")' > package/index.js
               echo 'registry=http://verdaccio:4873/' > .npmrc
-              if (cd package && npm publish) || npm view @e2e/hello; then
-                echo "a request without the password passed"
+              if (cd package && npm publish); then
+                echo "published without the password"
                 exit 1
               fi
               echo "//verdaccio:4873/:_auth=$(printf 'admin:%s' "$PASSWORD" | base64 -w0)" >> .npmrc
               (cd package && npm publish)
+              node -e '
+                fetch("http://verdaccio:4873/@e2e%2fhello").then((r) => {
+                  console.log("anonymous read:", r.status);
+                  process.exit([401, 403].includes(r.status) ? 0 : 1);
+                })'
               cd project
               npm install @e2e/hello
               node -e 'require("@e2e/hello")' | grep installed

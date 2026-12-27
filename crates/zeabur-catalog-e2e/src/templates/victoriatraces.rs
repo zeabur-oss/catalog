@@ -1,6 +1,7 @@
 //! Test data for victoriatraces.
 
 use k8s_openapi::api::batch::v1::Job;
+use kube::api::ListParams;
 
 use super::TemplateTest;
 use crate::checks::{Context, field};
@@ -23,7 +24,16 @@ async fn check(ctx: &mut Context<'_>) -> Result {
         |o| field(o, "/status/updateStatus", "operational"),
     )
     .await?;
-    ctx.apply::<Job>(PROBE).await?;
+    let selector = ListParams::default().labels("templates.zeabur.com/template=victoriatraces");
+    let ip = ctx
+        .pods()
+        .list(&selector)
+        .await?
+        .items
+        .into_iter()
+        .find_map(|pod| pod.status?.pod_ip)
+        .ok_or("VictoriaTraces has no Pod address")?;
+    ctx.apply::<Job>(&PROBE.replace("POD_IP", &ip)).await?;
     ctx.ready(None, "job/e2e-traces", 600).await?;
     Ok(())
 }
@@ -78,7 +88,11 @@ spec:
               }
               get /select/jaeger/api/services e2e || exit 1
               get "/select/jaeger/api/traces/$id" checkout || exit 1
-              if curl -s -m 5 --http2-prior-knowledge http://victoriatraces:4317/; then exit 1; fi
+              # The template sets no NetworkPolicy, so both Pods allow traffic on all ports.
+              # Require a failed connection (7). A gRPC listener can reject HTTP after connecting.
+              curl -sf -m 5 -u "$auth" http://POD_IP:10428/metrics > /dev/null || exit 1
+              curl -s -m 5 http://POD_IP:4317/
+              [ "$?" = 7 ]
           env:
             - name: PASSWORD
               valueFrom:

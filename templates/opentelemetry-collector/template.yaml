@@ -55,6 +55,7 @@ inputs:
       - target: {group: apps, kind: Deployment, name: opentelemetry-collector}
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/0/valueFrom/secretKeyRef/name, value: $value-auth}
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/valueFrom/secretKeyRef/optional, value: false}
   - name: victorialogs
     group: stores
     label: VictoriaLogs service
@@ -84,6 +85,7 @@ inputs:
       - target: {group: apps, kind: Deployment, name: opentelemetry-collector}
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/1/valueFrom/secretKeyRef/name, value: $value-auth}
+          - {op: replace, path: /spec/template/spec/containers/0/env/1/valueFrom/secretKeyRef/optional, value: false}
   - name: victoriatraces
     group: stores
     label: VictoriaTraces service
@@ -113,6 +115,7 @@ inputs:
       - target: {group: apps, kind: Deployment, name: opentelemetry-collector}
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/2/valueFrom/secretKeyRef/name, value: $value-auth}
+          - {op: replace, path: /spec/template/spec/containers/0/env/2/valueFrom/secretKeyRef/optional, value: false}
   - name: loki
     group: stores
     label: Loki service

@@ -28,7 +28,10 @@ pub(super) fn test(_store: &S3) -> TemplateTest {
 
 /// Makes the objects to apply before the template.
 fn setup() -> Result<Vec<DynamicObject>> {
-    Ok(vec![object::<Secret>(SETUP)?])
+    ["victoriametrics", "victoriatraces"]
+        .into_iter()
+        .map(|store| object::<Secret>(&SETUP.replace("STORE", store)))
+        .collect()
 }
 
 /// Exercises the installed template.
@@ -79,7 +82,7 @@ async fn check(ctx: &mut Context<'_>) -> Result {
 /// The Secret of a store, applied before the template.
 const SETUP: &str = r"apiVersion: v1
 kind: Secret
-metadata: {name: e2e-victoriametrics-auth}
+metadata: {name: e2e-STORE-auth}
 stringData: {password: e2e-store}
 ";
 

@@ -117,6 +117,7 @@ inputs:
       - target: {group: apps, kind: Deployment, name: grafana}
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/19/valueFrom/secretKeyRef/name, value: $value-auth}
+          - {op: replace, path: /spec/template/spec/containers/0/env/19/valueFrom/secretKeyRef/optional, value: false}
   - name: loki
     group: datasources
     label: Loki data source
@@ -199,6 +200,7 @@ inputs:
       - target: {group: apps, kind: Deployment, name: grafana}
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/20/valueFrom/secretKeyRef/name, value: $value-auth}
+          - {op: replace, path: /spec/template/spec/containers/0/env/20/valueFrom/secretKeyRef/optional, value: false}
   - name: adminPassword
     description: >-
       Password of the administrator account admin, created at the first start.

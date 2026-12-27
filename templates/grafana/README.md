@@ -53,8 +53,10 @@ See [Adjust replicas, resources, and health checks](https://oss.zeabur.com/docs/
 
 The template turns off plugin installation, so Grafana does not download plugins. To use a plugin, build your own image that contains it and use that image for the `grafana` service.
 
-### A data source cannot be reached
+### Grafana does not start
 
-If VictoriaMetrics or VictoriaTraces returns 401, Grafana started before their Secret existed. Click **Restart** at the top of the `grafana` service page, and Grafana reads the password again.
+If you chose VictoriaMetrics or VictoriaTraces and its password is missing, the Pod shows `CreateContainerConfigError`. Open **Deployments** → **Events** to find the Secret name. For example, a store named `metrics` needs `metrics-auth` in the same project. Grafana starts automatically once the Secret has a `password` key.
+
+### A data source cannot be reached
 
 Grafana reaches data sources from the server, not from your browser. Use an address that the `grafana` Pod can reach, such as the cluster address of a service in the same project. See [Configure data sources](https://grafana.com/docs/grafana/v13.3/datasources/) in the Grafana docs.

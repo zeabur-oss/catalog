@@ -96,11 +96,16 @@ releases:
                   | rename DownstreamStatus as code
                   | math Duration / 1e9 as seconds
                   | stats by (namespace, service, code) histogram(seconds) as duration
-              # One value each minute, also 0, unless this vmalert or VictoriaLogs is down.
+              # One value each minute, also 0, unless this vmalert or VictoriaLogs is down, or this
+              # Traefik writes no Service names: then the requests above are missing, not 0.
+              # Redirects, refusals and preflights end before a Service and don't tell.
               - record: request_metrics_log_lines
                 expr: >-
                   {kubernetes.pod_namespace="traefik",kubernetes.container_name="traefik"}
-                  | stats count() as lines
+                  | stats count() as lines, count(KubernetesServiceName) as services,
+                    count(RouterName) if (DownstreamStatus:2* RouterName:!~"@internal$" RequestMethod:!OPTIONS) as served
+                  | filter services:>0 or served:0
+                  | fields lines
       ---
       # The vmalert of VictoriaMetrics runs this one. It gives each namespace a series
       # of its own, for readers who see only their namespace.

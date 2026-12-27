@@ -44,6 +44,40 @@ async fn check(ctx: &mut Context<'_>) -> Result {
         ctx.apply_custom(&route(namespace, name)).await?;
     }
 
+    // A served request without a Service leaves a gap. A redirect alone does not.
+    let minute = time::OffsetDateTime::now_utc().unix_timestamp() / 60 * 60;
+    for (at, status) in [(minute + 30, 200), (minute + 90, 308)] {
+        let line = serde_json::json!({
+            "_time": at,
+            "kubernetes.pod_namespace": "traefik",
+            "kubernetes.container_name": "traefik",
+            "kubernetes.pod_name": "traefik-e2e",
+            "RouterName": "e2e",
+            "DownstreamStatus": status,
+        })
+        .to_string();
+        let insert = Http {
+            service: "vlsingle-victoria-logs",
+            port: 9428,
+            path: "/insert/jsonline?_stream_fields=kubernetes.pod_namespace,kubernetes.container_name,kubernetes.pod_name",
+            post: Some(&line),
+            status: 200,
+            contains: "",
+        };
+        within(ctx, "observability", &insert, 60).await?;
+    }
+
+    // Wait for the redirect minute to be recorded before sending any real traffic.
+    metric(
+        ctx,
+        &format!(
+            "last_over_time(request_metrics_log_lines[1m] @ {}) > bool 0",
+            minute + 120
+        ),
+        r#","1"]"#,
+    )
+    .await?;
+
     // `/health` comes after `/front`: by then Traefik knows the Pod, so it adds no 5xx of its own.
     for (path, status, times) in [
         ("/front", 200, 3),
@@ -73,10 +107,15 @@ async fn check(ctx: &mut Context<'_>) -> Result {
         );
         metric(ctx, &latency, &format!(r#","{slow}"]"#)).await?;
     }
-    // A namespace that got no request is counted too, for a reader held to that namespace.
+    // The delayed rule must count the redirect minute and leave the preceding gap.
+    let counted = r#"service_requests_counted{namespace="quiet"}"#;
     metric(
         ctx,
-        r#"service_requests_counted{namespace="quiet"}"#,
+        &format!(
+            "last_over_time({counted}[1m] @ {}) and on () absent_over_time(service_requests_counted[1m] @ {})",
+            minute + 120,
+            minute + 60
+        ),
         r#","1"]"#,
     )
     .await?;
