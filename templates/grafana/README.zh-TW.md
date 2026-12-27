@@ -53,8 +53,10 @@ Grafana 把儀表板、使用者和設定存在 `grafana-db` 資料庫，沒有�
 
 範本關閉了外掛安裝，所以 Grafana 不會下載外掛。要用外掛的話，自己建一個包含該外掛的映像檔，讓 `grafana` 服務改用它。
 
-### 連不到資料來源
+### Grafana 一直沒啟動
 
-VictoriaMetrics 或 VictoriaTraces 回傳 401，表示 Grafana 啟動時還沒有它們的機密變數。按 `grafana` 服務頁上方的**重新啟動**，Grafana 就會重新讀取密碼。
+選了 VictoriaMetrics 或 VictoriaTraces，但還沒有密碼時，Pod 會顯示 `CreateContainerConfigError`。到**部署紀錄**的**事件**查看機密變數的名稱。例如，安裝時填了 `metrics`，同一個專案就要有 `metrics-auth`。機密變數裡有了 `password`，Grafana 就會自動啟動。
+
+### 連不到資料來源
 
 Grafana 是從伺服器去連資料來源，不是從你的瀏覽器。請用 `grafana` Pod 連得到的位址，例如同一個專案裡其他服務的叢集內位址。詳見 Grafana 文件的 [Configure data sources](https://grafana.com/docs/grafana/v13.3/datasources/)。
