@@ -131,7 +131,7 @@ jobs:
           ref: main
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
+        uses: zeabur-oss/.github/actions/ci-setup@93a8fbbdc047aa14a1d4d436b63bd54d49f0bfcf # main
       - name: Update the workspace and its lockfile
         run: |
           sed -i "s/^version = .*/version = \"${VERSION#v}\"/" Cargo.toml
@@ -149,7 +149,7 @@ jobs:
             echo "$delimiter"
           } >> "$GITHUB_OUTPUT"
       - name: Open or update the version pull request
-        uses: zeabur-oss/.github/actions/bot-pr@04f6352ae505034516bbe14e08f1727367a897ec # main
+        uses: zeabur-oss/.github/actions/bot-pr@93a8fbbdc047aa14a1d4d436b63bd54d49f0bfcf # main
         with:
           client-id: ${{ vars.ZEABUR_OSS_BOT_CLIENT_ID }}
           private-key: ${{ secrets.ZEABUR_OSS_BOT_PRIVATE_KEY }}
