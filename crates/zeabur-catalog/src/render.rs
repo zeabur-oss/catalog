@@ -321,7 +321,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         catalog.components.keys().map(String::as_str),
     );
     let staging = stage(out, versions.iter().chain(&components).chain(&templates))?;
-    let staged = staging.path().join("render");
+    let staged = component_dirs(staging.path().join("render"), &versions, &components)?;
     let schemas = staging.path().join("schemas");
     let mut problems = Vec::new();
     for (id, component) in &catalog.components {
@@ -550,6 +550,22 @@ fn publish(staged: &Path, out: &Path, versions: &[String]) -> Result<(), String>
         }
     }
     Ok(())
+}
+
+/// Makes the folder of each component in `staged`, so that one without a release for a version
+/// replaces its earlier output with nothing.
+fn component_dirs(
+    staged: PathBuf,
+    versions: &[String],
+    components: &BTreeSet<String>,
+) -> Result<PathBuf, String> {
+    for version in versions {
+        for id in components {
+            let dir = staged.join(version).join("components").join(id);
+            fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+    }
+    Ok(staged)
 }
 
 /// Leaves a failed render where a person can look at it.
@@ -1037,7 +1053,7 @@ mod tests {
         )
         .unwrap();
         fs::write(root.join("config/kubernetes.yaml"), "versions: [1.37.0]").unwrap();
-        let run = |data: &str| {
+        let run_on = |kubernetes: &str, data: &str| {
             fs::write(
                 &file,
                 format!(
@@ -1048,6 +1064,7 @@ distributions: [k3s]
 kubeVersion: '>=1.34.0'
 releases:
   - name: settings
+    kubeVersion: '{kubernetes}'
     type: inline
     namespace: demo
     manifests: |
@@ -1063,6 +1080,7 @@ security: {{summary: Demo, locales: {{}}, podSecurity: restricted}}
             .unwrap();
             render(root, &["demo".to_owned()], &out).unwrap()
         };
+        let run = |data: &str| run_on(">=1.34.0", data);
         let good = run("{key: first}");
         assert!(good.is_empty(), "{good:?}");
         let settings = out.join("1.37.0/components/demo/settings.yaml");
@@ -1083,7 +1101,10 @@ security: {{summary: Demo, locales: {{}}, podSecurity: restricted}}
         assert!(root.join("render-failed").is_dir());
         let retry = run("{key: second}");
         assert!(retry.is_empty(), "{retry:?}");
-        assert!(fs::read_to_string(settings).unwrap().contains("second"));
+        assert!(fs::read_to_string(&settings).unwrap().contains("second"));
+        let excluded = run_on("<1.37.0", "{key: third}");
+        assert!(excluded.is_empty(), "{excluded:?}");
+        assert!(!settings.exists());
         for other in others {
             assert_eq!(fs::read_to_string(root.join(other)).unwrap(), "keep");
         }
