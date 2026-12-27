@@ -14,6 +14,7 @@ pub mod problem;
 pub mod schema;
 pub mod select;
 pub mod template;
+pub mod template_case;
 pub mod values;
 
 use std::collections::BTreeMap;

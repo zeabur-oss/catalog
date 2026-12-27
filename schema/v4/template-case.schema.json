@@ -1,278 +1,1150 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/zeabur-oss/catalog/schema/v4/template-case.schema.json",
-  "title": "Template case",
-  "description": "One case of conformance/template/: a render, the state of what a template requires, or the words a reader sees. docs/reference/template-clients.mdx gives the rules.",
-  "oneOf": [
-    { "$ref": "#/$defs/renderCase" },
-    { "$ref": "#/$defs/requiresCase" },
-    { "$ref": "#/$defs/wordsCase" }
-  ],
   "$defs": {
-    "renderCase": {
-      "type": "object",
-      "description": "A small template, the options of one render and its objects or the check it fails.",
+    "Component": {
       "additionalProperties": false,
-      "required": ["description", "id", "template", "manifests", "options", "want"],
+      "description": "What matching reads of a component.",
       "properties": {
-        "description": { "$ref": "#/$defs/description" },
-        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "The template's id, its directory name." },
-        "template": {
-          "type": "object",
-          "description": "The template of templates/<id>.json, with only the fields rendering reads.",
-          "additionalProperties": false,
-          "required": ["metadata", "services"],
-          "properties": {
-            "metadata": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["version"],
-              "properties": { "version": { "type": "string" } }
-            },
-            "services": {
-              "type": "array",
-              "minItems": 1,
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["name"],
-                "properties": {
-                  "name": { "type": "string" },
-                  "domains": { "type": "array", "items": { "type": "string" } }
-                }
-              }
-            },
-            "inputs": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["name", "validation"],
-                "properties": {
-                  "name": { "$ref": "#/$defs/inputName" },
-                  "required": { "type": "boolean" },
-                  "default": { "type": "string" },
-                  "generate": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["type", "bytes", "encoding"],
-                    "properties": { "type": { "const": "random" }, "bytes": { "type": "integer" }, "encoding": { "enum": ["hex", "base64url"] } }
-                  },
-                  "secretRef": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["name", "key"],
-                    "properties": { "name": { "type": "string" }, "key": { "type": "string" } }
-                  },
-                  "validation": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["pattern"],
-                    "properties": { "pattern": { "type": "string" } }
-                  }
-                }
-              }
-            }
-          }
+        "detection": {
+          "$ref": "#/$defs/Detection",
+          "description": "How discovery identifies it."
         },
-        "manifests": { "type": "string", "description": "manifests.yaml." },
-        "options": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["namespace"],
-          "properties": {
-            "namespace": { "type": "string" },
-            "domain": { "type": "string", "description": "Left out means none." },
-            "clusterIssuer": { "type": "string", "description": "Left out means none." },
-            "inputs": {
-              "type": "object",
-              "description": "The values given, by input name. Left out means none.",
-              "additionalProperties": { "type": "string" }
-            }
-          }
+        "id": {
+          "description": "Its directory name.",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
         },
-        "want": {
-          "type": "object",
-          "description": "The objects, or the check the options fail.",
+        "provides": {
+          "$ref": "#/$defs/Provides",
+          "description": "What it provides."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "Detection": {
+      "additionalProperties": false,
+      "description": "The part of detection visible to API discovery.",
+      "properties": {
+        "crds": {
+          "default": [],
+          "description": "CRD names in `resource.group` form.",
+          "items": {
+            "pattern": "^[a-z0-9-]+\\.[a-z0-9.-]+$",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Encoding": {
+      "description": "How random bytes are written.",
+      "oneOf": [
+        {
+          "const": "hex",
+          "description": "Lowercase hexadecimal.",
+          "type": "string"
+        },
+        {
+          "const": "base64url",
+          "description": "base64url without padding.",
+          "type": "string"
+        }
+      ]
+    },
+    "Generate": {
+      "description": "How an installer makes a value instead of asking for it.",
+      "oneOf": [
+        {
           "additionalProperties": false,
-          "oneOf": [{ "required": ["objects"] }, { "required": ["error"] }],
+          "description": "`bytes` random bytes in `encoding`.",
+          "properties": {
+            "bytes": {
+              "description": "How many, 12 to 64.",
+              "format": "uint8",
+              "maximum": 64,
+              "minimum": 12,
+              "type": "integer"
+            },
+            "encoding": {
+              "$ref": "#/$defs/Encoding",
+              "description": "How they are written."
+            },
+            "type": {
+              "const": "random",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "bytes",
+            "encoding"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A free address in the cluster's Service CIDR, for a Service's fixed `ClusterIP`.",
+          "properties": {
+            "type": {
+              "const": "clusterIP",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InputLocale": {
+      "additionalProperties": false,
+      "description": "An input's label and description in one language.",
+      "properties": {
+        "description": {
+          "description": "What it is.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "label": {
+          "description": "A short name for the field.",
+          "maxLength": 40,
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "description"
+      ],
+      "type": "object"
+    },
+    "InputValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Scalar",
+          "description": "One value."
+        },
+        {
+          "description": "The items of an array.",
+          "items": {
+            "$ref": "#/$defs/Scalar"
+          },
+          "type": "array"
+        }
+      ],
+      "description": "The value of an input."
+    },
+    "InputWords": {
+      "additionalProperties": false,
+      "description": "An input's text in each language.",
+      "properties": {
+        "description": {
+          "description": "What it is.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "label": {
+          "description": "A short name for the field.",
+          "maxLength": 40,
+          "type": "string"
+        },
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputLocale"
+          },
+          "description": "The same text in other languages.",
+          "type": "object"
+        },
+        "name": {
+          "description": "The input name.",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "description",
+        "locales"
+      ],
+      "type": "object"
+    },
+    "ItemFormat": {
+      "const": "namespace",
+      "description": "What a string item is.",
+      "type": "string"
+    },
+    "ItemSchema": {
+      "additionalProperties": false,
+      "description": "The JSON Schema of an item of an array.",
+      "properties": {
+        "format": {
+          "$ref": "#/$defs/ItemFormat",
+          "description": "What a string is."
+        },
+        "pattern": {
+          "description": "A regular expression each string matches, in the syntax of [`ValueSchema::pattern`].",
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/ItemType",
+          "description": "`string`, `integer` or `boolean`."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "ItemType": {
+      "description": "The JSON type of an item of an array.",
+      "oneOf": [
+        {
+          "const": "string",
+          "description": "A JSON string.",
+          "type": "string"
+        },
+        {
+          "const": "integer",
+          "description": "A JSON number without a fraction.",
+          "type": "string"
+        },
+        {
+          "const": "boolean",
+          "description": "`true` or `false`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Metadata": {
+      "additionalProperties": false,
+      "description": "The metadata used in object labels.",
+      "properties": {
+        "version": {
+          "description": "The published version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "type": "object"
+    },
+    "Operation": {
+      "description": "A JSON Patch operation, as [RFC 6902][rfc6902] writes it.\n\n[rfc6902]: https://www.rfc-editor.org/rfc/rfc6902#section-4",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Adds `value` at `path`, or sets the member there.",
+          "properties": {
+            "op": {
+              "const": "add",
+              "type": "string"
+            },
+            "path": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value."
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes what is at `path`.",
+          "properties": {
+            "op": {
+              "const": "remove",
+              "type": "string"
+            },
+            "path": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Replaces what is at `path` with `value`.",
+          "properties": {
+            "op": {
+              "const": "replace",
+              "type": "string"
+            },
+            "path": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value."
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Moves what is at `from` to `path`.",
+          "properties": {
+            "from": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            },
+            "op": {
+              "const": "move",
+              "type": "string"
+            },
+            "path": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Copies what is at `from` to `path`.",
+          "properties": {
+            "from": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            },
+            "op": {
+              "const": "copy",
+              "type": "string"
+            },
+            "path": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Holds only when `path` holds `value`.",
+          "properties": {
+            "op": {
+              "const": "test",
+              "type": "string"
+            },
+            "path": {
+              "description": "A JSON Pointer.",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value."
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Options": {
+      "additionalProperties": false,
+      "description": "Options for one render.",
+      "properties": {
+        "inputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputValue"
+          },
+          "default": {},
+          "description": "Values by input name. Omission means no values were given.",
+          "type": "object"
+        },
+        "namespace": {
+          "description": "The namespace to install into.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "namespace"
+      ],
+      "type": "object"
+    },
+    "Patch": {
+      "additionalProperties": false,
+      "description": "JSON Patch operations on one object, or on the Helm values of a chart release.",
+      "properties": {
+        "patch": {
+          "description": "The operations. A `value` of `$value` stands for the input's value.",
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "release": {
+          "description": "The release to patch. Only components specify a release.",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/Target",
+          "description": "The object, as the file writes it. Absent in an input of a chart release, whose patch\nchanges the release's Helm values."
+        }
+      },
+      "required": [
+        "patch"
+      ],
+      "type": "object"
+    },
+    "Provides": {
+      "additionalProperties": false,
+      "description": "The capability used for matching.",
+      "properties": {
+        "capability": {
+          "description": "The capability name.",
+          "pattern": "^[a-z0-9-]+$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Reference": {
+      "description": "A component by id, or a capability: one component that provides it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`{component: <id>}`.",
+          "properties": {
+            "component": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "component"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`{capability: <name>}`.",
+          "properties": {
+            "capability": {
+              "pattern": "^[a-z0-9-]+$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "capability"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RenderError": {
+      "description": "A render error a caller can correct.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The namespace is invalid.",
+          "properties": {
+            "code": {
+              "const": "invalid-namespace",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The caller supplied a generated value.",
+          "properties": {
+            "code": {
+              "const": "generated-input",
+              "type": "string"
+            },
+            "input": {
+              "description": "The generated input.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "input"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A required value is missing.",
+          "properties": {
+            "code": {
+              "const": "missing-input",
+              "type": "string"
+            },
+            "input": {
+              "description": "The missing input.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "input"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value fails its schema.",
+          "properties": {
+            "code": {
+              "const": "invalid-value",
+              "type": "string"
+            },
+            "input": {
+              "description": "The input with the invalid value.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "input"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The template declares no such input.",
+          "properties": {
+            "code": {
+              "const": "unknown-input",
+              "type": "string"
+            },
+            "input": {
+              "description": "The unrecognized name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "input"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RenderInput": {
+      "additionalProperties": false,
+      "description": "An input without its display text or group.",
+      "properties": {
+        "generate": {
+          "$ref": "#/$defs/Generate",
+          "description": "How the installer generates the value."
+        },
+        "name": {
+          "description": "The input name.",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "patches": {
+          "default": [],
+          "description": "Changes to the objects in the manifests.",
+          "items": {
+            "$ref": "#/$defs/Patch"
+          },
+          "type": "array"
+        },
+        "required": {
+          "default": false,
+          "description": "Whether deployment needs a value.",
+          "type": "boolean"
+        },
+        "schema": {
+          "$ref": "#/$defs/ValueSchema",
+          "description": "The type, constraints and default of the value."
+        },
+        "secretRef": {
+          "$ref": "#/$defs/SecretRef",
+          "description": "Where the generated value goes."
+        }
+      },
+      "required": [
+        "name",
+        "schema"
+      ],
+      "type": "object"
+    },
+    "RenderTemplate": {
+      "additionalProperties": false,
+      "description": "The fields of a published template used for rendering.",
+      "properties": {
+        "inputs": {
+          "default": [],
+          "description": "The inputs it declares.",
+          "items": {
+            "$ref": "#/$defs/RenderInput"
+          },
+          "type": "array"
+        },
+        "metadata": {
+          "$ref": "#/$defs/Metadata",
+          "description": "The template's version."
+        },
+        "services": {
+          "description": "The services it installs.",
+          "items": {
+            "$ref": "#/$defs/Service"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "metadata",
+        "services"
+      ],
+      "type": "object"
+    },
+    "RenderWant": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "description": "A successful render.",
           "properties": {
             "objects": {
-              "type": "array",
-              "description": "In the order of manifests.yaml.",
-              "items": { "type": "object" }
+              "description": "The objects in the order of `manifests.yaml`.",
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
             },
             "secrets": {
-              "type": "array",
-              "description": "The names of the Secrets that the generated inputs go in, in name order.",
-              "items": { "type": "string" }
-            },
-            "error": {
-              "oneOf": [
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["code"],
-                  "properties": {
-                    "code": { "enum": ["invalid-namespace", "invalid-domain", "invalid-cluster-issuer", "needs-domain", "needs-cluster-issuer"] }
-                  }
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["code", "input"],
-                  "properties": {
-                    "code": { "enum": ["generated-input", "missing-input", "pattern", "unknown-input"] },
-                    "input": { "type": "string" }
-                  }
-                }
-              ]
+              "description": "Names of Secrets holding generated inputs, in name order.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
-          }
-        }
-      }
-    },
-    "requiresCase": {
-      "type": "object",
-      "description": "Components of a catalog release, what kube-apiserver serves, and the state of each name in requires.",
-      "additionalProperties": false,
-      "required": ["description", "components", "requires", "want"],
-      "properties": {
-        "description": { "$ref": "#/$defs/description" },
-        "components": {
-          "type": "array",
-          "description": "Component declarations, with only the fields matching reads.",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["id"],
-            "properties": {
-              "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
-              "provides": { "type": "object", "additionalProperties": false, "properties": { "capability": { "type": "string", "pattern": "^[a-z0-9-]+$" } } },
-              "detection": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "crds": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9-]+\\.[a-z0-9.-]+$" } }
-                }
-              }
-            }
-          }
+          },
+          "required": [
+            "objects"
+          ],
+          "type": "object"
         },
-        "served": {
-          "type": "array",
-          "description": "The resources that discovery lists. Left out means discovery failed.",
+        {
+          "additionalProperties": false,
+          "description": "A rejected render.",
+          "properties": {
+            "error": {
+              "$ref": "#/$defs/RenderError",
+              "description": "The check that failed."
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "The objects or the check the options fail."
+    },
+    "Resource": {
+      "additionalProperties": false,
+      "description": "A resource served by the API server.",
+      "properties": {
+        "group": {
+          "description": "The API group.",
+          "type": "string"
+        },
+        "resource": {
+          "description": "The plural resource name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "group",
+        "resource"
+      ],
+      "type": "object"
+    },
+    "Risk": {
+      "additionalProperties": false,
+      "description": "A risk of a template and its mitigation.",
+      "properties": {
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RiskLocale"
+          },
+          "description": "Both in other languages.",
+          "propertyNames": {
+            "pattern": "^([a-z]{2,3}(-[a-z]{3}){0,3}|[a-z]{4,8})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "mitigation": {
+          "description": "How it is mitigated.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "risk": {
+          "description": "The risk.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "risk",
+        "mitigation",
+        "locales"
+      ],
+      "type": "object"
+    },
+    "RiskLocale": {
+      "additionalProperties": false,
+      "description": "A risk and its mitigation in one language.",
+      "properties": {
+        "mitigation": {
+          "description": "How it is mitigated.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "risk": {
+          "description": "The risk.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "risk",
+        "mitigation"
+      ],
+      "type": "object"
+    },
+    "Scalar": {
+      "anyOf": [
+        {
+          "description": "`true` or `false`.",
+          "type": "boolean"
+        },
+        {
+          "description": "An integer.",
+          "format": "int64",
+          "type": "integer"
+        },
+        {
+          "description": "A string.",
+          "type": "string"
+        }
+      ],
+      "description": "A string, an integer or a boolean."
+    },
+    "SecretRef": {
+      "additionalProperties": false,
+      "description": "A key of a Secret.\n\nA component's reference names the namespace. A template's reference does not: the Secret is\nin the template's namespace. The schema of each format holds this.",
+      "properties": {
+        "key": {
+          "description": "The key.",
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "type": "string"
+        },
+        "name": {
+          "description": "The Secret's name.",
+          "pattern": "^[a-z0-9][a-z0-9.-]*$",
+          "type": "string"
+        },
+        "namespace": {
+          "description": "The Secret's namespace. A component gives it; a template leaves it out.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "key"
+      ],
+      "type": "object"
+    },
+    "Security": {
+      "additionalProperties": false,
+      "description": "Security text with optional translations and risks.",
+      "properties": {
+        "locales": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Summary"
+          },
+          "description": "The summary in other languages.",
+          "type": "object"
+        },
+        "risks": {
+          "default": [],
+          "description": "Risks in template order.",
           "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["group", "resource"],
-            "properties": { "group": { "type": "string" }, "resource": { "type": "string" } }
-          }
+            "$ref": "#/$defs/Risk"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "description": "The English summary.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary"
+      ],
+      "type": "object"
+    },
+    "Service": {
+      "additionalProperties": false,
+      "description": "A service named by a render case.",
+      "properties": {
+        "name": {
+          "description": "The service name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "State": {
+      "description": "The state of a requirement.",
+      "oneOf": [
+        {
+          "const": "installed",
+          "description": "Discovery found a match.",
+          "type": "string"
+        },
+        {
+          "const": "missing",
+          "description": "Discovery ruled out a match.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "Discovery cannot decide.",
+          "type": "string"
+        }
+      ]
+    },
+    "Summary": {
+      "additionalProperties": false,
+      "description": "A name and a summary in English, with the summary in other languages.",
+      "properties": {
+        "summary": {
+          "description": "One line.",
+          "pattern": "^[^\\n]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary"
+      ],
+      "type": "object"
+    },
+    "Target": {
+      "additionalProperties": false,
+      "description": "An object of the file, by its `apiVersion`, `kind` and `metadata.name`.",
+      "properties": {
+        "group": {
+          "description": "The API group; absent for the core group.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The kind.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "name": {
+          "description": "`metadata.name`.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "type": "object"
+    },
+    "ValueSchema": {
+      "additionalProperties": false,
+      "description": "The JSON Schema of an input's value: the keywords of [JSON Schema 2020-12][validation] that\na form shows.\n\n[validation]: https://json-schema.org/draft/2020-12/json-schema-validation",
+      "properties": {
+        "default": {
+          "$ref": "#/$defs/InputValue",
+          "description": "The value the objects or the Helm values hold when a person gives none."
+        },
+        "enum": {
+          "description": "The values it may take, in the order a form lists them.",
+          "items": {
+            "$ref": "#/$defs/Scalar"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "items": {
+          "$ref": "#/$defs/ItemSchema",
+          "description": "What each item of an array is."
+        },
+        "maxLength": {
+          "description": "The most characters a string has.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum": {
+          "description": "The largest integer.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "minimum": {
+          "description": "The smallest integer.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "pattern": {
+          "description": "A regular expression a string matches, in the syntax that\n[every client reads the same way][template-clients].\n\n[template-clients]: https://github.com/zeabur-oss/catalog/blob/main/docs/reference/template-clients.mdx",
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/ValueType",
+          "description": "`string`, `integer`, `boolean` or `array`."
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "ValueType": {
+      "description": "The JSON type of an input's value.",
+      "oneOf": [
+        {
+          "const": "string",
+          "description": "A JSON string.",
+          "type": "string"
+        },
+        {
+          "const": "integer",
+          "description": "A JSON number without a fraction.",
+          "type": "string"
+        },
+        {
+          "const": "boolean",
+          "description": "`true` or `false`.",
+          "type": "string"
+        },
+        {
+          "const": "array",
+          "description": "A JSON array of scalars.",
+          "type": "string"
+        }
+      ]
+    },
+    "Words": {
+      "additionalProperties": false,
+      "description": "The words shown to the reader.",
+      "properties": {
+        "inputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputLocale"
+          },
+          "default": {},
+          "description": "Labels and descriptions by input name.",
+          "propertyNames": {
+            "pattern": "^[a-z][A-Za-z0-9]*$"
+          },
+          "type": "object"
+        },
+        "risks": {
+          "default": [],
+          "description": "Risks in template order.",
+          "items": {
+            "$ref": "#/$defs/RiskLocale"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "description": "The security summary.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "WordsTemplate": {
+      "additionalProperties": false,
+      "description": "Text blocks of a template.",
+      "properties": {
+        "inputs": {
+          "default": [],
+          "description": "The input labels and descriptions.",
+          "items": {
+            "$ref": "#/$defs/InputWords"
+          },
+          "type": "array"
+        },
+        "security": {
+          "$ref": "#/$defs/Security",
+          "description": "The security summary and risks."
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://oss-catalog.zeabur.com/v4/schema/template-case.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "additionalProperties": false,
+      "description": "A render and the objects it produces or the check it fails.",
+      "properties": {
+        "description": {
+          "description": "The rule the case checks.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The template's id, its directory name.",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "manifests": {
+          "description": "The contents of `manifests.yaml`.",
+          "type": "string"
+        },
+        "options": {
+          "$ref": "#/$defs/Options",
+          "description": "The values given to the renderer."
+        },
+        "template": {
+          "$ref": "#/$defs/RenderTemplate",
+          "description": "The fields of the published template that rendering reads."
+        },
+        "want": {
+          "$ref": "#/$defs/RenderWant",
+          "description": "The expected objects or error."
+        }
+      },
+      "required": [
+        "description",
+        "id",
+        "template",
+        "manifests",
+        "options",
+        "want"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "The state of each requirement given a catalog release and API discovery.",
+      "properties": {
+        "components": {
+          "description": "Component declarations with only the fields used for matching.",
+          "items": {
+            "$ref": "#/$defs/Component"
+          },
+          "type": "array"
+        },
+        "description": {
+          "description": "The rule the case checks.",
+          "type": "string"
         },
         "requires": {
-          "type": "array",
+          "description": "The template's requirements.",
           "items": {
-            "oneOf": [
-              { "type": "object", "additionalProperties": false, "required": ["component"], "properties": { "component": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" } } },
-              { "type": "object", "additionalProperties": false, "required": ["capability"], "properties": { "capability": { "type": "string", "pattern": "^[a-z0-9-]+$" } } }
-            ]
-          }
+            "$ref": "#/$defs/Reference"
+          },
+          "type": "array"
+        },
+        "served": {
+          "description": "Resources listed by discovery. Omission means discovery failed.",
+          "items": {
+            "$ref": "#/$defs/Resource"
+          },
+          "type": "array"
         },
         "want": {
-          "type": "object",
-          "description": "The component or capability of each item of requires, with its state.",
-          "propertyNames": { "$ref": "#/$defs/name" },
-          "additionalProperties": { "enum": ["installed", "missing", "unknown"] }
+          "additionalProperties": {
+            "$ref": "#/$defs/State"
+          },
+          "description": "The expected state by component id or capability.",
+          "propertyNames": {
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "type": "object"
         }
-      }
+      },
+      "required": [
+        "description",
+        "components",
+        "requires",
+        "want"
+      ],
+      "type": "object"
     },
-    "wordsCase": {
-      "type": "object",
-      "description": "The text of a template, a reader's language and the text the reader sees.",
+    {
       "additionalProperties": false,
-      "required": ["description", "language", "template", "want"],
+      "description": "The words a reader sees in a given language.",
       "properties": {
-        "description": { "$ref": "#/$defs/description" },
-        "language": { "type": "string", "description": "The reader's language, as a BCP 47 tag." },
+        "description": {
+          "description": "The rule the case checks.",
+          "type": "string"
+        },
+        "language": {
+          "description": "The reader's language as a BCP 47 tag.",
+          "type": "string"
+        },
         "template": {
-          "type": "object",
-          "description": "template.yaml, with only the text fields.",
-          "additionalProperties": false,
-          "properties": {
-            "security": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["summary"],
-              "properties": {
-                "summary": { "type": "string" },
-                "locales": { "$ref": "#/$defs/locales", "additionalProperties": { "type": "object", "additionalProperties": false, "required": ["summary"], "properties": { "summary": { "type": "string" } } } },
-                "risks": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["risk", "mitigation", "locales"],
-                    "properties": {
-                      "risk": { "type": "string" },
-                      "mitigation": { "type": "string" },
-                      "locales": { "$ref": "#/$defs/locales", "additionalProperties": { "$ref": "#/$defs/riskWords" } }
-                    }
-                  }
-                }
-              }
-            },
-            "inputs": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["name", "label", "description", "locales"],
-                "properties": {
-                  "name": { "$ref": "#/$defs/inputName" },
-                  "label": { "type": "string" },
-                  "description": { "type": "string" },
-                  "locales": { "$ref": "#/$defs/locales", "additionalProperties": { "$ref": "#/$defs/inputWords" } }
-                }
-              }
-            }
-          }
+          "$ref": "#/$defs/WordsTemplate",
+          "description": "The text fields of `template.yaml`."
         },
         "want": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "summary": { "type": "string" },
-            "risks": { "type": "array", "description": "In the template's order.", "items": { "$ref": "#/$defs/riskWords" } },
-            "inputs": {
-              "type": "object",
-              "description": "By input name.",
-              "propertyNames": { "$ref": "#/$defs/inputName" },
-              "additionalProperties": { "$ref": "#/$defs/inputWords" }
-            }
-          }
+          "$ref": "#/$defs/Words",
+          "description": "The text after locale fallback."
         }
-      }
-    },
-    "description": { "type": "string", "description": "The rule the case checks, in one or two sentences." },
-    "inputName": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
-    "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
-    "locales": {
-      "type": "object",
-      "description": "The same text in zh-TW and zh-CN.",
-      "required": ["zh-TW", "zh-CN"],
-      "propertyNames": { "enum": ["zh-TW", "zh-CN"] }
-    },
-    "riskWords": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["risk", "mitigation"],
-      "properties": { "risk": { "type": "string" }, "mitigation": { "type": "string" } }
-    },
-    "inputWords": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["label", "description"],
-      "properties": { "label": { "type": "string" }, "description": { "type": "string" } }
+      },
+      "required": [
+        "description",
+        "language",
+        "template",
+        "want"
+      ],
+      "type": "object"
     }
-  }
+  ],
+  "description": "A case of `conformance/template/` with only the fields the client reads.",
+  "title": "A case of conformance/template/"
 }

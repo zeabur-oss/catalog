@@ -13,6 +13,7 @@ use crate::api::{ComponentFile, Index, TemplateFile};
 use crate::component::Component;
 use crate::select::SelectCase;
 use crate::template::Template;
+use crate::template_case::TemplateCase;
 
 /// The address of the published schemas. They name each other by relative `$ref`.
 pub const BASE: &str = "https://oss-catalog.zeabur.com/v4/schema/";
@@ -27,6 +28,10 @@ pub fn schemas() -> Vec<(&'static str, String)> {
         file::<ComponentFile>("component-file.schema.json", "components/<id>.json"),
         file::<TemplateFile>("template-file.schema.json", "templates/<id>.json"),
         file::<SelectCase>("select-case.schema.json", "A case of conformance/select/"),
+        file::<TemplateCase>(
+            "template-case.schema.json",
+            "A case of conformance/template/",
+        ),
     ]
 }
 
