@@ -15,6 +15,7 @@ mod tests {
     use zeabur_catalog_engine::template::{self, Options, RenderError};
     use zeabur_catalog_format::input::{InputValue, Scalar};
     use zeabur_catalog_format::template::Published;
+    use zeabur_catalog_format::template_case::{RenderWant, TemplateCase};
     use zeabur_catalog_format::{Catalog, TemplateDir};
 
     fn root() -> PathBuf {
@@ -141,28 +142,38 @@ mod tests {
     fn renders_as_the_conformance_cases_want() {
         let mut ran = 0;
         for (name, text) in CASES {
-            let case: Value = serde_saphyr::from_str(text).unwrap();
-            // The other cases are for a client's API: requirements and words.
-            let Some(manifests) = case["manifests"].as_str() else {
+            let case: TemplateCase =
+                serde_saphyr::from_str(text).unwrap_or_else(|e| panic!("{name}: {e}"));
+            // Requirements and words are for the client's API.
+            let TemplateCase::Render {
+                id,
+                template,
+                manifests,
+                options,
+                want,
+                ..
+            } = case
+            else {
                 continue;
             };
-            let id = case["id"].as_str().unwrap();
-            let template = complete(case["template"].clone());
-            let options = &case["options"];
-            let inputs: BTreeMap<String, InputValue> =
-                serde_json::from_value(options["inputs"].clone()).unwrap_or_default();
+            let template = complete(json!(template));
             let options = Options {
-                namespace: options["namespace"].as_str().unwrap(),
-                inputs: &inputs,
+                namespace: &options.namespace,
+                inputs: &options.inputs,
             };
-            let got = match template::render(id, &template, manifests, &options) {
+            let mut got = match template::render(&id, &template, &manifests, &options) {
                 Ok(objects) => json!({"objects": objects}),
                 Err(error) => json!({"error": case_error(&error)}),
             };
-            let mut got = got;
-            if case["want"].get("secrets").is_some() {
+            if matches!(
+                want,
+                RenderWant::Objects {
+                    secrets: Some(_),
+                    ..
+                }
+            ) {
                 let secrets =
-                    template::generated_secrets(id, &template, manifests, &options, &mut |b| {
+                    template::generated_secrets(&id, &template, &manifests, &options, &mut |b| {
                         b.fill(0);
                         Ok(())
                     })
@@ -170,7 +181,7 @@ mod tests {
                 let names: Vec<_> = secrets.into_iter().map(|s| s.metadata.name).collect();
                 got["secrets"] = json!(names);
             }
-            assert_eq!(got, case["want"], "{name}");
+            assert_eq!(got, json!(want), "{name}");
             ran += 1;
         }
         assert!(ran > 0, "no render cases");

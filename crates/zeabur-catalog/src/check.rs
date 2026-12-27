@@ -552,6 +552,21 @@ mod tests {
     }
 
     #[test]
+    fn conformance_cases_pass_their_schemas() {
+        for kind in ["template", "select"] {
+            let validator = schema_validator(root(), &format!("{kind}-case.schema.json")).unwrap();
+            for entry in fs::read_dir(root().join("conformance").join(kind)).unwrap() {
+                let path = entry.unwrap().path();
+                let case = serde_saphyr::from_str(&read(&path).unwrap())
+                    .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                validator
+                    .validate(&case)
+                    .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            }
+        }
+    }
+
+    #[test]
     fn the_repository_has_no_problems() {
         assert_eq!(check(root()).unwrap(), Vec::new());
     }
