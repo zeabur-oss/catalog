@@ -24,7 +24,7 @@ case "${1:-all}" in
     shellcheck -x scripts/*.sh scripts/ci/*.sh scripts/ci/tests/*.sh scripts/hooks/pre-commit
     for test in scripts/ci/tests/*.sh; do bash "$test"; done
     scripts/ci/patterns.sh
-    jactionlint
+    arbitre
     ;;
   *) echo "usage: lint.sh [fmt]" >&2; exit 2 ;;
 esac

@@ -45,10 +45,10 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'merge_group' && '0' || '1' }}
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@8a393f247724d5b6c1d1b42b779e39765f2d7a59 # main
+        uses: zeabur-oss/.github/actions/ci-setup@0a44550c8505667011a18ed5b763e1dbfa08da44 # main
       - name: Check release dependencies
         if: github.head_ref == 'release/next' || github.event_name == 'merge_group'
-        uses: zeabur-oss/.github/actions/release-check@8a393f247724d5b6c1d1b42b779e39765f2d7a59 # main
+        uses: zeabur-oss/.github/actions/release-check@0a44550c8505667011a18ed5b763e1dbfa08da44 # main
       - name: Lint
         run: nix develop -c scripts/ci/lint.sh
 
@@ -62,7 +62,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@8a393f247724d5b6c1d1b42b779e39765f2d7a59 # main
+        uses: zeabur-oss/.github/actions/ci-setup@0a44550c8505667011a18ed5b763e1dbfa08da44 # main
       - name: Rust
         run: nix develop -c scripts/ci/rust.sh
 
@@ -78,7 +78,7 @@ jobs:
           # The history of origin/main, to find the merge-base to dry-run an upgrade from.
           fetch-depth: 0
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@8a393f247724d5b6c1d1b42b779e39765f2d7a59 # main
+        uses: zeabur-oss/.github/actions/ci-setup@0a44550c8505667011a18ed5b763e1dbfa08da44 # main
       # On main this job saves the copy that later pull requests and merge groups start from.
       - name: Restore the downloads
         uses: ./.github/actions/downloads
@@ -95,7 +95,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@8a393f247724d5b6c1d1b42b779e39765f2d7a59 # main
+        uses: zeabur-oss/.github/actions/ci-setup@0a44550c8505667011a18ed5b763e1dbfa08da44 # main
       - name: Build the release
         run: nix develop -c scripts/ci/release.sh
         env:
@@ -120,7 +120,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@8a393f247724d5b6c1d1b42b779e39765f2d7a59 # main
+        uses: zeabur-oss/.github/actions/ci-setup@0a44550c8505667011a18ed5b763e1dbfa08da44 # main
       - name: Check the pinned hashes
         run: nix develop -c scripts/ci/pins.sh
         env:
@@ -144,7 +144,7 @@ jobs:
       actions: read
     steps:
       - name: Report failed jobs
-        uses: zeabur-oss/.github/actions/ci-result@8a393f247724d5b6c1d1b42b779e39765f2d7a59 # main
+        uses: zeabur-oss/.github/actions/ci-result@0a44550c8505667011a18ed5b763e1dbfa08da44 # main
         with:
           results: ${{ toJSON(needs) }}
 
@@ -162,7 +162,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@8a393f247724d5b6c1d1b42b779e39765f2d7a59 # main
+        uses: zeabur-oss/.github/actions/ci-setup@0a44550c8505667011a18ed5b763e1dbfa08da44 # main
       - name: Select catalog tests
         id: list
         env:
@@ -193,7 +193,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@8a393f247724d5b6c1d1b42b779e39765f2d7a59 # main
+        uses: zeabur-oss/.github/actions/ci-setup@0a44550c8505667011a18ed5b763e1dbfa08da44 # main
       - name: Restore the downloads
         uses: ./.github/actions/downloads
       - name: iSCSI module for Longhorn
@@ -216,6 +216,6 @@ jobs:
       actions: read
     steps:
       - name: Report failed jobs
-        uses: zeabur-oss/.github/actions/ci-result@8a393f247724d5b6c1d1b42b779e39765f2d7a59 # main
+        uses: zeabur-oss/.github/actions/ci-result@0a44550c8505667011a18ed5b763e1dbfa08da44 # main
         with:
           results: ${{ toJSON(needs) }}
