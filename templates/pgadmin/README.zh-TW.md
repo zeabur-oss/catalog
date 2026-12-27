@@ -45,6 +45,17 @@
 
 按右上角的 Email，再按 **User Management**，新增使用者。每個人有自己的伺服器清單和已儲存的密碼。
 
+### 備份與還原
+
+- 磁碟區 `pgadmin-data`（`/var/lib/pgadmin`）：帳號和儲存的伺服器連線。各 PostgreSQL 資料庫要另外備份。
+- Secret `pgadmin-secrets`：`password` 是初始密碼。還原後要用目前的密碼登入。
+
+先停掉 `pgadmin`，以免備份時仍在寫入存放設定的 SQLite 資料庫。
+
+還原後登入，核對伺服器清單。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### pgAdmin 連不上資料庫

@@ -46,9 +46,14 @@ Keycloak needs a mail server for password resets and email verification. In your
 
 Add an option as a variable on the **Variables** tab, for example `KC_LOG_LEVEL`. When you change a build option, such as `KC_FEATURES`, Keycloak prepares itself again at the next start, which adds about 20 seconds. See [All configuration](https://www.keycloak.org/server/all-config) in the Keycloak docs.
 
-### Back up the data
+### Back up and restore
 
-Realms, users and settings are in the `keycloak-db` database. In the project, open `keycloak-db`. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+- `keycloak-db` — Realms, users, clients and role assignments.
+- Secret `keycloak-secrets` — `admin-password` is for initial setup. Keep the current administrator password separately if you changed it.
+
+Sign in to an existing realm and check a user’s roles.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

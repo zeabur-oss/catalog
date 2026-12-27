@@ -41,6 +41,18 @@ node /app/openclaw.mjs devices remove <deviceId>
 
 See [Connect and pair](https://docs.openclaw.ai/web/control-ui/connect-and-pair) in the OpenClaw docs.
 
+### Back up and restore
+
+- Volume `openclaw-home` at `/home/node` — Agent state, workspaces and channel credentials.
+- Secret `openclaw-secrets` — Clients need `gateway-token` to connect to the gateway.
+- Secret selected by `providerSecret` — Model calls need `api-key`.
+
+Stop the gateway before copying its home directory.
+
+Check a workspace file and paired devices before reconnecting channels.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The page shows 502 or does not load

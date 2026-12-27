@@ -45,6 +45,17 @@ Click your email address at the top right, then **Two-Factor Authentication**, a
 
 Click your email address at the top right, then **User Management**, and add a user. Each person has their own list of servers and saved passwords.
 
+### Back up and restore
+
+- Volume `pgadmin-data` at `/var/lib/pgadmin` — Accounts and saved server connections. Back up the PostgreSQL servers separately.
+- Secret `pgadmin-secrets` — `password` is the initial password. Keep your current password for the restored account.
+
+Stop `pgadmin` before copying its SQLite settings database to avoid an inconsistent copy.
+
+Sign in and compare the saved server list.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### pgAdmin cannot connect to the database

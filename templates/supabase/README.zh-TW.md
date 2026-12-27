@@ -57,15 +57,28 @@ kubectl -n <namespace> port-forward svc/supabase-db 5432:5432
 psql 'postgres://postgres@127.0.0.1:5432/postgres'
 ```
 
-### 備份資料
+### 備份與還原
 
-資料庫放在一般的 Deployment 裡，所以 Zeabur 開源版的**備份**不涵蓋它，請自己備份。照上面的做法轉發連接埠後，用 `pg_dump` 匯出，並把檔案存在叢集外面：
+- 磁碟區 `supabase-db`（`/var/lib/postgresql`）：PostgreSQL 資料和 `/var/lib/postgresql/config` 下的自訂設定。
+- 磁碟區 `supabase-storage`（`/var/lib/storage`）：上傳的檔案。`STORAGE_BACKEND` 是 `file`，不用備份 `GLOBAL_S3_BUCKET`。
+- 磁碟區 `supabase-studio`（`/app/snippets`）：已儲存的 SQL 片段。
+- Secret `supabase-secrets`：驗證權杖需要 `jwt-secret`。請保留 `realtime-db-enc-key`、`secret-key-base` 和 `pg-meta-crypto-key`，讓 Realtime 和 Postgres Meta 能讀到受保護的資料。
+
+若要另存資料夾，請在停機前從各服務的**檔案**分頁下載上傳檔和 SQL 片段。還原時上傳到相同路徑。
+
+1. 暫停用戶端連線。只讓 `supabase-db` 繼續執行。
+2. 另存自訂設定。請勿直接複製執行中的 PostgreSQL 資料目錄。這個 PostgreSQL 以 Deployment 執行，沒有資料庫的**備份**分頁。
+3. 透過上一節轉送的連接埠匯出 `postgres`。其他資料庫和角色要另存。
 
 ```sh
 pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump
 ```
 
-上傳的檔案在 `supabase-storage` 磁碟區的 `/var/lib/storage` 底下，Studio 儲存的 SQL 片段在 `supabase-studio` 磁碟區的 `/app/snippets` 底下，都可以在同名服務的**檔案**分頁下載。還原時，在新的安裝上用 `pg_restore` 匯入，再把檔案上傳到原本的路徑。詳見 Supabase 文件的 [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups)。
+在新環境備妥相同的角色和擴充套件。用 `pg_restore` 匯入空資料庫後，再啟動其他服務。詳見 [Supabase 備份說明](https://supabase.com/docs/guides/self-hosting/docker#backups)。
+
+還原後登入，核對一筆資料、一個上傳檔和一段 SQL。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### 資料、刪除與回復
 

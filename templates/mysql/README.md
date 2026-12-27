@@ -39,11 +39,14 @@ kubectl -n <namespace> patch mysqlcluster <name> --type=json \
 
 MOCO restarts the replicas first and the primary last, and moves the primary to another member before it restarts it. See [Upgrading mysqld](https://github.com/cybozu-go/moco/blob/v0.37.0/docs/upgrading.md) and [RollingUpdate strategy](https://github.com/cybozu-go/moco/blob/v0.37.0/docs/rolling-update-strategy.md) in the MOCO docs.
 
-### Back up the data
+### Back up and restore
 
-In Zeabur OSS, open the database and go to **Backups** → **Set up backups** to back up on a schedule to an S3 bucket. To get a copy now, click **More** at the top right of the database page, then **Export**. The browser downloads a file made by `mysqldump`. See [Set up S3 backups](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump).
+- `mysql` — Database `app` and other application databases. MOCO deletes their volumes with the `MySQLCluster`.
+- Secret `mysql-app` — `password` must match the `app` account on the target server.
 
-When you delete the `MySQLCluster`, MOCO deletes its volumes too. See [Deleting the cluster](https://github.com/cybozu-go/moco/blob/v0.37.0/docs/usage.md#deleting-the-cluster) in the MOCO docs.
+Sign in as `app` and compare an existing row.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

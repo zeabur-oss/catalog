@@ -37,9 +37,16 @@ node -e 'const b=require("bcryptjs");const{PrismaClient}=require("@prisma/client
 
 指令會印出 `updated`。
 
-### 備份資料
+### 備份與還原
 
-SimpleHub 把 SQLite 資料庫放在磁碟區 `simplehub-data`，掛載在 `/app/data`。用 `simplehub` 服務的**檔案**分頁複製 `/app/data`，並把 `encryption-key` 和副本一起保存，因為裡面的站點憑證是用這把金鑰加密的。
+- 磁碟區 `simplehub-data`（`/app/data`）：存放網站和憑證的 SQLite 資料庫 `db.sqlite`。
+- Secret `simplehub-secrets`：沒有 `encryption-key` 就無法解密網站憑證。
+
+想多留一份，可趁 `simplehub` 執行時從**檔案**下載 `/app/data`。複製時 SQLite 可能還在寫入，完整備份請先停機。
+
+還原後用已儲存的網站憑證連線到測試端點。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

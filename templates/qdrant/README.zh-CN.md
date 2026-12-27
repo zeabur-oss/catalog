@@ -40,6 +40,17 @@ client = QdrantClient(url="https://<你的域名>:443", api_key="<api-key>")
 
 在服务的**变量**标签页点击**编辑**，再点击 `QDRANT__SERVICE__API_KEY` 下方的**到机密变量修改**。填入新的 `api-key`，点击**加入变更**，再点击**保存**。在弹出的窗口点击**一并重启**，然后应用变更。所有用到旧密钥的客户端都要同步更新。
 
+### 备份与恢复
+
+- 卷 `qdrant-data`（`/qdrant/data`）：`storage` 中的集合和 `snapshots` 中的快照。请在卷外另存一份。
+- Secret `qdrant-secrets`：没有 `api-key`，客户端无法查询集合。
+
+先暂停索引任务，再停止 `qdrant`，避免运行中复制的索引不完整。
+
+恢复后用原密钥查询一个已知的点，核对它的负载数据。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 页面显示 502 或打不开

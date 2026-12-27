@@ -25,13 +25,23 @@ AnythingLLM reads the password from the Secret at every start. To change it, edi
 
 AnythingLLM encrypts the keys and settings it stores with `sig-key` and `sig-salt` in `anythingllm-secrets`. Keep a copy. If the Secret is lost, AnythingLLM cannot read those values again, and you enter them again.
 
-### Back up the data
+### Back up and restore
 
-AnythingLLM keeps everything on the volume `anythingllm-data`, mounted at `/app/server/storage`. The file `.env` in it holds the settings that you change in the web interface. Copy it with the **Files** tab of the `anythingllm` service. For a large folder, use kubectl. `kubectl -n <namespace> get pods` lists the replica names:
+- Volume `anythingllm-data` at `/app/server/storage` — SQLite, LanceDB, uploads and the `.env` settings file.
+- Secret `anythingllm-secrets` — Without `sig-key` and `sig-salt`, saved settings and API keys cannot be decrypted.
+
+Stop `anythingllm` for a full backup. A live copy can mix different versions of SQLite and the index.
+
+For an extra copy of `/app/server/storage`, use **Files** on `anythingllm` while it is running. For a large folder, use kubectl instead.
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/app/server/storage ./anythingllm-data
 ```
+
+Open an existing workspace and check its provider settings.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

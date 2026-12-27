@@ -73,6 +73,17 @@ The operator owns the Deployment, so change the VLSingle object. Open the projec
 
 If you delete VLSingle `victorialogs`, its volume `victorialogs` stays in the project. Delete the PersistentVolumeClaim on the **Objects** page when you no longer need the logs.
 
+### Back up and restore
+
+- `victorialogs` — Log entries on the operator-managed volume. Check its mount path in the generated Deployment.
+- Secret `victorialogs-auth` — Clients use `password` to write and query data.
+
+Pause senders first. Ask the operator administrator to keep the store stopped during the disk copy. Copying a live index can leave it incomplete.
+
+Check a log entry in a known time range before resuming ingestion.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### A request returns 401

@@ -73,6 +73,17 @@ Deployment 由 operator 管理，所以要改 VLSingle。打开项目的**对象
 
 删除 VLSingle `victorialogs` 后，卷 `victorialogs` 会留在项目里。不再需要这些日志时，到**对象**页面删除这个 PersistentVolumeClaim。
 
+### 备份与恢复
+
+- `victorialogs`：日志保存在 operator 管理的卷上。挂载路径请查看生成的 Deployment。
+- Secret `victorialogs-auth`：没有 `password`，客户端无法写入或查询。
+
+先暂停数据上报。请管理员通过 operator 让服务在复制卷期间保持停止，避免索引不完整。
+
+恢复后先检查指定时间段内的一条日志，再恢复写入。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 请求返回 401

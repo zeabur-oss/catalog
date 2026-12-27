@@ -37,9 +37,14 @@ curl -H "Authorization: Bearer <token>" https://grafana.example.com/api/search
 
 See [Service accounts](https://grafana.com/docs/grafana/v13.3/administration/service-accounts/) in the Grafana docs.
 
-### Back up the data
+### Back up and restore
 
-Grafana keeps dashboards, users and settings in the `grafana-db` database. It keeps nothing on a volume. In the project, open the `grafana-db` database. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+- `grafana-db` — Dashboards, accounts and settings. Back up each connected data source separately.
+- Secret `grafana-secrets` — `secret-key` decrypts saved data source passwords.
+
+Check that an existing dashboard loads data from the restored source.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

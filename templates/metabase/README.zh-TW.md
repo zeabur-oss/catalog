@@ -26,9 +26,16 @@ Metabase 用 `metabase-secrets` 裡 `encryption-key` 的金鑰，加密你加入
 
 請給 Metabase 一個只能讀取的資料庫使用者。詳見 Metabase 文件的 [Adding and managing databases](https://www.metabase.com/docs/v0.65/databases/connecting)。
 
-### 備份資料
+### 備份與還原
 
-Metabase 把問題、儀表板、使用者和設定存在 `metabase-db` 資料庫，沒有任何資料放在磁碟區。在專案打開 `metabase-db`，到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+- `metabase-db`：問題、儀表板、帳號和設定。連接的資料庫請另外備份。
+- Secret `metabase-secrets`：要有 `encryption-key` 才能解密已儲存的資料庫連線憑證。
+
+資料還原前，先別讓 `metabase-setup` 執行。
+
+還原後用舊問題查詢還原的資料來源。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

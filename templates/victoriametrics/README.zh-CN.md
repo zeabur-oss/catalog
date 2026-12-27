@@ -81,6 +81,18 @@ Deployment 由 operator 管理，所以要改 VMSingle。打开项目的**对象
 
 删除 VMSingle `victoriametrics` 后，卷 `victoriametrics` 会留在项目里。不再需要这些指标时，到**对象**页面删除这个 PersistentVolumeClaim。
 
+### 备份与恢复
+
+- `victoriametrics`：时序数据保存在 operator 管理的卷上。挂载路径请查看生成的 Deployment。
+- `victoriametrics-scrape`：保存采集目标的 ConfigMap。
+- Secret `victoriametrics-auth`：没有 `password`，客户端无法写入或查询。
+
+先暂停数据上报。请管理员通过 operator 让服务在复制卷期间保持停止，避免索引不完整。
+
+恢复后先检查一条历史样本和采集目标，再恢复写入。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 请求返回 401

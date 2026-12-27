@@ -65,6 +65,16 @@ curl -H 'Content-Type: application/json' http://loki:3100/loki/api/v1/push \
 
 設定檔在 ConfigMap `loki-config` 裡，Loki 只在啟動時讀取。打開專案的**物件**頁面，打開這個 ConfigMap，切換到 YAML 檢視，按**編輯**修改，檢查後套用。再按 `loki` 服務頁上方的**重新啟動**。詳見 Loki 文件的 [Loki configuration parameters](https://grafana.com/docs/loki/latest/configure/)。
 
+### 備份與還原
+
+- 磁碟區 `loki-data`（`/loki`）：日誌區塊和索引。
+
+先暫停傳送日誌，再停掉 `loki`。邊寫邊複製可能讓索引和日誌對不起來。
+
+還原後用原本的標籤和時段查詢，核對一筆日誌。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 收不到應用程式的日誌

@@ -37,13 +37,24 @@ Telegram、Slack、飛書、企業微信等會主動推送訊息的平台，會�
 
 LangBot 只在第一次啟動建立管理員時讀取 `admin-password`。之後改機密不會改到密碼。請登入 LangBot 後在裡面更改。
 
-### 備份資料
+### 備份與還原
 
-LangBot 的 SQLite 資料庫、設定和外掛都在磁碟區 `langbot-data`，掛載在 `/app/data`。外掛執行環境在 `langbot-plugin-runtime-data` 另存一份已安裝的外掛。用 `langbot` 服務的**檔案**分頁就能複製 `/app/data`。資料夾很大時改用 kubectl。`kubectl -n <namespace> get pods` 會列出副本名稱：
+- 磁碟區 `langbot-data`（`/app/data`、`/app/plugins`）：SQLite、設定和外掛。
+- 磁碟區 `langbot-plugin-runtime-data`（`/app/data/plugins`、`/app/data/plugin-runtime`）：執行環境安裝的外掛和執行檔案。
+- Secret `langbot-secrets`：兩個服務的 `runtime-token` 要一致才能通訊。
+
+完整備份前要停掉 `langbot` 和 `langbot-plugin-runtime`，以免複製途中 SQLite 還在寫入。
+
+想另存 `/app/data`，趁 `langbot` 還在執行時從**檔案**分頁下載。資料夾太大時可改用 kubectl。
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/app/data ./langbot-data
 ```
+
+還原後開啟舊機器人，檢查已安裝的外掛。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

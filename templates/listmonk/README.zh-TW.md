@@ -22,15 +22,24 @@
 
 Listmonk 預設沒有郵件伺服器，加上之前，活動信件寄不出去。打開 **Settings** → **SMTP**，填入郵件服務商的主機和登入資料，再寄一封測試信。詳見 Listmonk 文件的 [Mail servers](https://listmonk.app/docs/configuration/#smtp)。
 
-### 備份資料
+### 備份與還原
 
-Listmonk 把訂閱者、名單和活動存在 `listmonk-db` 資料庫。在專案打開 `listmonk-db`，到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。上傳的檔案放在磁碟區 `listmonk-uploads`，掛載在 `/listmonk/uploads`。用 `listmonk` 服務的**檔案**分頁複製。資料夾很大時，改用 kubectl。`kubectl -n <namespace> get pods` 會列出副本名稱：
+- `listmonk-db`：訂閱者、名單和行銷活動。
+- 磁碟區 `listmonk-uploads`（`/listmonk/uploads`）：圖片和其他上傳檔案。
+- Secret `listmonk-secrets`：`admin-password` 是初始密碼。改過密碼後，請另存目前的管理員密碼。
+
+先暫停寄信，還原的副本也要先關閉寄送功能。
+
+想另存 `/listmonk/uploads`，趁 `listmonk` 還在執行時從**檔案**分頁下載。資料夾太大時可改用 kubectl。
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/listmonk/uploads ./listmonk-uploads
 ```
 
-詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+還原後核對訂閱名單，預覽一封含圖片的信。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

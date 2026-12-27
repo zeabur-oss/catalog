@@ -39,3 +39,16 @@ kubectl -n <namespace> get statefulset <name> -o jsonpath='{.spec.template.spec.
 ### 記憶體和執行緒
 
 Dragonfly 每個 CPU 跑一個執行緒，每個執行緒至少要 256 MB 的資料上限。每個成員給 2 個 CPU 時，資料上限至少設成 `512mb`，每個成員的記憶體要比資料上限大，例如 `768Mi`。見 Dragonfly 文件的 [Flags](https://www.dragonflydb.io/docs/managing-dragonfly/flags)。
+
+### 備份與還原
+
+- `dragonfly`：各成員的快照存在各自的磁碟區，掛載路徑以該成員的設定為準。
+- Secret `dragonfly-auth`：用戶端需要 `password` 才能連線。
+
+只用來快取就能重建。若要保留資料，先暫停寫入，等下一份快照完成後複製到叢集外。Dragonfly 沒有**備份**分頁。
+
+啟動前先把快照放到成員的空白磁碟區。
+
+還原後核對一個已知鍵的值和到期時間。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)

@@ -45,6 +45,19 @@
 
 队列要声明为 durable，消息要以 persistent 发出，RabbitMQ 才会写进卷。详见 [Queues](https://www.rabbitmq.com/docs/queues#durability)。
 
+### 备份与恢复
+
+- 卷 `rabbitmq-data`（`/var/lib/rabbitmq/mnesia`）：代理状态和持久化队列中的持久化消息。
+- Secret `rabbitmq-secrets`：`password` 只在首次启动时生效，改过密码后要保存新密码才能登录。
+
+1. 暂停消息发布。
+2. 等消费者确认正在处理的消息后再停止消费。
+3. 停止 `rabbitmq` 后再备份卷。恢复时节点名仍用 `rabbit@localhost`。
+
+恢复后先检查队列的就绪消息数，再让客户端连接。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 应用能连接，但发不出消息

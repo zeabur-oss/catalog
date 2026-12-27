@@ -33,15 +33,24 @@ git clone https://git.example.com/<使用者>/<儲存庫>.git
 
 詳見 [API Usage](https://docs.gitea.com/development/api-usage)。
 
-### 備份資料
+### 備份與還原
 
-Gitea 把帳號、議題和設定存在 `gitea-db` 資料庫。在專案打開 `gitea-db`，到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。儲存庫和上傳的檔案放在磁碟區 `gitea-data`，掛載在 `/var/lib/gitea`。用 `gitea` 服務的**檔案**分頁複製。資料夾很大時，改用 kubectl。`kubectl -n <namespace> get pods` 會列出副本名稱：
+- `gitea-db`：帳號、議題和設定。
+- 磁碟區 `gitea-data`（`/var/lib/gitea`）：Git 儲存庫、LFS 物件和附件。
+- Secret `gitea-secrets`：少了 `secret-key` 就無法解開已加密的機密資料。
+
+先暫停推送和鏡像同步。執行中複製的儲存庫可能和資料庫紀錄對不起來。想把資料庫和儲存庫存成一個 ZIP，請停掉伺服器，照 [Gitea 的 `gitea dump` 說明](https://docs.gitea.com/administration/backup-and-restore)操作。
+
+想另存 `/var/lib/gitea`，趁 `gitea` 還在執行時從**檔案**分頁下載。資料夾太大時可改用 kubectl。
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/var/lib/gitea ./gitea-data
 ```
 
-Gitea 也有 `gitea dump` 指令，把儲存庫、資料庫和資料打包成一個 ZIP 檔。Gitea 建議備份期間先停止執行個體，讓檔案和資料庫保持一致。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)、[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)，以及 Gitea 文件的 [Backup and Restore](https://docs.gitea.com/administration/backup-and-restore)。
+還原後複製一個儲存庫，核對舊提交、LFS 檔案和議題。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

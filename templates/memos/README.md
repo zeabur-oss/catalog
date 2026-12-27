@@ -28,6 +28,17 @@ curl -H "Authorization: Bearer memos_pat_..." https://memos.example.com/api/memo
 
 See [API Access](https://usememos.com/docs/integrations/api-access) in the Memos docs.
 
+### Back up and restore
+
+- Volume `memos-data` at `/var/opt/memos` — Notes, tags and attachments. Keep the whole SQLite directory.
+- Secret `memos-secrets` — `admin-password` is for initial setup. Keep the current administrator password separately if you changed it.
+
+Stop `memos` to avoid copying SQLite during a write.
+
+Sign in and compare a saved note and its tags.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The page shows 502 or does not load

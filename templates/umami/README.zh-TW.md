@@ -28,11 +28,14 @@
 
 點側邊導覽列的個人檔案按鈕，依序進入 Settings、Security，再點 Change password。Umami 3.5.0 之前，這個按鈕在 Profile 頁面，不在 Security。詳見 [Login](https://docs.umami.is/docs/login)。
 
-### 備份資料
+### 備份與還原
 
-在 Zeabur 開源版打開 `umami-db` 資料庫，到**備份** → **設定備份**，就能依排程備份到 S3 儲存貯體。PostgreSQL 備份需要 Barman Cloud 外掛。要現在就拿一份資料，在資料庫頁面右上角按**更多** → **匯出**，瀏覽器會下載 `pg_dump --format=custom` 產生的 `.dump` 檔。詳見[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+- `umami-db`：網站、使用者和分析事件。
+- Secret `umami-secrets`：換掉 `app-secret` 會讓登入權杖和分享連結失效。
 
-Umami 的資料都在這個資料庫裡，所以傾印檔就是完整備份。
+還原後先比對過去一段時間的瀏覽量，再開始接收新事件。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

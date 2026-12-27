@@ -25,15 +25,29 @@ The key is in the Secret you chose in the install form, key `OPENAI_API_KEY`. On
 
 See [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai).
 
-### Back up the data
+### Back up and restore
 
-LibreChat keeps users and chats in the `mongodb` database, and the document embeddings in the `rag-db` database. In the project, open each of them. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. Files that people upload are on the volume `librechat-data`, mounted at `/app/uploads`. Copy it with the **Files** tab of the `librechat` service. For a large folder, use kubectl. `kubectl -n <namespace> get pods` lists the replica names:
+- `mongodb` — Users and chats. Retain the original MongoDB user Secrets for restore.
+- `rag-db` — Document embeddings.
+- Volume `librechat-data` at `/app/data`, `/app/uploads`, `/app/client/public/images`, `/app/skill` — App data, uploads, images and skills.
+- Volume `data-meilisearch-0` at `/meili_data` — Search index.
+- Secret `app-secrets` — `creds-key` and `creds-iv` decrypt saved credentials. Search needs `meili-key`.
+- Secret selected by `providerSecret` — Model calls need `OPENAI_API_KEY`.
+
+1. Stop `librechat` and `rag-api`.
+2. Save a Meilisearch dump outside the cluster.
+3. Stop `meilisearch` before copying its disk. A live index can change mid-copy.
+
+For an extra copy of `/app/uploads`, use **Files** on `librechat` while it is running. For a large folder, use kubectl instead.
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/app/uploads ./librechat-uploads
 ```
 
-Keep the Secret `app-secrets` with the backup, as Getting started says. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+Search an old chat and retrieve a document with a saved credential.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

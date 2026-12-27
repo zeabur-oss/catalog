@@ -25,6 +25,18 @@
 
 在服务的**变量**标签页点击**编辑**，再点击 `SILLYTAVERN_BASICAUTHUSER_PASSWORD` 下方的**到机密变量修改**。填入新的 `basic-password`，点击**加入变更**，再点击**保存**。在弹出的窗口点击**一并重启**，然后应用变更。下次打开页面时，浏览器会要求输入新密码。
 
+### 备份与恢复
+
+- 卷 `sillytavern-data`（`/home/node/app/data`）：角色、聊天记录和配置。同一卷上的以下目录也要保存。
+- `/home/node/app/plugins`：插件。
+- `/home/node/app/public/scripts/extensions/third-party`：第三方扩展。
+- `/home/node/app/backups`：本地备份。
+- Secret `app-secrets`：网页登录需要 `basic-password`。
+
+恢复后选择一个已有角色，查看聊天记录和配置。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 页面显示 502 或打不开

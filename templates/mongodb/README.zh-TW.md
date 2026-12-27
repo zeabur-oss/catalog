@@ -54,9 +54,14 @@ kubectl -n <namespace> get perconaservermongodb <name> -o jsonpath='{.spec.image
 
 自動更新關閉時，在 Zeabur 開源版打開資料庫的設定。目錄列出它這個版本更新的小版本時，設定會提供**更新到**那個版本。沒有 Zeabur 開源版的話，把 `PerconaServerMongoDB` 的 `spec.image` 設成帶 digest 的映像檔。只用 Percona 版本服務針對這個 Operator 版本列出的版本，見 `https://check.percona.com/versions/v1/psmdb-operator/1.23.1`。
 
-### 備份資料
+### 備份與還原
 
-在 Zeabur 開源版打開資料庫，到**備份** → **設定備份**，就能依排程備份到 S3 儲存桶。範本裡的 `spec.backup` 預設關閉，Percona Backup for MongoDB 的映像檔已經固定。詳見[設定 S3 備份](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups)和 Operator 文件的 [Backups](https://docs.percona.com/percona-operator-for-mongodb/backups.html)。
+- `mongodb`：副本集裡的集合、文件和索引。
+- Secret `mongodb-custom-user-secret`：`app` 是應用程式密碼。還原時要沿用原本的使用者 Secret，包含系統帳號用的 `mongodb-secrets`。
+
+還原後以 `app` 連線，用 ID 查一份舊文件。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### 從 7.0 換到 8.0
 

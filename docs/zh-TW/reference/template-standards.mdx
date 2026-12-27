@@ -70,6 +70,10 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 
 ## 資料與備份
 
+- 範本若會儲存資料，請在每種語言的 README「設定」下加上「備份與還原」，連到同語言的[備份與還原範本資料](../use-the-catalog/back-up-and-restore.mdx)。
+  - 用反引號列出 PVC 和掛載路徑、operator 管理的儲存服務、儲存貯體的環境變數，以及應用程式的 Secret。StatefulSet 的每種磁碟區要寫出第一個 PVC。安裝時才選的 Secret 請寫輸入欄位名稱。
+  - 說明各項存了什麼、少了哪些金鑰會有什麼影響，以及哪些資料可以略過。
+  - 只補充範本特有的步驟，並舉一個用舊資料檢查還原結果的例子。
 - 必須說明每份狀態資料由誰管理，包括資料庫、上傳檔案、搜尋索引、佇列、設定與加密金鑰。只有遺失也無妨的資料才能使用 `emptyDir`。
 - 如果元件中已有對應的資料庫 operator，就必須使用該 operator：PostgreSQL 使用 CloudNativePG，MongoDB 使用 Percona，MySQL 使用 MOCO，MariaDB 使用 MariaDB Operator，相容 Redis 的用途使用 Dragonfly Operator，VictoriaMetrics、VictoriaLogs 和 VictoriaTraces 使用 VictoriaMetrics operator。
 - 不得在範本中啟用資料庫備份。新安裝的資料庫預設不啟用備份，使用者之後可從 Zeabur 開源版資料庫的 **Backups** 分頁啟用。

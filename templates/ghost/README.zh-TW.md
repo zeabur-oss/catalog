@@ -25,17 +25,25 @@ Ghost 透過你在安裝表單填寫的 SMTP 伺服器寄出登入信和系統�
 
 SMTP 只負責系統信件。要把文章寄成電子報，Ghost 需要大量寄信的服務，目前只支援 Mailgun。在管理後台開啟電子報的電子郵件設定，輸入你的 Mailgun API 金鑰。詳見 [Newsletters](https://docs.ghost.org/newsletters) 和 [Why do I have to set up Mailgun?](https://docs.ghost.org/faq/mailgun-newsletters)。
 
-### 備份資料
+### 備份與還原
 
-Ghost 把文章、會員和設定存在 `ghost-mysql` 資料庫。在專案打開 `ghost-mysql`，到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。圖片、佈景主題和其他上傳的檔案放在磁碟區 `ghost-data`，掛載在 `/var/lib/ghost/content`。
+- `ghost-mysql`：文章、會員和設定。
+- 磁碟區 `ghost-data`（`/var/lib/ghost/content`）：圖片、佈景主題和其他上傳檔案。
+- Secret `ghost-mysql-app`：`password` 要和 MySQL 帳號 `ghost` 的密碼一致，否則網站無法連線。
+- Secret `ghost-secrets`：`admin-password` 是初始密碼。改過密碼後，請另存目前的管理員密碼。
+- `smtpSecret` 選用的 Secret：若有設定，請保留 `username` 和 `password`，否則寄不出系統信。
 
-內容資料夾用 `ghost` 服務的**檔案**分頁複製。資料夾很大時，改用 kubectl：
+也可在後台的 **Settings** → **Advanced** → **Import/Export** [匯出 JSON](https://ghost.org/help/exports/)，保留文章和設定。圖片要另存。
+
+想另存 `/var/lib/ghost/content`，趁 `ghost` 還在執行時從**檔案**分頁下載。資料夾太大時可改用 kubectl。
 
 ```sh
 kubectl -n <namespace> cp ghost-0:/var/lib/ghost/content ./ghost-content
 ```
 
-Ghost 管理後台的「設定 > 進階 > 匯入/匯出」可以把文章和設定匯出成 JSON，但自架網站的圖片不在裡面。詳見 Zeabur 開源版文件的[建立、備份與還原資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和 Ghost 文件的 [Exporting content and data](https://ghost.org/help/exports/)。
+還原後開啟舊文章，確認圖片和佈景主題都正常。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### 更換資料庫密碼
 

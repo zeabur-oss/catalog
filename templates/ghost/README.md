@@ -25,17 +25,25 @@ The Secret `ghost-mysql-app`, key `password`, holds the password of the `ghost` 
 
 SMTP only sends system email. To send a post as a newsletter, Ghost needs a bulk email provider, and Mailgun is the only one it supports. In the admin, open the email newsletter settings and enter your Mailgun API keys. See [Newsletters](https://docs.ghost.org/newsletters) and [Why do I have to set up Mailgun?](https://docs.ghost.org/faq/mailgun-newsletters).
 
-### Back up the data
+### Back up and restore
 
-Ghost keeps posts, members and settings in the `ghost-mysql` database. In the project, open `ghost-mysql`. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. Images, themes and other uploads are on the volume `ghost-data`, mounted at `/var/lib/ghost/content`.
+- `ghost-mysql` — Posts, members and settings.
+- Volume `ghost-data` at `/var/lib/ghost/content` — Images, themes and other uploads.
+- Secret `ghost-mysql-app` — `password` must match the `ghost` MySQL account.
+- Secret `ghost-secrets` — `admin-password` is for initial setup. Keep the current administrator password separately if you changed it.
+- Secret selected by `smtpSecret` — If configured, keep `username` and `password` for system mail.
 
-Copy the content folder with the **Files** tab of the `ghost` service. For a large folder, use kubectl:
+Ghost’s [admin export](https://ghost.org/help/exports/) under **Settings** → **Advanced** → **Import/Export** saves posts and settings as JSON. Save images separately.
+
+For a copy of `/var/lib/ghost/content`, use **Files** on `ghost` while it is running. For a large folder, use kubectl instead.
 
 ```sh
 kubectl -n <namespace> cp ghost-0:/var/lib/ghost/content ./ghost-content
 ```
 
-The export in the Ghost admin, under Settings > Advanced > Import/Export, gives posts and settings as JSON, but not the images of a self-hosted site. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) in the Zeabur OSS docs and [Exporting content and data](https://ghost.org/help/exports/) in the Ghost docs.
+Open an old post and check its image and theme.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### Change the database password
 

@@ -26,9 +26,16 @@ Metabase 用 `metabase-secrets` 里 `encryption-key` 的密钥，加密你添加
 
 请给 Metabase 一个只能读取的数据库用户。详见 Metabase 文档的 [Adding and managing databases](https://www.metabase.com/docs/v0.65/databases/connecting)。
 
-### 备份数据
+### 备份与恢复
 
-Metabase 把问题、仪表盘、用户和设置存在 `metabase-db` 数据库，没有任何数据放在卷上。在项目中打开 `metabase-db`，到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+- `metabase-db`：问题、仪表盘、用户和配置。接入的业务库要另行备份。
+- Secret `metabase-secrets`：缺少 `encryption-key` 就无法解密已保存的连接凭据。
+
+数据恢复完成前不要运行 `metabase-setup`。
+
+恢复后在恢复好的数据源上运行一个已保存的问题。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

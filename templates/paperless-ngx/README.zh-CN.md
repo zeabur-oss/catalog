@@ -34,15 +34,27 @@ curl -H "Authorization: Token <token>" https://paperless.example.com/api/documen
 
 详见 Paperless-ngx 文档的 [The REST API](https://docs.paperless-ngx.com/api/)。
 
-### 备份数据
+### 备份与恢复
 
-Paperless-ngx 把记录存在 `paperless-ngx-db` 数据库。在项目中打开 `paperless-ngx-db`，到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。原始文档和归档文档放在卷 `paperless-ngx-media` 上，挂载在 `/usr/src/paperless/media`。搜索索引和分类模型放在卷 `paperless-ngx-data` 上。用 `paperless-ngx` 服务的**文件**标签页复制媒体卷。文件夹很大时，改用 kubectl。`kubectl -n <namespace> get pods` 会列出副本名称：
+- `paperless-ngx-db`：`paperless` 库中的文档记录和标签。
+- 卷 `paperless-ngx-media`（`/usr/src/paperless/media`）：原件和归档文件。
+- 卷 `paperless-ngx-data`（`/usr/src/paperless/data`）：搜索索引和分类模型。
+- Secret `paperless-ngx-secrets`：已有会话的签名需要 `secret-key` 验证。
+
+1. 暂停接收文档，等 `paperless-ngx-dragonfly` 的任务处理完。空队列无需备份。
+2. 停机前把 `consume` 和 `export` 这两个临时目录中的剩余文件另存到别处。
+3. 完整备份时停止 `paperless-ngx`，避免运行中复制的索引与文档记录不一致。
+
+需要单独保存 `/usr/src/paperless/media` 时，在 `paperless-ngx` 运行期间打开**文件**标签页下载。大文件夹可以用 kubectl 复制。
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/usr/src/paperless/media ./paperless-media
 ```
 
-`consume` 和 `export` 文件夹是临时的，重启后会是空的，请不要把文件留在里面。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+恢复后按标签查找一份文档，检查原件和归档版本能否打开。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

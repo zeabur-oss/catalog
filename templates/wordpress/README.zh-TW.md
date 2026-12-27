@@ -36,15 +36,22 @@
 
 進入 Settings、Permalinks，選一種結構，再點 Save Changes。詳見 [Settings Permalinks screen](https://wordpress.org/documentation/article/settings-permalinks-screen/)。
 
-### 備份資料
+### 備份與還原
 
-在 Zeabur 開源版打開 `mariadb` 資料庫，到**備份** → **設定備份**，就能依排程備份到 S3 儲存貯體。要現在就拿一份資料，在資料庫頁面右上角按**更多** → **匯出**，瀏覽器會下載 `mariadb-dump --single-transaction` 產生、gzip 壓縮的 SQL。詳見[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+- `mariadb`：`zeabur` 資料庫內的文章、使用者和設定。
+- 磁碟區 `wordpress-data`（`/var/www/html`）：網站檔案，包含 `wp-content` 裡的上傳檔、佈景主題和外掛。
+- Secret `wordpress-secrets`：連 MariaDB 要用 `database-password`。請保留 `auth-key`、`auth-salt` 等所有簽章金鑰和鹽值，否則要重新登入。
+- Secret `wordpress-tls`：若沿用原憑證，HTTPS 需要成對的 `tls.crt` 和 `tls.key`。
 
-上傳的檔案、佈景主題和外掛不在資料庫裡，而是在 `wordpress-data` 磁碟區，掛載在 `wordpress` 服務的 `/var/www/html`。請把 `wp-content` 和資料庫傾印檔一起備份。在 Zeabur 開源版可以用**檔案**分頁下載資料夾，但資料夾很大時可能逾時。`wp-content` 很大時，改用 kubectl 串流輸出：
+想另存 `/var/www/html/wp-content`，趁 `wordpress` 還在執行時從**檔案**分頁下載。資料夾太大時可改用 kubectl。
 
 ```sh
 kubectl -n <namespace> exec deploy/wordpress -c wordpress -- tar czf - -C /var/www/html wp-content > wp-content.tar.gz
 ```
+
+還原後開一篇舊文章，確認圖片、佈景主題和外掛都正常。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

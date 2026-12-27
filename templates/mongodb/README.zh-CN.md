@@ -54,9 +54,14 @@ kubectl -n <namespace> get perconaservermongodb <name> -o jsonpath='{.spec.image
 
 自动更新关闭时，在 Zeabur 开源版打开数据库的设置。目录列出它这个版本更新的小版本时，设置会提供**更新到**那个版本。没有 Zeabur 开源版的话，把 `PerconaServerMongoDB` 的 `spec.image` 设为带 digest 的镜像。只用 Percona 版本服务针对这个 Operator 版本列出的版本，见 `https://check.percona.com/versions/v1/psmdb-operator/1.23.1`。
 
-### 备份数据
+### 备份与恢复
 
-在 Zeabur 开源版打开数据库，到**备份** → **设置备份**，就能按计划备份到 S3 存储桶。模板里的 `spec.backup` 默认关闭，Percona Backup for MongoDB 的镜像已经固定。详见[设置 S3 备份](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups)和 Operator 文档的 [Backups](https://docs.percona.com/percona-operator-for-mongodb/backups.html)。
+- `mongodb`：副本集中的集合、文档和索引。
+- Secret `mongodb-custom-user-secret`：应用密码在 `app` 中。还原依赖原来的用户 Secret，系统账号的 `mongodb-secrets` 也要保留。
+
+恢复后用 `app` 账号按 ID 查询一条已有文档。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### 从 7.0 换到 8.0
 

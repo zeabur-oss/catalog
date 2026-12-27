@@ -43,13 +43,24 @@ Webhook 節點有兩個網址。測試網址在你選 Listen for Test Event 時�
 
 你在編輯器裡啟動的執行在 `n8n` 服務上跑，所以你能看到它執行的過程。觸發器、排程和正式 Webhook 的執行則在 worker 上跑。
 
-### 備份或搬移資料
+### 備份與還原
 
-n8n 把工作流程、憑證和執行紀錄存在 `n8n-db` 資料庫。在佇列模式下，工作流程存下的檔案（例如二進位資料）也存在資料庫裡。備份要有資料庫和加密金鑰，要搬到另一個 n8n 時，還要匯出工作流程和憑證。`n8n-dragonfly` 佇列每五分鐘和停止時會在自己的磁碟區存一份快照，所以重新啟動後，還在佇列裡的執行不會遺失。
+- `n8n-db`：工作流程、憑證、執行紀錄和二進位資料。
+- 磁碟區 `n8n-data`（`/home/node/.n8n`）：n8n 本機設定和檔案。
+- Secret `n8n-secrets`：少了原本的 `encryption-key`，n8n 就讀不到已儲存的憑證。
 
-1. 備份資料庫。在專案打開 `n8n-db` 資料庫。到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
-2. 留好「開始使用」裡的加密金鑰。沒有它，n8n 讀不了已儲存的憑證。
-3. 匯出工作流程和憑證。按 `n8n` 服務頁上方的**終端機**，執行：
+1. 暫停觸發器和 webhook。
+2. 等 `n8n-worker` 處理完 `n8n-dragonfly` 裡的工作再停機。空佇列不用備份。
+3. 還原後先用空佇列啟動 worker，再開啟觸發器。
+
+還原後核對一筆執行紀錄，用儲存的測試憑證跑一次工作流程。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
+### 用執行中的服務搬移工作流程
+
+1. 留好「開始使用」裡的加密金鑰。沒有它，n8n 讀不了已儲存的憑證。
+2. 匯出工作流程和憑證。按 `n8n` 服務頁上方的**終端機**，執行：
 
    ```sh
    n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/

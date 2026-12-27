@@ -67,7 +67,12 @@ See [Access control and account management](https://clickhouse.com/docs/operatio
 
 The template sets a limit of 4 GiB and keeps caches and import threads small. ClickHouse uses at most 90% of the limit. For large joins or a lot of data, open **Settings** → **Compute** and raise **Maximum memory**. See [Usage recommendations](https://clickhouse.com/docs/operations/tips) in the ClickHouse docs.
 
-### Back up the data
+### Back up and restore
+
+- Volume `clickhouse-data` at `/var/lib/clickhouse` — Tables and their definitions.
+- Secret `clickhouse-secrets` — Clients need `password` to connect.
+
+Pause ingestion but leave ClickHouse running for the SQL below. Back up every database and save users and grants separately.
 
 ClickHouse writes a backup to S3 storage with one statement. Run it in `clickhouse-client`:
 
@@ -76,6 +81,10 @@ BACKUP DATABASE default TO S3('https://<endpoint>/<bucket>/clickhouse-1', '<acce
 ```
 
 Use a new folder name for each backup. `RESTORE DATABASE default FROM S3(...)` reads it back. See [Backup and restore](https://clickhouse.com/docs/operations/backup) in the ClickHouse docs.
+
+Compare a table definition and the result of a familiar query.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### What the server logs about itself
 

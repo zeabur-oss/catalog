@@ -36,15 +36,22 @@
 
 进入 Settings、Permalinks，选一种结构，再点 Save Changes。详见 [Settings Permalinks screen](https://wordpress.org/documentation/article/settings-permalinks-screen/)。
 
-### 备份数据
+### 备份与恢复
 
-在 Zeabur 开源版打开 `mariadb` 数据库，到**备份** → **设置备份**，就能按计划备份到 S3 存储桶。要现在就拿一份数据，在数据库页面右上角点击**更多** → **导出**，浏览器会下载 `mariadb-dump --single-transaction` 生成、gzip 压缩的 SQL。详见[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+- `mariadb`：`zeabur` 库中的文章、账号和配置。
+- 卷 `wordpress-data`（`/var/www/html`）：网站文件，包含 `wp-content` 下的上传文件、主题和插件。
+- Secret `wordpress-secrets`：连接 MariaDB 需要 `database-password`。请保留包括 `auth-key` 和 `auth-salt` 在内的所有签名密钥和盐值，否则登录会失效。
+- Secret `wordpress-tls`：如需沿用原证书，请成对保存 `tls.crt` 和 `tls.key` 才能启用 HTTPS。
 
-上传的文件、主题和插件不在数据库里，而是在 `wordpress-data` 卷上，挂载在 `wordpress` 服务的 `/var/www/html`。请把 `wp-content` 和数据库转储文件一起备份。在 Zeabur 开源版可以用**文件**选项卡下载文件夹，但文件夹很大时可能超时。`wp-content` 很大时，改用 kubectl 流式输出：
+需要单独保存 `/var/www/html/wp-content` 时，在 `wordpress` 运行期间打开**文件**标签页下载。大文件夹可以用 kubectl 复制。
 
 ```sh
 kubectl -n <namespace> exec deploy/wordpress -c wordpress -- tar czf - -C /var/www/html wp-content > wp-content.tar.gz
 ```
+
+恢复后查看一篇旧文章，检查配图、主题和插件。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

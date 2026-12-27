@@ -22,15 +22,24 @@
 
 Listmonk 默认没有邮件服务器，添加之前，活动邮件发不出去。打开 **Settings** → **SMTP**，填入邮件服务商的主机和登录信息，再发一封测试邮件。详见 Listmonk 文档的 [Mail servers](https://listmonk.app/docs/configuration/#smtp)。
 
-### 备份数据
+### 备份与恢复
 
-Listmonk 把订阅者、列表和活动存在 `listmonk-db` 数据库。在项目中打开 `listmonk-db`，到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。上传的文件放在卷 `listmonk-uploads` 上，挂载在 `/listmonk/uploads`。用 `listmonk` 服务的**文件**标签页复制。文件夹很大时，改用 kubectl。`kubectl -n <namespace> get pods` 会列出副本名称：
+- `listmonk-db`：订阅人、邮件列表和营销活动。
+- 卷 `listmonk-uploads`（`/listmonk/uploads`）：邮件图片和其他上传文件。
+- Secret `listmonk-secrets`：`admin-password` 用于初始登录。改过密码后还要另存当前的管理员密码。
+
+备份前暂停发送任务，恢复的副本也先不要发信。
+
+需要单独保存 `/listmonk/uploads` 时，在 `listmonk` 运行期间打开**文件**标签页下载。大文件夹可以用 kubectl 复制。
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/listmonk/uploads ./listmonk-uploads
 ```
 
-详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+恢复后检查已有列表，预览一封带图片的邮件。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

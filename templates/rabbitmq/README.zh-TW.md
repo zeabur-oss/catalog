@@ -45,6 +45,19 @@
 
 佇列要宣告為 durable，訊息要以 persistent 送出，RabbitMQ 才會寫進磁碟區。詳見 [Queues](https://www.rabbitmq.com/docs/queues#durability)。
 
+### 備份與還原
+
+- 磁碟區 `rabbitmq-data`（`/var/lib/rabbitmq/mnesia`）：伺服器狀態和持久佇列中的持久訊息。
+- Secret `rabbitmq-secrets`：`password` 只在首次啟動時設定。改過密碼要另外記下，還原後才登得進去。
+
+1. 先暫停發送訊息。
+2. 等接收端確認已處理手上的訊息，再停掉接收端。
+3. 停掉 `rabbitmq` 後備份磁碟區。還原時沿用節點名稱 `rabbit@localhost`。
+
+還原後先核對佇列裡可取用的訊息數，再接回用戶端。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 應用程式連得上，但送不出訊息

@@ -29,6 +29,17 @@ When you start a web server inside the integrated terminal (for example on port 
 
 Update key `password` in Secret `code-server-secrets`, then restart the `code-server` service so the Pod loads the new environment variable.
 
+### Back up and restore
+
+- Volume `code-server-data` at `/home/coder` — Workspaces, editor settings and extensions.
+- Secret `code-server-secrets` — `password` grants access to the editor.
+
+Save open files before stopping the editor.
+
+Reopen a project and check its files and extensions.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The page shows 502 or does not load

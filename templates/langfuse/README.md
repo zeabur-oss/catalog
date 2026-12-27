@@ -69,9 +69,25 @@ Files are uploaded to and downloaded from the path `/langfuse-files` of the doma
 
 Langfuse is MIT licensed, except for its `ee` directories, which have [a license of their own](https://github.com/langfuse/langfuse/blob/main/ee/LICENSE). Features such as audit logs need a license key. See [Enterprise license key](https://langfuse.com/self-hosting/license-key) in the Langfuse docs.
 
-### Back up the data
+### Back up and restore
 
-Accounts, projects and prompts are in the `langfuse-db` database. In the project, open `langfuse-db`. Under **Backups**, set up S3 backups. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) in the Zeabur OSS docs. Traces are on the volume of `langfuse-clickhouse` and files on the volume of `langfuse-s3`. Keep Secret `langfuse-secrets` as well. Without its key `encryption-key`, the stored keys of model providers cannot be read.
+- `langfuse-db` — Accounts, projects and prompts.
+- Volume `langfuse-clickhouse-data` at `/var/lib/clickhouse` — Trace data.
+- Volume `langfuse-s3-data` at `/data` — Both buckets below.
+- `langfuse-events` — Events in `LANGFUSE_S3_EVENT_UPLOAD_BUCKET`.
+- `langfuse-files` — Media and batch exports in `LANGFUSE_S3_MEDIA_UPLOAD_BUCKET` and `LANGFUSE_S3_BATCH_EXPORT_BUCKET`.
+- Secret `langfuse-secrets` — `encryption-key` decrypts provider keys. Existing API keys depend on `salt`.
+- Secret `langfuse-queue` — Workers need `password` to reach the queue.
+
+1. Pause ingestion and stop `langfuse`.
+2. Wait for `langfuse-worker` to empty `langfuse-dragonfly`. Skip the empty queue.
+3. Stop `langfuse-worker`.
+4. Stop `langfuse-clickhouse` and `langfuse-s3` before backing up their disks.
+5. Restore both stores before restarting the worker.
+
+Find a saved trace in its project and open its media.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

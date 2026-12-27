@@ -57,15 +57,28 @@ kubectl -n <namespace> port-forward svc/supabase-db 5432:5432
 psql 'postgres://postgres@127.0.0.1:5432/postgres'
 ```
 
-### 备份数据
+### 备份与恢复
 
-数据库放在普通的 Deployment 里，所以 Zeabur 开源版的**备份**不覆盖它，请自己备份。按上面的做法转发端口后，用 `pg_dump` 导出，并把文件存在集群外面：
+- 卷 `supabase-db`（`/var/lib/postgresql`）：PostgreSQL 数据和 `/var/lib/postgresql/config` 中的自定义配置。
+- 卷 `supabase-storage`（`/var/lib/storage`）：上传文件。`STORAGE_BACKEND` 为 `file`，无需备份 `GLOBAL_S3_BUCKET`。
+- 卷 `supabase-studio`（`/app/snippets`）：保存的 SQL 片段。
+- Secret `supabase-secrets`：令牌校验依赖 `jwt-secret`。Realtime 和 Postgres Meta 还要用 `realtime-db-enc-key`、`secret-key-base` 和 `pg-meta-crypto-key` 处理加密数据。
+
+单独复制文件夹时，停机前从各服务的**文件**标签页下载上传文件和 SQL 片段，恢复时上传到原路径。
+
+1. 暂停客户端，只保留 `supabase-db` 运行。
+2. 单独保存自定义配置。不要直接复制运行中的 PostgreSQL 数据目录。这里的 PostgreSQL 由 Deployment 运行，没有数据库的**备份**标签页。
+3. 用上一节的端口转发导出 `postgres`。其他数据库和角色需要单独导出。
 
 ```sh
 pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump
 ```
 
-上传的文件在 `supabase-storage` 卷的 `/var/lib/storage` 下，Studio 保存的 SQL 片段在 `supabase-studio` 卷的 `/app/snippets` 下，都可以在同名服务的**文件**标签页下载。恢复时，在新的安装上用 `pg_restore` 导入，再把文件上传到原来的路径。详见 Supabase 文档的 [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups)。
+在新实例中准备相同的角色和扩展。用 `pg_restore` 导入空库，再启动其余服务。参阅 [Supabase 备份指南](https://supabase.com/docs/guides/self-hosting/docker#backups)。
+
+恢复后登录，检查一条记录、一个上传文件和一段 SQL。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### 数据、删除与回滚
 

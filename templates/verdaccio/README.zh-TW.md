@@ -82,6 +82,17 @@ Verdaccio 預設也會向 npmjs.org 查詢跟你同名的套件。要讓自己�
 
 在同一個 ConfigMap 把 `access: $authenticated` 改成 `access: $all`。發布套件還是要先登入。
 
+### 備份與還原
+
+- 磁碟區 `verdaccio-storage`（`/verdaccio/storage`）：`data` 裡的套件和 `htpasswd` 裡的帳號。
+- Secret `verdaccio-secrets`：換掉 `password` 會讓用舊管理員密碼產生的權杖失效。
+
+先暫停發布套件。
+
+還原後先不連上游，下載原有的私有套件版本並比對檢查碼。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### npm 顯示 E401 或 authorization required

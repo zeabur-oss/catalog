@@ -34,15 +34,27 @@ curl -H "Authorization: Token <token>" https://paperless.example.com/api/documen
 
 See [The REST API](https://docs.paperless-ngx.com/api/) in the Paperless-ngx docs.
 
-### Back up the data
+### Back up and restore
 
-Paperless-ngx keeps its records in the `paperless-ngx-db` database. In the project, open `paperless-ngx-db`. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. The original and archived documents are on the volume `paperless-ngx-media`, mounted at `/usr/src/paperless/media`. The search index and the classification model are on the volume `paperless-ngx-data`. Copy the media volume with the **Files** tab of the `paperless-ngx` service. For a large folder, use kubectl. `kubectl -n <namespace> get pods` lists the replica names:
+- `paperless-ngx-db` — Document records and tags in `paperless`.
+- Volume `paperless-ngx-media` at `/usr/src/paperless/media` — Original and archived documents.
+- Volume `paperless-ngx-data` at `/usr/src/paperless/data` — Search index and classification model.
+- Secret `paperless-ngx-secrets` — Changing `secret-key` invalidates signed sessions.
+
+1. Pause intake and let `paperless-ngx-dragonfly` drain. Skip the empty queue.
+2. Save any remaining files from `consume` and `export` before stopping the service. Both folders are temporary.
+3. Stop `paperless-ngx` for the full backup. A live index can disagree with the records.
+
+For an extra copy of `/usr/src/paperless/media`, use **Files** on `paperless-ngx` while it is running. For a large folder, use kubectl instead.
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/usr/src/paperless/media ./paperless-media
 ```
 
-The `consume` and `export` folders are temporary and are empty after a restart. Do not leave files in them. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+Find a document by tag and open both the original and the archive.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

@@ -41,6 +41,18 @@ node /app/openclaw.mjs devices remove <deviceId>
 
 詳見 OpenClaw 文件的 [Connect and pair](https://docs.openclaw.ai/web/control-ui/connect-and-pair)。
 
+### 備份與還原
+
+- 磁碟區 `openclaw-home`（`/home/node`）：代理程式狀態、工作區和頻道憑證。
+- Secret `openclaw-secrets`：用戶端需要 `gateway-token` 才能連上閘道。
+- `providerSecret` 選用的 Secret：呼叫模型需要 `api-key`。
+
+先停掉閘道再備份家目錄。
+
+還原後先核對工作區檔案和已配對裝置，再接回頻道。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 頁面顯示 502 或打不開

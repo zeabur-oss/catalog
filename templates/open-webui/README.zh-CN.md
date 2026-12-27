@@ -31,6 +31,18 @@
 
 模板启动 Open WebUI 时，把 `ENABLE_PERSISTENT_CONFIG` 设为 `false`。这对你改的设置有什么影响，请见“故障排除”。
 
+### 备份与恢复
+
+- 卷 `open-webui-data`（`/app/backend/data`）：SQLite 数据库、聊天记录和上传文件。
+- 卷 `pipeline-data`（`/app/pipelines`）：流水线代码和配置。
+- Secret `app-secrets`：保留 `session-key` 以免登录失效。两端 `pipeline-key` 不一致会导致连接失败。
+
+先停止 `open-webui` 和 `pipeline`，运行中复制 SQLite 可能导致数据不一致。
+
+恢复后查看历史对话，并运行一条已有流水线。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 页面显示 502、打不开或一直重新连接

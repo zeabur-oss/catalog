@@ -37,6 +37,17 @@ curl -X POST https://search.example.com/dumps -H 'Authorization: Bearer <密钥>
 
 Meilisearch 会把转储文件写到卷上的 `/meili_data/dumps`。详见 [Dumps](https://www.meilisearch.com/docs/learn/data_backup/dumps)。
 
+### 备份与恢复
+
+- 卷 `meilisearch-data`（`/meili_data`）：索引和导出文件。请将 `/meili_data/dumps` 下的文件另存到卷外。
+- Secret `meilisearch-secrets`：要让原有 API 密钥继续生效，请保留 `master-key`。
+
+复制卷前先停止 `meilisearch`，运行中复制的索引可能不完整。
+
+恢复后用原 API 密钥搜索一篇已收录的文档。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 请求返回 502 或超时

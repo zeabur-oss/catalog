@@ -38,9 +38,14 @@ kubectl -n <namespace> get cluster <name> -o jsonpath='{.status.image}'
 
 資料庫跟著映像檔目錄走，所以升級 CloudNativePG 元件時它會重新啟動。升級前先看計畫：裡面列出會重新啟動的資料庫，只有一個成員的會特別標示。想讓某個資料庫固定在一個映像檔，就在它的 Cluster 設定 `spec.imageName`，填上要用的映像檔和 digest。這個 Cluster 就不再跟著目錄。見 CloudNativePG 文件的 [Image catalog](https://cloudnative-pg.io/docs/devel/image_catalog/)。
 
-### 備份資料
+### 備份與還原
 
-在 Zeabur 開源版打開資料庫，到**備份** → **設定備份**，就能定期備份到 S3 儲存桶。PostgreSQL 的備份需要 Barman Cloud 外掛。想馬上拿一份，按資料庫頁面右上角的**更多**，再按**匯出**。瀏覽器會下載一個用 `pg_dump --format=custom` 做出的 `.dump` 檔。見[設定 S3 備份](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups)和[下載資料庫轉儲檔](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump)。
+- `postgresql`：所有資料庫和角色。單獨匯出 `app` 不含其他資料庫和叢集角色。
+- Secret `postgresql-app`：`uri` 是連線字串。還原後請用新伺服器的值，避免寫回原資料庫。
+
+還原後用 `app` 連到新伺服器，查一筆舊資料。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### 換到另一個主版本
 

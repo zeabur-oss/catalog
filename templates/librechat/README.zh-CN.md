@@ -25,15 +25,29 @@
 
 详见 [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai)。
 
-### 备份数据
+### 备份与恢复
 
-LibreChat 把用户和对话存在 `mongodb` 数据库，文档的嵌入向量存在 `rag-db` 数据库。在项目中分别打开这两个数据库，到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。用户上传的文件放在卷 `librechat-data` 上，挂载在 `/app/uploads`。用 `librechat` 服务的**文件**标签页复制。文件夹很大时，改用 kubectl。`kubectl -n <namespace> get pods` 会列出副本名称：
+- `mongodb`：账号和聊天记录。还原时需要原来的 MongoDB 用户 Secret。
+- `rag-db`：文档向量。
+- 卷 `librechat-data`（`/app/data`、`/app/uploads`、`/app/client/public/images`、`/app/skill`）：应用数据、上传文件、图片和技能。
+- 卷 `data-meilisearch-0`（`/meili_data`）：搜索索引。
+- Secret `app-secrets`：`creds-key` 和 `creds-iv` 用于解密凭据。缺少 `meili-key` 会影响搜索。
+- `providerSecret` 指定的 Secret：模型请求需要 `OPENAI_API_KEY`。
+
+1. 停止 `librechat` 和 `rag-api`。
+2. 将 Meilisearch 导出文件保存到集群外。
+3. 先停止 `meilisearch` 再备份卷，避免复制期间索引发生变化。
+
+需要单独保存 `/app/uploads` 时，在 `librechat` 运行期间打开**文件**标签页下载。大文件夹可以用 kubectl 复制。
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/app/uploads ./librechat-uploads
 ```
 
-如开始使用所说，备份时一并保管机密变量 `app-secrets`。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+恢复后搜索历史对话，使用已有凭据检索文档。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

@@ -45,6 +45,17 @@
 
 点击右上角的邮箱，再点击 **User Management**，添加用户。每个人有自己的服务器列表和已保存的密码。
 
+### 备份与恢复
+
+- 卷 `pgadmin-data`（`/var/lib/pgadmin`）：用户和保存的服务器连接。所管理的 PostgreSQL 数据库需要另行备份。
+- Secret `pgadmin-secrets`：`password` 仅供首次登录，恢复原账号后请使用当前密码。
+
+先停止 `pgadmin` 再复制保存配置的 SQLite 数据库，避免数据不一致。
+
+恢复后登录查看保存的服务器列表。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### pgAdmin 连不上数据库

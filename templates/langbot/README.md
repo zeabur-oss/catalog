@@ -37,13 +37,24 @@ The sandbox that some agent tools use needs access to a container runtime. This 
 
 LangBot reads `admin-password` only at the first start, when it creates the administrator. A later change to the Secret does not change the password. Change it in LangBot after you sign in.
 
-### Back up the data
+### Back up and restore
 
-LangBot keeps its SQLite database, settings, and plugins on the volume `langbot-data`, mounted at `/app/data`. The plugin runtime keeps its own copy of the installed plugins on `langbot-plugin-runtime-data`. Copy `/app/data` with the **Files** tab of the `langbot` service. For a large folder, use kubectl. `kubectl -n <namespace> get pods` lists the replica names:
+- Volume `langbot-data` at `/app/data`, `/app/plugins` — SQLite, settings and plugins.
+- Volume `langbot-plugin-runtime-data` at `/app/data/plugins`, `/app/data/plugin-runtime` — Installed plugins and runtime files.
+- Secret `langbot-secrets` — Both services need the same `runtime-token` to communicate.
+
+Stop both `langbot` and `langbot-plugin-runtime` for a full backup. A live SQLite copy can be inconsistent.
+
+For an extra copy of `/app/data`, use **Files** on `langbot` while it is running. For a large folder, use kubectl instead.
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/app/data ./langbot-data
 ```
+
+Open an existing bot and check its installed plugins.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

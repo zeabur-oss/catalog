@@ -39,11 +39,14 @@ kubectl -n <namespace> patch mysqlcluster <name> --type=json \
 
 MOCO 會先重新啟動副本，最後才是主要，而且重新啟動主要之前，會先把主要移到別的成員。見 MOCO 文件的 [Upgrading mysqld](https://github.com/cybozu-go/moco/blob/v0.37.0/docs/upgrading.md) 和 [RollingUpdate strategy](https://github.com/cybozu-go/moco/blob/v0.37.0/docs/rolling-update-strategy.md)。
 
-### 備份資料
+### 備份與還原
 
-在 Zeabur 開源版打開資料庫，到**備份** → **設定備份**，就能定期備份到 S3 儲存桶。想馬上拿一份，按資料庫頁面右上角的**更多**，再按**匯出**。瀏覽器會下載一個用 `mysqldump` 做出的檔案。見[設定 S3 備份](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups)和[下載資料庫轉儲檔](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump)。
+- `mysql`：`app` 和其他應用程式資料庫。刪除 `MySQLCluster` 時 MOCO 會一併刪除磁碟區。
+- Secret `mysql-app`：`password` 要符合新伺服器的 `app` 帳號密碼才能連線。
 
-刪除 `MySQLCluster` 時，MOCO 也會刪除它的磁碟區。見 MOCO 文件的 [Deleting the cluster](https://github.com/cybozu-go/moco/blob/v0.37.0/docs/usage.md#deleting-the-cluster)。
+還原後用 `app` 登入，比對一筆舊資料。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

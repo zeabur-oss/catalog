@@ -40,6 +40,17 @@ curl -u 'admin:<密码>' https://mailpit.example.com/api/v1/messages
 
 Mailpit 保留最新的 500 封邮件。要保留更多，到 `mailpit` 服务的**变量**修改 `MP_MAX_MESSAGES`，再重启。邮件存在 2 GiB 的卷上，重启后还在。详见 [Runtime options](https://mailpit.axllent.org/docs/configuration/runtime-options/)。
 
+### 备份与恢复
+
+- 卷 `mailpit-data`（`/data`）：SQLite 邮箱 `mailpit.db` 和配套文件。
+- Secret `mailpit-secrets`：网页和 API 都需要 `password` 才能访问。
+
+暂停 SMTP 客户端，停止 Mailpit 后再复制，避免 SQLite 数据不一致。
+
+恢复后检查一封旧邮件的主题和正文。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 应用发不出邮件

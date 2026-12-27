@@ -37,9 +37,20 @@ See [Change the instance owner email](https://docs.n8n.io/deploy/host-n8n/config
 
 The Webhook node has two URLs. The test URL works while you select Listen for Test Event, and shows the incoming data in the editor. The production URL works after you publish the workflow. Both start with your domain. See [Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/) in the n8n docs.
 
-### Back up or move the data
+### Back up and restore
 
-n8n keeps its SQLite database and its files on the `n8n-data` volume, mounted at `/home/node/.n8n`. n8n advises you to stop it before you copy the SQLite file, so export your workflows and credentials with the n8n command line instead.
+- Volume `n8n-data` at `/home/node/.n8n` — SQLite database and workflow files, including `binaryData`.
+- Secret `n8n-secrets` — Without the original `encryption-key`, n8n cannot read saved credentials.
+
+Stop n8n and its runners before copying the whole disk. A live SQLite copy can be inconsistent.
+
+Open a past execution and run a workflow with a saved test credential.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
+### Move selected workflows with a running instance
+
+The CLI export below omits the SQLite database. Use it only for a partial migration.
 
 1. Keep the encryption key from Getting started. Without it, n8n cannot read the saved credentials.
 2. Export the workflows and credentials. Click **Terminal** at the top of the `n8n` service page and run:

@@ -25,17 +25,25 @@ Ghost 通过你在安装表单填写的 SMTP 服务器发送登录邮件和系�
 
 SMTP 只负责系统邮件。要把文章作为邮件通讯发出去，Ghost 需要批量发信服务，目前只支持 Mailgun。在管理后台打开邮件通讯的邮件设置，输入你的 Mailgun API 密钥。详见 [Newsletters](https://docs.ghost.org/newsletters) 和 [Why do I have to set up Mailgun?](https://docs.ghost.org/faq/mailgun-newsletters)。
 
-### 备份数据
+### 备份与恢复
 
-Ghost 把文章、会员和设置存在 `ghost-mysql` 数据库。在项目中打开 `ghost-mysql`，到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。图片、主题和其他上传的文件放在卷 `ghost-data` 上，挂载在 `/var/lib/ghost/content`。
+- `ghost-mysql`：文章、会员和站点设置。
+- 卷 `ghost-data`（`/var/lib/ghost/content`）：图片、主题和其他上传文件。
+- Secret `ghost-mysql-app`：`password` 与 MySQL 用户 `ghost` 的密码不一致会导致连接失败。
+- Secret `ghost-secrets`：`admin-password` 用于初始登录。改过密码后还要另存当前的管理员密码。
+- `smtpSecret` 指定的 Secret：启用了 SMTP 时，发送系统邮件需要 `username` 和 `password`。
 
-内容文件夹用 `ghost` 服务的**文件**标签页复制。文件夹很大时，改用 kubectl：
+后台 **Settings** → **Advanced** → **Import/Export** 可以[导出 JSON](https://ghost.org/help/exports/)。里面有文章和设置，图片需要单独保存。
+
+需要单独保存 `/var/lib/ghost/content` 时，在 `ghost` 运行期间打开**文件**标签页下载。大文件夹可以用 kubectl 复制。
 
 ```sh
 kubectl -n <namespace> cp ghost-0:/var/lib/ghost/content ./ghost-content
 ```
 
-Ghost 后台的“设置 > 高级 > 导入/导出”可以把文章和设置导出为 JSON，但自托管站点的图片不在其中。详见 Zeabur 开源版文档的[创建、备份与还原数据库](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和 Ghost 文档的 [Exporting content and data](https://ghost.org/help/exports/)。
+恢复后查看一篇旧文章的配图和主题。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### 更换数据库密码
 

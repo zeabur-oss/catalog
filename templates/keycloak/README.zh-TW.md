@@ -46,9 +46,14 @@
 
 在**變數**分頁新增變數就能修改選項，例如 `KC_LOG_LEVEL`。修改 `KC_FEATURES` 這類建置選項時，Keycloak 下次啟動會重新準備，多花大約 20 秒。詳見 Keycloak 文件的 [All configuration](https://www.keycloak.org/server/all-config)。
 
-### 備份資料
+### 備份與還原
 
-realm、使用者和設定都在 `keycloak-db` 資料庫。在專案裡打開 `keycloak-db`，在**備份**設定 S3 備份。想下載成檔案，按**更多** → **匯出**。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+- `keycloak-db`：領域、使用者、用戶端和角色指派。
+- Secret `keycloak-secrets`：`admin-password` 是初始密碼。改過密碼後，請另存目前的管理員密碼。
+
+還原後登入原本的領域，核對使用者的角色。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

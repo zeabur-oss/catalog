@@ -211,9 +211,15 @@ fn yaml(docs: &[Value]) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+    use std::error::Error;
     use std::fs;
 
-    use zeabur_catalog_format::Catalog;
+    use k8s_openapi::api::apps::v1::StatefulSet;
+    use serde::Deserialize;
+    use zeabur_catalog_engine::{pod_security, services};
+    use zeabur_catalog_format::input::Operation;
+    use zeabur_catalog_format::{Catalog, Template};
 
     fn root() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -223,7 +229,7 @@ mod tests {
     fn an_unreadable_component_is_not_a_missing_component() {
         let dir = tempfile::tempdir().unwrap();
         let rendered = dir.path();
-        let components = std::collections::BTreeSet::from(["demo".to_owned()]);
+        let components = BTreeSet::from(["demo".to_owned()]);
         let schemas = rendered.join("schemas");
         super::order_schemas(rendered, &components, &schemas).unwrap();
         fs::write(rendered.join("demo"), "not a directory").unwrap();
@@ -232,19 +238,153 @@ mod tests {
     }
 
     #[test]
-    fn rendered_templates_pass_the_repository_lint_offline() {
-        let catalog = Catalog::read(&root()).unwrap();
-        let mut config = super::lint::Config::read(&root(), &catalog).unwrap();
+    fn rendered_templates_pass_the_repository_lint_offline() -> Result<(), Box<dyn Error>> {
+        let catalog = Catalog::read(&root())?;
+        let mut config = super::lint::Config::read(&root(), &catalog)?;
+        let mut missing = Vec::new();
         for (id, dir) in &catalog.templates {
-            let run = super::e2e(id, dir).unwrap();
-            let published = super::template::publish(id, dir).unwrap();
-            let docs =
-                super::template::render(id, &published, &dir.manifests, &run.options()).unwrap();
+            let run = super::e2e(id, dir)?;
+            let published = super::template::publish(id, dir)?;
+            let docs = super::template::render(id, &published, &dir.manifests, &run.options())?;
             let services = config.templates.remove(id).unwrap_or_default();
             let subject =
-                super::Subject::new(&catalog, id, &dir.template, &run.namespace, services).unwrap();
+                super::Subject::new(&catalog, id, &dir.template, &run.namespace, services)?;
             assert_eq!(super::lint::lint(&subject, &docs), [], "{id}");
+
+            let names = backup_names(&docs, &dir.template)?;
+            if names.is_empty() {
+                continue;
+            }
+            for file in fs::read_dir(root().join("templates").join(id))? {
+                let file = file?;
+                let name = file.file_name();
+                if name.to_str().and_then(crate::api::readme_locale).is_none() {
+                    continue;
+                }
+                let text = fs::read_to_string(file.path())?;
+                for state in &names {
+                    if !backup_mentions(&text, state) {
+                        missing.push(format!("{id}/{}: {state}", name.display()));
+                    }
+                }
+            }
         }
+        assert!(
+            missing.is_empty(),
+            "Missing from backup instructions:\n{}",
+            missing.join("\n")
+        );
+        Ok(())
+    }
+
+    fn backup_mentions(text: &str, name: &str) -> bool {
+        let mut backup = false;
+        for line in text.lines() {
+            if line.starts_with("##") {
+                backup = line.strip_prefix("### ").is_some_and(|title| {
+                    let title = title.to_lowercase();
+                    ["back up", "backup", "備份", "备份"]
+                        .iter()
+                        .any(|word| title.contains(word))
+                });
+            } else if backup {
+                let mut words = line
+                    .split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, '-' | '_' | '.'));
+                if words.any(|word| word.trim_end_matches('.') == name) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    #[test]
+    fn a_login_hint_or_a_similar_volume_does_not_cover_a_backup() {
+        let text =
+            "## 開始使用\n`keys`\n### 備份前\n保留 `files-old` 和 files.db。\n### 登入\n`files`";
+        assert!(backup_mentions(text, "files-old"));
+        assert!(backup_mentions(text, "files.db"));
+        assert!(!backup_mentions(text, "files"));
+        assert!(!backup_mentions(text, "keys"));
+    }
+
+    #[expect(
+        clippy::disallowed_types,
+        reason = "templates render objects of any kind"
+    )]
+    fn backup_names(
+        docs: &[super::Value],
+        template: &Template,
+    ) -> Result<BTreeSet<String>, Box<dyn Error>> {
+        // Catalog services other than Deployments and StatefulSets are operator stores.
+        let mut stores: BTreeSet<_> = services::derive(docs)
+            .services
+            .into_iter()
+            .map(|s| s.name)
+            .collect();
+        let mut names = BTreeSet::new();
+        for doc in docs {
+            let head = crate::render::Head::of(doc);
+            let name = head.metadata.name.ok_or("missing object name")?;
+            if head.kind == "PersistentVolumeClaim" {
+                names.insert(name);
+                continue;
+            }
+            if matches!(head.kind.as_str(), "Deployment" | "StatefulSet") {
+                stores.remove(&name);
+            }
+            if head.kind == "StatefulSet" {
+                let set = StatefulSet::deserialize(doc)?;
+                let spec = set.spec.ok_or("missing StatefulSet spec")?;
+                let first = spec.ordinals.and_then(|o| o.start).unwrap_or_default();
+                for claim in spec.volume_claim_templates.unwrap_or_default() {
+                    let claim = claim.metadata.name.ok_or("missing claim template name")?;
+                    names.insert(format!("{claim}-{name}-{first}"));
+                }
+            }
+            let Some(pod) = pod_security::pod_template(doc)?.and_then(|p| p.spec) else {
+                continue;
+            };
+            names.extend(
+                pod.volumes
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter_map(|v| v.persistent_volume_claim.map(|p| p.claim_name)),
+            );
+            let containers = pod
+                .init_containers
+                .unwrap_or_default()
+                .into_iter()
+                .chain(pod.containers);
+            for env in containers.flat_map(|c| c.env.unwrap_or_default()) {
+                // The bucket value can be a test fixture.
+                if env.name.split('_').any(|part| part == "BUCKET") {
+                    names.insert(env.name);
+                }
+            }
+        }
+        names.extend(stores);
+        if names.is_empty() {
+            return Ok(names);
+        }
+        for input in &template.inputs {
+            if let Some(secret) = &input.secret_ref {
+                names.insert(secret.name.clone());
+                continue;
+            }
+            // Use the form input for a Secret the installer supplies.
+            let mut fields = input
+                .patches
+                .iter()
+                .flat_map(|p| &p.patch)
+                .filter_map(Operation::values_path)
+                .flatten();
+            if fields.any(|key| matches!(key.as_str(), "secretKeyRef" | "secretName" | "secretRef"))
+            {
+                names.insert(input.name.clone());
+            }
+        }
+        Ok(names)
     }
 
     #[test]

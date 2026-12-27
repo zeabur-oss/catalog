@@ -24,15 +24,22 @@
 
 Mattermost 預設沒有郵件伺服器，設好之前，郵件邀請、重設密碼和郵件通知都不能用。以 `admin` 登入，打開系統主控台，在 Environment 底下填寫 SMTP 設定。詳見 Mattermost 文件的 [Environment configuration settings](https://docs.mattermost.com/administration-guide/configure/environment-configuration-settings.html)。
 
-### 備份資料
+### 備份與還原
 
-Mattermost 把使用者、頻道和訊息存在 `mattermost-db` 資料庫。在專案打開 `mattermost-db`，到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。上傳的檔案放在磁碟區 `mattermost-data`，掛載在 `/mattermost/data`。用 `mattermost` 服務的**檔案**分頁複製。資料夾很大時，改用 kubectl。`kubectl -n <namespace> get pods` 會列出副本名稱：
+- `mattermost-db`：使用者、頻道和訊息。
+- 磁碟區 `mattermost-data`（`/mattermost/data`）：訊息附件和其他上傳檔案。
+- Secret `mattermost-secrets`：`admin-password` 是初始密碼。改過密碼後，請另存目前的管理員密碼。
+
+想另存 `/mattermost/data`，趁 `mattermost` 還在執行時從**檔案**分頁下載。資料夾太大時可改用 kubectl。
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/mattermost/data ./mattermost-data
 ```
 
-詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+還原後打開頻道裡的舊訊息，下載附件。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

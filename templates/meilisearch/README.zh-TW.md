@@ -37,6 +37,17 @@ curl -X POST https://search.example.com/dumps -H 'Authorization: Bearer <金鑰>
 
 Meilisearch 會把傾印檔寫到磁碟區上的 `/meili_data/dumps`。詳見 [Dumps](https://www.meilisearch.com/docs/learn/data_backup/dumps)。
 
+### 備份與還原
+
+- 磁碟區 `meilisearch-data`（`/meili_data`）：索引和匯出檔。請把 `/meili_data/dumps` 的檔案另存到磁碟區外。
+- Secret `meilisearch-secrets`：換掉 `master-key` 會讓原本的 API 金鑰失效。
+
+備份磁碟區前先停掉 `meilisearch`，以免複製到不完整的索引。
+
+還原後用原來的 API 金鑰搜尋一份舊文件。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 請求回應 502 或逾時

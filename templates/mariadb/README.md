@@ -36,9 +36,14 @@ In Zeabur OSS, open the database's settings. When the catalog lists a newer patc
 
 The template creates one member. To add replicas, set `spec.replicas` to the count and `spec.replication.enabled` to `true` on the MariaDB in one edit. The operator refuses either one without the other. In Zeabur OSS, change the members in the database's settings. See [Replication](https://github.com/mariadb-operator/mariadb-operator/blob/main/docs/replication.md) in the operator docs.
 
-### Back up the data
+### Back up and restore
 
-In Zeabur OSS, open the database and go to **Backups** → **Set up backups** to back up on a schedule to an S3 bucket. To get a copy now, click **More** at the top right of the database page, then **Export**. The browser downloads a dump made by `mariadb-dump`. See [Set up S3 backups](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump).
+- `mariadb` — Database `app` and any other databases you created.
+- Secret `mariadb-app` — Applications use `password`. The `password` in `mariadb-root` is for administration only.
+
+Connect as `app` with the restored server’s credentials and read a known row.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### Move from 11.8 to 12.3
 

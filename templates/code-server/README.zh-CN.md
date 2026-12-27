@@ -29,6 +29,17 @@
 
 修改机密变量 `code-server-secrets` 中的 `password` 后，请重启 `code-server` 服务，使 Pod 重新加载新的环境变量。
 
+### 备份与恢复
+
+- 卷 `code-server-data`（`/home/coder`）：项目文件、编辑器配置和扩展。
+- Secret `code-server-secrets`：没有 `password` 就无法登录编辑器。
+
+先保存正在编辑的文件，再停服务。
+
+恢复后打开一个旧项目，看看文件和扩展是否齐全。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 页面显示 502 或打不开

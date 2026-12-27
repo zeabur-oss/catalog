@@ -44,9 +44,16 @@ curl https://newapi.example.com/v1/chat/completions \
 
 New API 只在第一次启动、创建管理员时读取 `admin-password`。之后改机密变量不会改变密码。请登录 New API 后在里面更改。
 
-### 备份数据
+### 备份与恢复
 
-New API 把保存的东西都放在 `newapi-db` 数据库。模板只把日志文件写到 `/data`，那是临时空间，替换副本时会被删除，所以没有卷要备份。在项目中打开 `newapi-db` 数据库。到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+- `newapi-db`：用户、渠道、配额和用量记录。
+- Secret `newapi-secrets`：解密已有数据需要 `crypto-secret`，更换 `session-secret` 会让登录会话失效。
+
+`/data` 只存临时日志。有需要请在副本被替换前另存。
+
+恢复后用已有账号登录，检查渠道配置。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

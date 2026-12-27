@@ -33,15 +33,24 @@ git clone https://git.example.com/<user>/<repository>.git
 
 See [API Usage](https://docs.gitea.com/development/api-usage).
 
-### Back up the data
+### Back up and restore
 
-Gitea keeps accounts, issues and settings in the `gitea-db` database. In the project, open `gitea-db`. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. Repositories and uploaded files are on the volume `gitea-data`, mounted at `/var/lib/gitea`. Copy it with the **Files** tab of the `gitea` service. For a large folder, use kubectl. `kubectl -n <namespace> get pods` lists the replica names:
+- `gitea-db` — Accounts, issues and settings.
+- Volume `gitea-data` at `/var/lib/gitea` — Git repositories, LFS objects and uploads.
+- Secret `gitea-secrets` — Keep `secret-key` to decrypt stored secrets.
+
+Pause pushes and mirrors first. A live folder copy can disagree with the database. For a single ZIP, follow [Gitea’s offline `gitea dump` procedure](https://docs.gitea.com/administration/backup-and-restore) with the server stopped.
+
+For an extra copy of `/var/lib/gitea`, use **Files** on `gitea` while it is running. For a large folder, use kubectl instead.
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/var/lib/gitea ./gitea-data
 ```
 
-Gitea also has a `gitea dump` command that packs the repositories, the database and the data into one ZIP file. Gitea says to stop the instance during the backup, so that the files and the database match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs and [Backup and Restore](https://docs.gitea.com/administration/backup-and-restore) in the Gitea docs.
+Clone a repository and check a known commit, an LFS file and an issue.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

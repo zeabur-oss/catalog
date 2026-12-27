@@ -52,9 +52,15 @@ bin/manage_users --reset you@example.com
 
 HedgeDoc 也支持 GitHub、GitLab、Google、LDAP、SAML 和 OAuth 2.0 登录。在**变量**标签页添加对应的变量就能使用。详见 HedgeDoc 文档的 [Configuration](https://docs.hedgedoc.org/configuration/)。
 
-### 备份数据
+### 备份与恢复
 
-笔记和账号都在 `hedgedoc-db` 数据库。在项目里打开 `hedgedoc-db`，在**备份**配置 S3 备份。想下载成文件，点击**更多** → **导出**。上传的图片在卷 `hedgedoc-uploads`，数据库备份不包含这些图片。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+- `hedgedoc-db`：笔记和用户。
+- 卷 `hedgedoc-uploads`（`/hedgedoc/public/uploads`）：笔记引用的图片。
+- Secret `hedgedoc-secrets`：保留 `session-secret`，否则已有会话会失效。
+
+恢复后登录，确认旧笔记中的图片能打开。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

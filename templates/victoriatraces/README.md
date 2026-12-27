@@ -55,6 +55,17 @@ The operator owns the Deployment, so change the VTSingle object. Open the projec
 
 If you delete VTSingle `victoriatraces`, its volume `victoriatraces` stays in the project. Delete the PersistentVolumeClaim on the **Objects** page when you no longer need the traces.
 
+### Back up and restore
+
+- `victoriatraces` — Trace data on the operator-managed volume. Check its mount path in the generated Deployment.
+- Secret `victoriatraces-auth` — Clients use `password` to write and query data.
+
+Pause senders first. Ask the operator administrator to keep the store stopped during the disk copy. Copying a live index can leave it incomplete.
+
+Check an old trace by ID before resuming ingestion.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### A request returns 401

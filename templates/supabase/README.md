@@ -57,15 +57,28 @@ kubectl -n <namespace> port-forward svc/supabase-db 5432:5432
 psql 'postgres://postgres@127.0.0.1:5432/postgres'
 ```
 
-### Back up the data
+### Back up and restore
 
-The database runs in a plain Deployment, so the **Backups** tab of Zeabur OSS does not cover it. Back it up yourself. With the port forward above, dump it with `pg_dump` and keep the file outside the cluster:
+- Volume `supabase-db` at `/var/lib/postgresql` — PostgreSQL data and custom settings in `/var/lib/postgresql/config`.
+- Volume `supabase-storage` at `/var/lib/storage` — Uploads. With `STORAGE_BACKEND` set to `file`, skip `GLOBAL_S3_BUCKET`.
+- Volume `supabase-studio` at `/app/snippets` — Saved SQL snippets.
+- Secret `supabase-secrets` — `jwt-secret` verifies tokens. Realtime and Postgres Meta need `realtime-db-enc-key`, `secret-key-base` and `pg-meta-crypto-key` to read protected data.
+
+For a folder copy, download uploads and snippets from each service’s **Files** tab before stopping it. Upload them to the same paths on the copy.
+
+1. Pause clients. Keep only `supabase-db` running.
+2. Save the custom settings separately. Do not copy the live PostgreSQL data directory. This PostgreSQL Deployment has no database **Backups** tab.
+3. Use the port forward above to dump `postgres`. Save any other databases and roles separately.
 
 ```sh
 pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump
 ```
 
-Uploaded files are on the `supabase-storage` volume under `/var/lib/storage`. SQL snippets saved in Studio are on the `supabase-studio` volume under `/app/snippets`. Download both on the **Files** tab of the service with the same name. To restore, use `pg_restore` on a new install and upload the files to the same paths. See [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups) in the Supabase docs.
+Prepare matching roles and extensions in a new instance. Use `pg_restore` on an empty database before starting the other services. See [Supabase backups](https://supabase.com/docs/guides/self-hosting/docker#backups).
+
+Sign in and check a table row, an upload and a saved snippet.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### Data, deletion and rollback
 

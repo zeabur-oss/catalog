@@ -89,9 +89,15 @@ Open the `temporal` service, then **Files**, and edit `dynamic.yaml`. The server
 
 An init container updates the database schema before the new server starts. Temporal supports upgrades of one minor version at a time, for example from 1.33 to 1.34, so do not skip a template version that changes the minor version. See [Upgrade the Temporal server](https://docs.temporal.io/self-hosted-guide/upgrade-server) in the Temporal docs.
 
-### Back up the data
+### Back up and restore
 
-Workflows and their history are in the `temporal-db` database. In the project, open `temporal-db`. Under **Backups**, set up S3 backups. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) in the Zeabur OSS docs. A dump of one database is not enough, because Temporal uses the two databases `temporal` and `temporal_visibility`.
+- `temporal-db` — Use one S3 backup for `temporal` (workflows and history) and `temporal_visibility` (search data). A single database dump misses the other database.
+
+Pause clients and workers before stopping `temporal-ui` and `temporal`.
+
+Look up a workflow ID and compare its event history before restarting workers.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

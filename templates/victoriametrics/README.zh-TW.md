@@ -81,6 +81,18 @@ Deployment 由 operator 管理，所以要改 VMSingle。打開專案的**物件
 
 刪除 VMSingle `victoriametrics` 後，磁碟區 `victoriametrics` 會留在專案裡。不再需要這些指標時，到**物件**頁面刪除這個 PersistentVolumeClaim。
 
+### 備份與還原
+
+- `victoriametrics`：時間序列存在 operator 管理的磁碟區。請到產生的 Deployment 核對掛載路徑。
+- `victoriametrics-scrape`：存放抓取目標的 ConfigMap。
+- Secret `victoriametrics-auth`：用戶端寫入和查詢都需要 `password`。
+
+先暫停傳送資料。請管理員透過 operator 讓服務在備份期間保持停止，以免複製到不完整的索引。
+
+還原後先核對一筆歷史樣本和抓取目標，再恢復寫入。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 請求回傳 401

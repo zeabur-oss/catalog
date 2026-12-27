@@ -34,15 +34,27 @@ curl -H "Authorization: Token <token>" https://paperless.example.com/api/documen
 
 詳見 Paperless-ngx 文件的 [The REST API](https://docs.paperless-ngx.com/api/)。
 
-### 備份資料
+### 備份與還原
 
-Paperless-ngx 把紀錄存在 `paperless-ngx-db` 資料庫。在專案打開 `paperless-ngx-db`，到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。原始文件和封存文件放在磁碟區 `paperless-ngx-media`，掛載在 `/usr/src/paperless/media`。搜尋索引和分類模型放在磁碟區 `paperless-ngx-data`。用 `paperless-ngx` 服務的**檔案**分頁複製媒體磁碟區。資料夾很大時，改用 kubectl。`kubectl -n <namespace> get pods` 會列出副本名稱：
+- `paperless-ngx-db`：`paperless` 資料庫的文件紀錄和標籤。
+- 磁碟區 `paperless-ngx-media`（`/usr/src/paperless/media`）：原始文件和封存版本。
+- 磁碟區 `paperless-ngx-data`（`/usr/src/paperless/data`）：搜尋索引和分類模型。
+- Secret `paperless-ngx-secrets`：換掉 `secret-key` 後要重新登入。
+
+1. 暫停匯入，等 `paperless-ngx-dragonfly` 裡的工作做完。空佇列不用備份。
+2. 停機前另存 `consume` 和 `export` 裡剩下的檔案。這兩個資料夾只供暫存。
+3. 完整備份前先停掉 `paperless-ngx`，以免索引和文件紀錄對不起來。
+
+想另存 `/usr/src/paperless/media`，趁 `paperless-ngx` 還在執行時從**檔案**分頁下載。資料夾太大時可改用 kubectl。
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/usr/src/paperless/media ./paperless-media
 ```
 
-`consume` 和 `export` 資料夾是暫時的，重新啟動後會是空的，請不要把檔案留在裡面。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+還原後用標籤找一份文件，分別打開原檔和封存檔。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

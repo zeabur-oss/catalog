@@ -41,6 +41,18 @@ node /app/openclaw.mjs devices remove <deviceId>
 
 详见 OpenClaw 文档的 [Connect and pair](https://docs.openclaw.ai/web/control-ui/connect-and-pair)。
 
+### 备份与恢复
+
+- 卷 `openclaw-home`（`/home/node`）：智能体状态、工作区和频道凭据。
+- Secret `openclaw-secrets`：缺少 `gateway-token` 时客户端无法连接网关。
+- `providerSecret` 指定的 Secret：调用模型需要 `api-key`。
+
+复制主目录之前先停止网关。
+
+恢复后先检查工作区文件和已配对的设备，再连接频道。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 页面显示 502 或打不开

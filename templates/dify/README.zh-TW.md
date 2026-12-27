@@ -24,11 +24,25 @@
 
 連上模型服務之前，Dify 沒有任何模型可用。在 Dify 開啟 Integrations > Model Provider，安裝你要用的服務，點 Add API Key，輸入你的金鑰。Dify 會先檢查金鑰，通過後才讓這個服務可用。詳見 [Model Providers](https://docs.dify.ai/en/use-dify/workspace/model-providers)。
 
-### 備份資料
+### 備份與還原
 
-Dify 把帳號、應用和設定存在 `dify-db` 資料庫，裡面有 `dify` 和 `dify_plugin` 兩個資料庫。在專案打開 `dify-db`，到**備份**設定 S3 備份，備份 `dify-db` 時兩個資料庫都包含在內。文件和上傳的檔案放在你在安裝表單填的 S3 儲存貯體，請用儲存服務自己的功能備份它。安裝的外掛放在磁碟區 `dify-plugin-storage`，掛載在 `/app/storage`。
+- `dify-db`：用同一份 S3 備份保留 `dify` 和 `dify_plugin`，包含帳號、應用程式和外掛紀錄。
+- `storageBucket`：`S3_BUCKET_NAME` 指向的儲存貯體有文件、上傳檔和模型加密金鑰。
+- 磁碟區 `dify-api-storage`（`/app/api/storage`）：API 的本機檔案。
+- 磁碟區 `dify-plugin-storage`（`/app/storage`）：已安裝的外掛。
+- Secret `dify-secrets`：少了 `app-key`，OAuth 憑證無法解密，原來的權杖和檔案連結也會失效。
+- `storageSecret` 選用的 Secret：存取儲存貯體要用 `access-key` 和 `secret-key`。若採用私有 CA，也要保留 `storageCASecret` 指定的 Secret 裡的 `ca.crt`。
 
-備份時一併保管機密變數 `dify-secrets`。Dify 用 `app-key` 簽署權杖和檔案網址，並加密 OAuth 用戶端憑證。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和 Dify 文件的 [SECRET_KEY](https://docs.dify.ai/en/self-host/configuration/environments)。
+1. 先停掉 `dify-beat` 和 `dify-api`。
+2. 等 `dify-worker` 把 `dify-dragonfly` 的工作做完。空佇列不用備份。
+3. 再停掉 worker 和 `dify-plugin`。
+4. 還原時讓副本改用獨立的私有儲存貯體。
+5. 用空佇列啟動外掛和 worker。
+6. 最後再啟動 API 和排程器。
+
+還原後開啟舊應用程式，檢查文件、外掛和工作紀錄，確認沒有漏跑或重複執行。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

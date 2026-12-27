@@ -31,6 +31,18 @@ Sign in as the administrator, open Settings, then Connections (the admin section
 
 The template starts Open WebUI with `ENABLE_PERSISTENT_CONFIG` set to `false`. See Troubleshooting for what this means for settings you change.
 
+### Back up and restore
+
+- Volume `open-webui-data` at `/app/backend/data` — SQLite database, chats and uploads.
+- Volume `pipeline-data` at `/app/pipelines` — Pipeline code and settings.
+- Secret `app-secrets` — Changing `session-key` ends sessions. `pipeline-key` must match the pipeline service.
+
+Stop `open-webui` and `pipeline` first. Copying an active SQLite database can give inconsistent results.
+
+Open an old chat and run a saved pipeline.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The page shows 502, does not load or keeps reconnecting

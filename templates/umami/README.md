@@ -28,11 +28,14 @@ Click Websites in the sidebar, then Add website, enter a name and the domain, an
 
 Click the profile button in the side navigation, then Settings, then Security, then Change password. Before Umami 3.5.0, the button is on the Profile page instead of Security. See [Login](https://docs.umami.is/docs/login).
 
-### Back up the data
+### Back up and restore
 
-In Zeabur OSS, open the `umami-db` database and go to **Backups** → **Set up backups** to back up on a schedule to an S3 bucket. PostgreSQL backups need the Barman Cloud plugin. To get a copy now, click **More** at the top right of the database page, then **Export**. The browser downloads a `.dump` file made by `pg_dump --format=custom`. See [Set up S3 backups](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump).
+- `umami-db` — Sites, users and analytics events.
+- Secret `umami-secrets` — Changing `app-secret` invalidates sign-in tokens and share links.
 
-Umami keeps all its data in this database, so the dump is the whole backup.
+Compare page views for a past date range before accepting new events.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

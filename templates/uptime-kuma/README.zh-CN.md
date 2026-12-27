@@ -26,6 +26,17 @@
 
 状态页面是给普通用户看的。它会把结果缓存 5 分钟，所以更新比仪表盘慢。详见 [Status Page](https://uptime.kuma.pet/docs/Status-Page)。
 
+### 备份与恢复
+
+- 卷 `uptime-kuma-data`（`/app/data`）：监控项、历史记录和通知配置。
+- Secret `uptime-kuma-secrets`：`admin-password` 用于初始登录。改过密码后还要另存当前的管理员密码。
+
+先停止 Uptime Kuma，避免运行中复制 SQLite 导致数据不一致。恢复的副本先禁用对外通知。
+
+恢复后核对一个监控项及其历史记录，再启用通知。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 页面显示 502 或打不开

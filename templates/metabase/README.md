@@ -26,9 +26,16 @@ Metabase encrypts the connection details of the databases you add with the key i
 
 Give Metabase a database user that can only read. See [Adding and managing databases](https://www.metabase.com/docs/v0.65/databases/connecting) in the Metabase docs.
 
-### Back up the data
+### Back up and restore
 
-Metabase keeps its questions, dashboards, users and settings in the `metabase-db` database. It keeps nothing on a volume. In the project, open the `metabase-db` database. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+- `metabase-db` — Questions, dashboards, accounts and settings. Back up connected databases separately.
+- Secret `metabase-secrets` — Saved database connections need `encryption-key` to decrypt their credentials.
+
+Keep `metabase-setup` from running until the data is in place.
+
+Run a saved question against a restored data source.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

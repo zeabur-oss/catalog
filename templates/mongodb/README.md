@@ -54,9 +54,14 @@ kubectl -n <namespace> get perconaservermongodb <name> -o jsonpath='{.spec.image
 
 With automatic updates off, open the database's settings in Zeabur OSS. When the catalog lists a newer patch release of its version, the settings offer **Update to** that release. Without Zeabur OSS, set `spec.image` of the `PerconaServerMongoDB` to the image with its digest. Use only versions that Percona's version service lists for the operator version, at `https://check.percona.com/versions/v1/psmdb-operator/1.23.1`.
 
-### Back up the data
+### Back up and restore
 
-In Zeabur OSS, open the database and go to **Backups** → **Set up backups** to back up on a schedule to an S3 bucket. The template ships `spec.backup` turned off, with the Percona Backup for MongoDB image pinned. See [Set up S3 backups](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Backups](https://docs.percona.com/percona-operator-for-mongodb/backups.html) in the operator docs.
+- `mongodb` — Collections, documents and indexes in the replica set.
+- Secret `mongodb-custom-user-secret` — `app` holds the application password. MongoDB restores reuse the original user Secrets, including `mongodb-secrets` for system accounts.
+
+Connect as `app` and fetch an existing document by ID.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### Move from 7.0 to 8.0
 

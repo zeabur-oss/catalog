@@ -65,6 +65,16 @@ Open **Variables** of the `loki` service and change `LOKI_RETENTION`, for exampl
 
 The configuration file is in ConfigMap `loki-config`. Loki reads it only at start. Open the project's **Objects** page, open the ConfigMap, switch to the YAML view, click **Edit**, change it, then review and apply. Then click **Restart** at the top of the `loki` service page. See [Loki configuration parameters](https://grafana.com/docs/loki/latest/configure/) in the Loki docs.
 
+### Back up and restore
+
+- Volume `loki-data` at `/loki` — Log chunks and their index.
+
+Pause log senders and stop `loki`. A live copy can leave the index out of sync with the chunks.
+
+Query a familiar label and time range and compare a saved log line.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### No logs of an app arrive

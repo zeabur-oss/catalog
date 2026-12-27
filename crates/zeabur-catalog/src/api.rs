@@ -290,7 +290,7 @@ fn readmes(from: &Path, to: &Path) -> Result<Vec<String>, String> {
 }
 
 /// The locale of a README file name, `None` for another file.
-fn readme_locale(name: &str) -> Option<&str> {
+pub(crate) fn readme_locale(name: &str) -> Option<&str> {
     let stem = name.strip_prefix("README")?.strip_suffix(".md")?;
     if stem.is_empty() {
         return Some("en");

@@ -53,6 +53,16 @@ Open **Variables** of the `tempo` service and change `TEMPO_RETENTION`, for exam
 
 The configuration file is in ConfigMap `tempo-config`. Tempo reads it only at start. Open the project's **Objects** page, open the ConfigMap, switch to the YAML view, click **Edit**, change it, then review and apply. Then click **Restart** at the top of the `tempo` service page. See [Configuration](https://grafana.com/docs/tempo/latest/configuration/) in the Tempo docs.
 
+### Back up and restore
+
+- Volume `tempo-data` at `/var/tempo` — Trace blocks and write-ahead log.
+
+Pause trace senders before stopping `tempo`.
+
+Look up an old trace ID and compare its spans.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### No traces of an app arrive

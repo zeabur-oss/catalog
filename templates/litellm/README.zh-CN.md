@@ -29,9 +29,14 @@
 
 请不要把主密钥交给应用。在管理页面为每个客户端创建虚拟密钥，再把客户端指向 `https://litellm.example.com/v1` 并使用这把密钥。详见 [Virtual Keys](https://docs.litellm.ai/docs/proxy/virtual_keys) 和 [Langchain, OpenAI SDK 等客户端](https://docs.litellm.ai/docs/proxy/user_keys)。
 
-### 备份数据
+### 备份与恢复
 
-LiteLLM 把模型、密钥和花费存在 `litellm-db` 数据库，没有往卷里放任何东西。在项目中打开 `litellm-db`，到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。备份时一并保管机密变量 `litellm-secrets`，因为数据库里的模型服务凭据要靠 `salt-key` 解密。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+- `litellm-db`：模型、API 密钥和费用记录。
+- Secret `litellm-secrets`：缺少 `salt-key` 就无法解密服务商凭据，管理操作还需要 `master-key`。
+
+恢复后查看模型费用，用保存的凭据连接测试服务。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

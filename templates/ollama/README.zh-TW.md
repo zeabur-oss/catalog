@@ -44,6 +44,14 @@ ollama rm <模型>
 
 詳見 Ollama 文件的 [CLI reference](https://docs.ollama.com/cli)。
 
+### 備份與還原
+
+- 磁碟區 `ollama-data`（`/data`）：下載及自訂的模型。確定能再下載相同版本的才可以略過。
+
+比對還原後的 `ollama ls` 和備份前的模型清單。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### Pod 連線逾時

@@ -44,9 +44,16 @@ curl https://newapi.example.com/v1/chat/completions \
 
 New API 只在第一次啟動、建立管理員時讀取 `admin-password`。之後改機密變數不會改變密碼。請登入 New API 後在裡面更改。
 
-### 備份資料
+### 備份與還原
 
-New API 把存下來的東西都放在 `newapi-db` 資料庫。範本只把日誌檔寫到 `/data`，那是暫存空間，替換副本時會被刪除，所以沒有磁碟區要備份。在專案打開 `newapi-db` 資料庫。到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+- `newapi-db`：帳號、通路、額度和用量。
+- Secret `newapi-secrets`：解密要用 `crypto-secret`。換掉 `session-secret` 後，使用者要重新登入。
+
+`/data` 只有暫存日誌。若要保留，請在副本替換前複製。
+
+還原後用舊帳號登入，核對通路設定。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

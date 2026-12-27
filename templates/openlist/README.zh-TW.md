@@ -36,6 +36,17 @@
 
 為路徑新增一筆 meta 記錄，並設定密碼。密碼要涵蓋子資料夾時，勾選密碼後面的 Apply to sub folder。透過 WebDAV 存取時，這個密碼不會生效。詳見 [Meta](https://doc.oplist.org/guide/advanced/meta)。
 
+### 備份與還原
+
+- 磁碟區 `openlist-data`（`/opt/openlist/data`）：SQLite 裡的設定和憑證、`downloads` 和 `aria2/session`。
+- Secret `openlist-secrets`：每次啟動都會套用 `admin-password`。連線到 Aria2 要用 `aria2-password`。
+
+遠端檔案請向各供應商另外備份。先停掉 `openlist` 才不會複製到寫入一半的 SQLite。
+
+還原後先別恢復下載，請從還原的儲存空間開啟舊檔案。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 頁面顯示 502 或打不開

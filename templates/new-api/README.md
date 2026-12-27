@@ -44,9 +44,16 @@ See [Using API and Playground](https://docs.newapi.ai/en/docs/guide/feature-guid
 
 New API reads `admin-password` only at the first start, when it creates the administrator. A later change to the Secret does not change the password. Change it in New API after you sign in.
 
-### Back up the data
+### Back up and restore
 
-New API keeps everything it saves in the `newapi-db` database. The template writes only log files to `/data`, on scratch space that Kubernetes deletes when the replica is replaced, so there is no volume to back up. In the project, open the `newapi-db` database. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+- `newapi-db` — Accounts, channels, quotas and usage.
+- Secret `newapi-secrets` — `crypto-secret` protects encrypted data. Changing `session-secret` signs users out.
+
+Skip `/data` unless you need the logs. Copy them before the replica is replaced.
+
+Sign in to an existing account and check its channels.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

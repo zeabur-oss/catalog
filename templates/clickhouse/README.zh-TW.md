@@ -67,7 +67,12 @@ GRANT ALL ON shop.* TO shop;
 
 範本把記憶體上限設為 4 GiB，快取和匯入用的執行緒也設得比較小。ClickHouse 最多使用上限的 90%。要執行大型 join 或處理很多資料時，到**設定** → **運算資源**調高**記憶體上限**。詳見 ClickHouse 文件的 [Usage recommendations](https://clickhouse.com/docs/operations/tips)。
 
-### 備份資料
+### 備份與還原
+
+- 磁碟區 `clickhouse-data`（`/var/lib/clickhouse`）：資料表和結構。
+- Secret `clickhouse-secrets`：用戶端要用 `password` 連線。
+
+先暫停寫入，保留 ClickHouse 運作才能執行下方的 SQL。每個資料庫都要備份，帳號和權限另存。
 
 ClickHouse 用一行指令就能把備份寫到 S3 儲存空間。在 `clickhouse-client` 執行：
 
@@ -76,6 +81,10 @@ BACKUP DATABASE default TO S3('https://<端點>/<儲存貯體>/clickhouse-1', '<
 ```
 
 每次備份都要換一個資料夾名稱。還原時用 `RESTORE DATABASE default FROM S3(...)`。詳見 ClickHouse 文件的 [Backup and restore](https://clickhouse.com/docs/operations/backup)。
+
+還原後比對資料表結構和常用查詢的結果。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### 伺服器自己的紀錄
 

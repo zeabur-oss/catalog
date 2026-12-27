@@ -44,6 +44,17 @@ Prometheus 只會主動收集。想讓應用程式把指標送過來，請用 `v
 
 Prometheus 要透過 Alertmanager 發送告警，這個範本沒有附。最簡單的做法是把 Prometheus 加到 Grafana，在 Grafana 建立告警規則。
 
+### 備份與還原
+
+- 磁碟區 `prometheus-data`（`/prometheus`）：時間序列區塊和預寫式日誌。
+- `prometheus-config`：記錄抓取目標和設定的 ConfigMap。
+
+先停掉 `prometheus` 再備份磁碟區，以免索引和樣本對不起來。
+
+還原後核對抓取目標，查一筆備份前的樣本。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 加了應用程式，卻沒有出現

@@ -28,6 +28,17 @@ curl -H "Authorization: Bearer memos_pat_..." https://memos.example.com/api/memo
 
 詳見 Memos 文件的 [API Access](https://usememos.com/docs/integrations/api-access)。
 
+### 備份與還原
+
+- 磁碟區 `memos-data`（`/var/opt/memos`）：筆記、標籤和附件。要保留整個 SQLite 目錄。
+- Secret `memos-secrets`：`admin-password` 是初始密碼。改過密碼後，請另存目前的管理員密碼。
+
+先停掉 `memos`，以免複製時 SQLite 仍在寫入。
+
+還原後登入，核對一則舊筆記和標籤。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 頁面顯示 502 或打不開

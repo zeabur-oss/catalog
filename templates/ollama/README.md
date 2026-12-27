@@ -44,6 +44,14 @@ ollama rm <model>
 
 See [CLI reference](https://docs.ollama.com/cli) in the Ollama docs.
 
+### Back up and restore
+
+- Volume `ollama-data` at `/data` — Downloaded and custom models. Skip only versions you can download again.
+
+Compare `ollama ls` with the model list saved before the backup.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### A connection from a Pod times out

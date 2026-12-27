@@ -69,9 +69,25 @@ EMAIL_FROM_ADDRESS=langfuse@example.com
 
 Langfuse 采用 MIT 许可，但 `ee` 目录有[自己的许可条款](https://github.com/langfuse/langfuse/blob/main/ee/LICENSE)。审计日志等功能需要许可密钥，详见 Langfuse 文档的 [Enterprise license key](https://langfuse.com/self-hosting/license-key)。
 
-### 备份数据
+### 备份与恢复
 
-账号、项目和提示词都在 `langfuse-db` 数据库。在项目里打开 `langfuse-db`，在**备份**配置 S3 备份，详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)。追踪记录在 `langfuse-clickhouse` 的存储卷，文件在 `langfuse-s3` 的存储卷。机密变量 `langfuse-secrets` 也要留一份，少了其中的 `encryption-key`，就读不出已保存的模型供应商密钥。
+- `langfuse-db`：用户、项目和提示词。
+- 卷 `langfuse-clickhouse-data`（`/var/lib/clickhouse`）：链路追踪数据。
+- 卷 `langfuse-s3-data`（`/data`）：以下两个存储桶。
+- `langfuse-events`：`LANGFUSE_S3_EVENT_UPLOAD_BUCKET` 指定的事件存储桶。
+- `langfuse-files`：`LANGFUSE_S3_MEDIA_UPLOAD_BUCKET` 和 `LANGFUSE_S3_BATCH_EXPORT_BUCKET` 共用的媒体和批量导出存储桶。
+- Secret `langfuse-secrets`：解密模型服务商密钥需要 `encryption-key`，校验原有 API 密钥还需要 `salt`。
+- Secret `langfuse-queue`：缺少 `password`，工作进程无法连接队列。
+
+1. 暂停接收数据，停止 `langfuse`。
+2. 等 `langfuse-worker` 处理完 `langfuse-dragonfly` 里的任务。空队列不用备份。
+3. 停止 `langfuse-worker`。
+4. 备份卷之前先停止 `langfuse-clickhouse` 和 `langfuse-s3`。
+5. 等两处数据都恢复后再启动工作进程。
+
+恢复后在原项目中查看一条追踪记录和关联的媒体文件。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

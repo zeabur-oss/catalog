@@ -22,15 +22,24 @@ This template runs one Listmonk behind your domain, with its own PostgreSQL data
 
 Listmonk has no mail server by default, so campaigns are not delivered until you add one. Open **Settings** → **SMTP**, enter the host and the login of your mail provider, and send a test email. See [Mail servers](https://listmonk.app/docs/configuration/#smtp) in the Listmonk docs.
 
-### Back up the data
+### Back up and restore
 
-Listmonk keeps subscribers, lists and campaigns in the `listmonk-db` database. In the project, open `listmonk-db`. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. Uploaded files are on the volume `listmonk-uploads`, mounted at `/listmonk/uploads`. Copy it with the **Files** tab of the `listmonk` service. For a large folder, use kubectl. `kubectl -n <namespace> get pods` lists the replica names:
+- `listmonk-db` — Subscribers, lists and campaigns.
+- Volume `listmonk-uploads` at `/listmonk/uploads` — Images and other uploads.
+- Secret `listmonk-secrets` — `admin-password` is for initial setup. Keep the current administrator password separately if you changed it.
+
+Pause campaigns before backing up. Keep delivery off on the copy.
+
+For an extra copy of `/listmonk/uploads`, use **Files** on `listmonk` while it is running. For a large folder, use kubectl instead.
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/listmonk/uploads ./listmonk-uploads
 ```
 
-See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+Check an existing list and preview a campaign with an image.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

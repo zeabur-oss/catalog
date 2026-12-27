@@ -24,11 +24,25 @@
 
 连上模型服务之前，Dify 没有任何模型可用。在 Dify 打开 Integrations > Model Provider，安装你要用的服务，点 Add API Key，输入你的密钥。Dify 会先检查密钥，通过后才让这个服务可用。详见 [Model Providers](https://docs.dify.ai/en/use-dify/workspace/model-providers)。
 
-### 备份数据
+### 备份与恢复
 
-Dify 把账号、应用和设置存在 `dify-db` 数据库，里面有 `dify` 和 `dify_plugin` 两个数据库。在项目中打开 `dify-db`，到**备份**配置 S3 备份，备份 `dify-db` 时两个数据库都包含在内。文档和上传的文件放在你在安装表单填的 S3 存储桶，请用存储服务自己的功能备份它。安装的插件放在卷 `dify-plugin-storage`，挂载在 `/app/storage`。
+- `dify-db`：账号、应用和插件记录分布在 `dify` 和 `dify_plugin` 两个库中，请一起备份到 S3。
+- `storageBucket`：`S3_BUCKET_NAME` 指定的存储桶保存了文档、上传文件和模型加密密钥。
+- 卷 `dify-api-storage`（`/app/api/storage`）：API 写入本地的文件。
+- 卷 `dify-plugin-storage`（`/app/storage`）：插件安装文件。
+- Secret `dify-secrets`：解密 OAuth 凭据、验证令牌和文件链接都需要 `app-key`。
+- `storageSecret` 指定的 Secret：访问存储桶需要 `access-key` 和 `secret-key`。如使用私有 CA，还要保留 `storageCASecret` 对应 Secret 的 `ca.crt`。
 
-备份时一并保管机密变量 `dify-secrets`。Dify 用 `app-key` 签署令牌和文件 URL，并加密 OAuth 客户端凭据。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和 Dify 文档的 [SECRET_KEY](https://docs.dify.ai/en/self-host/configuration/environments)。
+1. 先停止 `dify-beat` 和 `dify-api`。
+2. 等 `dify-worker` 处理完 `dify-dragonfly` 的任务，无需备份空队列。
+3. 停止工作进程和 `dify-plugin`。
+4. 恢复时先让应用连接独立的私有存储桶。
+5. 使用空队列启动插件和工作进程。
+6. 最后启动 API 和调度器。
+
+恢复后在已有应用里检查文档和插件，并核对任务有无遗漏或重复。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

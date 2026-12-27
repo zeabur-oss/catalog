@@ -62,6 +62,18 @@ DEFAULT_FROM_EMAIL=glitchtip@example.com
 
 GlitchTip 會在 90 天後刪除事件。要修改，加入變數 `GLITCHTIP_RETENTION_DAYS`，例如 `30`。
 
+### 備份與還原
+
+- `glitchtip-db`：`glitchtip` 資料庫存放專案、議題、待辦工作和快取。
+- 磁碟區 `glitchtip-uploads`（`/code/uploads`）：上傳的檔案。
+- Secret `glitchtip-secrets`：換掉 `secret-key` 後，原有的簽章會失效。
+
+資料庫還原好再啟動 `glitchtip`，以免初始化時在空資料庫建立管理員。
+
+還原後用原帳號登入專案，打開舊議題和上傳過的檔案。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### GlitchTip 收不到錯誤

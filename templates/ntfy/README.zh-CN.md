@@ -48,6 +48,17 @@ curl -H "Authorization: Bearer tk_..." -d "Hello" https://ntfy.example.com/mytop
 
 详见 ntfy 文档的 [Publishing](https://docs.ntfy.sh/publish/)。
 
+### 备份与恢复
+
+- 卷 `ntfy-data`（`/var/lib/ntfy`）：账号在 `user.db`，保留的消息在 `cache.db`，附件在 `attachments`。
+- Secret `ntfy-secrets`：启动时会重新应用 `admin-password`，换了值就不能用原密码登录。
+
+先暂停发布消息，再停止 `ntfy`，避免复制过程中 SQLite 数据发生变化。
+
+恢复后登录，查看某个已有主题的历史消息。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 页面显示 502 或打不开

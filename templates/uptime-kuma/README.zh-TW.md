@@ -26,6 +26,17 @@
 
 狀態頁面是給一般使用者看的。它會把結果快取 5 分鐘，所以更新比儀表板慢。詳見 [Status Page](https://uptime.kuma.pet/docs/Status-Page)。
 
+### 備份與還原
+
+- 磁碟區 `uptime-kuma-data`（`/app/data`）：監控項目、歷程和通知設定。
+- Secret `uptime-kuma-secrets`：`admin-password` 是初始密碼。改過密碼後，請另存目前的管理員密碼。
+
+停掉 Uptime Kuma 再備份，才不會複製到寫入一半的 SQLite。副本先關閉對外通知。
+
+還原後核對一個監控項目和歷程，再開啟通知。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 頁面顯示 502 或打不開

@@ -37,9 +37,14 @@ curl -H "Authorization: Bearer <token>" https://grafana.example.com/api/search
 
 詳見 Grafana 文件的 [Service accounts](https://grafana.com/docs/grafana/v13.3/administration/service-accounts/)。
 
-### 備份資料
+### 備份與還原
 
-Grafana 把儀表板、使用者和設定存在 `grafana-db` 資料庫，沒有放任何東西在磁碟區。在專案打開 `grafana-db` 資料庫。到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+- `grafana-db`：儀表板、帳號和設定。各資料來源要另外備份。
+- Secret `grafana-secrets`：少了 `secret-key` 就讀不到已儲存的資料來源密碼。
+
+還原後用舊儀表板查看還原的資料來源。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

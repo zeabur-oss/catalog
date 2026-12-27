@@ -32,9 +32,14 @@ curl -H "X-Auth-Token: <key>" https://miniflux.example.com/v1/me
 
 許多閱讀器 App 可以透過 Google Reader API 或 Fever API 連上 Miniflux。在 Miniflux 裡開啟 Settings，再到 Integrations，為 API 選一組使用者名稱和密碼。在 App 裡填入這組使用者名稱和密碼。支援的 App 請見 Miniflux 文件的 [Google Reader API](https://miniflux.app/docs/google_reader.html) 和 [Fever API](https://miniflux.app/docs/fever.html)。
 
-### 備份資料
+### 備份與還原
 
-Miniflux 把訂閱來源、文章和設定存在 `miniflux-db` 資料庫，沒有放任何東西在磁碟區。在專案打開 `miniflux-db` 資料庫。到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+- `miniflux-db`：訂閱項目、文章、閱讀狀態和設定。
+- Secret `miniflux-secrets`：`admin-password` 是初始密碼。改過密碼後，請另存目前的管理員密碼。
+
+還原後先核對訂閱項目和文章的已讀狀態，再開啟自動更新。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

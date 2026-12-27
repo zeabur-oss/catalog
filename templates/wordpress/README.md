@@ -36,15 +36,22 @@ Go to Appearance, Themes to change the look of your site, and to Plugins to add 
 
 Go to Settings, Permalinks, pick a structure and click Save Changes. See [Settings Permalinks screen](https://wordpress.org/documentation/article/settings-permalinks-screen/).
 
-### Back up the data
+### Back up and restore
 
-In Zeabur OSS, open the `mariadb` database and go to **Backups** → **Set up backups** to back up on a schedule to an S3 bucket. To get a copy now, click **More** at the top right of the database page, then **Export**. The browser downloads gzip-compressed SQL made by `mariadb-dump --single-transaction`. See [Set up S3 backups](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump).
+- `mariadb` — Database `zeabur` with posts, users and settings.
+- Volume `wordpress-data` at `/var/www/html` — Site files, including uploads, themes and plugins in `wp-content`.
+- Secret `wordpress-secrets` — `database-password` connects WordPress to MariaDB. Keep all signing keys and salts, including `auth-key` and `auth-salt`, to preserve logins.
+- Secret `wordpress-tls` — If you reuse the certificate, keep `tls.crt` and `tls.key` together for HTTPS.
 
-The uploads, themes and plugins are not in the database. They are in the `wordpress-data` volume, mounted at `/var/www/html` in the `wordpress` service. Back up `wp-content` together with the database dump. In Zeabur OSS, the **Files** tab can download a folder, but a big folder can time out. For a big `wp-content`, stream it out with kubectl:
+For an extra copy of `/var/www/html/wp-content`, use **Files** on `wordpress` while it is running. For a large folder, use kubectl instead.
 
 ```sh
 kubectl -n <namespace> exec deploy/wordpress -c wordpress -- tar czf - -C /var/www/html wp-content > wp-content.tar.gz
 ```
+
+Open an old post and check its images, theme and plugins.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

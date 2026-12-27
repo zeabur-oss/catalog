@@ -31,6 +31,18 @@
 
 範本啟動 Open WebUI 時，把 `ENABLE_PERSISTENT_CONFIG` 設為 `false`。這對你改的設定有什麼影響，請見「疑難排解」。
 
+### 備份與還原
+
+- 磁碟區 `open-webui-data`（`/app/backend/data`）：SQLite 資料庫、對話和上傳的檔案。
+- 磁碟區 `pipeline-data`（`/app/pipelines`）：管線程式和設定。
+- Secret `app-secrets`：換掉 `session-key` 會讓登入狀態失效。`pipeline-key` 要和管線服務一致才能連線。
+
+先停掉 `open-webui` 和 `pipeline`，以免複製時 SQLite 仍在寫入。
+
+還原後打開舊對話，執行一條已儲存的管線。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 頁面顯示 502、打不開或一直重新連線

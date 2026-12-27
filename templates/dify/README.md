@@ -24,11 +24,25 @@ The other keys in `dify-secrets` (`app-key`, `redis-password` and `sandbox-key`)
 
 Dify has no models until you connect a provider. In Dify, open Integrations > Model Provider, install the provider you use, click Add API Key, and enter your key. Dify checks the key before it makes the provider available. See [Model Providers](https://docs.dify.ai/en/use-dify/workspace/model-providers).
 
-### Back up the data
+### Back up and restore
 
-Dify keeps accounts, apps and settings in the `dify-db` database, which holds the two databases `dify` and `dify_plugin`. In the project, open `dify-db`. Under **Backups**, set up S3 backups. A backup of `dify-db` covers both databases. Documents and uploaded files are in the S3 bucket you entered in the install form, so back up that bucket with your storage service. Installed plugins are on the volume `dify-plugin-storage`, mounted at `/app/storage`.
+- `dify-db` — Use one S3 backup for `dify` and `dify_plugin`. These hold accounts, apps and plugin records.
+- `storageBucket` — The `S3_BUCKET_NAME` bucket holds documents, uploads and model encryption keys.
+- Volume `dify-api-storage` at `/app/api/storage` — Local API files.
+- Volume `dify-plugin-storage` at `/app/storage` — Installed plugins.
+- Secret `dify-secrets` — `app-key` decrypts OAuth credentials and signs tokens and file URLs.
+- Secret selected by `storageSecret` — `access-key` and `secret-key` grant bucket access. A private CA also needs `ca.crt` from `storageCASecret`.
 
-Keep the Secret `dify-secrets` with the backup. Dify uses `app-key` to sign tokens and file URLs and to encrypt OAuth client credentials. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) in the Zeabur OSS docs and [SECRET_KEY](https://docs.dify.ai/en/self-host/configuration/environments) in the Dify docs.
+1. Stop `dify-beat` and `dify-api`.
+2. Wait for `dify-worker` to empty `dify-dragonfly`. Skip the empty queue.
+3. Stop the workers and `dify-plugin`.
+4. Point the restored app at a separate private bucket.
+5. Start the plugin and workers with an empty queue.
+6. Start the API and scheduler last.
+
+Open an existing app and check a document, a plugin and the task history for missed or repeated jobs.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 
