@@ -13,7 +13,7 @@ Use a similar template as a reference. Run local checks before submitting a pull
 
 Use a similar template as a reference to create `templates/<id>/template.yaml` and `manifests.yaml`. See [Template file format](../reference/template-format.mdx) for the file structure.
 
-Don't list services in `template.yaml`. The catalog reads them from the Deployments, StatefulSets, Services, Ingresses and HTTPRoutes in `manifests.yaml`, so give each Service port a name. See [Services](../reference/template-format.mdx#services).
+Don't list services in `template.yaml`. The catalog reads them from the Deployments, StatefulSets, operator resources such as a CloudNativePG `Cluster`, Services, Ingresses and HTTPRoutes in `manifests.yaml`, so give each Service port a name. See [Services](../reference/template-format.mdx#services).
 
 Use lowercase words separated by hyphens for the template ID, with a maximum length of 49 characters.
 
@@ -45,9 +45,9 @@ The default test installs the template, waits for its objects and checks cleanup
 
 ### Run local checks
 
-`zeabur-catalog render <id>` uses the shared inputs declared by the template and the inputs from its Rust test. It checks the objects with the template lint and kubeconform.
+`zeabur-catalog render <id>` uses the shared inputs declared by the template and the inputs from its Rust test. It checks the objects with the template lint, then with kubeconform, which it skips outside `nix develop`.
 
-Run the following commands:
+Run the following commands in `nix develop`:
 
 ```sh
 cargo run -p zeabur-catalog -- check
