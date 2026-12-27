@@ -36,6 +36,7 @@ pub(super) fn test(_store: &S3) -> ComponentTest {
 
 /// An upload that takes longer than Traefik's own limit of 60 seconds reaches its service.
 async fn check(ctx: &mut Context<'_>) -> Result {
+    ctx.chart("traefik", "deployment/traefik").await?;
     app(ctx, "catalog-smoke", "uploads").await?;
     ctx.apply::<Ingress>(INGRESS).await?;
     let mut request = Http {

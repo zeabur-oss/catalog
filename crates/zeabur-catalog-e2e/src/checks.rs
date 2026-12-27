@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tokio::time::{Instant, timeout_at};
 use zeabur_catalog_engine::cluster::Cluster as _;
-use zeabur_catalog_engine::objects::{FIELD_MANAGER, ServedResource};
+use zeabur_catalog_engine::objects::{CHART_NAMESPACE, FIELD_MANAGER, HelmChart, ServedResource};
 use zeabur_catalog_engine::plan::Place;
 use zeabur_catalog_engine::readiness::{self, Reason, Status};
 use zeabur_catalog_engine::steps::dynamic;
@@ -90,6 +90,32 @@ impl<'a> Context<'a> {
             created.uid().ok_or("namespace has no UID")?,
         ));
         Ok(())
+    }
+
+    /// Compare the selected chart with the label on an object of the main chart.
+    pub(crate) async fn chart(&self, release: &str, object: &str) -> Result {
+        let charts = Api::<HelmChart>::namespaced(self.cluster.client().clone(), CHART_NAMESPACE);
+        let spec = charts.get(release).await?.spec;
+        let name = spec.chart.rsplit('/').next().ok_or("missing chart name")?;
+        let version = spec.version.ok_or("missing chart version")?;
+        let namespace = spec.target_namespace.ok_or("missing chart namespace")?;
+        let expected = format!("{name}-{version}").replace('+', "_");
+        self.until(Some(&namespace), object, 60, |o| {
+            o.labels().get("helm.sh/chart") == Some(&expected)
+        })
+        .await
+        .map_err(|e| format!("{object}: expected helm.sh/chart={expected}: {e}").into())
+    }
+
+    /// Waits for the StatefulSet to replace this Pod and pass its probes again.
+    pub(crate) async fn restart_member(&self, name: &str) -> Result {
+        let place = self.place("pod", None, name).await?;
+        let uid = self.pods().get(name).await?.uid().ok_or("Pod has no UID")?;
+        delete(self.cluster, &place, &uid).await?;
+        self.until(None, &format!("pod/{name}"), 600, |pod| {
+            pod.metadata.uid.as_ref().is_some_and(|id| id != &uid) && condition(pod, "Ready")
+        })
+        .await
     }
 
     /// Applies an object with its authoritative Kubernetes type.

@@ -48,32 +48,42 @@ spec:
             - sh
             - -ec
             - |
-              export HOME=/work
+              export HOME=/work npm_config_registry=http://verdaccio:4873/ npm_config_audit=false
+              export npm_config_fetch_retries=1 npm_config_fetch_timeout=15000
+              test "$(npm config get registry)" = http://verdaccio:4873/
               # Nobody can sign up.
               node -e '
                 fetch("http://verdaccio:4873/-/user/org.couchdb.user:stranger", {
-                  method: "PUT",
+                  method: "PUT", signal: AbortSignal.timeout(10000),
                   headers: {"content-type": "application/json"},
                   body: JSON.stringify({name: "stranger", password: "a-password"}),
                 }).then((r) => { console.log("sign-up:", r.status); process.exit(r.status === 409 ? 0 : 1); })'
-              mkdir package project
+              mkdir package original project
               echo '{"name": "@e2e/hello", "version": "1.0.0", "main": "index.js"}' > package/package.json
-              echo 'console.log("installed")' > package/index.js
-              echo 'registry=http://verdaccio:4873/' > .npmrc
-              if (cd package && npm publish); then
-                echo "published without the password"
-                exit 1
+              echo 'module.exports = "catalog-first"' > package/index.js
+              echo "//verdaccio:4873/:_auth=$(printf 'admin:%s' "$PASSWORD" | base64 -w0)" > .npmrc
+              if ! npm view @e2e/hello@1.0.0 version >view.log 2>&1; then
+                grep -F E404 view.log
+                (cd package && npm publish)
               fi
-              echo "//verdaccio:4873/:_auth=$(printf 'admin:%s' "$PASSWORD" | base64 -w0)" >> .npmrc
-              (cd package && npm publish)
+              (cd original && npm install --ignore-scripts @e2e/hello@1.0.0)
+              if grep -q E404 view.log; then cmp package/index.js original/node_modules/@e2e/hello/index.js; fi
               node -e '
-                fetch("http://verdaccio:4873/@e2e%2fhello").then((r) => {
-                  console.log("anonymous read:", r.status);
-                  process.exit([401, 403].includes(r.status) ? 0 : 1);
-                })'
+                const assert = require("node:assert/strict");
+                const url = "http://verdaccio:4873/@e2e%2fhello";
+                (async () => {
+                  for (const method of ["GET", "PUT"]) {
+                    const r = await fetch(url, {method, signal: AbortSignal.timeout(10000),
+                      headers: {"content-type":"application/json"}, body: method === "PUT" ? "{}" : undefined});
+                    assert([401, 403].includes(r.status), method + ": " + r.status);
+                  }
+                })()'
+              echo 'module.exports = "replacement"' > package/index.js
+              if (cd package && npm publish) >duplicate.log 2>&1; then exit 1; fi
+              grep -Eq 'E409|EPUBLISHCONFLICT|409 Conflict' duplicate.log
               cd project
-              npm install @e2e/hello
-              node -e 'require("@e2e/hello")' | grep installed
+              npm install --ignore-scripts --cache=/work/read-cache @e2e/hello@1.0.0
+              cmp ../original/node_modules/@e2e/hello/index.js node_modules/@e2e/hello/index.js
           env:
             - name: PASSWORD
               valueFrom:

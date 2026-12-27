@@ -183,6 +183,7 @@ mod ollama;
 #[path = "templates/open-webui.rs"]
 mod open_webui;
 mod openclaw;
+mod openlist;
 #[path = "templates/opentelemetry-collector.rs"]
 mod opentelemetry_collector;
 #[path = "templates/paperless-ngx.rs"]
@@ -205,6 +206,8 @@ mod tempo;
 mod temporal;
 mod umami;
 mod unleash;
+#[path = "templates/uptime-kuma.rs"]
+mod uptime_kuma;
 mod vaultwarden;
 mod verdaccio;
 mod victorialogs;
@@ -263,6 +266,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "ollama" => ollama::test(store),
         "open-webui" => open_webui::test(store),
         "openclaw" => openclaw::test(store),
+        "openlist" => openlist::test(store),
         "opentelemetry-collector" => opentelemetry_collector::test(store),
         "paperless-ngx" => paperless_ngx::test(store),
         "pgadmin" => pgadmin::test(store),
@@ -282,6 +286,7 @@ pub fn test(id: &str, store: &S3) -> TemplateTest {
         "temporal" => temporal::test(store),
         "umami" => umami::test(store),
         "unleash" => unleash::test(store),
+        "uptime-kuma" => uptime_kuma::test(store),
         "vaultwarden" => vaultwarden::test(store),
         "verdaccio" => verdaccio::test(store),
         "victorialogs" => victorialogs::test(store),

@@ -15,6 +15,8 @@ pub(super) fn test(_store: &S3) -> ComponentTest {
 
 /// Exercises the installed component.
 async fn check(ctx: &mut Context<'_>) -> Result {
+    ctx.chart("seaweedfs-operator", "deployment/seaweedfs-operator")
+        .await?;
     // One node s3.
     ctx.apply_custom(ONE_NODE_S3_2).await?;
     ctx.ready(Some("catalog-smoke"), "deployment/smoke-s3", 600)

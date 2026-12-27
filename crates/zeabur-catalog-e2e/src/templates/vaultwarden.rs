@@ -36,5 +36,14 @@ async fn check(ctx: &Context<'_>) -> Result {
     }
     .check(ctx, 120)
     .await?;
-    Ok(())
+    Http {
+        service: "vaultwarden",
+        port: 8080,
+        path: "/admin",
+        post: None,
+        status: 200,
+        contains: "token",
+    }
+    .check(ctx, 60)
+    .await
 }

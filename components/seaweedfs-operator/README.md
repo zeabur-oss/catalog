@@ -6,6 +6,8 @@ This component is in beta. Most of the chart comes from one maintainer, and its 
 
 The operator manages Pods, StatefulSets, Services, Secrets, PVCs, Jobs and Ingresses for `Seaweed` objects in every namespace. It also calls each storage service's admin API. The Grafana dashboard is off.
 
+Choose the projects to manage under **Projects**. Leaving the list empty or clearing it gives the operator access to all projects, including their Secrets.
+
 ## Use it
 
 In Zeabur OSS, open a project's **Add** menu and choose **Object storage**. Set the capacity and the first bucket, then connect services with the S3 endpoint and keys. See [Create S3 object storage and buckets](https://oss.zeabur.com/docs/zeabur/deploy/object-storage/).

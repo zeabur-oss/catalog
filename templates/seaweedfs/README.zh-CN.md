@@ -1,6 +1,6 @@
 ## 简介
 
-[SeaweedFS](https://github.com/seaweedfs/seaweedfs) 是分布式的文件与对象存储。这个模板把它作为兼容 S3 的对象存储来运行，由 SeaweedFS Operator 管理：一个 master、一个 volume 服务器、一个 filer 和一个 S3 网关，各自运行在自己的 Pod 里。创建时你可以选名称，以及存放对象的卷大小。
+[SeaweedFS](https://github.com/seaweedfs/seaweedfs) 是分布式的文件与对象存储。这个模板把它作为兼容 S3 的对象存储来运行，由 SeaweedFS Operator 管理：一个 master、一个 volume 服务器、一个 filer 和一个 S3 网关，各自运行在自己的 Pod 里。模板会创建名为 `files` 的存储服务。你可以设置用来存放对象的卷大小。
 
 镜像在模板里以摘要值固定。目录更新模板后，新建的存储才会用上 SeaweedFS 新版。已经创建的存储，只有在你更换它的镜像时才会更新。这时每个服务器会一次一个 Pod 重新启动，S3 会短暂停止。
 

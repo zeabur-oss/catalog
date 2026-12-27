@@ -14,7 +14,7 @@ This template runs one Vaultwarden server behind your domain. Sign-up is closed.
    ```
 
 3. Open `https://<your domain>/admin` and enter the token.
-4. Invite each person by email on that page.
+4. Enter each person’s email address on the admin page. This template has no SMTP server. Send each person the sign-up address yourself.
 5. Each invited person opens `https://<your domain>` and registers with the invited email. Then they sign in from the Bitwarden apps, using your domain as the server address.
 
 ## Configuration
