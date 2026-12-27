@@ -8,7 +8,7 @@ Choose a capability and an upstream project, create a component file, run local 
 ## Before you begin
 
 - Use `nix develop` to get Rust, Helm, kubectl, kubeconform, etcd, kube-apiserver, and kind.
-- `smoke` and `full` checks also require Docker on Linux.
+- `smoke` and `full` checks on kind also require Docker on Linux. `full` checks on k3s, RKE2 and KubeSolo require root on a disposable Linux host without Docker. See [Tests and CI](tests.mdx).
 
 <Steps>
 

@@ -18,7 +18,7 @@ metadata:
   name: Traefik Proxy
   license: MIT                    # SPDX
   homepage: https://traefik.io/traefik/
-requires: [{capability: certificates}]   # or {component: <id>}
+requires: []                      # {capability: <capability>} or {component: <id>} entries
 inputs: []
 groups: []
 ```
@@ -49,17 +49,17 @@ Each component has `README.md`, `README.zh-TW.md` and `README.zh-CN.md` in its d
 
 ## Component fields
 
-The following example shows a minimal component. `releases` lists the content to install in order.
+The following example is shortened: `…` and `{...}` stand for content left out, and `metadata` also needs the `summary` and `locales` shown above. `releases` lists the content to install in order.
 
 ```yaml
 apiVersion: catalog.zeabur.com/v4
 kind: Component
 metadata:
   name: Traefik Proxy
-  license: MIT                    # SPDX; OSI-approved, or opt-in only (see below)
+  license: MIT                    # SPDX; OSI-approved, or an opt-in exception (licenses.mdx)
   homepage: https://traefik.io/traefik/
 provides: {capability: ingress}         # the capability it offers; see below for registry
-requires: [{capability: certificates}]  # installed first
+requires: []                            # components installed first
 distributions: [k3s, rke2, kubesolo]    # distributions it supports and e2e tests it on
 kubeVersion: ">=1.30.0-0"               # Kubernetes versions it supports
 # architectures: [amd64]                # only when it doesn't run on each architecture
@@ -104,44 +104,15 @@ These fields tell an installer what a component offers, so the installer never n
 
 `provides.capability` is the capability the component offers, such as `ingress` or `logs`. A `requires` entry `{capability: <capability>}` installs one of the components that offer it. A component that offers no capability leaves it out, and `requires` names it with `{component: <id>}`. A capability isn't the ID of a component that offers another capability, because an installer reads a name in `enable` and `disable` as a component ID first.
 
-`provides.registry` is an OCI registry in the cluster: `host` is the `host:port` images name, and `caSecretRef` is the Secret key with the CA that signs its certificate. Zeabur and signed-in users read that Secret, so it holds the CA and no private key. Removing the component waits until no Pod outside its namespaces runs an image from the host.
+`provides.registry` is an OCI registry in the cluster: `host` is the `host:port` images name, and `caSecretRef` is the Secret key with the CA that signs its certificate. Zeabur and signed-in users read that Secret, so it holds the CA and no private key. An installer removes the component without checking whether Pods still run images from the host, so in the README's **Remove it** section, tell the administrator to check.
 
-## Inputs
+`detection.csiDrivers` lists the CSI drivers of the volumes the component provides. An installer refuses to remove the component while a PersistentVolume uses one of them. Find the StorageClass by its `provisioner`.
 
-Components and templates share top-level `inputs` and `groups`. A component patch names a `release`. A template patch names only its object in `target`. Render checks read exceptions from `config/lint.yaml`, which stays out of the API.
-
-A Helm patch omits `target` and changes the release's values. An inline patch needs a `target` as in [template inputs](template-format.mdx). A manifest release takes no patches. A requirement may name a component or a capability.
-
-```yaml
-inputs:
-  - name: directory
-    label: Directory on every server
-    description: "Absolute path where each server stores new volumes."
-    locales:
-      zh-TW: {label: 每台伺服器的目錄, description: "每台伺服器存放新磁碟區的絕對路徑。"}
-      zh-CN: {label: 每台服务器的目录, description: "每台服务器存放新卷的绝对路径。"}
-    required: false
-    schema: {type: string, pattern: '^/[A-Za-z0-9._/-]*$', default: /var/lib/rancher/k3s/storage}
-    patches:
-      - release: local-path-provisioner
-        patch: [{op: replace, path: /nodePathMap/0/paths/0, value: $value}]
-```
-
-Merge the person's layer over the catalog values. Helm replaces lists, so editing this path copies the entire `nodePathMap` into that layer. Read the input at the same JSON Pointer. Apply constant operations together with `$value` only when a value is supplied. Clear both together.
-
-A component's `secretRef` needs `namespace`, `name` and `key`. Keep an existing key. Otherwise ask for a required value or use `generate`. With Helm patches instead of a Secret, `generate: {type: clusterIP}` picks a free Service address once and keeps it in the person's layer for zot.
-
-## Test data
-
-For CI, supply Helm overrides by release and required Secret keys by namespace, name and key in `crates/zeabur-catalog-e2e/src/components/<id>.rs`. The check validates the merged inputs.
-
-`detection.csiDrivers` lists the CSI drivers of the volumes the component provides. Removing the component waits until no PersistentVolume uses one of them. Find the StorageClass by its `provisioner`.
-
-Removing a component also waits for the objects of its `detection.crds` outside its namespaces, except those in `internalCRDs`: CRDs whose objects the component writes itself, such as scan reports. Every entry of `internalCRDs` must be in `detection.crds`.
+An installer also refuses to remove a component while objects of its `detection.crds` are in use. An object is in use when its `catalog.zeabur.com/component` label names another component, or when it has no such label and is outside the component's namespaces. The check skips the CRDs in `internalCRDs`: CRDs whose objects the component writes itself, such as scan reports. Every entry of `internalCRDs` must be in `detection.crds`.
 
 Each `resources.work` entry has a unique `name`. Use `use.memory` for additional memory per unit of work, such as a build.
 
-`health` lists read-only checks that an installer runs on an installed cluster. `resource` names the objects as Kubernetes does: `apiVersion`, `kind`, a `namespace` when the kind is namespaced, and exactly one of `name` for one object or `selector` for the objects that a Kubernetes label selector selects, with `matchLabels` and `matchExpressions`. An empty `selector: {}` selects every object of the kind, as in Kubernetes. The objects are ready when [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) finds them `Current`: a workload has rolled out, a Pod is ready, a Job is complete, and any other object reports no `Reconciling` or `Stalled` condition and is `Ready` when it has that condition. kstatus finds an object with none of the conditions it knows `Current`, so a check of such a kind gives a `condition`, which must be `True` in place of the kstatus result. A check of an `APIService` or a `GatewayClass` needs one. A check of a `Deployment`, `DaemonSet`, `StatefulSet`, `Pod` or `Job` has none, because kstatus judges these kinds. Each check waits up to `timeout`. `zeabur-catalog check` fails on a `condition` of a kind that kstatus judges, on a missing `namespace` of a namespaced built-in kind, and on a `namespace` of a cluster-scoped kind. `zeabur-catalog render` compares the `namespace` of a custom resource with the scope of its CRD in the render. When a check fails, the installer shows the reason and message of the object, then its `advice`, which tells the reader in English what to do. A health check applies no objects. Put checks that create objects in the [Rust test](#test-data).
+`health` lists read-only checks that an installer runs on an installed cluster. `resource` names the objects as Kubernetes does: `apiVersion`, `kind`, a `namespace` when the kind is namespaced, and exactly one of `name` for one object or `selector` for the objects that a Kubernetes label selector selects, with `matchLabels` and `matchExpressions`. An empty `selector: {}` selects every object of the kind, as in Kubernetes. The objects are ready when [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) finds them `Current`: a workload has rolled out, a Pod is ready or has ended (`Succeeded` or `Failed`), a Job has started and hasn't failed, and any other object has neither `Reconciling` nor `Stalled` set to `True`, and is `Ready` when it has that condition. kstatus finds an object with none of the conditions it knows `Current`, so a check of such a kind gives a `condition`, which must be `True` in place of the kstatus result. A check of an `APIService` or a `GatewayClass` needs one. A check of a `Deployment`, `DaemonSet`, `StatefulSet`, `Pod` or `Job` has none, because kstatus judges these kinds. Each check waits up to `timeout`. `zeabur-catalog check` fails on a `condition` of a kind that kstatus judges, on a missing `namespace` of a namespaced kind, and on a `namespace` of a cluster-scoped kind. It knows the scope of common built-in kinds, such as `Deployment`, `Service` and `Node`. `zeabur-catalog render` compares the `namespace` of a custom resource with the scope of its CRD in the render. When a check fails, the installer shows the reason and message of the object, then its `advice`, which tells the reader in English what to do. A health check applies no objects. Put checks that create objects in the [Rust test](#test-data).
 
 A component that serves an admission webhook (a `ValidatingWebhookConfiguration` or `MutatingWebhookConfiguration`) needs at least one `health` check, so that the components that need it install only after the webhook answers. `zeabur-catalog render` fails otherwise.
 
@@ -156,13 +127,13 @@ health:
 
 `distributions` names the distributions the component supports, and e2e tests it on each of them. Where that test passed is a different list: an installer works it out from the measurements in the API, as [How installers choose and install components](installers.mdx#tested-on) describes, and warns that a component is untested on a distribution and platform where it didn't pass.
 
-`architectures` names the CPU architectures, `amd64` or `arm64`, that the component runs on. Without it, the component runs on each architecture that the catalog tests. `zeabur-catalog render` asks the registry of each image of the component for its manifest, and fails when an image has no Linux image for a listed architecture. When the list leaves out an architecture that the catalog tests, it also fails when a workload does not limit its pods to the listed architectures with a `nodeSelector` on `kubernetes.io/arch` or with a required node affinity on that label. e2e skips the component on a runner whose architecture is not in the list, and on a runner whose architecture a component that it requires does not list. An installer doesn't offer the component on a cluster that has no node of a listed architecture.
+`architectures` names the CPU architectures, `amd64` or `arm64`, that the component runs on. Without it, the component runs on each architecture that the catalog tests. With it, `zeabur-catalog render` asks the registry of each image for its manifest, and fails when an image has no Linux image for a listed architecture. It takes the images from the render for the oldest Kubernetes version that the catalog tests, without Helm test hooks. When the list leaves out an architecture that the catalog tests, it also fails when a workload does not limit its pods to the listed architectures with a `nodeSelector` on `kubernetes.io/arch` or with a required node affinity on that label. e2e skips the component on a runner whose architecture is not in the list, and on a runner whose architecture a component that it requires does not list. An installer doesn't offer the component on a cluster that has no node of a listed architecture.
 
-`kubeVersion` is the range of Kubernetes versions the component supports, in the syntax of a Helm chart's `kubeVersion`. Give the strictest range of its charts, or `">=1.34.0-0"` when they give none. `zeabur-catalog check` fails when the range leaves out a Kubernetes version that the catalog tests. An installer doesn't offer the component on a cluster outside the range.
+`kubeVersion` is the range of Kubernetes versions the component supports. Write it as comparisons, such as `">=1.30.0-0 <1.38.0-0"`, with `||` between alternatives. `zeabur-catalog check` fails on the other forms that a Helm chart's `kubeVersion` allows: `~`, `^`, wildcards and hyphen ranges. Give the strictest range of its charts, or `">=1.34.0-0"` when they give none. `zeabur-catalog check` fails when the range leaves out a Kubernetes version that the catalog tests. An installer doesn't offer the component on a cluster outside the range.
 
 `values` is a YAML mapping: the Helm values as the chart reads them. Every value has a comment that says why. The comment is on the value's line, above its key, or above the first entry of a block that holds it.
 
-A manifest release with `skipIfPresent` is skipped when every CRD it lists already exists, such as Gateway API CRDs that another installation put on the cluster. `releaseName` sets the Helm release name when it differs from `name`.
+A manifest release with `skipIfPresent` is skipped when another installation already put every CRD it lists on the cluster, such as the Gateway API CRDs. When those Gateway API CRDs are older than the ones in the release, the installer stops, because the component needs the newer ones. `releaseName` sets the Helm release name when it differs from `name`.
 
 An `inline` release with `kubeVersion` is installed only on the Kubernetes versions in that range, in the syntax of the component's `kubeVersion`. Use it for objects of a kind that older versions don't serve and that the component can do without, such as a `MutatingAdmissionPolicy`. The installer leaves the release out on other versions, and `zeabur-catalog render` doesn't render it for them.
 
@@ -181,7 +152,7 @@ The other lists of `detection` find an existing installation of the upstream, so
 
 `detection.addons` lists the add-ons of a distribution that install the same upstream, such as `{distribution: k3s, name: traefik}` for the Traefik that k3s packages and `{distribution: rke2, name: rke2-traefik}` for RKE2's. The name is the add-on's HelmChart in `kube-system`. A reader ignores an entry of a distribution it doesn't know.
 
-Translate `security.summary` in `security.locales` for zh-TW and zh-CN. `security.podSecurity` is the Pod Security level that the component's own namespaces need: `restricted`, `baseline` or `privileged`. `zeabur-catalog render` checks every Pod of the render against it.
+Translate `security.summary` in `security.locales` for zh-TW and zh-CN. `security.podSecurity` is the Pod Security level that the component's own namespaces need: `restricted`, `baseline` or `privileged`. `zeabur-catalog render` checks every Pod of the render against it, except Helm test hooks.
 
 An installer can block incoming traffic to each namespace by default. A component that needs traffic from elsewhere, such as from the API server, puts NetworkPolicy objects that admit it in an `inline` release, listed first in `releases`, so they exist before the other releases start. Metrics Server's `network-policies` release is an example. Every installer applies them as it applies any release.
 
@@ -209,9 +180,40 @@ placement:
       ref: {path: spec.scaleTargetRef, default: {apiVersion: apps/v1, kind: Deployment}}
 ```
 
+## Inputs
+
+Components and templates share top-level `inputs` and `groups`. A component patch names a `release`. A template patch names only its object in `target`. Render checks read exceptions from `config/lint.yaml`, which stays out of the API.
+
+A Helm patch omits `target` and changes the release's values. An inline patch needs a `target` as in [template inputs](template-format.mdx). A manifest release takes no patches. A requirement may name a component or a capability.
+
+```yaml
+inputs:
+  - name: directory
+    label: Directory on every server
+    description: "Absolute path where each server stores new volumes."
+    locales:
+      zh-TW: {label: 每台伺服器的目錄, description: "每台伺服器存放新磁碟區的絕對路徑。"}
+      zh-CN: {label: 每台服务器的目录, description: "每台服务器存放新卷的绝对路径。"}
+    required: false
+    schema: {type: string, pattern: '^/[A-Za-z0-9._/-]*$', default: /var/lib/rancher/k3s/storage}
+    patches:
+      - release: local-path-provisioner
+        patch: [{op: replace, path: /nodePathMap/0/paths/0, value: $value}]
+```
+
+An input has `required`, `label` and `locales`, and either `patches` or `secretRef`. One with `generate` can leave out these three, and has no `group` or `required: true`.
+
+Merge the person's layer over the catalog values. Helm replaces lists, so editing this path copies the entire `nodePathMap` into that layer. Read the input at the same JSON Pointer. Apply constant operations together with `$value` only when a value is supplied. Clear both together.
+
+A component's `secretRef` needs `namespace`, `name` and `key`. Keep an existing key. Otherwise ask for a required value or use `generate`. With Helm patches instead of a Secret, `generate: {type: clusterIP}` picks a free Service address once and keeps it in the person's layer for zot.
+
+## Test data
+
+For CI, supply Helm overrides by release and required Secret keys by namespace, name and key in `crates/zeabur-catalog-e2e/src/components/<id>.rs`. The check validates the merged inputs.
+
 ## Pin content with digests
 
-Every `releases` entry must pin its content with a digest. `zeabur-catalog render` stops if the chart or URL content doesn't match its digest, and an installer must stop too.
+Pin each Helm chart with `chartDigest` and each manifest URL with `urlDigests`. An `inline` release has no digest, because its objects are in the file. `zeabur-catalog render` stops if the chart or URL content doesn't match its digest, and an installer must stop too. `zeabur-catalog-engine` checks the content of URLs, but not charts: helm-controller pulls those by version.
 
 - For HTTP charts, `chartDigest` uses the `digest` from the corresponding entry in the repository's `index.yaml`, which is the sha256 of the `.tgz`.
 - For OCI charts, `chartDigest` uses the manifest digest, which is the value that `helm push` outputs. `helm pull <chart>:<version>@sha256:…` checks this value.

@@ -47,31 +47,31 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 - 沒有登入機制或自身金鑰的元件屬於例外，必須設定 ingress NetworkPolicy，只允許所屬應用程式連入。例如未設定密碼的 Redis 或 Dragonfly、未設定金鑰的 Meilisearch 或 Qdrant，以及執行他人程式碼的沙盒。必須將該服務列在 `config/lint.yaml` → `templates.<id>.unauthenticated` 中。範本 lint 會要求提供 ingress NetworkPolicy，且其 `podSelector` 必須指定該服務。`security` 的風險說明必須交代為什麼需要這項政策。執行不受信任程式碼的元件也可以限制對外流量，只允許連往 DNS 與自身的對等服務。元件如果另外開了不需要密碼的連接埠，例如 Dragonfly Operator 使用的管理連接埠 9999，就要用 ingress NetworkPolicy，只讓它的 Operator 所在的 Namespace 和自己的 Pod 連到這個連接埠。
 - 除了上述情況，不得限制對外流量。
 - 每個 NetworkPolicy 都必須用上述標籤選取 Pod。範本 Namespace 內的每個對等端，要選取這些 Pod，或選取範本的用戶端，也就是帶有標籤 `templates.zeabur.com/<id>-client: "true"` 的 Pod。如果 ingress 規則的 `ports` 每一項都寫了 `port`，也可以用 `podSelector: {}`（不加 `namespaceSelector`）允許 Namespace 內的所有 Pod，這樣只關閉一個連接埠的政策，不會擋到其他連接埠。沒寫 `port` 的項目會符合所有連接埠，所以沒寫 `ports` 的規則、有這種項目的規則或 egress 規則用這種對等端，lint 會拒絕。呼叫這個範本的其他範本，要在自己的 Pod 加上這個標籤。例如 OpenClaw 範本加上了 `templates.zeabur.com/openclaw-browser-sandbox-client: "true"`。
-- NetworkPolicy 的規則會相加：只要有一個選取這個 Pod 的政策允許，連線就會通過。在 Zeabur 開源版隔離的專案裡，`zeabur-project` 這個政策允許專案內的所有 Pod 連入，再加其他政策也不會收回這項允許。在沒有其他政策選取範本 Pod 的 Namespace 裡，下列設定只允許標示 `role=frontend` 的 Pod 連入：
+- NetworkPolicy 的規則會相加：只要有一個選取這個 Pod 的政策允許，連線就會通過。在 Zeabur 開源版隔離的專案裡，`zeabur-project` 這個政策允許專案內的所有 Pod 連入，再加其他政策也不會收回這項允許。在沒有其他政策選取範本 Pod 的 Namespace 裡，下列設定只允許範本的用戶端，也就是有 `templates.zeabur.com/ghost-client: "true"` 標籤的 Pod 連入：
 
   ```yaml
   apiVersion: networking.k8s.io/v1
   kind: NetworkPolicy
-  metadata: {name: only-frontend}
+  metadata: {name: only-clients}
   spec:
     podSelector:
       matchLabels: {templates.zeabur.com/template: ghost}
     policyTypes: [Ingress]
     ingress:
-    - from: [{podSelector: {matchLabels: {role: frontend}}}]
+    - from: [{podSelector: {matchLabels: {templates.zeabur.com/ghost-client: "true"}}}]
   ```
 
 - 資料庫、指標與管理介面都必須維持私有存取。只有應用程式能經由 ingress 元件對外公開，並使用 cert-manager 憑證。
 
 ## 標籤
 
-- `metadata.version` 必須設為應用程式主要映像檔的 tag，且該映像檔在 `manifests.yaml` 裡，或在修補映像檔的輸入欄位的預設值裡，要用 digest 固定。`metadata.version` 的上一行要寫 `# renovate: depName=<image>` 指出是哪個映像檔，Renovate 才會在同一個 pull request 裡一起更新版本和映像檔。渲染器會在每個渲染後的物件，以及自動產生輸入值的 Secret 上，加上 `app.kubernetes.io/instance: <id>`、`app.kubernetes.io/version: <version>` 與 `templates.zeabur.com/template: <id>`。因此，使用 `kubectl delete <kinds> -l app.kubernetes.io/instance=<id>` 就能從 Namespace 中移除單次安裝的資源。
+- 除了[授權與映像檔](#授權與映像檔)提到的兩種情況，`metadata.version` 必須設為應用程式主要映像檔的 tag，且該映像檔在 `manifests.yaml` 裡，或在修補映像檔的輸入欄位的預設值裡，要用 digest 固定。`metadata.version` 的上一行要寫 `# renovate: depName=<image>` 指出是哪個映像檔，Renovate 才會在同一個 pull request 裡一起更新版本和映像檔。渲染器會在每個渲染後的物件，以及自動產生輸入值的 Secret 上，加上 `app.kubernetes.io/instance: <instance>`、`app.kubernetes.io/version: <version>` 與 `templates.zeabur.com/template: <id>`。`<instance>` 是輸入 `name` 的值，沒有這個值時就是範本 ID。因此，使用 `kubectl delete <kinds> -l app.kubernetes.io/instance=<instance>,templates.zeabur.com/template=<id>` 就能從 Namespace 中移除單次安裝的資源。
 - 每個工作負載（Deployment、StatefulSet、DaemonSet、ReplicaSet、Job、CronJob 或 Pod）都要有 `org.opencontainers.image.documentation` 註解，值是範本說明文件的 https 網址，通常是 `https://oss.zeabur.com/catalog/templates/<id>/`。這個鍵沿用 [OCI 映像檔註解](https://github.com/opencontainers/image-spec/blob/main/annotations.md)為說明文件定義的鍵。
 
 ## 資料與備份
 
 - 必須說明每份狀態資料由誰管理，包括資料庫、上傳檔案、搜尋索引、佇列、設定與加密金鑰。只有遺失也無妨的資料才能使用 `emptyDir`。
-- 如果元件中已有對應的資料庫 operator，就必須使用該 operator：PostgreSQL 使用 CloudNativePG，MongoDB 使用 Percona，MySQL 使用 MOCO，MariaDB 使用 MariaDB Operator，相容 Redis 的用途使用 Dragonfly Operator。
+- 如果元件中已有對應的資料庫 operator，就必須使用該 operator：PostgreSQL 使用 CloudNativePG，MongoDB 使用 Percona，MySQL 使用 MOCO，MariaDB 使用 MariaDB Operator，相容 Redis 的用途使用 Dragonfly Operator，VictoriaMetrics、VictoriaLogs 和 VictoriaTraces 使用 VictoriaMetrics operator。
 - 不得在範本中啟用資料庫備份。新安裝的資料庫預設不啟用備份，使用者之後可從 Zeabur 開源版資料庫的 **Backups** 分頁啟用。
 - 如果範本有設定備份，必須將備份送到使用 HTTPS 的 S3，啟用 TLS 驗證，並將認證資訊存放在 Secret 中。
 - `manifests.yaml` 不得指定儲存類別。磁碟區使用叢集預設的 StorageClass，範本 lint 會拒絕 `storageClassName`。沒有預設值的選填輸入 `storageClass` 可以加上儲存類別。
@@ -81,7 +81,7 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 ## 擴充與資源
 
 - 每個容器、Job 與 sidecar 都必須設定 CPU 與記憶體的資源請求和上限。
-- 啟動較慢的服務必須使用啟動探針，並使用就緒探針停止接收流量。存活探針只能用於重新啟動就能修復的狀態。範本 lint 要求 Job 以外的每個容器都有就緒探針和存活探針，所以存活探針要寫成只在這些狀態下才失敗。
+- 啟動較慢的服務必須使用啟動探針，並使用就緒探針停止接收流量。存活探針只能用於重新啟動就能修復的狀態。除了 Job 和 CronJob，範本 lint 要求 `containers` 裡的每個容器都有就緒探針和存活探針，所以存活探針要寫成只在這些狀態下才失敗。
 - 有多個副本的服務必須加上 PodDisruptionBudget。只有支援自動擴充的服務才能啟用自動擴充。
 
 ## 升級

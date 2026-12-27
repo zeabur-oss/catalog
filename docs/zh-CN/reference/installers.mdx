@@ -3,7 +3,7 @@ title: 安装工具如何选择和安装组件
 description: 安装工具从 catalog API 选择组件、排定顺序、装好后检查时要遵守的规则，以及用来测试安装工具的用例。
 ---
 
-安装工具读取某个 catalog 版本的 [API](releases.mdx#api)，再决定安装哪些组件。本页列出选择的规则。遵守这些规则的安装工具，用同一份配置会选出同样的组件。每条规则在 `conformance/select/` 都有一个测试用例，用法见本页最后一节。
+安装工具读取某个 catalog 版本的 [API](releases.mdx#api)，再决定安装哪些组件。本页列出选择的规则。遵守这些规则的安装工具，用同一份配置会选出同样的组件。`conformance/select/` 有测试用例，可以检查安装工具选得对不对，用法见本页最后一节。
 
 ## 安装工具需要的数据
 
@@ -40,7 +40,7 @@ API 保存的是原始数据。安装工具根据这些数据，为每个组件�
 
 1. 先取 `add` 列出的组件，这些是**默认组件**。catalog 不规定集群默认要装哪些组件，由安装工具决定。
 2. 加入 `enable` 列出的组件，这些是**启用的组件**。
-3. 去掉 `disable` 列出的组件，这些是**停用的组件**。写组件 ID 就去掉那个组件，写 capability 就去掉这个 capability 下所有已选的组件。名称存在但没对上已选的组件时，什么都不做。
+3. 去掉 `disable` 列出的组件，这些是**停用的组件**。写组件 ID 就去掉那个组件，写 capability 就去掉这个 capability 下所有已选的组件。名称存在但没对上已选的组件时，不会去掉任何组件，但对上的组件仍算停用，第 5 步处理依赖的组件时会用到。
 4. 去掉在这里装不了的组件，这些是**排除的组件**。每个排除的组件都要附上原因。测试用例用下表的代码表示原因，怎么向用户说明，由安装工具自己决定。
 
    | 情况 | 代码 | 是否排除 |
@@ -80,7 +80,7 @@ API 保存的是原始数据。安装工具根据这些数据，为每个组件�
 
 按结果的顺序安装组件，并移除结果里没有的已装组件。每个组件的 releases、固定内容的 digest，以及安装工具会读取的其他字段，见[组件文件格式](component-format.mdx)。
 
-组件装好后，运行每项 `health` 检查。按 `apiVersion` 和 `kind` 找出 `resource` 的对象，用 `name` 或 `selector` 的标签选择器选择，有 `namespace` 时只在该命名空间查找。空的选择器会选中所有对象。先等对象出现。没有 `condition` 的检查，在 [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) 判定每个对象都是 `Current` 时通过。有 `condition` 的检查，在每个对象都已处理最新的 generation、没有报告 `Reconciling` 或 `Stalled` 状况，而且该状况是 `True` 时通过。`zeabur-catalog-engine` 的 `progress::check_progress` 两种都会做。用 kubectl 时，有 `condition` 的检查运行一次 `kubectl wait --for=condition=<condition>`，接着是对象：写成 `<kind>.<version>.<group>/<name>`、`<kind>.<version>.<group> -l <selector>`，空的选择器则加上 `--all`；有命名空间时再加上 `-n <namespace>`，最后是 `--timeout=<timeout>`。core 组的类型（`apiVersion` 是 `v1`）只写 `<kind>`。运行 `kubectl wait` 之前，先等对象出现，因为找不到对象时 `kubectl wait` 会立刻失败。
+组件装好后，运行每项 `health` 检查。按 `apiVersion` 和 `kind` 找出 `resource` 的对象，用 `name` 或 `selector` 的标签选择器选择，有 `namespace` 时只在该命名空间查找。空的选择器会选中所有对象。先等对象出现。没有 `condition` 的检查，在 [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) 判定每个对象都是 `Current` 时通过。有 `condition` 的检查，在每个对象的该状况都是 `True` 时通过。正在删除的对象不算通过，`Reconciling` 或 `Stalled` 是 `True` 的对象也不算。对象有 `status.observedGeneration` 时，这个值必须等于 `metadata.generation`。`zeabur-catalog-engine` 的 `progress::check_progress` 两种都会做。用 kubectl 时，有 `condition` 的检查运行一次 `kubectl wait --for=condition=<condition>`，接着是对象：写成 `<kind>.<version>.<group>/<name>`、`<kind>.<version>.<group> -l <selector>`，空的选择器则加上 `--all`；有命名空间时再加上 `-n <namespace>`，最后是 `--timeout=<timeout>`。core 组的类型（`apiVersion` 是 `v1`）只写 `<kind>`。运行 `kubectl wait` 之前，先等对象出现，因为找不到对象时 `kubectl wait` 会立刻失败。
 
 例如 Longhorn 的 `nodes-ready` 检查会执行：
 
@@ -92,7 +92,7 @@ kubectl wait --for=condition=Ready node.v1beta2.longhorn.io --all -n longhorn-sy
 
 ## 测试用例
 
-上面每条规则在 `conformance/select/` 都有一个用例。这个目录在仓库里，也包含在 `bundle.tar.gz` 中，所以固定某个 catalog commit 或版本的安装工具，读到的就是那个版本的用例。格式定义在 [`schema/v4/select-case.schema.json`](../../../schema/v4/select-case.schema.json)。
+`conformance/select/` 的用例涵盖[名称](#名称)、[选择组件](#选择组件)和[错误](#错误)三节的规则。这个目录在仓库里，也包含在 `bundle.tar.gz` 中，所以固定某个 catalog commit 或版本的安装工具，读到的就是那个版本的用例。格式定义在 [`schema/v4/select-case.schema.json`](../../../schema/v4/select-case.schema.json)。
 
 ```yaml
 description: A component the installer adds and that is not tested on the distribution is installed with a warning.

@@ -3,7 +3,7 @@ title: 版本与 API
 description: 从静态 API 读取 catalog、固定 Zeabur Catalog 版本并验证 Sigstore 签名，或从指定 commit 构建版本文件。
 ---
 
-`main` 的文件和最新版本不同时，bot 会创建一个版本 pull request。合并后，Release 工作流会对变更的部分跑 e2e，通过就发布。每个版本都有 `bundle.tar.gz`、`api-v4.tar.gz`，以及 `SHA256SUMS` 和对应的 Sigstore 签名包，并把 API 发布到 `https://oss-catalog.zeabur.com/v4/`。步骤见[版本如何发布](#版本如何发布)。Zeabur Catalog 的版本号是这个仓库的发布编号，只会往上加。版本更新可能改变 `bundle.tar.gz` 和仓库里的文件，但 `v4/` 的 API 只会按 [API](#api) 一节所说的方式变更，所以能读取 `v4` 的工具能读取 `v4` 上的每个版本。旧路径（含 `/v3/`）保留各自的最后一版。
+`main` 上要发布的文件和最新版本不同时，bot 会创建一个版本 pull request。合并后，Release 工作流会对变更的部分跑 e2e，通过就发布。每个版本都有 `bundle.tar.gz`、`api-v4.tar.gz`、`measurements.tar.gz`，以及 `SHA256SUMS` 和对应的 Sigstore 签名包，并把 API 发布到 `https://oss-catalog.zeabur.com/v4/`。步骤见[版本如何发布](#版本如何发布)。Zeabur Catalog 的版本号是这个仓库的发布编号，只会往上加。版本更新可能改变 `bundle.tar.gz` 和仓库里的文件，但 `v4/` 的 API 只会按 [API](#api) 一节所说的方式变更，所以能读取 `v4` 的工具能读取 `v4` 上的每个版本。旧路径（含 `/v3/`）保留各自的最后一版。
 
 ## 版本文件
 
@@ -13,6 +13,7 @@ description: 从静态 API 读取 catalog、固定 Zeabur Catalog 版本并验�
 | --- | --- | --- |
 | `api-v4.tar.gz` | catalog 本身，供工具读取。 | 这个版本的 [API](#api)，放在 `v4/` 下。 |
 | `bundle.tar.gz` | 测试套件，工具用来测试自己的读取程序。 | `conformance/`（[安装工具用例](installers.mdx)和[模板客户端用例](template-clients.mdx)）、`crosscheck.json`（catalog 自己对每个模板的渲染结果），以及放在 `schema/` 下的对应 schema。 |
+| `measurements.tar.gz` | 供下一个版本读取，只有变更的部分才要重跑 e2e。 | 这个版本的测量数据。 |
 
 组件、模板和测量数据只从 `api-v4.tar.gz` 读取。要测试读取程序，就拿同一版本的 `bundle.tar.gz`，逐一运行其中的用例，并比对渲染结果。`bundle.tar.gz` 不含任何组件、模板或测量文件。
 
@@ -22,7 +23,7 @@ description: 从静态 API 读取 catalog、固定 Zeabur Catalog 版本并验�
 
 ## API
 
-API 是一组静态 JSON 文件，保存各组件的声明、e2e 测量数据，以及原样的各个模板，不保存总量或组件通过测试的发行版等计算结果。这些结果由读取工具自行算出，做法见[安装工具如何选择和安装组件](installers.mdx#安装工具要算出的列表)。
+API 是一组静态 JSON 文件，保存各组件的声明、e2e 测量数据，以及各个模板和从 manifests 读出的服务，不保存安装顺序或组件通过测试的发行版等计算结果。这些结果由读取工具自行算出，做法见[安装工具如何选择和安装组件](installers.mdx#安装工具要算出的列表)。
 
 | 路径 | 内容 | Schema |
 | --- | --- | --- |
@@ -39,7 +40,7 @@ Schema 定义数据格式，由 `crates/zeabur-catalog-format` 的 Rust 类型�
 - 用 `declaration.inputs` 和 `declaration.groups` 显示表单，从 `declaration.security.locales` 读取安全摘要的翻译。
 - `measurements` 列出 e2e 运行这个组件的每个环境。
 - `template.services` 列出服务名称、资源和端口号。
-- `template` 是 `template.yaml` 原有的内容，改用 JSON 表示。见[模板文件格式](template-format.mdx)。
+- `template` 是 `template.yaml` 的内容加上 `services`，改用 JSON 表示。见[模板文件格式](template-format.mdx)。
 - `manifests` 是 `manifests.yaml` 原有的文本，整份放在一个字符串里。这样能保留注释。它是普通的 Kubernetes YAML，`template` 的输入会修补里面的对象。
 - 模板的 `sourceDigest` 是整个模板目录的哈希值，包含 `template.yaml` 和 `manifests.yaml`，不含 README，所以只改 README 不会改变哈希值。
 
@@ -53,7 +54,7 @@ Schema 定义数据格式，由 `crates/zeabur-catalog-format` 的 Rust 类型�
 | 组件或模板的 `architectures` | 跳过这一项。列表里没有读取端认识的项目时，读取端认识的架构都不允许。 |
 | 测量记录的 `result` | 视为未通过。 |
 
-每条测量记录用 `distribution`（`kind`、`k3s`、`rke2` 或 `kubesolo`）、`nodes`（集群的节点数，1 或 3）、`platform`、`kubernetesVersion` 和 `distributionVersion` 指明是哪个环境，其中 `distributionVersion` 是装在主机上的发行版版本。`result` 是 `passed` 或 `failed`，`sourceDigest` 是该次运行安装的组件文件哈希值，`dependencies` 则按 ID 列出该次运行先安装的每个组件的 `sourceDigest`。`addOns` 按名称列出该次运行在主机上安装的每个附加组件的固定版本。`versions` 列出该次运行安装的每个 release 的版本。
+每条测量记录用 `distribution`（`kind`、`k3s`、`rke2` 或 `kubesolo`）、`nodes`（集群的节点数，1 或 3）、`platform` 和 `kubernetesVersion` 指明是哪个环境。装在主机上的发行版还有 `distributionVersion`，也就是发行版的版本。`result` 是 `passed` 或 `failed`，`sourceDigest` 是该次运行安装的组件或模板的哈希值，`dependencies` 则按 ID 列出该次运行先安装的每个组件的 `sourceDigest`。`addOns` 按名称列出该次运行在主机上安装的每个附加组件的固定版本。组件的 `versions` 列出该次运行安装的每个 Helm 和 manifest release 的版本，模板的 `versions` 则列出对象用到的镜像。
 
 ```json
 "measurements": [
@@ -120,14 +121,14 @@ v0.5.1 及以前的版本由 `zeabur-oss/.github` 的 `release.yml` 签署，验
 ## 版本如何发布
 
 1. 每次 push 到 `main` 都会运行 `.github/workflows/release-pr.yml`。要发布的文件和最新版本的 tag 不同时，bot 会创建或更新版本 pull request，列出那个 tag 之后的变更。维护者合并后就开始发布。
-- **回退版本。** 选择相同 API 主版本较早的标签，运行 `gh workflow run release.yml --ref vX.Y.Z`。v3 的标签只会重新发布 `/v3/`。
-3. 把新的测量和最新版本的测量合并，再由 zeabur-oss-bot 用合并后的工作区版本 为 `main` 上测过的 commit 打 tag。tag 不会指向还没通过测试的组件或模板。
+2. `.github/workflows/release.yml` 对过时的组件和模板跑完整的 e2e：kind 1 节点和 3 节点、k3s、RKE2、KubeSolo。过时指的是最新版本里，没有对应当前输入且通过测试的测量记录。有 job 失败时，不发布任何东西，并打开或更新“The release failed”issue。修复合并到 `main` 后，维护者运行 `gh workflow run release.yml --ref main` 重新测试。
+3. 把新的测量和最新版本的测量合并，再由 zeabur-oss-bot 用合并后的工作区版本为 `main` 上测过的 commit 打 tag。tag 不会指向还没通过测试的组件或模板。
 4. tag 会再运行一次这个工作流：只从有签名的 Nix 缓存（例如 cache.nixos.org）获取软件包，其余从源代码构建。合并后的测量以 `measurements.tar.gz` 放进发布文件。接着签名并证明 `SHA256SUMS`，用已合并 pull request 的标题作为说明发布版本，再把 API 发布到 `/v4/`。
 
 维护者也可以手动发布：
 
 - **次版本。** 运行 `gh workflow run release-pr.yml -f version=v0.8.0`，再合并版本 pull request。这个版本必须在最新版本之后。
-- **回退版本。** 选择相同 API 主版本较早的标签，运行 `gh workflow run release.yml --ref vX.Y.Z`。v3 的标签只会重新发布 `/v3/`。
+- **回退版本。** 选择相同 API 主版本较早的 tag，运行 `gh workflow run release.yml --ref vX.Y.Z`。v3 的 tag 只会重新发布 `/v3/`。
 
 ## 从 commit 构建版本文件
 
@@ -150,7 +151,7 @@ nix build .#api
 
 `nix build .#api` 无需 chart，会验证 schema 并将 API 写入 `result/v4/`。`nix build .#charts` 验证离线渲染用的文件。`scripts/ci/release.sh <version> <dir>` 打包成 `api-v4.tar.gz`。
 
-这些命令会构建出没有测量的 0.0.0 版。版本号只在 tag 上，测量只在 `measurements.tar.gz` 里。`scripts/ci/release.sh <version> <dir>` 构建时会把 `VERSION` 和 `measurements/` 加入 Git 暂存区供 Nix 读取。要构建出与发布文件逐字节相同的文件，在该版本的 tag 上运行：
+这些命令会构建出没有测量的 0.0.0 版。发布时，版本号取自 tag，测量放在 `measurements.tar.gz` 里。`scripts/ci/release.sh <version> <dir>` 构建时会把 `VERSION` 和 `measurements/` 加入 Git 暂存区供 Nix 读取。要构建出与发布文件逐字节相同的文件，在该版本的 tag 上运行：
 
 ```sh
 scripts/ci/release-measurements.sh vX.Y.Z

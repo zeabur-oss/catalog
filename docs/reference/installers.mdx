@@ -3,7 +3,7 @@ title: How installers choose and install components
 description: The rules an installer follows to choose components from the catalog API, order them and check them once installed, with cases to test an installer against.
 ---
 
-An installer reads the [API](releases.mdx#the-api) of a catalog release and decides which components to install. This page gives the rules. Two installers that follow them choose the same components for the same configuration. Each rule has a case in [`conformance/select/`](#test-cases) to test against.
+An installer reads the [API](releases.mdx#the-api) of a catalog release and decides which components to install. This page gives the rules. Two installers that follow them choose the same components for the same configuration. [`conformance/select/`](#test-cases) has cases to test how an installer chooses.
 
 ## What an installer starts from
 
@@ -40,7 +40,7 @@ The installer takes these steps in order.
 
 1. **Defaults.** Start from each component that `add` names. It counts as a default. The catalog doesn't say which components a cluster gets by default; the installer decides.
 2. **Enable.** Add each component that `enable` names. It counts as enabled.
-3. **Disable.** Take out each chosen component that a `disable` item names. An id takes out that component, and a capability takes out every chosen component of that capability. A known name that matches nothing chosen does nothing.
+3. **Disable.** Take out each chosen component that a `disable` item names. An id takes out that component, and a capability takes out every chosen component of that capability. A known name that matches nothing chosen takes nothing out, but its components stay disabled, which matters for the dependencies in step 5.
 4. **Leave out what can't be installed here.** Take out the components below and list each with its reason. The test cases name a reason by its code, and the installer words it for the person.
 
    | When | Code | Left out |
@@ -74,7 +74,7 @@ The installer stops and installs nothing on these errors. The `kind` names the e
 
 Install the components in the order of the result, and remove the installed components that the result doesn't have. [Component file format](component-format.mdx) describes the releases of each one, the digests that pin them and the other fields an installer reads.
 
-Once a component is installed, run each of its `health` checks. Find the objects of `resource` by `apiVersion` and `kind`, by `name` or by the label selector of `selector`, in `namespace` when it has one. An empty selector selects every object. Wait until the objects exist. A check without a `condition` passes when [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) finds every object `Current`. A check with a `condition` passes when every object has observed its latest generation, reports no `Reconciling` or `Stalled` condition, and has the condition `True`. `zeabur-catalog-engine` does both in `progress::check_progress`. With kubectl, a check with a `condition` is one `kubectl wait --for=condition=<condition>`, then the objects as `<kind>.<version>.<group>/<name>`, as `<kind>.<version>.<group> -l <selector>`, or with `--all` for an empty selector, then `-n <namespace>` when it has one, and `--timeout=<timeout>`. A kind of the core group, whose `apiVersion` is `v1`, is `<kind>` alone. Wait until the objects exist before you wait on the condition, because `kubectl wait` fails at once when there is none.
+Once a component is installed, run each of its `health` checks. Find the objects of `resource` by `apiVersion` and `kind`, by `name` or by the label selector of `selector`, in `namespace` when it has one. An empty selector selects every object. Wait until the objects exist. A check without a `condition` passes when [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) finds every object `Current`. A check with a `condition` passes when every object has that condition `True`, none is being deleted, and none has `Reconciling` or `Stalled` set to `True`. When an object has a `status.observedGeneration`, it must equal `metadata.generation`. `zeabur-catalog-engine` does both in `progress::check_progress`. With kubectl, a check with a `condition` is one `kubectl wait --for=condition=<condition>`, then the objects as `<kind>.<version>.<group>/<name>`, as `<kind>.<version>.<group> -l <selector>`, or with `--all` for an empty selector, then `-n <namespace>` when it has one, and `--timeout=<timeout>`. A kind of the core group, whose `apiVersion` is `v1`, is `<kind>` alone. Wait until the objects exist before you wait on the condition, because `kubectl wait` fails at once when there is none.
 
 For example, Longhorn's `nodes-ready` check runs:
 
@@ -86,7 +86,7 @@ An installer may use its own time limit in place of `timeout`. When a check fail
 
 ## Test cases
 
-`conformance/select/` has one case for each rule above. The directory is in the repository and in `bundle.tar.gz`, so an installer that pins a catalog commit or release reads the cases of that version. [`schema/v4/select-case.schema.json`](../../schema/v4/select-case.schema.json) defines the format.
+`conformance/select/` has cases for the rules in [Names](#names), [Choose the components](#choose-the-components) and [Errors](#errors). The directory is in the repository and in `bundle.tar.gz`, so an installer that pins a catalog commit or release reads the cases of that version. [`schema/v4/select-case.schema.json`](../../schema/v4/select-case.schema.json) defines the format.
 
 ```yaml
 description: A component the installer adds and that is not tested on the distribution is installed with a warning.

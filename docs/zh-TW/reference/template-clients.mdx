@@ -3,13 +3,13 @@ title: 用戶端如何渲染範本
 description: 用戶端渲染範本前要做的檢查、怎麼判斷範本需要的元件裝好了沒，以及要顯示哪種語言，還有用來測試用戶端的案例。
 ---
 
-用戶端把[範本](template-format.mdx)安裝到一個命名空間時，會先檢查選項，再把提供的輸入的修補套用到 `manifests.yaml` 的物件上，最後套用這些物件。這一頁列出要遵守的規則。`crates/zeabur-catalog-engine/src/template.rs` 照這些規則渲染，Zeabur 開源版也遵守同樣的規則。每條規則在 `conformance/template/` 都有一個測試案例，用法見本頁最後一節。
+用戶端把[範本](template-format.mdx)安裝到一個命名空間時，會先檢查選項，再把提供的輸入的修補套用到 `manifests.yaml` 的物件上，最後套用這些物件。這一頁列出要遵守的規則。`crates/zeabur-catalog-engine/src/template.rs` 照這些規則渲染，Zeabur 開源版也遵守同樣的規則。`conformance/template/` 裡有測試用戶端的案例，用法見本頁最後一節。
 
 ## 渲染需要的資料
 
 - 範本的 `template.yaml` 和 `manifests.yaml`，以及範本 ID，也就是範本所在資料夾的名稱。
 - 命名空間。
-- 各個輸入欄位的值，以名稱對應，可以是字串、整數或布林值。值是空字串時，視為沒有提供。表單或命令列給的是文字，用戶端依輸入 `schema` 的 `type` 讀取。
+- 各個輸入欄位的值，以名稱對應，可以是字串、整數、布林值，或由其中一種型別組成的清單。值是空字串時，視為沒有提供。表單或命令列給的是文字，用戶端依輸入 `schema` 的 `type` 讀取，`array` 的文字是 JSON 陣列。
 
 ## 渲染前的檢查
 
@@ -23,12 +23,12 @@ description: 用戶端渲染範本前要做的檢查、怎麼判斷範本需要�
 | 命名空間是 DNS label：最多 63 個字元，只有小寫字母、數字和連字號，開頭和結尾是字母或數字 | `invalid-namespace` | |
 | 不提供 `generate` 的輸入欄位 | `generated-input` | `input` |
 | 要提供 `required` 的輸入欄位 | `missing-input` | `input` |
-| 每個提供的值都要符合這個輸入欄位的 `schema`：`type`、`enum`、`maxLength`、`minimum`、`maximum` 和 `pattern` | `invalid-value` | `input` |
+| 每個提供的值都要符合這個輸入欄位的 `schema`：`type`、`items`、`enum`、`maxLength`、`minimum`、`maximum` 和 `pattern` | `invalid-value` | `input` |
 | 提供的每個名稱都是範本裡的輸入欄位 | `unknown-input` | `input` |
 
 {/* vale ZeaburZhTW.Terms = YES */}
 
-pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 讀法都一樣的語法：ASCII 字元、由字元和範圍組成的方括號字元類別（例如 `[a-z0-9_-]`）、群組 `( )` 和 `(?: )`、`|`、重複 `?`、`*`、`+`、`{n}`、`{n,}` 和 `{n,m}`（次數最多 1000），以及 `^` 和 `$`。每個 pattern 都以 `^` 開頭。要比對整個值，請用 `$` 結尾。特殊字元要用 `\` 跳脫，字元類別裡的 `]` 一律要跳脫。其他寫法，例如 `.`、否定字元類別 `[^...]`、重複再重複（例如 `a++`）、`\d`、`\s`、`\w`、`\b`、`\p{...}`、旗標和具名群組，這幾種引擎的讀法不同，目錄的檢查會拒絕。
+pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 讀法都一樣的語法：ASCII 字元、由字元和範圍組成的方括號字元類別（例如 `[a-z0-9_-]`）、群組 `( )` 和 `(?: )`、`|`、重複 `?`、`*`、`+`、`{n}`、`{n,}` 和 `{n,m}`（次數最多 1000），以及 `^` 和 `$`。每個 pattern 都以 `^` 開頭、`$` 結尾。要比對整個值，請把用 `|` 分隔的選項放進群組，例如 `^(?:465|587)$`。特殊字元要用 `\` 跳脫，字元類別裡的 `]` 一律要跳脫。其他寫法，例如 `.`、否定字元類別 `[^...]`、重複再重複（例如 `a++`）、`\d`、`\s`、`\w`、`\b`、`\p{...}`、旗標和具名群組，這幾種引擎的讀法不同，目錄的檢查會拒絕。
 
 有好幾項檢查沒過時，用戶端回報其中一項即可。每個測試案例只違反一條規則，所以檢查順序不影響結果。
 
@@ -39,7 +39,7 @@ pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 讀法都一樣的語
 3. 依同樣的順序，以 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 套用修補，每個值是字串 `$value` 的 `value` 換成輸入的值；較長的字串 `value` 裡夾著的 `$value` 換成值的文字，例如布林值寫成 `true`、整數寫成 `3`。修補自動產生輸入的 Secret，只會改用戶端給這個 Secret 的名稱。沒有值的輸入不套用任何修補，物件保留 `manifests.yaml` 寫的內容。
 4. 把每個物件的 `metadata.namespace` 設成命名空間。
 
-target 找不到物件或找到不只一個，或某個操作套用不上，代表範本壞了。目錄的檢查會拒絕這種範本，所以用戶端只會在其他來源的範本遇到。自動產生的值不會出現在物件裡，物件要從 Secret 讀取。
+target 找不到物件或找到不只一個，或某個操作套用不上，代表範本壞了。目錄的檢查會拒絕 target 有錯的範本，但不會逐一測試每個操作，所以用戶端渲染目錄的範本時，也要處理這種錯誤。自動產生的值不會出現在物件裡，物件要從 Secret 讀取。
 
 ## 自動產生的值
 
@@ -82,7 +82,7 @@ CRD 名稱的格式是 `<plural>.<group>`，例如 `clusters.postgresql.cnpg.io`
 
 ## 測試案例
 
-上面每條規則在 `conformance/template/` 都有一個案例。這個目錄在儲存庫裡，也包含在 `bundle.tar.gz` 中，所以固定某個 catalog commit 或版本的用戶端，讀到的就是那個版本的案例。格式定義在 [`schema/v4/template-case.schema.json`](../../../schema/v4/template-case.schema.json)。案例分成三種。
+`conformance/template/` 裡有上面這些規則的案例。這個目錄在儲存庫裡，也包含在 `bundle.tar.gz` 中，所以固定某個 catalog commit 或版本的用戶端，讀到的就是那個版本的案例。案例分成三種。渲染案例的格式見下面第一個範例，另外兩種的格式定義在 [`schema/v4/template-case.schema.json`](../../../schema/v4/template-case.schema.json)。
 
 渲染案例有 `manifests`：
 

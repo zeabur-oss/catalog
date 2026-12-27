@@ -3,13 +3,13 @@ title: Upgrade
 description: Upgrade a component or a template to a new catalog version, what happens to your settings and CRDs, and how to roll back.
 ---
 
-A catalog release pins every chart version and image. You upgrade a component or a template by moving to a newer catalog release. Zeabur OSS bundles one release, so new versions arrive when you upgrade Zeabur OSS. `zeaburctl` bundles one too: use the one that matches your Zeabur OSS.
+The catalog release decides which chart versions and images you install. You upgrade a component or a template by moving to a newer catalog release. Zeabur OSS bundles one release, so new versions arrive when you upgrade Zeabur OSS. `zeaburctl` bundles one too: use the one that matches your Zeabur OSS.
 
 ## Before you upgrade
 
 Before upgrading Velero with a backup location in Helm values, set `configuration.backupStorageLocation` to `[]`, then re-enter the credentials in Backups. Upgrading first interrupts backups. For Builder with `agent.enabled`, [preserve the AI builder](https://oss.zeabur.com/docs/builder/operations/upgrade-ai-builder/) before upgrading.
 
-1. Read the component's README and the upstream release notes between the installed version and the new one. Look for a new major version, which Zeabur OSS marks as **Major version**.
+1. Read the component's README and the upstream release notes between the installed version and the new one. Look for a new major version, which Zeabur OSS marks in its component list.
 2. Back up what the component stores, and rehearse the upgrade on a copy when you can.
 3. Check that the cluster is healthy: no `HelmChart` has a failed Job, as [When something fails](troubleshoot.mdx) describes.
 
@@ -77,7 +77,7 @@ To roll back a component, print the objects of a catalog release you verified be
 
 ## Templates
 
-A template has no controller to upgrade it: export it from the newer `zeaburctl`, compare it with the cluster and apply it. The export generates new passwords each time, so don't apply a new export over a running application. Delete the generated Secrets from the new export, then apply the rest.
+An application you deployed from a template doesn't move to a newer template by itself: export it from the newer `zeaburctl`, compare it with the cluster and apply it. The export generates new passwords each time, so don't apply a new export over a running application. Delete the generated Secrets from the new export, then apply the rest.
 
 A setup `Job` that finished can't take a new image: Kubernetes rejects the change to its pod template with `field is immutable`. When the new export changes the image of a `Job`, delete the finished `Job` first, then apply. The `Job` runs again, so read what it does and check that running it twice is safe.
 

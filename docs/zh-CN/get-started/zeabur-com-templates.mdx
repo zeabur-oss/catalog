@@ -3,7 +3,7 @@ title: Zeabur 模板对照表
 description: 查询热门 Zeabur 模板在 catalog 中对应的模板，包括名称不同和还没收录的模板。
 ---
 
-在 Zeabur 上用过某个模板，可以在这里查到 Zeabur 开源版要部署哪个模板。在 Zeabur 开源版中打开**新建** → **应用模板**，搜索 catalog 模板的名称即可。数据如何迁移，请看 [Zeabur 开源版文档](https://oss.zeabur.com/zh-CN/docs/zeabur/)。
+在 Zeabur 上用过某个模板，可以在这里查到 Zeabur 开源版要部署哪个模板。在 Zeabur 开源版的项目中新建服务时，搜索 catalog 模板的名称即可。数据如何迁移，请看 [Zeabur 开源版文档](https://oss.zeabur.com/zh-CN/docs/zeabur/)。
 
 ## 热门的 Zeabur 模板
 
@@ -13,16 +13,16 @@ description: 查询热门 Zeabur 模板在 catalog 中对应的模板，包括�
 | --- | --- | --- |
 | OpenClaw 🦞 | OpenClaw | `openclaw` |
 | n8n | n8n PostgreSQL | `n8n` |
-| PostgreSQL | 不是模板：在 Zeabur 开源版中[创建 PostgreSQL 数据库](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/) | |
-| MySQL | 不是模板：在 Zeabur 开源版中[创建 MySQL 数据库](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/) | |
+| PostgreSQL | PostgreSQL（在 Zeabur 开源版中可直接[创建数据库](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/)） | `postgresql` |
+| MySQL | MySQL（在 Zeabur 开源版中可直接[创建数据库](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/)） | `mysql` |
 | SillyTavern | SillyTavern | `sillytavern` |
-| Redis | 不是模板：在 Zeabur 开源版中[创建 Dragonfly 数据库](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/)，与 Redis 兼容 | |
+| Redis | Dragonfly，与 Redis 兼容（在 Zeabur 开源版中可直接[创建数据库](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/)） | `dragonfly` |
 | LunaTV | 还没收录 | |
 | WeWe RSS | 还没收录 | |
 | WordPress | WordPress | `wordpress` |
 | LobeChat | LobeChat | `lobechat` |
 | One-API | 还没收录 | |
-| MongoDB | 不是模板：在 Zeabur 开源版中[创建 MongoDB 数据库](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/) | |
+| MongoDB | MongoDB（在 Zeabur 开源版中可直接[创建数据库](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/)） | `mongodb` |
 | Dify | Dify | `dify` |
 | RSSHub | RSSHub | `rsshub` |
 | Supabase | Supabase | `supabase` |
@@ -69,7 +69,7 @@ description: 查询热门 Zeabur 模板在 catalog 中对应的模板，包括�
 
 ## 部署前
 
-同一个应用，catalog 模板和 Zeabur 模板的版本、数据库和配置可能不同。迁移数据之前，先比对两边的应用版本：一边是 Zeabur 上的版本，一边是 catalog 模板 `template.yaml` 中写的版本。然后到 Zeabur 开源版阅读模板的**部署前须知**。
+同一个应用，catalog 模板和 Zeabur 模板的版本、数据库和配置可能不同。迁移数据之前，先比对两边的应用版本：一边是 Zeabur 上的版本，一边是 catalog 模板 `template.yaml` 中写的版本。然后到 Zeabur 开源版，看模板附带的注意事项。
 
 也可以在终端中读取[静态 API](../reference/releases.mdx#api)，查询 catalog 模板的版本和需要的组件。API 提供的是最新的 catalog 版本，可能比你的 Zeabur 开源版内置的版本新。把 `n8n` 换成模板 ID：
 
@@ -80,5 +80,5 @@ curl -s https://oss-catalog.zeabur.com/v4/templates/n8n.json | jq -c '[.template
 输出依次是应用版本和需要的组件：
 
 ```json
-["3.1.0",["traefik","cert-manager","cloudnative-pg"]]
+["3.6.2",["traefik","cert-manager","cloudnative-pg"]]
 ```

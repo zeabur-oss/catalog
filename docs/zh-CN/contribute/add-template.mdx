@@ -13,7 +13,7 @@ description: 创建符合模板标准的模板，完成本地检查并提交 Pul
 
 参考类似的模板，创建 `templates/<id>/template.yaml` 和 `manifests.yaml`。文件结构见[模板文件格式](../reference/template-format.mdx)。
 
-不要在 `template.yaml` 中列出服务。目录会从 `manifests.yaml` 中的 Deployment、StatefulSet、Service、Ingress 和 HTTPRoute 读出服务，所以每个 Service 端口都要有名称。请参阅[服务](../reference/template-format.mdx#服务)。
+不要在 `template.yaml` 中列出服务。目录会从 `manifests.yaml` 中的 Deployment、StatefulSet、operator 的资源（例如 CloudNativePG 的 `Cluster`）、Service、Ingress 和 HTTPRoute 读出服务，所以每个 Service 端口都要有名称。请参阅[服务](../reference/template-format.mdx#服务)。
 
 模板 ID 使用小写单词，以连字符连接，长度最多 49 个字符。
 
@@ -45,9 +45,9 @@ description: 创建符合模板标准的模板，完成本地检查并提交 Pul
 
 ### 在本地检查
 
-`zeabur-catalog render <id>` 使用模板声明的共享输入值和 Rust 测试指定的输入值渲染模板。随后用模板 lint 和 kubeconform 检查对象。
+`zeabur-catalog render <id>` 使用模板声明的共享输入值和 Rust 测试指定的输入值渲染模板。随后先用模板 lint 检查对象，再用 kubeconform 检查。不在 `nix develop` 环境中运行时，会跳过 kubeconform。
 
-运行以下命令：
+在 `nix develop` 环境中运行以下命令：
 
 ```sh
 cargo run -p zeabur-catalog -- check
