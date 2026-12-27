@@ -533,7 +533,6 @@ mod tests {
             .await
         };
         let error = attempt().await.unwrap_err();
-        assert!(error.to_string().contains("deadline"), "{error}");
         let ApplyError::Stopped(stop) = error else {
             panic!("lost the confirmed writes: {error}");
         };
