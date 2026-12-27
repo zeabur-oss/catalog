@@ -147,7 +147,9 @@ impl Window {
         Counters {
             network_bytes: self.network.values().sum(),
             disk_write_bytes: self.disk.values().sum(),
-            api_writes: (self.api - baseline * self.elapsed.as_secs_f64()).max(0.0),
+            api_writes: baseline
+                .mul_add(-self.elapsed.as_secs_f64(), self.api)
+                .max(0.0),
         }
     }
 
@@ -264,7 +266,7 @@ async fn sample_during(
     loop {
         tokio::select! {
             result = &mut work => return result,
-            _ = async {
+            () = async {
                 sleep(interval).await;
                 // The next successful scrape spans any missed interval.
                 drop(sample().await);
@@ -509,7 +511,7 @@ apiserver_request_total{code="200",component="apiserver",dry_run="",group="flowc
 apiserver_request_total{code="201",component="apiserver",dry_run="",group="",resource="configmaps",scope="resource",subresource="",verb="POST",version="v1"} 18"#;
         let window = Window {
             api: writes(&Requests::new(), &api_writes(text).unwrap()),
-            elapsed: Duration::from_secs(1800),
+            elapsed: Duration::from_mins(30),
             ..Window::default()
         };
         close(window.totals(1.0).api_writes, 4443.0);
@@ -619,7 +621,7 @@ exceptions:
     #[test]
     fn only_the_documented_component_and_window_get_the_exception() {
         let window = Window {
-            elapsed: Duration::from_secs(1800),
+            elapsed: Duration::from_mins(30),
             disk: [
                 (("ns".into(), "a".into()), 4.0),
                 (("ns".into(), "b".into()), 8.0),
