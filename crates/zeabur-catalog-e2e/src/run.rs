@@ -25,6 +25,7 @@ use zeabur_catalog_kube::{
 };
 
 use crate::checks::{Context, SMOKE, condition, deadline};
+use crate::load::Load;
 use crate::observation::Observation;
 use crate::{Result, S3, components, idle, inventory, s3, templates};
 
@@ -175,6 +176,9 @@ impl Trial<'_> {
         ordered: &[String],
         existing: &BTreeSet<String>,
     ) -> Result {
+        let cluster = self.ctx.cluster;
+        let client = cluster.client();
+        let mut measurement = None;
         for id in ordered.iter().filter(|id| !existing.contains(*id)) {
             let fixture = components::test(id, &S3::placeholder());
             if fixture.s3 && matches!(subject, Subject::Component(name) if name == id) {
@@ -185,12 +189,11 @@ impl Trial<'_> {
             }
             let fixture = components::test(id, &self.ctx.store);
             let values = Values::from([(id.clone(), fixture.settings)]);
-            let measure = self.observation.is_some()
-                && matches!(subject, Subject::Component(subject) if subject == id);
-            let before = if measure {
-                idle::names(self.ctx.cluster.client()).await?
+            let baseline = if matches!(subject, Subject::Component(name) if name == id) {
+                let load = Load::baseline(client, id).await?;
+                Some((load, idle::names(client).await?))
             } else {
-                BTreeSet::new()
+                None
             };
             self.installed.push(id.clone());
             install(
@@ -209,7 +212,7 @@ impl Trial<'_> {
             )
             .await
             .map_err(|error| format!("installing {id}: {error}"))?;
-            if measure && let Some(observation) = &mut self.observation {
+            if let Some((mut load, before)) = baseline {
                 let component = &self
                     .snapshot
                     .components
@@ -221,17 +224,28 @@ impl Trial<'_> {
                     .iter()
                     .filter_map(|release| release.namespace())
                     .collect();
-                observation.pods =
-                    idle::measure(self.ctx.cluster.client(), &namespaces, &before).await?;
+                let scope = idle::Scope::new(client, namespaces, before).await?;
+                if fixture.health {
+                    let pods = idle::measure(client, &scope, Some(&mut load)).await?;
+                    if let Some(observation) = &mut self.observation {
+                        observation.pods = pods;
+                    }
+                }
+                measurement = Some((load, scope));
             }
         }
         match subject {
             Subject::Component(id) => {
                 let fixture = components::test(id, &self.ctx.store);
-                self.ctx.create_namespace(SMOKE, fixture.security).await?;
-                if let Some(check) = fixture.check {
-                    check(&mut self.ctx).await?;
-                }
+                let work = async {
+                    self.ctx.create_namespace(SMOKE, fixture.security).await?;
+                    if let Some(check) = fixture.check {
+                        check(&mut self.ctx).await?;
+                    }
+                    Ok(())
+                };
+                let (load, scope) = measurement.ok_or("missing component measurement")?;
+                load.check(client, &scope, id, work).await?;
                 if let Some(check) = fixture.reinstall {
                     self.reinstall(id, fixture.settings).await?;
                     self.ctx.kept().await?;
@@ -346,12 +360,14 @@ spec: {selfSigned: {}}
             return Err(format!("pods without {TEMPLATE_LABEL}={id}: {}", names.join(", ")).into());
         }
         if let Some(observation) = &mut self.observation {
-            observation.pods = idle::measure(
-                self.ctx.cluster.client(),
-                &[self.ctx.namespace.as_str()].into(),
-                &BTreeSet::new(),
+            let client = self.ctx.cluster.client();
+            let scope = idle::Scope::new(
+                client,
+                [self.ctx.namespace.as_str()].into(),
+                BTreeSet::new(),
             )
             .await?;
+            observation.pods = idle::measure(client, &scope, None).await?;
         }
         Ok(())
     }

@@ -3,6 +3,7 @@
 mod checks;
 mod idle;
 mod inventory;
+mod load;
 mod observation;
 mod run;
 mod s3;
