@@ -151,7 +151,7 @@ pub enum RenderWant {
 #[serde(tag = "code", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum RenderError {
     /// The namespace is invalid.
-    InvalidNamespace {},
+    InvalidNamespace,
     /// The caller supplied a generated value.
     GeneratedInput {
         /// The generated input.
