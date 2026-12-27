@@ -1,12 +1,16 @@
 //! The rules for a template in this repository, on top of what rendering needs: its ID, the image
 //! its version names and what it requires.
 
+use std::collections::BTreeSet;
+
 use regex::Regex;
+use zeabur_catalog_engine::{services, template};
 use zeabur_catalog_format::component::Release;
-use zeabur_catalog_format::problem::{FieldPath, Problems, TemplateProblem};
+use zeabur_catalog_format::input::{self, Target};
+use zeabur_catalog_format::problem::{FieldPath, Problem, Problems, TemplateProblem};
 use zeabur_catalog_format::{Catalog, TemplateDir, order};
 
-use crate::check::is_id;
+use crate::check::{is_id, template_file};
 use crate::render::pinned;
 
 /// Adds the problems of the template `id`, whose `template.yaml` reads `text`.
@@ -39,6 +43,49 @@ pub(crate) fn problems(
         let at = FieldPath::root().key("requires");
         found.push(at, TemplateProblem::Requires { error });
     }
+}
+
+/// Templates with distinct services must be able to share a namespace in either install order.
+pub(crate) fn name_problems(catalog: &Catalog) -> Vec<Problem> {
+    let mut apps = Vec::new();
+    for (id, dir) in &catalog.templates {
+        let Ok(mut objects) = template::objects(&dir.manifests) else {
+            // The template check reports invalid manifests.
+            continue;
+        };
+        let services: BTreeSet<_> = services::derive(&objects)
+            .services
+            .into_iter()
+            .map(|s| s.name)
+            .collect();
+        objects.extend(input::generated_secrets(&dir.template.inputs));
+        let targets: BTreeSet<_> = objects.iter().filter_map(Target::from_object).collect();
+        apps.push((id, &dir.template, services, targets));
+    }
+
+    let mut problems = Vec::new();
+    for (id, template, services, targets) in &apps {
+        let mut found = Problems::new(&template_file(id));
+        for target in targets {
+            let Target { group, kind, name } = target;
+            if template::name_input(template, group.as_deref(), kind, name).is_some() {
+                continue;
+            }
+            if let Some((other, ..)) = apps.iter().find(|(other, _, names, objects)| {
+                id != other && services.is_disjoint(names) && objects.contains(target)
+            }) {
+                found.push(
+                    FieldPath::root(),
+                    TemplateProblem::SharedName {
+                        other: (*other).clone(),
+                        object: target.clone(),
+                    },
+                );
+            }
+        }
+        problems.extend(found.into_vec());
+    }
+    problems
 }
 
 /// The text that pins the images of a template: its manifests, and the default of each input,
@@ -156,6 +203,44 @@ mod tests {
     use super::*;
 
     const TEXT: &str = "metadata:\n  # renovate: depName=ghcr.io/a/b\n  version: \"1.2\"\n";
+
+    #[test]
+    fn unrelated_apps_must_be_able_to_use_distinct_object_names() {
+        let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let mut catalog = Catalog::read(root).unwrap();
+        catalog
+            .templates
+            .retain(|id, _| matches!(id.as_str(), "searxng" | "sillytavern" | "n8n" | "n8n-queue"));
+        assert_eq!(name_problems(&catalog), []);
+
+        let app = catalog.templates.get_mut("sillytavern").unwrap();
+        app.template.inputs.retain(|i| i.name != "secretName");
+        app.manifests
+            .push_str("\n---\napiVersion: v1\nkind: ConfigMap\nmetadata: {name: searxng}\n");
+        let shared: Vec<_> = name_problems(&catalog)
+            .into_iter()
+            .filter(|p| p.file == Path::new("templates/sillytavern/template.yaml"))
+            .map(|p| p.kind)
+            .collect();
+        let taken = |group: Option<&str>, kind: &str, name: &str| {
+            TemplateProblem::SharedName {
+                other: "searxng".to_owned(),
+                object: Target {
+                    group: group.map(str::to_owned),
+                    kind: kind.to_owned(),
+                    name: name.to_owned(),
+                },
+            }
+            .into()
+        };
+        assert_eq!(
+            shared,
+            [
+                taken(None, "ConfigMap", "searxng"),
+                taken(None, "Secret", "app-secrets")
+            ]
+        );
+    }
 
     #[test]
     fn the_version_is_the_pinned_tag_of_the_named_image() {

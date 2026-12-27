@@ -60,19 +60,40 @@ inputs:
     locales:
       zh-TW:
         label: 擁有者 Email
-        description: "n8n 擁有者帳號的 Email，第一次有人連進來之前就會建立好。密碼會自動產生，放在機密 app-secrets 的 owner-password。"
+        description: "n8n 擁有者帳號的 Email，第一次有人連進來之前就會建立好。密碼會自動產生。"
       zh-CN:
         label: 所有者邮箱
-        description: "n8n 所有者账号的邮箱，第一次有人访问之前就会创建好。密码会自动生成，放在机密 app-secrets 的 owner-password。"
+        description: "n8n 所有者账号的邮箱，第一次有人访问之前就会创建好。密码会自动生成。"
     description: >-
-      Owner email; the account is provisioned before the first public request.
-      The password is generated in app-secrets/owner-password.
+      The owner account is created with this email before the first public request.
+      The password is generated automatically.
     required: true
     schema: {type: string, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
     patches:
       - target: {group: apps, kind: Deployment, name: n8n}
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/13/value, value: $value}
+  - name: secretName
+    label: Secret name
+    description: The Secret with the app's generated passwords or keys. Each app in a project needs its own.
+    locales:
+      zh-TW: {label: 機密變數名稱, description: "存放自動產生的密碼或金鑰。同一個專案裡，每個應用程式要用不同的名稱。"}
+      zh-CN: {label: 机密变量名称, description: "存放自动生成的密码或密钥。同一个项目里，每个应用要用不同的名称。"}
+    required: false
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$', default: app-secrets}
+    patches:
+      - target: {kind: Secret, name: app-secrets}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value}
+      - target: {group: apps, kind: Deployment, name: n8n}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/9/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/10/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/11/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/16/valueFrom/secretKeyRef/name, value: $value}
+      - target: {group: apps, kind: Deployment, name: n8n-runners}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/1/valueFrom/secretKeyRef/name, value: $value}
   - name: ownerPassword
     description: Generated owner password; preserve it across upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}
@@ -129,8 +150,8 @@ security:
         can abuse public webhook triggers.
       mitigation: >-
         The owner account is created before n8n starts, from ownerEmail and a
-        generated password in app-secrets/owner-password, so no visitor can
-        claim it. The editor, webhooks and forms are open to anyone who can
+        generated password, so no visitor can claim it. The editor, webhooks
+        and forms are open to anyone who can
         reach the domain, and n8n has its own sign-in. To limit who can reach
         them, add an IP limit in the service's network settings. Add
         authentication to each webhook when you build the workflow. Give
@@ -140,10 +161,10 @@ security:
       locales:
         zh-TW:
           risk: "工作流程的作者可以用到已連接的認證資訊，公開的 webhook 觸發器也可能被濫用。"
-          mitigation: "擁有者帳號在 n8n 啟動前就建好了，用的是 ownerEmail 和自動產生、放在 app-secrets/owner-password 的密碼，所以沒有訪客能搶走它。編輯器、webhook 和表單，只要連得到網域的人都能開，n8n 本身有登入。想限制誰連得進來，請在服務的網路設定裡加 IP 限制。設計工作流程時，每個 webhook 都要加上驗證。作者權限只給信任的操作人員。這個實例不能當沙箱，不要拿來執行不信任租戶的工作流程。安裝社群套件的功能已關閉。"
+          mitigation: "擁有者帳號在 n8n 啟動前就建好了，用的是 ownerEmail 和自動產生的密碼，所以沒有訪客能搶走它。編輯器、webhook 和表單，只要連得到網域的人都能開，n8n 本身有登入。想限制誰連得進來，請在服務的網路設定裡加 IP 限制。設計工作流程時，每個 webhook 都要加上驗證。作者權限只給信任的操作人員。這個實例不能當沙箱，不要拿來執行不信任租戶的工作流程。安裝社群套件的功能已關閉。"
         zh-CN:
           risk: "工作流的作者可以用到已连接的凭据，公开的 webhook 触发器也可能被滥用。"
-          mitigation: "所有者账号在 n8n 启动前就建好了，用的是 ownerEmail 和自动生成、放在 app-secrets/owner-password 的密码，所以没有访客能抢走它。编辑器、webhook 和表单，只要连得到域名的人都能打开，n8n 本身有登录。想限制谁能连进来，请在服务的网络设置里加 IP 限制。设计工作流时，每个 webhook 都要加上验证。作者权限只给信任的操作人员。这个实例不能当沙箱，不要拿来运行不信任租户的工作流。安装社区包的功能已关闭。"
+          mitigation: "所有者账号在 n8n 启动前就建好了，用的是 ownerEmail 和自动生成的密码，所以没有访客能抢走它。编辑器、webhook 和表单，只要连得到域名的人都能打开，n8n 本身有登录。想限制谁能连进来，请在服务的网络设置里加 IP 限制。设计工作流时，每个 webhook 都要加上验证。作者权限只给信任的操作人员。这个实例不能当沙箱，不要拿来运行不信任租户的工作流。安装社区包的功能已关闭。"
     - risk: >-
         The runners execute workflow code and have no sign-in of their own.
       mitigation: >-

@@ -6,6 +6,8 @@ This template runs LibreChat behind your domain, with MongoDB for data, Meilisea
 
 ## Getting started
 
+If you set **Secret name**, replace `app-secrets` with that name throughout this guide, including in the commands.
+
 1. In Zeabur OSS, open the `librechat` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**, for example `chat.example.com`.
 2. The template creates the administrator account at deploy time, from the administrator email you entered in the install form. Get its password. Open **Variables** and click the eye icon next to `BOOTSTRAP_PASSWORD`. Without Zeabur OSS, read Secret `app-secrets`, key `admin-password`, with kubectl:
 

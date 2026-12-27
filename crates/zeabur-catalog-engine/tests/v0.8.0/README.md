@@ -8,3 +8,6 @@ from `templates/dragonfly`. The next release in the tests is synthetic.
 
 Before changing the public format, run the engine tests and the existing
 `component::metrics-server` trial against this baseline. Keep the old files fixed.
+
+The SearXNG upgrade test reuses the inputs and manifests from `templates/searxng`
+at `93f6eaf1eb46fba124ac2869011a0b2d1b8c7994`.

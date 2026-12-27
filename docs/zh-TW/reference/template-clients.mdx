@@ -34,6 +34,8 @@ pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 讀法都一樣的語
 
 ## 渲染
 
+物件名稱已經被用掉時，把物件原本的 API 群組、種類和名稱傳給 `template::name_input`，就能找出設定名稱的欄位。換個值再渲染一次。
+
 1. 讀出 `manifests.yaml` 的物件。空的 YAML 文件不算物件。
 2. 依 `inputs` 的順序，替每個有值的輸入找出每個修補 `target` 指向的物件。比對的是檔案原本寫的物件：`kind` 和 `metadata.name` 相同，`apiVersion` 的群組等於 `group`（核心群組沒有群組）。target 也可以指向自動產生輸入的 Secret：`kind: Secret`、不寫 `group`，名稱是它 `secretRef` 的名稱。
 3. 依同樣的順序，以 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 套用修補，每個值是字串 `$value` 的 `value` 換成輸入的值；較長的字串 `value` 裡夾著的 `$value` 換成值的文字，例如布林值寫成 `true`、整數寫成 `3`。修補自動產生輸入的 Secret，只會改用戶端給這個 Secret 的名稱。沒有值的輸入不套用任何修補，物件保留 `manifests.yaml` 寫的內容。
