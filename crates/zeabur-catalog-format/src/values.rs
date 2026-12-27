@@ -24,6 +24,54 @@ pub fn merge(dst: &mut Values, src: Values) {
     }
 }
 
+/// Checks the positions an input addresses in a replacement list.
+///
+/// # Errors
+///
+/// A named item in the catalog is absent or has another name in the layer.
+pub fn check_targets(layer: &Values, catalog: &Values, input: &Input) -> Result<(), String> {
+    for op in input.patches.iter().flat_map(|patch| &patch.patch) {
+        let Some((keys, _)) = op.assignment() else {
+            continue;
+        };
+        let Some((first, rest)) = keys.split_first() else {
+            continue;
+        };
+        let mut base = catalog.get(first);
+        let mut actual = layer.get(first);
+        for key in rest {
+            match base {
+                Some(Value::Object(map)) => {
+                    base = map.get(key);
+                    actual = actual.and_then(Value::as_object).and_then(|m| m.get(key));
+                }
+                Some(Value::Array(items)) => {
+                    let (Some(list), Ok(index)) = (actual, key.parse::<usize>()) else {
+                        break;
+                    };
+                    base = items.get(index);
+                    actual = list.as_array().and_then(|a| a.get(index));
+                    if let Some(name) = base.and_then(item_name)
+                        && actual.and_then(item_name) != Some(name)
+                    {
+                        return Err(format!(
+                            "input {}: /{} no longer selects the same named list item",
+                            input.name,
+                            keys.join("/")
+                        ));
+                    }
+                }
+                _ => break,
+            }
+        }
+    }
+    Ok(())
+}
+
+fn item_name(item: &Value) -> Option<&str> {
+    item.as_object()?.get("name")?.as_str()
+}
+
 /// Writes or clears all operations of a Helm input in the person's layer.
 /// Use the inputs of one release. An empty field clears its overrides.
 ///
@@ -36,6 +84,7 @@ pub fn set_input(
     input: &Input,
     value: Option<&InputValue>,
 ) -> Result<(), String> {
+    check_targets(layer, catalog, input)?;
     let value = value
         .filter(|v| !v.is_empty() && !matches!(v, InputValue::List(items) if items.is_empty()));
     let value = value

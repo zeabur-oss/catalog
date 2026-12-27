@@ -12,7 +12,7 @@ description: 移除组件或模板，哪些会删除、哪些会留下，以及�
 | 组件的 namespace | 里面可能有你自己的对象和卷。 |
 | CRD | 删除 CRD 会删掉该种类的所有对象，包括你或其他组件创建的。 |
 | catalog 写入的 Secret | 之后再安装时会读回它们的键。 |
-| 卷（PersistentVolumeClaim） | 里面有数据。 |
+| 持久卷和持久卷声明（PersistentVolume、PersistentVolumeClaim） | 里面有数据。 |
 | 组件文件列出的 `leftovers` | 上游 chart 卸载后仍保留的东西，例如 CRD。见[`leftovers`](../reference/component-format.mdx)。 |
 
 确定不再需要之后，再手动删除留下的内容。移除会存放数据的组件，例如 Longhorn，也会删掉那些数据，所以请先备份。
@@ -70,7 +70,7 @@ kubectl -n kube-system delete helmchart reloader
 
 如果用 Flux 或 Argo CD 安装，改从仓库移除文件，让它们清理。
 
-导出的内容可能还有 chart 以外的对象：例如 Longhorn 的 `longhorn-local` StorageClass 和它的 NetworkPolicy。这些也要删。保留 `Namespace` 对象、CRD、Secret 和 `leftovers`。要删的对象文件，就是把导出内容去掉这些文档后剩下的：
+导出的内容可能还有 chart 以外的对象：例如 Longhorn 的 `longhorn-local` StorageClass 和它的 NetworkPolicy。这些也要删。保留 `Namespace` 对象、CRD、Secret、PersistentVolume、PersistentVolumeClaim 和 `leftovers`。要删的对象文件，就是把导出内容去掉这些文档后剩下的：
 
 ```sh
 kubectl delete -f objects-to-delete.yaml

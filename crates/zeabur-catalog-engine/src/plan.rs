@@ -19,10 +19,10 @@
 //! plan warns, with the values to add, and leaves it as it is.
 //!
 //! A removal first writes again the releases the component added values to, then deletes, in
-//! reverse order, the objects the engine wrote, except namespaces and CRDs: deleting a
-//! `HelmChart` makes helm-controller uninstall its release, and what the catalog lists as
-//! `leftovers` stays. Deleting a CRD deletes every object of its kind, including ones a person or
-//! another component made, so the CRDs the engine wrote are added to the leftovers, along with
+//! reverse order, the objects the engine wrote, except namespaces, CRDs, volumes and claims:
+//! deleting a `HelmChart` makes helm-controller uninstall its release, and what the catalog lists
+//! as `leftovers` stays. Deleting a CRD deletes every object of its kind, including ones a person
+//! or another component made, so the CRDs the engine wrote are added to the leftovers, along with
 //! the namespaces the plan keeps. The engine refuses removal while an installed component needs
 //! this one, while objects of its custom resources exist outside its namespaces, or while volumes
 //! use its CSI drivers [installers].
@@ -53,7 +53,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use k8s_openapi::api::batch::v1::Job;
-use k8s_openapi::api::core::v1::{Namespace, PersistentVolume, Secret};
+use k8s_openapi::api::core::v1::{Namespace, PersistentVolume, PersistentVolumeClaim, Secret};
 use k8s_openapi::api::networking::v1::{IPAddress, ServiceCIDR};
 use k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::CustomResourceDefinition;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
@@ -74,7 +74,7 @@ use crate::installed::{InstallSource, semver, written};
 use crate::kube_version;
 use crate::objects::{
     CHART_NAMESPACE, COMPONENT, FIELD_MANAGER, HelmChart, HelmChartConfig, INPUTS, MANAGED_BY,
-    MANAGED_BY_ZEABUR, SETTINGS_FIELD_MANAGER, ServedResource,
+    MANAGED_BY_ZEABUR, RELEASE, SETTINGS_FIELD_MANAGER, ServedResource,
 };
 use crate::pod_security::Level;
 use crate::progress::{
@@ -181,7 +181,7 @@ pub struct Plan {
     pub secrets: Vec<crate::inputs::SecretValue>,
     /// What a removal leaves, as the catalog lists it (`customresourcedefinitions`,
     /// `secrets/<name>`), with the Secrets of the component's keys as `namespace/name` and each
-    /// CRD the engine wrote as `customresourcedefinitions/<name>`.
+    /// retained CRD, volume or claim as `resource/name`.
     pub leftovers: Vec<String>,
     /// Every step and check is ready.
     pub done: bool,
@@ -306,6 +306,16 @@ pub enum PlanError {
     /// install under the name of a release that it uninstalled with `--keep-history`.
     #[error("Helm has a release of {0}, or its kept history, and the engine did not make it")]
     ReleaseElsewhere(String),
+    /// A different chart or installer would leave an existing Helm release behind.
+    #[error(
+        "{component} already uses HelmChart {chart}. Migrate the release before changing its name, namespace or installer"
+    )]
+    ChartChanged {
+        /// The installed component.
+        component: String,
+        /// Its chart.
+        chart: String,
+    },
     /// A release is left out because another installation has its CRDs, and one of those CRDs
     /// is older than the release's.
     #[error(
@@ -526,6 +536,37 @@ impl<'a> World<'a> {
         }
     }
 
+    /// A replacement installer may not name the old chart at all.
+    fn refuse_changed_charts(&self, components: &[String]) -> Result<(), PlanError> {
+        let facts = &self.facts.cluster;
+        for (key, id) in written(facts) {
+            if !components.contains(&id) {
+                continue;
+            }
+            let release = facts
+                .k3s_helm_chart_labels
+                .get(&key)
+                .and_then(|l| l.get(RELEASE));
+            let same = self.snapshot.components.get(&id).is_some_and(|file| {
+                file.declaration
+                    .releases
+                    .iter()
+                    .filter_map(Release::helm)
+                    .any(|chart| {
+                        key == format!("{CHART_NAMESPACE}/{}", chart.helm_name())
+                            && release.is_none_or(|name| name == &chart.name)
+                    })
+            });
+            if !same {
+                return Err(PlanError::ChartChanged {
+                    component: id,
+                    chart: key,
+                });
+            }
+        }
+        Ok(())
+    }
+
     /// What earlier installs of `components` wrote: the `spec.values` of the `HelmChartConfig`
     /// of each chart release, the [`INPUTS`] of each inline release, and the keys of each Secret,
     /// where the engine wrote them for the component. A release whose layer the caller's [`Moved`]
@@ -536,6 +577,7 @@ impl<'a> World<'a> {
         cluster: &impl Cluster,
         components: &[String],
     ) -> Result<(Values, BTreeSet<String>), PlanError> {
+        self.refuse_changed_charts(components)?;
         let mut kept = Values::new();
         let mut unmigrated = BTreeSet::new();
         for id in components {
@@ -545,16 +587,39 @@ impl<'a> World<'a> {
             let mut settings = Settings::default();
             for release in file.declaration.releases.iter().filter_map(Release::helm) {
                 let name = release.helm_name();
-                let config = find::<HelmChartConfig>(cluster, Some(CHART_NAMESPACE), name, id)
-                    .await?
-                    .map(|c| c.spec);
+                let chart = find::<HelmChart>(cluster, Some(CHART_NAMESPACE), name, id).await?;
+                if chart
+                    .as_ref()
+                    .is_some_and(|c| helm_namespace(c) != Some(release.namespace.as_str()))
+                {
+                    return Err(PlanError::ChartChanged {
+                        component: id.clone(),
+                        chart: name.to_owned(),
+                    });
+                }
+                let what = format!("HelmChartConfig {name}");
+                let config = cluster
+                    .get(&erase::<HelmChartConfig>(), Some(CHART_NAMESPACE), name)
+                    .await
+                    .map_err(read_error(&what))?;
+                let config = match config {
+                    Some(c) if ours(&c.metadata, id) => {
+                        Some(parse::<HelmChartConfig>(&c).map_err(read_error(what))?.spec)
+                    }
+                    Some(_) if chart.is_some() => {
+                        return Err(PlanError::Foreign {
+                            component: id.clone(),
+                            object: what,
+                        });
+                    }
+                    _ => None,
+                };
                 if (config.as_ref())
                     .is_some_and(|c| c.failure_policy != Some(self.facts.failure_policy))
                 {
                     unmigrated.insert(format!("{id}/{}", release.name));
                 }
                 let mut layer = config.and_then(|c| c.values).unwrap_or_default();
-                let chart = find::<HelmChart>(cluster, Some(CHART_NAMESPACE), name, id).await?;
                 if let Some(chart) = chart
                     && let Some(moved) = (self.moved)(file, &release.name, &chart.metadata, &layer)
                 {
@@ -982,13 +1047,14 @@ impl<'a> World<'a> {
                 if desired.field_manager == SETTINGS_FIELD_MANAGER && found.is_none() {
                     continue;
                 }
-                if place.resource.kind == CustomResourceDefinition::KIND {
+                if matches!(
+                    place.resource.kind.as_str(),
+                    CustomResourceDefinition::KIND
+                        | PersistentVolume::KIND
+                        | PersistentVolumeClaim::KIND
+                ) {
                     if found.is_some() {
-                        leftovers.push(format!(
-                            "{}/{}",
-                            CustomResourceDefinition::URL_PATH_SEGMENT,
-                            place.name
-                        ));
+                        leftovers.push(format!("{}/{}", place.resource.plural, place.name));
                     }
                     continue;
                 }
@@ -1503,6 +1569,16 @@ async fn our_secret(
         .map_err(read_error(format!("Secret {name}")))
 }
 
+/// Where helm-controller puts the release.
+fn helm_namespace(chart: &HelmChart) -> Option<&str> {
+    chart
+        .spec
+        .target_namespace
+        .as_deref()
+        .filter(|n| !n.is_empty())
+        .or(chart.metadata.namespace.as_deref())
+}
+
 /// The Job a `HelmChart`'s status names.
 async fn job(cluster: &impl Cluster, chart: &HelmChart) -> Result<Option<Job>, PlanError> {
     let Some(name) = chart.status.as_ref().and_then(|s| s.job_name.as_deref()) else {
@@ -1528,13 +1604,10 @@ async fn helm_progress(
     let (Progress::Ready, Some(name)) = (&progress, &chart.metadata.name) else {
         return Ok(progress);
     };
-    // Where helm-controller puts the release.
-    let target = chart.spec.target_namespace.as_ref();
-    let namespace = (target.filter(|n| !n.is_empty())).or(chart.metadata.namespace.as_ref());
     let records = cluster
         .list_metadata(
             &erase::<Secret>(),
-            namespace.map(String::as_str),
+            helm_namespace(chart),
             Some(&format!("owner=helm,name={name}")),
         )
         .await;
@@ -1767,8 +1840,8 @@ async fn dry_run_warnings(
 }
 
 /// Whether the engine wrote the object for `component`: its labels say so, or it has no
-/// component label and the engine applied it. A controller can replace the labels of what it
-/// manages, as the System Upgrade Controller does with its CRD when it starts.
+/// component label or other manager and the engine applied it. A controller can replace the labels
+/// of what it manages, as the System Upgrade Controller does with its CRD when it starts.
 fn ours(metadata: &ObjectMeta, component: &str) -> bool {
     let labels = metadata.labels.as_ref();
     let applied = || {
@@ -1776,14 +1849,11 @@ fn ours(metadata: &ObjectMeta, component: &str) -> bool {
             m.manager.as_deref() == Some(FIELD_MANAGER) && m.operation.as_deref() == Some("Apply")
         })
     };
-    labels
-        .and_then(|l| l.get(COMPONENT))
-        .map_or_else(applied, |c| {
-            c == component
-                && labels
-                    .and_then(|l| l.get(MANAGED_BY))
-                    .is_some_and(|m| m == MANAGED_BY_ZEABUR)
-        })
+    let manager = labels.and_then(|l| l.get(MANAGED_BY));
+    labels.and_then(|l| l.get(COMPONENT)).map_or_else(
+        || manager.is_none_or(|m| m == MANAGED_BY_ZEABUR) && applied(),
+        |id| id == component && manager.is_some_and(|m| m == MANAGED_BY_ZEABUR),
+    )
 }
 
 /// How far deleting `found` has come.

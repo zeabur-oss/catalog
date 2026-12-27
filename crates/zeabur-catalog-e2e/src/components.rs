@@ -77,7 +77,7 @@ mod longhorn;
 #[path = "components/mariadb-operator.rs"]
 mod mariadb_operator;
 #[path = "components/metrics-server.rs"]
-mod metrics_server;
+pub(crate) mod metrics_server;
 mod moco;
 #[path = "components/percona-mongodb.rs"]
 mod percona_mongodb;
