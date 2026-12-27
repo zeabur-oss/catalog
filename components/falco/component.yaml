@@ -27,11 +27,20 @@ releases:
     skipIfPresent: [policyreports.wgpolicyk8s.io]
     urls:
       - https://raw.githubusercontent.com/kubernetes-retired/wg-policy-prototypes/{version}/policy-report/crd/wgpolicyk8s.io/v1alpha2/wgpolicyk8s.io_policyreports.yaml
-      - https://raw.githubusercontent.com/kubernetes-retired/wg-policy-prototypes/{version}/policy-report/crd/wgpolicyk8s.io/v1alpha2/wgpolicyk8s.io_clusterpolicyreports.yaml
     # The repository is archived; this is its last commit.
     version: ed0ca5a1c7788055074c7500915b76fc4518ed33
     urlDigests:
       - sha256:04cae1b4158ba59debed7c702e8dee4434d583cff9aa8ab00add54b6a63c56b5
+
+  - name: cluster-policy-report-crds
+    type: manifest
+    namespace: falco
+    # Another controller can own either CRD on its own.
+    skipIfPresent: [clusterpolicyreports.wgpolicyk8s.io]
+    urls:
+      - https://raw.githubusercontent.com/kubernetes-retired/wg-policy-prototypes/{version}/policy-report/crd/wgpolicyk8s.io/v1alpha2/wgpolicyk8s.io_clusterpolicyreports.yaml
+    version: ed0ca5a1c7788055074c7500915b76fc4518ed33
+    urlDigests:
       - sha256:8bb518a3f12e6cb199c8cc252970d9a8383f419e0b59e8312f4a2c1105710919
 
   - name: alert-readers

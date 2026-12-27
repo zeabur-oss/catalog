@@ -7,13 +7,15 @@ Ghost sends sign-in and system email through the SMTP server you entered in the 
 ## Getting started
 
 1. In Zeabur OSS, open the `ghost` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**, for example `blog.example.com`. The admin is at `/ghost` on that domain.
-2. A setup container in the Ghost Pod creates the site owner from the owner email you entered in the install form, so there is no setup form. The replica is ready, and the domain gets traffic, only after the owner exists. Get the owner password. On the `ghost` service, open **Variables** and click the eye icon next to `OWNER_PASSWORD`. Without Zeabur OSS, read Secret `ghost-secrets`, key `admin-password`, with kubectl:
+2. The setup container creates the owner with the email you entered. The site accepts traffic once Ghost confirms the owner exists. To get the initial password, open **Variables** on the `ghost` service and click the eye icon next to `OWNER_PASSWORD`. Without Zeabur OSS, read Secret `ghost-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret ghost-secrets -o jsonpath='{.data.admin-password}' | base64 -d
    ```
 
 3. Open the admin page and sign in with the owner email and that password.
+
+After an interruption, the container checks for an existing owner before trying again. Each request has a 10-second limit. After 10 minutes without confirmation, Kubernetes restarts the setup container. If you changed your password, use the current one.
 
 The Secret `ghost-mysql-app`, key `password`, holds the password of the `ghost` MySQL user that Ghost connects as. MOCO keeps its own administrator passwords in `moco-ghost-mysql`.
 

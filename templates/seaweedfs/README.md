@@ -1,6 +1,6 @@
 ## Introduction
 
-[SeaweedFS](https://github.com/seaweedfs/seaweedfs) is a distributed file and object store. This template runs it as S3-compatible object storage, managed by the SeaweedFS operator: one master, one volume server, one filer and one S3 gateway, each in a Pod of its own. You choose the name and the size of the volume that holds the objects when you create it.
+[SeaweedFS](https://github.com/seaweedfs/seaweedfs) is a distributed file and object store. This template runs it as S3-compatible object storage, managed by the SeaweedFS operator: one master, one volume server, one filer and one S3 gateway, each in a Pod of its own. The storage is named `files`. You choose the size of the volume that holds the objects.
 
 The image is pinned by digest in the template. A new SeaweedFS release reaches new storage when the catalog updates the template. Existing storage moves only when you change its image. Each server then restarts, one Pod at a time, and S3 stops for a short time.
 

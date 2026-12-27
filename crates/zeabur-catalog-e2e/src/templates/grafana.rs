@@ -1,7 +1,7 @@
 //! Test data for grafana.
 
 use k8s_openapi::api::batch::v1::Job;
-use k8s_openapi::api::core::v1::{Secret, Service};
+use k8s_openapi::api::core::v1::Secret;
 use kube::api::DynamicObject;
 
 use super::TemplateTest;
@@ -63,19 +63,11 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     }
     .check(ctx, 120)
     .await?;
-    // Administrator-created.
-    ctx.postgres(
-        "grafana-db",
-        "grafana",
-        "SELECT count(*) FROM \"user\" WHERE login = 'admin' AND is_admin",
-        "1",
-        120,
-    )
-    .await?;
-    // Data sources that the inputs add.
-    ctx.apply::<Service>(STORE).await?;
-    ctx.apply::<Job>(JOB).await?;
-    ctx.ready(None, "job/e2e-datasources", 300).await?;
+    ctx.apply::<Job>(&JOB.replace("PHASE", "offline")).await?;
+    ctx.ready(None, "job/e2e-offline", 180).await?;
+    super::victoriametrics::destination(ctx, "grafana").await?;
+    ctx.apply::<Job>(&JOB.replace("PHASE", "online")).await?;
+    ctx.ready(None, "job/e2e-online", 180).await?;
     Ok(())
 }
 
@@ -86,25 +78,16 @@ metadata: {name: e2e-STORE-auth}
 stringData: {password: e2e-store}
 ";
 
-/// The address of the store that the Job plays.
-const STORE: &str = r"apiVersion: v1
-kind: Service
-metadata: {name: e2e-victoriametrics}
-spec:
-  selector: {app: e2e-datasources}
-  ports: [{name: http, port: 8428}]
-";
-
-/// The Job that finds each data source in Grafana, and answers one query as the store to see the
-/// password that Grafana sends.
+/// Query the provisioned source before and after the store starts.
 const JOB: &str = r#"apiVersion: batch/v1
 kind: Job
-metadata: {name: e2e-datasources}
+metadata: {name: e2e-PHASE}
 spec:
-  backoffLimit: 3
+  activeDeadlineSeconds: 150
+  backoffLimit: 4
   template:
     metadata:
-      labels: {app: e2e-datasources, templates.zeabur.com/template: grafana}
+      labels: {templates.zeabur.com/template: grafana}
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
@@ -112,31 +95,27 @@ spec:
       containers:
         - name: check
           image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
-          command: [sh, -c]
+          command: [sh, -ec]
           args:
             - |
               url=http://grafana:3000/api/datasources
-              for uid in prometheus victoriametrics loki tempo victoriatraces; do
-                answer=$(curl -sf -u "admin:$PASSWORD" "$url/uid/$uid") || { echo "$uid is missing"; exit 1; }
-                case "$answer" in *"http://e2e-$uid:"*) echo "$uid is there" ;; *) echo "$answer"; exit 1 ;; esac
+              grafana() { curl -sS -m 10 -u "admin:$PASSWORD" "$@"; }
+              for source in prometheus:9090 victoriametrics:8428 loki:3100 tempo:3200 victoriatraces:10428/select/jaeger; do
+                answer=$(grafana -f "$url/uid/${source%%:*}")
+                case "$answer" in *"\"http://e2e-$source\""*) ;; *) echo "wrong URL for $source"; exit 1 ;; esac
               done
-              cat > /tmp/store <<'EOF'
-              while read -r line && [ "$line" != "$(printf '\r')" ]; do echo "$line"; done >> /tmp/request
-              printf 'HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}'
-              EOF
-              nc -lk -p 8428 -e sh /tmp/store &
-              for _ in $(seq 30); do
-                curl -s -m 5 -u "admin:$PASSWORD" "$url/proxy/uid/victoriametrics/api/v1/labels"
-                grep -q "Basic $(printf admin:e2e-store | base64)" /tmp/request && exit 0
-                sleep 2
-              done
-              cat /tmp/request
-              exit 1
+              query="$url/proxy/uid/victoriametrics/api/v1/query?query=e2e_orders"
+              if [ PHASE = offline ]; then
+                status=$(grafana -o /dev/null -w '%{http_code}' "$query")
+                case "$status" in 5??) exit 0 ;; *) echo "offline: $status"; exit 1 ;; esac
+              fi
+              grafana -f "${query}_missing" | grep -F '"result":[]'
+              curl -fsS -m 10 -u admin:e2e-store -d 'e2e_orders 42' http://e2e-victoriametrics:8428/api/v1/import/prometheus
+              grafana -f "$query" | grep -F '"42"'
           env:
             - name: PASSWORD
               valueFrom:
                 secretKeyRef: {name: grafana-secrets, key: admin-password}
-          volumeMounts: [{name: tmp, mountPath: /tmp}]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -144,5 +123,4 @@ spec:
           resources:
             requests: {cpu: 10m, memory: 16Mi}
             limits: {cpu: 100m, memory: 64Mi}
-      volumes: [{name: tmp, emptyDir: {}}]
 "#;

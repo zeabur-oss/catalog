@@ -69,6 +69,7 @@ mod crowdsec;
 mod dragonfly_operator;
 #[path = "components/external-secrets.rs"]
 mod external_secrets;
+mod falco;
 mod k8up;
 mod keda;
 mod keel;
@@ -78,7 +79,7 @@ mod longhorn;
 #[path = "components/mariadb-operator.rs"]
 mod mariadb_operator;
 #[path = "components/metrics-server.rs"]
-mod metrics_server;
+pub(crate) mod metrics_server;
 mod moco;
 #[path = "components/percona-mongodb.rs"]
 mod percona_mongodb;
@@ -97,6 +98,8 @@ mod velero;
 mod victoria_logs;
 #[path = "components/victoria-metrics.rs"]
 mod victoria_metrics;
+#[path = "components/victoria-metrics-operator.rs"]
+mod victoria_metrics_operator;
 #[path = "components/zeabur-builder.rs"]
 mod zeabur_builder;
 
@@ -115,6 +118,7 @@ pub(crate) fn test(id: &str, store: &S3) -> ComponentTest {
         "crowdsec" => crowdsec::test(store),
         "dragonfly-operator" => dragonfly_operator::test(store),
         "external-secrets" => external_secrets::test(store),
+        "falco" => falco::test(store),
         "k8up" => k8up::test(store),
         "keda" => keda::test(store),
         "keel" => keel::test(store),
@@ -133,6 +137,7 @@ pub(crate) fn test(id: &str, store: &S3) -> ComponentTest {
         "velero" => velero::test(store),
         "victoria-logs" => victoria_logs::test(store),
         "victoria-metrics" => victoria_metrics::test(store),
+        "victoria-metrics-operator" => victoria_metrics_operator::test(store),
         "zeabur-builder" => zeabur_builder::test(store),
         _ => ComponentTest::default(),
     }

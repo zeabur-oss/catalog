@@ -1,7 +1,8 @@
 //! Test data for victoriametrics.
 
+use k8s_openapi::api::apps::v1::Deployment;
 use k8s_openapi::api::batch::v1::Job;
-use k8s_openapi::api::core::v1::ConfigMap;
+use k8s_openapi::api::core::v1::{ConfigMap, Service};
 
 use super::TemplateTest;
 use crate::checks::{Context, field};
@@ -103,3 +104,46 @@ spec:
             requests: {cpu: 10m, memory: 16Mi}
             limits: {cpu: 100m, memory: 64Mi}
 "#;
+
+/// A real destination for the Grafana and Collector trials, without a second operator.
+pub(super) async fn destination(ctx: &mut Context<'_>, template: &str) -> Result {
+    ctx.apply::<Service>(STORE).await?;
+    ctx.apply::<Deployment>(&SERVER.replace("TEMPLATE", template))
+        .await?;
+    ctx.ready(None, "deployment/e2e-victoriametrics", 180).await
+}
+
+const STORE: &str = r"apiVersion: v1
+kind: Service
+metadata: {name: e2e-victoriametrics}
+spec:
+  selector: {app: e2e-victoriametrics}
+  ports: [{name: http, port: 8428}]
+";
+
+const SERVER: &str = r"apiVersion: apps/v1
+kind: Deployment
+metadata: {name: e2e-victoriametrics}
+spec:
+  selector: {matchLabels: {app: e2e-victoriametrics}}
+  template:
+    metadata:
+      labels: {app: e2e-victoriametrics, templates.zeabur.com/template: TEMPLATE}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: store
+          image: docker.io/victoriametrics/victoria-metrics:v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af
+          args: [-storageDataPath=/data, -search.latencyOffset=0s, -httpAuth.username=admin, -httpAuth.password=e2e-store]
+          readinessProbe: {tcpSocket: {port: 8428}}
+          volumeMounts: [{name: data, mountPath: /data}]
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: '1', memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+      volumes: [{name: data, emptyDir: {}}]
+";

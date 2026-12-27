@@ -12,7 +12,7 @@ Removing a component deletes the objects the catalog wrote, in the reverse order
 | The component's namespaces | They may hold your own objects and volumes. |
 | CRDs | Deleting a CRD deletes every object of its kind, including ones you or another component made. |
 | Secrets the catalog wrote | A later install reads their keys back. |
-| Volumes (PersistentVolumeClaims) | They hold data. |
+| PersistentVolumes and PersistentVolumeClaims | They hold data. |
 | The `leftovers` that the component file lists | What the upstream chart keeps when it is uninstalled, such as CRDs. See [`leftovers`](../reference/component-format.mdx). |
 
 Delete what stays by hand once you're sure you no longer need it. Removing a component that stores data, such as Longhorn, also deletes that data, so back it up first.
@@ -70,7 +70,7 @@ kubectl -n kube-system delete helmchart reloader
 
 If you installed with Flux or Argo CD, remove the files from the repository instead, and let it prune.
 
-The export may also hold objects that are not in the chart: for example, Longhorn's `longhorn-local` StorageClass and its NetworkPolicy. Delete each of them too. Keep the `Namespace` objects, the CRDs, the Secrets and the `leftovers`. A file of what to delete is the export without those documents:
+The export may also hold objects that are not in the chart: for example, Longhorn's `longhorn-local` StorageClass and its NetworkPolicy. Delete each of them too. Keep the `Namespace` objects, the CRDs, the Secrets, the volumes, their claims and the `leftovers`. A file of what to delete is the export without those documents:
 
 ```sh
 kubectl delete -f objects-to-delete.yaml

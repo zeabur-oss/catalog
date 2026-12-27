@@ -206,9 +206,16 @@ impl Trial<'_> {
             if is_subject && id == "reloader" {
                 components::reloader::clear_history(self.ctx.cluster, &run, id).await?;
             }
-            install(self.ctx.cluster, &run, id)
-                .await
-                .map_err(|error| format!("installing {id}: {error}"))?;
+            if self.observation.is_none()
+                && matches!(subject, Subject::Component("metrics-server"))
+                && id == "metrics-server"
+            {
+                Box::pin(components::metrics_server::upgrade(&self.ctx, &run)).await?;
+            } else {
+                install(self.ctx.cluster, &run, id)
+                    .await
+                    .map_err(|error| format!("installing {id}: {error}"))?;
+            }
             if measure && let Some(observation) = &mut self.observation {
                 let component = &self
                     .snapshot

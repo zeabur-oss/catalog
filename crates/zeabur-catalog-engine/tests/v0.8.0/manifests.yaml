@@ -1,0 +1,18 @@
+apiVersion: dragonflydb.io/v1alpha1
+kind: Dragonfly
+metadata:
+  name: 'dragonfly'
+spec:
+  replicas: 1
+  serviceAccountName: 'dragonfly'
+  env:
+  - name: CPU_LIMIT
+    valueFrom:
+      resourceFieldRef:
+        resource: limits.cpu
+  - name: MAX_MEMORY
+    value: '256mb'
+  authentication:
+    passwordFromSecret:
+      name: dragonfly-auth
+      key: password

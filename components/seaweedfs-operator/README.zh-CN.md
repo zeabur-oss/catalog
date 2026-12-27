@@ -6,6 +6,8 @@ SeaweedFS Operator 依据 `Seaweed` 对象运行 SeaweedFS 对象存储，并提
 
 Operator 会为每个 Namespace 的 `Seaweed` 对象管理 Pod、StatefulSet、Service、Secret、PVC、Job 和 Ingress，也会调用各存储服务的管理 API。Grafana 仪表板是关闭的。
 
+在“项目”中选择要管理的项目。留空或清空列表会让 Operator 管理所有项目，也能读写所有项目的 Secret。
+
 ## 使用方法
 
 在 Zeabur 开源版打开项目的**新建**菜单，选择**对象存储**。设置容量和第一个存储桶，再把 S3 端点和密钥连接到服务。详见[创建 S3 对象存储与存储桶](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/object-storage/)。

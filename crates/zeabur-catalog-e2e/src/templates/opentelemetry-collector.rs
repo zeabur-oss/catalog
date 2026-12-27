@@ -19,7 +19,14 @@ pub(super) fn test(_store: &S3) -> TemplateTest {
             "loki",
             "tempo",
         ]
-        .map(|store| (store.to_owned(), "e2e-stores".to_owned()))
+        .map(|store| {
+            let name = if store == "victoriametrics" {
+                "e2e-victoriametrics"
+            } else {
+                "e2e-stores"
+            };
+            (store.to_owned(), name.to_owned())
+        })
         .into(),
         check: Some(|ctx| Box::pin(check(ctx))),
         ..TemplateTest::default()
@@ -30,12 +37,14 @@ pub(super) fn test(_store: &S3) -> TemplateTest {
 fn setup() -> Result<Vec<DynamicObject>> {
     Ok(vec![
         object::<Secret>(PASSWORD)?,
+        object::<Secret>(&PASSWORD.replace("e2e-stores", "e2e-victoriametrics"))?,
         object::<Service>(STORES)?,
     ])
 }
 
 /// Exercises the installed template.
 async fn check(ctx: &mut Context<'_>) -> Result {
+    super::victoriametrics::destination(ctx, "opentelemetry-collector").await?;
     ctx.apply::<Job>(SEND).await?;
     ctx.ready(None, "job/e2e-telemetry", 300).await?;
     Ok(())
@@ -45,7 +54,7 @@ async fn check(ctx: &mut Context<'_>) -> Result {
 const PASSWORD: &str = r"apiVersion: v1
 kind: Secret
 metadata: {name: e2e-stores-auth}
-stringData: {password: e2e-password}
+stringData: {password: e2e-store}
 ";
 
 /// The address of the stores that the Job plays.
@@ -55,7 +64,6 @@ metadata: {name: e2e-stores}
 spec:
   selector: {app: e2e-telemetry}
   ports:
-    - {name: victoriametrics, port: 8428}
     - {name: victorialogs, port: 9428}
     - {name: victoriatraces, port: 10428}
     - {name: loki, port: 3100}
@@ -93,15 +101,15 @@ spec:
               import base64, gzip, json, threading, time, urllib.request
               from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-              password = "Basic " + base64.b64encode(b"admin:e2e-password").decode()
+              password = "Basic " + base64.b64encode(b"admin:e2e-store").decode()
               expected = {
-                  (8428, "/opentelemetry/v1/metrics", password, b"e2e_orders"),
                   (9428, "/insert/opentelemetry/v1/logs", password, b"e2e log line"),
                   (10428, "/insert/opentelemetry/v1/traces", password, b"e2e span"),
                   (3100, "/otlp/v1/logs", None, b"e2e log line"),
                   (4318, "/v1/traces", None, b"e2e span"),
               }
-              seen = set()
+              refused, seen = set(), set()
+              delivered = threading.Event()
 
               class Store(BaseHTTPRequestHandler):
                   def do_POST(self):
@@ -110,12 +118,17 @@ spec:
                           body = gzip.decompress(body)
                       at = (self.server.server_port, self.path, self.headers.get("Authorization"))
                       found = {e for e in expected if e[:3] == at and e[3] in body}
-                      print(at, "expected" if found else body)
-                      seen.update(found)
-                      self.send_response(200)
+                      if found - refused:
+                          refused.update(found)
+                          self.send_response(503)
+                      else:
+                          seen.update(found)
+                          self.send_response(200)
+                          if seen == expected:
+                              delivered.set()
                       self.end_headers()
 
-              for port in (8428, 9428, 10428, 3100, 4318):
+              for port in (9428, 10428, 3100, 4318):
                   server = ThreadingHTTPServer(("", port), Store)
                   threading.Thread(target=server.serve_forever, daemon=True).start()
 
@@ -133,16 +146,19 @@ spec:
                   "logs": {"resourceLogs": [{"resource": resource, "scopeLogs": [{"logRecords": [{
                       "timeUnixNano": now, "body": {"stringValue": "e2e log line"}}]}]}]},
               }
-              # The addresses of the Service can lag behind this Pod, so send until all arrived.
-              end = time.time() + 240
-              while seen != expected and time.time() < end:
-                  for signal, body in data.items():
-                      request = urllib.request.Request(
-                          f"http://opentelemetry-collector:4318/v1/{signal}",
-                          json.dumps(body).encode(), {"Content-Type": "application/json"})
-                      urllib.request.urlopen(request, timeout=10).read()
-                  time.sleep(3)
-              assert seen == expected, expected - seen
+              # Send once. The exporter must retry each refused batch.
+              for signal, body in data.items():
+                  request = urllib.request.Request(
+                      f"http://opentelemetry-collector:4318/v1/{signal}",
+                      json.dumps(body).encode(), {"Content-Type": "application/json"})
+                  urllib.request.urlopen(request, timeout=10).read()
+              if not delivered.wait(180):
+                  raise RuntimeError([e[:2] for e in expected - seen])
+              query = urllib.request.Request(
+                  "http://e2e-victoriametrics:8428/api/v1/query?query=e2e_orders",
+                  headers={"Authorization": password})
+              result = json.load(urllib.request.urlopen(query, timeout=10))["data"]["result"]
+              assert any(sample["value"][1] == "42" for sample in result), result
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -10,6 +10,8 @@ Falco 在每個節點以特權模式執行。Falcosidekick 讀取 Pod 和節點�
 
 每個節點的核心要有 BTF，也就是 Linux 5.8 以上。確認每個節點都有 `/sys/kernel/btf/vmlinux`。
 
+Catalog 會分別檢查兩個報告用的 CRD。如果其他工具已經裝了其中一個，Catalog 只會補上缺的那個，原本的 CRD 和報告都會保留。
+
 ## 使用方式
 
 在 Zeabur 開源版，服務的**概覽**會列出它的**執行期警示**。沒有 Namespace 的警示，出現在**叢集** → **概覽**的**節點警示**。詳見[執行期警示（Falco）](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/diagnosis/#執行期警示falco)。要把警示送到 Slack 或信箱，詳見[把叢集警示送到通知管道](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/notifications/)。

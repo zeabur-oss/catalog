@@ -61,7 +61,7 @@ spec:
           value: Asia/Shanghai
         - name: UMASK
           value: '077'
-        - name: ADMIN_PASSWORD
+        - name: OPENLIST_ADMIN_PASSWORD
           valueFrom:
             secretKeyRef:
               name: openlist-secrets
@@ -86,7 +86,7 @@ spec:
 
           mkdir -p /opt/openlist/data/downloads /opt/openlist/data/aria2
 
-          ./openlist admin set "$ADMIN_PASSWORD" >/dev/null 2>&1
+          ./openlist admin set "$OPENLIST_ADMIN_PASSWORD" 2>&1 | grep "admin user has been updated" >/dev/null
 
           touch /opt/openlist/data/aria2/session
 

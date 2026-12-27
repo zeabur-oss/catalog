@@ -39,6 +39,7 @@ impl Http<'_> {
     pub(crate) async fn check(&self, ctx: &Context<'_>, seconds: u64) -> Result {
         let end = deadline(seconds);
         let mut delay = Duration::from_millis(250);
+        let mut answer = None;
         loop {
             let error = match timeout_at(end.min(deadline(5)), self.request(ctx)).await {
                 Ok(Ok(())) => return Ok(()),
@@ -46,8 +47,11 @@ impl Http<'_> {
                 Err(error) => error.into(),
             };
             if Instant::now() >= end {
+                // The end cuts the last attempt short. The one before it says what is wrong.
+                let error = answer.unwrap_or(error);
                 return Err(format!("{}:{}{}: {error}", self.service, self.port, self.path).into());
             }
+            answer = Some(error);
             sleep_until(end.min(Instant::now() + delay)).await;
             delay = (delay * 2).min(Duration::from_secs(2));
         }
@@ -296,6 +300,17 @@ impl Context<'_> {
         Api::namespaced(self.cluster.client().clone(), &self.namespace)
     }
 
+    /// Finds a Pod of the named application.
+    pub(crate) async fn app_pod(&self, app: &str) -> Result<String> {
+        let selector = ListParams::default().labels(&format!("app.kubernetes.io/name={app}"));
+        let pods = self.pods().list(&selector).await?;
+        let client = pods
+            .items
+            .first()
+            .ok_or_else(|| format!("{app} has no Pod"))?;
+        Ok(client.name_any())
+    }
+
     /// Fails unless the Python app `app` can connect to the password port of the `Dragonfly`
     /// `name`, and cannot connect to its admin port, which asks for no password.
     pub(crate) async fn admin_port_closed(&self, app: &str, name: &str) -> Result {
@@ -309,17 +324,12 @@ except OSError:
     sys.exit()
 sys.exit('port 9999 is open')
 ";
-        let selector = ListParams::default().labels(&format!("app.kubernetes.io/name={app}"));
-        let pods = self.pods().list(&selector).await?;
-        let client = pods
-            .items
-            .first()
-            .ok_or_else(|| format!("{app} has no Pod"))?;
+        let client = self.app_pod(app).await?;
         let member = self.pods().get(&format!("{name}-0")).await?;
         let host = member.status.and_then(|s| s.pod_ip);
         let host = host.ok_or_else(|| format!("{name} has no address"))?;
         let args = ["python3", "-c", CONNECT, &host];
-        self.exec(&client.name_any(), app, args, 60).await?;
+        self.exec(&client, app, args, 60).await?;
         Ok(())
     }
 }

@@ -10,6 +10,8 @@ Falco runs privileged on every node. Falcosidekick reads Pod and node metadata a
 
 Each node needs a kernel with BTF, which means Linux 5.8 or later. Check that `/sys/kernel/btf/vmlinux` exists on every node.
 
+Catalog checks the two report CRDs separately. If another tool installed one, Catalog keeps it and its reports and installs the missing CRD.
+
 ## Use it
 
 In Zeabur OSS, a service's **Overview** lists its **Runtime alerts**. Alerts without a namespace appear under **Node alerts** on **Cluster** → **Overview**. See [Runtime alerts (Falco)](https://oss.zeabur.com/docs/zeabur/cluster/diagnosis/#runtime-alerts-falco). To send them to Slack or email, see [Send cluster alerts to notification channels](https://oss.zeabur.com/docs/zeabur/cluster/notifications/).

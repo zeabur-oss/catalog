@@ -385,6 +385,7 @@ mod tests {
                     inputs: &inputs,
                 };
                 let objects = template::render(id, &template, &dir.manifests, &options).unwrap();
+                let files = &objects.iter().find(|o| o["kind"] == "ConfigMap").unwrap()["data"];
                 let deployment = objects.iter().find(|o| o["kind"] == "Deployment").unwrap();
                 let env = deployment["spec"]["template"]["spec"]["containers"][0]["env"]
                     .as_array()
@@ -393,6 +394,38 @@ mod tests {
                     let var = format!("{}_PASSWORD", store.to_ascii_uppercase());
                     let password = env.iter().find(|v| v["name"] == var).unwrap();
                     let selected = chosen == Some(store);
+                    let file = &files[format!("{store}.yaml")];
+                    if selected {
+                        let destination = &catalog.templates[store];
+                        let published = published(store, destination);
+                        let port = published
+                            .services
+                            .first()
+                            .unwrap()
+                            .ports
+                            .first()
+                            .unwrap()
+                            .port;
+                        let suffix = match (id, store) {
+                            ("grafana", "victoriatraces") => "/select/jaeger",
+                            ("grafana", _) => "",
+                            (_, "victoriametrics") => "/opentelemetry/v1/metrics",
+                            (_, "victoriatraces") => "/insert/opentelemetry/v1/traces",
+                            _ => "/insert/opentelemetry/v1/logs",
+                        };
+                        let endpoint = format!("http://custom:{port}{suffix}");
+                        assert!(
+                            file.as_str()
+                                .unwrap()
+                                .split_whitespace()
+                                .any(|word| word == endpoint),
+                            "{id}: {endpoint}"
+                        );
+                    } else if id == "grafana" {
+                        assert!(file.is_null());
+                    } else {
+                        assert_eq!(file, "{}");
+                    }
                     let name = if selected { "custom" } else { store };
                     assert_eq!(
                         password["valueFrom"]["secretKeyRef"],

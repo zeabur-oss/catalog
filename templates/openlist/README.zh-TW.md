@@ -7,7 +7,7 @@
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `openlist` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，也就是你在安裝表單填的網域。
-2. 用 `admin` 登入。打開**變數**，按 `ADMIN_PASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `openlist-secrets` 的 `admin-password`：
+2. 用 `admin` 登入。打開**變數**，按 `OPENLIST_ADMIN_PASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `openlist-secrets` 的 `admin-password`：
 
    ```sh
    kubectl -n <namespace> get secret openlist-secrets -o jsonpath='{.data.admin-password}' | base64 -d
@@ -26,7 +26,7 @@
 
 ### 更改管理員密碼
 
-在服務的**變數**分頁按**編輯**，再按 `ADMIN_PASSWORD` 下方的**到機密變數修改**。填入新的 `admin-password`，按**加入變更**，再按**儲存**。在跳出的視窗按**一併重新啟動**，然後套用變更。
+在服務的**變數**分頁按**編輯**，再按 `OPENLIST_ADMIN_PASSWORD` 下方的**到機密變數修改**。填入新的 `admin-password`，按**加入變更**，再按**儲存**。在跳出的視窗按**一併重新啟動**，然後套用變更。
 
 ### 使用離線下載
 

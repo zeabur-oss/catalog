@@ -19,6 +19,11 @@ pub(super) fn test(_store: &S3) -> ComponentTest {
 
 /// Exercises the installed component.
 async fn check(ctx: &mut Context<'_>) -> Result {
+    ctx.chart(
+        "vm",
+        "vmsingles.operator.victoriametrics.com/vm-victoria-metrics-k8s-stack",
+    )
+    .await?;
     // Vmsingle operational.
     ctx.all(
         Some("observability"),
