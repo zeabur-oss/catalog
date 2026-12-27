@@ -61,14 +61,14 @@ inputs:
     locales:
       zh-TW:
         label: 管理員 Email
-        description: "第一個管理員的 Email。密碼會自動產生，放在機密 app-secrets 的 admin-password。不開放公開註冊。之後改機密不會重設已有的密碼。"
+        description: "第一個管理員的 Email。密碼會自動產生。不開放公開註冊。之後改機密不會重設已有的密碼。"
       zh-CN:
         label: 管理员邮箱
-        description: "第一个管理员的邮箱。密码会自动生成，放在机密 app-secrets 的 admin-password。不开放公开注册。之后修改机密不会重置已有的密码。"
+        description: "第一个管理员的邮箱。密码会自动生成。不开放公开注册。之后修改机密不会重置已有的密码。"
     description: >-
-      Initial administrator email; password is generated in
-      app-secrets/admin-password. Public registration is disabled. Changing the
-      Secret later does not reset an existing password.
+      The first administrator's email. The password is generated automatically.
+      Public registration is disabled. Changing the Secret later does not reset
+      an existing password.
     required: true
     schema: {type: string, pattern: '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'}
     patches:
@@ -95,6 +95,39 @@ inputs:
       - target: {group: apps, kind: Deployment, name: rag-api}
         patch:
           - {op: replace, path: /spec/template/spec/containers/0/env/11/valueFrom/secretKeyRef/name, value: $value}
+  - name: secretName
+    label: Secret name
+    description: The Secret with the app's generated passwords or keys. Each app in a project needs its own.
+    locales:
+      zh-TW: {label: 機密變數名稱, description: "存放自動產生的密碼或金鑰。同一個專案裡，每個應用程式要用不同的名稱。"}
+      zh-CN: {label: 机密变量名称, description: "存放自动生成的密码或密钥。同一个项目里，每个应用要用不同的名称。"}
+    required: false
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$', default: app-secrets}
+    patches:
+      - target: {kind: Secret, name: app-secrets}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value}
+      - target: {group: apps, kind: Deployment, name: librechat}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/14/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/17/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/18/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/19/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/20/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/containers/0/env/21/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/1/env/14/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/1/env/17/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/1/env/18/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/1/env/19/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/1/env/20/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/1/env/21/valueFrom/secretKeyRef/name, value: $value}
+          - {op: replace, path: /spec/template/spec/initContainers/1/env/25/valueFrom/secretKeyRef/name, value: $value}
+      - target: {group: apps, kind: StatefulSet, name: meilisearch}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/0/valueFrom/secretKeyRef/name, value: $value}
+      - target: {group: psmdb.percona.com, kind: PerconaServerMongoDB, name: mongodb}
+        patch:
+          - {op: replace, path: /spec/users/0/passwordSecretRef/name, value: $value}
   - name: adminPassword
     description: adminPassword generated credential; retain during upgrades.
     generate: {type: random, bytes: 32, encoding: base64url}

@@ -12,6 +12,7 @@ description: 用 zeaburctl 匯出範本的物件，檢查後再用 kubectl 套�
 - 使用會落實 NetworkPolicy 的 CNI。部分範本會限制對外流量，例如 Dify 和 n8n (AI Brain)。
 - 如果範本需要網域，先準備好 cert-manager ClusterIssuer。
 - 物件名稱固定的範本，每個專案只能安裝一次。如果範本有 `name` 輸入欄位，就能安裝多次，每次請指定不同的名稱。
+- 如果範本有**機密變數名稱**欄位，請為同一個專案裡的每個應用程式取不同的名稱，例如 `--set secretName=chat-keys`。
 
 <Steps>
 

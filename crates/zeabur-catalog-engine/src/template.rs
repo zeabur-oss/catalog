@@ -130,6 +130,33 @@ impl RenderError {
 /// The input whose value names the instance, so that a namespace holds more than one.
 pub const NAME_INPUT: &str = "name";
 
+/// The input that replaces the object's original `metadata.name`. Use `None` for the core group.
+#[must_use]
+pub fn name_input<'a>(
+    template: &'a Template,
+    group: Option<&str>,
+    kind: &str,
+    name: &str,
+) -> Option<&'a str> {
+    let renames = |op: &Operation| {
+        matches!(op, Operation::Replace { path, value }
+            if path == "/metadata/name" && value.as_str().is_some_and(|v| v.contains(VALUE)))
+    };
+    for input in &template.inputs {
+        for patch in &input.patches {
+            if let Some(target) = &patch.target
+                && target.group.as_deref() == group
+                && target.kind == kind
+                && target.name == name
+                && patch.patch.iter().any(renames)
+            {
+                return Some(&input.name);
+            }
+        }
+    }
+    None
+}
+
 /// The labels every object of the template `id` gets with the values `inputs`. The instance is
 /// the value of the input [`NAME_INPUT`] when it is given, and `id` otherwise.
 #[must_use]

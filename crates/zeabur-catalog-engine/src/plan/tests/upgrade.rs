@@ -365,3 +365,62 @@ fn a_dragonfly_upgrade_keeps_the_instance_and_its_password() {
             .all(|db| object(db).data == after.data)
     );
 }
+
+#[test]
+fn upgrading_searxng_from_v0_8_0_keeps_its_signing_key() {
+    use zeabur_catalog_format::TemplateDir;
+    use zeabur_catalog_format::template::Published;
+
+    use crate::template::{Options, generated_secrets, publish, render};
+
+    const ID: &str = "searxng";
+    const OLD: &str = include_str!("../../../tests/v0.8.0/searxng-manifests.yaml");
+    let old: Published =
+        serde_saphyr::from_str(include_str!("../../../tests/v0.8.0/searxng.yaml")).unwrap();
+    let values =
+        serde_json::from_value(json!({"domain":"search.example.com","clusterIssuer":"issuer"}))
+            .unwrap();
+    let options = Options {
+        namespace: "shop",
+        inputs: &values,
+    };
+    let cluster = k3s(true);
+    let secrets = erase::<Secret>();
+    let deployments = erase::<Deployment>();
+    let deploy = |app: &Published, manifests: &str| {
+        let objects = render(ID, app, manifests, &options).unwrap();
+        let deployment = objects
+            .into_iter()
+            .find(|o| o["kind"] == "Deployment")
+            .unwrap();
+        cluster.put(&deployments, object(deployment))
+    };
+    let secret = || {
+        cluster
+            .object(&secrets, Some("shop"), "app-secrets")
+            .unwrap()
+    };
+    for generated in generated_secrets(ID, &old, OLD, &options, &mut fixed_bytes).unwrap() {
+        cluster.put(&secrets, crate::steps::dynamic(&generated).unwrap());
+    }
+    let before = deploy(&old, OLD);
+    let auth = secret();
+    assert!(auth.data["data"]["signing-key"].is_string());
+
+    let dir = TemplateDir {
+        template: serde_saphyr::from_str(include_str!(
+            "../../../../../templates/searxng/template.yaml"
+        ))
+        .unwrap(),
+        manifests: include_str!("../../../../../templates/searxng/manifests.yaml").into(),
+    };
+    let current = publish(ID, &dir).unwrap();
+    let after = deploy(&current, &dir.manifests);
+    assert_eq!(after.metadata.uid, before.metadata.uid);
+    let env = after.data["spec"]["template"]["spec"]["containers"][0]["env"]
+        .as_array()
+        .unwrap();
+    let key = env.iter().find(|v| v["name"] == "SEARXNG_SECRET").unwrap();
+    assert!(key["valueFrom"]["secretKeyRef"] == json!({"name":"app-secrets","key":"signing-key"}));
+    assert!(secret() == auth);
+}

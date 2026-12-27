@@ -6,6 +6,8 @@
 
 ## 开始使用
 
+如果你填写了其他**机密变量名称**，下文中的 `app-secrets` 都要换成你填的名称，命令里也一样。
+
 1. 在 Zeabur 开源版打开 `sillytavern` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**，也就是你在安装表单填的域名。
 2. 浏览器会要求登录。用户名是 `user`。密码在机密变量 `app-secrets` 的 `basic-password`。打开**变量**，点击 `SILLYTAVERN_BASICAUTHUSER_PASSWORD` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `app-secrets` 的 `basic-password`：
 

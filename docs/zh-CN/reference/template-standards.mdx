@@ -34,6 +34,7 @@ Zeabur Catalog 的每个模板都必须符合以下规则。新增或修改模�
 
 ## 身份与 Secret
 
+- 两个模板的服务名称互不重复时，如果某个对象的 API 组、类型和默认名称都一样，两个模板都要允许用户通过参数修改 `/metadata/name`。所有引用该对象的地方都要用同一个参数更新名称。
 - 必须设置 `automountServiceAccountToken: false`，且除非应用需要调用 Kubernetes API，否则不得授予 RBAC 权限。所有访问权限都必须限于该 Namespace 内指定名称的资源与操作动词。模板 lint 目前不接受 Role 与 RoleBinding。
 - 渲染后的资源必须引用 Secret，不得直接包含密码、密钥或令牌。模板 lint 会拒绝 `manifests.yaml` 里的任何 Secret。自动生成的值必须声明为 `generate` 输入，已有凭据则必须声明为必填输入。
 - 每个需要用户填写的输入都必须有简短的 `label`，并在 `locales` 中提供 `zh-TW` 与 `zh-CN` 的标签和描述。文字必须面向部署者，使用日常用语。

@@ -29,6 +29,8 @@ pattern 只用 RE2、Rust 的 `regex` crate 和 JavaScript 读法都一样的语
 
 ## 渲染
 
+遇到重名时，客户端可以用对象原来的 API 组、类型和名称调用 `template::name_input`。如果找到了对应的参数，换个值重新渲染即可。
+
 1. 读出 `manifests.yaml` 的对象。空的 YAML 文档不算对象。
 2. 按 `inputs` 的顺序，为每个有值的输入找出每个修补 `target` 指向的对象。比对的是文件原本写的对象：`kind` 和 `metadata.name` 相同，`apiVersion` 的组等于 `group`（核心组没有组）。target 也可以指向自动生成输入的 Secret：`kind: Secret`、不写 `group`，名称是它 `secretRef` 的名称。
 3. 按同样的顺序，以 [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) 应用修补，每个值是字符串 `$value` 的 `value` 换成输入的值；较长的字符串 `value` 里夹着的 `$value` 换成值的文本，例如布尔值写成 `true`、整数写成 `3`。修补自动生成输入的 Secret，只会改客户端给这个 Secret 的名称。没有值的输入不应用任何修补，对象保留 `manifests.yaml` 写的内容。
