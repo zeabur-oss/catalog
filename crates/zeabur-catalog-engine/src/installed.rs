@@ -238,14 +238,17 @@ pub fn installation(
     }
     if found.version.is_none() {
         for chart in &detection.helm_charts {
-            let version = facts.workload_labels.iter().find_map(|(_, labels)| {
+            let mut versions = facts.workload_labels.iter().filter_map(|(_, labels)| {
                 let rest = labels.get("helm.sh/chart")?.strip_prefix(chart.as_str())?;
                 let version = rest.strip_prefix('-')?;
-                semver(version).map(|_| version.to_owned())
+                semver(version).map(|_| version)
             });
-            if version.is_some() {
+            if let Some(version) = versions.next() {
                 found.source = InstallSource::Helm;
-                found.version = version;
+                // During a rollout the workloads can show different versions.
+                if versions.all(|other| other == version) {
+                    found.version = Some(version.to_owned());
+                }
                 break;
             }
         }
@@ -334,6 +337,30 @@ mod tests {
         assert_eq!(compare("41.7.0", "41.7.1"), ComponentUpgrade::BehindPatch);
         assert_eq!(compare("42.0.0", "41.7.1"), ComponentUpgrade::Ahead);
         assert_eq!(compare("main", "41.7.1"), ComponentUpgrade::Unknown);
+    }
+
+    #[test]
+    fn conflicting_workload_versions_do_not_decide_an_upgrade_by_list_order() {
+        let snapshot = fixture::snapshot();
+        let mut facts = ClusterFacts::default();
+        let workload = |version: &str| {
+            (
+                "Deployment".to_owned(),
+                BTreeMap::from([("helm.sh/chart".to_owned(), format!("traefik-{version}"))]),
+            )
+        };
+        for versions in [["1.0.0", "99.0.0"], ["99.0.0", "1.0.0"]] {
+            facts.workload_labels = versions.map(workload).into();
+            let capabilities = crate::detect::detect(&snapshot.components, &facts);
+            let traefik = capabilities
+                .iter()
+                .flat_map(|c| &c.installations)
+                .find(|c| c.component == "traefik")
+                .unwrap();
+            assert_eq!(traefik.source, InstallSource::Helm);
+            assert_eq!(traefik.version, None);
+            assert_eq!(traefik.upgrade, None);
+        }
     }
 
     #[test]

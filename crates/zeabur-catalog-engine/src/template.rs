@@ -193,6 +193,18 @@ pub fn objects(manifests: &str) -> Result<Vec<Value>, String> {
 ///
 /// [`RenderError::Broken`] with what is wrong.
 pub fn check(id: &str, template: &Template, manifests: &str) -> Result<(), RenderError> {
+    checked_objects(id, template, manifests).map(drop)
+}
+
+#[expect(
+    clippy::disallowed_types,
+    reason = "a template holds objects of any kind"
+)]
+fn checked_objects(
+    id: &str,
+    template: &Template,
+    manifests: &str,
+) -> Result<Vec<Value>, RenderError> {
     let broken = |detail: String| RenderError::Broken {
         template: id.to_owned(),
         detail,
@@ -206,7 +218,8 @@ pub fn check(id: &str, template: &Template, manifests: &str) -> Result<(), Rende
         }
     }
     check_form(&template.groups, &template.inputs, None).map_err(broken)?;
-    check_inputs(&template.inputs, &objects).map_err(broken)
+    check_inputs(&template.inputs, &objects).map_err(broken)?;
+    Ok(objects)
 }
 
 /// Checks the shared form and the destinations available to its kind.
@@ -234,6 +247,11 @@ pub fn check_form(
             ));
         }
         if let Some(secret) = &input.secret_ref {
+            if input.generate.is_none() && input.label.is_none() {
+                return Err(format!(
+                    "input {name}: a Secret without a generator needs a label"
+                ));
+            }
             if secret.namespace.is_some() != component.is_some()
                 || secret.namespace.as_deref() == Some("")
             {
@@ -567,11 +585,10 @@ pub fn render(
         template: id.to_owned(),
         detail,
     };
-    check(id, &template.template, manifests)?;
+    let mut objects = checked_objects(id, &template.template, manifests)?;
     if !is_dns_label(options.namespace) {
         return Err(RenderError::Namespace(options.namespace.to_owned()));
     }
-    let mut objects = objects(manifests).map_err(broken)?;
     input::apply(&mut objects, &template.template.inputs, options.inputs)
         .map_err(|e| RenderError::from_apply(id, e))?;
     let labels = labels(id, &template.template, options.inputs);

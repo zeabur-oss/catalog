@@ -15,6 +15,7 @@ use kube_core::params::{DeleteParams, ListParams, Patch, PatchParams};
 use kube_core::response::StatusSummary;
 use kube_core::{ApiResource, DynamicObject, Request, Status};
 use serde::Deserialize;
+use tokio::time::{Instant, timeout_at};
 use zeabur_catalog_engine::cluster::{Cluster, ClusterError, Written};
 use zeabur_catalog_engine::objects::{FIELD_MANAGER, SETTINGS_FIELD_MANAGER, ServedResource};
 
@@ -22,6 +23,7 @@ use zeabur_catalog_engine::objects::{FIELD_MANAGER, SETTINGS_FIELD_MANAGER, Serv
 #[derive(Clone)]
 pub struct KubeCluster {
     client: Client,
+    write_deadline: Option<Instant>,
 }
 
 impl std::fmt::Debug for KubeCluster {
@@ -49,7 +51,34 @@ impl KubeCluster {
     /// Uses an existing client.
     #[must_use]
     pub const fn new(client: Client) -> Self {
-        Self { client }
+        Self {
+            client,
+            write_deadline: None,
+        }
+    }
+
+    pub(crate) fn writing_until(&self, deadline: Instant) -> Self {
+        Self {
+            client: self.client.clone(),
+            write_deadline: Some(deadline),
+        }
+    }
+
+    // Keep the deadline inside each write so the engine can report prior confirmations.
+    async fn write(
+        &self,
+        request: impl Future<Output = Result<Written, ClusterError>>,
+    ) -> Result<Written, ClusterError> {
+        let Some(deadline) = self.write_deadline else {
+            return request.await;
+        };
+        let expired = || ClusterError::Transport("write deadline reached".to_owned());
+        if Instant::now() >= deadline {
+            return Err(expired());
+        }
+        timeout_at(deadline, request)
+            .await
+            .map_err(|_elapsed| expired())?
     }
 
     /// The client for calls such as port forwarding.
@@ -256,7 +285,7 @@ impl Cluster for KubeCluster {
         force: bool,
         dry_run: bool,
     ) -> Result<Written, ClusterError> {
-        self.patch(resource, object, FIELD_MANAGER, force, dry_run)
+        self.write(self.patch(resource, object, FIELD_MANAGER, force, dry_run))
             .await
     }
 
@@ -266,7 +295,7 @@ impl Cluster for KubeCluster {
         object: &DynamicObject,
         dry_run: bool,
     ) -> Result<Written, ClusterError> {
-        self.patch(resource, object, SETTINGS_FIELD_MANAGER, false, dry_run)
+        self.write(self.patch(resource, object, SETTINGS_FIELD_MANAGER, false, dry_run))
             .await
     }
 
@@ -281,7 +310,7 @@ impl Cluster for KubeCluster {
         let request = Request::new(api.resource_url())
             .delete(name, params)
             .map_err(|e| ClusterError::Decode(e.to_string()))?;
-        self.send(request).await
+        self.write(self.send(request)).await
     }
 }
 

@@ -33,6 +33,8 @@ const WORKERS: usize = 8;
 /// One object of a rendered release.
 #[derive(Debug)]
 pub(crate) struct Doc {
+    /// Its API group.
+    pub(crate) group: String,
     /// Its kind.
     pub(crate) kind: String,
     /// Its name.
@@ -45,11 +47,19 @@ pub(crate) struct Doc {
     pub(crate) text: String,
 }
 
+impl Doc {
+    fn identity(&self) -> (&str, &str, &str, &str) {
+        (&self.group, &self.kind, &self.namespace, &self.name)
+    }
+}
+
 /// The objects in `data`, a rendered release in `namespace`. A document without a kind is left
 /// out.
 pub(crate) fn docs(data: &[u8], namespace: &str) -> Result<Vec<Doc>, String> {
     #[derive(Deserialize)]
     struct Head {
+        #[serde(default, rename = "apiVersion")]
+        api_version: String,
         #[serde(default)]
         kind: String,
         #[serde(default)]
@@ -64,6 +74,10 @@ pub(crate) fn docs(data: &[u8], namespace: &str) -> Result<Vec<Doc>, String> {
         }
         let meta = head.metadata;
         out.push(Doc {
+            group: head
+                .api_version
+                .split_once('/')
+                .map_or_else(String::new, |(g, _)| g.to_owned()),
             kind: head.kind,
             name: meta.name.unwrap_or_default(),
             namespace: meta

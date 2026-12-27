@@ -179,9 +179,10 @@ async fn reconcile(
         }
         check_failures(cluster, run.deadline, &plan).await?;
         state = plan_state(&plan, component);
-        let applied = timeout_at(run.deadline, apply::apply_next(cluster, &plan))
-            .await
-            .map_err(|_elapsed| RunError::Deadline(state.clone()))??;
+        if Instant::now() >= run.deadline {
+            return Err(RunError::Deadline(state));
+        }
+        let applied = apply::apply_next(&cluster.writing_until(run.deadline), &plan).await?;
         if let Some(step) = applied.step.and_then(|index| plan.steps.get(index)) {
             if let Some(on_step) = run.on_step {
                 on_step(step, &applied);
@@ -464,6 +465,84 @@ mod tests {
     use tokio::net::TcpListener;
 
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_deadline_keeps_confirmed_writes_and_the_step_can_be_retried() {
+        use zeabur_catalog_engine::plan::{Op, Place, Write};
+
+        let mut stall = true;
+        let service = tower::service_fn(move |request: http::Request<kube::client::Body>| {
+            let second = request.uri().path().ends_with("/second");
+            let dry = request
+                .uri()
+                .query()
+                .is_some_and(|q| q.contains("dryRun=All"));
+            let wait = second && !dry && std::mem::take(&mut stall);
+            async move {
+                if wait {
+                    pending::<()>().await;
+                }
+                let uid = if second { "uid-b" } else { "uid-a" };
+                let body = serde_json::json!({"apiVersion":"batch/v1","kind":"Job","metadata":{"uid":uid,"resourceVersion":"7"}});
+                Ok::<_, std::convert::Infallible>(http::Response::new(kube::client::Body::from(
+                    body.to_string().into_bytes(),
+                )))
+            }
+        });
+        let cluster = KubeCluster::new(kube::Client::new(service, "demo"));
+        let writes = ["first", "second"].map(|name| {
+            let resource = ApiResource::erase::<Job>(&());
+            let mut object = DynamicObject::new(name, &resource);
+            object.metadata.namespace = Some("demo".to_owned());
+            Write {
+                place: Some(Place {
+                    resource,
+                    name: name.to_owned(),
+                    namespace: object.metadata.namespace.clone(),
+                }),
+                namespace: object.metadata.namespace.clone(),
+                op: Op::Apply { force: false },
+                object,
+                warnings: vec![],
+            }
+        });
+        let plan = Plan {
+            action: Action::Install,
+            components: vec!["demo".to_owned()],
+            steps: vec![StepPlan {
+                component: "demo".to_owned(),
+                release: "jobs".to_owned(),
+                progress: Progress::Pending,
+                writes: writes.into(),
+            }],
+            checks: vec![],
+            warnings: vec![],
+            settings: vec![],
+            secrets: vec![],
+            leftovers: vec![],
+            done: false,
+            held: false,
+            missing: None,
+            ours: false,
+        };
+        let attempt = || async {
+            apply::apply_next(
+                &cluster.writing_until(Instant::now() + Duration::from_secs(1)),
+                &plan,
+            )
+            .await
+        };
+        let error = attempt().await.unwrap_err();
+        let ApplyError::Stopped(stop) = error else {
+            panic!("lost the confirmed writes: {error}");
+        };
+        assert!(stop.uncertain());
+        assert_eq!(stop.place.name, "second");
+        let retry = attempt().await.unwrap();
+        assert_eq!(retry.written[0].written.uid.as_deref(), Some("uid-a"));
+        assert_eq!(retry.written[1].written.uid.as_deref(), Some("uid-b"));
+        assert_eq!(stop.written, retry.written[..1]);
+    }
 
     // Each initial LIST takes at least 5 ms. Close the HTTP connection after the response
     // so every accepted socket represents one request.

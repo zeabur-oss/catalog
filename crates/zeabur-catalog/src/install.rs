@@ -10,13 +10,13 @@ use k8s_openapi::jiff::SignedDuration;
 use serde::de::DeserializeOwned;
 use tokio::runtime::Runtime;
 use tokio::time::Instant;
-use zeabur_catalog_engine::apply::Applied;
+use zeabur_catalog_engine::apply::{Applied, ApplyError};
 use zeabur_catalog_engine::inputs::Values;
 use zeabur_catalog_engine::plan::{Action, StepPlan};
 use zeabur_catalog_engine::snapshot::Snapshot;
 use zeabur_catalog_engine::template;
 use zeabur_catalog_format::input::InputValue;
-use zeabur_catalog_kube::{KubeCluster, Run, apply_template, install, remove};
+use zeabur_catalog_kube::{KubeCluster, Run, RunError, apply_template, install, remove};
 
 use crate::{CacheArgs, api, output, render};
 
@@ -181,6 +181,21 @@ async fn components(
             Action::Install => install(cluster, &run, id).await,
             Action::Remove => remove(cluster, &run, id).await,
         };
+        if let Err(RunError::Apply(ApplyError::Stopped(stop))) = &result {
+            for object in &stop.written {
+                let place = &object.place;
+                let name = place
+                    .namespace
+                    .as_ref()
+                    .map_or_else(|| place.name.clone(), |ns| format!("{ns}/{}", place.name));
+                output::info(&format!("confirmed {} {name}", place.resource.kind));
+            }
+            if stop.uncertain() {
+                output::info(
+                    "The last write may have reached the API server. Check the object before retrying.",
+                );
+            }
+        }
         let plan = result.map_err(|e| format!("{id}: {e}"))?;
         match action {
             Action::Install => output::print(&format!("installed {id}")),
