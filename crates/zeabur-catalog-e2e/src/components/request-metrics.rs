@@ -130,7 +130,8 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     metric(ctx, "catalog_e2e_own_rule", r#","7"]"#).await
 }
 
-/// Stop only the reader of the access logs. A gap must not become a zero.
+/// Stop only the reads of the access logs, on port 9428. A gap must not become a zero, and a zero
+/// could still be written.
 async fn outage(ctx: &mut Context<'_>) -> Result {
     let policy = |egress: &str| {
         format!(
@@ -141,24 +142,26 @@ spec:
   podSelector:
     matchLabels: {{app.kubernetes.io/name: vmalert, app.kubernetes.io/instance: request-metrics}}
   policyTypes: [Egress]
-  egress: {egress}
+  egress: [{egress}]
 "
         )
     };
+    let but_logs = "{ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 1, endPort: 9427}, \
+                    {protocol: TCP, port: 9429, endPort: 65535}]}";
     metric(
         ctx,
         "last_over_time(request_metrics_log_lines[2m]) >= bool 0",
         r#","1"]"#,
     )
     .await?;
-    ctx.apply::<NetworkPolicy>(&policy("[]")).await?;
+    ctx.apply::<NetworkPolicy>(&policy(but_logs)).await?;
     metric(
         ctx,
         "absent_over_time(request_metrics_log_lines[3m])",
         r#","1"]"#,
     )
     .await?;
-    ctx.apply::<NetworkPolicy>(&policy("[{}]")).await?;
+    ctx.apply::<NetworkPolicy>(&policy("{}")).await?;
     metric(
         ctx,
         "last_over_time(request_metrics_log_lines[2m]) >= bool 0",
