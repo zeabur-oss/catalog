@@ -83,5 +83,7 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     // The HTTP helper includes the request path in errors.
     within(ctx, "observability", &allowed, 60)
         .await
-        .map_err(|_| "expected HTTP 204 when deleting a missing series with the admin key".into())
+        .map_err(|_with_the_key| {
+            "expected HTTP 204 when deleting a missing series with the admin key".into()
+        })
 }
