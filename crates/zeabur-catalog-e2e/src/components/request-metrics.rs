@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use k8s_openapi::api::apps::v1::Deployment;
 use k8s_openapi::api::core::v1::Service;
-use k8s_openapi::api::networking::v1::Ingress;
+use k8s_openapi::api::networking::v1::{Ingress, NetworkPolicy};
 
 use super::ComponentTest;
 use crate::checks::{Context, Http};
@@ -119,8 +119,60 @@ async fn check(ctx: &mut Context<'_>) -> Result {
         r#","1"]"#,
     )
     .await?;
+    metric(
+        ctx,
+        r#"absent_over_time(service_requests{namespace="quiet"}[5m])"#,
+        r#","1"]"#,
+    )
+    .await?;
+    outage(ctx).await?;
     // A person's own rules, in any namespace, still run in the other vmalert.
     metric(ctx, "catalog_e2e_own_rule", r#","7"]"#).await
+}
+
+/// Stop only the reads of the access logs, on port 9428. A gap must not become a zero, and a zero
+/// could still be written.
+async fn outage(ctx: &mut Context<'_>) -> Result {
+    let policy = |egress: &str| {
+        format!(
+            "apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {{name: e2e-logs, namespace: observability}}
+spec:
+  podSelector:
+    matchLabels: {{app.kubernetes.io/name: vmalert, app.kubernetes.io/instance: request-metrics}}
+  policyTypes: [Egress]
+  egress: [{egress}]
+"
+        )
+    };
+    let but_logs = "{ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 1, endPort: 9427}, \
+                    {protocol: TCP, port: 9429, endPort: 65535}]}";
+    metric(
+        ctx,
+        "last_over_time(request_metrics_log_lines[2m]) >= bool 0",
+        r#","1"]"#,
+    )
+    .await?;
+    ctx.apply::<NetworkPolicy>(&policy(but_logs)).await?;
+    metric(
+        ctx,
+        "absent_over_time(request_metrics_log_lines[3m])",
+        r#","1"]"#,
+    )
+    .await?;
+    ctx.apply::<NetworkPolicy>(&policy("{}")).await?;
+    metric(
+        ctx,
+        "last_over_time(request_metrics_log_lines[2m]) >= bool 0",
+        r#","1"]"#,
+    )
+    .await?;
+    ctx.create_namespace("recovered", "baseline").await?;
+    app(ctx, "recovered", "checkout").await?;
+    ctx.apply_custom(&route("recovered", "checkout")).await?;
+    through_traefik(ctx, "/recovered", 200).await?;
+    metric(ctx, r#"sum(sum_over_time(service_requests{namespace="recovered",service="checkout",code="2xx"}[4m]))"#, r#","1"]"#).await
 }
 
 /// Waits for Traefik to answer `path` with `status`. A route that Traefik has not read yet gets a

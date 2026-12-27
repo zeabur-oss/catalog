@@ -8,3 +8,6 @@ cd "$(dirname "$0")/../.."
 cargo run --locked -p zeabur-catalog -- check
 cargo run --locked -p zeabur-catalog -- render --out out/render
 cargo run --locked -p zeabur-catalog -- dry-run --render out/render
+
+# The script that creates the Ghost owner, with requests that stall or lose their answer.
+bun test scripts/ci

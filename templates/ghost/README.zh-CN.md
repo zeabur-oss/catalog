@@ -7,13 +7,15 @@ Ghost 通过你在安装表单填写的 SMTP 服务器发送登录邮件和系�
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `ghost` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**中，例如 `blog.example.com`。管理后台在这个域名的 `/ghost`。
-2. Ghost Pod 里的设置容器会用你在安装表单填的所有者邮箱创建站点所有者，所以不用再填设置表单。所有者建好之后，副本才会就绪，域名才会收到流量。获取所有者密码。在 `ghost` 服务打开**变量**，点击 `OWNER_PASSWORD` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `ghost-secrets` 的 `admin-password`：
+2. 设置容器会用你填写的邮箱创建站点所有者。Ghost 确认账号已建好后，网站才会接收访问请求。要获取初始密码，请在 `ghost` 服务打开**变量**，点击 `OWNER_PASSWORD` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `ghost-secrets` 的 `admin-password`：
 
    ```sh
    kubectl -n <namespace> get secret ghost-secrets -o jsonpath='{.data.admin-password}' | base64 -d
    ```
 
 3. 打开管理后台，用所有者邮箱和这个密码登录。
+
+如果初始化中断，容器会先检查站点是否已有所有者。每次请求最多等待 10 秒，10 分钟内仍无法确认时，Kubernetes 会重启设置容器。已经改过密码的用户请用新密码登录。
 
 机密 `ghost-mysql-app` 的 `password` 是 Ghost 连接时用的 MySQL 用户 `ghost` 的密码。MOCO 自己的管理员密码放在 `moco-ghost-mysql`。
 

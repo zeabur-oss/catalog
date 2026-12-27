@@ -82,10 +82,12 @@ spec:
           const fs = require('fs');
           const http = require('http');
           process.on('SIGTERM', () => process.exit(0));
+          const deadline = setTimeout(() => process.exit(1), 600000);
           const call = (method, body) => new Promise((ok, fail) => {
             const r = http.request({host: '127.0.0.1', port: 2368, path: '/ghost/api/admin/authentication/setup/', method,
+              signal: AbortSignal.timeout(10000),
               headers: {Host: process.env.DOMAIN, 'X-Forwarded-Proto': 'https', 'Content-Type': 'application/json'}},
-              (res) => { let d = ''; res.on('data', (c) => d += c); res.on('end', () => ok({status: res.statusCode, body: d})); });
+              (res) => { res.on('error', fail); let d = ''; res.on('data', (c) => d += c); res.on('end', () => ok({status: res.statusCode, body: d})); });
             r.on('error', fail);
             r.end(body);
           });

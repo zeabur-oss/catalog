@@ -4,7 +4,7 @@ use k8s_openapi::api::batch::v1::Job;
 use kube::api::ListParams;
 
 use super::TemplateTest;
-use crate::checks::{Context, field};
+use crate::checks::{Context, Http, field};
 use crate::{Result, S3};
 
 /// The test fixture and its functional check.
@@ -17,12 +17,26 @@ pub(super) fn test(_store: &S3) -> TemplateTest {
 
 /// Exercises the installed template.
 async fn check(ctx: &mut Context<'_>) -> Result {
+    let port = 10428;
     ctx.until(
         None,
         "vtsingles.operator.victoriametrics.com/victoriatraces",
         600,
-        |o| field(o, "/status/updateStatus", "operational"),
+        |o| {
+            field(o, "/status/updateStatus", "operational")
+                && field(o, "/spec/port", &port.to_string())
+        },
     )
+    .await?;
+    Http {
+        service: "victoriatraces",
+        port,
+        path: "/metrics",
+        post: None,
+        status: 401,
+        contains: "",
+    }
+    .check(ctx, 120)
     .await?;
     let selector = ListParams::default().labels("templates.zeabur.com/template=victoriatraces");
     let ip = ctx
@@ -33,7 +47,12 @@ async fn check(ctx: &mut Context<'_>) -> Result {
         .into_iter()
         .find_map(|pod| pod.status?.pod_ip)
         .ok_or("VictoriaTraces has no Pod address")?;
-    ctx.apply::<Job>(&PROBE.replace("POD_IP", &ip)).await?;
+    ctx.apply::<Job>(
+        &PROBE
+            .replace("POD_IP", &ip)
+            .replace("HTTP_PORT", &port.to_string()),
+    )
+    .await?;
     ctx.ready(None, "job/e2e-traces", 600).await?;
     Ok(())
 }
@@ -65,32 +84,27 @@ spec:
             - sh
             - -c
             - |
-              url=http://victoriatraces:10428
-              for path in /select/vmui/ /metrics /select/jaeger/api/services /insert/opentelemetry/v1/traces; do
-                code=$(curl -s -o /dev/null -w '%{http_code}' "$url$path")
+              port=HTTP_PORT
+              url=http://victoriatraces:$port
+              for path in /select/vmui/ /metrics /select/jaeger/api/services; do
+                code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$url$path")
                 echo "$path without the password: $code"
                 [ "$code" = 401 ] || exit 1
               done
 
+              code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"resourceSpans":[]}' "$url/insert/opentelemetry/v1/traces")
+              [ "$code" = 401 ] || exit 1
               auth="admin:$PASSWORD"
               now=$(date +%s)
-              id=5b8efff798038103d269b633813fc60c
-              curl -sf -u "$auth" -H 'Content-Type: application/json' "$url/insert/opentelemetry/v1/traces" \
+              id=$(tr -d '-' < /proc/sys/kernel/random/uuid)
+              curl -sf -m 10 -u "$auth" -H 'Content-Type: application/json' "$url/insert/opentelemetry/v1/traces" \
                 -d "{\"resourceSpans\":[{\"resource\":{\"attributes\":[{\"key\":\"service.name\",\"value\":{\"stringValue\":\"e2e\"}}]},\"scopeSpans\":[{\"scope\":{\"name\":\"e2e\"},\"spans\":[{\"traceId\":\"$id\",\"spanId\":\"eee19b7ec3c1b174\",\"name\":\"checkout\",\"kind\":2,\"startTimeUnixNano\":\"${now}000000000\",\"endTimeUnixNano\":\"${now}500000000\"}]}]}]}" || exit 1
-              get() {
-                for _ in $(seq 60); do
-                  answer=$(curl -s -u "$auth" "$url$1")
-                  case "$answer" in *"$2"*) echo "$answer"; return 0 ;; esac
-                  sleep 3
-                done
-                echo "$1: $answer"
-                return 1
-              }
-              get /select/jaeger/api/services e2e || exit 1
-              get "/select/jaeger/api/traces/$id" checkout || exit 1
+              curl -fsS -m 10 --retry 12 --retry-all-errors --retry-max-time 180 -u "$auth" \
+                "$url/select/jaeger/api/traces/$id" | grep -F checkout || exit 1
+              curl -fsS -m 10 -u "$auth" "$url/select/jaeger/api/services" | grep -F e2e || exit 1
               # The template sets no NetworkPolicy, so both Pods allow traffic on all ports.
               # Require a failed connection (7). A gRPC listener can reject HTTP after connecting.
-              curl -sf -m 5 -u "$auth" http://POD_IP:10428/metrics > /dev/null || exit 1
+              curl -sf -m 5 -u "$auth" http://POD_IP:$port/metrics > /dev/null || exit 1
               curl -s -m 5 http://POD_IP:4317/
               [ "$?" = 7 ]
           env:

@@ -18,14 +18,14 @@ metadata:
 security:
   summary: >-
     The container runs as UID 1000 with no extra system privileges and a
-    read-only image. The API has no sign-in. Every service in the same project
-    can use it. Other projects can connect only if you allow them in the
-    project's settings.
+    read-only image. The API has no sign-in. The template allows clients
+    with the ollama-client label in this project. Other network policies
+    can allow more clients.
   locales:
     zh-TW:
-      summary: "以 UID 1000 執行，沒有額外的系統權限，映像檔唯讀。API 沒有登入驗證，同一個專案的所有服務都能使用。除非你在這個專案的設定裡允許，其他專案都連不進來。"
+      summary: "以 UID 1000 執行，沒有額外權限，映像檔唯讀。API 不用登入。範本允許專案中帶有 ollama-client 標籤的用戶端連線，其他網路規則也可能允許更多用戶端連入。"
     zh-CN:
-      summary: "以 UID 1000 运行，没有额外的系统权限，镜像只读。API 没有登录验证，同一个项目的所有服务都能使用。除非你在这个项目的设置中允许，其他项目都连接不进来。"
+      summary: "容器以 UID 1000 运行，镜像只读，没有额外权限。API 无需登录。模板允许本项目中带有 ollama-client 标签的客户端访问，其他网络策略可能会扩大访问范围。"
   risks:
     - risk: >-
         The Ollama API has no sign-in, and anyone who can reach it can manage
@@ -33,15 +33,15 @@ security:
       mitigation: >-
         Use a project where you trust every service. The template's
         NetworkPolicy allows Pods with templates.zeabur.com/ollama-client=true
-        in the same namespace. Zeabur OSS also allows every other service in
-        the project to connect. Don't add a public domain to this service.
+        in the same namespace. Check for other policies that allow traffic
+        from the whole project. Don't add a public domain to this service.
       locales:
         zh-TW:
           risk: "Ollama API 沒有登入驗證，連得到的人都能管理模型。"
-          mitigation: "請只部署在所有服務都可信任的專案裡。範本的 NetworkPolicy 允許同一個命名空間裡帶有 templates.zeabur.com/ollama-client=true 的 Pod 連入，Zeabur 開源版也允許同一個專案的其他服務連入。不要幫這個服務加上公開網域。"
+          mitigation: "請只部署在所有服務都可信任的專案裡。範本的 NetworkPolicy 允許同一個命名空間裡帶有 templates.zeabur.com/ollama-client=true 的 Pod 連入，請檢查是否有其他規則允許整個專案連入。不要幫這個服務加上公開網域。"
         zh-CN:
           risk: "Ollama API 没有登录验证，连得到的人都能管理模型。"
-          mitigation: "请只部署在所有服务都可信的项目中。模板的 NetworkPolicy 允许同一个命名空间里带有 templates.zeabur.com/ollama-client=true 的 Pod 连入，Zeabur 开源版也允许同一个项目的其他服务连入。不要给这个服务加上公开域名。"
+          mitigation: "请只部署在所有服务都可信的项目中。模板的 NetworkPolicy 允许同一个命名空间里带有 templates.zeabur.com/ollama-client=true 的 Pod 连入，请确认有没有其他策略允许项目里的所有服务访问。不要给这个服务加上公开域名。"
     - risk: >-
         Each model has its own license, separate from the MIT license of the
         Ollama software. Model files can also use up all your RAM and disk.

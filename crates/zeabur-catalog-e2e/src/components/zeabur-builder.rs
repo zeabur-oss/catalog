@@ -28,6 +28,7 @@ pub(super) fn test(_store: &S3) -> ComponentTest {
 
 /// Exercises the installed component.
 async fn check(ctx: &mut Context<'_>) -> Result {
+    ctx.chart("zot", "statefulset/zot").await?;
     // Ready.
     ctx.until(Some("zot"), "certificate/zot-tls", 180, |o| {
         condition(o, "Ready")
@@ -91,6 +92,7 @@ kind: Job
 metadata: {name: smoke, namespace: zot}
 spec:
   backoffLimit: 6
+  activeDeadlineSeconds: 165
   template:
     metadata:
       labels: {catalog.zeabur.com/smoke: tls-v2}
@@ -106,7 +108,7 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
-          args: [-sSf, --retry, "10", --retry-connrefused, --cacert, /tls/ca.crt, "https://zot.zot.svc:5000/v2/"]
+          args: [-sSf, --max-time, "10", --retry-max-time, "140", --retry, "10", --retry-connrefused, --cacert, /tls/ca.crt, "https://zot.zot.svc:5000/v2/"]
           volumeMounts: [{name: tls, mountPath: /tls}]
       volumes: [{name: tls, secret: {secretName: zot-tls}}]
 "#;

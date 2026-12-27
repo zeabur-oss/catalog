@@ -1,6 +1,6 @@
 ## 簡介
 
-[SeaweedFS](https://github.com/seaweedfs/seaweedfs) 是分散式的檔案與物件儲存。這個範本把它當成相容 S3 的物件儲存來跑，由 SeaweedFS Operator 管理：一個 master、一個 volume 伺服器、一個 filer 和一個 S3 閘道，各自跑在自己的 Pod 裡。建立時你可以選名稱，以及存放物件的磁碟區大小。
+[SeaweedFS](https://github.com/seaweedfs/seaweedfs) 是分散式的檔案與物件儲存。這個範本把它當成相容 S3 的物件儲存來跑，由 SeaweedFS Operator 管理：一個 master、一個 volume 伺服器、一個 filer 和一個 S3 閘道，各自跑在自己的 Pod 裡。儲存服務的名稱固定是 `files`。建立時，你可以選擇存放物件的磁碟區大小。
 
 映像檔在範本裡以摘要值固定。目錄更新範本後，新建的儲存才會用上 SeaweedFS 新版。已經建立的儲存，只有在你換它的映像檔時才會更新。這時每個伺服器會一次一個 Pod 重新啟動，S3 會短暫停止。
 

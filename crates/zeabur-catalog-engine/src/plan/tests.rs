@@ -1186,6 +1186,56 @@ fn the_level_that_allows_more_wins_in_a_shared_namespace() {
     );
 }
 
+#[test]
+fn falco_installs_only_the_missing_report_crd() {
+    let mut catalog = snapshot();
+    let file = catalog.components.get_mut("falco").unwrap();
+    file.declaration =
+        serde_saphyr::from_str(include_str!("../../../../components/falco/component.yaml"))
+            .unwrap();
+    let crd = |name: &str| {
+        json!({
+            "apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition",
+            "metadata": {"name": name},
+        })
+    };
+    let mut files = Manifests::new();
+    let plural = ["policyreports", "clusterpolicyreports"];
+    for download in downloads(file).unwrap() {
+        let kind = plural
+            .iter()
+            .find(|kind| download.url.ends_with(&format!("_{kind}.yaml")))
+            .unwrap();
+        files.insert(
+            download.url,
+            crd(&format!("{kind}.wgpolicyk8s.io")).to_string().into(),
+        );
+    }
+    let [report, cluster_report] = plural.map(|kind| format!("{kind}.wgpolicyk8s.io"));
+    for (present, missing) in [(&report, &cluster_report), (&cluster_report, &report)] {
+        let cluster = k3s(true);
+        cluster.put(&erase::<CustomResourceDefinition>(), object(crd(present)));
+        let plan = plan_in(
+            &catalog,
+            &files,
+            &cluster,
+            Action::Install,
+            "falco",
+            &Values::new(),
+            &[],
+        )
+        .unwrap();
+        let writes = |name| {
+            plan.steps
+                .iter()
+                .flat_map(|step| &step.writes)
+                .any(|write| write.object.metadata.name.as_ref() == Some(name))
+        };
+        assert!(writes(missing), "missing {missing}");
+        assert!(!writes(present), "must keep {present}");
+    }
+}
+
 /// Given Gateway API's `HTTPRoute` CRD from another installation at `version`, the plan of
 /// Traefik's install.
 fn traefik_with_gateway_api(version: &str) -> Result<Plan, PlanError> {
