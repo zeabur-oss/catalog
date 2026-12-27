@@ -132,7 +132,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Validate documentation
-        uses: zeabur-oss/website/.github/actions/docs-check@d7d810760c03ffba170217f919d06362fbc9f032 # main
+        uses: zeabur-oss/website/.github/actions/docs-check@66469e0fab4610f4390a293fd1d5f2c5a6c8cfe6 # main
 
   ok:
     name: check / ok
