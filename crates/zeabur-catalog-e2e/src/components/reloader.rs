@@ -1,11 +1,13 @@
 //! Test data for reloader.
 
 use std::process::Command;
+use std::time::Duration;
 
 use k8s_openapi::api::apps::v1::Deployment;
 use k8s_openapi::api::core::v1::{ConfigMap, Secret};
 use kube::Api;
 use kube::api::ListParams;
+use tokio::time::{sleep, timeout};
 use zeabur_catalog_engine::plan::PlanError;
 use zeabur_catalog_format::component::Release;
 use zeabur_catalog_kube::{KubeCluster, Run, RunError, install};
@@ -55,6 +57,21 @@ pub(crate) async fn clear_history(cluster: &KubeCluster, run: &Run<'_>, id: &str
         "foreground",
         "--wait",
     ])?;
+    // Helm can answer before the Deployment is gone, and the engine would find it.
+    let deployments = Api::<Deployment>::namespaced(cluster.client().clone(), ns);
+    timeout(Duration::from_secs(120), async {
+        while !deployments
+            .list_metadata(&ListParams::default())
+            .await?
+            .items
+            .is_empty()
+        {
+            sleep(Duration::from_secs(1)).await;
+        }
+        Ok::<_, kube::Error>(())
+    })
+    .await
+    .map_err(|error| format!("a Deployment is left in {ns} after the uninstall: {error}"))??;
 
     let message = match &install(cluster, run, id).await {
         Err(RunError::Plan(
