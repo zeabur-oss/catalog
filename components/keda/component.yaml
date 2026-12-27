@@ -23,8 +23,8 @@ releases:
     namespace: keda
     repo: https://kedacore.github.io/charts
     chart: keda
-    version: 2.21.1
-    chartDigest: sha256:76b45621e48e18c9872cdc0c46295e4cbac1236fd379d06bca38ef91d8fb883e
+    version: 2.21.2
+    chartDigest: sha256:29e054e2e65804f60c2dc988c0f0f3963217f36785051d558ef7933b806cb622
     values:
       rbac:
         # Adds the KEDA kinds to the roles view, edit and admin. Someone with edit in a project
