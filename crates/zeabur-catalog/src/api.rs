@@ -239,18 +239,23 @@ pub(crate) fn check_as(
     }
     files.sort();
     let mut problems = Vec::new();
-    for (schema, path) in files {
+    for group in files.chunk_by(|a, b| a.0 == b.0) {
+        let Some((schema, _)) = group.first() else {
+            continue;
+        };
         let validator = schemas.validator(schema)?;
-        let doc: Value = read_json(&path)?;
-        let mut found = Problems::new(&path);
-        for error in validator.iter_errors(&doc) {
-            let message = error.to_string();
-            found.push(
-                field_path(error.instance_path()),
-                kind(SchemaProblem { message }),
-            );
+        for (_, path) in group {
+            let doc: Value = read_json(path)?;
+            let mut found = Problems::new(path);
+            for error in validator.iter_errors(&doc) {
+                let message = error.to_string();
+                found.push(
+                    field_path(error.instance_path()),
+                    kind(SchemaProblem { message }),
+                );
+            }
+            problems.extend(found.into_vec());
         }
-        problems.extend(found.into_vec());
     }
     Ok(problems)
 }

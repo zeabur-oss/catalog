@@ -705,6 +705,28 @@ mod tests {
     }
 
     #[test]
+    fn only_a_generated_secret_can_omit_its_label() {
+        let schema = schema_validator(root(), "component.schema.json").unwrap();
+        for (id, label, generated) in [
+            ("tailscale-operator", "    label: OAuth client ID\n", false),
+            ("velero", "    label: Backup encryption key\n", true),
+        ] {
+            let path = component_file(id);
+            let text = read(&root().join(&path)).unwrap();
+            assert!(text.contains(label));
+            let text = text.replacen(label, "", 1);
+            let file: Value = serde_saphyr::from_str(&text).unwrap();
+            assert_eq!(schema.is_valid(&file), generated, "{id}");
+            let c: Component = serde_saphyr::from_str(&text).unwrap();
+            assert_eq!(
+                template::check_form(&c.groups, &c.inputs, Some(&c)).is_ok(),
+                generated,
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
     fn a_component_secret_ref_names_its_namespace() {
         let (schema, path) = ("component.schema.json", "components/velero/component.yaml");
         let input = "secretRef: {name: velero-backup-key, key: key, namespace: velero}";

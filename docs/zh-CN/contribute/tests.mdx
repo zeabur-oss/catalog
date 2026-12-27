@@ -53,7 +53,9 @@ description: 了解各层 CI 的运行时机和检查内容，并配置模板测
 
 接着，针对 [`config/kubernetes.yaml`](../../../config/kubernetes.yaml) 列出的每个 Kubernetes 版本，用 kubeconform 验证输出。自定义资源会按照同次渲染的 CRD 验证。
 
-升级检查默认以 `HEAD` 和 `origin/main` 的共同祖先为基线。可用 `CATALOG_BASE` 指定其他分支。只比较两个版本都有且渲染结果不同的 release。检查会先应用基线版本的对象，再用 `--dry-run=server` 测试更新。如果 release 的 CRD 有变化，检查会先安装基线版本的 CRD，应用基线版本的对象，再安装新版 CRD，最后运行 dry-run。如果基线版本的对象在其自身的 CRD 下无法应用，检查就会失败。比较时会跳过 CRD、Namespace、`APIService`、验证和变更 webhook 配置以及 Helm hook。如果 API server 拒绝更新，检查就会失败，并指出是哪个组件的哪个对象。
+指定的条目全部通过检查后，`render` 才会替换这些条目的输出，其他条目不受影响。只要有一项失败，原来的输出就会保留，新的结果放在 `--out` 的名称加上 `-failed` 的文件夹里。
+
+升级检查默认以 `HEAD` 和 `origin/main` 的共同祖先为基线。可用 `CATALOG_BASE` 指定其他分支。只改动 YAML 对象的排列顺序不会触发升级检查。如果 release 文件改名了，检查会在该组件已删除的文件中查找 API 组、类型、命名空间和名称都相同的对象。检查会先应用基线版本的对象，再用 `--dry-run=server` 测试更新。如果 release 的 CRD 有变化，检查会先安装基线版本的 CRD，应用基线版本的对象，再安装新版 CRD，最后运行 dry-run。如果基线版本的对象在其自身的 CRD 下无法应用，检查就会失败。比较时会跳过 CRD、Namespace、`APIService`、验证和变更 webhook 配置以及 Helm hook。如果 API server 拒绝更新，检查就会失败，并指出是哪个组件的哪个对象。
 
 检查失败时，先找有没有能原地更新的改法，例如保持字段原来的值。如果没有，就把 pull request 的一个 commit 标成破坏性变更：在标题的冒号前加上 `!`（`fix(postgresql)!:`），或加上 `BREAKING CHANGE:` footer。pull request 标题也加上 `!`，并把迁移步骤写在 pull request 说明里。API server 拒绝升级时，检查会接受，并记为预期的破坏。
 

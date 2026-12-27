@@ -74,6 +74,10 @@ The installer stops and installs nothing on these errors. The `kind` names the e
 
 Install the components in the order of the result, and remove the installed components that the result doesn't have. [Component file format](component-format.mdx) describes the releases of each one, the digests that pin them and the other fields an installer reads.
 
+If a write times out during `zeabur-catalog install` or `remove`, the command lists the objects the API server confirmed in that step. The last write may have succeeded even if its reply never arrived. Check the object before retrying. A retry reads the cluster again.
+
+When workloads report different versions of the same Helm chart, the engine detects Helm but leaves the installed version and upgrade status unknown.
+
 Once a component is installed, run each of its `health` checks. Find the objects of `resource` by `apiVersion` and `kind`, by `name` or by the label selector of `selector`, in `namespace` when it has one. An empty selector selects every object. Wait until the objects exist. A check without a `condition` passes when [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) finds every object `Current`. A check with a `condition` passes when every object has that condition `True`, none is being deleted, and none has `Reconciling` or `Stalled` set to `True`. When an object has a `status.observedGeneration`, it must equal `metadata.generation`. `zeabur-catalog-engine` does both in `progress::check_progress`. With kubectl, a check with a `condition` is one `kubectl wait --for=condition=<condition>`, then the objects as `<kind>.<version>.<group>/<name>`, as `<kind>.<version>.<group> -l <selector>`, or with `--all` for an empty selector, then `-n <namespace>` when it has one, and `--timeout=<timeout>`. A kind of the core group, whose `apiVersion` is `v1`, is `<kind>` alone. Wait until the objects exist before you wait on the condition, because `kubectl wait` fails at once when there is none.
 
 For example, Longhorn's `nodes-ready` check runs:
