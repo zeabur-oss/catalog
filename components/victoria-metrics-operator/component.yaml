@@ -42,7 +42,7 @@ releases:
           # cert-manager issues the webhook certificate, so every render is identical.
           enabled: true
       crds:
-        # Delete VM objects before uninstall so finalizers don't block the namespace.
+        # Delete the objects in this namespace before uninstall: their finalizers need the operator.
         cleanup:
           enabled: true
           # Pinned by digest; a tag alone can move. The chart's default tag

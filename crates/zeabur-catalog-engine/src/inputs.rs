@@ -206,8 +206,10 @@ pub struct SecretValue {
     pub secret: SecretRef,
     /// Where the value comes from.
     pub state: InputState,
-    /// The value; `None` when [`InputState::Missing`].
+    /// The value to write, absent when missing or invalid.
     pub value: Option<String>,
+    /// Why a given or generated value fails the input's schema.
+    pub problem: Option<SettingsProblem>,
 }
 
 /// What a component's install writes from the person's settings.
@@ -387,11 +389,23 @@ fn resolve_secrets(
         } else {
             (InputState::Empty, Some(String::new()))
         };
+        // A tighter schema must not prevent an upgrade that keeps an existing key.
+        let problem = match (&state, &value) {
+            (InputState::Given | InputState::Generated, Some(text)) => secret
+                .schema
+                .problem(&InputValue::from(Scalar::String(text.clone())))
+                .map(|why| SettingsProblem {
+                    at: secret.name.clone(),
+                    unmet: Unmet::Input(why),
+                }),
+            _ => None,
+        };
         secrets.push(SecretValue {
             component: file.id.clone(),
             secret: at.clone(),
             state,
-            value,
+            value: value.filter(|_| problem.is_none()),
+            problem,
         });
     }
     Ok(secrets)

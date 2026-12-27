@@ -394,6 +394,16 @@ releases:
         requests: {cpu: 20m, memory: 104Mi}
         limits: {memory: 512Mi}
 
+  - name: builder-crds
+    type: manifest
+    namespace: builder-system
+    # Helm installs crds/ only once. Update the schemas before the controller.
+    urls:
+      - https://raw.githubusercontent.com/zeabur-oss/builder/v{version}/deploy/chart/crds/crds.yaml
+    version: 0.4.1
+    urlDigests:
+      - sha256:b3479ee4a1fcea4bc7491dd331e3063ebdf86b8b48457bfdb5c0e31c8815d897
+
   - name: builder
     type: helm
     namespace: builder-system

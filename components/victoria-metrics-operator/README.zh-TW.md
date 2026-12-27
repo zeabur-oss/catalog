@@ -19,7 +19,15 @@ kubectl get vmsingle,vlsingle -A
 
 ## 移除
 
-移除前，清理 Job 會刪除所有 Namespace 裡的 VictoriaMetrics 和 VictoriaLogs 物件，包含儲存服務、代理程式、警示規則、抓取物件、探測，以及存成 `VMAlertmanagerConfig` 的通知管道。請先移除 VictoriaMetrics 和 VictoriaLogs，想沿用的規則或管道先自己備份。
+先移除 VictoriaMetrics 和 VictoriaLogs，想沿用的警示規則或通知管道先自己備份。接著列出其他專案裡還有哪些儲存服務：
+
+```sh
+kubectl get vmsingle,vmcluster,vlsingle,vlcluster,vtsingle,vtcluster -A
+```
+
+移除 operator 前，清理 Job 會刪除 `observability` Namespace 裡由它管理的物件，包含儲存服務、代理程式、警示規則、抓取物件、探測，以及存成 `VMAlertmanagerConfig` 的通知管道。其他 Namespace 裡的物件不會動。
+
+其他 Namespace 裡的儲存服務會繼續執行，資料也還在，但不再有人管理。含有這類儲存服務的 Namespace 會無法刪除，一直停在 `Terminating`，所以移除 operator 前，請先刪掉不需要的儲存服務。如果 Namespace 已經卡住，把 operator 裝回來，刪除就會自己完成。
 
 CRD 會留著，清理 hook 的 ClusterRole 和 ClusterRoleBinding 也會留著。其他已安裝的元件還需要它時，Zeabur 開源版會拒絕移除。詳見[移除元件](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/components/#移除元件)。
 

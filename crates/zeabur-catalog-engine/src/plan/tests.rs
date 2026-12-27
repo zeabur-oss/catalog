@@ -502,6 +502,30 @@ fn a_removal_finds_no_users_of_a_crd_that_is_gone() {
     assert!(removal.ours);
 }
 
+/// Removing a manifest release must keep its CRDs and all their custom resources.
+#[test]
+fn a_removal_keeps_a_crd_the_engine_applied() {
+    let cluster = k3s(true);
+    let id = "system-upgrade-controller";
+    let install = plan(&cluster, Action::Install, id, &Values::new()).unwrap();
+    write(&cluster, &install, &[id]);
+
+    let removal = plan(&cluster, Action::Remove, id, &Values::new()).unwrap();
+    assert!(
+        removal
+            .leftovers
+            .iter()
+            .any(|l| l == "customresourcedefinitions/plans.upgrade.cattle.io")
+    );
+    assert!(
+        removal
+            .steps
+            .iter()
+            .flat_map(|s| &s.writes)
+            .all(|w| kind(&w.object) != CustomResourceDefinition::KIND)
+    );
+}
+
 /// Given `crowdsec` installed with its values in Traefik's chart, when its removal is planned,
 /// then Traefik's chart is first written again without them, then `crowdsec`'s objects are
 /// deleted with the `uid` read and no `resourceVersion`, and the plan lists what stays.
