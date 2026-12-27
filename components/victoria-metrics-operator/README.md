@@ -19,7 +19,15 @@ To write your own objects, such as scrape targets and alert rules, see the [oper
 
 ## Remove it
 
-Before it goes, a cleanup Job deletes every VictoriaMetrics and VictoriaLogs object in every namespace. This includes stores, agents, alert rules, scrape objects, probes and the notification channels stored as `VMAlertmanagerConfig`. Remove VictoriaMetrics and VictoriaLogs first, and keep a copy of any rules or channels you want to reuse.
+Remove the VictoriaMetrics and VictoriaLogs components first, and keep a copy of any alert rules or notification channels you want to reuse. Then list the stores that are left in other projects:
+
+```sh
+kubectl get vmsingle,vmcluster,vlsingle,vlcluster,vtsingle,vtcluster -A
+```
+
+Before the operator goes, a cleanup Job deletes its objects in the `observability` Namespace. This includes stores, agents, alert rules, scrape objects, probes and the notification channels stored as `VMAlertmanagerConfig`. Objects in other Namespaces are left alone.
+
+Stores in other Namespaces keep running and keep their data, but nothing manages them any more. A Namespace that holds one can't be deleted and stays in `Terminating`, so delete the stores you no longer need before you remove the operator. If a Namespace is already stuck, install the operator again, and the deletion finishes by itself.
 
 The CRDs stay, and so does the cleanup hook's ClusterRole and ClusterRoleBinding. Zeabur OSS refuses to remove it while another installed component needs it. See [Remove components](https://oss.zeabur.com/docs/zeabur/cluster/components/#remove-components).
 

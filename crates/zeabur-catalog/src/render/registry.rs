@@ -199,11 +199,17 @@ fn get_once(url: &str, accept: &str, token: Option<&str>) -> Result<Response, St
     let mut curl = Command::new("curl");
     // curl sends the Authorization header of -H to the host of the URL only, not to the host
     // of a redirect.
-    curl.args(["-sSL", "-H"]).arg(format!("Accept: {accept}"));
+    curl.args(["-sSL", "--proto", "=https", "-H"])
+        .arg(format!("Accept: {accept}"));
     if let Some(token) = token {
         curl.arg("-H").arg(format!("Authorization: Bearer {token}"));
     }
-    curl.args(["-w", "\n%{http_code}\n%header{www-authenticate}", url]);
+    curl.args([
+        "-w",
+        "\n%{http_code}\n%header{www-authenticate}",
+        "--url",
+        url,
+    ]);
     let out = run(&mut curl)?;
     let mut parts = out.rsplitn(3, |b| *b == b'\n');
     let challenge = String::from_utf8_lossy(parts.next().unwrap_or_default()).into_owned();
@@ -251,8 +257,17 @@ fn anonymous_token(challenge: &str) -> Result<String, String> {
         .find(|(k, _)| k == "realm")
         .map(|(_, v)| v.clone())
         .ok_or_else(|| format!("a challenge without a realm: {challenge:?}"))?;
+    if !realm.strip_prefix("https://").is_some_and(|address| {
+        !address.is_empty()
+            && !address.starts_with(['/', '?', '#'])
+            && !address.contains(char::is_whitespace)
+    }) {
+        return Err("registry realm must be an HTTPS URL".to_owned());
+    }
     let mut curl = Command::new("curl");
-    curl.args(["-fsSL", "--retry", "4", "-G", &realm]);
+    curl.args([
+        "-fsSL", "--proto", "=https", "--retry", "4", "-G", "--url", &realm,
+    ]);
     for (key, value) in params.iter().filter(|(k, _)| k != "realm") {
         curl.arg("--data-urlencode").arg(format!("{key}={value}"));
     }
@@ -311,6 +326,17 @@ mod tests {
             );
         }
         assert_eq!(ImageRef::parse("ghcr.io/"), None);
+    }
+
+    #[test]
+    fn a_registry_realm_must_be_https_before_running_curl() {
+        for realm in ["--help", "http://registry.example/token", "https://"] {
+            let challenge = format!(r#"Bearer realm="{realm}""#);
+            assert_eq!(
+                anonymous_token(&challenge).unwrap_err(),
+                "registry realm must be an HTTPS URL"
+            );
+        }
     }
 
     #[test]

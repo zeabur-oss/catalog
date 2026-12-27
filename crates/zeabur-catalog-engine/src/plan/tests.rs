@@ -395,6 +395,35 @@ fn a_removal_is_refused_while_another_component_needs_it() {
     assert!(add_on.ours);
 }
 
+#[test]
+fn a_vtsingle_in_another_namespace_prevents_operator_removal() {
+    let traces = served(
+        "operator.victoriametrics.com",
+        "v1",
+        "vtsingles",
+        "VTSingle",
+        true,
+    );
+    let cluster = k3s_serving(true, vec![traces.clone()]);
+    let id = "victoria-metrics-operator";
+    let install = plan(&cluster, Action::Install, id, &Values::new()).unwrap();
+    write(&cluster, &install, &[id]);
+    cluster.put(
+        &api_resource(&traces),
+        object(json!({
+            "apiVersion": "operator.victoriametrics.com/v1", "kind": "VTSingle",
+            "metadata": {"namespace": "another", "name": "traces"}
+        })),
+    );
+    assert_eq!(
+        plan(&cluster, Action::Remove, id, &Values::new()),
+        Err(PlanError::InUse {
+            component: id.to_owned(),
+            users: vec!["VTSingle another/traces".to_owned()],
+        })
+    );
+}
+
 /// Given `victoria-logs` and the Deployment that the operator made from its `VLSingle`, when
 /// `victoria-logs` is removed, then the removal is done only when the Deployment is gone too, so
 /// the removal of the operator that follows is not refused.
@@ -471,6 +500,30 @@ fn a_removal_finds_no_users_of_a_crd_that_is_gone() {
     });
     let removal = plan(&cluster, Action::Remove, "keda-http-add-on", &Values::new()).unwrap();
     assert!(removal.ours);
+}
+
+/// Removing a manifest release must keep its CRDs and all their custom resources.
+#[test]
+fn a_removal_keeps_a_crd_the_engine_applied() {
+    let cluster = k3s(true);
+    let id = "system-upgrade-controller";
+    let install = plan(&cluster, Action::Install, id, &Values::new()).unwrap();
+    write(&cluster, &install, &[id]);
+
+    let removal = plan(&cluster, Action::Remove, id, &Values::new()).unwrap();
+    assert!(
+        removal
+            .leftovers
+            .iter()
+            .any(|l| l == "customresourcedefinitions/plans.upgrade.cattle.io")
+    );
+    assert!(
+        removal
+            .steps
+            .iter()
+            .flat_map(|s| &s.writes)
+            .all(|w| kind(&w.object) != CustomResourceDefinition::KIND)
+    );
 }
 
 /// Given `crowdsec` installed with its values in Traefik's chart, when its removal is planned,

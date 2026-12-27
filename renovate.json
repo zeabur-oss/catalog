@@ -247,8 +247,9 @@
       "automerge": false
     },
     {
-      "description": "Zeabur's own charts and images: zeabur-oss releases them and the merge queue's e2e tests each one, so they automerge before 1.0 and without the seven-day wait",
+      "description": "Zeabur's own charts, CRDs and images: zeabur-oss releases them and the merge queue's e2e tests each one, so they automerge before 1.0 and without the seven-day wait",
       "matchPackageNames": [
+        "zeabur-oss/builder",
         "/^ghcr\\.io/zeabur-oss//"
       ],
       "automerge": true,

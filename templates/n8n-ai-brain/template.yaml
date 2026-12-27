@@ -147,16 +147,16 @@ security:
     - risk: >-
         The runners execute workflow code and have no sign-in of their own.
       mitigation: >-
-        They have a NetworkPolicy that accepts no incoming connections and lets
-        them reach only n8n and DNS. It is the only NetworkPolicy in the
-        template. Namespace isolation covers everything else.
+        The runners' NetworkPolicy lets them reach only n8n and DNS.
+        Zeabur OSS allows incoming connections from every service in the
+        project. Use a project where you trust every service.
       locales:
         zh-TW:
           risk: "執行器會執行工作流程的程式碼，本身沒有登入驗證。"
-          mitigation: "它們有一條 NetworkPolicy，不接受任何進來的連線，只讓它們連到 n8n 和 DNS。這是範本裡唯一的 NetworkPolicy，其他部分靠命名空間隔離。"
+          mitigation: "NetworkPolicy 只讓執行器連到 n8n 和 DNS。Zeabur 開源版允許同一個專案的所有服務連入。請只部署在所有服務都可信任的專案裡。"
         zh-CN:
           risk: "执行器会运行工作流的代码，本身没有登录验证。"
-          mitigation: "它们有一条 NetworkPolicy，不接受任何进来的连接，只让它们连到 n8n 和 DNS。这是模板里唯一的 NetworkPolicy，其他部分靠命名空间隔离。"
+          mitigation: "NetworkPolicy 只让执行器连接 n8n 和 DNS。Zeabur 开源版允许同一个项目的所有服务连入。请只部署在所有服务都可信的项目中。"
     - risk: >-
         The database pods (CloudNativePG) need Kubernetes API permissions.
       mitigation: >-

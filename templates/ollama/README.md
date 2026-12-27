@@ -2,12 +2,12 @@
 
 [Ollama](https://github.com/ollama/ollama) runs large language models and serves them through an HTTP API.
 
-This template runs one Ollama on the CPU, with a 50 GiB volume for models. It has no domain, no web page and no sign-in. Only Pods you allow, in the same namespace, can reach its API. No model is preloaded.
+This template runs one Ollama on the CPU, with a 50 GiB volume for models. It has no domain, no web page and no sign-in. No model is preloaded. Every service in the same project can use the API, so deploy it only in a project where you trust every service. Other projects can connect only if you allow them in the project's settings.
 
 ## Getting started
 
 1. In Zeabur OSS, open the `ollama` service. When **Overview** shows its replica as ready, the service is up. It has no domain.
-2. Other workloads reach Ollama at Service `ollama`, port `11434`, for example `http://ollama:11434`. The template allows only Pods in the same namespace that carry this label:
+2. From a service in the same project, connect to `http://ollama:11434`. If the project isn't isolated from other projects, the client's Pod also needs this label:
 
    ```yaml
    templates.zeabur.com/ollama-client: "true"
@@ -48,7 +48,7 @@ See [CLI reference](https://docs.ollama.com/cli) in the Ollama docs.
 
 ### A connection from a Pod times out
 
-The Pod needs both labels from Getting started. Check the labels of the Pod that fails, and add the missing one to the Pod template of that workload.
+Check that the client is in the same project and uses `http://ollama:11434`. If the project isn't isolated from other projects, also check that the client's Pod has the label from Getting started.
 
 ### A model is slow or does not load
 

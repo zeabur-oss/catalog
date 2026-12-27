@@ -78,15 +78,14 @@ security:
   summary: >-
     LangBot and its plugin runtime run as UID 1000 with a read-only
     filesystem, no Kubernetes token and all extra system privileges removed.
-    The control connection between them needs a generated token, and a
-    NetworkPolicy lets only LangBot reach the plugin runtime. The
+    The control connection between them needs a generated token. The
     administrator exists before the web UI takes traffic. Outbound traffic is
     not limited, and usage reports to LangBot are off.
   locales:
     zh-TW:
-      summary: "LangBot 和外掛執行環境都以 UID 1000 執行，檔案系統唯讀，沒有 Kubernetes 權杖，也拿掉了所有額外的系統權限。兩者之間的控制連線需要自動產生的權杖，NetworkPolicy 也只讓 LangBot 連到外掛執行環境。網頁介面開始接收流量之前，管理員就已經建好。對外連線沒有限制，回報給 LangBot 的使用數據已關閉。"
+      summary: "LangBot 和外掛執行環境都以 UID 1000 執行，檔案系統唯讀，沒有 Kubernetes 權杖，也拿掉了所有額外的系統權限。兩者之間的控制連線需要自動產生的權杖。網頁介面開始接收流量之前，管理員就已經建好。對外連線沒有限制，回報給 LangBot 的使用數據已關閉。"
     zh-CN:
-      summary: "LangBot 和插件运行环境都以 UID 1000 运行，文件系统只读，没有 Kubernetes 令牌，也去掉了所有额外的系统权限。两者之间的控制连接需要自动生成的令牌，NetworkPolicy 也只让 LangBot 访问插件运行环境。网页界面开始接收流量之前，管理员就已经建好。对外连接没有限制，向 LangBot 回报的使用数据已关闭。"
+      summary: "LangBot 和插件运行环境都以 UID 1000 运行，文件系统只读，没有 Kubernetes 令牌，也去掉了所有额外的系统权限。两者之间的控制连接需要自动生成的令牌。网页界面开始接收流量之前，管理员就已经建好。对外连接没有限制，向 LangBot 回报的使用数据已关闭。"
   risks:
     - risk: On an empty instance, the first visitor of the web UI creates the administrator.
       mitigation: >-
@@ -106,15 +105,16 @@ security:
         bots you have configured.
       mitigation: >-
         Only the administrator can install plugins. Install the ones you trust.
-        The plugin runtime runs in its own Pod without LangBot's data volume,
-        and a NetworkPolicy lets only the LangBot Pod connect to it.
+        The plugin runtime runs in its own Pod without LangBot's data volume.
+        Its NetworkPolicy allows LangBot to connect. Zeabur OSS also allows
+        every other service in the project to connect. Keep the token private.
       locales:
         zh-TW:
           risk: "外掛是在外掛執行環境裡執行的第三方程式。安裝外掛時會下載外掛本身和它的 Python 套件，外掛也能使用你設定好的模型和機器人。"
-          mitigation: "只有管理員能安裝外掛，請只安裝你信任的外掛。外掛執行環境跑在獨立的 Pod 裡，不會掛載 LangBot 的資料磁碟區，NetworkPolicy 也只讓 LangBot 的 Pod 連進來。"
+          mitigation: "只有管理員能安裝外掛，請只安裝你信任的外掛。外掛執行環境跑在獨立的 Pod 裡，不會掛載 LangBot 的資料磁碟區。NetworkPolicy 允許 LangBot 連入，Zeabur 開源版也允許同一個專案的其他服務連入。請保管好權杖。"
         zh-CN:
           risk: "插件是在插件运行环境里运行的第三方代码。安装插件时会下载插件本身和它的 Python 包，插件也能使用你配置好的模型和机器人。"
-          mitigation: "只有管理员能安装插件，请只安装你信任的插件。插件运行环境跑在独立的 Pod 里，不会挂载 LangBot 的数据卷，NetworkPolicy 也只让 LangBot 的 Pod 连进来。"
+          mitigation: "只有管理员能安装插件，请只安装你信任的插件。插件运行环境跑在独立的 Pod 里，不会挂载 LangBot 的数据卷。NetworkPolicy 允许 LangBot 连入，Zeabur 开源版也允许同一个项目的其他服务连入。请保管好令牌。"
     - risk: The sandbox that runs commands for agents is off, so agent tools that execute code in it are not available.
       mitigation: >-
         The sandbox needs the container runtime socket of the node, which a
