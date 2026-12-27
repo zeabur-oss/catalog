@@ -2,12 +2,12 @@
 
 這個範本跑一個無頭 Chrome，讓 [OpenClaw](https://docs.openclaw.ai/tools/browser/remote) 或其他服務透過 Chrome DevTools 協定（CDP）操作。
 
-這個瀏覽器只給單一可信任的擁有者使用。它沒有網頁，不用登入，也沒有權杖。只有同一個專案裡帶有標籤 `templates.zeabur.com/openclaw-browser-sandbox-client: "true"` 的 Pod 連得進來。
+這個瀏覽器只給單一可信任的擁有者使用。它沒有網頁，不用登入，也沒有權杖。同一個專案的所有服務都能控制瀏覽器，所以請只部署在所有服務都可信任的專案裡。除非你在這個專案的設定裡允許，其他專案都連不進來。
 
 ## 開始使用
 
 1. 在 Zeabur 開源版打開 `openclaw-sandbox-browser` 服務。**概覽**顯示副本已就緒，服務就啟動好了。它沒有網域。
-2. OpenClaw 範本的 Pod 已經帶有用戶端標籤。其他用戶端 Pod 要在 Pod 範本加上：
+2. 如果專案沒有和其他專案隔離，用戶端的 Pod 需要這個標籤。OpenClaw 範本的 Pod 已經有了：
 
    ```yaml
    templates.zeabur.com/openclaw-browser-sandbox-client: "true"
@@ -18,7 +18,7 @@
    http://openclaw-sandbox-browser:9222
    ```
 
-   沒有這個標籤的 Pod 會被擋下來。這裡沒有自動產生的機密變數，所以能連進來的對象都能完全控制瀏覽器。
+   連得進來的人都能完全控制瀏覽器。
 
 ## 設定
 
@@ -48,4 +48,4 @@
 
 ### 用戶端連不上
 
-網路政策只放行帶有用戶端標籤的 Pod，而且只開 9222 連接埠。確認用戶端在同一個專案裡，而且帶有開始使用裡的標籤。詳見 [Remote and hosted browsers](https://docs.openclaw.ai/tools/browser/remote)。
+確認用戶端在同一個專案裡，位址是 `http://openclaw-sandbox-browser:9222`。如果專案沒有和其他專案隔離，也要確認用戶端的 Pod 有「開始使用」裡的標籤。詳見 [Remote and hosted browsers](https://docs.openclaw.ai/tools/browser/remote)。

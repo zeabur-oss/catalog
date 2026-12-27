@@ -10,6 +10,8 @@ VictoriaMetrics 保存叢集的指標歷史，並評估警示規則。每 30 秒
 
 在 Zeabur 開源版，服務的**用量**分頁會顯示 VictoriaMetrics 保存的用量歷史。詳見[查看日誌、事件與用量，開啟終端機](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/logs-terminal/#看用量)。到**叢集** → **通知**新增管道並傳送測試，詳見[把叢集警示送到通知管道](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/notifications/)。
 
+刪除指標需要金鑰。用 `kubectl -n observability get secret vmsingle-admin-key -o jsonpath='{.data.key}' | base64 -d` 讀取金鑰，再透過 `authKey` 參數傳入。
+
 ### 選擇磁碟區的儲存類別
 
 歷史磁碟區使用叢集的預設儲存類別。要改用其他類別，請在安裝前選擇**儲存類別**。有 Longhorn 的叢集適合用 `longhorn-local`：它只在執行儲存服務的節點上保留一份副本，所以持續的寫入不經過網路，遺失的指標也會再抓取。這個設定只套用到新的磁碟區，既有的磁碟區保留原本的類別。

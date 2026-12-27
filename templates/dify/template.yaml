@@ -256,12 +256,12 @@ inputs:
           - {op: replace, path: /spec/template/spec/containers/0/env/59/value, value: $value}
 
 security:
-  summary: "The application, Dragonfly, gateway and proxy pods are restricted. The sandbox gets a narrow, justified exception to the baseline policy. The sandbox and the proxy have no sign-in, so NetworkPolicies limit who can call them: the sandbox can reach only the proxy and DNS. Other outbound traffic is not limited. Secrets are generated, ingress uses TLS, and PostgreSQL/pgvector and Dragonfly are run by operators."
+  summary: "The application, Dragonfly, gateway and proxy pods are restricted. The sandbox gets a narrow, justified exception to the baseline policy. Every service in the project can reach the sandbox and the proxy. The sandbox can reach only the proxy and DNS. Other outbound traffic is not limited. Secrets are generated, ingress uses TLS, and PostgreSQL/pgvector and Dragonfly are run by operators."
   locales:
     zh-TW:
-      summary: "應用程式、Dragonfly、閘道和代理的 Pod 都是受限的。沙盒只拿到一個有理由的小例外，使用基準等級的政策。沙盒和代理沒有登入機制，所以用 NetworkPolicy 限制誰能呼叫它們：沙盒只能連到代理和 DNS。其他對外連線沒有限制。機密都是自動產生的，Ingress 使用 TLS，PostgreSQL/pgvector 和 Dragonfly 由 operator 管理。"
+      summary: "應用程式、Dragonfly、閘道和代理的 Pod 都是受限的。沙盒只拿到一個有理由的小例外，使用基準等級的政策。同一個專案的所有服務都能連到沙盒和代理。沙盒只能連到代理和 DNS。其他對外連線沒有限制。機密都是自動產生的，Ingress 使用 TLS，PostgreSQL/pgvector 和 Dragonfly 由 operator 管理。"
     zh-CN:
-      summary: "应用、Dragonfly、网关和代理的 Pod 都是受限的。沙箱只拿到一个有理由的小例外，使用基线级别的策略。沙箱和代理没有登录机制，所以用 NetworkPolicy 限制谁能调用它们：沙箱只能访问代理和 DNS。其他对外连接没有限制。机密都是自动生成的，Ingress 使用 TLS，PostgreSQL/pgvector 和 Dragonfly 由 operator 管理。"
+      summary: "应用、Dragonfly、网关和代理的 Pod 都是受限的。沙箱只拿到一个有理由的小例外，使用基线级别的策略。同一个项目的所有服务都能连接沙箱和代理。沙箱只能访问代理和 DNS。其他对外连接没有限制。机密都是自动生成的，Ingress 使用 TLS，PostgreSQL/pgvector 和 Dragonfly 由 operator 管理。"
   risks:
     - risk: "The Dragonfly engine uses the BUSL-1.1 license, which is source-available. Its Additional Use Grant excludes offering Dragonfly to third parties as a hosted or managed service or as an in-memory data store product."
       mitigation: "The template description names the license. Use it only within the pinned license grant, or get a separate license. The Apache-2.0 operator does not change the engine's license. The pinned engine version changes to Apache-2.0 on 2030-11-01."
@@ -318,14 +318,14 @@ security:
           risk: "Dify 的许可限制你开多个工作区，也限制修改前端的品牌标识。"
           mitigation: "模板说明里有写明许可证。除非取得上游的书面许可，否则只使用一个工作区。前端镜像没有被修改，所以品牌标识都保留着。"
     - risk: "The sandbox runs code that other people write, and the SSRF proxy has no sign-in. A pod in the same namespace could call either one."
-      mitigation: "Each has an ingress NetworkPolicy that lets in only the Dify API, worker and beat pods. The sandbox can also reach only the proxy and DNS. These are the only NetworkPolicies in the template. Namespace isolation covers everything else."
+      mitigation: "The template's NetworkPolicies allow Dify to connect. Zeabur OSS also allows every other service in the project to connect. Use a project where you trust every service. The sandbox can reach only the proxy and DNS."
       locales:
         zh-TW:
           risk: "沙盒會執行別人寫的程式，SSRF 代理又沒有登入機制。同一個命名空間裡的任何 Pod 都有可能呼叫它們。"
-          mitigation: "兩者各有一條 ingress NetworkPolicy，只放行 Dify 的 API、worker 和 beat Pod 進來。沙盒也只能連到代理和 DNS。範本裡只有這幾條 NetworkPolicy，其餘的部分靠命名空間隔離。"
+          mitigation: "範本的 NetworkPolicy 允許 Dify 連入，Zeabur 開源版也允許同一個專案的其他服務連入。請只部署在所有服務都可信任的專案裡。沙盒只能連到代理和 DNS。"
         zh-CN:
           risk: "沙箱会运行别人写的代码，SSRF 代理又没有登录机制。同一个命名空间里的任何 Pod 都有可能调用它们。"
-          mitigation: "两者各有一条 ingress NetworkPolicy，只放行 Dify 的 API、worker 和 beat Pod 进来。沙箱也只能访问代理和 DNS。模板里只有这几条 NetworkPolicy，其余的部分靠命名空间隔离。"
+          mitigation: "模板的 NetworkPolicy 允许 Dify 连入，Zeabur 开源版也允许同一个项目的其他服务连入。请只部署在所有服务都可信的项目中。沙箱只能访问代理和 DNS。"
     - risk: "The code runner needs root to set up a chroot and to switch to a unique identity for each run."
       mitigation: "This is the only exception to the baseline policy. It gets minimal capabilities, RuntimeDefault, and the upstream inner seccomp filter. It also has a generated API key, a pod with no database credentials, egress to the proxy only, and bounded resources."
       locales:
@@ -353,3 +353,18 @@ security:
         zh-CN:
           risk: "PostgreSQL 的管理程序（CloudNativePG instance manager）需要 Kubernetes API 的部分权限。"
           mitigation: "使用目录里的 operator 和它权限受限的服务账号。"
+    - risk: >-
+        The admin port of the template's Dragonfly, 9999, has no password.
+        Zeabur OSS lets every service in the project reach it. KubeSolo
+        enforces no NetworkPolicy, so there every Pod in the cluster can
+        reach it.
+      mitigation: >-
+        Use a project where you trust every service. On KubeSolo, run only
+        workloads you trust in the same cluster.
+      locales:
+        zh-TW:
+          risk: "範本附的 Dragonfly 有一個管理連接埠 9999，不需要密碼。Zeabur 開源版讓同一個專案的所有服務都能連到它。KubeSolo 不執行 NetworkPolicy，所以在 KubeSolo 上，叢集裡的所有 Pod 都能連到它。"
+          mitigation: "請只部署在所有服務都可信任的專案裡。在 KubeSolo 上，同一個叢集只執行你信任的工作負載。"
+        zh-CN:
+          risk: "模板附带的 Dragonfly 有一个管理端口 9999，不需要密码。Zeabur 开源版让同一个项目的所有服务都能连接它。KubeSolo 不执行 NetworkPolicy，所以在 KubeSolo 上，集群里的所有 Pod 都能连接它。"
+          mitigation: "请只部署在所有服务都可信的项目中。在 KubeSolo 上，同一个集群只运行你信任的工作负载。"

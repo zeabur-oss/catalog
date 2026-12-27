@@ -95,15 +95,17 @@ security:
           mitigation: "限制谁能读取这个机密。想改用哈希值，就在终端执行 vaultwarden hash，再把生成的 PHC 字符串存进机密。"
     - risk: The admin page is public through the Ingress.
       mitigation: >-
-        It needs the 43-character admin token. To remove the page, delete the
-        ADMIN_TOKEN variable after you have invited your users.
+        It needs the 43-character admin token. To close the page, remove the
+        ADMIN_TOKEN variable after you have invited your users. If you have
+        ever saved settings on the admin page, also empty the token in
+        /data/config.json, as the README shows.
       locales:
         zh-TW:
           risk: "管理頁面透過 Ingress 對外公開。"
-          mitigation: "進去需要 43 個字元的管理員權杖。邀請完使用者之後，刪掉 ADMIN_TOKEN 變數，就能把這個頁面關掉。"
+          mitigation: "進去需要 43 個字元的管理員權杖。邀請完使用者之後，移除 ADMIN_TOKEN 變數就能關閉這個頁面。如果在管理頁面儲存過設定，還要清空 /data/config.json 裡的權杖，做法寫在 README。"
         zh-CN:
           risk: "管理页面通过 Ingress 对外公开。"
-          mitigation: "进去需要 43 个字符的管理员令牌。邀请完用户之后，删掉 ADMIN_TOKEN 变量，就能把这个页面关掉。"
+          mitigation: "进去需要 43 个字符的管理员令牌。邀请完用户之后，移除 ADMIN_TOKEN 变量就能关闭这个页面。如果在管理页面保存过设置，还要清空 /data/config.json 里的令牌，做法写在 README。"
     - risk: >-
         No SMTP server is set up, so invitation emails, two-factor emails and
         emergency access emails are not sent.

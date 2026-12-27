@@ -124,11 +124,11 @@
     },
     {
       "id": "victoria-metrics",
-      "sourceDigest": "h1:Df6PTyKIJp6AMhamf3r5BQBlV9iZikanIMyFVZCLfuY="
+      "sourceDigest": "h1:Cd9s4s5FP1ioMUbZFyGlRPPeGSntvLQ0qmr0wt/9Nn8="
     },
     {
       "id": "victoria-metrics-operator",
-      "sourceDigest": "h1:GImwR4DZkW/exW7zAPuut6NXqILv75LnsS/HzoNQes0="
+      "sourceDigest": "h1:ONcvS98MpJQ4Sa6Dn8wgs4n1Mln5Yxojk3aBlwRuGOI="
     },
     {
       "id": "zeabur-builder",

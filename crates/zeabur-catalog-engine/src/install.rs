@@ -1261,6 +1261,38 @@ mod tests {
     }
 
     #[test]
+    fn a_victoria_metrics_upgrade_creates_a_missing_admin_key_and_keeps_an_existing_one() {
+        let id = "victoria-metrics";
+        let path = "observability/vmsingle-admin-key/key";
+        let snapshot = crate::snapshot::fixture::snapshot();
+        let (empty, packaged) = (BTreeSet::new(), BTreeMap::new());
+        let target = Target {
+            components: &set(&[id, "victoria-metrics-operator"]),
+            written: &set(&[id]),
+            ..bare(&empty, &packaged)
+        };
+        let upgrade = |kept: &Values| {
+            let inputs = Inputs { kept, ..none() };
+            install(&snapshot, id, &target, &manifests(), inputs).unwrap()
+        };
+
+        let first = upgrade(&NO_VALUES);
+        assert_eq!(first.missing(), None);
+        assert_eq!(state(&first, path), InputState::Generated);
+        let key = &secret(&first, "vmsingle-admin-key")["key"];
+        assert_eq!(key, &"ab".repeat(32));
+        let chart = desired_of(&first, HelmChart::KIND).unwrap();
+        assert!(!chart.object.data.to_string().contains(key));
+        assert_eq!(layer_written(&first), None);
+
+        let kept = settings_of(id, &[], &[(path, "existing")]);
+        let again = upgrade(&kept);
+        assert_eq!(state(&again, path), InputState::Kept);
+        assert_eq!(secret(&again, "vmsingle-admin-key")["key"], "existing");
+        assert_eq!(chart_of(&again).spec, chart_of(&first).spec);
+    }
+
+    #[test]
     fn an_inline_release_input_patches_its_object_and_is_kept_in_an_annotation() {
         let (capabilities, components) = (BTreeSet::new(), set(&["victoria-metrics-operator"]));
         let (written, packaged) = (BTreeSet::new(), BTreeMap::new());

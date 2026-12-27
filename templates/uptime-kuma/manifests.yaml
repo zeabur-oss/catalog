@@ -64,6 +64,12 @@ spec:
           value: sqlite
         - name: UPTIME_KUMA_ENABLE_EMBEDDED_MARIADB
           value: '0'
+        - name: INITIAL_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: uptime-kuma-secrets
+              key: admin-password
+              optional: true
         - name: HOME
           value: /home/node
         volumeMounts:
@@ -73,6 +79,26 @@ spec:
           mountPath: /tmp
         - name: cache
           mountPath: /home/node/.cache
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - node
+              - -e
+              - |
+                const { io } = require("socket.io-client");
+                const socket = io("http://127.0.0.1:3001");
+                setTimeout(() => process.exit(1), 420000);
+                socket.once("info", () => {
+                  socket.emit("needSetup", needed => {
+                    if (needed === false) process.exit(0);
+                    const password = process.env.INITIAL_ADMIN_PASSWORD;
+                    if (needed !== true || !password) process.exit(1);
+                    socket.emit("setup", "admin", password, result => {
+                      process.exit(result?.ok === true ? 0 : 1);
+                    });
+                  });
+                });
         startupProbe:
           httpGet:
             path: /

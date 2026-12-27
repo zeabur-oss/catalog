@@ -74,6 +74,15 @@ inputs:
     patches:
       - release: k8s-stack
         patch: [{op: add, path: /vmsingle/spec/storage/storageClassName, value: $value}]
+  - name: adminKey
+    label: Admin key
+    description: Deleting metrics needs this key.
+    locales:
+      zh-TW: {label: 管理金鑰, description: "刪除指標需要這把金鑰。"}
+      zh-CN: {label: 管理密钥, description: "删除指标需要这个密钥。"}
+    schema: {type: string}
+    secretRef: {name: vmsingle-admin-key, key: key, namespace: observability}
+    generate: {type: random, bytes: 32, encoding: hex}
 
 releases:
   - name: k8s-stack
@@ -362,7 +371,13 @@ releases:
             requests: {cpu: 10m, memory: 64Mi}
             limits: {memory: 128Mi}
       vmsingle:
+        # Read the admin key from the mounted Secret to keep it out of Helm values.
         spec:
+          secrets: [vmsingle-admin-key]
+          extraArgs:
+            deleteAuthKey: file:///etc/vm/secrets/vmsingle-admin-key/key
+            metricNamesStatsResetAuthKey: file:///etc/vm/secrets/vmsingle-admin-key/key
+            search.resetCacheAuthKey: file:///etc/vm/secrets/vmsingle-admin-key/key
           # local-path ignores the size.
           storage:
             resources:

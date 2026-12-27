@@ -1,6 +1,6 @@
 {
   "id": "victoria-metrics",
-  "sourceDigest": "h1:Df6PTyKIJp6AMhamf3r5BQBlV9iZikanIMyFVZCLfuY=",
+  "sourceDigest": "h1:Cd9s4s5FP1ioMUbZFyGlRPPeGSntvLQ0qmr0wt/9Nn8=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v4",
     "contributes": [
@@ -73,6 +73,40 @@
         }
       },
       {
+        "description": "The size of the metrics volume, such as 5Gi. An existing volume can grow only if its storage class allows it. Longhorn does, local-path does not. It can never shrink.",
+        "label": "Disk size",
+        "locales": {
+          "zh-CN": {
+            "description": "指标卷的大小，例如 5Gi。已经创建的卷只能扩大，不能缩小，而且存储类要支持扩容：Longhorn 可以，local-path 不行。",
+            "label": "磁盘大小"
+          },
+          "zh-TW": {
+            "description": "指標磁碟區的大小，例如 5Gi。已經建立的磁碟區只能加大，不能縮小，而且儲存類別要支援擴充：Longhorn 可以，local-path 不行。",
+            "label": "磁碟大小"
+          }
+        },
+        "name": "storage",
+        "patches": [
+          {
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/vmsingle/spec/storage/resources/requests/storage",
+                "value": "$value"
+              }
+            ],
+            "release": "k8s-stack"
+          }
+        ],
+        "required": false,
+        "schema": {
+          "default": "5Gi",
+          "maxLength": 8,
+          "pattern": "^[1-9][0-9]{0,5}(Gi|Ti)$",
+          "type": "string"
+        }
+      },
+      {
         "description": "The most memory the metrics store may use, such as 512Mi or 1Gi. Raise it when the store restarts with OOMKilled.",
         "label": "Memory limit",
         "locales": {
@@ -137,6 +171,34 @@
           "maxLength": 253,
           "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
           "type": "string"
+        }
+      },
+      {
+        "description": "Deleting metrics needs this key.",
+        "generate": {
+          "bytes": 32,
+          "encoding": "hex",
+          "type": "random"
+        },
+        "label": "Admin key",
+        "locales": {
+          "zh-CN": {
+            "description": "删除指标需要这个密钥。",
+            "label": "管理密钥"
+          },
+          "zh-TW": {
+            "description": "刪除指標需要這把金鑰。",
+            "label": "管理金鑰"
+          }
+        },
+        "name": "adminKey",
+        "schema": {
+          "type": "string"
+        },
+        "secretRef": {
+          "key": "key",
+          "name": "vmsingle-admin-key",
+          "namespace": "observability"
         }
       }
     ],
@@ -796,6 +858,11 @@
           },
           "vmsingle": {
             "spec": {
+              "extraArgs": {
+                "deleteAuthKey": "file:///etc/vm/secrets/vmsingle-admin-key/key",
+                "metricNamesStatsResetAuthKey": "file:///etc/vm/secrets/vmsingle-admin-key/key",
+                "search.resetCacheAuthKey": "file:///etc/vm/secrets/vmsingle-admin-key/key"
+              },
               "resources": {
                 "limits": {
                   "memory": "512Mi"
@@ -806,6 +873,9 @@
                 }
               },
               "retentionPeriod": "7d",
+              "secrets": [
+                "vmsingle-admin-key"
+              ],
               "storage": {
                 "resources": {
                   "requests": {

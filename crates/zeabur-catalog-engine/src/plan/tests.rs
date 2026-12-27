@@ -395,6 +395,35 @@ fn a_removal_is_refused_while_another_component_needs_it() {
     assert!(add_on.ours);
 }
 
+#[test]
+fn a_vtsingle_in_another_namespace_prevents_operator_removal() {
+    let traces = served(
+        "operator.victoriametrics.com",
+        "v1",
+        "vtsingles",
+        "VTSingle",
+        true,
+    );
+    let cluster = k3s_serving(true, vec![traces.clone()]);
+    let id = "victoria-metrics-operator";
+    let install = plan(&cluster, Action::Install, id, &Values::new()).unwrap();
+    write(&cluster, &install, &[id]);
+    cluster.put(
+        &api_resource(&traces),
+        object(json!({
+            "apiVersion": "operator.victoriametrics.com/v1", "kind": "VTSingle",
+            "metadata": {"namespace": "another", "name": "traces"}
+        })),
+    );
+    assert_eq!(
+        plan(&cluster, Action::Remove, id, &Values::new()),
+        Err(PlanError::InUse {
+            component: id.to_owned(),
+            users: vec!["VTSingle another/traces".to_owned()],
+        })
+    );
+}
+
 /// Given `victoria-logs` and the Deployment that the operator made from its `VLSingle`, when
 /// `victoria-logs` is removed, then the removal is done only when the Deployment is gone too, so
 /// the removal of the operator that follows is not refused.

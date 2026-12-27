@@ -23,6 +23,16 @@
 
 在服務的**變數**分頁按**編輯**，再按 `ADMIN_TOKEN` 下方的**到機密變數修改**。填入新的 `admin-token`，按**加入變更**，再按**儲存**。在跳出的視窗按**一併重新啟動**，然後套用變更。這個權杖就是管理頁面的密碼。如果你在管理頁面儲存過設定，權杖也會一起存下來，並取代機密變數裡的值。這時請改在管理頁面修改 **Admin token/Argon2 PHC**。詳見 [Enabling admin page](https://github.com/dani-garcia/vaultwarden/wiki/Enabling-admin-page)。
 
+### 關閉管理頁面
+
+在服務的**變數**分頁移除 `ADMIN_TOKEN`，然後套用變更。如果你沒有在管理頁面儲存過設定，頁面這時就關閉了。
+
+如果儲存過，權杖也會留在 `/data/config.json`，頁面還是開著。請按服務頁上方的**終端機**，用這個指令清空權杖，再按**重新啟動**：
+
+```sh
+sed -i 's/"admin_token": *"[^"]*"/"admin_token": ""/' /data/config.json
+```
+
 ## 疑難排解
 
 ### 頁面顯示 502 或打不開

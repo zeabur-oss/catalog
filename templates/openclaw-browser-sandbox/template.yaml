@@ -22,15 +22,16 @@ metadata:
 security:
   summary: >-
     This is a private browser for one owner. It runs without root rights, with
-    a read-only filesystem, no extra privileges and no API token. Only Pods with
-    its client label can reach it. Outbound traffic is not limited. Upstream turns
-    off Chromium's built-in renderer sandbox, so a hostile web page can take
-    over the browser pod.
+    a read-only filesystem, no extra privileges and no API token. It has no
+    sign-in. Every service in the same project can control the browser. Other
+    projects can connect only if you allow them in the project's settings.
+    Outbound traffic is not limited. Upstream turns off Chromium's built-in
+    renderer sandbox, so a hostile web page can take over the browser pod.
   locales:
     zh-TW:
-      summary: "這是給單一擁有者用的私人瀏覽器。它不用 root 權限執行，檔案系統唯讀，沒有額外權限，也沒有 API 權杖。只有帶它的用戶端標籤的 Pod 連得進來。往外的網路流量沒有限制。上游把 Chromium 內建的渲染沙箱關掉了，所以惡意網頁可以接管瀏覽器 Pod。"
+      summary: "這是給單一擁有者用的私人瀏覽器。它不用 root 權限執行，檔案系統唯讀，沒有額外權限，也沒有 API 權杖。瀏覽器不用登入。同一個專案的所有服務都能控制瀏覽器。除非你在這個專案的設定裡允許，其他專案都連不進來。往外的網路流量沒有限制。上游把 Chromium 內建的渲染沙箱關掉了，所以惡意網頁可以接管瀏覽器 Pod。"
     zh-CN:
-      summary: "这是给单个所有者用的私人浏览器。它不用 root 权限运行，文件系统只读，没有额外权限，也没有 API 令牌。只有带它的客户端标签的 Pod 连得进来。向外的网络流量没有限制。上游把 Chromium 内置的渲染沙箱关掉了，所以恶意网页可以接管浏览器 Pod。"
+      summary: "这是给单个所有者用的私人浏览器。它不用 root 权限运行，文件系统只读，没有额外权限，也没有 API 令牌。浏览器不用登录。同一个项目的所有服务都能控制浏览器。除非你在这个项目的设置中允许，其他项目都连接不进来。向外的网络流量没有限制。上游把 Chromium 内置的渲染沙箱关掉了，所以恶意网页可以接管浏览器 Pod。"
   risks:
     - risk: >-
         A malicious web page can take over the Chromium process, which has no
@@ -55,16 +56,16 @@ security:
         The CDP port gives full control of the browser, and the proxy in front
         of it checks no password.
       mitigation: >-
-        There is no public Ingress or LoadBalancer. A NetworkPolicy lets in
-        only Pods in the same namespace with the label
-        templates.zeabur.com/openclaw-browser-sandbox-client=true, and only on
-        port 9222. The OpenClaw template sets this label. Anyone who can write pods or labels in that
-        namespace is trusted. The browser runs headless only, and VNC and noVNC
-        are turned off.
+        Use a project where you trust every service. The template's
+        NetworkPolicy allows Pods with
+        templates.zeabur.com/openclaw-browser-sandbox-client=true in the same
+        namespace, a label that the OpenClaw template sets. Zeabur OSS also
+        allows every other service in the project to connect. VNC and noVNC
+        are off.
       locales:
         zh-TW:
           risk: "CDP 連接埠可以完全控制瀏覽器，而前面的代理不會檢查任何密碼。"
-          mitigation: "沒有對外的 Ingress 或 LoadBalancer。NetworkPolicy 只放行同一個命名空間裡、帶有標籤 templates.zeabur.com/openclaw-browser-sandbox-client=true 的 Pod，而且只開 9222 連接埠。OpenClaw 模板會加上這個標籤。能在該命名空間建立 Pod 或改標籤的人都視為可信任。瀏覽器只以無頭模式執行，VNC 和 noVNC 都已關閉。"
+          mitigation: "請只部署在所有服務都可信任的專案裡。範本的 NetworkPolicy 允許同一個命名空間裡帶有 templates.zeabur.com/openclaw-browser-sandbox-client=true 的 Pod 連入，OpenClaw 範本會加上這個標籤。Zeabur 開源版也允許同一個專案的其他服務連入。VNC 和 noVNC 都已關閉。"
         zh-CN:
           risk: "CDP 端口可以完全控制浏览器，而前面的代理不会检查任何密码。"
-          mitigation: "没有对外的 Ingress 或 LoadBalancer。NetworkPolicy 只放行同一个命名空间里、带有标签 templates.zeabur.com/openclaw-browser-sandbox-client=true 的 Pod，而且只开 9222 端口。OpenClaw 模板会加上这个标签。能在该命名空间创建 Pod 或改标签的人都视为可信任。浏览器只以无头模式运行，VNC 和 noVNC 都已关闭。"
+          mitigation: "请只部署在所有服务都可信的项目中。模板的 NetworkPolicy 允许同一个命名空间里带有 templates.zeabur.com/openclaw-browser-sandbox-client=true 的 Pod 连入，OpenClaw 模板会加上这个标签。Zeabur 开源版也允许同一个项目的其他服务连入。VNC 和 noVNC 都已关闭。"
