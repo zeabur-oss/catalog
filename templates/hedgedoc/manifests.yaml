@@ -9,6 +9,10 @@ data:
     module.exports = {production: {db: {dialectOptions: {ssl: {ca}}}}};
   first-user.js: |
     const models = require('/hedgedoc/lib/models');
+    setTimeout(() => {
+      console.error('timed out waiting for HedgeDoc database setup');
+      process.exit(1);
+    }, 300000);
     const connect = async () => {
       for (;;) {
         try {

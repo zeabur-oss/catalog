@@ -66,7 +66,8 @@ to save the result.
    which changes `Cargo.toml` and `Cargo.lock` and lists the commits since that tag. The files that
    only this repository uses (`.github/`, `scripts/`, `CONTRIBUTING.md` and `renovate.json`) start
    no release. Review the list and the dependency table, and merge after the required checks pass.
-   Catalog has no changesets.
+   The change list and version update use one checkout of `main`. Catalog has no
+   changesets.
 2. The merge runs `.github/workflows/release.yml`. It runs `full` (`.github/workflows/e2e.yml`) on
    what is stale against the latest release's measurements. No other push to `main` starts these
    tests. When a job fails, it releases nothing and opens or updates the issue "The release failed"
@@ -90,7 +91,7 @@ say how to migrate in the pull request body.
   version. Nothing retries by itself, and there is no next version pull request until the version
   has its tag.
 - **A minor release.** Run `gh workflow run release-pr.yml -f version=v0.8.0`, then merge the version
-  pull request. Later pushes keep the version. It must be after the latest tag.
+  pull request. Later pushes keep the version in the proposed `Cargo.toml`. It must be after the latest tag.
 - **A rollback.** Run the Release workflow on the release tag to publish its API again:
   `gh workflow run release.yml --ref vX.Y.Z`. A tag before v0.7.1 has no such
   workflow; run its `pages.yml` instead: `gh workflow run pages --ref vX.Y.Z`.

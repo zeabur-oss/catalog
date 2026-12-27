@@ -21,7 +21,8 @@ case "${1:-all}" in
       exit 1
     fi
     shopt -s nullglob
-    shellcheck -x scripts/*.sh scripts/ci/*.sh scripts/hooks/pre-commit
+    shellcheck -x scripts/*.sh scripts/ci/*.sh scripts/ci/tests/*.sh scripts/hooks/pre-commit
+    for test in scripts/ci/tests/*.sh; do bash "$test"; done
     scripts/ci/patterns.sh
     jactionlint
     ;;

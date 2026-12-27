@@ -83,6 +83,7 @@ Every template in Zeabur Catalog must follow these rules. When you add or update
 - Every container, Job, and sidecar must have CPU and memory requests and limits.
 - Services that start slowly must use startup probes and readiness probes to stop receiving traffic. Use liveness probes only for states that a restart can fix. The template lint requires a readiness probe and a liveness probe on every container in `containers`, except in Jobs and CronJobs, so write the liveness probe to fail only in those states.
 - Services with multiple replicas must have a PodDisruptionBudget. Enable autoscaling only for services that support it.
+- Give each dependency wait a time limit. On timeout, name the dependency and exit with an error so Kubernetes can retry. Set `activeDeadlineSeconds` on the Job to limit all attempts together.
 
 ## Upgrades
 

@@ -46,9 +46,11 @@ spec:
         - /bin/sh
         - -ec
         - |
-          gitea migrate
-          if ! gitea admin user list --admin | awk '{print $2}' | grep -qx gitea_admin; then
-            gitea admin user create --admin --username gitea_admin \
+          echo "Setting up PostgreSQL at $GITEA__database__HOST"
+          timeout 300 gitea migrate
+          admins=$(timeout 60 gitea admin user list --admin)
+          if ! printf '%s\n' "$admins" | awk '{print $2}' | grep -qx gitea_admin; then
+            timeout 60 gitea admin user create --admin --username gitea_admin \
               --email "gitea_admin@$(DOMAIN)" --password "$ADMIN_PASSWORD" \
               --must-change-password=false
           fi

@@ -60,6 +60,15 @@ struct Cpu {
     usage_nano_cores: Option<f64>,
 }
 
+impl PodStats {
+    fn sample(&self) -> Option<Sample> {
+        Some(Sample {
+            memory: self.memory.as_ref()?.working_set_bytes? / 1_048_576.0,
+            cpu: self.cpu.as_ref()?.usage_nano_cores? / 1_000_000.0,
+        })
+    }
+}
+
 /// Uses names because the kubelet and API server give static Pods different UIDs.
 pub(crate) async fn names(client: &Client) -> Result<BTreeSet<PodKey>> {
     Ok(Api::<Pod>::all(client.clone())
@@ -93,37 +102,32 @@ pub(crate) async fn measure(
             .body(Vec::new())?;
             let summary: Summary = client.request(request).await?;
             samples.extend(summary.pods.into_iter().filter_map(|pod| {
+                let sample = pod.sample()?;
                 let key = (pod.pod_ref.namespace, pod.pod_ref.name);
-                (namespaces.contains(key.0.as_str()) && !before.contains(&key)).then(|| {
-                    (
-                        key,
-                        Sample {
-                            memory: pod
-                                .memory
-                                .and_then(|m| m.working_set_bytes)
-                                .unwrap_or_default()
-                                / 1_048_576.0,
-                            cpu: pod.cpu.and_then(|c| c.usage_nano_cores).unwrap_or_default()
-                                / 1_000_000.0,
-                        },
-                    )
-                })
+                (namespaces.contains(key.0.as_str()) && !before.contains(&key))
+                    .then_some((key, sample))
             }));
         }
         window.push(samples);
         if window.len() == WINDOW {
             if stable(&window) || Instant::now() >= end {
-                break;
+                let mut live = workloads(client, namespaces).await?;
+                live.retain(|key, _| !before.contains(key));
+                let result = fold(&window, &live);
+                if result.is_ok() || Instant::now() >= end {
+                    return result;
+                }
             }
             drop(window.remove(0));
         }
         sleep(Duration::from_secs(10)).await;
     }
-    let workloads = workloads(client, namespaces).await?;
-    Ok(fold(&window, &workloads))
 }
 
 fn stable(window: &[Samples]) -> bool {
+    if window.array_windows().any(|[a, b]| a.keys().ne(b.keys())) {
+        return false;
+    }
     let totals: Vec<_> = window
         .iter()
         .map(|sample| {
@@ -175,18 +179,27 @@ async fn workloads(
                 owner(object).map(|owner| (("Job".to_owned(), object.name_any()), owner))
             }))
             .collect();
-        result.extend(pods.items.iter().map(|pod| {
-            let name = pod.name_any();
-            let mut workload = owner(pod).unwrap_or_else(|| ("Pod".to_owned(), name.clone()));
-            let mut seen = BTreeSet::new();
-            while seen.insert(workload.clone()) {
-                let Some(parent) = parents.get(&workload) else {
-                    break;
-                };
-                workload.clone_from(parent);
-            }
-            (((*ns).to_owned(), name), workload)
-        }));
+        result.extend(
+            pods.items
+                .iter()
+                .filter(|pod| {
+                    pod.metadata.deletion_timestamp.is_none()
+                        && pod.status.as_ref().and_then(|s| s.phase.as_deref()) == Some("Running")
+                })
+                .map(|pod| {
+                    let name = pod.name_any();
+                    let mut workload =
+                        owner(pod).unwrap_or_else(|| ("Pod".to_owned(), name.clone()));
+                    let mut seen = BTreeSet::new();
+                    while seen.insert(workload.clone()) {
+                        let Some(parent) = parents.get(&workload) else {
+                            break;
+                        };
+                        workload.clone_from(parent);
+                    }
+                    (((*ns).to_owned(), name), workload)
+                }),
+        );
     }
     Ok(result)
 }
@@ -199,21 +212,24 @@ fn owner(resource: &impl ResourceExt) -> Option<Workload> {
         .map(|owner| (owner.kind.clone(), owner.name.clone()))
 }
 
-/// Only pods present in the final sample contribute to a workload.
-fn fold(window: &[Samples], workloads: &BTreeMap<PodKey, Workload>) -> Vec<PodUsage> {
+/// A Pod absent from the kubelet summary can still be running.
+fn fold(window: &[Samples], workloads: &BTreeMap<PodKey, Workload>) -> Result<Vec<PodUsage>> {
     let mut grouped: BTreeMap<_, Vec<Sample>> = BTreeMap::new();
-    for key in window.last().into_iter().flat_map(Samples::keys) {
+    for (key, workload) in workloads {
+        if !window.last().is_some_and(|sample| sample.contains_key(key)) {
+            return Err(format!(
+                "missing idle memory or CPU for {}/{} (Pod {}/{})",
+                workload.0, workload.1, key.0, key.1
+            )
+            .into());
+        }
         let samples: Vec<_> = window.iter().filter_map(|sample| sample.get(key)).collect();
-        let workload = workloads
-            .get(key)
-            .cloned()
-            .unwrap_or_else(|| ("Pod".to_owned(), key.1.clone()));
-        grouped.entry(workload).or_default().push(Sample {
+        grouped.entry(workload.clone()).or_default().push(Sample {
             memory: median_spread(samples.iter().map(|s| s.memory)).0,
             cpu: median_spread(samples.iter().map(|s| s.cpu)).0,
         });
     }
-    grouped
+    Ok(grouped
         .into_iter()
         .map(|((kind, workload), pods)| {
             let memory = median_spread(pods.iter().map(|s| s.memory)).0;
@@ -225,7 +241,7 @@ fn fold(window: &[Samples], workloads: &BTreeMap<PodKey, Workload>) -> Vec<PodUs
                 cpu: usage_quantity(cpu, "m"),
             }
         })
-        .collect()
+        .collect())
 }
 
 /// Rounds a measurement to its reporting unit before encoding it.
@@ -278,7 +294,8 @@ mod tests {
         let pods = fold(
             &window,
             &[(key("a"), deployment.clone()), (key("b"), deployment)].into(),
-        );
+        )
+        .unwrap();
         assert_eq!(
             pods,
             [PodUsage {
@@ -288,6 +305,46 @@ mod tests {
                 cpu: "3m".to_owned()
             }]
         );
+    }
+
+    #[test]
+    fn a_sample_needs_both_metrics_even_when_one_is_zero() {
+        let stats = |memory, cpu| PodStats {
+            pod_ref: PodRef {
+                namespace: "ns".into(),
+                name: "web".into(),
+            },
+            memory: Some(Memory {
+                working_set_bytes: memory,
+            }),
+            cpu: Some(Cpu {
+                usage_nano_cores: cpu,
+            }),
+        };
+        assert!(stats(None, Some(0.0)).sample().is_none());
+        assert!(stats(Some(0.0), None).sample().is_none());
+        let zero = stats(Some(0.0), Some(0.0)).sample().unwrap();
+        assert_eq!(usage_quantity(zero.cpu, "m"), "0");
+        assert_eq!(usage_quantity(zero.memory, "Mi"), "0");
+    }
+
+    #[test]
+    fn a_live_pod_needs_a_final_sample() {
+        let key = ("ns".to_owned(), "web".to_owned());
+        let workloads = BTreeMap::from([(key.clone(), ("Deployment".into(), "web".into()))]);
+        let first = BTreeMap::from([(key, Sample::default())]);
+        assert!(fold(&[first, BTreeMap::new()], &workloads).is_err());
+        assert_eq!(
+            fold(&[BTreeMap::new()], &BTreeMap::new()).unwrap(),
+            Vec::<PodUsage>::new()
+        );
+    }
+
+    #[test]
+    fn a_missing_pod_is_not_a_stable_zero() {
+        let key = ("ns".to_owned(), "web".to_owned());
+        let samples = BTreeMap::from([(key, Sample::default())]);
+        assert!(!stable(&[samples, BTreeMap::new()]));
     }
 
     #[test]

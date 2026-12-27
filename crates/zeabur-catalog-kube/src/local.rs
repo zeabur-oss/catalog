@@ -88,7 +88,15 @@ pub fn manifest(cache: &Path, offline: bool, url: &str) -> Result<Vec<u8>, Strin
             cache.display()
         ));
     }
-    // curl waits 1, 2, 4 ... 64 s between the tries, about two minutes together.
+    fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    // curl can rewind a file between attempts, but not a pipe.
+    let temporary =
+        tempfile::NamedTempFile::new_in(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let failure = |detail: &str| {
+        format!(
+            "cannot fetch {url} (120 s per attempt, 150 s retry window): {detail}. Check connectivity and retry zeabur-catalog fetch with the same catalog"
+        )
+    };
     let output = Command::new("curl")
         .args([
             "-fsSL",
@@ -100,24 +108,39 @@ pub fn manifest(cache: &Path, offline: bool, url: &str) -> Result<Vec<u8>, Strin
             "7",
             "--retry-max-time",
             "150",
-            "--",
-            url,
+            "--output",
         ])
+        .arg(temporary.path())
+        .args(["--", url])
         .output()
-        .map_err(|e| format!("curl {url}: {e}"))?;
+        .map_err(|e| failure(&e.to_string()))?;
     if !output.status.success() {
-        return Err(format!(
-            "curl {url}: {}",
-            String::from_utf8_lossy(&output.stderr)
-        ));
+        return Err(failure(String::from_utf8_lossy(&output.stderr).trim()));
     }
-    fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let mut temporary =
-        tempfile::NamedTempFile::new_in(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    std::io::Write::write_all(&mut temporary, &output.stdout)
-        .map_err(|e| format!("{}: {e}", file.display()))?;
+    let data = read(temporary.path())?;
     temporary
         .persist(&file)
         .map_err(|e| format!("{}: {e}", file.display()))?;
-    Ok(output.stdout)
+    Ok(data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_fetch_does_not_cache_the_error() {
+        let dir = tempfile::tempdir_in(".").unwrap();
+        let input = dir.path().canonicalize().unwrap().join("test.yaml");
+        let url = format!("file://{}", input.display());
+        let error = manifest(dir.path(), false, &url).unwrap_err();
+        assert!(
+            error.contains(&url) && error.contains("120") && error.contains("retry"),
+            "{error}"
+        );
+        assert!(manifest(dir.path(), true, &url).is_err());
+        fs::write(&input, b"kind: Pod").unwrap();
+        assert_eq!(manifest(dir.path(), false, &url).unwrap(), b"kind: Pod");
+        assert_eq!(manifest(dir.path(), true, &url).unwrap(), b"kind: Pod");
+    }
 }
