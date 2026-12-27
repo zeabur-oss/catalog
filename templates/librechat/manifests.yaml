@@ -16,14 +16,14 @@ data:
       // Check existence first so a container restart does not reset the account password.
       const mongoose = require('/app/node_modules/mongoose');
       (async () => {
-        await mongoose.connect(process.env.MONGO_URI, {serverSelectionTimeoutMS: 30000});
+        await mongoose.connect(process.env.MONGO_URI, {serverSelectionTimeoutMS: 30000, socketTimeoutMS: 30000});
         const existing = await mongoose.connection.db.collection('users').findOne({email: process.env.BOOTSTRAP_EMAIL});
         await mongoose.disconnect();
         if (existing) return;
-        const child = spawnSync(process.execPath, ['/app/config/create-user.js', process.env.BOOTSTRAP_EMAIL, 'Administrator', 'admin', process.env.BOOTSTRAP_PASSWORD, '--email-verified=true'], {stdio: 'inherit', env: process.env, cwd: '/app'});
+        const child = spawnSync(process.execPath, ['/app/config/create-user.js', process.env.BOOTSTRAP_EMAIL, 'Administrator', 'admin', process.env.BOOTSTRAP_PASSWORD, '--email-verified=true'], {stdio: 'inherit', env: process.env, cwd: '/app', timeout: 300000, killSignal: 'SIGKILL'});
         if (child.error) throw child.error;
         if (child.status !== 0) throw new Error('Upstream account creation failed');
-      })().catch(error => { console.error(error.message); process.exitCode = 1; });
+      })().catch(error => { console.error('LibreChat MongoDB setup failed:', error.message); process.exit(1); });
     } else {
       // The driver reads the client certificate once. Exit after cert-manager renews it, so that the container restarts with the new one.
       const fs = require('node:fs');

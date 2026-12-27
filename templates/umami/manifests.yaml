@@ -54,8 +54,10 @@ spec:
         - -ec
         - |
           export PATH="$PWD/node_modules/.bin:$PATH"
-          node scripts/check-db.js
-          node --input-type=module < /setup/set-admin-password.mjs
+          if ! timeout 300 node scripts/check-db.js || ! timeout 60 node --input-type=module < /setup/set-admin-password.mjs; then
+            echo "Umami setup on PostgreSQL at umami-db-rw:5432 failed or timed out" >&2
+            exit 1
+          fi
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false

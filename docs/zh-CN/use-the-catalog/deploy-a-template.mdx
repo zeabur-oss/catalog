@@ -69,6 +69,8 @@ kubectl apply --server-side -f app.yaml
 kubectl -n "$PROJECT" get pods
 ```
 
+如果初始化时反复重启，先运行 `kubectl -n "$PROJECT" describe pod <pod>` 查看事件，再用 `kubectl -n "$PROJECT" logs <pod> -c <container> --previous` 查看上一次运行的日志。按报错提示排查对应服务。初始化容器或启动钩子失败后，Kubernetes 会重试。MySQL、CoAI、Ghost 和 Metabase 的初始化 Job 最多运行 15 分钟，包含重试时间。如果出现 `DeadlineExceeded`，请先恢复相关服务，再用原来的 Secret 单独重建失败的 Job。
+
 几分钟内，每个 Pod 的 `STATUS` 会是 `Running`，`READY` 的两个数字相同，例如 `1/1`。已完成的 Job 的 Pod 显示 `Completed`。接着运行应用的检查。模板有域名时：
 
 ```sh

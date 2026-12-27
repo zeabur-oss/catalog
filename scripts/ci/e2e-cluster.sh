@@ -16,7 +16,10 @@ download() {
   if [[ -f $kept/$sha ]]; then
     cp "$kept/$sha" "$file"
   else
-    curl -fsSL --retry 7 -o "$file" "$url"
+    curl -fsSL --connect-timeout 15 --max-time 300 --retry 7 --retry-max-time 300 -o "$file" "$url" || {
+      echo "Could not download $url (300 s per attempt). Check connectivity and retry with the same pins." >&2
+      return 1
+    }
   fi
   printf '%s  %s\n' "$sha" "$file" | sha256sum --check
 }

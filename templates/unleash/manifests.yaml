@@ -40,7 +40,10 @@ spec:
             socket.on('error', () => {});
             socket.on('close', () => setTimeout(attempt, 2000));
           };
-          console.log('waiting for the database');
+          setTimeout(() => {
+            console.error('timed out waiting for PostgreSQL at unleash-db-rw:5432');
+            process.exit(1);
+          }, 300000);
           attempt();
         securityContext:
           runAsNonRoot: true

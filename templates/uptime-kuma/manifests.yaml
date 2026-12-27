@@ -88,7 +88,10 @@ spec:
               - |
                 const { io } = require("socket.io-client");
                 const socket = io("http://127.0.0.1:3001");
-                setTimeout(() => process.exit(1), 420000);
+                setTimeout(() => {
+                  console.error('timed out waiting for Uptime Kuma setup on 127.0.0.1:3001');
+                  process.exit(1);
+                }, 420000);
                 socket.once("info", () => {
                   socket.emit("needSetup", needed => {
                     if (needed === false) process.exit(0);

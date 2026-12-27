@@ -351,10 +351,17 @@ spec:
         command:
         - /bin/sh
         - -ec
-        - cp /usr/local/bin/wp /tools/wp; n=0; until wp db check --quiet --ssl --ssl-ca=/database-ca/ca.crt --ssl-verify-server-cert; do n=$((n+1)); [ "$n" -lt 120 ] || exit
-          1; sleep 5; done; if ! wp core is-installed; then wp core install --url="https://$(DOMAIN)" --title="WordPress"
-          --admin_user=admin --admin_password="$WORDPRESS_ADMIN_PASSWORD" --admin_email="$WORDPRESS_ADMIN_EMAIL"
-          --skip-email; fi
+        - |
+          cp /usr/local/bin/wp /tools/wp
+          if ! timeout 600 sh -c 'until wp db check --quiet --ssl --ssl-ca=/database-ca/ca.crt --ssl-verify-server-cert; do sleep 5; done'; then
+            echo "timed out waiting for MariaDB at $WORDPRESS_DB_HOST" >&2
+            exit 1
+          fi
+          timeout 60 wp core is-installed || {
+            [ "$?" -eq 1 ] || { echo "WordPress check failed at $WORDPRESS_DB_HOST" >&2; exit 1; }
+            timeout 300 wp core install --url="https://$(DOMAIN)" --title="WordPress" \
+              --admin_user=admin --admin_password="$WORDPRESS_ADMIN_PASSWORD" --admin_email="$WORDPRESS_ADMIN_EMAIL" --skip-email
+          }
 ---
 apiVersion: v1
 kind: Service

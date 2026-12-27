@@ -35,8 +35,10 @@ spec:
           set -e
           # Keycloak writes its build result into this directory at start.
           cp /opt/keycloak/lib/quarkus/* /quarkus/
-          echo "waiting for the database"
-          until (exec 3<>/dev/tcp/keycloak-db-rw/5432) 2>/dev/null; do sleep 2; done
+          if ! read -rt 300 < <(until (exec 3<>/dev/tcp/keycloak-db-rw/5432) 2>/dev/null; do sleep 2; done; echo ready); then
+            echo "timed out waiting for PostgreSQL at keycloak-db-rw:5432" >&2
+            exit 1
+          fi
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false

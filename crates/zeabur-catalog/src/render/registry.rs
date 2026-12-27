@@ -9,7 +9,7 @@ use std::{fs, thread};
 
 use serde::Deserialize;
 
-use super::{Cache, run};
+use super::Cache;
 
 /// The media types of a manifest that the request accepts: an OCI or Docker index, then an OCI
 /// or Docker image manifest.
@@ -165,7 +165,10 @@ fn fetch(url: &str, accept: &str, token: &mut Option<String>) -> Result<Vec<u8>,
     if response.status == 200 {
         Ok(response.body)
     } else {
-        Err(format!("{url}: HTTP {}", response.status))
+        Err(format!(
+            "{url}: HTTP {}. Check the image reference and registry access, then retry",
+            response.status
+        ))
     }
 }
 
@@ -195,6 +198,22 @@ fn get(url: &str, accept: &str, token: Option<&str>) -> Result<Response, String>
     get_once(url, accept, token)
 }
 
+fn request(curl: &mut Command, url: &str) -> Result<Vec<u8>, String> {
+    let failure = |detail: &str| {
+        format!(
+            "{url} (120 s per attempt): {detail}. Check registry access and retry the same render"
+        )
+    };
+    let out = curl
+        .args(["--connect-timeout", "15", "--max-time", "120"])
+        .output()
+        .map_err(|e| failure(&e.to_string()))?;
+    if !out.status.success() {
+        return Err(failure(String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    Ok(out.stdout)
+}
+
 fn get_once(url: &str, accept: &str, token: Option<&str>) -> Result<Response, String> {
     let mut curl = Command::new("curl");
     // curl sends the Authorization header of -H to the host of the URL only, not to the host
@@ -210,7 +229,7 @@ fn get_once(url: &str, accept: &str, token: Option<&str>) -> Result<Response, St
         "--url",
         url,
     ]);
-    let out = run(&mut curl)?;
+    let out = request(&mut curl, url)?;
     let mut parts = out.rsplitn(3, |b| *b == b'\n');
     let challenge = String::from_utf8_lossy(parts.next().unwrap_or_default()).into_owned();
     let status = String::from_utf8_lossy(parts.next().unwrap_or_default());
@@ -271,7 +290,7 @@ fn anonymous_token(challenge: &str) -> Result<String, String> {
     for (key, value) in params.iter().filter(|(k, _)| k != "realm") {
         curl.arg("--data-urlencode").arg(format!("{key}={value}"));
     }
-    let body = run(&mut curl)?;
+    let body = request(&mut curl, &realm)?;
     let token: Token = serde_json::from_slice(&body).map_err(|e| format!("{realm}: {e}"))?;
     Ok(if token.token.is_empty() {
         token.access_token
@@ -283,6 +302,16 @@ fn anonymous_token(challenge: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_manifest_request_names_the_limit_and_next_step() {
+        let url = "file:///unused";
+        let error = get_once(url, ACCEPT, None).map(drop).unwrap_err();
+        assert!(
+            error.contains(url) && error.contains("120") && error.contains("retry"),
+            "{error}"
+        );
+    }
 
     fn parsed(image: &str) -> (String, String, String) {
         let r = ImageRef::parse(image).unwrap();

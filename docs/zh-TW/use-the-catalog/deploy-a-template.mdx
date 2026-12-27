@@ -69,6 +69,8 @@ kubectl apply --server-side -f app.yaml
 kubectl -n "$PROJECT" get pods
 ```
 
+設定時如果一直重新啟動，請用 `kubectl -n "$PROJECT" describe pod <pod>` 看事件，再用 `kubectl -n "$PROJECT" logs <pod> -c <container> --previous` 看上一次的日誌，檢查錯誤訊息提到的服務。初始化容器或啟動 hook 失敗時，Kubernetes 會重試。MySQL、CoAI、Ghost 和 Metabase 的設定 Job 連同重試最多跑 15 分鐘。看到 `DeadlineExceeded` 時，先讓服務恢復，再沿用原本的 Secret，只重建失敗的 Job。
+
 幾分鐘內，每個 Pod 的 `STATUS` 會是 `Running`，`READY` 的兩個數字相同，例如 `1/1`。已完成的 Job 的 Pod 會顯示 `Completed`。接著執行應用程式的檢查。範本有網域時：
 
 ```sh
