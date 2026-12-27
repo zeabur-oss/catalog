@@ -401,8 +401,8 @@ releases:
     # The released chart pins the controller, job (including the AI agent) and planner images.
     # Create the agent ClusterBuilder after installation. Each model call costs tokens
     # and sends repository contents to the provider.
-    version: 0.4.0
-    chartDigest: sha256:a8faae6bbc271ff70e4fa57889daf30a5ae343ac63e382c255f2e81efd2963af
+    version: 0.4.1
+    chartDigest: sha256:f0e462826d13e7aba5100d0b30965fb23407d27324b43324d9ed02128cb94d45
     values:
       registry:
         # zot above: images go to zot.zot.svc:5000/<namespace>/<build>.
