@@ -17,7 +17,7 @@ async fn check(ctx: &Context<'_>) -> Result {
     Http {
         service: "uptime-kuma",
         port: 3001,
-        path: "/",
+        path: "/dashboard",
         post: None,
         status: 200,
         contains: "Uptime Kuma",

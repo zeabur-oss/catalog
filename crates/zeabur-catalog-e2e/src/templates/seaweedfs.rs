@@ -1,7 +1,6 @@
 //! Test data for seaweedfs.
 
 use k8s_openapi::api::batch::v1::Job;
-use k8s_openapi::api::networking::v1::NetworkPolicy;
 
 use super::TemplateTest;
 use crate::checks::{Context, Http, condition};
@@ -35,12 +34,10 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     }
     .check(ctx, 60)
     .await?;
-    for phase in ["write", "offline", "read"] {
-        // Block only the probe. The operator and storage keep running.
-        if phase != "write" {
-            let egress = if phase == "offline" { "[]" } else { "[{}]" };
-            ctx.apply::<NetworkPolicy>(&POLICY.replace("EGRESS", egress))
-                .await?;
+    for phase in ["write", "read"] {
+        if phase == "read" {
+            ctx.restart_member("files-volume-0").await?;
+            ctx.restart_member("files-filer-0").await?;
         }
         ctx.apply::<Job>(&OBJECT.replace("PHASE", phase)).await?;
         ctx.ready(None, &format!("job/e2e-object-{phase}"), 240)
@@ -48,15 +45,6 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     }
     Ok(())
 }
-
-const POLICY: &str = r"apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata: {name: e2e-s3}
-spec:
-  podSelector: {matchLabels: {app: e2e-s3}}
-  policyTypes: [Egress]
-  egress: EGRESS
-";
 
 const OBJECT: &str = r#"apiVersion: batch/v1
 kind: Job
@@ -66,7 +54,7 @@ spec:
   backoffLimit: 3
   template:
     metadata:
-      labels: {app: e2e-s3, templates.zeabur.com/template: seaweedfs}
+      labels: {templates.zeabur.com/template: seaweedfs}
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
@@ -82,12 +70,6 @@ spec:
               }
               bucket=http://files-s3:8333/catalog
               file="$bucket/checkout"
-              if [ PHASE = offline ]; then
-                status=0
-                s3 "http://$FILES_S3_SERVICE_HOST:8333/catalog/checkout" || status=$?
-                test "$status" = 28
-                exit
-              fi
               if [ PHASE = write ]; then
                 s3 -f -X PUT "$bucket"
                 test "$(s3 -o /dev/null -w '%{http_code}' "$bucket/$HOSTNAME")" = 404

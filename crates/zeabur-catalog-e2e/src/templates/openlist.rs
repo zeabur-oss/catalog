@@ -57,7 +57,7 @@ spec:
             - |
               result=$(curl -fsS -m 10 -H 'Content-Type: application/json' \
                 -d "{\"username\":\"admin\",\"password\":\"$PASSWORD\"}" http://openlist:5244/api/auth/login)
-              echo "$result" | grep -Eq '"token":[[:space:]]*"[^"]+"'
+              echo "$result" | grep -Eq '"token":[[:space:]]*"[^"]+"' || { echo "$result"; exit 1; }
           env:
             - name: PASSWORD
               valueFrom:

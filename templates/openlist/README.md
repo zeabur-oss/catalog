@@ -7,7 +7,7 @@ This template runs one OpenList instance behind your domain. The administrator p
 ## Getting started
 
 1. In Zeabur OSS, open the `openlist` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**; it is the domain you entered in the install form.
-2. Sign in as `admin`. Open **Variables** and click the eye icon next to `ADMIN_PASSWORD`. Without Zeabur OSS, read Secret `openlist-secrets`, key `admin-password`, with kubectl:
+2. Sign in as `admin`. Open **Variables** and click the eye icon next to `OPENLIST_ADMIN_PASSWORD`. Without Zeabur OSS, read Secret `openlist-secrets`, key `admin-password`, with kubectl:
 
    ```sh
    kubectl -n <namespace> get secret openlist-secrets -o jsonpath='{.data.admin-password}' | base64 -d
@@ -26,7 +26,7 @@ This template runs one OpenList instance behind your domain. The administrator p
 
 ### Change the administrator password
 
-On the service's **Variables** tab, click **Edit**, then **Edit in the secret** below `ADMIN_PASSWORD`. Enter a new value for `admin-password`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes.
+On the service's **Variables** tab, click **Edit**, then **Edit in the secret** below `OPENLIST_ADMIN_PASSWORD`. Enter a new value for `admin-password`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes.
 
 ### Use offline downloads
 

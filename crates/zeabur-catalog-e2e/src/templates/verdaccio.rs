@@ -79,8 +79,9 @@ spec:
                   }
                 })()'
               echo 'module.exports = "replacement"' > package/index.js
-              if (cd package && npm publish) >duplicate.log 2>&1; then exit 1; fi
-              grep -Eq 'E409|EPUBLISHCONFLICT|409 Conflict' duplicate.log
+              # With --force, npm leaves the check to the registry.
+              if (cd package && npm publish --force) >duplicate.log 2>&1; then exit 1; fi
+              grep -E 'E409|EPUBLISHCONFLICT|409 Conflict' duplicate.log || { cat duplicate.log; exit 1; }
               cd project
               npm install --ignore-scripts --cache=/work/read-cache @e2e/hello@1.0.0
               cmp ../original/node_modules/@e2e/hello/index.js node_modules/@e2e/hello/index.js

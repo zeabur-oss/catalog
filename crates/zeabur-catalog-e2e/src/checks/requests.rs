@@ -39,6 +39,7 @@ impl Http<'_> {
     pub(crate) async fn check(&self, ctx: &Context<'_>, seconds: u64) -> Result {
         let end = deadline(seconds);
         let mut delay = Duration::from_millis(250);
+        let mut answer = None;
         loop {
             let error = match timeout_at(end.min(deadline(5)), self.request(ctx)).await {
                 Ok(Ok(())) => return Ok(()),
@@ -46,8 +47,11 @@ impl Http<'_> {
                 Err(error) => error.into(),
             };
             if Instant::now() >= end {
+                // The end cuts the last attempt short. The one before it says what is wrong.
+                let error = answer.unwrap_or(error);
                 return Err(format!("{}:{}{}: {error}", self.service, self.port, self.path).into());
             }
+            answer = Some(error);
             sleep_until(end.min(Instant::now() + delay)).await;
             delay = (delay * 2).min(Duration::from_secs(2));
         }
