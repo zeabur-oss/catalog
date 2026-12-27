@@ -1,0 +1,13 @@
+# atRest is per hour (/h). atWork is the total for one check.
+# Both subtract the pre-install API write rate times elapsed seconds, floored at zero.
+# Exceptions override only the listed limits.
+defaults:
+  atRest:
+    networkBytes: 999999999999 # TODO: set from the first CI runs
+    diskWriteBytes: 999999999999 # TODO: set from the first CI runs
+    apiWrites: 999999999 # TODO: set from the first CI runs
+  atWork:
+    networkBytes: 999999999999 # TODO: set from the first CI runs
+    diskWriteBytes: 999999999999 # TODO: set from the first CI runs
+    apiWrites: 999999999 # TODO: set from the first CI runs
+exceptions: {}

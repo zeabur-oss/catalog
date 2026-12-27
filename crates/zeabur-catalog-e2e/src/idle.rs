@@ -10,20 +10,22 @@ use k8s_openapi::api::core::v1::{Node, Pod};
 use kube::api::ListParams;
 use kube::{Api, Client, ResourceExt};
 use serde::Deserialize;
-use tokio::time::{Instant, sleep};
+use tokio::time::{Instant, sleep_until};
 use zeabur_catalog_engine::quantity;
 use zeabur_catalog_format::api::PodUsage;
 
 use crate::Result;
+use crate::load::{Load, Network, Networks};
 
-type PodKey = (String, String);
+pub(crate) type PodKey = (String, String);
 type Workload = (String, String);
-type Samples = BTreeMap<PodKey, Sample>;
+pub(crate) type Samples = BTreeMap<PodKey, Sample>;
 
 const WINDOW: usize = 5;
+pub(crate) const INTERVAL: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Copy, Default)]
-struct Sample {
+pub(crate) struct Sample {
     memory: f64,
     cpu: f64,
 }
@@ -40,12 +42,14 @@ struct PodStats {
     pod_ref: PodRef,
     memory: Option<Memory>,
     cpu: Option<Cpu>,
+    network: Option<Network>,
 }
 
 #[derive(Deserialize)]
 struct PodRef {
     namespace: String,
     name: String,
+    uid: String,
 }
 
 #[derive(Deserialize)]
@@ -71,30 +75,53 @@ pub(crate) async fn names(client: &Client) -> Result<BTreeSet<PodKey>> {
         .collect())
 }
 
-/// Takes the median over the last five samples, then over each workload's pods.
-pub(crate) async fn measure(
-    client: &Client,
-    namespaces: &BTreeSet<&str>,
-    before: &BTreeSet<PodKey>,
-) -> Result<Vec<PodUsage>> {
-    let end = Instant::now() + Duration::from_secs(180);
-    let nodes = Api::<Node>::all(client.clone())
-        .list(&ListParams::default())
-        .await?
-        .items;
-    let mut window = Vec::with_capacity(WINDOW);
-    loop {
+pub(crate) struct Scope<'a> {
+    namespaces: BTreeSet<&'a str>,
+    before: BTreeSet<PodKey>,
+    nodes: Vec<String>,
+}
+
+impl<'a> Scope<'a> {
+    pub(crate) async fn new(
+        client: &Client,
+        namespaces: BTreeSet<&'a str>,
+        before: BTreeSet<PodKey>,
+    ) -> Result<Self> {
+        let nodes = Api::<Node>::all(client.clone())
+            .list(&ListParams::default())
+            .await?
+            .items
+            .iter()
+            .map(ResourceExt::name_any)
+            .collect();
+        Ok(Self {
+            namespaces,
+            before,
+            nodes,
+        })
+    }
+
+    pub(crate) fn includes(&self, key: &PodKey) -> bool {
+        self.namespaces.contains(key.0.as_str()) && !self.before.contains(key)
+    }
+
+    pub(crate) fn nodes(&self) -> &[String] {
+        &self.nodes
+    }
+
+    pub(crate) async fn samples(&self, client: &Client) -> Result<(Samples, Networks)> {
         let mut samples = Samples::new();
-        for node in &nodes {
-            let request = Request::get(format!(
-                "/api/v1/nodes/{}/proxy/stats/summary",
-                node.name_any()
-            ))
-            .body(Vec::new())?;
+        let mut networks = Networks::new();
+        for node in &self.nodes {
+            let request = Request::get(format!("/api/v1/nodes/{node}/proxy/stats/summary"))
+                .body(Vec::new())?;
             let summary: Summary = client.request(request).await?;
             samples.extend(summary.pods.into_iter().filter_map(|pod| {
                 let key = (pod.pod_ref.namespace, pod.pod_ref.name);
-                (namespaces.contains(key.0.as_str()) && !before.contains(&key)).then(|| {
+                self.includes(&key).then(|| {
+                    if let Some(network) = pod.network {
+                        networks.insert((key.clone(), pod.pod_ref.uid), network);
+                    }
                     (
                         key,
                         Sample {
@@ -110,6 +137,24 @@ pub(crate) async fn measure(
                 })
             }));
         }
+        Ok((samples, networks))
+    }
+}
+
+/// Takes the median over the last five samples, then over each workload's pods.
+pub(crate) async fn measure(
+    client: &Client,
+    scope: &Scope<'_>,
+    mut load: Option<&mut Load>,
+) -> Result<Vec<PodUsage>> {
+    let end = Instant::now() + Duration::from_secs(180);
+    let mut window = Vec::with_capacity(WINDOW);
+    loop {
+        let next = Instant::now() + INTERVAL;
+        let samples = match &mut load {
+            Some(load) => load.sample(client, scope).await?,
+            None => scope.samples(client).await?.0,
+        };
         window.push(samples);
         if window.len() == WINDOW {
             if stable(&window) || Instant::now() >= end {
@@ -117,9 +162,9 @@ pub(crate) async fn measure(
             }
             drop(window.remove(0));
         }
-        sleep(Duration::from_secs(10)).await;
+        sleep_until(next).await;
     }
-    let workloads = workloads(client, namespaces).await?;
+    let workloads = workloads(client, &scope.namespaces).await?;
     Ok(fold(&window, &workloads))
 }
 
@@ -253,6 +298,19 @@ fn median_spread(samples: impl Iterator<Item = f64>) -> (f64, f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_new_pods_in_release_namespaces_contribute() {
+        let key = |ns: &str, name: &str| (ns.to_owned(), name.to_owned());
+        let scope = Scope {
+            namespaces: ["system"].into(),
+            before: [key("system", "existing")].into(),
+            nodes: Vec::new(),
+        };
+        assert!(scope.includes(&key("system", "operator")));
+        assert!(!scope.includes(&key("system", "existing")));
+        assert!(!scope.includes(&key("catalog-smoke", "operator")));
+    }
 
     #[test]
     fn quantities_round_to_whole_mib_and_millicores() {
