@@ -1282,7 +1282,8 @@ mod tests {
         let key = &secret(&first, "vmsingle-admin-key")["key"];
         assert_eq!(key, &"ab".repeat(32));
         let chart = desired_of(&first, HelmChart::KIND).unwrap();
-        assert!(!chart.object.data.to_string().contains(key));
+        let written = chart.object.data.to_string();
+        assert!(!written.contains(key));
         assert_eq!(layer_written(&first), None);
 
         let kept = settings_of(id, &[], &[(path, "existing")]);
