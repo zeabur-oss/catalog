@@ -156,7 +156,7 @@ fn a_kept_list_must_still_address_the_named_item() {
     );
     assert!(saved.as_object() == Some(&layer));
     assert!(
-        matches!(upgrade(&next, &cluster), Err(e) if e.to_string().contains("extraEnv/1/value"))
+        matches!(upgrade(&next, &cluster), Err(PlanError::Refused(Refusal::Broken { component, message })) if component == ID && message.contains("extraEnv/1/value"))
     );
     // A new layer can still read a generated value from the kept one.
     next.components.get_mut(ID).unwrap().declaration.inputs[0].generate = Some(Generate::ClusterIp);
@@ -170,7 +170,9 @@ fn a_kept_list_must_still_address_the_named_item() {
         &given,
         &[],
     );
-    assert!(matches!(plan, Err(e) if e.to_string().contains("extraEnv/1/value")));
+    assert!(
+        matches!(plan, Err(PlanError::Refused(Refusal::Broken { component, message })) if component == ID && message.contains("extraEnv/1/value"))
+    );
     assert_eq!(cluster.writes(), []);
 }
 
@@ -332,7 +334,9 @@ fn a_dragonfly_upgrade_keeps_the_instance_and_its_password() {
         )
         .replace("256mb", "384mb");
     let stale = render("dragonfly", &old, &manifest, &options);
-    assert!(matches!(stale, Err(e) if e.to_string().contains("/spec/env/1/value")));
+    assert!(
+        matches!(stale, Err(crate::template::RenderError::Broken { detail, .. }) if detail.contains("/spec/env/1/value"))
+    );
 
     let next: Published = serde_saphyr::from_str(
         &TEMPLATE
