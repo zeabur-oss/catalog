@@ -31,4 +31,21 @@ for rule in "${rules[@]}"; do
     failed=1
   fi
 done
+
+p256='.. | select(tag == "!!map") | select(.kind == "Certificate" and .apiVersion == "cert-manager.io/v1") |
+  select(.spec.privateKey.algorithm == "ECDSA" and (.spec.privateKey.size // 256) == 256) |
+  select((.spec.privateKey.size | line_comment) // "" | test("^P-256: +\\S") | not) | .metadata.name'
+example='{apiVersion: cert-manager.io/v1, kind: Certificate, metadata: {name: test}, spec: {privateKey: {algorithm: ECDSA, size: 256}}}'
+yq -e "$p256" <<<"$example" >/dev/null
+
+# Inline releases contain a second YAML stream.
+unexplained=$(
+  yq -N '.releases[] | select(.type == "inline") | "---\n" + .manifests' components/*/component.yaml |
+    yq -N "$p256" - components/*/component.yaml templates/*/manifests.yaml
+)
+if [[ -n "$unexplained" ]]; then
+  echo "Use P-384 or write # P-256: <reason> beside size for these Certificates:" >&2
+  echo "$unexplained" >&2
+  failed=1
+fi
 exit "$failed"

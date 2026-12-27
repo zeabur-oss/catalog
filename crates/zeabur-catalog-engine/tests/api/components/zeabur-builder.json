@@ -1,6 +1,6 @@
 {
   "id": "zeabur-builder",
-  "sourceDigest": "h1:EnWrsoKQL80y6zzHHCcDlfzUdKNo1ibYypbUIojQSzQ=",
+  "sourceDigest": "h1:i+b0QnpCxxYh9ZF6F3ct5uNtKeU8gkES1BKLms/YXa0=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v4",
     "detection": {
@@ -87,6 +87,8 @@
         "required": false,
         "schema": {
           "default": "10Gi",
+          "maxLength": 8,
+          "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$",
           "type": "string"
         }
       },
@@ -118,6 +120,8 @@
         ],
         "required": false,
         "schema": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
           "type": "string"
         }
       }
@@ -161,7 +165,7 @@
         "type": "inline"
       },
       {
-        "manifests": "# Signs the CA below; nothing else uses it.\napiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata:\n  name: zot-selfsigned\n  namespace: zot\nspec:\n  selfSigned: {}\n---\n# A CA of its own: no public CA signs *.svc names. Nodes and buildkitd\n# trust ca.crt from the zot-tls Secret; to use a CA you already\n# distribute, point zot-tls at your own issuer instead. Ten years,\n# because every node holds a copy and rotating it means redistributing.\napiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata:\n  name: zot-ca\n  namespace: zot\nspec:\n  isCA: true\n  commonName: zot-ca\n  secretName: zot-ca\n  duration: 87600h\n  privateKey:\n    algorithm: ECDSA\n    size: 256\n  issuerRef:\n    kind: Issuer\n    name: zot-selfsigned\n---\napiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata:\n  name: zot-ca\n  namespace: zot\nspec:\n  ca:\n    secretName: zot-ca\n---\n# The key that signs push tokens. Zeabur Builder reads tls.key and signs\n# a short-lived token for each push; zot checks it with tls.crt. Only\n# the key matters, so a renewal keeps it (rotationPolicy: Never). zot\n# reads tls.crt once at start: to rotate the key, delete the Secret\n# zot-token-signer, wait for cert-manager to issue it again, and restart\n# zot.\napiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata:\n  name: zot-token-signer\n  namespace: zot\nspec:\n  commonName: zot-token-signer\n  secretName: zot-token-signer\n  duration: 87600h\n  privateKey:\n    algorithm: Ed25519\n    encoding: PKCS8\n    rotationPolicy: Never\n  issuerRef:\n    kind: Issuer\n    name: zot-selfsigned\n",
+        "manifests": "# Signs the CA below; nothing else uses it.\napiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata:\n  name: zot-selfsigned\n  namespace: zot\nspec:\n  selfSigned: {}\n---\n# A CA of its own: no public CA signs *.svc names. Nodes and buildkitd\n# trust ca.crt from the zot-tls Secret; to use a CA you already\n# distribute, point zot-tls at your own issuer instead. Ten years,\n# because every node holds a copy and rotating it means redistributing.\napiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata:\n  name: zot-ca\n  namespace: zot\nspec:\n  isCA: true\n  commonName: zot-ca\n  secretName: zot-ca\n  duration: 87600h\n  privateKey:\n    algorithm: ECDSA\n    size: 256 # P-256: Every node and buildkitd must trust a new CA first.\n  issuerRef:\n    kind: Issuer\n    name: zot-selfsigned\n---\napiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata:\n  name: zot-ca\n  namespace: zot\nspec:\n  ca:\n    secretName: zot-ca\n---\n# The key that signs push tokens. Zeabur Builder reads tls.key and signs\n# a short-lived token for each push; zot checks it with tls.crt. Only\n# the key matters, so a renewal keeps it (rotationPolicy: Never). zot\n# reads tls.crt once at start: to rotate the key, delete the Secret\n# zot-token-signer, wait for cert-manager to issue it again, and restart\n# zot.\napiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata:\n  name: zot-token-signer\n  namespace: zot\nspec:\n  commonName: zot-token-signer\n  secretName: zot-token-signer\n  duration: 87600h\n  privateKey:\n    algorithm: Ed25519\n    encoding: PKCS8\n    rotationPolicy: Never\n  issuerRef:\n    kind: Issuer\n    name: zot-selfsigned\n",
         "name": "tls",
         "namespace": "zot",
         "type": "inline"
@@ -264,7 +268,8 @@
                 },
                 "privateKey": {
                   "algorithm": "ECDSA",
-                  "size": 256
+                  "rotationPolicy": "Always",
+                  "size": 384
                 },
                 "secretName": "zot-tls"
               }
@@ -441,8 +446,20 @@
         "version": "0.2.2"
       },
       {
+        "name": "builder-crds",
+        "namespace": "builder-system",
+        "type": "manifest",
+        "urlDigests": [
+          "sha256:b3479ee4a1fcea4bc7491dd331e3063ebdf86b8b48457bfdb5c0e31c8815d897"
+        ],
+        "urls": [
+          "https://raw.githubusercontent.com/zeabur-oss/builder/v{version}/deploy/chart/crds/crds.yaml"
+        ],
+        "version": "0.4.1"
+      },
+      {
         "chart": "oci://ghcr.io/zeabur-oss/charts/zeabur-builder",
-        "chartDigest": "sha256:a8faae6bbc271ff70e4fa57889daf30a5ae343ac63e382c255f2e81efd2963af",
+        "chartDigest": "sha256:f0e462826d13e7aba5100d0b30965fb23407d27324b43324d9ed02128cb94d45",
         "name": "builder",
         "namespace": "builder-system",
         "type": "helm",
@@ -478,7 +495,7 @@
             }
           }
         },
-        "version": "0.4.0"
+        "version": "0.4.1"
       }
     ],
     "requires": [

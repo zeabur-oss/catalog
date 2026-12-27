@@ -1,6 +1,6 @@
 {
   "id": "crowdsec",
-  "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU=",
+  "sourceDigest": "h1:pQiNyCtjok2XORWyS1oxxUQj9lEoKEVCnzJDdGOf2F4=",
   "declaration": {
     "apiVersion": "catalog.zeabur.com/v4",
     "contributes": [
@@ -273,7 +273,7 @@
     },
     "releases": [
       {
-        "manifests": "apiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata: {name: crowdsec-selfsigned, namespace: crowdsec}\nspec: {selfSigned: {}}\n---\napiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata: {name: crowdsec-ca, namespace: crowdsec}\nspec:\n  isCA: true\n  commonName: crowdsec-ca\n  secretName: crowdsec-ca\n  # Ten years, like the certificates it signs.\n  duration: 87600h\n  renewBefore: 720h\n  privateKey: {algorithm: ECDSA, size: 256}\n  issuerRef: {name: crowdsec-selfsigned, kind: Issuer}\n---\napiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata: {name: crowdsec-ca, namespace: crowdsec}\nspec:\n  ca: {secretName: crowdsec-ca}\n",
+        "manifests": "apiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata: {name: crowdsec-selfsigned, namespace: crowdsec}\nspec: {selfSigned: {}}\n---\napiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata: {name: crowdsec-ca, namespace: crowdsec}\nspec:\n  isCA: true\n  commonName: crowdsec-ca\n  secretName: crowdsec-ca\n  # Ten years, like the certificates it signs.\n  duration: 87600h\n  renewBefore: 720h\n  privateKey:\n    algorithm: ECDSA\n    size: 256 # P-256: Agents load their certificate once. A new CA would cut them off.\n  issuerRef: {name: crowdsec-selfsigned, kind: Issuer}\n---\napiVersion: cert-manager.io/v1\nkind: Issuer\nmetadata: {name: crowdsec-ca, namespace: crowdsec}\nspec:\n  ca: {secretName: crowdsec-ca}\n",
         "name": "ca",
         "namespace": "crowdsec",
         "type": "inline"

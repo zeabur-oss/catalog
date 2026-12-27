@@ -123,7 +123,7 @@ releases:
         duration: 87600h
         privateKey:
           algorithm: ECDSA
-          size: 256
+          size: 256 # P-256: Every node and buildkitd must trust a new CA first.
         issuerRef:
           kind: Issuer
           name: zot-selfsigned
@@ -228,7 +228,8 @@ releases:
               - '{{ .Values.service.clusterIP | default "::1" }}'
             privateKey:
               algorithm: ECDSA
-              size: 256
+              size: 384
+              rotationPolicy: Always
             issuerRef:
               kind: Issuer
               name: zot-ca
