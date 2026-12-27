@@ -32,7 +32,7 @@
     },
     {
       "id": "crowdsec",
-      "sourceDigest": "h1:Ou18EF1kC+oKiPL/HHudVKIRbZWexwDvlsK9emU8bYU="
+      "sourceDigest": "h1:pQiNyCtjok2XORWyS1oxxUQj9lEoKEVCnzJDdGOf2F4="
     },
     {
       "id": "dragonfly-operator",
@@ -132,7 +132,7 @@
     },
     {
       "id": "zeabur-builder",
-      "sourceDigest": "h1:EnWrsoKQL80y6zzHHCcDlfzUdKNo1ibYypbUIojQSzQ="
+      "sourceDigest": "h1:i+b0QnpCxxYh9ZF6F3ct5uNtKeU8gkES1BKLms/YXa0="
     }
   ],
   "templates": [

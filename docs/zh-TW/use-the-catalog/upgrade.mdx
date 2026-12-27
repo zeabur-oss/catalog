@@ -13,6 +13,12 @@ description: 把元件或範本升級到新的 catalog 版本，設定和 CRD �
 2. 備份元件存放的資料，可以的話先在副本上演練升級。
 3. 確認叢集狀況正常：沒有任何 `HelmChart` 的 Job 在失敗，見[出問題時](troubleshoot.mdx)。
 
+## 叢集內的憑證
+
+升級時，zot 的伺服器憑證和 LibreChat 連接 MongoDB 用的用戶端憑證會換成 P-384 金鑰，簽發者不變。LibreChat 收到新憑證後會重新啟動，服務會短暫中斷。
+
+`zot-ca` 和 `crowdsec-ca` 這兩個 CA 仍使用 P-256。請不要直接改它們的金鑰長度，否則 cert-manager 會立刻換掉 CA，但節點和 agent 還不信任新的 CA，映像檔就會拉取失敗。
+
 ## 在 Zeabur 開源版
 
 Zeabur Catalog 測試過比已安裝版本更新的版本時，元件卡片會同時顯示兩個版本和 **更新到** 按鈕。按 **管理**，檢查步驟後再安裝一次。見 Zeabur 開源版文件的[檢視與安裝叢集元件](https://oss.zeabur.com/zh-TW/docs/zeabur/cluster/components/)。

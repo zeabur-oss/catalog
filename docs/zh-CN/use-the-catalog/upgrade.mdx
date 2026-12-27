@@ -13,6 +13,12 @@ description: 把组件或模板升级到新的 catalog 版本，设置和 CRD �
 2. 备份组件存放的数据，可以的话先在副本上演练升级。
 3. 确认集群状况正常：没有任何 `HelmChart` 的 Job 在失败，见[出问题时](troubleshoot.mdx)。
 
+## 集群内部证书
+
+升级时，zot 的服务端证书和 LibreChat 连接 MongoDB 用的客户端证书会换成 P-384 密钥，签发机构不变。LibreChat 收到新证书后会重启，服务会短暂中断。
+
+`zot-ca` 和 `crowdsec-ca` 这两个 CA 仍使用 P-256。请不要直接修改它们的密钥长度，否则 cert-manager 会立刻换掉 CA，而节点和 agent 还不信任新的 CA，镜像就会拉取失败。
+
 ## 在 Zeabur 开源版
 
 Zeabur Catalog 测试过比已安装版本更新的版本时，组件卡片会同时显示两个版本和 **更新到** 按钮。点击 **管理**，检查步骤后再安装一次。见 Zeabur 开源版文档的[查看与安装集群组件](https://oss.zeabur.com/zh-CN/docs/zeabur/cluster/components/)。

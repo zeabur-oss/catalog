@@ -3,7 +3,7 @@
 //! empty API server, so a refusal here comes from updating one render to the other.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
@@ -36,48 +36,45 @@ pub(crate) fn check(
     dir: &Path,
     kubectl: &Kubectl,
 ) -> Result<Vec<Problem>, String> {
-    let base = render_base(root)?;
-    let base_dir = match &base {
-        None => None,
-        Some((_, rendered)) => {
-            let version = dir
-                .file_name()
-                .map_or_else(String::new, |v| v.to_string_lossy().into_owned());
-            let found: Vec<PathBuf> = fs::read_dir(rendered)
-                .map_err(|e| format!("{}: {e}", rendered.display()))?
-                .filter_map(|e| Some(e.ok()?.path()))
-                .filter(|p| {
-                    p.file_name()
-                        .is_some_and(|n| minor(&n.to_string_lossy()) == minor(&version))
-                })
-                .collect();
-            match found.as_slice() {
-                [one] => Some(one.clone()),
-                _ => {
-                    return Err(format!(
-                        "the base renders no Kubernetes {}",
-                        minor(&version)
-                    ));
-                }
-            }
-        }
+    let Some((sha, base)) = render_base(root)? else {
+        return Ok(Vec::new());
     };
+    let version = dir
+        .file_name()
+        .and_then(|v| v.to_str())
+        .ok_or_else(|| format!("missing version in {}", dir.display()))?;
+    let rendered = base.path().join("render");
+    let mut matches = Vec::new();
+    let io = |e| format!("{}: {e}", rendered.display());
+    for entry in fs::read_dir(&rendered).map_err(io)? {
+        let entry = entry.map_err(io)?;
+        if minor(&entry.file_name().to_string_lossy()) == minor(version) {
+            matches.push(entry.path());
+        }
+    }
+    let [base_dir] = matches.as_slice() else {
+        return Err(format!(
+            "expected one base render for Kubernetes {}",
+            minor(version)
+        ));
+    };
+    // Older bases render this profile into single-node.
+    let mut from = base_dir.join("components");
+    if !from.try_exists().map_err(io)? {
+        from = base_dir.join("single-node");
+    }
+    if !from.is_dir() {
+        return Err(format!("missing base components in {}", base_dir.display()));
+    }
     let mut found = Vec::new();
     for (id, component) in &catalog.components {
         let accounts = default_accounts(component);
         let releases: Vec<ReleaseName<'_>> = accounts
             .iter()
             .chain(&component.releases)
+            .filter(|r| crate::render::installs_on(r, version))
             .filter_map(|r| Some((r.name()?, r.namespace()?)))
             .collect();
-        let Some(base_dir) = &base_dir else {
-            continue;
-        };
-        // A base from before profiles were removed renders the same values into `single-node`.
-        let from = [base_dir.join("components"), base_dir.join("single-node")]
-            .into_iter()
-            .find(|d| d.exists())
-            .unwrap_or_else(|| base_dir.join("components"));
         for (release, output) in refused(id, &releases, &from, &dir.join("components"), kubectl)? {
             found.push(Refusal {
                 component: id.clone(),
@@ -86,10 +83,7 @@ pub(crate) fn check(
             });
         }
     }
-    let major = match &base {
-        Some((sha, _)) => marks_breaking_change(root, sha)?,
-        None => false,
-    };
+    let major = marks_breaking_change(root, &sha)?;
     Ok(judge(found, major))
 }
 
@@ -121,12 +115,12 @@ pub(crate) fn judge(found: Vec<Refusal>, major: bool) -> Vec<Problem> {
 }
 
 /// Renders the merge-base of `HEAD` and the base branch, `$CATALOG_BASE` or `origin/main`, with
-/// its own `zeabur-catalog render` into `out/render-base`. It returns the merge-base and the
+/// its own `zeabur-catalog render` into a fresh directory. It returns the merge-base and the
 /// directory, or nothing when `HEAD` is the merge-base or there is none.
 ///
 /// It renders without the Kubernetes schemas: the base passed that check, and the schemas of this
 /// checkout may no longer have the oldest Kubernetes version of the base.
-fn render_base(root: &Path) -> Result<Option<(String, PathBuf)>, String> {
+fn render_base(root: &Path) -> Result<Option<(String, tempfile::TempDir)>, String> {
     let reference = std::env::var("CATALOG_BASE").unwrap_or_else(|_| "origin/main".to_owned());
     if !is_ref_name(&reference) {
         return Err(format!(
@@ -142,11 +136,9 @@ fn render_base(root: &Path) -> Result<Option<(String, PathBuf)>, String> {
     if sha == git(root, &["rev-parse", "HEAD"])? {
         return Ok(None);
     }
-    let src = std::path::absolute(root.join("out/base-src")).map_err(|e| e.to_string())?;
-    let out = std::path::absolute(root.join("out/render-base")).map_err(|e| e.to_string())?;
-    if src.exists() {
-        fs::remove_dir_all(&src).map_err(|e| format!("{}: {e}", src.display()))?;
-    }
+    let parent = std::path::absolute(root.join("out")).map_err(|e| e.to_string())?;
+    let out = tempfile::tempdir_in(parent).map_err(|e| e.to_string())?;
+    let src = out.path().join("src");
     fs::create_dir_all(&src).map_err(|e| format!("{}: {e}", src.display()))?;
     let archive = Command::new("git")
         .args(["archive", &sha])
@@ -174,17 +166,15 @@ fn render_base(root: &Path) -> Result<Option<(String, PathBuf)>, String> {
             "render",
             "--out",
         ])
-        .arg(&out)
+        .arg(out.path().join("render"))
         .env_remove(crate::render::KUBERNETES_SCHEMAS)
         .current_dir(&src)
         .output()
         .map_err(|e| format!("cargo: {e}"))?;
-    let removed = fs::remove_dir_all(&src);
     if !rendered.status.success() {
         let log = String::from_utf8_lossy(&rendered.stderr);
         return Err(format!("render {sha}: {}", tail(&log, 20)));
     }
-    removed.map_err(|e| format!("{}: {e}", src.display()))?;
     Ok(Some((sha, out)))
 }
 
@@ -251,8 +241,8 @@ pub(crate) fn marks_breaking_change(dir: &Path, base: &str) -> Result<bool, Stri
 
 /// Applies each release of the component `id` under `from`, then sends the same release under
 /// `to` with `--dry-run=server`, and returns kubectl's output for each release the API server
-/// refuses to update. A release missing under `from` is new and skipped; one that renders the
-/// same is too. When the CRDs differ, `from`'s are installed before `from`'s objects and `to`'s
+/// refuses to update. A renamed release can still update objects from the old file.
+/// When the CRDs differ, `from`'s are installed before `from`'s objects and `to`'s
 /// after them, as in an upgrade. An object that does not apply against its own CRDs is an
 /// error, not a refusal. The applied objects are removed again.
 pub(crate) fn refused(
@@ -290,6 +280,80 @@ pub(crate) fn refused(
     result
 }
 
+struct Change {
+    old: Vec<Doc>,
+    new: Vec<Doc>,
+}
+
+/// Compare objects in any order, but keep the manifest order for apply.
+fn change(from: &Path, to: &Path, name: &str, namespace: &str) -> Result<Option<Change>, String> {
+    let file = format!("{name}.yaml");
+    let path = to.join(&file);
+    let after = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let base = from.join(&file);
+    let before = match fs::read(&base) {
+        Ok(bytes) if bytes == after => return Ok(None),
+        Ok(bytes) => Some(bytes),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(format!("{}: {e}", base.display())),
+    };
+    let new = docs(&after, namespace).map_err(|e| format!("{}: {e}", path.display()))?;
+    let old = if let Some(bytes) = before {
+        docs(&bytes, namespace).map_err(|e| format!("{}: {e}", base.display()))?
+    } else {
+        renamed(from, to, namespace, &new)?
+    };
+    if old.is_empty() || contents(&old) == contents(&new) {
+        return Ok(None);
+    }
+    Ok(Some(Change { old, new }))
+}
+
+fn contents(objects: &[Doc]) -> Vec<&str> {
+    let mut texts: Vec<_> = objects
+        .iter()
+        .filter(|d| !d.hook)
+        .map(|d| d.text.as_str())
+        .collect();
+    texts.sort_unstable();
+    texts
+}
+
+/// Objects that moved from a removed file to the new release.
+fn renamed(from: &Path, to: &Path, namespace: &str, new: &[Doc]) -> Result<Vec<Doc>, String> {
+    let mut old = Vec::new();
+    let targets: std::collections::BTreeSet<_> = new
+        .iter()
+        .filter(|d| !d.hook && !d.name.is_empty())
+        .map(Doc::identity)
+        .collect();
+    let entries = match fs::read_dir(from) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(old),
+        Err(e) => return Err(format!("{}: {e}", from.display())),
+    };
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("{}: {e}", from.display()))?;
+        let path = entry.path();
+        let current = to.join(entry.file_name());
+        if path.extension().is_none_or(|ext| ext != "yaml")
+            || current
+                .try_exists()
+                .map_err(|e| format!("{}: {e}", current.display()))?
+        {
+            continue;
+        }
+        let data = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let previous = docs(&data, namespace).map_err(|e| format!("{}: {e}", path.display()))?;
+        old.extend(
+            previous
+                .into_iter()
+                .filter(|doc| !doc.hook && targets.contains(&doc.identity())),
+        );
+    }
+    Ok(old)
+}
+
 fn refused_into(
     id: &str,
     releases: &[ReleaseName<'_>],
@@ -300,19 +364,10 @@ fn refused_into(
 ) -> Result<Vec<(String, String)>, String> {
     let mut found: Vec<(String, String)> = Vec::new();
     for &(name, namespace) in releases {
-        let file = format!("{name}.yaml");
-        let before = match fs::read(from.join(id).join(&file)) {
-            Ok(data) => data,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(format!("{}: {e}", from.join(id).join(&file).display())),
-        };
-        let path = to.join(id).join(&file);
-        let after = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        if before == after {
+        let Some(Change { old, new }) = change(&from.join(id), &to.join(id), name, namespace)?
+        else {
             continue;
-        }
-        let old = docs(&before, namespace).map_err(|e| format!("{name}: {e}"))?;
-        let new = docs(&after, namespace).map_err(|e| format!("{name}: {e}"))?;
+        };
         let (old_crds, new_crds) = (Crds::of(&old), Crds::of(&new));
         let changed = old_crds.text != new_crds.text;
         if changed {
@@ -367,10 +422,14 @@ struct Crds {
 
 impl Crds {
     fn of(docs: &[Doc]) -> Self {
-        let crds = docs.iter().filter(|d| d.kind == "CustomResourceDefinition");
+        let mut crds: Vec<_> = docs
+            .iter()
+            .filter(|d| d.kind == "CustomResourceDefinition")
+            .collect();
+        crds.sort_by_key(|d| &d.name);
         Self {
-            names: crds.clone().map(|d| d.name.clone()).collect(),
-            text: super::stream(crds.map(|d| d.text.as_str())),
+            names: crds.iter().map(|d| d.name.clone()).collect(),
+            text: super::stream(crds.iter().map(|d| d.text.as_str())),
         }
     }
 
@@ -583,6 +642,45 @@ spec: {SET: VALUE}
         write(name, "x-z", "w", &text)
     }
 
+    #[test]
+    fn a_renamed_release_still_updates_the_same_stateful_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("from");
+        let to = dir.path().join("to");
+        fs::create_dir(&from).unwrap();
+        fs::create_dir(&to).unwrap();
+        fs::write(from.join("db.yaml"), DB.replace("SIZE", "1Gi")).unwrap();
+        fs::write(
+            from.join("other.yaml"),
+            DB.replace("apps/v1", "other.example/v1")
+                .replace("SIZE", "3Gi"),
+        )
+        .unwrap();
+        let after = DB.replace("SIZE", "2Gi");
+        let mut docs = after.trim().split("\n---\n").collect::<Vec<_>>();
+        docs.reverse();
+        fs::write(to.join("renamed.yaml"), docs.join("\n---\n")).unwrap();
+        let super::Change { old, new } =
+            super::change(&from, &to, "renamed", "db").unwrap().unwrap();
+        assert!(super::updatable(&old)["db"].contains("1Gi"));
+        assert!(!super::updatable(&old)["db"].contains("3Gi"));
+        assert!(super::updatable(&new)["db"].contains("2Gi"));
+    }
+
+    #[test]
+    fn reordering_objects_does_not_change_a_release() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("from");
+        let to = dir.path().join("to");
+        fs::create_dir(&from).unwrap();
+        fs::create_dir(&to).unwrap();
+        fs::write(from.join("db.yaml"), DB).unwrap();
+        let mut docs = DB.trim().split("\n---\n").collect::<Vec<_>>();
+        docs.reverse();
+        fs::write(to.join("db.yaml"), docs.join("\n---\n")).unwrap();
+        assert!(super::change(&from, &to, "db", "db").unwrap().is_none());
+    }
+
     /// An API server, or nothing outside the dev shell.
     fn server(name: &str) -> Option<ApiServer> {
         let found = Command::new("kube-apiserver").arg("--version").output();
@@ -613,6 +711,18 @@ spec: {SET: VALUE}
             "{output}"
         );
         assert!(!output.contains("Deployment"), "{output}");
+        let renamed = write(
+            "db-moved",
+            "x-y",
+            "storage",
+            &DB.replace("SIZE", "2Gi").replace("IMAGE", "18"),
+        );
+        let found = refused("x-y", &[("storage", "db")], &installed, &renamed, k).unwrap();
+        assert!(
+            found.iter().any(|(release, error)| release == "storage"
+                && error.contains(r#"StatefulSet "db" is invalid"#)),
+            "{found:?}"
+        );
         let found = refused("x-y", &releases, &installed, &db("db-18-1", "18", "1Gi"), k).unwrap();
         assert!(found.is_empty(), "{found:?}");
         let found = refused("x-y", &releases, &installed, &installed, k).unwrap();
