@@ -63,10 +63,11 @@ async fn check(ctx: &mut Context<'_>) -> Result {
             "accessKeyIDSecretRef": {"name": "e2e-s3", "key": "access-key"},
             "secretAccessKeySecretRef": {"name": "e2e-s3", "key": "secret-key"}
         },
-        "tlsOptions": {"caCert": "/mnt/backup-ca/ca.crt"}
+        "tlsOptions": {"caCert": "/mnt/backup-ca/ca.crt"},
+        "volumeMounts": [{"name": "backup-ca", "mountPath": "/mnt/backup-ca"}]
     });
     let volumes = json!([{
-        "name": "backup-ca", "mountPath": "/mnt/backup-ca",
+        "name": "backup-ca",
         "secret": {"secretName": "e2e-s3", "items": [{"key": "ca.crt", "path": "ca.crt"}]}
     }]);
     ctx.apply_object(serde_json::from_value(json!({
