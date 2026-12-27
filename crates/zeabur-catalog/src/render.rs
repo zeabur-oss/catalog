@@ -320,7 +320,9 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         &catalog.components,
         catalog.components.keys().map(String::as_str),
     );
-    let schemas = empty_dirs(out)?;
+    let staging = stage(out, versions.iter().chain(&components).chain(&templates))?;
+    let staged = staging.path().join("render");
+    let schemas = staging.path().join("schemas");
     let mut problems = Vec::new();
     for (id, component) in &catalog.components {
         if !components.contains(id) {
@@ -347,12 +349,8 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                         continue;
                     }
                 };
-                let dir = out.join(version).join("components").join(id);
+                let dir = staged.join(version).join("components").join(id);
                 write_release(&dir, name, &objects)?;
-                if let Err(message) = crd_schemas(&objects, &schemas) {
-                    let on = on.clone();
-                    found.push(FieldPath::root(), RenderProblem::CrdSchemas { on, message });
-                }
                 let docs = match documents(&objects) {
                     Ok(docs) => docs,
                     Err(message) => {
@@ -360,6 +358,10 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
                         continue;
                     }
                 };
+                if let Err(message) = crd_schemas(&docs, &schemas) {
+                    let on = on.clone();
+                    found.push(FieldPath::root(), RenderProblem::CrdSchemas { on, message });
+                }
                 let first = versions.first() == Some(version);
                 if first && let Err(message) = seen.note(release, name, &objects, &docs) {
                     let on = on.clone();
@@ -392,7 +394,7 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
         crate::output::info(&format!("rendered {id}"));
     }
     if let Some(kubernetes) = &kubernetes {
-        problems.extend(check_components(&versions, out, &schemas, kubernetes));
+        problems.extend(check_components(&versions, &staged, &schemas, kubernetes));
     }
     for id in templates {
         problems.extend(template::check(
@@ -400,17 +402,24 @@ pub(crate) fn render(root: &Path, ids: &[String], out: &Path) -> Result<Vec<Prob
             &lint,
             &id,
             &versions,
-            out,
+            &staged,
             kubernetes.as_deref(),
             &cache,
         )?);
     }
-    Ok(problems)
+    if problems.is_empty() {
+        publish(&staged, out, &versions).map(|()| problems)
+    } else {
+        keep_failed(&staged, out).map(|()| problems)
+    }
 }
 
 /// Writes the rendered `objects` of the release `name` into `dir`.
 fn write_release(dir: &Path, name: &str, objects: &[u8]) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    if !is_path_part(name) {
+        return Err(format!("invalid release name {name:?}"));
+    }
     let file = dir.join(format!("{name}.yaml"));
     fs::write(&file, objects).map_err(|e| format!("{}: {e}", file.display()))
 }
@@ -487,17 +496,77 @@ fn selection(
     Ok((components, templates))
 }
 
-/// Removes what an earlier render into `out` wrote. It returns the directory for the CRD schemas of
-/// the components.
-fn empty_dirs(out: &Path) -> Result<PathBuf, String> {
-    let schemas = PathBuf::from(format!("{}-schemas", out.display()));
-    let template_schemas = PathBuf::from(format!("{}-template-schemas", out.display()));
-    for dir in [out, &schemas, &template_schemas] {
-        if dir.exists() {
-            fs::remove_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+fn stage<'a>(
+    out: &Path,
+    mut parts: impl Iterator<Item = &'a String>,
+) -> Result<tempfile::TempDir, String> {
+    if let Some(bad) = parts.find(|part| !is_path_part(part)) {
+        return Err(format!("invalid render path segment {bad:?}"));
+    }
+    fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    // A killed process can leave files behind. Keep them out of the published tree.
+    let parent = out
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    tempfile::Builder::new()
+        .prefix(".catalog-")
+        .tempdir_in(parent)
+        .map_err(|e| format!("{}: {e}", parent.display()))
+}
+
+/// Check the destinations first. Replace one component directory or template file at a time.
+fn publish(staged: &Path, out: &Path, versions: &[String]) -> Result<(), String> {
+    let mut pending = Vec::new();
+    for version in versions {
+        let version_dir = out.join(version);
+        for kind in ["components", "templates"] {
+            let source = staged.join(version).join(kind);
+            let entries = match fs::read_dir(&source) {
+                Ok(entries) => entries,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(format!("{}: {e}", source.display())),
+            };
+            let dest = version_dir.join(kind);
+            for dir in [&version_dir, &dest] {
+                if let Err(e) = fs::create_dir(dir)
+                    && !fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir())
+                {
+                    return Err(format!("{}: {e}", dir.display()));
+                }
+            }
+            for entry in entries {
+                let entry = entry.map_err(|e| format!("{}: {e}", source.display()))?;
+                let to = dest.join(entry.file_name());
+                pending.push((entry.path(), to));
+            }
         }
     }
-    Ok(schemas)
+    for (from, to) in pending {
+        if from.is_dir() {
+            replace_dir(&from, &to)?;
+        } else {
+            fs::rename(from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+        }
+    }
+    Ok(())
+}
+
+/// Leaves a failed render where a person can look at it.
+fn keep_failed(staged: &Path, out: &Path) -> Result<(), String> {
+    let failed = PathBuf::from(format!("{}-failed", out.display()));
+    replace_dir(staged, &failed)?;
+    crate::output::info(&format!("the failed render is in {}", failed.display()));
+    Ok(())
+}
+
+fn replace_dir(from: &Path, to: &Path) -> Result<(), String> {
+    match fs::remove_dir_all(to) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ if from.exists() => fs::rename(from, to),
+        _ => Ok(()),
+    }
+    .map_err(|e| format!("{}: {e}", to.display()))
 }
 
 /// The folder that [`KUBERNETES_SCHEMAS`] names, with the schemas of each of `versions`, or
@@ -863,13 +932,17 @@ fn is_path_part(part: &str) -> bool {
 /// Writes a kubeconform schema for each version of each CRD in `objects`, at
 /// `dir/<group>/<kind>_<version>.json`, so custom resources are checked against the CRDs they
 /// install with.
-fn crd_schemas(objects: &[u8], dir: &Path) -> Result<(), String> {
-    for doc in documents(objects)? {
-        if Head::of(&doc).kind != "CustomResourceDefinition" {
+#[expect(
+    clippy::disallowed_types,
+    reason = "a rendered object may be of any kind"
+)]
+fn crd_schemas(objects: &[Value], dir: &Path) -> Result<(), String> {
+    for doc in objects {
+        if Head::of(doc).kind != "CustomResourceDefinition" {
             continue;
         }
         let crd: CustomResourceDefinition =
-            serde_json::from_value(doc).map_err(|e| format!("a CRD: {e}"))?;
+            CustomResourceDefinition::deserialize(doc).map_err(|e| format!("a CRD: {e}"))?;
         let spec = crd.spec;
         for version in spec.versions {
             let Some(mut schema) = version.schema.and_then(|s| s.open_api_v3_schema) else {
@@ -951,6 +1024,91 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_failed_render_keeps_the_last_good_output_and_retry_only_updates_its_entry() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let out = root.join("render");
+        let file = root.join("components/demo/component.yaml");
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::create_dir(root.join("config")).unwrap();
+        fs::write(
+            root.join("config/lint.yaml"),
+            "unpinnedImages: {}\ntemplates: {}",
+        )
+        .unwrap();
+        fs::write(root.join("config/kubernetes.yaml"), "versions: [1.37.0]").unwrap();
+        let run = |data: &str| {
+            fs::write(
+                &file,
+                format!(
+                    "apiVersion: catalog.zeabur.com/v4
+kind: Component
+metadata: {{name: Demo, summary: Demo, locales: {{}}, license: MIT, homepage: https://example.org}}
+distributions: [k3s]
+kubeVersion: '>=1.34.0'
+releases:
+  - name: settings
+    type: inline
+    namespace: demo
+    manifests: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {{name: demo}}
+      data: {data}
+detection: {{}}
+security: {{summary: Demo, locales: {{}}, podSecurity: restricted}}
+"
+                ),
+            )
+            .unwrap();
+            render(root, &["demo".to_owned()], &out).unwrap()
+        };
+        let good = run("{key: first}");
+        assert!(good.is_empty(), "{good:?}");
+        let settings = out.join("1.37.0/components/demo/settings.yaml");
+        let original = fs::read(&settings).unwrap();
+        let others = [
+            "render-schemas/keep",
+            "render-template-schemas/keep",
+            "render/1.37.0/components/other/settings.yaml",
+            "render/1.37.0/templates/other.yaml",
+        ];
+        for other in others {
+            let path = root.join(other);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "keep").unwrap();
+        }
+        assert_ne!(run("["), []);
+        assert_eq!(fs::read(&settings).unwrap(), original);
+        assert!(root.join("render-failed").is_dir());
+        let retry = run("{key: second}");
+        assert!(retry.is_empty(), "{retry:?}");
+        assert!(fs::read_to_string(settings).unwrap().contains("second"));
+        for other in others {
+            assert_eq!(fs::read_to_string(root.join(other)).unwrap(), "keep");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_output_directory_does_not_publish_into_another_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path();
+        let staged = out.join("staged");
+        let path = Path::new("new/templates/demo.yaml");
+        fs::create_dir_all(staged.join("old/templates")).unwrap();
+        fs::write(staged.join("old/templates/demo.yaml"), "replacement").unwrap();
+        fs::create_dir_all(staged.join("new/templates")).unwrap();
+        fs::write(staged.join(path), "new").unwrap();
+        fs::create_dir_all(out.join("old/templates")).unwrap();
+        let other = out.join("old/templates/demo.yaml");
+        fs::write(&other, "old").unwrap();
+        std::os::unix::fs::symlink(out.join("old"), out.join("new")).unwrap();
+        assert!(publish(&staged, out, &["old".to_owned(), "new".to_owned()]).is_err());
+        assert_eq!(fs::read_to_string(other).unwrap(), "old");
+    }
+
+    #[test]
     fn an_offline_cache_fails_on_what_it_does_not_hold() {
         let dir = Path::new(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -996,7 +1154,7 @@ mod tests {
         let crd = b"apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nspec:\n  \
             group: ../../escape\n  names: {kind: Thing}\n  versions:\n    - name: v1\n      \
             schema:\n        openAPIV3Schema: {type: object}\n";
-        assert!(crd_schemas(crd, dir).is_err());
+        assert!(crd_schemas(&documents(crd).unwrap(), dir).is_err());
         assert!(!dir.join("../../escape").exists() && !dir.exists());
     }
 

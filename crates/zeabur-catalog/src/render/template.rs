@@ -140,7 +140,7 @@ pub(super) fn check(
     let Some(kubernetes) = kubernetes else {
         return Ok([found.into_vec(), declared].concat());
     };
-    let schemas = PathBuf::from(format!("{}-template-schemas", out.display())).join(id);
+    let schemas = out.join("template-schemas").join(id);
     if let Some(last) = versions.last() {
         let rendered = out.join(last).join("components");
         order_schemas(&rendered, &components, &schemas)?;
@@ -165,14 +165,21 @@ fn order_schemas(
     schemas: &Path,
 ) -> Result<(), String> {
     for component in components {
-        let Ok(entries) = fs::read_dir(rendered.join(component)) else {
-            continue;
+        let dir = rendered.join(component);
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(format!("{}: {e}", dir.display())),
         };
-        let mut paths: Vec<PathBuf> = entries.filter_map(|e| Some(e.ok()?.path())).collect();
+        let mut paths: Vec<PathBuf> = entries
+            .map(|entry| entry.map(|e| e.path()))
+            .collect::<Result<_, _>>()
+            .map_err(|e| format!("{}: {e}", dir.display()))?;
         paths.sort();
         for path in paths {
             let objects = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            super::crd_schemas(&objects, schemas)
+            super::documents(&objects)
+                .and_then(|docs| super::crd_schemas(&docs, schemas))
                 .map_err(|e| format!("{}: {e}", path.display()))?;
         }
     }
@@ -210,6 +217,18 @@ mod tests {
 
     fn root() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    #[test]
+    fn an_unreadable_component_is_not_a_missing_component() {
+        let dir = tempfile::tempdir().unwrap();
+        let rendered = dir.path();
+        let components = std::collections::BTreeSet::from(["demo".to_owned()]);
+        let schemas = rendered.join("schemas");
+        super::order_schemas(rendered, &components, &schemas).unwrap();
+        fs::write(rendered.join("demo"), "not a directory").unwrap();
+        let error = super::order_schemas(rendered, &components, &schemas).unwrap_err();
+        assert!(error.contains("demo"), "{error}");
     }
 
     #[test]

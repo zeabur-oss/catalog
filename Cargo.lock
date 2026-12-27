@@ -2920,6 +2920,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+ "tower",
  "tracing",
  "zeabur-catalog-engine",
  "zeabur-catalog-format",
