@@ -143,18 +143,18 @@ pub struct Fetched {
 
 /// A file `catalog.json` lists by its digest.
 trait Listed: Clone {
-    fn digest(&self) -> &str;
+    fn matches(&self, entry: &Entry) -> bool;
 }
 
 impl Listed for ComponentFile {
-    fn digest(&self) -> &str {
-        &self.source_digest
+    fn matches(&self, entry: &Entry) -> bool {
+        self.id == entry.id && self.source_digest == entry.source_digest
     }
 }
 
 impl Listed for TemplateFile {
-    fn digest(&self) -> &str {
-        &self.source_digest
+    fn matches(&self, entry: &Entry) -> bool {
+        self.id == entry.id && self.source_digest == entry.source_digest
     }
 }
 
@@ -164,7 +164,7 @@ fn stale<T: Listed>(listed: &[Entry], kept: Option<&BTreeMap<String, T>>) -> Vec
         .iter()
         .filter(|c| {
             kept.and_then(|k| k.get(&c.id))
-                .is_none_or(|f| f.digest() != c.source_digest)
+                .is_none_or(|f| !f.matches(c))
         })
         .map(|c| c.id.clone())
         .collect()
@@ -184,18 +184,17 @@ fn assemble<T: Listed>(
     let mut files = BTreeMap::new();
     let mut problems = BTreeMap::new();
     for entry in listed {
-        let file = fetched.remove(&entry.id).or_else(|| {
-            previous
-                .and_then(|p| p.get(&entry.id))
-                .filter(|f| f.digest() == entry.source_digest)
-                .cloned()
-                .map(Ok)
-        });
-        match file.ok_or_else(|| ApiError::Mismatch(format!("{kind}/{}.json", entry.id)))? {
-            Ok(file) => {
+        let file = fetched
+            .remove(&entry.id)
+            .or_else(|| previous.and_then(|p| p.get(&entry.id)).cloned().map(Ok));
+        match file {
+            Some(Ok(file)) if file.matches(entry) => {
                 files.insert(entry.id.clone(), file);
             }
-            Err(why) => {
+            None | Some(Ok(_)) => {
+                return Err(ApiError::Mismatch(format!("{kind}/{}.json", entry.id)));
+            }
+            Some(Err(why)) => {
                 problems.insert(entry.id.clone(), why);
             }
         }
@@ -221,7 +220,7 @@ impl Snapshot {
     ///
     /// # Errors
     ///
-    /// A file listed is in neither.
+    /// A listed file is missing or has another id or digest.
     pub fn assemble(
         index: Index,
         fetched: Fetched,
@@ -501,6 +500,43 @@ mod tests {
         assert_eq!(snapshot.stale(&snapshot.index), (Vec::new(), Vec::new()));
         let json = serde_json::to_vec(&snapshot).unwrap();
         assert_eq!(serde_json::from_slice::<Snapshot>(&json).unwrap(), snapshot);
+    }
+
+    #[test]
+    fn assembly_rejects_a_fetch_for_an_earlier_index() {
+        let mut listed = only_cert_manager();
+        let file = component(&listed, "cert-manager", &cert_manager()).unwrap();
+        let fetched = Fetched {
+            components: BTreeMap::from([("cert-manager".to_owned(), file)]),
+            ..Fetched::default()
+        };
+        listed.components[0].source_digest = "h1:changed".to_owned();
+        assert_eq!(
+            Snapshot::assemble(listed, fetched, None, second(1)).unwrap_err(),
+            ApiError::Mismatch("components/cert-manager.json".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_refresh_retries_an_unreadable_template_and_keeps_other_entries() {
+        let first = fixture::snapshot();
+        let index = first.index.clone();
+        let mut fetched = Fetched::default();
+        fetched
+            .templates
+            .insert("ghost".to_owned(), Err("unreadable".to_owned()));
+        let partial = Snapshot::assemble(index.clone(), fetched, Some(&first), second(1)).unwrap();
+        assert_eq!(partial.template_problems["ghost"], "unreadable");
+        assert!(!partial.templates.contains_key("ghost"));
+        assert_eq!(partial.stale(&index), (vec![], vec!["ghost".to_owned()]));
+        let mut retry = Fetched::default();
+        retry
+            .templates
+            .insert("ghost".to_owned(), Ok(first.templates["ghost"].clone()));
+        let next = Snapshot::assemble(index, retry, Some(&partial), second(2)).unwrap();
+        assert!(next.template_problems.is_empty());
+        assert_eq!(next.components, first.components);
+        assert_eq!(next.templates, first.templates);
     }
 
     #[test]

@@ -24,7 +24,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: metabase
-        image: metabase/metabase:v0.65.9@sha256:9415620be2ef5d586fb0e3f09ed4c1253ed8ee72e264afd1a97aa606a0a7fd9c
+        image: metabase/metabase:v0.66.2@sha256:1bbd05c2b96eb3010a9334dbc203e7ca073c32f8e6a2562449cc5d0316f0989c
         ports:
         - name: http
           containerPort: 3000
@@ -120,6 +120,7 @@ metadata:
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/metabase/
 spec:
+  activeDeadlineSeconds: 900
   backoffLimit: 6
   template:
     metadata:
@@ -137,7 +138,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: setup
-        image: metabase/metabase:v0.65.9@sha256:9415620be2ef5d586fb0e3f09ed4c1253ed8ee72e264afd1a97aa606a0a7fd9c
+        image: metabase/metabase:v0.66.2@sha256:1bbd05c2b96eb3010a9334dbc203e7ca073c32f8e6a2562449cc5d0316f0989c
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false
@@ -166,8 +167,14 @@ spec:
         - -c
         - |
           base=http://metabase:3000
-          until curl -fsS "$base/api/health" | grep -q '"ok"'; do sleep 2; done
-          properties=$(curl -fsS "$base/api/session/properties")
+          until curl -fsS --max-time 5 "$base/api/health" | grep -q '"ok"'; do
+            if (( SECONDS >= 300 )); then
+              echo "timed out waiting for Metabase at $base/api/health" >&2
+              exit 1
+            fi
+            sleep 2
+          done
+          properties=$(curl -fsS --max-time 30 "$base/api/session/properties")
           if [[ $properties == *'"has-user-setup":true'* ]]; then
             echo 'Metabase already has a user.'
             exit 0
@@ -179,7 +186,7 @@ spec:
           fi
           printf '{"token":"%s","user":{"email":"%s","password":"%s","first_name":"Admin"},"prefs":{"site_name":"Metabase"}}' \
             "$token" "$ADMIN_EMAIL" "$ADMIN_PASSWORD" |
-            curl -fsS -X POST -H 'Content-Type: application/json' --data-binary @- "$base/api/setup" > /dev/null
+            curl -fsS --max-time 30 -X POST -H 'Content-Type: application/json' --data-binary @- "$base/api/setup" > /dev/null
           echo 'Administrator created.'
 ---
 apiVersion: v1

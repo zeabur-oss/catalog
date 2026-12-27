@@ -53,8 +53,10 @@ Grafana 把仪表盘、用户和设置存在 `grafana-db` 数据库，没有往�
 
 模板关闭了插件安装，所以 Grafana 不会下载插件。要用插件的话，自己构建一个包含该插件的镜像，让 `grafana` 服务改用它。
 
-### 连不上数据源
+### Grafana 无法启动
 
-VictoriaMetrics 或 VictoriaTraces 返回 401，说明 Grafana 启动时还没有它们的机密变量。点击 `grafana` 服务页面顶部的**重启**，Grafana 就会重新读取密码。
+如果你选的 VictoriaMetrics 或 VictoriaTraces 还没有密码，Pod 会显示 `CreateContainerConfigError`。打开**部署记录**，在**事件**里查看机密变量的名称。如果安装时填的服务名是 `metrics`，请检查当前项目里有没有 `metrics-auth`。机密变量有了 `password`，Grafana 就会自动启动。
+
+### 连不上数据源
 
 Grafana 是从服务器去连数据源，不是从你的浏览器。请用 `grafana` Pod 能访问的地址，例如同一个项目里其他服务的集群内地址。详见 Grafana 文档的 [Configure data sources](https://grafana.com/docs/grafana/v13.3/datasources/)。

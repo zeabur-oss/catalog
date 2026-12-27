@@ -665,8 +665,8 @@ spec:
       cpu: '1'
       memory: 512Mi
 ---
-# Admin port 9999 has no password. Only the operator reaches it; the n8n pods
-# reach 6379, which needs the password.
+# Admin port 9999 has no password. This policy lets only the operator reach it.
+# In a project, Zeabur OSS also lets every service of the project reach it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

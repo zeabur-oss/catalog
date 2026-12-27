@@ -16,14 +16,14 @@ data:
       // Check existence first so a container restart does not reset the account password.
       const mongoose = require('/app/node_modules/mongoose');
       (async () => {
-        await mongoose.connect(process.env.MONGO_URI, {serverSelectionTimeoutMS: 30000});
+        await mongoose.connect(process.env.MONGO_URI, {serverSelectionTimeoutMS: 30000, socketTimeoutMS: 30000});
         const existing = await mongoose.connection.db.collection('users').findOne({email: process.env.BOOTSTRAP_EMAIL});
         await mongoose.disconnect();
         if (existing) return;
-        const child = spawnSync(process.execPath, ['/app/config/create-user.js', process.env.BOOTSTRAP_EMAIL, 'Administrator', 'admin', process.env.BOOTSTRAP_PASSWORD, '--email-verified=true'], {stdio: 'inherit', env: process.env, cwd: '/app'});
+        const child = spawnSync(process.execPath, ['/app/config/create-user.js', process.env.BOOTSTRAP_EMAIL, 'Administrator', 'admin', process.env.BOOTSTRAP_PASSWORD, '--email-verified=true'], {stdio: 'inherit', env: process.env, cwd: '/app', timeout: 300000, killSignal: 'SIGKILL'});
         if (child.error) throw child.error;
         if (child.status !== 0) throw new Error('Upstream account creation failed');
-      })().catch(error => { console.error(error.message); process.exitCode = 1; });
+      })().catch(error => { console.error('LibreChat MongoDB setup failed:', error.message); process.exit(1); });
     } else {
       // The driver reads the client certificate once. Exit after cert-manager renews it, so that the container restarts with the new one.
       const fs = require('node:fs');
@@ -384,7 +384,7 @@ spec:
   - client auth
   privateKey:
     algorithm: ECDSA
-    size: 256
+    size: 384
     rotationPolicy: Always
   additionalOutputFormats:
   - type: CombinedPEM
@@ -484,7 +484,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: rag-api
-        image: ghcr.io/danny-avila/librechat-rag-api-dev-lite:latest@sha256:c9d23bc3ae380676d6c502e4a8357b55b6fb10f17d580c165084982e68f5d040
+        image: ghcr.io/danny-avila/librechat-rag-api-dev-lite:latest@sha256:01d8aeea6625b7cd6975d16718f0fc78cf2e95e56958638eaadb40dddc1660c7
         ports:
         - name: http
           containerPort: 8000
@@ -605,7 +605,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: meilisearch
-        image: docker.io/getmeili/meilisearch:v1.60.1@sha256:886ac790377daf1aa13a837c59591bd763c3d4917c22e098fa86d684dfdba9e3
+        image: docker.io/getmeili/meilisearch:v1.60.2@sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64
         ports:
         - name: http
           containerPort: 7700

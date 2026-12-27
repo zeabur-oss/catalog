@@ -55,9 +55,13 @@
 
 確認應用程式在同一個專案。從其他專案或公開網域連線會逾時，這是刻意的，因為 Collector 沒有登入機制。連接埠 `4318` 要用 `http/protobuf`，`4317` 要用 `grpc`。
 
+### Collector 一直沒啟動
+
+如果選了 VictoriaMetrics、VictoriaLogs 或 VictoriaTraces，Collector 會等到有密碼才啟動。Pod 顯示 `CreateContainerConfigError` 時，打開**部署紀錄**，切到**事件**，看是哪個機密變數還沒建立，或裡面少了 `password`。例如，服務名稱填 `logs`，同一個專案就要有 `logs-auth`。機密變數裡有了 `password`，Collector 就會自動啟動。
+
 ### Collector 收到資料，但目的地沒有
 
-打開**日誌**分頁，找 `Exporting failed`，那一行會寫出是哪個服務。錯誤裡有 `lookup` 表示服務名稱不對。`401` 表示 Collector 啟動時那個服務還沒有密碼，按服務頁上方的**重新啟動**就好。
+打開**日誌**分頁，找 `Exporting failed`，那一行會寫出是哪個服務。錯誤裡有 `lookup` 表示服務名稱不對。
 
 ### 服務因 OOMKilled 重新啟動
 

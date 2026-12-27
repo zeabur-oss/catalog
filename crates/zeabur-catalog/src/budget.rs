@@ -66,7 +66,7 @@ pub(crate) fn check(root: &Path, measurements: &Path, cache: &Cache) -> Result<(
                 }
             }
         }
-        let memory = bytes(pods, &replicas)?;
+        let memory = bytes(pods, &replicas).map_err(|error| format!("{id}: {error}"))?;
         total = total
             .checked_add(memory)
             .ok_or("budget total out of range")?;
@@ -105,6 +105,15 @@ fn parse(memory: &str) -> Result<i128, String> {
 }
 
 fn bytes(pods: &[PodUsage], replicas: &BTreeMap<(String, String), i32>) -> Result<i128, String> {
+    for ((kind, name), count) in replicas {
+        if *count > 0
+            && !pods
+                .iter()
+                .any(|pod| pod.kind == *kind && pod.workload == *name)
+        {
+            return Err(format!("missing measurement for {kind}/{name}"));
+        }
+    }
     pods.iter().try_fold(0_i128, |total, pod| {
         let replicas = replicas
             .get(&(pod.kind.clone(), pod.workload.clone()))
@@ -126,7 +135,6 @@ fn latest(runs: &[Environment]) -> Option<&[PodUsage]> {
                 && run.platform.os == "linux"
                 && run.platform.architecture == "amd64"
                 && run.result == RunResult::Passed
-                && !run.pods.is_empty()
         })
         .max_by(|a, b| {
             let a = a.kubernetes_version.as_deref().unwrap_or_default();
@@ -136,6 +144,7 @@ fn latest(runs: &[Environment]) -> Option<&[PodUsage]> {
                 _ => a.cmp(b),
             }
         })
+        .filter(|run| !run.pods.is_empty())
         .map(|run| run.pods.as_slice())
 }
 
@@ -181,6 +190,27 @@ mod tests {
             wanted.clone(),
         ];
         assert_eq!(latest(&runs), Some(wanted.pods.as_slice()));
+        let mut empty = run(kind, "amd64", "v1.37.0", "0");
+        empty.pods.clear();
+        assert_eq!(latest(&[wanted, empty]), None);
+    }
+
+    #[test]
+    fn a_measured_zero_cannot_cover_another_workload() {
+        let pods = [PodUsage {
+            kind: "Deployment".into(),
+            workload: "web".into(),
+            memory: "0".into(),
+            cpu: "0".into(),
+        }];
+        let mut replicas = BTreeMap::from([(("Deployment".into(), "web".into()), 1)]);
+        replicas.insert(("Deployment".into(), "disabled".into()), 0);
+        assert_eq!(bytes(&pods, &replicas), Ok(0));
+        replicas.insert(("StatefulSet".into(), "web".into()), 1);
+        assert_eq!(
+            bytes(&pods, &replicas),
+            Err("missing measurement for StatefulSet/web".into())
+        );
     }
 
     #[test]

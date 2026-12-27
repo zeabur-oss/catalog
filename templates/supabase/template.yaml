@@ -109,12 +109,12 @@ security:
     Everything runs in its own namespace. Images are pinned by digest and every
     workload runs as a non-root user with a read-only root filesystem. Every
     password and key is generated at deploy time. Only the gateway is public,
-    over HTTPS, and Studio is behind a password.
+    over HTTPS, and it asks for a password to open Studio.
   locales:
     zh-TW:
-      summary: "所有東西都在自己的命名空間裡執行。映像檔以 digest 固定版本，每個工作負載都用非 root 使用者執行，根檔案系統唯讀。所有密碼和金鑰都在部署時產生。只有閘道對外公開，走 HTTPS，Studio 有密碼保護。"
+      summary: "所有東西都在自己的命名空間裡執行。映像檔以 digest 固定版本，每個工作負載都用非 root 使用者執行，根檔案系統唯讀。所有密碼和金鑰都在部署時產生。只有閘道對外公開，走 HTTPS，透過閘道開啟 Studio 需要密碼。"
     zh-CN:
-      summary: "所有东西都在自己的命名空间里运行。镜像以 digest 固定版本，每个工作负载都用非 root 用户运行，根文件系统只读。所有密码和密钥都在部署时生成。只有网关对外公开，走 HTTPS，Studio 有密码保护。"
+      summary: "所有东西都在自己的命名空间里运行。镜像以 digest 固定版本，每个工作负载都用非 root 用户运行，根文件系统只读。所有密码和密钥都在部署时生成。只有网关对外公开，走 HTTPS，通过网关打开 Studio 需要密码。"
   risks:
     - risk: >-
         Studio, the dashboard, has no sign-in of its own, and postgres-meta,
@@ -122,18 +122,18 @@ security:
         them can read and change the whole database.
       mitigation: >-
         The gateway asks for a password before it shows Studio. The user is
-        supabase and the password is generated. NetworkPolicies let only the
-        gateway reach Studio, and only the gateway and Studio reach
-        postgres-meta. Through the gateway, postgres-meta also needs the
-        service_role key. To limit who can open Studio at all, add an IP limit
-        in the service's network settings.
+        supabase and the password is generated. Through the gateway,
+        postgres-meta also needs the service_role key. But every service in
+        the same project can reach Studio and postgres-meta directly, without
+        the gateway. Use a project where you trust every service. An IP limit
+        on the gateway doesn't cover these direct connections.
       locales:
         zh-TW:
           risk: "管理介面 Studio 本身沒有登入機制，Studio 用來執行 SQL 的 postgres-meta 也沒有。連得到它們的人就能讀取、修改整個資料庫。"
-          mitigation: "閘道會先要求密碼才顯示 Studio，使用者是 supabase，密碼是自動產生的。NetworkPolicy 只讓閘道連到 Studio，只讓閘道和 Studio 連到 postgres-meta。經過閘道時，postgres-meta 還要 service_role 金鑰。想限制誰能打開 Studio，可以在服務的網路設定加上 IP 限制。"
+          mitigation: "閘道會先要求密碼才顯示 Studio，使用者是 supabase，密碼是自動產生的。經過閘道時，postgres-meta 還需要 service_role 金鑰。但同一個專案的所有服務都能不經過閘道，直接連到 Studio 和 postgres-meta。請只部署在所有服務都可信任的專案裡。閘道的 IP 限制管不到這些直接連線。"
         zh-CN:
           risk: "管理界面 Studio 本身没有登录机制，Studio 用来执行 SQL 的 postgres-meta 也没有。连得到它们的人就能读取、修改整个数据库。"
-          mitigation: "网关会先要求密码才显示 Studio，用户是 supabase，密码是自动生成的。NetworkPolicy 只让网关连到 Studio，只让网关和 Studio 连到 postgres-meta。经过网关时，postgres-meta 还要 service_role 密钥。想限制谁能打开 Studio，可以在服务的网络设置加上 IP 限制。"
+          mitigation: "网关会先要求密码才显示 Studio，用户是 supabase，密码是自动生成的。经过网关时，postgres-meta 还需要 service_role 密钥。但同一个项目的所有服务都能不经过网关，直接连接 Studio 和 postgres-meta。请只部署在所有服务都可信的项目中。网关的 IP 限制管不到这些直接连接。"
     - risk: >-
         The service_role key skips Row Level Security, so it can read and
         change every row through the API. The anon key is meant for browsers

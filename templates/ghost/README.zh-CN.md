@@ -39,15 +39,28 @@ Ghost 导出的 JSON 包含文章和设置。自托管网站的图片不包含�
 
 ### 更换数据库密码
 
-Ghost 从 `ghost-mysql-app` 读取密码，但 MySQL 自己也存了一份。只改机密的话，Ghost 会连不上数据库。要先以 `moco-writable` 在 MySQL 里改：
+Ghost 从 `ghost-mysql-app` 读取密码，但 MySQL 自己也存了一份。只改机密的话，Ghost 会连不上数据库。要先以 `moco-writable` 在 MySQL 里改。
+
+把 `<namespace>` 换成你的命名空间，在 Bash 或 zsh 运行以下命令。输入新密码后按 Enter，输入时屏幕不会显示密码。只能用英文字母、数字、`_` 和 `-`。
 
 ```sh
-kubectl -n <namespace> exec -i moco-ghost-mysql-0 -c mysqld -- mysql -h127.0.0.1 -umoco-writable \
-  -p"$(kubectl -n <namespace> get secret moco-ghost-mysql -o jsonpath='{.data.WRITABLE_PASSWORD}' | base64 -d)" \
-  -e "ALTER USER 'ghost'@'%' IDENTIFIED BY '<new password>'"
+(
+  ns='<namespace>'
+  IFS= read -rs new_password || exit 1
+  case "$new_password" in ''|*[^a-zA-Z0-9_-]*) echo 'Use only A-Z a-z 0-9 _ -' >&2; exit 1 ;; esac
+  {
+    kubectl -n "$ns" get secret moco-ghost-mysql -o go-template='{{.data.WRITABLE_PASSWORD | base64decode}}{{"\n"}}' &&
+    cat <<SQL
+ALTER USER 'ghost'@'%' IDENTIFIED BY '$new_password';
+SQL
+  } | kubectl -n "$ns" exec -i moco-ghost-mysql-0 -c mysqld -- sh -ec '
+    IFS= read -r MYSQL_PWD
+    export MYSQL_PWD
+    exec mysql -h127.0.0.1 -umoco-writable'
+)
 ```
 
-接着在 `ghost-mysql-app` 里为 `password` 填入同一个值，检查后应用，再点击 `ghost` 服务页面顶部的**重启**。
+命令成功后，在 `ghost-mysql-app` 里为 `password` 填入同一个值，检查后应用，再点击 `ghost` 服务页面顶部的**重启**。
 
 ## 故障排除
 

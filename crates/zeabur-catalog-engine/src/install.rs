@@ -150,18 +150,22 @@ pub struct Install {
 }
 
 impl Install {
-    /// The refusal of the first required Secret key without a value, else of the first release
+    /// The refusal of the first missing or invalid Secret key, else of the first release
     /// whose values fail its `inputs`.
     #[must_use]
     pub fn missing(&self) -> Option<Refusal> {
-        let secret = self
-            .secrets
-            .iter()
-            .find(|s| s.state == InputState::Missing)
-            .map(|s| Refusal::Missing {
+        let secret = self.secrets.iter().find_map(|s| {
+            if s.state == InputState::Missing {
+                return Some(Refusal::Missing {
+                    component: s.component.clone(),
+                    input: secret_key(&s.secret),
+                });
+            }
+            s.problem.as_ref().map(|problem| Refusal::InvalidSecret {
                 component: s.component.clone(),
-                input: secret_key(&s.secret),
-            });
+                problem: problem.clone(),
+            })
+        });
         secret.or_else(|| {
             self.settings.iter().find_map(|r| {
                 r.problems.first().map(|problem| Refusal::Invalid {
@@ -230,6 +234,14 @@ pub enum Refusal {
         component: String,
         /// The key, `namespace/name/key`.
         input: String,
+    },
+    /// A Secret key fails its input's schema.
+    #[error("the Secret input of {component}: {problem}.")]
+    InvalidSecret {
+        /// The component.
+        component: String,
+        /// The input name and the failed constraint, without the value.
+        problem: SettingsProblem,
     },
     /// The values of a release fail its `inputs`.
     #[error("the {release} release of {component}: {problem}.")]
@@ -331,9 +343,9 @@ fn contributions_of(snapshot: &Snapshot, contributors: &BTreeSet<String>) -> Con
 /// `extra` holds the caller's own steps of each component, by id; each component's go after its
 /// releases. `random` fills its buffer with random bytes for the generated inputs.
 ///
-/// A required Secret key without a value is [`InputState::Missing`], and values that fail a
-/// release's `inputs` are its `problems`. [`Install::missing`] refuses both, so a plan can
-/// still show the form.
+/// A required Secret key without a value is [`InputState::Missing`]. Values that fail their
+/// inputs are problems of the Secret key or release. [`Install::missing`] refuses these
+/// installs, so a plan can still show the form.
 ///
 /// # Errors
 ///
@@ -1261,6 +1273,39 @@ mod tests {
     }
 
     #[test]
+    fn a_victoria_metrics_upgrade_creates_a_missing_admin_key_and_keeps_an_existing_one() {
+        let id = "victoria-metrics";
+        let path = "observability/vmsingle-admin-key/key";
+        let snapshot = crate::snapshot::fixture::snapshot();
+        let (empty, packaged) = (BTreeSet::new(), BTreeMap::new());
+        let target = Target {
+            components: &set(&[id, "victoria-metrics-operator"]),
+            written: &set(&[id]),
+            ..bare(&empty, &packaged)
+        };
+        let upgrade = |kept: &Values| {
+            let inputs = Inputs { kept, ..none() };
+            install(&snapshot, id, &target, &manifests(), inputs).unwrap()
+        };
+
+        let first = upgrade(&NO_VALUES);
+        assert_eq!(first.missing(), None);
+        assert_eq!(state(&first, path), InputState::Generated);
+        let key = &secret(&first, "vmsingle-admin-key")["key"];
+        assert_eq!(key, &"ab".repeat(32));
+        let chart = desired_of(&first, HelmChart::KIND).unwrap();
+        let written = chart.object.data.to_string();
+        assert!(!written.contains(key));
+        assert_eq!(layer_written(&first), None);
+
+        let kept = settings_of(id, &[], &[(path, "existing")]);
+        let again = upgrade(&kept);
+        assert_eq!(state(&again, path), InputState::Kept);
+        assert_eq!(secret(&again, "vmsingle-admin-key")["key"], "existing");
+        assert_eq!(chart_of(&again).spec, chart_of(&first).spec);
+    }
+
+    #[test]
     fn an_inline_release_input_patches_its_object_and_is_kept_in_an_annotation() {
         let (capabilities, components) = (BTreeSet::new(), set(&["victoria-metrics-operator"]));
         let (written, packaged) = (BTreeSet::new(), BTreeMap::new());
@@ -1320,6 +1365,33 @@ mod tests {
                 Some(Refusal::Invalid { release, .. }) if release == "logs"
             ));
         }
+    }
+
+    #[test]
+    fn an_invalid_secret_names_the_input_without_showing_the_value() {
+        let path = "velero/velero-backup-key/key";
+        for value in [
+            "x".repeat(31),
+            "x".repeat(33),
+            format!("{} ", "x".repeat(31)),
+            format!("{}é", "x".repeat(31)),
+        ] {
+            let given = settings_of("velero", &[], &[(path, &value)]);
+            let install = with_inputs("velero", &given, &NO_VALUES).unwrap();
+            let refusal = install.missing().unwrap();
+            assert!(matches!(
+                &refusal,
+                Refusal::InvalidSecret { problem, .. } if problem.at == "backupKey"
+            ));
+            assert!(!format!("{refusal:?}").contains(&value));
+            assert!(desired_of(&install, Secret::KIND).is_none());
+        }
+
+        let value = "!~".repeat(16);
+        let given = settings_of("velero", &[], &[(path, &value)]);
+        let install = with_inputs("velero", &given, &NO_VALUES).unwrap();
+        assert_eq!(install.missing(), None);
+        assert_eq!(secret(&install, "velero-backup-key")["key"], value);
     }
 
     #[test]

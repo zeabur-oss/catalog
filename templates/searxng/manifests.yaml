@@ -42,7 +42,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: searxng
-          image: searxng/searxng:2026.12.12-782b59810@sha256:d48dcf140e2ab93a253f4ecf68dde0eff4b358e7ca411b255827a5b3063b3fb2
+          image: searxng/searxng:2026.12.19-d32e8c0b9@sha256:fef6fc765bbf465797b1aa22373b0f034ed2b92943f39ded6d91ab6a7704b84d
           env:
             - {name: DOMAIN, value: 'example.com'}
             - {name: SEARXNG_BASE_URL, value: 'https://$(DOMAIN)/'}

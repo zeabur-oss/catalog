@@ -55,9 +55,13 @@ The `prometheus` template collects metrics from apps itself and does not take da
 
 Check that the app is in the same project. A connection from another project or through a public domain times out. This is intended, because the collector has no sign-in. Port `4318` needs the protocol `http/protobuf`, and port `4317` needs `grpc`.
 
+### The collector does not start
+
+If you chose VictoriaMetrics, VictoriaLogs or VictoriaTraces and its password is missing, the Pod shows `CreateContainerConfigError`. Open **Deployments** → **Events** to see which Secret is missing the `password` key or has not been created yet. For example, a store named `logs` needs `logs-auth` in the same project. The collector starts automatically when the password is available.
+
 ### Data arrives in the collector but not in the store
 
-Open the **Logs** tab and look for `Exporting failed`. The line names the store. `lookup` in the error means that the service name is wrong. `401` means that the collector started before the store had its password: click **Restart** at the top of the service page.
+Open the **Logs** tab and look for `Exporting failed`. The line names the store. `lookup` in the error means that the service name is wrong.
 
 ### The service restarts with OOMKilled
 

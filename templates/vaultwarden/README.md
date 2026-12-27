@@ -23,6 +23,16 @@ This template runs one Vaultwarden server behind your domain. Sign-up is closed.
 
 On the service's **Variables** tab, click **Edit**, then **Edit in the secret** below `ADMIN_TOKEN`. Enter a new value for `admin-token`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes. The token is the password of the admin page. If you have ever saved settings on the admin page, the token is saved there too and replaces the one in the Secret. In that case, change **Admin token/Argon2 PHC** on the admin page instead. See [Enabling admin page](https://github.com/dani-garcia/vaultwarden/wiki/Enabling-admin-page).
 
+### Close the admin page
+
+Remove `ADMIN_TOKEN` on the service's **Variables** tab and apply the change. If you have never saved settings on the admin page, it is now closed.
+
+If you have, the token is also in `/data/config.json` and the page stays open. Click **Terminal** at the top of the service page, empty the token with this command, then click **Restart**:
+
+```sh
+sed -i 's/"admin_token": *"[^"]*"/"admin_token": ""/' /data/config.json
+```
+
 ## Troubleshooting
 
 ### The page shows 502 or does not load

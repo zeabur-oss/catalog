@@ -55,11 +55,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: |
-          version_in() { sed -nE 's/^version = "([0-9]+\.[0-9]+\.[0-9]+)"$/v\1/p'; }
+          source scripts/ci/release-plan.sh
           latest=$(git tag --list | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/' | sort -V | tail -n 1)
           [[ -n $latest ]] || { echo "::error::no release tag vX.Y.Z"; exit 1; }
-          version=$(version_in < Cargo.toml)
-          [[ -n $version ]] || { echo "::error::invalid workspace version"; exit 1; }
+          version=$(version_at HEAD)
           release=true
           if [[ $version == "$latest" ]]; then
             if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
@@ -70,9 +69,12 @@ jobs:
           elif [[ $(printf '%s\n' "$latest" "$version" | sort -V | tail -n 1) != "$version" ]]; then
             echo "::error::$version is not after the latest release, $latest"
             exit 1
-          elif [[ $GITHUB_EVENT_NAME == push && $(git show "$BEFORE:Cargo.toml" | version_in) == "$version" ]]; then
-            echo "::notice::this push does not change the version, $version"
-            release=false
+          elif [[ $GITHUB_EVENT_NAME == push ]]; then
+            previous=$(version_at "$BEFORE")
+            if [[ $previous == "$version" ]]; then
+              echo "::notice::this push does not change the version, $version"
+              release=false
+            fi
           fi
           # The measurements come from the latest published release: a tag whose build failed has none.
           published=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
@@ -125,7 +127,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
+        uses: zeabur-oss/.github/actions/ci-setup@93a8fbbdc047aa14a1d4d436b63bd54d49f0bfcf # main
         with:
           nix-cache: false
       - name: Download the observations
@@ -191,7 +193,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
+        uses: zeabur-oss/.github/actions/ci-setup@93a8fbbdc047aa14a1d4d436b63bd54d49f0bfcf # main
         with:
           nix-cache: false
       - name: Find the run that tested the tag
@@ -201,12 +203,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ github.ref_name }}
         run: |
+          source scripts/ci/release-plan.sh
+          revision=$(git rev-parse HEAD)
+          version=$(version_at "$revision")
+          # The checkout can have the commit without the annotated tag.
           git fetch --quiet --force origin "refs/tags/$VERSION:refs/tags/$VERSION"
-          run=$(git tag --list --format='%(contents)' "$VERSION" | sed -n 's/^Measurements: run \([0-9]*\)$/\1/p')
-          [[ -n $run ]] || { echo "::error::the message of $VERSION names no run"; exit 1; }
+          if [[ $VERSION != "$version" || $(git rev-parse "refs/tags/$VERSION^{commit}") != "$revision" ]]; then
+            echo "::error::$VERSION does not match the checked out commit ($version)"
+            exit 1
+          fi
+          run=$(git tag --list --format='%(contents)' "$VERSION" | sed -n 's/^Measurements: run \([0-9][0-9]*\)$/\1/p')
+          [[ $run =~ ^[0-9]+$ ]] || { echo "::error::Expected one measurements run on $VERSION"; exit 1; }
           tested=$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json workflowName,headBranch,headSha \
             --jq '"\(.workflowName) \(.headBranch) \(.headSha)"')
-          if [[ $tested != "Release main $(git rev-parse HEAD)" ]]; then
+          if [[ $tested != "Release main $revision" ]]; then
             echo "::error::run $run is $tested, not the Release run on main that tested $VERSION"
             exit 1
           fi
@@ -252,7 +262,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
+        uses: zeabur-oss/.github/actions/ci-setup@93a8fbbdc047aa14a1d4d436b63bd54d49f0bfcf # main
         with:
           nix-cache: false
       - name: Install the packages

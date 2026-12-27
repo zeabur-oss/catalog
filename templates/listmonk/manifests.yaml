@@ -40,7 +40,14 @@ spec:
       # Creates the schema and the super admin on an empty database; does nothing on a database that has one.
       - name: install
         image: docker.io/listmonk/listmonk:v6.2.0@sha256:f535d59e14991337a9f2d570273685378ae86b0d7698c3e00da444e3bc205286
-        command: [/listmonk/listmonk, --install, --idempotent, --yes, --config, '']
+        command:
+        - sh
+        - -ec
+        - |
+          timeout 300 /listmonk/listmonk --install --idempotent --yes --config '' || {
+            echo "listmonk install on $LISTMONK_db__host failed or timed out" >&2
+            exit 1
+          }
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false
@@ -91,7 +98,14 @@ spec:
           mountPath: /tmp
       - name: upgrade
         image: docker.io/listmonk/listmonk:v6.2.0@sha256:f535d59e14991337a9f2d570273685378ae86b0d7698c3e00da444e3bc205286
-        command: [/listmonk/listmonk, --upgrade, --yes, --config, '']
+        command:
+        - sh
+        - -ec
+        - |
+          timeout 300 /listmonk/listmonk --upgrade --yes --config '' || {
+            echo "listmonk upgrade on $LISTMONK_db__host failed or timed out" >&2
+            exit 1
+          }
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false

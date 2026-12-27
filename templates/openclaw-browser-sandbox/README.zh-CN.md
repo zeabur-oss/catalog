@@ -2,12 +2,12 @@
 
 这个模板运行一个无头 Chrome，供 [OpenClaw](https://docs.openclaw.ai/tools/browser/remote) 或其他服务通过 Chrome DevTools 协议（CDP）操作。
 
-这个浏览器只给单个可信任的所有者使用。它没有网页，不用登录，也没有令牌。只有同一个项目里带有标签 `templates.zeabur.com/openclaw-browser-sandbox-client: "true"` 的 Pod 连得进来。
+这个浏览器只给单个可信任的所有者使用。它没有网页，不用登录，也没有令牌。同一个项目的所有服务都能控制浏览器，所以请只部署在所有服务都可信的项目中。除非你在这个项目的设置中允许，其他项目都连接不进来。
 
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `openclaw-sandbox-browser` 服务。**概览**显示副本已就绪，服务就启动好了。它没有域名。
-2. OpenClaw 模板的 Pod 已经带有客户端标签。其他客户端 Pod 要在 Pod 模板加上：
+2. 如果项目没有和其他项目隔离，客户端的 Pod 需要这个标签。OpenClaw 模板的 Pod 已经有了：
 
    ```yaml
    templates.zeabur.com/openclaw-browser-sandbox-client: "true"
@@ -18,7 +18,7 @@
    http://openclaw-sandbox-browser:9222
    ```
 
-   没有这个标签的 Pod 会被挡掉。这里没有自动生成的机密变量，所以能连进来的对象都能完全控制浏览器。
+   能连进来的人都能完全控制浏览器。
 
 ## 配置
 
@@ -44,8 +44,8 @@
 
 ### 浏览器一直重启或没有响应
 
-在 Zeabur 开源版打开 `openclaw-sandbox-browser` 服务，确认**概览**显示副本已就绪，再看**日志**选项卡。打开**部署记录**，切换到**事件**。如果事件显示 `OOMKilled`，到**设置** → **计算资源**调高**内存上限**。详见[调整副本、资源和健康检查](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/service-settings/)和[查看日志、事件和用量，打开终端](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/logs-terminal/)。
+在 Zeabur 开源版打开 `openclaw-sandbox-browser` 服务，确认**概览**显示副本已就绪，再看**日志**标签页。打开**部署记录**，切换到**事件**。如果事件显示 `OOMKilled`，到**设置** → **计算资源**调高**内存上限**。详见[调整副本、资源和健康检查](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/service-settings/)和[查看日志、事件和用量，打开终端](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/logs-terminal/)。
 
 ### 客户端连不上
 
-网络策略只放行带有客户端标签的 Pod，而且只开 9222 端口。确认客户端在同一个项目里，并且带有开始使用里的标签。详见 [Remote and hosted browsers](https://docs.openclaw.ai/tools/browser/remote)。
+确认客户端在同一个项目里，地址是 `http://openclaw-sandbox-browser:9222`。如果项目没有和其他项目隔离，也要确认客户端的 Pod 有“开始使用”里的标签。详见 [Remote and hosted browsers](https://docs.openclaw.ai/tools/browser/remote)。

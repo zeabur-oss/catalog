@@ -42,7 +42,7 @@ releases:
           # cert-manager issues the webhook certificate, so every render is identical.
           enabled: true
       crds:
-        # Delete VM objects before uninstall so finalizers don't block the namespace.
+        # Delete the objects in this namespace before uninstall: their finalizers need the operator.
         cleanup:
           enabled: true
           # Pinned by digest; a tag alone can move. The chart's default tag
@@ -59,7 +59,24 @@ releases:
         - {name: VM_CONFIG_RELOADER_REQUEST_MEMORY, value: 16Mi}
 
 detection:
-  crds: [vmsingles.operator.victoriametrics.com, vlsingles.operator.victoriametrics.com]
+  crds:
+    - vlagents.operator.victoriametrics.com
+    - vlclusters.operator.victoriametrics.com
+    - vldistributed.operator.victoriametrics.com
+    - vlogs.operator.victoriametrics.com
+    - vlsingles.operator.victoriametrics.com
+    - vmagents.operator.victoriametrics.com
+    - vmalertmanagers.operator.victoriametrics.com
+    - vmalerts.operator.victoriametrics.com
+    - vmanomalies.operator.victoriametrics.com
+    - vmauths.operator.victoriametrics.com
+    - vmclusters.operator.victoriametrics.com
+    - vmdistributed.operator.victoriametrics.com
+    - vmestimators.operator.victoriametrics.com
+    - vmsingles.operator.victoriametrics.com
+    - vtagents.operator.victoriametrics.com
+    - vtclusters.operator.victoriametrics.com
+    - vtsingles.operator.victoriametrics.com
   helmCharts: [victoria-metrics-operator]
   workloads:
     - kind: Deployment

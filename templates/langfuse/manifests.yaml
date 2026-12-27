@@ -43,8 +43,12 @@ spec:
           });
           (async () => {
             for (const [host, port] of [['langfuse-db-rw', 5432], ['langfuse-clickhouse', 9000], ['langfuse-dragonfly', 6379], ['langfuse-s3', 8333]]) {
-              console.log(`waiting for ${host}`);
+              const deadline = setTimeout(() => {
+                console.error(`timed out waiting for ${host}:${port}`);
+                process.exit(1);
+              }, 300000);
               while (!(await open(host, port))) await new Promise((r) => setTimeout(r, 2000));
+              clearTimeout(deadline);
             }
           })();
         securityContext:
@@ -342,9 +346,13 @@ spec:
         - -e
         - |
           (async () => {
-            console.log('waiting for the migrations of langfuse');
-            const ready = () => fetch('http://langfuse:3000/api/public/ready').then((r) => r.ok, () => false);
+            const deadline = setTimeout(() => {
+              console.error('timed out waiting for Langfuse migrations at langfuse:3000/api/public/ready');
+              process.exit(1);
+            }, 300000);
+            const ready = () => fetch('http://langfuse:3000/api/public/ready', {signal: AbortSignal.timeout(5000)}).then((r) => r.ok, () => false);
             while (!(await ready())) await new Promise((r) => setTimeout(r, 3000));
+            clearTimeout(deadline);
           })();
         securityContext:
           runAsNonRoot: true
@@ -900,7 +908,8 @@ metadata:
   name: langfuse-dragonfly
 automountServiceAccountToken: false
 ---
-# Admin port 9999 has no password, so only the operator reaches it.
+# Admin port 9999 has no password. This policy lets only the operator reach it.
+# In a project, Zeabur OSS also lets every service of the project reach it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -72,12 +72,10 @@ spec:
             - sh
             - -ec
             - |
-              until python -c 'import socket; socket.create_connection(("glitchtip-db-rw", 5432), 3)' 2>/dev/null; do
-                echo "waiting for the database"
-                sleep 3
-              done
-              python manage.py init_database
-              python /setup/create_admin.py
+              if ! timeout 300 python manage.py init_database || ! timeout 60 python /setup/create_admin.py; then
+                echo "GlitchTip setup on PostgreSQL at $DATABASE_HOST:5432 failed or timed out" >&2
+                exit 1
+              fi
           env: &env
             - {name: DOMAIN, value: example.com}
             - {name: ADMIN_EMAIL, value: admin@example.com}

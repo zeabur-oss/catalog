@@ -39,15 +39,28 @@ Ghost 匯出的 JSON 有文章和設定。自架網站的圖片不包含在裡�
 
 ### 更換資料庫密碼
 
-Ghost 從 `ghost-mysql-app` 讀取密碼，但 MySQL 自己也存了一份。只改機密變數的話，Ghost 會連不上資料庫。要先以 `moco-writable` 在 MySQL 裡改：
+Ghost 從 `ghost-mysql-app` 讀取密碼，但 MySQL 自己也存了一份。只改機密變數的話，Ghost 會連不上資料庫。要先以 `moco-writable` 在 MySQL 裡改。
+
+把 `<namespace>` 換成你的命名空間，在 Bash 或 zsh 執行以下指令。輸入新密碼後按 Enter，輸入時畫面不會顯示密碼。只能用英文字母、數字、`_` 和 `-`。
 
 ```sh
-kubectl -n <namespace> exec -i moco-ghost-mysql-0 -c mysqld -- mysql -h127.0.0.1 -umoco-writable \
-  -p"$(kubectl -n <namespace> get secret moco-ghost-mysql -o jsonpath='{.data.WRITABLE_PASSWORD}' | base64 -d)" \
-  -e "ALTER USER 'ghost'@'%' IDENTIFIED BY '<new password>'"
+(
+  ns='<namespace>'
+  IFS= read -rs new_password || exit 1
+  case "$new_password" in ''|*[^a-zA-Z0-9_-]*) echo 'Use only A-Z a-z 0-9 _ -' >&2; exit 1 ;; esac
+  {
+    kubectl -n "$ns" get secret moco-ghost-mysql -o go-template='{{.data.WRITABLE_PASSWORD | base64decode}}{{"\n"}}' &&
+    cat <<SQL
+ALTER USER 'ghost'@'%' IDENTIFIED BY '$new_password';
+SQL
+  } | kubectl -n "$ns" exec -i moco-ghost-mysql-0 -c mysqld -- sh -ec '
+    IFS= read -r MYSQL_PWD
+    export MYSQL_PWD
+    exec mysql -h127.0.0.1 -umoco-writable'
+)
 ```
 
-接著在 `ghost-mysql-app` 為 `password` 填入同一個值，檢查後套用，再按 `ghost` 服務頁上方的**重新啟動**。
+指令成功後，在 `ghost-mysql-app` 為 `password` 填入同一個值，檢查後套用，再按 `ghost` 服務頁上方的**重新啟動**。
 
 ## 疑難排解
 

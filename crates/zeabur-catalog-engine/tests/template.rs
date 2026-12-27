@@ -366,6 +366,45 @@ mod tests {
     }
 
     #[test]
+    fn only_chosen_stores_require_a_password() {
+        let catalog = catalog();
+        let stores = ["victoriametrics", "victoriatraces", "victorialogs"];
+        for (id, stores) in [
+            ("grafana", &stores[..2]),
+            ("opentelemetry-collector", &stores[..]),
+        ] {
+            let dir = &catalog.templates[id];
+            let template = published(id, dir);
+            for chosen in std::iter::once(None).chain(stores.iter().copied().map(Some)) {
+                let mut inputs = inputs(dir);
+                if let Some(store) = chosen {
+                    inputs.insert(store.to_owned(), Scalar::String("custom".to_owned()).into());
+                }
+                let options = Options {
+                    namespace: "shop",
+                    inputs: &inputs,
+                };
+                let objects = template::render(id, &template, &dir.manifests, &options).unwrap();
+                let deployment = objects.iter().find(|o| o["kind"] == "Deployment").unwrap();
+                let env = deployment["spec"]["template"]["spec"]["containers"][0]["env"]
+                    .as_array()
+                    .unwrap();
+                for &store in stores {
+                    let var = format!("{}_PASSWORD", store.to_ascii_uppercase());
+                    let password = env.iter().find(|v| v["name"] == var).unwrap();
+                    let selected = chosen == Some(store);
+                    let name = if selected { "custom" } else { store };
+                    assert_eq!(
+                        password["valueFrom"]["secretKeyRef"],
+                        json!({"name": format!("{name}-auth"), "key": "password", "optional": !selected}),
+                        "{id}: {var} with {chosen:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn a_value_does_not_add_objects() {
         let catalog = catalog();
         let dir = &catalog.templates["miniflux"];

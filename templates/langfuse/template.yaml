@@ -183,3 +183,18 @@ security:
         zh-CN:
           risk: "CloudNativePG 的数据库实例会用 operator 创建的身份调用 Kubernetes API。"
           mitigation: "cloudnative-pg 组件会为每个集群创建对应的 RBAC 权限。其他 Pod 没有令牌。"
+    - risk: >-
+        The admin port of the template's Dragonfly, 9999, has no password.
+        Zeabur OSS lets every service in the project reach it. KubeSolo
+        enforces no NetworkPolicy, so there every Pod in the cluster can
+        reach it.
+      mitigation: >-
+        Use a project where you trust every service. On KubeSolo, run only
+        workloads you trust in the same cluster.
+      locales:
+        zh-TW:
+          risk: "範本附的 Dragonfly 有一個管理連接埠 9999，不需要密碼。Zeabur 開源版讓同一個專案的所有服務都能連到它。KubeSolo 不執行 NetworkPolicy，所以在 KubeSolo 上，叢集裡的所有 Pod 都能連到它。"
+          mitigation: "請只部署在所有服務都可信任的專案裡。在 KubeSolo 上，同一個叢集只執行你信任的工作負載。"
+        zh-CN:
+          risk: "模板附带的 Dragonfly 有一个管理端口 9999，不需要密码。Zeabur 开源版让同一个项目的所有服务都能连接它。KubeSolo 不执行 NetworkPolicy，所以在 KubeSolo 上，集群里的所有 Pod 都能连接它。"
+          mitigation: "请只部署在所有服务都可信的项目中。在 KubeSolo 上，同一个集群只运行你信任的工作负载。"

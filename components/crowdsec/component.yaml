@@ -101,7 +101,9 @@ releases:
         # Ten years, like the certificates it signs.
         duration: 87600h
         renewBefore: 720h
-        privateKey: {algorithm: ECDSA, size: 256}
+        privateKey:
+          algorithm: ECDSA
+          size: 256 # P-256: Agents load their certificate once. A new CA would cut them off.
         issuerRef: {name: crowdsec-selfsigned, kind: Issuer}
       ---
       apiVersion: cert-manager.io/v1

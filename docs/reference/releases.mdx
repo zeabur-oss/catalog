@@ -74,6 +74,8 @@ Each measurement names its environment with `distribution` (`kind`, `k3s`, `rke2
 
 A passing run has `pods`, one row for each workload: its `workload` name, its `kind`, and the idle `memory` and `cpu` of one pod of it. Both are Kubernetes quantities such as `22Mi` and `3m`, rounded to whole MiB and millicores. A workload is a Deployment, StatefulSet, DaemonSet, or bare Pod, or the controller of a Job. The rows cover the pods in the component's own namespaces as the cluster ran them, including pods that an operator creates.
 
+A zero means a measured value rounded to zero. The sampler retries missing readings and fails if a new running Pod still lacks memory or CPU at the deadline. The memory budget requires a reading for every rendered Deployment, StatefulSet and DaemonSet with replicas. It also includes workloads created by operators.
+
 ## What a reader trusts
 
 A reader that reads the API trusts the HTTPS origin, `oss-catalog.zeabur.com`. The files aren't signed one by one. A mirror is a different origin, so a reader trusts it only when its configuration says so. To trust a release instead of an origin, verify `SHA256SUMS`, which covers `api-v4.tar.gz`, as [below](#verify-and-read-a-release) describes.
@@ -120,6 +122,8 @@ For deployment instructions, see [Deploy a template](../use-the-catalog/deploy-a
 
 ## How a release is made
 
+Each update uses one commit of `main` for the change list and the version bump. A manual version request stays in the queue. Later pushes keep the version from `Cargo.toml` on `release/next`.
+
 1. A push to `main` runs `.github/workflows/release-pr.yml`. When a released file differs from the latest release tag's, the bot opens or refreshes the version pull request, which lists the changes since that tag. A maintainer merges it to start the release.
 2. `.github/workflows/release.yml` runs the full e2e tier on kind with 1 and 3 nodes, k3s, RKE2 and KubeSolo, on what is stale: what has no passing measurement of its current inputs in the latest release. When a job fails, it releases nothing and opens or updates the issue "The release failed". After the fix is on `main`, a maintainer runs the tests again with `gh workflow run release.yml --ref main`.
 3. The workflow merges the new measurements with those of the latest release, and zeabur-oss-bot tags the tested commit of `main` with the merged workspace version. A tag never points to a component or template that has not passed.
@@ -152,6 +156,8 @@ nix build .#api
 `nix build .#api` writes the schema-checked API to `result/v4/` without charts. `nix build .#charts` verifies the pins for offline rendering. `scripts/ci/release.sh <version> <dir>` packs `api-v4.tar.gz`.
 
 These commands build version 0.0.0 without measurements. The version of a release comes from its tag, and its measurements are in `measurements.tar.gz`. `scripts/ci/release.sh <version> <dir>` stages `VERSION` and `measurements/` for Nix during the build. To build files byte-for-byte identical to the files of a release, run at its tag:
+
+If the download, checksum check or extraction fails, `measurements/` keeps its previous contents. Retry the same tag before using the directory.
 
 ```sh
 scripts/ci/release-measurements.sh vX.Y.Z

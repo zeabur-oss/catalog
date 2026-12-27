@@ -74,6 +74,8 @@ Schema 定義資料格式，由 `crates/zeabur-catalog-format` 的 Rust 型別�
 
 通過測試的紀錄有 `pods`，每個工作負載一列，內容是 `workload` 名稱、`kind`，以及其中一個 Pod 的閒置用量 `memory` 和 `cpu`。兩者都是 Kubernetes 的數量寫法，例如 `22Mi`、`3m`，記憶體取整到 MiB，CPU 取整到 millicore。工作負載指 Deployment、StatefulSet、DaemonSet 或單獨的 Pod，Job 則記在控制器底下。這些列涵蓋元件自己的 Namespace 裡實際執行的 Pod，包含 operator 建立的 Pod。
 
+顯示 `0` 代表實際量到的用量四捨五入後是零。新啟動的 Pod 如果少了記憶體或 CPU 讀值，會再量一次。時間到了還是缺資料，這次測試就會失敗。檢查記憶體預算時，產生的 Deployment、StatefulSet 和 DaemonSet 只要有副本，就得有量測紀錄。operator 建立的工作負載也會算進去。
+
 ## 讀取工具信任什麼
 
 讀取 API 的工具信任 HTTPS 來源 `oss-catalog.zeabur.com`。這些檔案不會逐個簽章。鏡像是另一個來源，只有工具的設定寫明信任鏡像，才會信任。要信任某個版本而不是某個來源時，驗證 `SHA256SUMS`，這份檔案涵蓋 `api-v4.tar.gz`，做法見[下方](#驗證並讀取版本)。
@@ -120,6 +122,8 @@ v0.5.1 及之前的版本由 `zeabur-oss/.github` 的 `release.yml` 簽署，驗
 
 ## 版本如何發布
 
+每次更新都用 `main` 上同一個 commit 列出變更、調整版本。手動指定的版本會排隊等候，之後有人推送變更，仍沿用 `release/next` 上 `Cargo.toml` 的版本。
+
 1. 每次 push 到 `main` 都會執行 `.github/workflows/release-pr.yml`。要發布的檔案和最新版本的 tag 不同時，bot 會建立或更新版本 pull request，列出那個 tag 之後的變更。維護者合併後就開始發布。
 2. `.github/workflows/release.yml` 對過時的元件和範本跑完整的 e2e：kind 1 節點和 3 節點、k3s、RKE2、KubeSolo。過時指的是最新版本裡，沒有對應目前輸入且通過測試的量測紀錄。有 job 失敗時，不發布任何東西，並開啟或更新「The release failed」issue。修正合併到 `main` 後，維護者執行 `gh workflow run release.yml --ref main` 重新測試。
 3. 把新的測量和最新版本的測量合併，再由 zeabur-oss-bot 用合併後的工作區版本為 `main` 上測過的 commit 打 tag。tag 不會指向還沒通過測試的元件或範本。
@@ -152,6 +156,8 @@ nix build .#api
 `nix build .#api` 不需 chart，會驗證 schema 並將 API 寫入 `result/v4/`。`nix build .#charts` 驗證離線渲染用的檔案。`scripts/ci/release.sh <version> <dir>` 打包成 `api-v4.tar.gz`。
 
 這些指令會建置出沒有測量的 0.0.0 版。發布時，版本號取自 tag，測量放在 `measurements.tar.gz` 裡。`scripts/ci/release.sh <version> <dir>` 建置時會把 `VERSION` 和 `measurements/` 加進 Git 暫存區給 Nix 讀。要建置出與發布檔案逐位元組相同的檔案，在該版本的 tag 上執行：
+
+下載、核對檢查碼或解壓縮失敗時，`measurements/` 會保留原來的資料。請用同一個 tag 重試，成功後再用這個目錄。
 
 ```sh
 scripts/ci/release-measurements.sh vX.Y.Z

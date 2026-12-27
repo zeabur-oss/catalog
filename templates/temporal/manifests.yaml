@@ -34,12 +34,15 @@ spec:
         - -c
         - |
           set -e
-          echo "waiting for the database"
-          until nc -z -w 2 "$SQL_HOST" "$SQL_PORT"; do sleep 2; done
+          if ! timeout 300 sh -c 'until nc -z -w 2 "$SQL_HOST" "$SQL_PORT"; do sleep 2; done'; then
+            echo "timed out waiting for PostgreSQL at $SQL_HOST:$SQL_PORT" >&2
+            exit 1
+          fi
           migrate() {
-            temporal-sql-tool --database "$1" setup-schema -v 0.0
-            temporal-sql-tool --database "$1" update-schema -d "$2"
+            timeout 300 temporal-sql-tool --database "$1" setup-schema -v 0.0
+            timeout 300 temporal-sql-tool --database "$1" update-schema -d "$2"
           }
+          echo "Setting up Temporal databases at $SQL_HOST:$SQL_PORT"
           migrate temporal /etc/temporal/schema/postgresql/v12/temporal/versioned
           migrate temporal_visibility /etc/temporal/schema/postgresql/v12/visibility/versioned
         securityContext:
@@ -243,13 +246,19 @@ spec:
         - sh
         - -c
         - |
-          echo "waiting for the Temporal server"
-          until temporal operator cluster health >/dev/null 2>&1; do sleep 2; done
+          if ! timeout 300 sh -c 'until temporal operator cluster health >/dev/null 2>&1; do sleep 2; done'; then
+            echo "timed out waiting for Temporal at $TEMPORAL_ADDRESS" >&2
+            exit 1
+          fi
           # A new namespace is unknown to the server for some seconds.
-          until temporal operator namespace describe -n default >/dev/null 2>&1; do
-            temporal operator namespace create -n default --retention 72h || true
-            sleep 3
-          done
+          if ! timeout 300 sh -c '
+            until temporal operator namespace describe -n default >/dev/null 2>&1; do
+              temporal operator namespace create -n default --retention 72h || true
+              sleep 3
+            done'; then
+            echo "timed out waiting for the default namespace at $TEMPORAL_ADDRESS" >&2
+            exit 1
+          fi
         securityContext:
           runAsNonRoot: true
           allowPrivilegeEscalation: false

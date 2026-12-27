@@ -39,15 +39,28 @@ Ghost's JSON export includes posts and settings. It omits images on self-hosted 
 
 ### Change the database password
 
-Ghost reads the password from `ghost-mysql-app`, but MySQL keeps its own copy. If you change only the Secret, Ghost cannot connect. Change it in MySQL first, as `moco-writable`:
+Ghost reads the password from `ghost-mysql-app`, but MySQL keeps its own copy. If you change only the Secret, Ghost cannot connect. Change it in MySQL first, as `moco-writable`.
+
+In Bash or zsh, replace `<namespace>` and run this block. Type the new password and press Enter. Nothing appears as you type. Use only letters (A–Z, a–z), digits, `_` and `-`.
 
 ```sh
-kubectl -n <namespace> exec -i moco-ghost-mysql-0 -c mysqld -- mysql -h127.0.0.1 -umoco-writable \
-  -p"$(kubectl -n <namespace> get secret moco-ghost-mysql -o jsonpath='{.data.WRITABLE_PASSWORD}' | base64 -d)" \
-  -e "ALTER USER 'ghost'@'%' IDENTIFIED BY '<new password>'"
+(
+  ns='<namespace>'
+  IFS= read -rs new_password || exit 1
+  case "$new_password" in ''|*[^a-zA-Z0-9_-]*) echo 'Use only A-Z a-z 0-9 _ -' >&2; exit 1 ;; esac
+  {
+    kubectl -n "$ns" get secret moco-ghost-mysql -o go-template='{{.data.WRITABLE_PASSWORD | base64decode}}{{"\n"}}' &&
+    cat <<SQL
+ALTER USER 'ghost'@'%' IDENTIFIED BY '$new_password';
+SQL
+  } | kubectl -n "$ns" exec -i moco-ghost-mysql-0 -c mysqld -- sh -ec '
+    IFS= read -r MYSQL_PWD
+    export MYSQL_PWD
+    exec mysql -h127.0.0.1 -umoco-writable'
+)
 ```
 
-Then enter the same value for `password` in `ghost-mysql-app`, review and apply, and click **Restart** on the `ghost` service.
+If the command succeeds, enter the same value for `password` in `ghost-mysql-app`, review and apply, and click **Restart** on the `ghost` service.
 
 ## Troubleshooting
 

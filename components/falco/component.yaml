@@ -172,8 +172,8 @@ releases:
       falcosidekick:
         # Forwards alerts to PolicyReports in the namespace they concern.
         enabled: true
-        # One writer: reports are read, appended to and replaced whole, and a
-        # second replica's concurrent update would be refused and its alert lost.
+        # Each alert reads its report, appends to it and replaces it whole. Of
+        # alerts at the same moment only one is kept; more replicas would lose more.
         replicaCount: 1
         image:
           # The chart's default repository. Renovate reads it to update the tag.

@@ -2,13 +2,19 @@
 
 [Uptime Kuma](https://github.com/louislam/uptime-kuma) 监视你的服务，挂掉时通知你，也能发布状态页面。
 
-这个模板在你的域名后面运行一个 Uptime Kuma，数据存在卷里。这里没有自动生成的密码，也没有机密。
+这个模板在你的域名后面运行一个 Uptime Kuma，数据存在卷里。
 
 ## 开始使用
 
 1. 在 Zeabur 开源版打开 `uptime-kuma` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**，也就是你在安装表单填的域名。
-2. 部署完成后马上打开这个域名。第一个进来的人会看到设置页面并创建所有者账号。请抢在别人之前完成，因为谁先进来谁就是所有者。
-3. 添加你的第一个监控项。
+2. 获取 `admin` 账号的密码。打开 `uptime-kuma` 服务的**变量**标签页，点击 `INITIAL_ADMIN_PASSWORD` 旁的眼睛图标就能看到。不用 Zeabur 开源版的话，用 kubectl 读取：
+
+   ```sh
+   kubectl -n <namespace> get secret uptime-kuma-secrets -o jsonpath='{.data.admin-password}' | base64 -d
+   ```
+
+3. 打开域名，用 `admin` 和这个密码登录，再在 Uptime Kuma 里修改密码。如果是从旧版模板升级，请继续用原来的账号登录。
+4. 添加你的第一个监控项。
 
 ## 配置
 
@@ -24,7 +30,9 @@
 
 ### 页面显示 502 或打不开
 
-在 Zeabur 开源版打开 `uptime-kuma` 服务，确认**概览**显示副本已就绪，再看**日志**选项卡。副本一直重启时，打开**部署记录**，切换到**事件**。如果事件显示 `OOMKilled`，到**设置** → **计算资源**调高**内存上限**。详见[调整副本、资源和健康检查](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/service-settings/)和[查看日志、事件和用量，打开终端](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/logs-terminal/)。
+在 Zeabur 开源版打开 `uptime-kuma` 服务，确认**概览**显示副本已就绪，再看**日志**标签页。副本一直重启时，打开**部署记录**，切换到**事件**。如果事件显示 `OOMKilled`，到**设置** → **计算资源**调高**内存上限**。详见[调整副本、资源和健康检查](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/service-settings/)和[查看日志、事件和用量，打开终端](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/logs-terminal/)。
+
+如果你用 kubectl 升级，而之前从没有人设置过 Uptime Kuma，也要应用新的 Secret `uptime-kuma-secrets`。缺少这个 Secret，容器会一直重启。
 
 域名或证书一直处于等待中时，看[添加公开域名与 HTTPS](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/domains/#遇到问题)的“遇到问题”。
 

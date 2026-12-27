@@ -55,9 +55,13 @@
 
 确认应用在同一个项目。从其他项目或公开域名连接会超时，这是有意的，因为 Collector 没有登录机制。端口 `4318` 要用 `http/protobuf`，`4317` 要用 `grpc`。
 
+### Collector 无法启动
+
+在安装表单里填了 VictoriaMetrics、VictoriaLogs 或 VictoriaTraces 的服务名称后，Collector 要等拿到密码才能启动。如果 Pod 显示 `CreateContainerConfigError`，打开**部署记录**，切换到**事件**。这里会列出缺少的机密变量，或提示其中缺少 `password`。比如服务名填的是 `logs`，就要在同一个项目里有名为 `logs-auth` 的机密变量。机密变量里有了 `password`，Collector 就会自动启动。
+
 ### Collector 收到数据，但目的地没有
 
-打开**日志**标签页，找 `Exporting failed`，那一行会写出是哪个服务。错误里有 `lookup` 表示服务名称不对。`401` 表示 Collector 启动时那个服务还没有密码，点击服务页上方的**重启**就好。
+打开**日志**标签页，找 `Exporting failed`，那一行会写出是哪个服务。错误里有 `lookup` 表示服务名称不对。
 
 ### 服务因 OOMKilled 重启
 

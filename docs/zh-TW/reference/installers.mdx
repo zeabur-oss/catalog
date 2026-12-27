@@ -80,6 +80,10 @@ API 存放的是原始資料。安裝工具根據這些資料，替每個元件�
 
 依結果的順序安裝元件，並移除結果裡沒有的已裝元件。每個元件的 releases、固定內容的 digest，以及安裝工具會讀取的其他欄位，見[元件檔案格式](component-format.mdx)。
 
+寫入元件時若逾時，`zeabur-catalog install` 和 `remove` 會列出這一步裡 API server 已回覆成功的物件。最後一筆即使沒收到回覆，也可能已經寫入。請先到叢集確認這個物件，再重跑指令。重跑時會重新讀取叢集的狀態。
+
+若同一個 Helm chart 的工作負載標示了不同版本，引擎仍會辨識出 Helm，但不會顯示已安裝的版本或判斷能否升級。
+
 元件裝好後，執行每項 `health` 檢查。依 `apiVersion` 和 `kind` 找出 `resource` 的物件，用 `name` 或 `selector` 的標籤選擇器選取，有 `namespace` 時只在該命名空間找。空的選擇器會選到所有物件。先等物件出現。沒有 `condition` 的檢查，在 [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/v0.37.2/pkg/kstatus/README.md) 判定每個物件都是 `Current` 時通過。有 `condition` 的檢查，在每個物件的該狀況都是 `True` 時通過。正在刪除的物件不算通過，`Reconciling` 或 `Stalled` 是 `True` 的物件也不算。物件有 `status.observedGeneration` 時，這個值必須等於 `metadata.generation`。`zeabur-catalog-engine` 的 `progress::check_progress` 兩種都會做。用 kubectl 時，有 `condition` 的檢查執行一次 `kubectl wait --for=condition=<condition>`，接著是物件：寫成 `<kind>.<version>.<group>/<name>`、`<kind>.<version>.<group> -l <selector>`，空的選擇器則加上 `--all`；有命名空間時再加上 `-n <namespace>`，最後是 `--timeout=<timeout>`。core 群組的種類（`apiVersion` 是 `v1`）只寫 `<kind>`。執行 `kubectl wait` 之前，先等物件出現，因為找不到物件時 `kubectl wait` 會立刻失敗。
 
 例如 Longhorn 的 `nodes-ready` 檢查會執行：

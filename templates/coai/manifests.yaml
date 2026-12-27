@@ -111,7 +111,10 @@ spec:
           cp -R /app/dist/. /dist/
           [ -f /config/config.yaml ] || cp /seed/config.yaml /config/config.yaml
           if [ ! -f /config/.root-password-set ]; then
-            /chat root "$ROOT_PASSWORD"
+            timeout 300 /chat root "$ROOT_PASSWORD" || {
+              echo "CoAI setup with MySQL and Dragonfly failed or timed out" >&2
+              exit 1
+            }
             touch /config/.root-password-set
           fi
         volumeMounts: &mounts
@@ -292,6 +295,7 @@ metadata:
   annotations:
     org.opencontainers.image.documentation: https://oss.zeabur.com/catalog/templates/coai/
 spec:
+  activeDeadlineSeconds: 900
   backoffLimit: 6
   template:
     metadata:
@@ -341,8 +345,11 @@ spec:
         - -c
         - |
           set -eu
-          sql() { mysql --defaults-extra-file=<(printf '[client]\npassword=%s\n' "$WRITABLE_PASSWORD") -h "$HOST" -u moco-writable "$@"; }
-          for _ in $(seq 120); do sql -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 5; done
+          sql() { mysql --defaults-extra-file=<(printf '[client]\npassword=%s\n' "$WRITABLE_PASSWORD") --connect-timeout=5 -h "$HOST" -u moco-writable "$@"; }
+          if ! read -rt 300 < <(until sql -e 'SELECT 1' >/dev/null 2>&1; do sleep 5; done; echo ready); then
+            echo "timed out waiting for MySQL primary $HOST:3306" >&2
+            exit 1
+          fi
           sql <<SQL
           CREATE DATABASE IF NOT EXISTS coai;
           CREATE USER IF NOT EXISTS 'coai'@'%' IDENTIFIED BY '$APP_PASSWORD';
@@ -400,9 +407,9 @@ spec:
       memory: 384Mi
 ---
 # Dragonfly also listens on admin port 9999 without a password: the operator
-# connects there to set the master and the replicas. Only the operator and
-# the members of this database reach it; every pod of the namespace reaches
-# 6379, which needs the password.
+# connects there to set the master and the replicas. This policy lets only the
+# operator and the members of this database reach it. In a project, Zeabur OSS
+# also lets every service of the project reach it. Port 6379 needs the password.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

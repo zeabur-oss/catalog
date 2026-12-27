@@ -22,10 +22,10 @@ defaults:
   run:
     shell: bash
 
-# Every run reads the tip of main, so the newest waiting run is enough.
+# A push must not displace a waiting request for a specific version.
 concurrency:
   group: release-pr
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   plan:
@@ -36,6 +36,7 @@ jobs:
       pull-requests: read
     timeout-minutes: 10
     outputs:
+      revision: ${{ steps.plan.outputs.revision }}
       version: ${{ steps.plan.outputs.version }}
       changes: ${{ steps.plan.outputs.changes }}
     steps:
@@ -59,7 +60,9 @@ jobs:
           }
           latest=$(git tag --list | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/' | sort -V | tail -n 1)
           [[ -n $latest ]] || { echo "::error::no release tag vX.Y.Z"; exit 1; }
-          workspace=$(sed -nE 's/^version = "([0-9]+\.[0-9]+\.[0-9]+)"$/v\1/p' Cargo.toml)
+          source scripts/ci/release-plan.sh
+          revision=$(git rev-parse HEAD)
+          workspace=$(version_at "$revision")
           if [[ $workspace != "$latest" ]]; then
             leave "$workspace has no tag yet; if its tests failed, run them again: gh workflow run release.yml --ref main"
           fi
@@ -70,25 +73,25 @@ jobs:
             query($owner: String!, $name: String!) {
               repository(owner: $owner, name: $name) {
                 pullRequests(headRefName: "release/next", baseRefName: "main", states: OPEN, first: 10) {
-                  nodes { title isInMergeQueue isCrossRepository }
+                  nodes { headRefOid title isInMergeQueue isCrossRepository }
                 }
               }
-            }' --jq '.data.repository.pullRequests.nodes[] | select(.isCrossRepository | not) | "\(.isInMergeQueue) \(.title)"')
-          read -r queued title <<< "$pending"
+            }' --jq '.data.repository.pullRequests.nodes[] | select(.isCrossRepository | not) | "\(.isInMergeQueue) \(.headRefOid) \(.title)"')
+          read -r queued head title <<< "$pending"
           if [[ $queued == true ]]; then
             leave "the version PR is in the merge queue"
           fi
 
-          # Everything but the files that only this repository uses. The website reads docs/ and
-          # README.md at the release tag.
-          released=(. ':!.github' ':!scripts' ':!CONTRIBUTING.md' ':!renovate.json')
           if [[ -n $REQUESTED ]]; then
             version=$REQUESTED
-          elif git diff --quiet "$latest" HEAD -- "${released[@]}"; then
+          elif [[ -n $head ]]; then
+            version=$(version_at "$head")
+            if [[ $title != "chore(release): $version" ]]; then
+              echo "::warning::The title of release/next differs from Cargo.toml at $head. Restoring $version."
+            fi
+          elif git diff --quiet "$latest" "$revision" -- "${released[@]}"; then
             echo "main has the released files of $latest; nothing to release"
             exit 0
-          elif [[ -n $title ]]; then
-            version=${title#"chore(release): "}
           else
             IFS=. read -r major minor patch <<< "${latest#v}"
             version="v$major.$minor.$((patch + 1))"
@@ -101,14 +104,13 @@ jobs:
             echo "::error::$version is not after the latest release, $latest"
             exit 1
           fi
+          changes=$(release_changes "$latest" "$revision")
           delimiter=$(< /proc/sys/kernel/random/uuid)
           {
+            echo "revision=$revision"
             echo "version=$version"
             echo "changes<<$delimiter"
-            echo "### Changes since $latest"
-            echo
-            # The comment keeps a package such as @types/bun from notifying a GitHub user.
-            git log --format='- %s' "$latest..HEAD" -- "${released[@]}" | sed 's/@/@<!-- -->/g'
+            echo "$changes"
             echo "$delimiter"
           } >> "$GITHUB_OUTPUT"
 
@@ -128,13 +130,13 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ needs.plan.outputs.revision }}
           persist-credentials: false
       - name: Set up Nix
-        uses: zeabur-oss/.github/actions/ci-setup@04f6352ae505034516bbe14e08f1727367a897ec # main
+        uses: zeabur-oss/.github/actions/ci-setup@93a8fbbdc047aa14a1d4d436b63bd54d49f0bfcf # main
       - name: Update the workspace and its lockfile
         run: |
-          sed -i "s/^version = .*/version = \"${VERSION#v}\"/" Cargo.toml
+          sed -i "/^\[workspace\.package\]$/,/^\[/s/^version = .*/version = \"${VERSION#v}\"/" Cargo.toml
           nix develop -c cargo update --workspace
       - name: Report release dependencies
         id: pins
@@ -149,7 +151,7 @@ jobs:
             echo "$delimiter"
           } >> "$GITHUB_OUTPUT"
       - name: Open or update the version pull request
-        uses: zeabur-oss/.github/actions/bot-pr@04f6352ae505034516bbe14e08f1727367a897ec # main
+        uses: zeabur-oss/.github/actions/bot-pr@93a8fbbdc047aa14a1d4d436b63bd54d49f0bfcf # main
         with:
           client-id: ${{ vars.ZEABUR_OSS_BOT_CLIENT_ID }}
           private-key: ${{ secrets.ZEABUR_OSS_BOT_PRIVATE_KEY }}
