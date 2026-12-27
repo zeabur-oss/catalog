@@ -51,6 +51,17 @@ curl -X POST -H 'Authorization: Bearer <管理金鑰>' \
 
 透過 `/config` 寫入的模型服務金鑰只會保留到 Pod 重新啟動，因為範本每次啟動都會重新產生設定檔。
 
+### 備份與還原
+
+- 磁碟區 `cliproxyapi-data`（`/data`）：供應商的授權檔放在 `/data/auth`。
+- `secretName` 指定的 Secret（預設為 `app-secrets`）：用戶端靠 `api-key` 連線，管理介面要用 `management-key`。
+
+重啟前另存透過 `/config` 改過的設定，否則會遺失。
+
+還原後用原本的用戶端金鑰列出模型。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 管理 API 回傳 401 或不再回應

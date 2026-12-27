@@ -34,19 +34,28 @@ curl -H "Authorization: Token <token>" https://paperless.example.com/api/documen
 
 詳見 Paperless-ngx 文件的 [The REST API](https://docs.paperless-ngx.com/api/)。
 
-### 備份資料
+### 備份與還原
 
-Paperless-ngx 把紀錄存在 `paperless-ngx-db` 資料庫。原始文件和封存文件放在磁碟區 `paperless-ngx-media`，掛載在 `/usr/src/paperless/media`。搜尋索引和分類模型放在磁碟區 `paperless-ngx-data`。
+- `paperless-ngx-db`：`paperless` 資料庫的文件紀錄和標籤。
+- 磁碟區 `paperless-ngx-media`（`/usr/src/paperless/media`）：原始文件和封存版本。
+- 磁碟區 `paperless-ngx-data`（`/usr/src/paperless/data`）：搜尋索引和分類模型。
+- Secret `paperless-ngx-secrets`：換掉 `secret-key` 後要重新登入。
 
 備份期間先停止 Paperless-ngx，讓檔案和資料庫的內容一致：
 
 1. 到 `paperless-ngx` 的**設定** → **備份**，分別為兩個磁碟按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
-2. 到服務的**設定** → **副本與資源**，把**副本數**設為 0，或執行 `kubectl -n <namespace> scale deployment/paperless-ngx --replicas=0`。等服務停止後再繼續。
-3. 打開 `paperless-ngx-db`，按**更多** → **匯出**。
-4. 分別在兩個磁碟旁按**立即備份**。檢查並套用變更。等兩個磁碟都顯示**成功**。
-5. 全部備份完成後，把**副本數**調回 1。
+2. 暫停匯入，等 `paperless-ngx-dragonfly` 裡的工作做完。空佇列不用備份。
+3. 停機前另存 `consume` 和 `export` 裡剩下的檔案。這兩個資料夾只供暫存。
+4. 到服務的**設定** → **副本與資源**，把**副本數**設為 0，或執行 `kubectl -n <namespace> scale deployment/paperless-ngx --replicas=0`。等服務停止後再繼續。
+5. 打開 `paperless-ngx-db`，按**更多** → **匯出**。
+6. 分別在兩個磁碟旁按**立即備份**。檢查並套用變更。等兩個磁碟都顯示**成功**。
+7. 全部備份完成後，把**副本數**調回 1。
 
-重新啟動後，`consume` 和 `export` 會清空。請不要把檔案留在裡面。資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+
+還原後用標籤找一份文件，分別打開原檔和封存檔。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

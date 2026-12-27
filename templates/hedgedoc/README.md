@@ -52,9 +52,15 @@ The value in `hedgedoc-secrets` only creates the first account, so a restart doe
 
 HedgeDoc also accepts sign-in through GitHub, GitLab, Google, LDAP, SAML and OAuth 2.0. Add the variables of the provider on the **Variables** tab. See [Configuration](https://docs.hedgedoc.org/configuration/) in the HedgeDoc docs.
 
-### Back up the data
+### Back up and restore
 
-Notes and accounts are in the `hedgedoc-db` database. In the project, open `hedgedoc-db`. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. Uploaded images are on the volume `hedgedoc-uploads`, which a database backup does not contain. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+- `hedgedoc-db` — Notes and accounts.
+- Volume `hedgedoc-uploads` at `/hedgedoc/public/uploads` — Images embedded in notes.
+- Secret `hedgedoc-secrets` — Changing `session-secret` signs users out.
+
+Sign in and open a saved note with an image.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

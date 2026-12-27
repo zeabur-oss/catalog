@@ -48,6 +48,17 @@ curl -H "Authorization: Bearer tk_..." -d "Hello" https://ntfy.example.com/mytop
 
 詳見 ntfy 文件的 [Publishing](https://docs.ntfy.sh/publish/)。
 
+### 備份與還原
+
+- 磁碟區 `ntfy-data`（`/var/lib/ntfy`）：`user.db` 存帳號，`cache.db` 存保留的訊息，`attachments` 存附件。
+- Secret `ntfy-secrets`：每次啟動都會用 `admin-password` 重設管理員密碼。
+
+先暫停發布端，再停掉 `ntfy`，以免備份到寫入一半的 SQLite 檔案。
+
+還原後登入，查看原主題保留的訊息。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 頁面顯示 502 或打不開

@@ -44,6 +44,17 @@ Change `time` under `retention` in ConfigMap `prometheus-config`. No restart is 
 
 Prometheus sends alerts through an Alertmanager, which this template does not include. The simplest way is to add Prometheus to Grafana and create the alert rules there.
 
+### Back up and restore
+
+- Volume `prometheus-data` at `/prometheus` — Time series blocks and write-ahead log.
+- `prometheus-config` — ConfigMap with scrape targets and settings.
+
+Stop `prometheus` before copying the disk so the index and samples agree.
+
+Check the targets and query a sample from before the backup.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### An app does not show up after you add it

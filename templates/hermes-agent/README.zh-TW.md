@@ -45,6 +45,18 @@ Open WebUI、LobeChat、LibreChat 等相容 OpenAI 的用戶端都能使用這�
 
 管理面板能管理哪些項目，詳見 [Web Dashboard](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard)。
 
+### 備份與還原
+
+- 磁碟區 `hermes-data`（`/opt/data`）：個人設定檔、`.env` 和 `config.yaml`。
+- Secret `hermes-secrets`：用戶端需要 `api-key`。換掉 `dashboard-session-key` 就要重新登入管理介面。
+- `providerSecret` 選用的 Secret：呼叫模型需要 `api-key`。
+
+先停掉閘道。
+
+還原後先核對設定檔和訊息白名單，再接回閘道。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 頁面顯示 502 或打不開

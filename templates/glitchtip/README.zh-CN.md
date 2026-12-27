@@ -62,6 +62,18 @@ DEFAULT_FROM_EMAIL=glitchtip@example.com
 
 GlitchTip 会在 90 天后删除事件。要修改，加入变量 `GLITCHTIP_RETENTION_DAYS`，例如 `30`。
 
+### 备份与恢复
+
+- `glitchtip-db`：项目、问题、任务队列和缓存都在 `glitchtip` 库中。
+- 卷 `glitchtip-uploads`（`/code/uploads`）：用户上传的文件。
+- Secret `glitchtip-secrets`：需要原来的 `secret-key` 验证已有签名。
+
+还原数据库之前不要启动 `glitchtip`，否则初始化程序可能会在空库里创建管理员。
+
+恢复后用已有账号进入项目，查看之前的问题和上传文件。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### GlitchTip 收不到错误

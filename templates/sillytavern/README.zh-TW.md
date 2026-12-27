@@ -27,6 +27,18 @@
 
 在服務的**變數**分頁按**編輯**，再按 `SILLYTAVERN_BASICAUTHUSER_PASSWORD` 下方的**到機密變數修改**。填入新的 `basic-password`，按**加入變更**，再按**儲存**。在跳出的視窗按**一併重新啟動**，然後套用變更。下次開啟頁面時，瀏覽器會要求輸入新密碼。
 
+### 備份與還原
+
+- 磁碟區 `sillytavern-data`（`/home/node/app/data`）：角色、對話和設定。也要保留下方共用這個磁碟區的目錄。
+- `/home/node/app/plugins`：外掛。
+- `/home/node/app/public/scripts/extensions/third-party`：第三方擴充功能。
+- `/home/node/app/backups`：本機備份。
+- `secretName` 指定的 Secret（預設為 `app-secrets`）：登入網頁需要 `basic-password`。
+
+還原後開啟原有角色，核對對話和設定。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 頁面顯示 502 或打不開

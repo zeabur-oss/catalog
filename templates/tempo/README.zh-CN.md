@@ -53,6 +53,16 @@ OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://tempo:4317
 
 配置文件在 ConfigMap `tempo-config` 里，Tempo 只在启动时读取。打开项目的**对象**页面，打开这个 ConfigMap，切换到 YAML 视图，点击**编辑**修改，检查后应用。再点击 `tempo` 服务页面顶部的**重启**。详见 Tempo 文档的 [Configuration](https://grafana.com/docs/tempo/latest/configuration/)。
 
+### 备份与恢复
+
+- 卷 `tempo-data`（`/var/tempo`）：追踪数据块和预写日志。
+
+先暂停上报追踪数据，再停止 `tempo`。
+
+恢复后按已有追踪 ID 查询，核对各个 span。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 收不到应用的追踪

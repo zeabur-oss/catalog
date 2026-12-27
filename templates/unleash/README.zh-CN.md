@@ -56,9 +56,14 @@
 
 要添加成员时，点击上方的 **Invite**，再点击 **Create invite link**。想自己指定角色，就点击 **Add new user**。设置 `EMAIL_` 开头的变量之前，Unleash 不会发送邮件，请自己把链接发给对方。详见 Unleash 文档的 [Configure Unleash](https://docs.getunleash.io/deploy/configuring-unleash#configure-an-email-server)。
 
-### 备份数据
+### 备份与恢复
 
-开关、用户和令牌都在 `unleash-db` 数据库。在项目里打开 `unleash-db`，在**备份**设置 S3 备份。想下载成文件，点击**更多** → **导出**。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+- `unleash-db`：功能开关、用户和令牌。
+- Secret `unleash-secrets`：仍在使用初始令牌的客户端依赖 `backend-token` 或 `frontend-token` 读取开关。
+
+恢复后用已有客户端令牌检查原环境中的开关状态。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

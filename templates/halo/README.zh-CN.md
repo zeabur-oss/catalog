@@ -19,19 +19,23 @@
 
 在后台打开“主题”，再点右上角的“主题管理”。你可以从内置的应用市场安装主题、上传主题压缩包，或通过链接下载。安装后选中主题，再点“启用”。详见 [主题](https://docs.halo.run/guide/use/themes)。
 
-### 备份数据
+### 备份与恢复
 
-Halo 有内置的备份。在后台打开“备份”，点“创建备份”。Halo 会在后台进行备份。备份文件放在 Halo 工作目录的 `backups` 文件夹，也就是卷 `halo-data`（`/var/lib/halo`）上。请另外在别处保留一份。
+- `halo-db`：文章和站点配置。
+- 卷 `halo-data`（`/var/lib/halo`）：附件、插件和主题。
+- Secret `halo-secrets`：`admin-password` 用于初始登录。改过密码后还要另存当前的管理员密码。
 
-Halo 把内容存在 `halo-db` 数据库。在项目中打开 `halo-db`，到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。
+Halo 运行时也可以在后台打开“备份”，点击“创建备份”。请将 `/var/lib/halo/backups` 里的文件另存到卷外。
 
-很大的备份文件在浏览器里可能上传失败。改用 kubectl 复制到 `backups` 文件夹，再从后台的备份文件恢复：
+浏览器上传失败时，用 kubectl 将文件复制到 `backups`，再[从 Halo 后台恢复](https://docs.halo.run/guide/use/backup)。
 
 ```sh
 kubectl -n <namespace> cp ./<backup file> halo-0:/var/lib/halo/backups/
 ```
 
-详见 Halo 文档的[备份与恢复](https://docs.halo.run/guide/use/backup)。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+恢复后查看一篇文章的附件和主题。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

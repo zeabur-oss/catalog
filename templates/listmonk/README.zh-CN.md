@@ -22,19 +22,26 @@
 
 Listmonk 默认没有邮件服务器，添加之前，活动邮件发不出去。打开 **Settings** → **SMTP**，填入邮件服务商的主机和登录信息，再发一封测试邮件。详见 Listmonk 文档的 [Mail servers](https://listmonk.app/docs/configuration/#smtp)。
 
-### 备份数据
+### 备份与恢复
 
-Listmonk 把订阅者、列表和活动存在 `listmonk-db` 数据库。上传的文件放在卷 `listmonk-uploads` 上，挂载在 `/listmonk/uploads`。
+- `listmonk-db`：订阅人、邮件列表和营销活动。
+- 卷 `listmonk-uploads`（`/listmonk/uploads`）：邮件图片和其他上传文件。
+- Secret `listmonk-secrets`：`admin-password` 用于初始登录。改过密码后还要另存当前的管理员密码。
 
 备份期间先停止 Listmonk，确保文件和数据库的内容一致：
 
-1. 进入 `listmonk` 的**设置** → **备份**，点击**备份这个磁盘**。这需要先安装 K8up，配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
-2. 进入服务的**设置** → **副本与资源**，将**副本数**设为 0，或运行 `kubectl -n <namespace> scale deployment/listmonk --replicas=0`。等服务停止后再继续。
-3. 打开 `listmonk-db`，点击**更多** → **导出**。
-4. 在磁盘旁点击**立即备份**。检查并应用更改。等磁盘显示**成功**。
-5. 全部备份完成后，将**副本数**改回 1。
+1. 备份前暂停发送任务，恢复的副本也先不要发信。
+2. 进入 `listmonk` 的**设置** → **备份**，点击**备份这个磁盘**。这需要先安装 K8up，配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
+3. 进入服务的**设置** → **副本与资源**，将**副本数**设为 0，或运行 `kubectl -n <namespace> scale deployment/listmonk --replicas=0`。等服务停止后再继续。
+4. 打开 `listmonk-db`，点击**更多** → **导出**。
+5. 在磁盘旁点击**立即备份**。检查并应用更改。等磁盘显示**成功**。
+6. 全部备份完成后，将**副本数**改回 1。
 
 数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+
+恢复后检查已有列表，预览一封带图片的邮件。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

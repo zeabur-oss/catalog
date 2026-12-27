@@ -37,9 +37,16 @@ node -e 'const b=require("bcryptjs");const{PrismaClient}=require("@prisma/client
 
 命令会输出 `updated`。
 
-### 备份数据
+### 备份与恢复
 
-SimpleHub 把 SQLite 数据库放在卷 `simplehub-data` 上，挂载在 `/app/data`。用 `simplehub` 服务的**文件**标签页复制 `/app/data`，并把 `encryption-key` 和副本一起保存，因为里面的站点凭据是用这把密钥加密的。
+- 卷 `simplehub-data`（`/app/data`）：保存站点和凭据的 SQLite 数据库 `db.sqlite`。
+- Secret `simplehub-secrets`：解密站点凭据需要原来的 `encryption-key`。
+
+需要额外副本时，在 `simplehub` 运行期间通过**文件**下载 `/app/data`。运行中复制 SQLite 可能导致数据不一致，完整备份前请先停机。
+
+恢复后用已有站点的凭据访问测试端点。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

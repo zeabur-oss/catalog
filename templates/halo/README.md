@@ -19,19 +19,23 @@
 
 In the console, open Themes, then Theme management at the top right. You can install a theme from the built-in app store, upload a theme package, or download one from a URL. After you install it, select it and click Enable. See [Themes](https://docs.halo.run/guide/use/themes).
 
-### Back up the data
+### Back up and restore
 
-Halo has its own backup. In the console, open Backup and click Create backup. Halo runs the backup in the background. Backup files are in the `backups` folder of the Halo work directory, which is on the volume `halo-data` (`/var/lib/halo`). Store a copy somewhere else too.
+- `halo-db` — Posts and site settings.
+- Volume `halo-data` at `/var/lib/halo` — Attachments, plugins and themes.
+- Secret `halo-secrets` — `admin-password` is for initial setup. Keep the current administrator password separately if you changed it.
 
-Halo keeps its content in the `halo-db` database. In the project, open `halo-db`. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**.
+With Halo running, use **Backup** → **Create backup** in the console. Save the file from `/var/lib/halo/backups` off the disk.
 
-A large backup file can fail to upload in the browser. Copy it into the `backups` folder with kubectl, then restore it from the backup files in the console:
+If the browser upload fails, use kubectl to copy the file to `backups`. Then [restore it in Halo](https://docs.halo.run/guide/use/backup).
 
 ```sh
 kubectl -n <namespace> cp ./<backup file> halo-0:/var/lib/halo/backups/
 ```
 
-See [Backup and restore](https://docs.halo.run/guide/use/backup) in the Halo docs. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+Open a post and check its attachment and theme.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

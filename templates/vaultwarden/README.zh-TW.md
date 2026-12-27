@@ -33,6 +33,17 @@
 sed -i 's/"admin_token": *"[^"]*"/"admin_token": ""/' /data/config.json
 ```
 
+### 備份與還原
+
+- 磁碟區 `vaultwarden-data`（`/data`）：保險庫資料庫、附件、金鑰和既有的 `config.json`。請加密備份。
+- Secret `vaultwarden-secrets`：管理頁要用 `admin-token`，若 `config.json` 另有設定則以檔案為準。這個權杖無法解鎖保險庫。
+
+先停掉 `vaultwarden`，以免複製時 SQLite 還在寫入。
+
+還原後用測試帳號的主密碼解鎖一個舊項目。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 頁面顯示 502 或打不開

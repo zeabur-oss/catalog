@@ -27,19 +27,30 @@
 
 詳見 [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai)。
 
-### 備份資料
+### 備份與還原
 
-LibreChat 把使用者和對話存在 `mongodb` 資料庫。文件的嵌入向量存在 `rag-db` 資料庫。使用者上傳的檔案放在磁碟區 `librechat-data`，掛載在 `/app/uploads`。圖片在同一個磁碟區的 `/app/client/public/images`。
+- `mongodb`：使用者和對話。還原時還要用原本的 MongoDB 使用者 Secret。
+- `rag-db`：文件向量。
+- 磁碟區 `librechat-data`（`/app/data`、`/app/uploads`、`/app/client/public/images`、`/app/skill`）：應用程式資料、上傳檔、圖片和技能。
+- 磁碟區 `data-meilisearch-0`（`/meili_data`）：搜尋索引。
+- `secretName` 指定的 Secret（預設為 `app-secrets`）：已儲存的憑證要用 `creds-key` 和 `creds-iv` 解密。搜尋需要 `meili-key`。
+- `providerSecret` 選用的 Secret：呼叫模型需要 `OPENAI_API_KEY`。
 
 備份期間先停止 LibreChat，讓檔案和資料庫的內容一致：
 
-1. 到 `librechat` 的**設定** → **備份**，按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
+1. 到 `librechat` 和 `meilisearch` 的**設定** → **備份**，分別為兩個磁碟按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
 2. 執行 `kubectl -n <namespace> scale deployment librechat rag-api --replicas=0`。也可以到這些服務的**設定** → **副本與資源**，分別把**副本數**設為 0。等服務都停止後再繼續。
-3. 依序打開 `mongodb` 和 `rag-db`，各按一次**更多** → **匯出**。
-4. 在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
-5. 全部備份完成後，把各服務的**副本數**調回 1。
+3. 把 Meilisearch 匯出檔另存到叢集外。
+4. 執行 `kubectl -n <namespace> scale statefulset/meilisearch --replicas=0`，等 Meilisearch 停止後再備份磁碟，以免複製時索引有變動。
+5. 依序打開 `mongodb` 和 `rag-db`，各按一次**更多** → **匯出**。
+6. 分別在兩個磁碟旁按**立即備份**。檢查並套用變更。等兩個磁碟都顯示**成功**。
+7. 全部備份完成後，把各服務的**副本數**調回 1。
 
-如「開始使用」所說，備份時一併保管機密變數 `app-secrets`。資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+
+還原後搜尋舊對話，用儲存的憑證查詢文件。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

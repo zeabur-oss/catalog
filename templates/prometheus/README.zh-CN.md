@@ -44,6 +44,17 @@ Prometheus 只会主动收集。想让应用把指标发过来，请用 `victori
 
 Prometheus 要通过 Alertmanager 发送告警，这个模板没有附带。最简单的做法是把 Prometheus 加到 Grafana，在 Grafana 创建告警规则。
 
+### 备份与恢复
+
+- 卷 `prometheus-data`（`/prometheus`）：时序数据块和预写日志。
+- `prometheus-config`：保存采集目标和配置的 ConfigMap。
+
+先停止 `prometheus` 再复制卷，避免索引和样本不一致。
+
+恢复后查看采集目标，查询备份前的一条样本。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 加了应用，却没有出现

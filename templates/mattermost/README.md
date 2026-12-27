@@ -24,9 +24,11 @@ This template runs one Mattermost behind your domain, with its own PostgreSQL da
 
 Mattermost has no mail server by default, so email invitations, password resets and email notifications do not work until you set one. Sign in as `admin`, open the System Console, and fill in the SMTP settings under Environment. See [Environment configuration settings](https://docs.mattermost.com/administration-guide/configure/environment-configuration-settings.html) in the Mattermost docs.
 
-### Back up the data
+### Back up and restore
 
-Mattermost keeps users, channels and messages in the `mattermost-db` database. Uploaded files are on the volume `mattermost-data`, mounted at `/mattermost/data`.
+- `mattermost-db` — Users, channels and messages.
+- Volume `mattermost-data` at `/mattermost/data` — Message attachments and other uploads.
+- Secret `mattermost-secrets` — `admin-password` is for initial setup. Keep the current administrator password separately if you changed it.
 
 Stop Mattermost during the backup so the files and database match:
 
@@ -37,6 +39,10 @@ Stop Mattermost during the backup so the files and database match:
 5. When everything is backed up, set **Replicas** back to 1.
 
 Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+
+After restoring, open a past channel message and download its attachment.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

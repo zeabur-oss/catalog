@@ -19,19 +19,23 @@
 
 在後台開啟「主題」，再點右上角的「主題管理」。你可以從內建的應用市場安裝主題、上傳主題壓縮檔，或用網址下載。安裝後選取主題，再點「啟用」。詳見 [主題](https://docs.halo.run/guide/use/themes)。
 
-### 備份資料
+### 備份與還原
 
-Halo 有內建的備份。在後台開啟「備份」，點「建立備份」。Halo 會在背景進行備份。備份檔放在 Halo 工作目錄的 `backups` 資料夾，也就是磁碟區 `halo-data`（`/var/lib/halo`）上。請另外在別處保留一份。
+- `halo-db`：文章和網站設定。
+- 磁碟區 `halo-data`（`/var/lib/halo`）：附件、外掛和佈景主題。
+- Secret `halo-secrets`：`admin-password` 是初始密碼。改過密碼後，請另存目前的管理員密碼。
 
-Halo 把內容存在 `halo-db` 資料庫。在專案打開 `halo-db`，到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。
+Halo 還在執行時，也能從後台的「備份」按「建立備份」。請把 `/var/lib/halo/backups` 的檔案另存到磁碟區外。
 
-很大的備份檔在瀏覽器裡可能上傳失敗。改用 kubectl 複製到 `backups` 資料夾，再從後台的備份檔還原：
+若瀏覽器上傳失敗，改用 kubectl 把檔案放進 `backups`，再[從 Halo 後台還原](https://docs.halo.run/guide/use/backup)。
 
 ```sh
 kubectl -n <namespace> cp ./<backup file> halo-0:/var/lib/halo/backups/
 ```
 
-詳見 Halo 文件的[備份與恢復](https://docs.halo.run/guide/use/backup)。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+還原後打開一篇文章，確認附件和佈景主題都在。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

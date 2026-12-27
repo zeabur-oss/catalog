@@ -37,9 +37,11 @@ n8n 每次启动都会用安装表单和机密变量设置所有者账号，并�
 
 Webhook 节点有两个 URL。测试 URL 在你选 Listen for Test Event 时有效，并会在编辑器显示收到的数据。生产 URL 在你发布工作流后有效。两个 URL 都以你的域名开头。详见 n8n 文档的 [Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/)。
 
-### 备份或迁移数据
+### 备份与恢复
 
-n8n 把工作流、凭证和执行记录存在 `n8n-db` 数据库。`n8n-data` 卷挂载在 `/home/node/.n8n`。工作流把文件保存在 `/home/node/.n8n/binaryData`。数据库和导出的工作流都不包含这些文件。
+- `n8n-db`：工作流、凭据和执行历史。
+- 卷 `n8n-data`（`/home/node/.n8n`）：配置和工作流文件，包括 `/home/node/.n8n/binaryData`。数据库和导出的工作流都不包含这些文件。
+- Secret `n8n-secrets`：n8n 需要原来的 `encryption-key` 才能解密已有凭据。
 
 备份期间先停止 n8n，确保文件和数据库的内容一致：
 
@@ -49,7 +51,7 @@ n8n 把工作流、凭证和执行记录存在 `n8n-db` 数据库。`n8n-data` �
 4. 在磁盘旁点击**立即备份**。检查并应用更改。等磁盘显示**成功**。
 5. 全部备份完成后，将各服务的**副本数**改回 1。
 
-留好“开始使用”里的加密密钥。没有它，n8n 读不了已保存的凭证。数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
 
 要恢复 `binaryData`，请在**备份**中还原 `n8n-data` 磁盘。详见 n8n 文档的 [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/)。
 
@@ -70,6 +72,10 @@ n8n import:credentials --separate --input=<credentials folder>
 新的 n8n 必须用同一个加密密钥，否则读不了凭证。做不到时，在 `n8n export:credentials` 加上 `--decrypted`。这个文件里的凭证是明文，导入后要删掉。导出的内容不含用户、执行记录、变量和实例设置。
 
 详见 n8n 文档的 [Back up and restore](https://docs.n8n.io/deploy/host-n8n/keep-n8n-running/backup-and-restore) 和 [Use the command line](https://docs.n8n.io/deploy/host-n8n/configure-n8n/use-the-command-line)。
+
+恢复后查看一条历史执行记录，用已保存的测试凭据运行工作流。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

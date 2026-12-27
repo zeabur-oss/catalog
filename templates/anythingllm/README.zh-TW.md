@@ -25,13 +25,23 @@ AnythingLLM 每次啟動都會從機密變數讀取密碼。要更改的話，�
 
 AnythingLLM 用 `anythingllm-secrets` 裡的 `sig-key` 和 `sig-salt`，加密它儲存的金鑰和設定。請自己留一份備份。機密不見的話，AnythingLLM 就讀不回這些內容，要重新輸入。
 
-### 備份資料
+### 備份與還原
 
-AnythingLLM 的所有資料都在磁碟區 `anythingllm-data`，掛載在 `/app/server/storage`。裡面的 `.env` 檔存著你在網頁介面改過的設定。用 `anythingllm` 服務的**檔案**分頁就能複製。資料夾很大時改用 kubectl。`kubectl -n <namespace> get pods` 會列出副本名稱：
+- 磁碟區 `anythingllm-data`（`/app/server/storage`）：SQLite、LanceDB、上傳的檔案和設定檔 `.env`。
+- Secret `anythingllm-secrets`：少了 `sig-key` 或 `sig-salt`，就讀不到加密的設定和 API 金鑰。
+
+完整備份前先停掉 `anythingllm`，以免複製到不同時間的 SQLite 資料和索引。
+
+想另存 `/app/server/storage`，趁 `anythingllm` 還在執行時從**檔案**分頁下載。資料夾太大時可改用 kubectl。
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/app/server/storage ./anythingllm-data
 ```
+
+還原後開啟舊工作區，確認能讀到供應商設定。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

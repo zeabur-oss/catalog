@@ -36,9 +36,14 @@ kubectl -n <namespace> get mariadb <name> -o jsonpath='{.spec.image}'
 
 範本只建立一個成員。要加副本，在同一次編輯裡，把 MariaDB 的 `spec.replicas` 設成數量，`spec.replication.enabled` 設成 `true`。只改其中一個，Operator 會拒絕。在 Zeabur 開源版，到資料庫的設定改成員數。見 Operator 文件的 [Replication](https://github.com/mariadb-operator/mariadb-operator/blob/main/docs/replication.md)。
 
-### 備份資料
+### 備份與還原
 
-在 Zeabur 開源版打開資料庫，到**備份** → **設定備份**，就能定期備份到 S3 儲存桶。想馬上拿一份，按資料庫頁面右上角的**更多**，再按**匯出**。瀏覽器會下載一個用 `mariadb-dump` 做出的轉儲檔。見[設定 S3 備份](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups)和[下載資料庫轉儲檔](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump)。
+- `mariadb`：資料庫 `app` 和另外建立的資料庫。
+- Secret `mariadb-app`：應用程式用 `password` 連線。`mariadb-root` 裡的 `password` 只供管理用。
+
+還原後用新伺服器的 `app` 帳密登入，核對一筆舊資料。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### 從 11.8 換到 12.3
 

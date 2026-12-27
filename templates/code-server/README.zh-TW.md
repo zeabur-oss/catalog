@@ -29,6 +29,17 @@
 
 修改機密變數 `code-server-secrets` 裡的 `password` 後，請重新啟動 `code-server` 服務，讓 Pod 重新載入新的環境變數。
 
+### 備份與還原
+
+- 磁碟區 `code-server-data`（`/home/coder`）：工作區、編輯器設定和擴充功能。
+- Secret `code-server-secrets`：登入編輯器要用 `password`。
+
+停機前先存好正在編輯的檔案。
+
+還原後開啟原專案，核對檔案和擴充功能。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 頁面顯示 502 或打不開

@@ -29,9 +29,14 @@ In the admin page, open Models + Endpoints and add the model with your provider 
 
 Do not give the master key to applications. Create a virtual key for each client in the admin page, then point the client at `https://litellm.example.com/v1` and use that key. See [Virtual Keys](https://docs.litellm.ai/docs/proxy/virtual_keys) and [Langchain, OpenAI SDK and other clients](https://docs.litellm.ai/docs/proxy/user_keys).
 
-### Back up the data
+### Back up and restore
 
-LiteLLM keeps models, keys and spend in the `litellm-db` database. It keeps nothing on a volume. In the project, open `litellm-db`. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. Keep the Secret `litellm-secrets` with the backup, because `salt-key` decrypts the provider credentials in the database. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+- `litellm-db` — Models, API keys and spending records.
+- Secret `litellm-secrets` — `salt-key` decrypts provider credentials. `master-key` grants administrator access.
+
+Check a model’s spend and use its saved credential with a test provider.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

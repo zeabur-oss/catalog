@@ -89,9 +89,15 @@ temporal operator namespace create -n staging --retention 72h
 
 新版伺服器啟動前，初始化容器會先更新資料庫結構。Temporal 一次只能升一個次要版本，例如從 1.33 升到 1.34，所以範本的次要版本有變動時，請不要跳過中間的版本。詳見 Temporal 文件的 [Upgrade the Temporal server](https://docs.temporal.io/self-hosted-guide/upgrade-server)。
 
-### 備份資料
+### 備份與還原
 
-工作流程和執行紀錄都在 `temporal-db` 資料庫。在專案裡打開 `temporal-db`，在**備份**設定 S3 備份。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)。Temporal 用到 `temporal` 和 `temporal_visibility` 兩個資料庫，只匯出其中一個不夠。
+- `temporal-db`：用同一份 S3 備份保留 `temporal` 的工作流程和歷程，以及 `temporal_visibility` 的搜尋資料。只匯出一個資料庫會漏掉另一個。
+
+先暫停用戶端和 worker，再停掉 `temporal-ui` 和 `temporal`。
+
+還原後用工作流程 ID 核對事件歷程，再啟動 worker。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

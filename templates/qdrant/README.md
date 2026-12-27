@@ -40,6 +40,17 @@ See [Security](https://qdrant.tech/documentation/security/) in the Qdrant docs.
 
 On the service's **Variables** tab, click **Edit**, then **Edit in the secret** below `QDRANT__SERVICE__API_KEY`. Enter a new value for `api-key`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes. Update every client that uses the old key.
 
+### Back up and restore
+
+- Volume `qdrant-data` at `/qdrant/data` — Collections in `storage` and local `snapshots`. Keep a copy off this disk.
+- Secret `qdrant-secrets` — Clients need `api-key` to query collections.
+
+Pause indexing and stop `qdrant`. Copying a changing index can leave it incomplete.
+
+Use the saved key to fetch a known point and compare its payload.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The page shows 502 or does not load

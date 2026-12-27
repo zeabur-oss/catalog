@@ -32,9 +32,14 @@ curl -H "X-Auth-Token: <key>" https://miniflux.example.com/v1/me
 
 许多阅读器应用可以通过 Google Reader API 或 Fever API 连接 Miniflux。在 Miniflux 里打开 Settings，再到 Integrations，为 API 选一组用户名和密码。在应用里填入这组用户名和密码。支持的应用请见 Miniflux 文档的 [Google Reader API](https://miniflux.app/docs/google_reader.html) 和 [Fever API](https://miniflux.app/docs/fever.html)。
 
-### 备份数据
+### 备份与恢复
 
-Miniflux 把订阅源、文章和设置存在 `miniflux-db` 数据库，没有往卷里放任何东西。在项目中打开 `miniflux-db` 数据库。到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+- `miniflux-db`：订阅源、文章、已读状态和配置。
+- Secret `miniflux-secrets`：`admin-password` 用于初始登录。改过密码后还要另存当前的管理员密码。
+
+恢复后检查订阅源和文章的已读标记，再恢复抓取。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

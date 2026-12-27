@@ -36,9 +36,12 @@
 
 进入 Settings、Permalinks，选一种结构，再点 Save Changes。详见 [Settings Permalinks screen](https://wordpress.org/documentation/article/settings-permalinks-screen/)。
 
-### 备份数据
+### 备份与恢复
 
-WordPress 把文章和设置存在 `mariadb` 数据库。`wordpress-data` 卷挂载在 `/var/www/html`。上传的文件、主题和插件都在其中的 `wp-content` 文件夹。
+- `mariadb`：`zeabur` 库中的文章、账号和配置。
+- 卷 `wordpress-data`（`/var/www/html`）：网站文件，包含 `wp-content` 下的上传文件、主题和插件。
+- Secret `wordpress-secrets`：连接 MariaDB 需要 `database-password`。请保留包括 `auth-key` 和 `auth-salt` 在内的所有签名密钥和盐值，否则登录会失效。
+- Secret `wordpress-tls`：如需沿用原证书，请成对保存 `tls.crt` 和 `tls.key` 才能启用 HTTPS。
 
 备份期间先停止 WordPress，确保文件和数据库的内容一致：
 
@@ -49,6 +52,10 @@ WordPress 把文章和设置存在 `mariadb` 数据库。`wordpress-data` 卷挂
 5. 全部备份完成后，将**副本数**改回 1。
 
 数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+
+恢复后查看一篇旧文章，检查配图、主题和插件。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

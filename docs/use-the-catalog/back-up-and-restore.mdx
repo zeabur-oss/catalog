@@ -1,0 +1,63 @@
+---
+title: Back up and restore a template
+description: Keep a template’s files, databases and keys together and check the restored data before reopening the app.
+---
+
+Start with **Back up and restore** in your template’s guide. Use its list to decide what to copy. For example, a post and its image may live in different places.
+
+## Before you stop writes
+
+1. Record the installed version, settings and replica counts.
+2. Pick an existing record or file you can check later.
+3. Set up backups for the items on your list in Zeabur OSS.
+
+   - For a service disk, open **Settings** → **Backups** and follow [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+   - For PostgreSQL, MongoDB, MySQL or MariaDB, open **Backups** and follow [Set up S3 backups](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups). For MySQL, plan around the scheduled run.
+
+4. In **Variables**, save the listed application keys in your team’s password manager.
+5. Save each disk backup Secret separately. To restore in another project, you need the original project’s `<service-name>-backup` Secret (for example, `supabase-storage-backup`). Without `RESTIC_PASSWORD` you cannot read the files. For keys missing from **Variables**, see the kubectl example below.
+
+## Back up related data together
+
+1. Pause requests and scheduled tasks that change data.
+2. Let queued work finish in the order your template describes.
+
+   For an extra copy of a folder, use **Files** while the replica is still running. If the app writes during the copy, the files can disagree with each other or with the database.
+
+3. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the app and workers. Keep database servers running for database backups.
+4. Back up each database and disk during this pause. Use **Back up now** where available.
+
+   For a separate file, use **More** → **Export** to [download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump). A dump needs the database’s own import tool. **Restore** reads S3 backups.
+
+5. Copy any external buckets to separate storage with your provider’s tools.
+6. Wait for every backup to finish successfully.
+7. Record the successful backup times together. Check that each database can be restored to this interval.
+8. Return the original services to their previous replica counts.
+
+## Restore and check
+
+Keep the originals. Before switching, stop the app and workers again so they cannot write to a mix of old and new data. Decide how to handle changes since the backup.
+
+1. Choose backups from the same pause. Skip items your template does not use.
+2. Follow [Restore to a new database and switch services](https://oss.zeabur.com/docs/zeabur/deploy/databases/#restore-to-a-new-database-and-switch-services). Stop before **Switch** to check the tables.
+3. Follow [Restore files from a backup](https://oss.zeabur.com/docs/zeabur/configure/volumes/#restore-files-from-a-backup). Check the files on the new disk before switching.
+
+   For a StatefulSet, a new disk lets you inspect files but you cannot switch to it. Restoring to the current disk erases its contents. Save a separate copy first.
+
+4. Restore any external objects to a separate bucket.
+5. Use **Switch** where available to connect the stopped app to the restored data. Update any connections in configuration files separately.
+6. Put back the original application keys before starting the same app version.
+7. Start the app with external traffic and scheduled jobs still paused.
+8. Run the check in the template guide.
+9. Resume traffic and scheduled jobs once the data matches.
+10. Enable backups on the new database if you keep it.
+
+## Save a Kubernetes Secret with kubectl
+
+For keys you cannot retrieve from the service’s **Variables**, ask someone with permission to read the Secret. Replace the project and Secret names below. Run this in a private folder on encrypted storage.
+
+```sh
+(umask 077 && kubectl -n shop get secret app-secrets -o yaml > app-secret.yaml)
+```
+
+Store the file in the password manager. Its values are only base64 encoded. Use the original keys in the target project and keep its own database connection details.

@@ -33,6 +33,17 @@ If you have, the token is also in `/data/config.json` and the page stays open. C
 sed -i 's/"admin_token": *"[^"]*"/"admin_token": ""/' /data/config.json
 ```
 
+### Back up and restore
+
+- Volume `vaultwarden-data` at `/data` — Vault database, attachments, keys and `config.json` if present. Encrypt the backup.
+- Secret `vaultwarden-secrets` — `admin-token` opens the admin page unless `config.json` overrides it. It cannot unlock a vault.
+
+Stop `vaultwarden` before copying the disk to avoid an inconsistent SQLite backup.
+
+Use a test account’s master password to unlock an existing vault item.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The page shows 502 or does not load

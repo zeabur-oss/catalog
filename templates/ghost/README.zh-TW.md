@@ -25,9 +25,13 @@ Ghost 透過你在安裝表單填寫的 SMTP 伺服器寄出登入信和系統�
 
 SMTP 只負責系統信件。要把文章寄成電子報，Ghost 需要大量寄信的服務，目前只支援 Mailgun。在管理後台開啟電子報的電子郵件設定，輸入你的 Mailgun API 金鑰。詳見 [Newsletters](https://docs.ghost.org/newsletters) 和 [Why do I have to set up Mailgun?](https://docs.ghost.org/faq/mailgun-newsletters)。
 
-### 備份資料
+### 備份與還原
 
-Ghost 把文章、會員和設定存在 `ghost-mysql` 資料庫。圖片、佈景主題和其他上傳的檔案放在磁碟區 `ghost-data`，掛載在 `/var/lib/ghost/content`。
+- `ghost-mysql`：文章、會員和設定。
+- 磁碟區 `ghost-data`（`/var/lib/ghost/content`）：圖片、佈景主題和其他上傳檔案。
+- Secret `ghost-mysql-app`：`password` 要和 MySQL 帳號 `ghost` 的密碼一致，否則網站無法連線。
+- Secret `ghost-secrets`：`admin-password` 是初始密碼。改過密碼後，請另存目前的管理員密碼。
+- `smtpSecret` 選用的 Secret：若有設定，請保留 `username` 和 `password`，否則寄不出系統信。
 
 備份期間先停止 Ghost，讓檔案和資料庫的內容一致：
 
@@ -38,6 +42,10 @@ Ghost 把文章、會員和設定存在 `ghost-mysql` 資料庫。圖片、佈�
 5. 全部備份完成後，把**副本數**調回 1。
 
 Ghost 匯出的 JSON 有文章和設定。自架網站的圖片不包含在裡面。資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[建立、備份與還原資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和 Ghost 文件的 [Exporting content and data](https://ghost.org/help/exports/)。
+
+還原後開啟舊文章，確認圖片和佈景主題都正常。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### 更換資料庫密碼
 

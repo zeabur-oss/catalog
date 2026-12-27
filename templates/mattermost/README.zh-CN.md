@@ -24,9 +24,11 @@
 
 Mattermost 默认没有邮件服务器，设好之前，邮件邀请、重置密码和邮件通知都不能用。以 `admin` 登录，打开系统控制台，在 Environment 下填写 SMTP 设置。详见 Mattermost 文档的 [Environment configuration settings](https://docs.mattermost.com/administration-guide/configure/environment-configuration-settings.html)。
 
-### 备份数据
+### 备份与恢复
 
-Mattermost 把用户、频道和消息存在 `mattermost-db` 数据库。上传的文件放在卷 `mattermost-data` 上，挂载在 `/mattermost/data`。
+- `mattermost-db`：用户、频道和消息。
+- 卷 `mattermost-data`（`/mattermost/data`）：消息附件和上传文件。
+- Secret `mattermost-secrets`：`admin-password` 用于初始登录。改过密码后还要另存当前的管理员密码。
 
 备份期间先停止 Mattermost，确保文件和数据库的内容一致：
 
@@ -37,6 +39,10 @@ Mattermost 把用户、频道和消息存在 `mattermost-db` 数据库。上传�
 5. 全部备份完成后，将**副本数**改回 1。
 
 数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+
+恢复后在频道里找到一条旧消息，确认附件能下载。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

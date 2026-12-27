@@ -56,9 +56,14 @@ Open `https://unleash.example.com/profile/change-password` to change your passwo
 
 To add a person, click **Invite** at the top, then **Create invite link**, or click **Add new user** to choose the role yourself. Unleash sends no email until you set the `EMAIL_` variables, so give the link to the person yourself. See [Configure Unleash](https://docs.getunleash.io/deploy/configuring-unleash#configure-an-email-server) in the Unleash docs.
 
-### Back up the data
+### Back up and restore
 
-All flags, users and tokens are in the `unleash-db` database. In the project, open `unleash-db`. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+- `unleash-db` — Feature flags, users and tokens.
+- Secret `unleash-secrets` — Keep `backend-token` and `frontend-token` for clients still using the initial tokens.
+
+Use an existing client token to check a flag in its original environment.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

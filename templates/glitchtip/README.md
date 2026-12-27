@@ -62,6 +62,18 @@ Sign-up is closed, so create the account first. Open `/admin/` on your domain, c
 
 GlitchTip deletes events after 90 days. To change this, add the variable `GLITCHTIP_RETENTION_DAYS`, for example with `30`.
 
+### Back up and restore
+
+- `glitchtip-db` — The `glitchtip` database holds projects, issues, queued work and cache entries.
+- Volume `glitchtip-uploads` at `/code/uploads` — Uploaded files.
+- Secret `glitchtip-secrets` — Changing `secret-key` invalidates existing signatures.
+
+Keep `glitchtip` stopped until the database is restored. Startup can create an administrator in an empty database.
+
+Sign in to an existing project and open an old issue and a saved upload.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### No error arrives in GlitchTip

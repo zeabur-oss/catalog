@@ -45,6 +45,19 @@ Change it on the management page under **Admin**. RabbitMQ reads the Secret only
 
 Declare the queue as durable and publish the messages as persistent. RabbitMQ then writes them to the volume. See [Queues](https://www.rabbitmq.com/docs/queues#durability).
 
+### Back up and restore
+
+- Volume `rabbitmq-data` at `/var/lib/rabbitmq/mnesia` — Broker state and persistent messages in durable queues.
+- Secret `rabbitmq-secrets` — `password` sets the first login only. Keep the current password if it changed.
+
+1. Pause publishers.
+2. Stop consumers once they acknowledge messages in progress.
+3. Stop `rabbitmq` for the disk copy. Restore with the same node name `rabbit@localhost`.
+
+Compare a queue’s ready message count before reconnecting clients.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### Apps can connect but cannot publish

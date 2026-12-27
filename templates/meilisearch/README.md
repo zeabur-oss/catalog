@@ -37,6 +37,17 @@ curl -X POST https://search.example.com/dumps -H 'Authorization: Bearer <key>'
 
 Meilisearch writes the dump to `/meili_data/dumps` on the volume. See [Dumps](https://www.meilisearch.com/docs/learn/data_backup/dumps).
 
+### Back up and restore
+
+- Volume `meilisearch-data` at `/meili_data` — Indexes and dumps. Save dumps from `/meili_data/dumps` off the disk.
+- Secret `meilisearch-secrets` — Changing `master-key` invalidates existing API keys.
+
+Stop `meilisearch` before copying the disk. A live copy can contain an incomplete index.
+
+Search for a known document using an existing API key.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### Requests return 502 or time out

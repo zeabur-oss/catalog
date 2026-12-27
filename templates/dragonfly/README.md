@@ -39,3 +39,16 @@ Each member saves a snapshot to its volume every hour and when it stops, and loa
 ### Memory and threads
 
 Dragonfly runs one thread per CPU, and each thread needs at least 256 MB of data limit. With 2 CPUs per member, set the data limit to at least `512mb`, and the memory per member above the data limit, such as `768Mi`. See [Flags](https://www.dragonflydb.io/docs/managing-dragonfly/flags) in the Dragonfly docs.
+
+### Back up and restore
+
+- `dragonfly` — Each member keeps snapshots on its own volume. Use the mount path shown for that member.
+- Secret `dragonfly-auth` — Clients need `password` to connect.
+
+Skip snapshots for a rebuildable cache. Otherwise pause writes and save the next completed snapshot outside the cluster. Dragonfly has no **Backups** tab.
+
+Put the snapshot on an empty member volume before startup.
+
+Check a known key’s value and expiration.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)

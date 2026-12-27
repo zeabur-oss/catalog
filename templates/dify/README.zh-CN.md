@@ -24,19 +24,32 @@
 
 连上模型服务之前，Dify 没有任何模型可用。在 Dify 打开 Integrations > Model Provider，安装你要用的服务，点 Add API Key，输入你的密钥。Dify 会先检查密钥，通过后才让这个服务可用。详见 [Model Providers](https://docs.dify.ai/en/use-dify/workspace/model-providers)。
 
-### 备份数据
+### 备份与恢复
 
-Dify 把账号、应用和设置保存在 `dify-db`，里面有 `dify` 和 `dify_plugin` 两个数据库。文档和上传的文件放在安装时指定的 S3 存储桶。安装的插件放在卷 `dify-plugin-storage`，挂载在 `/app/storage`。
+- `dify-db`：账号、应用、设置和插件记录分布在 `dify` 和 `dify_plugin` 两个库中，请一起备份到 S3。
+- `storageBucket`：`S3_BUCKET_NAME` 指定的存储桶保存了文档、上传文件和模型加密密钥。
+- 卷 `dify-api-storage`（`/app/api/storage`）：API 写入本地的文件。
+- 卷 `dify-plugin-storage`（`/app/storage`）：插件安装文件。
+- Secret `dify-secrets`：解密 OAuth 凭据、验证令牌和文件链接都需要 `app-key`。
+- `storageSecret` 指定的 Secret：访问存储桶需要 `access-key` 和 `secret-key`。如使用私有 CA，还要保留 `storageCASecret` 对应 Secret 的 `ca.crt`。
 
 备份期间先停止 Dify，确保文件和数据库的内容一致：
 
-1. 打开 `dify-db`，在**备份**中配置 S3 备份。数据库可能会重启。再进入 `dify-plugin` 的**设置** → **备份**，点击**备份这个磁盘**。备份磁盘需要先安装 K8up。这些配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
-2. 运行 `kubectl -n <namespace> scale deployment dify-api dify-worker dify-beat dify-plugin --replicas=0`。也可以进入这些服务的**设置** → **副本与资源**，分别将**副本数**设为 0。等服务都停止后再继续。
-3. 在 `dify-db` 的**备份**中点击**立即备份**并应用，两个数据库都会备份。也复制存放上传文件的 S3 存储桶。等数据库备份完成后再继续。
-4. 在 `dify-plugin` 的磁盘旁点击**立即备份**。检查并应用更改。等磁盘显示**成功**。
-5. 全部备份完成后，将各服务的**副本数**改回 1。
+1. 打开 `dify-db`，在**备份**中配置 S3 备份。数据库可能会重启。进入 `dify-api` 和 `dify-plugin` 的**设置** → **备份**，分别为两个磁盘点击**备份这个磁盘**。这需要先安装 K8up，配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
+2. 运行 `kubectl -n <namespace> scale deployment dify-beat dify-api --replicas=0`。也可以进入这些服务的**设置** → **副本与资源**，分别将**副本数**设为 0。等服务都停止后再继续。
+3. 等 `dify-worker` 处理完 `dify-dragonfly` 的任务，无需备份空队列。
+4. 再将 `dify-worker` 和 `dify-plugin` 的**副本数**设为 0，或运行 `kubectl -n <namespace> scale deployment dify-worker dify-plugin --replicas=0`。等两个服务都停止。
+5. 在 `dify-db` 的**备份**中点击**立即备份**并应用，两个数据库都会备份。也复制存放上传文件的 S3 存储桶。等数据库备份完成后再继续。
+6. 分别在两个磁盘旁点击**立即备份**。检查并应用更改。等两个磁盘都显示**成功**。
+7. 备份完成后，确认队列为空，先将 `dify-plugin` 和 `dify-worker` 的**副本数**改回 1，再将 `dify-api` 和 `dify-beat` 的**副本数**改回 1。
 
-备份时一并保管机密变量 `dify-secrets`。Dify 用 `app-key` 签署令牌和文件 URL，并加密 OAuth 客户端凭据。数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和 Dify 文档的 [SECRET_KEY](https://docs.dify.ai/en/self-host/configuration/environments)。
+数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和 Dify 文档的 [SECRET_KEY](https://docs.dify.ai/en/self-host/configuration/environments)。
+
+恢复时先让应用连接独立的私有存储桶，确认队列为空，再按上面的顺序启动服务。
+
+恢复后在已有应用里检查文档和插件，并核对任务有无遗漏或重复。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

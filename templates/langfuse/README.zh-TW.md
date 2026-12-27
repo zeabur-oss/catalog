@@ -69,9 +69,25 @@ EMAIL_FROM_ADDRESS=langfuse@example.com
 
 Langfuse 採用 MIT 授權，但 `ee` 目錄有[自己的授權條款](https://github.com/langfuse/langfuse/blob/main/ee/LICENSE)。稽核紀錄等功能需要授權金鑰，詳見 Langfuse 文件的 [Enterprise license key](https://langfuse.com/self-hosting/license-key)。
 
-### 備份資料
+### 備份與還原
 
-帳號、專案和提示詞都在 `langfuse-db` 資料庫。在專案裡打開 `langfuse-db`，在**備份**設定 S3 備份，詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)。追蹤紀錄在 `langfuse-clickhouse` 的儲存空間，檔案在 `langfuse-s3` 的儲存空間。機密變數 `langfuse-secrets` 也要留一份，少了其中的 `encryption-key`，就讀不出已儲存的模型供應商金鑰。
+- `langfuse-db`：帳號、專案和提示詞。
+- 磁碟區 `langfuse-clickhouse-data`（`/var/lib/clickhouse`）：追蹤資料。
+- 磁碟區 `langfuse-s3-data`（`/data`）：下列兩個儲存貯體。
+- `langfuse-events`：事件檔案，對應 `LANGFUSE_S3_EVENT_UPLOAD_BUCKET`。
+- `langfuse-files`：媒體和批次匯出檔，對應 `LANGFUSE_S3_MEDIA_UPLOAD_BUCKET` 和 `LANGFUSE_S3_BATCH_EXPORT_BUCKET`。
+- Secret `langfuse-secrets`：少了 `encryption-key` 就讀不到供應商金鑰。驗證原有 API 金鑰還需要 `salt`。
+- Secret `langfuse-queue`：背景工作程式需要 `password` 才能連到佇列。
+
+1. 暫停接收事件，停掉 `langfuse`。
+2. 等 `langfuse-worker` 處理完 `langfuse-dragonfly` 的工作。空佇列可以略過。
+3. 停掉 `langfuse-worker`。
+4. 備份磁碟區前先停掉 `langfuse-clickhouse` 和 `langfuse-s3`。
+5. 等這兩個服務的資料都還原後，再啟動 worker。
+
+還原後到原專案找一筆追蹤紀錄，打開附帶的媒體。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

@@ -24,9 +24,11 @@
 
 Mattermost 預設沒有郵件伺服器，設好之前，郵件邀請、重設密碼和郵件通知都不能用。以 `admin` 登入，打開系統主控台，在 Environment 底下填寫 SMTP 設定。詳見 Mattermost 文件的 [Environment configuration settings](https://docs.mattermost.com/administration-guide/configure/environment-configuration-settings.html)。
 
-### 備份資料
+### 備份與還原
 
-Mattermost 把使用者、頻道和訊息存在 `mattermost-db` 資料庫。上傳的檔案放在磁碟區 `mattermost-data`，掛載在 `/mattermost/data`。
+- `mattermost-db`：使用者、頻道和訊息。
+- 磁碟區 `mattermost-data`（`/mattermost/data`）：訊息附件和其他上傳檔案。
+- Secret `mattermost-secrets`：`admin-password` 是初始密碼。改過密碼後，請另存目前的管理員密碼。
 
 備份期間先停止 Mattermost，讓檔案和資料庫的內容一致：
 
@@ -37,6 +39,10 @@ Mattermost 把使用者、頻道和訊息存在 `mattermost-db` 資料庫。上�
 5. 全部備份完成後，把**副本數**調回 1。
 
 資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+
+還原後打開頻道裡的舊訊息，下載附件。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

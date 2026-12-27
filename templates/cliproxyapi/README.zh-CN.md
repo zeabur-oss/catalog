@@ -51,6 +51,17 @@ curl -X POST -H 'Authorization: Bearer <管理密钥>' \
 
 通过 `/config` 写入的模型服务密钥只会保留到 Pod 重启，因为模板每次启动都会重新生成配置文件。
 
+### 备份与恢复
+
+- 卷 `cliproxyapi-data`（`/data`）：`/data/auth` 中的服务商凭据。
+- `secretName` 指定的 Secret（默认为 `app-secrets`）：缺少 `api-key` 会导致客户端认证失败，管理端还需要 `management-key`。
+
+重启会丢失通过 `/config` 做的修改，请先单独保存。
+
+恢复后用原有密钥查看模型列表。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 管理 API 返回 401 或不再响应

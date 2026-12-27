@@ -40,13 +40,20 @@ See [Change the instance owner email](https://docs.n8n.io/deploy/host-n8n/config
 
 The Webhook node has two URLs. The test URL works while you select Listen for Test Event, and shows the incoming data in the editor. The production URL works after you publish the workflow. Both start with your domain. See [Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/) in the n8n docs.
 
-### Back up or move the data
+### Back up and restore
 
-n8n keeps workflows, credentials and execution history in the `n8n-db` database. The `n8n-data` volume, mounted at `/home/node/.n8n`, holds files such as binary data. A backup needs the database, the encryption key and, to move to another n8n, an export of your workflows and credentials.
+- `n8n-db` — Workflows, credentials and execution history.
+- Volume `n8n-data` at `/home/node/.n8n` — Settings and local workflow files.
+- Secret selected by `secretName` (default `app-secrets`) — `encryption-key` decrypts saved credentials. Changing `jwt-key` ends user sessions.
 
-1. Back up the database. In the project, open the `n8n-db` database. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
-2. Keep the encryption key from Getting started. Without it, n8n cannot read the saved credentials.
-3. Export the workflows and credentials. Click **Terminal** at the top of the `n8n` service page and run:
+Open a past execution and run a workflow with a saved test credential.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
+### Move selected workflows with a running instance
+
+1. Keep the encryption key from Getting started. Without it, n8n cannot read the saved credentials.
+2. Export the workflows and credentials. Click **Terminal** at the top of the `n8n` service page and run:
 
    ```sh
    n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/

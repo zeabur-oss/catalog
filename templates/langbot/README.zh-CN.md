@@ -37,13 +37,24 @@ Telegram、Slack、飞书、企业微信等会主动推送消息的平台，会�
 
 LangBot 只在第一次启动创建管理员时读取 `admin-password`。之后改机密变量不会改到密码。请登录 LangBot 后在里面修改。
 
-### 备份数据
+### 备份与恢复
 
-LangBot 的 SQLite 数据库、设置和插件都在卷 `langbot-data` 上，挂载在 `/app/data`。插件运行时在 `langbot-plugin-runtime-data` 另存一份已安装的插件。用 `langbot` 服务的**文件**标签页就能复制 `/app/data`。文件夹很大时改用 kubectl。`kubectl -n <namespace> get pods` 会列出副本名称：
+- 卷 `langbot-data`（`/app/data`、`/app/plugins`）：SQLite 数据库、配置和插件。
+- 卷 `langbot-plugin-runtime-data`（`/app/data/plugins`、`/app/data/plugin-runtime`）：运行环境中的插件和相关文件。
+- Secret `langbot-secrets`：两端的 `runtime-token` 不一致时，插件服务无法连接。
+
+完整备份前请停止 `langbot` 和 `langbot-plugin-runtime`。运行时复制 SQLite 可能导致数据不一致。
+
+需要单独保存 `/app/data` 时，在 `langbot` 运行期间打开**文件**标签页下载。大文件夹可以用 kubectl 复制。
 
 ```sh
+kubectl -n <namespace> get pods
 kubectl -n <namespace> cp <replica>:/app/data ./langbot-data
 ```
+
+恢复后查看原有机器人的插件列表。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

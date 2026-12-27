@@ -37,9 +37,16 @@ node -e 'const b=require("bcryptjs");const{PrismaClient}=require("@prisma/client
 
 The command prints `updated`.
 
-### Back up the data
+### Back up and restore
 
-SimpleHub keeps its SQLite database on the volume `simplehub-data`, mounted at `/app/data`. Copy `/app/data` with the **Files** tab of the `simplehub` service, and keep `encryption-key` with the copy, because the site credentials in it are encrypted with that key.
+- Volume `simplehub-data` at `/app/data` — SQLite database `db.sqlite` with sites and credentials.
+- Secret `simplehub-secrets` — `encryption-key` decrypts site credentials.
+
+For an extra copy, download `/app/data` from **Files** while `simplehub` runs. Stop it for a full disk backup because a live SQLite copy can be inconsistent.
+
+Check that a saved site can authenticate against a test endpoint.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

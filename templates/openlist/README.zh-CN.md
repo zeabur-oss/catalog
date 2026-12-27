@@ -36,6 +36,17 @@
 
 为路径新增一条 meta 记录，并设置密码。密码要覆盖子文件夹时，勾选密码后面的 Apply to sub folder。通过 WebDAV 访问时，这个密码不会生效。详见 [Meta](https://doc.oplist.org/guide/advanced/meta)。
 
+### 备份与恢复
+
+- 卷 `openlist-data`（`/opt/openlist/data`）：SQLite 配置和凭据、`downloads` 及 `aria2/session`。
+- Secret `openlist-secrets`：启动时会重设 `admin-password`。缺少 `aria2-password` 无法连接 Aria2。
+
+远程文件需要在各存储服务商处另行备份。先停止 `openlist`，避免复制时 SQLite 仍在写入。
+
+恢复后先暂停下载，确认能从恢复的存储中打开一个已有文件。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 页面显示 502 或打不开

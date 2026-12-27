@@ -82,6 +82,17 @@ Verdaccio 默认也会向 npmjs.org 查询跟你同名的包。要让自己的 s
 
 在同一个 ConfigMap 把 `access: $authenticated` 改成 `access: $all`。发布包还是要先登录。
 
+### 备份与恢复
+
+- 卷 `verdaccio-storage`（`/verdaccio/storage`）：`data` 下的软件包和 `htpasswd` 中的用户。
+- Secret `verdaccio-secrets`：用旧管理员密码生成的令牌在更换 `password` 后会失效。
+
+备份前暂停发布软件包。
+
+恢复后断开上游，下载已有版本的私有包并核对校验和。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### npm 显示 E401 或 authorization required

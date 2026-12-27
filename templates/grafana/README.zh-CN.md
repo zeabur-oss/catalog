@@ -37,9 +37,14 @@ curl -H "Authorization: Bearer <token>" https://grafana.example.com/api/search
 
 详见 Grafana 文档的 [Service accounts](https://grafana.com/docs/grafana/v13.3/administration/service-accounts/)。
 
-### 备份数据
+### 备份与恢复
 
-Grafana 把仪表盘、用户和设置存在 `grafana-db` 数据库，没有往卷里放任何东西。在项目中打开 `grafana-db` 数据库。到**备份**配置 S3 备份。想直接拿到文件，点击**更多** → **导出**。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+- `grafana-db`：仪表盘、用户和配置。接入的数据源需要单独备份。
+- Secret `grafana-secrets`：解密数据源密码需要 `secret-key`。
+
+恢复后确认原有仪表盘能从恢复的数据源读取数据。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

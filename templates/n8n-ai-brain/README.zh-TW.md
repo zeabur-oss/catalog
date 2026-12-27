@@ -40,13 +40,20 @@ n8n 每次啟動都會用安裝表單和機密變數設定擁有者帳號，並�
 
 Webhook 節點有兩個網址。測試網址在你選 Listen for Test Event 時有效，並會在編輯器顯示收到的資料。正式網址在你發布工作流程後有效。兩個網址都以你的網域開頭。詳見 n8n 文件的 [Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/)。
 
-### 備份或搬移資料
+### 備份與還原
 
-n8n 把工作流程、憑證和執行紀錄存在 `n8n-db` 資料庫。`n8n-data` 磁碟區掛載在 `/home/node/.n8n`，放二進位資料之類的檔案。備份要有資料庫和加密金鑰，要搬到另一個 n8n 時，還要匯出工作流程和憑證。
+- `n8n-db`：工作流程、憑證和執行紀錄。
+- 磁碟區 `n8n-data`（`/home/node/.n8n`）：設定和工作流程存放在本機的檔案。
+- `secretName` 指定的 Secret（預設為 `app-secrets`）：已儲存的憑證要用 `encryption-key` 解密。換掉 `jwt-key` 後要重新登入。
 
-1. 備份資料庫。在專案打開 `n8n-db` 資料庫。到**備份**設定 S3 備份。想直接拿到檔案，按**更多** → **匯出**。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
-2. 留好「開始使用」裡的加密金鑰。沒有它，n8n 讀不了已儲存的憑證。
-3. 匯出工作流程和憑證。按 `n8n` 服務頁上方的**終端機**，執行：
+還原後核對一筆執行紀錄，用儲存的測試憑證跑一次工作流程。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
+### 用執行中的服務搬移工作流程
+
+1. 留好「開始使用」裡的加密金鑰。沒有它，n8n 讀不了已儲存的憑證。
+2. 匯出工作流程和憑證。按 `n8n` 服務頁上方的**終端機**，執行：
 
    ```sh
    n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/

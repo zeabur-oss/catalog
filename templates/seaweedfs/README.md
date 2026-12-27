@@ -33,9 +33,18 @@ Keep the administrator key for yourself, and give each app a key that reaches on
 
 SeaweedFS answers the common S3 calls. Set the endpoint to the `-s3` Service and turn on path-style addressing. See [AWS CLI with SeaweedFS](https://github.com/seaweedfs/seaweedfs/wiki/AWS-CLI-with-SeaweedFS) and [Amazon S3 API](https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API) for the calls it supports.
 
-### Back up the data
+### Back up and restore
 
-The objects are on the volume server's volume, and the bucket and object list on the filer's volume. Copy the buckets to other S3 storage with a tool such as `aws s3 sync` or `rclone`. A copy of one volume without the other cannot be restored. See [rclone with SeaweedFS](https://github.com/seaweedfs/seaweedfs/wiki/rclone-with-SeaweedFS) in the SeaweedFS wiki.
+- `files` — Every bucket and its access policies. The filer stores metadata and the volume server stores file contents.
+- Secret `seaweedfs-secrets` — The S3 gateway needs `access-key` and `secret-key` for administrator access.
+
+1. Pause writes from S3 clients.
+2. Copy each bucket to separate storage with `aws s3 sync` or `rclone`. Save version history separately if needed.
+3. Recreate the buckets and policies before copying objects back.
+
+Compare object names and checksums in a restored bucket.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

@@ -36,6 +36,17 @@ Open the management page, go to Settings, then Other, and set a temporary folder
 
 Add a meta record for the path and set its password. Check "Apply to sub folder" if the password must cover subfolders. The password does not apply to WebDAV access. See [Meta](https://doc.oplist.org/guide/advanced/meta).
 
+### Back up and restore
+
+- Volume `openlist-data` at `/opt/openlist/data` — SQLite settings and credentials, `downloads` and `aria2/session`.
+- Secret `openlist-secrets` — `admin-password` resets the login at startup. `aria2-password` authorizes downloads.
+
+Back up remote files with each provider. Stop `openlist` before copying SQLite to avoid an inconsistent copy.
+
+Keep downloads paused and open a known file on the restored storage.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The page shows 502 or does not load

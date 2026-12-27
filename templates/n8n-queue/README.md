@@ -43,13 +43,24 @@ Each worker runs up to 10 executions at a time. To run more, raise the replicas 
 
 Executions that you start in the editor run on the `n8n` service, so you see them as they run. Executions from triggers, schedules and production webhooks run on the workers.
 
-### Back up or move the data
+### Back up and restore
 
-n8n keeps workflows, credentials and execution history in the `n8n-db` database. In queue mode, n8n also keeps the files that workflows save, such as binary data, in the database. A backup needs the database, the encryption key and, to move to another n8n, an export of your workflows and credentials. The `n8n-dragonfly` queue saves a snapshot on its own volume every five minutes and when it stops, so executions that wait in the queue survive a restart.
+- `n8n-db` — Workflows, credentials, executions and binary data.
+- Volume `n8n-data` at `/home/node/.n8n` — Local n8n settings and files.
+- Secret `n8n-secrets` — Without the original `encryption-key`, n8n cannot read saved credentials.
 
-1. Back up the database. In the project, open the `n8n-db` database. Under **Backups**, set up S3 backups. To get a file instead, click **More** → **Export**. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
-2. Keep the encryption key from Getting started. Without it, n8n cannot read the saved credentials.
-3. Export the workflows and credentials. Click **Terminal** at the top of the `n8n` service page and run:
+1. Pause triggers and webhooks.
+2. Wait for `n8n-worker` to drain `n8n-dragonfly` before stopping it. Skip the empty queue.
+3. Start the restored worker with an empty queue before enabling triggers.
+
+Open a past execution and run a workflow with a saved test credential.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
+### Move selected workflows with a running instance
+
+1. Keep the encryption key from Getting started. Without it, n8n cannot read the saved credentials.
+2. Export the workflows and credentials. Click **Terminal** at the top of the `n8n` service page and run:
 
    ```sh
    n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/

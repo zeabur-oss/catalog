@@ -67,7 +67,12 @@ GRANT ALL ON shop.* TO shop;
 
 模板把内存上限设为 4 GiB，缓存和导入用的线程也设得比较小。ClickHouse 最多使用上限的 90%。要运行大型 join 或处理很多数据时，到**设置** → **计算资源**调高**内存上限**。详见 ClickHouse 文档的 [Usage recommendations](https://clickhouse.com/docs/operations/tips)。
 
-### 备份数据
+### 备份与恢复
+
+- 卷 `clickhouse-data`（`/var/lib/clickhouse`）：表数据和表结构。
+- Secret `clickhouse-secrets`：缺少 `password`，客户端无法登录。
+
+暂停数据采集，保持服务器运行。对每个库执行下方的 SQL，另外保存用户和授权信息。
 
 ClickHouse 用一条语句就能把备份写到 S3 存储。在 `clickhouse-client` 运行：
 
@@ -76,6 +81,10 @@ BACKUP DATABASE default TO S3('https://<端点>/<存储桶>/clickhouse-1', '<访
 ```
 
 每次备份都要换一个文件夹名称。恢复时用 `RESTORE DATABASE default FROM S3(...)`。详见 ClickHouse 文档的 [Backup and restore](https://clickhouse.com/docs/operations/backup)。
+
+恢复后核对表结构，再看常用查询的结果是否一致。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### 服务器自己的记录
 

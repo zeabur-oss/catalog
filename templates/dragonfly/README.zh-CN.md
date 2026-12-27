@@ -39,3 +39,16 @@ kubectl -n <namespace> get statefulset <name> -o jsonpath='{.spec.template.spec.
 ### 内存和线程
 
 Dragonfly 每个 CPU 运行一个线程，每个线程至少要 256 MB 的数据上限。每个成员给 2 个 CPU 时，数据上限至少设成 `512mb`，每个成员的内存要比数据上限大，例如 `768Mi`。见 Dragonfly 文档的 [Flags](https://www.dragonflydb.io/docs/managing-dragonfly/flags)。
+
+### 备份与恢复
+
+- `dragonfly`：各成员的快照分别存放在自己的卷上，挂载路径请查看对应成员的配置。
+- Secret `dragonfly-auth`：`password` 不匹配会导致客户端认证失败。
+
+缓存可以重新生成。需要保留数据时，暂停写入，把下一份完整快照另存到集群外。Dragonfly 没有**备份**标签页。
+
+先把快照放入成员的空卷，再启动服务。
+
+恢复后查看已有键的值和过期时间。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)

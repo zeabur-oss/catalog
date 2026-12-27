@@ -26,6 +26,17 @@ Add a notification in the settings and attach it to your monitors. Uptime Kuma s
 
 A status page is meant for public users. It caches results for 5 minutes, so it updates more slowly than the dashboard. See [Status Page](https://uptime.kuma.pet/docs/Status-Page).
 
+### Back up and restore
+
+- Volume `uptime-kuma-data` at `/app/data` — Monitors, history and notification settings.
+- Secret `uptime-kuma-secrets` — `admin-password` is for initial setup. Keep the current administrator password separately if you changed it.
+
+Stop Uptime Kuma before copying SQLite to avoid inconsistent files. Disable outgoing notifications on the copy.
+
+Check a monitor and its history before enabling notifications.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The page shows 502 or does not load

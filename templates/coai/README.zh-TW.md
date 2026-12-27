@@ -31,9 +31,14 @@
 
 範本只在第一次啟動時設定一次 `root-password`。之後改機密不會改到密碼。請登入後在 CoAI 裡更改。
 
-### 備份資料
+### 備份與還原
 
-使用者、對話和額度都在 MySQL 資料庫 `coai`。管理設定存在 `coai-data` 磁碟區的 `/config/config.yaml`。上傳的檔案在同一個磁碟區的 `/storage`。
+- `coai-mysql`：`coai` 資料庫裡的帳號、對話和額度。
+- 磁碟區 `coai-data`：`/config/config.yaml` 存放管理設定和通路金鑰，`/storage` 存放上傳檔案。
+- Secret `coai-secrets`：換掉 `secret` 會讓登入權杖失效。
+- Secret `coai-mysql-app`：`password` 要和資料庫帳號 `coai` 的密碼一致。
+
+`coai-dragonfly` 只存快取，可以略過。
 
 備份期間先停止 CoAI，讓檔案和資料庫的內容一致：
 
@@ -44,6 +49,10 @@
 5. 全部備份完成後，把**副本數**調回 1。
 
 `config.yaml` 裡有管道的 API 金鑰。請妥善保管備份。資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。
+
+還原後打開舊對話，下載當時上傳的檔案。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

@@ -38,9 +38,14 @@ kubectl -n <namespace> get cluster <name> -o jsonpath='{.status.image}'
 
 A database follows the image catalog, so it restarts when the CloudNativePG component is upgraded. Read the plan of the upgrade first: it lists the databases that restart, and marks those with one member. To keep a database on one image, set `spec.imageName` on its Cluster to the image you want, with its digest. The Cluster then no longer follows the catalog. See [Image catalog](https://cloudnative-pg.io/docs/devel/image_catalog/) in the CloudNativePG docs.
 
-### Back up the data
+### Back up and restore
 
-In Zeabur OSS, open the database and go to **Backups** → **Set up backups** to back up on a schedule to an S3 bucket. PostgreSQL backups need the Barman Cloud plugin. To get a copy now, click **More** at the top right of the database page, then **Export**. The browser downloads a `.dump` file made by `pg_dump --format=custom`. See [Set up S3 backups](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump).
+- `postgresql` — All databases and roles. A dump of `app` alone omits the other databases and cluster roles.
+- Secret `postgresql-app` — `uri` contains the connection string. Use the restored server’s value to avoid writing to the original.
+
+Connect to the new server as `app` and read a known row.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### Move to another major version
 

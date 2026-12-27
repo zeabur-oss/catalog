@@ -57,19 +57,28 @@ kubectl -n <namespace> port-forward svc/supabase-db 5432:5432
 psql 'postgres://postgres@127.0.0.1:5432/postgres'
 ```
 
-### Back up the data
+### Back up and restore
 
-PostgreSQL runs in a plain Deployment, so Zeabur OSS database backups don't cover it. Uploaded files are on the `supabase-storage` volume under `/var/lib/storage`. SQL snippets saved in Studio are on the `supabase-studio` volume under `/app/snippets`.
+- Volume `supabase-db` at `/var/lib/postgresql` — PostgreSQL data and custom settings in `/var/lib/postgresql/config`.
+- Volume `supabase-storage` at `/var/lib/storage` — Uploads. With `STORAGE_BACKEND` set to `file`, skip `GLOBAL_S3_BUCKET`.
+- Volume `supabase-studio` at `/app/snippets` — Saved SQL snippets.
+- Secret `supabase-secrets` — `jwt-secret` verifies tokens. Realtime and Postgres Meta need `realtime-db-enc-key`, `secret-key-base` and `pg-meta-crypto-key` to read protected data.
 
 Stop Supabase during the backup so the files and database match:
 
 1. On `supabase-storage` and `supabase-studio`, open **Settings** → **Backups**. Click **Back up this disk** for each disk. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
-2. Run `kubectl -n <namespace> scale deployment supabase supabase-auth supabase-rest supabase-realtime supabase-storage supabase-meta supabase-studio --replicas=0`. You can also set **Replicas** to 0 for each of these services under **Settings** → **Replicas and resources**. Wait for all listed services to stop.
-3. Use the port forward above to run `pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump`. Save the dump outside the cluster.
+2. Pause client requests and leave `supabase-db` running. Run `kubectl -n <namespace> scale deployment supabase supabase-auth supabase-rest supabase-realtime supabase-storage supabase-meta supabase-studio --replicas=0`. You can also set **Replicas** to 0 for each of these services under **Settings** → **Replicas and resources**. Wait for all listed services to stop.
+3. Save the custom settings separately. Do not copy the live PostgreSQL data directory. This PostgreSQL Deployment has no database **Backups** tab. Use the port forward above to run `pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump`. Save the dump outside the cluster. Save any other databases and roles separately.
 4. Click **Back up now** for each disk. Review and apply the changes. Wait for both disks to show **Succeeded**.
 5. When everything is backed up, set **Replicas** back to 1 for each service.
 
+On a new instance, prepare matching roles and extensions and restore into an empty database before starting the other services.
+
 To restore in the same project, restore the database with `pg_restore`, then restore both disks under **Backups**. A new installation in another project doesn't list these disk backups. To restore the disks there, you need the secrets `supabase-storage-backup` and `supabase-studio-backup` from the old project. They hold the S3 keys and the backup passwords, so save a copy before you delete that project. Then follow the [K8up restore guide](https://docs.k8up.io/k8up/2.16/how-tos/restore.html). See [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups) in the Supabase docs.
+
+After restoring, sign in and check a table row, an upload and a saved snippet.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ### Data, deletion and rollback
 

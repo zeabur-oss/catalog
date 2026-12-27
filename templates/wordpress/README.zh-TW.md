@@ -36,9 +36,12 @@
 
 進入 Settings、Permalinks，選一種結構，再點 Save Changes。詳見 [Settings Permalinks screen](https://wordpress.org/documentation/article/settings-permalinks-screen/)。
 
-### 備份資料
+### 備份與還原
 
-WordPress 把文章和設定存在 `mariadb` 資料庫。`wordpress-data` 磁碟區掛載在 `/var/www/html`。上傳的檔案、佈景主題和外掛都在裡面的 `wp-content` 資料夾。
+- `mariadb`：`zeabur` 資料庫內的文章、使用者和設定。
+- 磁碟區 `wordpress-data`（`/var/www/html`）：網站檔案，包含 `wp-content` 裡的上傳檔、佈景主題和外掛。
+- Secret `wordpress-secrets`：連 MariaDB 要用 `database-password`。請保留 `auth-key`、`auth-salt` 等所有簽章金鑰和鹽值，否則要重新登入。
+- Secret `wordpress-tls`：若沿用原憑證，HTTPS 需要成對的 `tls.crt` 和 `tls.key`。
 
 備份期間先停止 WordPress，讓檔案和資料庫的內容一致：
 
@@ -49,6 +52,10 @@ WordPress 把文章和設定存在 `mariadb` 資料庫。`wordpress-data` 磁碟
 5. 全部備份完成後，把**副本數**調回 1。
 
 資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+
+還原後開一篇舊文章，確認圖片、佈景主題和外掛都正常。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

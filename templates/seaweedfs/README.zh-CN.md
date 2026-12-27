@@ -33,9 +33,18 @@ S3 网关从第一次启动就要求密钥。模板会生成一把管理员密�
 
 SeaweedFS 支持常见的 S3 调用。把端点设成 `-s3` 的 Service，并开启路径式寻址。支持哪些调用，请参考 [AWS CLI with SeaweedFS](https://github.com/seaweedfs/seaweedfs/wiki/AWS-CLI-with-SeaweedFS) 和 [Amazon S3 API](https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API)。
 
-### 备份数据
+### 备份与恢复
 
-对象放在 volume 服务器的卷，存储桶和对象列表放在 filer 的卷。用 `aws s3 sync` 或 `rclone` 这类工具，把存储桶复制到别的 S3 存储。只复制其中一个卷，无法恢复。请参考 SeaweedFS wiki 的 [rclone with SeaweedFS](https://github.com/seaweedfs/seaweedfs/wiki/rclone-with-SeaweedFS)。
+- `files`：各存储桶和访问策略。filer 保存元数据，volume server 保存文件内容。
+- Secret `seaweedfs-secrets`：通过 S3 网关管理存储桶需要 `access-key` 和 `secret-key`。
+
+1. 暂停 S3 客户端的写入操作。
+2. 用 `aws s3 sync` 或 `rclone` 将每个存储桶复制到独立存储。需要保留的历史版本请单独备份。
+3. 恢复时先重建存储桶和策略，再复制对象。
+
+恢复后核对桶内对象名称和校验和。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

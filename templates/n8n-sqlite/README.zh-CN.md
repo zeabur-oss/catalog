@@ -37,9 +37,20 @@ n8n 每次启动都会用安装表单和机密变量设置所有者账号，并�
 
 Webhook 节点有两个 URL。测试 URL 在你选 Listen for Test Event 时有效，并会在编辑器显示收到的数据。生产 URL 在你发布工作流后有效。两个 URL 都以你的域名开头。详见 n8n 文档的 [Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/)。
 
-### 备份或迁移数据
+### 备份与恢复
 
-n8n 把 SQLite 数据库和文件放在 `n8n-data` 卷上，挂载在 `/home/node/.n8n`。n8n 建议先停掉它再复制 SQLite 文件，所以请改用 n8n 的命令行导出工作流和凭证。
+- 卷 `n8n-data`（`/home/node/.n8n`）：SQLite 数据库和工作流文件，包括 `binaryData`。
+- Secret `n8n-secrets`：n8n 需要原来的 `encryption-key` 才能解密已有凭据。
+
+完整备份卷前请停止 n8n 和执行器，运行中复制 SQLite 可能导致数据不一致。
+
+恢复后查看一条历史执行记录，用已保存的测试凭据运行工作流。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
+### 在服务运行时迁移工作流
+
+下面的命令行导出不包含 SQLite 数据库，仅用于迁移部分数据。
 
 1. 留好“开始使用”里的加密密钥。没有它，n8n 读不了已保存的凭证。
 2. 导出工作流和凭证。点击 `n8n` 服务页面顶部的**终端**，运行：

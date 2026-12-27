@@ -71,6 +71,10 @@ Every template in Zeabur Catalog must follow these rules. When you add or update
 
 ## Data and backups
 
+- For templates that store data, add “Back up and restore” under Configuration in every README. Link to [Back up and restore a template](../use-the-catalog/back-up-and-restore.mdx) in the reader’s language.
+  - List each PVC and mount path, operator store, bucket variable and application Secret in backticks. Include the first claim of each StatefulSet volume. For a Secret selected at install time, name the input.
+  - Explain what each item holds, which keys matter and what can be skipped.
+  - Give only the steps specific to this template and one way to check existing data after restoring.
 - You must explain who manages each piece of stateful data, including databases, uploaded files, search indexes, queues, configuration, and encryption keys. Use `emptyDir` only for data that can be lost.
 - When the components include a matching database operator, you must use it: CloudNativePG for PostgreSQL, Percona for MongoDB, MOCO for MySQL, MariaDB Operator for MariaDB, Dragonfly Operator for Redis-compatible use cases, and the VictoriaMetrics operator for VictoriaMetrics, VictoriaLogs and VictoriaTraces.
 - Don't enable database backups in templates. Backups are disabled by default for newly installed databases. Users can enable them later from the **Backups** tab of their Zeabur OSS database.

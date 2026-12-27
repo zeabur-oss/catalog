@@ -48,6 +48,17 @@ curl -H "Authorization: Bearer tk_..." -d "Hello" https://ntfy.example.com/mytop
 
 See [Publishing](https://docs.ntfy.sh/publish/) in the ntfy docs.
 
+### Back up and restore
+
+- Volume `ntfy-data` at `/var/lib/ntfy` — `user.db` for accounts, `cache.db` for retained messages and `attachments` for files.
+- Secret `ntfy-secrets` — At startup `admin-password` sets the administrator password again.
+
+Stop publishers and `ntfy` to avoid copying SQLite files mid-write.
+
+Sign in and read a retained message on a known topic.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The page shows 502 or does not load

@@ -34,19 +34,28 @@ curl -H "Authorization: Token <token>" https://paperless.example.com/api/documen
 
 See [The REST API](https://docs.paperless-ngx.com/api/) in the Paperless-ngx docs.
 
-### Back up the data
+### Back up and restore
 
-Paperless-ngx keeps its records in the `paperless-ngx-db` database. The original and archived documents are on the volume `paperless-ngx-media`, mounted at `/usr/src/paperless/media`. The search index and the classification model are on the volume `paperless-ngx-data`.
+- `paperless-ngx-db` — Document records and tags in `paperless`.
+- Volume `paperless-ngx-media` at `/usr/src/paperless/media` — Original and archived documents.
+- Volume `paperless-ngx-data` at `/usr/src/paperless/data` — Search index and classification model.
+- Secret `paperless-ngx-secrets` — Changing `secret-key` invalidates signed sessions.
 
 Stop Paperless-ngx during the backup so the files and database match:
 
 1. On `paperless-ngx`, open **Settings** → **Backups**. Click **Back up this disk** for each disk. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
-2. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the service, or run `kubectl -n <namespace> scale deployment/paperless-ngx --replicas=0`. Wait for the service to stop.
-3. Open `paperless-ngx-db` and click **More** → **Export**.
-4. Click **Back up now** for each disk. Review and apply the changes. Wait for both disks to show **Succeeded**.
-5. When everything is backed up, set **Replicas** back to 1.
+2. Pause intake and let `paperless-ngx-dragonfly` drain. Skip the empty queue.
+3. Save any remaining files from `consume` and `export` before stopping the service. Both folders are temporary.
+4. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the service, or run `kubectl -n <namespace> scale deployment/paperless-ngx --replicas=0`. Wait for the service to stop.
+5. Open `paperless-ngx-db` and click **More** → **Export**.
+6. Click **Back up now** for each disk. Review and apply the changes. Wait for both disks to show **Succeeded**.
+7. When everything is backed up, set **Replicas** back to 1.
 
-The temporary folders `consume` and `export` are empty after a restart. Do not leave files there. Scheduled backups of the database and the disks run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+Scheduled backups of the database and the disks run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+
+After restoring, find a document by tag and open both the original and the archive.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

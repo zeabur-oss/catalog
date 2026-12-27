@@ -36,9 +36,12 @@ Go to Appearance, Themes to change the look of your site, and to Plugins to add 
 
 Go to Settings, Permalinks, pick a structure and click Save Changes. See [Settings Permalinks screen](https://wordpress.org/documentation/article/settings-permalinks-screen/).
 
-### Back up the data
+### Back up and restore
 
-WordPress keeps posts and settings in the `mariadb` database. The `wordpress-data` volume is mounted at `/var/www/html`. Its `wp-content` folder holds uploads, themes and plugins.
+- `mariadb` — Database `zeabur` with posts, users and settings.
+- Volume `wordpress-data` at `/var/www/html` — Site files, including uploads, themes and plugins in `wp-content`.
+- Secret `wordpress-secrets` — `database-password` connects WordPress to MariaDB. Keep all signing keys and salts, including `auth-key` and `auth-salt`, to preserve logins.
+- Secret `wordpress-tls` — If you reuse the certificate, keep `tls.crt` and `tls.key` together for HTTPS.
 
 Stop WordPress during the backup so the files and database match:
 
@@ -49,6 +52,10 @@ Stop WordPress during the backup so the files and database match:
 5. When everything is backed up, set **Replicas** back to 1.
 
 Scheduled backups of the database and the disk run at different times, so they may not match. See [Set up S3 backups](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump).
+
+After restoring, open an old post and check its images, theme and plugins.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

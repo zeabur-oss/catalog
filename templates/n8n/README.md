@@ -37,9 +37,11 @@ See [Change the instance owner email](https://docs.n8n.io/deploy/host-n8n/config
 
 The Webhook node has two URLs. The test URL works while you select Listen for Test Event, and shows the incoming data in the editor. The production URL works after you publish the workflow. Both start with your domain. See [Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/) in the n8n docs.
 
-### Back up or move the data
+### Back up and restore
 
-n8n keeps workflows, credentials and execution history in the `n8n-db` database. The `n8n-data` volume is mounted at `/home/node/.n8n`. Workflows save files in `/home/node/.n8n/binaryData`. Neither the database nor the workflow export includes these files.
+- `n8n-db` — Workflows, credentials and execution history.
+- Volume `n8n-data` at `/home/node/.n8n` — Settings and workflow files, including `/home/node/.n8n/binaryData`. Neither the database nor the workflow export includes these files.
+- Secret `n8n-secrets` — Without the original `encryption-key`, n8n cannot read saved credentials.
 
 Stop n8n during the backup so the files and database match:
 
@@ -49,7 +51,7 @@ Stop n8n during the backup so the files and database match:
 4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
 5. When everything is backed up, set **Replicas** back to 1 for each service.
 
-Keep the encryption key from Getting started. Without it, n8n cannot read the saved credentials. Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
 
 To recover `binaryData`, restore the `n8n-data` disk under **Backups**. See [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/) in the n8n docs.
 
@@ -70,6 +72,10 @@ n8n import:credentials --separate --input=<credentials folder>
 The new n8n must use the same encryption key, or it cannot read the credentials. If it cannot, add `--decrypted` to `n8n export:credentials`. That file holds the credentials in plain text, so delete it after the import. The export holds no users, execution history, variables or instance settings.
 
 See [Back up and restore](https://docs.n8n.io/deploy/host-n8n/keep-n8n-running/backup-and-restore) and [Use the command line](https://docs.n8n.io/deploy/host-n8n/configure-n8n/use-the-command-line) in the n8n docs.
+
+After restoring, open a past execution and run a workflow with a saved test credential.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

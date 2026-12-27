@@ -55,6 +55,17 @@ Deployment 由 operator 管理，所以要改 VTSingle。打開專案的**物件
 
 刪除 VTSingle `victoriatraces` 後，磁碟區 `victoriatraces` 會留在專案裡。不再需要這些追蹤時，到**物件**頁面刪除這個 PersistentVolumeClaim。
 
+### 備份與還原
+
+- `victoriatraces`：追蹤資料存在 operator 管理的磁碟區。請到產生的 Deployment 核對掛載路徑。
+- Secret `victoriatraces-auth`：用戶端寫入和查詢都需要 `password`。
+
+先暫停傳送資料。請管理員透過 operator 讓服務在備份期間保持停止，以免複製到不完整的索引。
+
+還原後先核對一筆已知 ID 的追蹤紀錄，再恢復寫入。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 請求回傳 401

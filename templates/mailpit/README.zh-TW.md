@@ -40,6 +40,17 @@ curl -u 'admin:<密碼>' https://mailpit.example.com/api/v1/messages
 
 Mailpit 保留最新的 500 封信。要保留更多，到 `mailpit` 服務的**變數**分頁修改 `MP_MAX_MESSAGES`，再重新啟動。信存在 2 GiB 的磁碟區，重新啟動後還在。詳見 [Runtime options](https://mailpit.axllent.org/docs/configuration/runtime-options/)。
 
+### 備份與還原
+
+- 磁碟區 `mailpit-data`（`/data`）：SQLite 信箱 `mailpit.db` 和同目錄的相關檔案。
+- Secret `mailpit-secrets`：網頁信箱和 API 都要用 `password` 登入。
+
+先暫停 SMTP 用戶端並停掉 Mailpit，避免 SQLite 在複製時寫入。
+
+還原後開一封舊信，比對主旨和內文。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 疑難排解
 
 ### 應用程式寄不出信

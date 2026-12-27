@@ -45,6 +45,18 @@ The template writes the model, endpoint and key from the install form into the H
 
 See [Web Dashboard](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard) for what the dashboard manages.
 
+### Back up and restore
+
+- Volume `hermes-data` at `/opt/data` — Profiles, `.env` and `config.yaml`.
+- Secret `hermes-secrets` — Clients need `api-key`. Changing `dashboard-session-key` ends dashboard sessions.
+- Secret selected by `providerSecret` — Model calls need `api-key`.
+
+Stop the gateway first.
+
+Check a saved profile and its messaging allowlist before reconnecting the gateway.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The page shows 502 or does not load

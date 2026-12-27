@@ -37,9 +37,11 @@ n8n 每次啟動都會用安裝表單和機密變數設定擁有者帳號，並�
 
 Webhook 節點有兩個網址。測試網址在你選 Listen for Test Event 時有效，並會在編輯器顯示收到的資料。正式網址在你發布工作流程後有效。兩個網址都以你的網域開頭。詳見 n8n 文件的 [Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/)。
 
-### 備份或搬移資料
+### 備份與還原
 
-n8n 把工作流程、憑證和執行紀錄存在 `n8n-db` 資料庫。`n8n-data` 磁碟區掛載在 `/home/node/.n8n`。工作流程把檔案存在 `/home/node/.n8n/binaryData`。資料庫和匯出的工作流程都不含這些檔案。
+- `n8n-db`：工作流程、憑證和執行紀錄。
+- 磁碟區 `n8n-data`（`/home/node/.n8n`）：設定和工作流程檔案，包含 `/home/node/.n8n/binaryData`。資料庫和匯出的工作流程都不含這些檔案。
+- Secret `n8n-secrets`：少了原本的 `encryption-key`，n8n 就讀不到已儲存的憑證。
 
 備份期間先停止 n8n，讓檔案和資料庫的內容一致：
 
@@ -49,7 +51,7 @@ n8n 把工作流程、憑證和執行紀錄存在 `n8n-db` 資料庫。`n8n-data
 4. 在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
 5. 全部備份完成後，把各服務的**副本數**調回 1。
 
-留好「開始使用」裡的加密金鑰。沒有它，n8n 讀不了已儲存的憑證。資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
 
 要找回 `binaryData`，請到**備份**還原 `n8n-data` 磁碟。詳見 n8n 文件的 [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/)。
 
@@ -70,6 +72,10 @@ n8n import:credentials --separate --input=<credentials folder>
 新的 n8n 必須用同一把加密金鑰，否則讀不了憑證。做不到時，在 `n8n export:credentials` 加上 `--decrypted`。這個檔案裡的憑證是明文，匯入後要刪掉。匯出的內容不含使用者、執行紀錄、變數和實例設定。
 
 詳見 n8n 文件的 [Back up and restore](https://docs.n8n.io/deploy/host-n8n/keep-n8n-running/backup-and-restore) 和 [Use the command line](https://docs.n8n.io/deploy/host-n8n/configure-n8n/use-the-command-line)。
+
+還原後核對一筆執行紀錄，用儲存的測試憑證跑一次工作流程。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

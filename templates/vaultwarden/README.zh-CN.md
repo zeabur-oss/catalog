@@ -33,6 +33,17 @@
 sed -i 's/"admin_token": *"[^"]*"/"admin_token": ""/' /data/config.json
 ```
 
+### 备份与恢复
+
+- 卷 `vaultwarden-data`（`/data`）：密码库、附件、密钥和已有的 `config.json`。请加密保存。
+- Secret `vaultwarden-secrets`：访问管理页需要 `admin-token`，`config.json` 中的设置优先。管理令牌不能解锁密码库。
+
+先停止 `vaultwarden` 再备份卷，避免 SQLite 数据不一致。
+
+恢复后用测试账号的主密码打开一条已有记录。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### 页面显示 502 或打不开

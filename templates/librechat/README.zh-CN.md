@@ -27,19 +27,30 @@
 
 详见 [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/openai)。
 
-### 备份数据
+### 备份与恢复
 
-LibreChat 把用户和对话存在 `mongodb` 数据库。文档的嵌入向量存在 `rag-db` 数据库。用户上传的文件放在卷 `librechat-data` 上，挂载在 `/app/uploads`。图片在同一个卷的 `/app/client/public/images`。
+- `mongodb`：账号和聊天记录。还原时需要原来的 MongoDB 用户 Secret。
+- `rag-db`：文档向量。
+- 卷 `librechat-data`（`/app/data`、`/app/uploads`、`/app/client/public/images`、`/app/skill`）：应用数据、上传文件、图片和技能。
+- 卷 `data-meilisearch-0`（`/meili_data`）：搜索索引。
+- `secretName` 指定的 Secret（默认为 `app-secrets`）：`creds-key` 和 `creds-iv` 用于解密凭据。缺少 `meili-key` 会影响搜索。
+- `providerSecret` 指定的 Secret：模型请求需要 `OPENAI_API_KEY`。
 
 备份期间先停止 LibreChat，确保文件和数据库的内容一致：
 
-1. 进入 `librechat` 的**设置** → **备份**，点击**备份这个磁盘**。这需要先安装 K8up，配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
+1. 进入 `librechat` 和 `meilisearch` 的**设置** → **备份**，分别为两个磁盘点击**备份这个磁盘**。这需要先安装 K8up，配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
 2. 运行 `kubectl -n <namespace> scale deployment librechat rag-api --replicas=0`。也可以进入这些服务的**设置** → **副本与资源**，分别将**副本数**设为 0。等服务都停止后再继续。
-3. 依次打开 `mongodb` 和 `rag-db`，分别点击**更多** → **导出**。
-4. 在磁盘旁点击**立即备份**。检查并应用更改。等磁盘显示**成功**。
-5. 全部备份完成后，将各服务的**副本数**改回 1。
+3. 将 Meilisearch 导出文件保存到集群外。
+4. 运行 `kubectl -n <namespace> scale statefulset/meilisearch --replicas=0`，等 Meilisearch 停止后再备份磁盘，避免复制时索引发生变化。
+5. 依次打开 `mongodb` 和 `rag-db`，分别点击**更多** → **导出**。
+6. 分别在两个磁盘旁点击**立即备份**。检查并应用更改。等两个磁盘都显示**成功**。
+7. 全部备份完成后，将各服务的**副本数**改回 1。
 
-如“开始使用”所说，备份时一并保管机密变量 `app-secrets`。数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+
+恢复后搜索历史对话，使用已有凭据检索文档。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

@@ -44,6 +44,14 @@ ollama rm <模型>
 
 详见 Ollama 文档的 [CLI reference](https://docs.ollama.com/cli)。
 
+### 备份与恢复
+
+- 卷 `ollama-data`（`/data`）：下载的模型和自建模型。能重新下载相同版本的可以跳过。
+
+恢复后运行 `ollama ls`，核对备份前保存的模型列表。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## 故障排除
 
 ### Pod 连接超时

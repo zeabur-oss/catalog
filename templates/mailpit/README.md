@@ -40,6 +40,17 @@ See the [API documentation](https://mailpit.axllent.org/docs/api-v1/).
 
 Mailpit keeps the newest 500 messages. To keep more, change `MP_MAX_MESSAGES` of the `mailpit` service under **Variables** and restart it. The messages are on a volume of 2 GiB, so they are still there after a restart. See [Runtime options](https://mailpit.axllent.org/docs/configuration/runtime-options/).
 
+### Back up and restore
+
+- Volume `mailpit-data` at `/data` — SQLite inbox `mailpit.db` and its companion files.
+- Secret `mailpit-secrets` — The web inbox and API require `password`.
+
+Pause SMTP clients and stop Mailpit to avoid an inconsistent SQLite copy.
+
+Open an old message and compare its subject and body.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The app cannot send mail

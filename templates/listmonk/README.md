@@ -22,19 +22,26 @@ This template runs one Listmonk behind your domain, with its own PostgreSQL data
 
 Listmonk has no mail server by default, so campaigns are not delivered until you add one. Open **Settings** → **SMTP**, enter the host and the login of your mail provider, and send a test email. See [Mail servers](https://listmonk.app/docs/configuration/#smtp) in the Listmonk docs.
 
-### Back up the data
+### Back up and restore
 
-Listmonk keeps subscribers, lists and campaigns in the `listmonk-db` database. Uploaded files are on the volume `listmonk-uploads`, mounted at `/listmonk/uploads`.
+- `listmonk-db` — Subscribers, lists and campaigns.
+- Volume `listmonk-uploads` at `/listmonk/uploads` — Images and other uploads.
+- Secret `listmonk-secrets` — `admin-password` is for initial setup. Keep the current administrator password separately if you changed it.
 
 Stop Listmonk during the backup so the files and database match:
 
-1. On `listmonk`, open **Settings** → **Backups**. Click **Back up this disk**. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
-2. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the service, or run `kubectl -n <namespace> scale deployment/listmonk --replicas=0`. Wait for the service to stop.
-3. Open `listmonk-db` and click **More** → **Export**.
-4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
-5. When everything is backed up, set **Replicas** back to 1.
+1. Pause campaigns before backing up. Keep delivery off on the copy.
+2. On `listmonk`, open **Settings** → **Backups**. Click **Back up this disk**. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+3. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the service, or run `kubectl -n <namespace> scale deployment/listmonk --replicas=0`. Wait for the service to stop.
+4. Open `listmonk-db` and click **More** → **Export**.
+5. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
+6. When everything is backed up, set **Replicas** back to 1.
 
 Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+
+After restoring, check an existing list and preview a campaign with an image.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

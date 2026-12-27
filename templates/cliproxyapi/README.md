@@ -51,6 +51,17 @@ The file is stored on the volume and survives restarts. See [Management API v8](
 
 Provider keys that you write through `/config` are kept only until the pod restarts, because the template builds the configuration file again on every start.
 
+### Back up and restore
+
+- Volume `cliproxyapi-data` at `/data` — Provider credentials in `/data/auth`.
+- Secret selected by `secretName` (default `app-secrets`) — Clients use `api-key`. The management interface needs `management-key`.
+
+Save changes made through `/config` separately before restarting. They do not persist.
+
+Use an existing client key to list models on the restored service.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The management API returns 401 or stops answering

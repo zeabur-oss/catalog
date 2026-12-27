@@ -31,9 +31,14 @@ The template closes sign-up, so only accounts that root creates can sign in. To 
 
 The template sets `root-password` once, on the first start. A later change to the Secret does not change the password. Change it in CoAI after you sign in.
 
-### Back up the data
+### Back up and restore
 
-The users, conversations, and quotas are in the MySQL database `coai`. The `coai-data` volume holds admin settings in `/config/config.yaml`. Uploads are under `/storage` on the same volume.
+- `coai-mysql` — Database `coai` with users, conversations and quotas.
+- Volume `coai-data` — Admin settings and channel keys in `/config/config.yaml`, uploads under `/storage`.
+- Secret `coai-secrets` — Changing `secret` invalidates sign-in tokens.
+- Secret `coai-mysql-app` — `password` must match the `coai` database user.
+
+Skip the `coai-dragonfly` cache.
 
 Stop CoAI during the backup so the files and database match:
 
@@ -44,6 +49,10 @@ Stop CoAI during the backup so the files and database match:
 5. When everything is backed up, set **Replicas** back to 1.
 
 `config.yaml` contains your channels' API keys. Keep the backup safe. Scheduled backups of the database and the disk run at different times, so they may not match.
+
+After restoring, open an old conversation and download an attachment.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

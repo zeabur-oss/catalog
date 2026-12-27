@@ -82,6 +82,17 @@ See [Protecting packages](https://verdaccio.org/docs/packages).
 
 In the same ConfigMap, change `access: $authenticated` to `access: $all`. People still have to sign in to publish.
 
+### Back up and restore
+
+- Volume `verdaccio-storage` at `/verdaccio/storage` — Packages in `data` and user accounts in `htpasswd`.
+- Secret `verdaccio-secrets` — Changing `password` invalidates tokens made with the old admin password.
+
+Pause publishing before copying the registry.
+
+Download an existing private package version without upstream access and compare its checksum.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### npm reports E401 or "authorization required"

@@ -27,6 +27,18 @@ In the top bar, click API Connections, choose the API type and source, enter you
 
 On the service's **Variables** tab, click **Edit**, then **Edit in the secret** below `SILLYTAVERN_BASICAUTHUSER_PASSWORD`. Enter a new value for `basic-password`, then click **Add to changes** and **Save**. In the window that opens, click **Restart it too** and apply the changes. Your browser asks for the new password the next time you open the page.
 
+### Back up and restore
+
+- Volume `sillytavern-data` at `/home/node/app/data` — Characters, chats and settings. Keep the other paths on this volume too.
+- `/home/node/app/plugins` — Plugins.
+- `/home/node/app/public/scripts/extensions/third-party` — Third-party extensions.
+- `/home/node/app/backups` — Local backups.
+- Secret selected by `secretName` (default `app-secrets`) — The browser login needs `basic-password`.
+
+Open a saved character and check its chats and settings.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+
 ## Troubleshooting
 
 ### The page shows 502 or does not load

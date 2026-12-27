@@ -31,9 +31,14 @@
 
 模板只在第一次启动时设置一次 `root-password`。之后修改机密不会改到密码。请登录后在 CoAI 里修改。
 
-### 备份数据
+### 备份与恢复
 
-用户、对话和额度都在 MySQL 数据库 `coai`。管理设置保存在 `coai-data` 卷的 `/config/config.yaml`。上传的文件在同一个卷的 `/storage`。
+- `coai-mysql`：用户、会话和配额所在的 `coai` 库。
+- 卷 `coai-data`：`/config/config.yaml` 保存管理设置和渠道密钥，用户上传的文件在 `/storage` 下。
+- Secret `coai-secrets`：登录令牌依赖原来的 `secret`。
+- Secret `coai-mysql-app`：`password` 不匹配时，`coai` 无法连接 MySQL。
+
+无需备份 `coai-dragonfly` 缓存。
 
 备份期间先停止 CoAI，确保文件和数据库的内容一致：
 
@@ -44,6 +49,10 @@
 5. 全部备份完成后，将**副本数**改回 1。
 
 `config.yaml` 里有渠道的 API 密钥。请妥善保管备份。数据库和磁盘的定时备份在不同时间运行，内容可能对不上。
+
+恢复后找一段已有的会话，确认附件可以下载。
+
+[模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 故障排除
 

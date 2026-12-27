@@ -33,9 +33,18 @@ S3 閘道從第一次啟動就要求金鑰。範本會產生一把管理員金�
 
 SeaweedFS 支援常見的 S3 呼叫。把端點設成 `-s3` 的 Service，並開啟路徑式定址。支援哪些呼叫，請參考 [AWS CLI with SeaweedFS](https://github.com/seaweedfs/seaweedfs/wiki/AWS-CLI-with-SeaweedFS) 和 [Amazon S3 API](https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API)。
 
-### 備份資料
+### 備份與還原
 
-物件放在 volume 伺服器的磁碟區，儲存桶和物件清單放在 filer 的磁碟區。用 `aws s3 sync` 或 `rclone` 這類工具，把儲存桶複製到別的 S3 儲存。只複製其中一個磁碟區，無法還原。請參考 SeaweedFS wiki 的 [rclone with SeaweedFS](https://github.com/seaweedfs/seaweedfs/wiki/rclone-with-SeaweedFS)。
+- `files`：所有儲存貯體和存取政策。中繼資料在 filer，檔案內容在 volume server。
+- Secret `seaweedfs-secrets`：管理員需要 `access-key` 和 `secret-key` 才能存取 S3 閘道。
+
+1. 暫停 S3 用戶端寫入。
+2. 用 `aws s3 sync` 或 `rclone` 把每個儲存貯體複製到別處。需要歷史版本時請另存。
+3. 還原時先重建儲存貯體和政策，再複製回物件。
+
+還原後比對儲存貯體內的物件名稱和檢查碼。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 
