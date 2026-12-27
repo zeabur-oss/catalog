@@ -6,6 +6,8 @@ This template runs one SillyTavern instance behind your domain. Access is protec
 
 ## Getting started
 
+If you set **Secret name**, replace `app-secrets` with that name throughout this guide, including in the commands.
+
 1. In Zeabur OSS, open the `sillytavern` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**; it is the domain you entered in the install form.
 2. Your browser asks for a login. The user name is `user`. The password is in Secret `app-secrets`, key `basic-password`. Open **Variables** and click the eye icon next to `SILLYTAVERN_BASICAUTHUSER_PASSWORD`. Without Zeabur OSS, read Secret `app-secrets`, key `basic-password`, with kubectl:
 
@@ -31,7 +33,7 @@ On the service's **Variables** tab, click **Edit**, then **Edit in the secret** 
 - `/home/node/app/plugins` — Plugins.
 - `/home/node/app/public/scripts/extensions/third-party` — Third-party extensions.
 - `/home/node/app/backups` — Local backups.
-- Secret `app-secrets` — The browser login needs `basic-password`.
+- Secret selected by `secretName` (default `app-secrets`) — The browser login needs `basic-password`.
 
 Open a saved character and check its chats and settings.
 

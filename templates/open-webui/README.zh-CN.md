@@ -6,6 +6,8 @@
 
 ## 开始使用
 
+如果你填写了其他**机密变量名称**，下文中的 `app-secrets` 都要换成你填的名称，命令里也一样。
+
 1. 在 Zeabur 开源版打开 `open-webui` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**中，就是你在安装表单填的域名，例如 `chat.example.com`。
 2. 用你在安装表单填的管理员邮箱登录。密码从 `open-webui` 服务获取：打开**变量**，点击 `WEBUI_ADMIN_PASSWORD` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `app-secrets` 的 `admin-password`：
 
@@ -35,7 +37,7 @@
 
 - 卷 `open-webui-data`（`/app/backend/data`）：SQLite 数据库、聊天记录和上传文件。
 - 卷 `pipeline-data`（`/app/pipelines`）：流水线代码和配置。
-- Secret `app-secrets`：保留 `session-key` 以免登录失效。两端 `pipeline-key` 不一致会导致连接失败。
+- `secretName` 指定的 Secret（默认为 `app-secrets`）：保留 `session-key` 以免登录失效。两端 `pipeline-key` 不一致会导致连接失败。
 
 先停止 `open-webui` 和 `pipeline`，运行中复制 SQLite 可能导致数据不一致。
 

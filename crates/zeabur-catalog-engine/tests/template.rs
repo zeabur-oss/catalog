@@ -11,9 +11,10 @@ mod tests {
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
 
+    use k8s_openapi::api::core::v1::Secret;
     use serde_json::{Value, json};
     use zeabur_catalog_engine::template::{self, Options, RenderError};
-    use zeabur_catalog_format::input::{InputValue, Scalar};
+    use zeabur_catalog_format::input::{InputValue, Operation, Scalar};
     use zeabur_catalog_format::template::Published;
     use zeabur_catalog_format::template_case::{RenderWant, TemplateCase};
     use zeabur_catalog_format::{Catalog, TemplateDir};
@@ -229,12 +230,11 @@ mod tests {
         template::publish(id, dir).unwrap_or_else(|e| panic!("{id}: {e}"))
     }
 
-    /// The objects, generated Secrets and selectors of one render, to compare two instances.
-    fn instance(
+    fn render_instance(
         id: &str,
         dir: &TemplateDir,
         inputs: &BTreeMap<String, InputValue>,
-    ) -> (Vec<String>, Vec<Value>) {
+    ) -> (Vec<Value>, Vec<Secret>) {
         let template = published(id, dir);
         let options = Options {
             namespace: "shop",
@@ -248,6 +248,16 @@ mod tests {
                 Ok(())
             })
             .unwrap_or_else(|e| panic!("{id}: {e}"));
+        (objects, secrets)
+    }
+
+    /// The objects, generated Secrets and selectors of one render, to compare two instances.
+    fn instance(
+        id: &str,
+        dir: &TemplateDir,
+        inputs: &BTreeMap<String, InputValue>,
+    ) -> (Vec<String>, Vec<Value>) {
+        let (objects, secrets) = render_instance(id, dir, inputs);
         let mut names: Vec<String> = objects
             .iter()
             .map(|o| {
@@ -286,6 +296,85 @@ mod tests {
             }
             Value::Array(items) => items.iter().for_each(|i| collect_selectors(i, found)),
             Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+        }
+    }
+
+    #[test]
+    fn finds_the_input_that_names_each_template_object() {
+        for (id, dir) in &catalog().templates {
+            for input in &dir.template.inputs {
+                for patch in &input.patches {
+                    let renames = patch.patch.iter().any(|op| {
+                        matches!(op, Operation::Replace { path, .. } if path == "/metadata/name")
+                    });
+                    if renames {
+                        let target = patch.target.as_ref().unwrap();
+                        let group = target.group.as_deref();
+                        assert_eq!(
+                            template::name_input(&dir.template, group, &target.kind, &target.name),
+                            Some(input.name.as_str()),
+                            "{id}: {target}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn two_apps_in_one_project_have_distinct_objects() {
+        let catalog = catalog();
+        let first = &catalog.templates["searxng"];
+        let first = instance("searxng", first, &inputs(first)).0;
+        let second = &catalog.templates["sillytavern"];
+        let mut values = inputs(second);
+        let lookup = |group, kind, name| template::name_input(&second.template, group, kind, name);
+        let input = lookup(None, "Secret", "app-secrets").unwrap();
+        assert_eq!(input, "secretName");
+        assert_eq!(lookup(Some("apps"), "Secret", "app-secrets"), None);
+        assert_eq!(lookup(Some("apps"), "Deployment", "sillytavern"), None);
+        values.insert(
+            "domain".into(),
+            Scalar::String("chat.example.com".into()).into(),
+        );
+        values.insert(input.into(), Scalar::String("chat.keys".into()).into());
+        for object in instance("sillytavern", second, &values).0 {
+            assert!(!first.contains(&object), "both apps own {object}");
+        }
+    }
+
+    #[test]
+    fn secret_name_moves_every_reference_and_keeps_the_keys() {
+        let catalog = catalog();
+        for id in [
+            "cliproxyapi",
+            "librechat",
+            "n8n-ai-brain",
+            "open-webui",
+            "searxng",
+            "sillytavern",
+        ] {
+            let dir = &catalog.templates[id];
+            let mut values = inputs(dir);
+            let (objects, mut expected) = render_instance(id, dir, &values);
+            let before = serde_json::to_string(&objects).unwrap();
+            assert!(before.contains("\"app-secrets\""), "{id}");
+            let secret = expected
+                .iter_mut()
+                .find(|s| s.metadata.name.as_deref() == Some("app-secrets"))
+                .unwrap();
+            secret.metadata.name = Some("team-2.keys".into());
+            values.insert(
+                "secretName".into(),
+                Scalar::String("team-2.keys".into()).into(),
+            );
+            let (after, named) = render_instance(id, dir, &values);
+            assert_eq!(named, expected, "{id}");
+            assert_eq!(
+                serde_json::to_string(&after).unwrap(),
+                before.replace("\"app-secrets\"", "\"team-2.keys\""),
+                "{id}"
+            );
         }
     }
 

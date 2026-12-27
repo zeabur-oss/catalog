@@ -6,6 +6,8 @@
 
 ## 開始使用
 
+如果改過**機密變數名稱**，請把下文和指令中的 `app-secrets` 換成你填的名稱。
+
 1. 在 Zeabur 開源版打開 `sillytavern` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，也就是你在安裝表單填的網域。
 2. 瀏覽器會要求登入。使用者名稱是 `user`。密碼在機密變數 `app-secrets` 的 `basic-password`。打開**變數**，按 `SILLYTAVERN_BASICAUTHUSER_PASSWORD` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `app-secrets` 的 `basic-password`：
 
@@ -31,7 +33,7 @@
 - `/home/node/app/plugins`：外掛。
 - `/home/node/app/public/scripts/extensions/third-party`：第三方擴充功能。
 - `/home/node/app/backups`：本機備份。
-- Secret `app-secrets`：登入網頁需要 `basic-password`。
+- `secretName` 指定的 Secret（預設為 `app-secrets`）：登入網頁需要 `basic-password`。
 
 還原後開啟原有角色，核對對話和設定。
 

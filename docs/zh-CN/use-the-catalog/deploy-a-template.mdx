@@ -12,6 +12,7 @@ description: 用 zeaburctl 导出模板的对象，检查后再用 kubectl 应�
 - 使用能落实 NetworkPolicy 的 CNI。有些模板会限制出站流量，例如 Dify 和 n8n (AI Brain)。
 - 如果模板需要域名，先准备好 cert-manager ClusterIssuer。
 - 对象名称固定的模板在每个项目中只能安装一次。如果模板有 `name` 输入项，可以安装多次，每次使用不同的名称。
+- 如果模板提供**机密变量名称**，同一项目里的各个应用要分别设置不同的名称，例如 `--set secretName=chat-keys`。
 
 <Steps>
 

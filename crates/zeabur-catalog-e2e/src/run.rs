@@ -177,7 +177,8 @@ impl Trial<'_> {
     ) -> Result {
         for id in ordered.iter().filter(|id| !existing.contains(*id)) {
             let fixture = components::test(id, &S3::placeholder());
-            if fixture.s3 && matches!(subject, Subject::Component(name) if name == id) {
+            let is_subject = matches!(subject, Subject::Component(name) if name == id);
+            if fixture.s3 && is_subject {
                 self.ctx.store = s3::start(&mut self.ctx).await?;
             }
             if let Some(script) = fixture.node_setup {
@@ -185,8 +186,7 @@ impl Trial<'_> {
             }
             let fixture = components::test(id, &self.ctx.store);
             let values = Values::from([(id.clone(), fixture.settings)]);
-            let measure = self.observation.is_some()
-                && matches!(subject, Subject::Component(subject) if subject == id);
+            let measure = self.observation.is_some() && is_subject;
             let before = if measure {
                 idle::names(self.ctx.cluster.client()).await?
             } else {
@@ -203,6 +203,9 @@ impl Trial<'_> {
                 acme_registration: false,
                 on_step: None,
             };
+            if is_subject && id == "reloader" {
+                components::reloader::clear_history(self.ctx.cluster, &run, id).await?;
+            }
             if self.observation.is_none()
                 && matches!(subject, Subject::Component("metrics-server"))
                 && id == "metrics-server"

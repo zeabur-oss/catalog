@@ -6,6 +6,8 @@
 
 ## 开始使用
 
+如果你填写了其他**机密变量名称**，下文中的 `app-secrets` 都要换成你填的名称，命令里也一样。
+
 1. 在 Zeabur 开源版打开 `librechat` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**中，例如 `chat.example.com`。
 2. 模板在部署时用你在安装表单填的管理员邮箱创建管理员账号。获取它的密码。打开**变量**，点击 `BOOTSTRAP_PASSWORD` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `app-secrets` 的 `admin-password`：
 
@@ -31,19 +33,20 @@
 - `rag-db`：文档向量。
 - 卷 `librechat-data`（`/app/data`、`/app/uploads`、`/app/client/public/images`、`/app/skill`）：应用数据、上传文件、图片和技能。
 - 卷 `data-meilisearch-0`（`/meili_data`）：搜索索引。
-- Secret `app-secrets`：`creds-key` 和 `creds-iv` 用于解密凭据。缺少 `meili-key` 会影响搜索。
+- `secretName` 指定的 Secret（默认为 `app-secrets`）：`creds-key` 和 `creds-iv` 用于解密凭据。缺少 `meili-key` 会影响搜索。
 - `providerSecret` 指定的 Secret：模型请求需要 `OPENAI_API_KEY`。
 
-1. 停止 `librechat` 和 `rag-api`。
-2. 将 Meilisearch 导出文件保存到集群外。
-3. 先停止 `meilisearch` 再备份卷，避免复制期间索引发生变化。
+备份期间先停止 LibreChat，确保文件和数据库的内容一致：
 
-需要单独保存 `/app/uploads` 时，在 `librechat` 运行期间打开**文件**标签页下载。大文件夹可以用 kubectl 复制。
+1. 进入 `librechat` 和 `meilisearch` 的**设置** → **备份**，分别为两个磁盘点击**备份这个磁盘**。这需要先安装 K8up，配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
+2. 运行 `kubectl -n <namespace> scale deployment librechat rag-api --replicas=0`。也可以进入这些服务的**设置** → **副本与资源**，分别将**副本数**设为 0。等服务都停止后再继续。
+3. 将 Meilisearch 导出文件保存到集群外。
+4. 运行 `kubectl -n <namespace> scale statefulset/meilisearch --replicas=0`，等 Meilisearch 停止后再备份磁盘，避免复制时索引发生变化。
+5. 依次打开 `mongodb` 和 `rag-db`，分别点击**更多** → **导出**。
+6. 分别在两个磁盘旁点击**立即备份**。检查并应用更改。等两个磁盘都显示**成功**。
+7. 全部备份完成后，将各服务的**副本数**改回 1。
 
-```sh
-kubectl -n <namespace> get pods
-kubectl -n <namespace> cp <replica>:/app/uploads ./librechat-uploads
-```
+数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
 
 恢复后搜索历史对话，使用已有凭据检索文档。
 

@@ -28,16 +28,18 @@ Listmonk has no mail server by default, so campaigns are not delivered until you
 - Volume `listmonk-uploads` at `/listmonk/uploads` — Images and other uploads.
 - Secret `listmonk-secrets` — `admin-password` is for initial setup. Keep the current administrator password separately if you changed it.
 
-Pause campaigns before backing up. Keep delivery off on the copy.
+Stop Listmonk during the backup so the files and database match:
 
-For an extra copy of `/listmonk/uploads`, use **Files** on `listmonk` while it is running. For a large folder, use kubectl instead.
+1. Pause campaigns before backing up. Keep delivery off on the copy.
+2. On `listmonk`, open **Settings** → **Backups**. Click **Back up this disk**. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+3. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the service, or run `kubectl -n <namespace> scale deployment/listmonk --replicas=0`. Wait for the service to stop.
+4. Open `listmonk-db` and click **More** → **Export**.
+5. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
+6. When everything is backed up, set **Replicas** back to 1.
 
-```sh
-kubectl -n <namespace> get pods
-kubectl -n <namespace> cp <replica>:/listmonk/uploads ./listmonk-uploads
-```
+Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
 
-Check an existing list and preview a campaign with an image.
+After restoring, check an existing list and preview a campaign with an image.
 
 [How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 

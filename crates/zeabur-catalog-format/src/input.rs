@@ -618,13 +618,18 @@ struct HeadMetadata {
 }
 
 impl Target {
-    /// Whether `object` is this object.
-    fn matches(&self, object: &serde_json::Value) -> bool {
-        let Ok(head) = Head::deserialize(object) else {
-            return false;
-        };
-        let group = head.api_version.rsplit_once('/').map(|(group, _)| group);
-        head.kind == self.kind && head.metadata.name == self.name && group == self.group.as_deref()
+    /// The identity of an object within a namespace, independent of the API version.
+    #[must_use]
+    pub fn from_object(object: &serde_json::Value) -> Option<Self> {
+        let head = Head::deserialize(object).ok()?;
+        Some(Self {
+            group: head
+                .api_version
+                .rsplit_once('/')
+                .map(|(group, _)| group.to_owned()),
+            kind: head.kind,
+            name: head.metadata.name,
+        })
     }
 }
 
@@ -760,7 +765,7 @@ pub fn target(objects: &[serde_json::Value], target: &Target) -> Option<usize> {
     let mut found = objects
         .iter()
         .enumerate()
-        .filter(|(_, o)| target.matches(o))
+        .filter(|(_, o)| Target::from_object(o).as_ref() == Some(target))
         .map(|(i, _)| i);
     let first = found.next()?;
     found.next().is_none().then_some(first)

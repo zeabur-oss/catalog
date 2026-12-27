@@ -43,11 +43,15 @@
 - Secret `wordpress-secrets`：连接 MariaDB 需要 `database-password`。请保留包括 `auth-key` 和 `auth-salt` 在内的所有签名密钥和盐值，否则登录会失效。
 - Secret `wordpress-tls`：如需沿用原证书，请成对保存 `tls.crt` 和 `tls.key` 才能启用 HTTPS。
 
-需要单独保存 `/var/www/html/wp-content` 时，在 `wordpress` 运行期间打开**文件**标签页下载。大文件夹可以用 kubectl 复制。
+备份期间先停止 WordPress，确保文件和数据库的内容一致：
 
-```sh
-kubectl -n <namespace> exec deploy/wordpress -c wordpress -- tar czf - -C /var/www/html wp-content > wp-content.tar.gz
-```
+1. 进入 `wordpress` 的**设置** → **备份**，点击**备份这个磁盘**。这需要先安装 K8up，配置一次即可。详见[配置磁盘备份](https://oss.zeabur.com/zh-CN/docs/zeabur/configure/volumes/#配置磁盘备份)。
+2. 进入服务的**设置** → **副本与资源**，将**副本数**设为 0，或运行 `kubectl -n <namespace> scale deployment/wordpress --replicas=0`。等服务停止后再继续。
+3. 打开 `mariadb`，点击**更多** → **导出**。
+4. 在磁盘旁点击**立即备份**。检查并应用更改。等磁盘显示**成功**。
+5. 全部备份完成后，将**副本数**改回 1。
+
+数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
 
 恢复后查看一篇旧文章，检查配图、主题和插件。
 

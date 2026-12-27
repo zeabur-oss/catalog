@@ -29,6 +29,8 @@ When several checks fail, the client reports one of them. Each case breaks one r
 
 ## Render
 
+If an object name is taken, pass its original API group, kind and name to `template::name_input` to find the input that sets it. Choose a new value for that input and render again.
+
 1. Read the objects of `manifests.yaml`. An empty YAML document isn't an object.
 2. For each input with a value, in the order of `inputs`, find the object of each patch `target` among the objects as the file writes them: the same `kind` and `metadata.name`, the group of `apiVersion` equal to `group` (none for the core group). A target may also name the Secret of a generated input: `kind: Secret`, no `group`, and the name in its `secretRef`.
 3. Apply the patches in that order as [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902), with each `value` that is the string `$value` set to the input's value, and `$value` inside a longer string `value` set to the value as text, such as `true` or `3` for a boolean or an integer. A patch of a generated input's Secret changes only the name the client gives that Secret. An input without a value applies nothing, so the objects keep what `manifests.yaml` says.

@@ -6,6 +6,8 @@ This template runs one n8n behind your domain, with its own PostgreSQL database.
 
 ## Getting started
 
+If you set **Secret name**, replace `app-secrets` with that name throughout this guide, including in the commands.
+
 1. In Zeabur OSS, open the `n8n` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `n8n.example.com`.
 2. Sign in with the owner email you entered in the install form. Get the password from the `n8n` service: open **Variables** and click the eye icon next to `OWNER_PASSWORD`. Without Zeabur OSS, read Secret `app-secrets`, key `owner-password`, with kubectl:
 
@@ -42,7 +44,7 @@ The Webhook node has two URLs. The test URL works while you select Listen for Te
 
 - `n8n-db` — Workflows, credentials and execution history.
 - Volume `n8n-data` at `/home/node/.n8n` — Settings and local workflow files.
-- Secret `app-secrets` — `encryption-key` decrypts saved credentials. Changing `jwt-key` ends user sessions.
+- Secret selected by `secretName` (default `app-secrets`) — `encryption-key` decrypts saved credentials. Changing `jwt-key` ends user sessions.
 
 Open a past execution and run a workflow with a saved test credential.
 

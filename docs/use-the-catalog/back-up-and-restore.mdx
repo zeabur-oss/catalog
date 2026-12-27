@@ -15,7 +15,7 @@ Start with **Back up and restore** in your template’s guide. Use its list to d
    - For PostgreSQL, MongoDB, MySQL or MariaDB, open **Backups** and follow [Set up S3 backups](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups). For MySQL, plan around the scheduled run.
 
 4. In **Variables**, save the listed application keys in your team’s password manager.
-5. Save the disk backup Secret separately. Without `RESTIC_PASSWORD` you cannot read the files. For keys missing from **Variables**, see the kubectl example below.
+5. Save each disk backup Secret separately. To restore in another project, you need the original project’s `<service-name>-backup` Secret (for example, `supabase-storage-backup`). Without `RESTIC_PASSWORD` you cannot read the files. For keys missing from **Variables**, see the kubectl example below.
 
 ## Back up related data together
 
@@ -24,7 +24,7 @@ Start with **Back up and restore** in your template’s guide. Use its list to d
 
    For an extra copy of a folder, use **Files** while the replica is still running. If the app writes during the copy, the files can disagree with each other or with the database.
 
-3. Set the app and worker replicas to zero. Keep database servers running for database backups.
+3. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the app and workers. Keep database servers running for database backups.
 4. Back up each database and disk during this pause. Use **Back up now** where available.
 
    For a separate file, use **More** → **Export** to [download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump). A dump needs the database’s own import tool. **Restore** reads S3 backups.

@@ -43,13 +43,17 @@ Go to Settings, Permalinks, pick a structure and click Save Changes. See [Settin
 - Secret `wordpress-secrets` — `database-password` connects WordPress to MariaDB. Keep all signing keys and salts, including `auth-key` and `auth-salt`, to preserve logins.
 - Secret `wordpress-tls` — If you reuse the certificate, keep `tls.crt` and `tls.key` together for HTTPS.
 
-For an extra copy of `/var/www/html/wp-content`, use **Files** on `wordpress` while it is running. For a large folder, use kubectl instead.
+Stop WordPress during the backup so the files and database match:
 
-```sh
-kubectl -n <namespace> exec deploy/wordpress -c wordpress -- tar czf - -C /var/www/html wp-content > wp-content.tar.gz
-```
+1. On `wordpress`, open **Settings** → **Backups**. Click **Back up this disk**. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the service, or run `kubectl -n <namespace> scale deployment/wordpress --replicas=0`. Wait for the service to stop.
+3. Open `mariadb` and click **More** → **Export**.
+4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
+5. When everything is backed up, set **Replicas** back to 1.
 
-Open an old post and check its images, theme and plugins.
+Scheduled backups of the database and the disk run at different times, so they may not match. See [Set up S3 backups](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump).
+
+After restoring, open an old post and check its images, theme and plugins.
 
 [How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 

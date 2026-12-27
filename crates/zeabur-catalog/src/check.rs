@@ -65,8 +65,7 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
     for (id, dir) in &catalog.templates {
         let path = template_file(id);
         let mut found = Problems::new(&path);
-        let checked = template::publish(id, dir)
-            .and_then(|published| template::check(id, &published.template, &dir.manifests));
+        let checked = template::check(id, &dir.template, &dir.manifests);
         if let Err(e) = checked {
             let message = e.to_string();
             found.push(FieldPath::root(), TemplateProblem::Broken { message });
@@ -84,10 +83,11 @@ pub(crate) fn check(root: &Path) -> Result<Vec<Problem>, String> {
             raw,
         ));
     }
+    problems.extend(templates::name_problems(&catalog));
     Ok(problems)
 }
 
-fn template_file(id: &str) -> PathBuf {
+pub(crate) fn template_file(id: &str) -> PathBuf {
     Path::new("templates").join(id).join("template.yaml")
 }
 

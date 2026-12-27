@@ -1,7 +1,16 @@
 //! Test data for reloader.
 
+use std::process::Command;
+use std::time::Duration;
+
 use k8s_openapi::api::apps::v1::Deployment;
-use k8s_openapi::api::core::v1::ConfigMap;
+use k8s_openapi::api::core::v1::{ConfigMap, Secret};
+use kube::Api;
+use kube::api::ListParams;
+use tokio::time::{sleep, timeout};
+use zeabur_catalog_engine::plan::PlanError;
+use zeabur_catalog_format::component::Release;
+use zeabur_catalog_kube::{KubeCluster, Run, RunError, install};
 
 use super::ComponentTest;
 use crate::checks::{Context, typed};
@@ -13,6 +22,96 @@ pub(super) fn test(_store: &S3) -> ComponentTest {
         check: Some(|ctx| Box::pin(check(ctx))),
         ..ComponentTest::default()
     }
+}
+
+/// Leave the name free for the trial's normal install.
+pub(crate) async fn clear_history(cluster: &KubeCluster, run: &Run<'_>, id: &str) -> Result {
+    let chart = run
+        .snapshot
+        .components
+        .get(id)
+        .and_then(|file| file.declaration.release(id))
+        .and_then(Release::helm)
+        .ok_or("missing Reloader chart")?;
+    let name = chart.helm_name();
+    let ns = chart.namespace.as_str();
+    helm(&[
+        "install",
+        name,
+        &chart.chart,
+        "--repo",
+        chart.repo.as_deref().ok_or("missing Reloader repository")?,
+        "--version",
+        &chart.version,
+        "-n",
+        ns,
+        "--create-namespace",
+    ])?;
+    helm(&[
+        "uninstall",
+        name,
+        "-n",
+        ns,
+        "--keep-history",
+        "--cascade",
+        "foreground",
+        "--wait",
+    ])?;
+    // Helm can answer before the Deployment is gone, and the engine would find it.
+    let deployments = Api::<Deployment>::namespaced(cluster.client().clone(), ns);
+    timeout(Duration::from_secs(120), async {
+        while !deployments
+            .list_metadata(&ListParams::default())
+            .await?
+            .items
+            .is_empty()
+        {
+            sleep(Duration::from_secs(1)).await;
+        }
+        Ok::<_, kube::Error>(())
+    })
+    .await
+    .map_err(|error| format!("a Deployment is left in {ns} after the uninstall: {error}"))??;
+
+    let message = match &install(cluster, run, id).await {
+        Err(RunError::Plan(
+            error @ PlanError::ReleaseHistory {
+                component,
+                release,
+                namespace,
+            },
+        )) if component == id && release == name && namespace == ns => error.to_string(),
+        Err(other) => {
+            return Err(format!("expected ReleaseHistory for {ns}/{name}, got {other}").into());
+        }
+        Ok(_) => return Err("installed Reloader over kept Helm history".into()),
+    };
+    let command = message
+        .split_once('`')
+        .and_then(|(_, rest)| rest.split_once('`'))
+        .and_then(|(command, _)| command.strip_prefix("helm "))
+        .ok_or_else(|| format!("missing Helm command in {message}"))?;
+    helm(&command.split_whitespace().collect::<Vec<_>>())?;
+
+    let secrets = Api::<Secret>::namespaced(cluster.client().clone(), ns);
+    let selector = ListParams::default().labels(&format!("owner=helm,name={name}"));
+    if !secrets.list_metadata(&selector).await?.items.is_empty() {
+        return Err(format!("Helm still has history after following: {message}").into());
+    }
+    Ok(())
+}
+
+fn helm(args: &[&str]) -> Result {
+    let output = Command::new("helm").args(args).output()?;
+    if !output.status.success() {
+        return Err(format!(
+            "helm {}: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .into());
+    }
+    Ok(())
 }
 
 /// Exercises the installed component.

@@ -34,13 +34,21 @@
 ### 備份與還原
 
 - `coai-mysql`：`coai` 資料庫裡的帳號、對話和額度。
-- 磁碟區 `coai-data`（`/config`、`/storage`）：含有通路金鑰的 `config.yaml` 和上傳檔案。
+- 磁碟區 `coai-data`：`/config/config.yaml` 存放管理設定和通路金鑰，`/storage` 存放上傳檔案。
 - Secret `coai-secrets`：換掉 `secret` 會讓登入權杖失效。
 - Secret `coai-mysql-app`：`password` 要和資料庫帳號 `coai` 的密碼一致。
 
 `coai-dragonfly` 只存快取，可以略過。
 
-也可以趁 `coai` 還在執行時，從**檔案**分頁另存 `/config` 和 `/storage`。請加密保管，避免通路金鑰外洩。
+備份期間先停止 CoAI，讓檔案和資料庫的內容一致：
+
+1. 到 `coai` 的**設定** → **備份**，按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
+2. 到服務的**設定** → **副本與資源**，把**副本數**設為 0，或執行 `kubectl -n <namespace> scale statefulset/coai --replicas=0`。等服務停止後再繼續。
+3. 打開 `coai-mysql`，按**更多** → **匯出**。
+4. 在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
+5. 全部備份完成後，把**副本數**調回 1。
+
+`config.yaml` 裡有管道的 API 金鑰。請妥善保管備份。資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。
 
 還原後打開舊對話，下載當時上傳的檔案。
 

@@ -40,34 +40,29 @@ The Webhook node has two URLs. The test URL works while you select Listen for Te
 ### Back up and restore
 
 - `n8n-db` — Workflows, credentials and execution history.
-- Volume `n8n-data` at `/home/node/.n8n` — Settings and workflow files, including `binaryData`.
+- Volume `n8n-data` at `/home/node/.n8n` — Settings and workflow files, including `/home/node/.n8n/binaryData`. Neither the database nor the workflow export includes these files.
 - Secret `n8n-secrets` — Without the original `encryption-key`, n8n cannot read saved credentials.
 
-Open a past execution and run a workflow with a saved test credential.
+Stop n8n during the backup so the files and database match:
 
-[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
+1. On `n8n`, open **Settings** → **Backups**. Click **Back up this disk**. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Run `kubectl -n <namespace> scale deployment n8n task-runner --replicas=0`. You can also set **Replicas** to 0 for each of these services under **Settings** → **Replicas and resources**. Wait for all listed services to stop.
+3. Open `n8n-db` and click **More** → **Export**.
+4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
+5. When everything is backed up, set **Replicas** back to 1 for each service.
 
-### Move selected workflows with a running instance
+Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
 
-1. Keep the encryption key from Getting started. Without it, n8n cannot read the saved credentials.
-2. Export the workflows and credentials. Click **Terminal** at the top of the `n8n` service page and run:
+To recover `binaryData`, restore the `n8n-data` disk under **Backups**. See [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/) in the n8n docs.
 
-   ```sh
-   n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/
-   n8n export:credentials --backup --output=/home/node/.n8n/backups/credentials/
-   ```
+You need to export workflows and credentials only when you move to another n8n. Start `n8n`, then run these commands in its terminal:
 
-   Then open the **Files** tab of the `n8n` service and download these two folders. Do not download the whole volume. A big folder can time out.
+```sh
+n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/
+n8n export:credentials --backup --output=/home/node/.n8n/backups/credentials/
+```
 
-3. Copy the files that workflows saved. This template stores them on the volume, in `/home/node/.n8n/binaryData`, and neither the database nor the export holds them. The folder can be big, so stream it to your machine with kubectl instead of the **Files** tab:
-
-   ```sh
-   kubectl -n <namespace> exec deploy/n8n -c n8n -- busybox tar czf - -C /home/node/.n8n binaryData > n8n-binary-data.tgz
-   ```
-
-   To put it back on a new `n8n`, run `kubectl -n <namespace> exec -i deploy/n8n -c n8n -- busybox tar xzf - -C /home/node/.n8n < n8n-binary-data.tgz`. See [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/) in the n8n docs.
-
-To move to another n8n, upload the two folders on the **Files** tab of the new `n8n` service and run the import with **Terminal**:
+On the **Files** tab, download both folders. Each one downloads as a `.tar` file. Extract both. On the **Files** tab of the new `n8n` service, create the two folders and upload the files into them. Then run these commands in its terminal:
 
 ```sh
 n8n import:workflow --separate --input=<workflows folder>
@@ -77,6 +72,10 @@ n8n import:credentials --separate --input=<credentials folder>
 The new n8n must use the same encryption key, or it cannot read the credentials. If it cannot, add `--decrypted` to `n8n export:credentials`. That file holds the credentials in plain text, so delete it after the import. The export holds no users, execution history, variables or instance settings.
 
 See [Back up and restore](https://docs.n8n.io/deploy/host-n8n/keep-n8n-running/backup-and-restore) and [Use the command line](https://docs.n8n.io/deploy/host-n8n/configure-n8n/use-the-command-line) in the n8n docs.
+
+After restoring, open a past execution and run a workflow with a saved test credential.
+
+[How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## Troubleshooting
 

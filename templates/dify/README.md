@@ -26,21 +26,28 @@ Dify has no models until you connect a provider. In Dify, open Integrations > Mo
 
 ### Back up and restore
 
-- `dify-db` — Use one S3 backup for `dify` and `dify_plugin`. These hold accounts, apps and plugin records.
+- `dify-db` — Use one S3 backup for `dify` and `dify_plugin`. These hold accounts, apps, settings and plugin records.
 - `storageBucket` — The `S3_BUCKET_NAME` bucket holds documents, uploads and model encryption keys.
 - Volume `dify-api-storage` at `/app/api/storage` — Local API files.
 - Volume `dify-plugin-storage` at `/app/storage` — Installed plugins.
 - Secret `dify-secrets` — `app-key` decrypts OAuth credentials and signs tokens and file URLs.
 - Secret selected by `storageSecret` — `access-key` and `secret-key` grant bucket access. A private CA also needs `ca.crt` from `storageCASecret`.
 
-1. Stop `dify-beat` and `dify-api`.
-2. Wait for `dify-worker` to empty `dify-dragonfly`. Skip the empty queue.
-3. Stop the workers and `dify-plugin`.
-4. Point the restored app at a separate private bucket.
-5. Start the plugin and workers with an empty queue.
-6. Start the API and scheduler last.
+Stop Dify during the backup so the files and databases match:
 
-Open an existing app and check a document, a plugin and the task history for missed or repeated jobs.
+1. Open `dify-db` and set up S3 backups under **Backups**. The database may restart. On `dify-api` and `dify-plugin`, open **Settings** → **Backups**. Click **Back up this disk** for each disk. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Run `kubectl -n <namespace> scale deployment dify-beat dify-api --replicas=0`. You can also set **Replicas** to 0 for both services under **Settings** → **Replicas and resources**. Wait for all listed services to stop.
+3. Wait for `dify-worker` to empty `dify-dragonfly`. There is no need to back up the empty queue.
+4. Then set **Replicas** to 0 for `dify-worker` and `dify-plugin`, or run `kubectl -n <namespace> scale deployment dify-worker dify-plugin --replicas=0`. Wait for both services to stop.
+5. On `dify-db`, click **Backups** → **Back up now** and apply the change. This covers both databases. Copy the S3 bucket with the uploads too. Wait for the database backup to finish.
+6. Click **Back up now** for each disk. Review and apply the changes. Wait for both disks to show **Succeeded**.
+7. After the backups finish, set **Replicas** back to 1 for `dify-plugin` and `dify-worker` with an empty queue, then for `dify-api` and `dify-beat`.
+
+Scheduled backups of the databases and disks run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) in the Zeabur OSS docs and [SECRET_KEY](https://docs.dify.ai/en/self-host/configuration/environments) in the Dify docs.
+
+On restore, point Dify at a separate private bucket and start the services in the same order with an empty queue.
+
+After restoring, open an existing app and check a document, a plugin and the task history for missed or repeated jobs.
 
 [How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 

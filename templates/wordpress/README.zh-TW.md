@@ -43,11 +43,15 @@
 - Secret `wordpress-secrets`：連 MariaDB 要用 `database-password`。請保留 `auth-key`、`auth-salt` 等所有簽章金鑰和鹽值，否則要重新登入。
 - Secret `wordpress-tls`：若沿用原憑證，HTTPS 需要成對的 `tls.crt` 和 `tls.key`。
 
-想另存 `/var/www/html/wp-content`，趁 `wordpress` 還在執行時從**檔案**分頁下載。資料夾太大時可改用 kubectl。
+備份期間先停止 WordPress，讓檔案和資料庫的內容一致：
 
-```sh
-kubectl -n <namespace> exec deploy/wordpress -c wordpress -- tar czf - -C /var/www/html wp-content > wp-content.tar.gz
-```
+1. 到 `wordpress` 的**設定** → **備份**，按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
+2. 到服務的**設定** → **副本與資源**，把**副本數**設為 0，或執行 `kubectl -n <namespace> scale deployment/wordpress --replicas=0`。等服務停止後再繼續。
+3. 打開 `mariadb`，按**更多** → **匯出**。
+4. 在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
+5. 全部備份完成後，把**副本數**調回 1。
+
+資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
 
 還原後開一篇舊文章，確認圖片、佈景主題和外掛都正常。
 

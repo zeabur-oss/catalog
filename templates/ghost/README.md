@@ -33,15 +33,17 @@ SMTP only sends system email. To send a post as a newsletter, Ghost needs a bulk
 - Secret `ghost-secrets` — `admin-password` is for initial setup. Keep the current administrator password separately if you changed it.
 - Secret selected by `smtpSecret` — If configured, keep `username` and `password` for system mail.
 
-Ghost’s [admin export](https://ghost.org/help/exports/) under **Settings** → **Advanced** → **Import/Export** saves posts and settings as JSON. Save images separately.
+Stop Ghost during the backup so the files and database match:
 
-For a copy of `/var/lib/ghost/content`, use **Files** on `ghost` while it is running. For a large folder, use kubectl instead.
+1. On `ghost`, open **Settings** → **Backups**. Click **Back up this disk**. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the service, or run `kubectl -n <namespace> scale statefulset/ghost --replicas=0`. Wait for the service to stop.
+3. Open `ghost-mysql` and click **More** → **Export**.
+4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
+5. When everything is backed up, set **Replicas** back to 1.
 
-```sh
-kubectl -n <namespace> cp ghost-0:/var/lib/ghost/content ./ghost-content
-```
+Ghost's JSON export includes posts and settings. It omits images on self-hosted sites. Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) in the Zeabur OSS docs and [Exporting content and data](https://ghost.org/help/exports/) in the Ghost docs.
 
-Open an old post and check its image and theme.
+After restoring, open an old post and check its image and theme.
 
 [How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 

@@ -12,6 +12,7 @@ description: Export a template's objects with zeaburctl, review them, and apply 
 - Use a CNI that enforces NetworkPolicy. Some templates restrict outbound traffic, including Dify and n8n (AI Brain).
 - If the template requires a domain, prepare a cert-manager ClusterIssuer first.
 - Install templates with fixed object names only once per project. If a template has a `name` input, give each instance a different name.
+- If the template has a **Secret name** field, give each app in the project a different name, for example `--set secretName=chat-keys`.
 
 <Steps>
 

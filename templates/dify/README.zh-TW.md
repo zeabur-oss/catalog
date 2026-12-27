@@ -26,19 +26,26 @@
 
 ### 備份與還原
 
-- `dify-db`：用同一份 S3 備份保留 `dify` 和 `dify_plugin`，包含帳號、應用程式和外掛紀錄。
+- `dify-db`：用同一份 S3 備份保留 `dify` 和 `dify_plugin`，包含帳號、應用程式、設定和外掛紀錄。
 - `storageBucket`：`S3_BUCKET_NAME` 指向的儲存貯體有文件、上傳檔和模型加密金鑰。
 - 磁碟區 `dify-api-storage`（`/app/api/storage`）：API 的本機檔案。
 - 磁碟區 `dify-plugin-storage`（`/app/storage`）：已安裝的外掛。
 - Secret `dify-secrets`：少了 `app-key`，OAuth 憑證無法解密，原來的權杖和檔案連結也會失效。
 - `storageSecret` 選用的 Secret：存取儲存貯體要用 `access-key` 和 `secret-key`。若採用私有 CA，也要保留 `storageCASecret` 指定的 Secret 裡的 `ca.crt`。
 
-1. 先停掉 `dify-beat` 和 `dify-api`。
-2. 等 `dify-worker` 把 `dify-dragonfly` 的工作做完。空佇列不用備份。
-3. 再停掉 worker 和 `dify-plugin`。
-4. 還原時讓副本改用獨立的私有儲存貯體。
-5. 用空佇列啟動外掛和 worker。
-6. 最後再啟動 API 和排程器。
+備份期間先停止 Dify，讓檔案和資料庫的內容一致：
+
+1. 打開 `dify-db`，到**備份**設定 S3 備份。資料庫可能會重新啟動。到 `dify-api` 和 `dify-plugin` 的**設定** → **備份**，分別為兩個磁碟按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
+2. 執行 `kubectl -n <namespace> scale deployment dify-beat dify-api --replicas=0`。也可以到這些服務的**設定** → **副本與資源**，分別把**副本數**設為 0。等服務都停止後再繼續。
+3. 等 `dify-worker` 把 `dify-dragonfly` 的工作做完。空佇列不用備份。
+4. 再把 `dify-worker` 和 `dify-plugin` 的**副本數**調成 0，或執行 `kubectl -n <namespace> scale deployment dify-worker dify-plugin --replicas=0`。等兩個服務都停止。
+5. 到 `dify-db` 的**備份**按**立即備份**並套用，兩個資料庫都會備份。也複製存放上傳檔案的 S3 儲存貯體。等資料庫備份完成後再繼續。
+6. 分別在兩個磁碟旁按**立即備份**。檢查並套用變更。等兩個磁碟都顯示**成功**。
+7. 備份完成後，確認佇列已清空，先把 `dify-plugin` 和 `dify-worker` 的**副本數**調回 1，再把 `dify-api` 和 `dify-beat` 的**副本數**調回 1。
+
+資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和 Dify 文件的 [SECRET_KEY](https://docs.dify.ai/en/self-host/configuration/environments)。
+
+還原時先讓 Dify 改用獨立的私有儲存貯體，確認佇列是空的，再依照上面的順序啟動服務。
 
 還原後開啟舊應用程式，檢查文件、外掛和工作紀錄，確認沒有漏跑或重複執行。
 

@@ -40,34 +40,29 @@ Webhook 節點有兩個網址。測試網址在你選 Listen for Test Event 時�
 ### 備份與還原
 
 - `n8n-db`：工作流程、憑證和執行紀錄。
-- 磁碟區 `n8n-data`（`/home/node/.n8n`）：設定和工作流程檔案，包含 `binaryData`。
+- 磁碟區 `n8n-data`（`/home/node/.n8n`）：設定和工作流程檔案，包含 `/home/node/.n8n/binaryData`。資料庫和匯出的工作流程都不含這些檔案。
 - Secret `n8n-secrets`：少了原本的 `encryption-key`，n8n 就讀不到已儲存的憑證。
 
-還原後核對一筆執行紀錄，用儲存的測試憑證跑一次工作流程。
+備份期間先停止 n8n，讓檔案和資料庫的內容一致：
 
-[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
+1. 到 `n8n` 的**設定** → **備份**，按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
+2. 執行 `kubectl -n <namespace> scale deployment n8n task-runner --replicas=0`。也可以到這些服務的**設定** → **副本與資源**，分別把**副本數**設為 0。等服務都停止後再繼續。
+3. 打開 `n8n-db`，按**更多** → **匯出**。
+4. 在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
+5. 全部備份完成後，把各服務的**副本數**調回 1。
 
-### 用執行中的服務搬移工作流程
+資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
 
-1. 留好「開始使用」裡的加密金鑰。沒有它，n8n 讀不了已儲存的憑證。
-2. 匯出工作流程和憑證。按 `n8n` 服務頁上方的**終端機**，執行：
+要找回 `binaryData`，請到**備份**還原 `n8n-data` 磁碟。詳見 n8n 文件的 [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/)。
 
-   ```sh
-   n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/
-   n8n export:credentials --backup --output=/home/node/.n8n/backups/credentials/
-   ```
+只有搬到另一個 n8n 時才需要匯出工作流程和憑證。啟動 `n8n` 服務後，在終端機執行：
 
-   接著到 `n8n` 服務的**檔案**分頁，下載這兩個資料夾。不要下載整個磁碟區，資料夾太大會逾時。
+```sh
+n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/
+n8n export:credentials --backup --output=/home/node/.n8n/backups/credentials/
+```
 
-3. 複製工作流程存下的檔案。這個模板把它們放在磁碟區的 `/home/node/.n8n/binaryData`，資料庫和匯出都不包含它們。這個資料夾可能很大，所以用 kubectl 直接傳到你的電腦，不要用**檔案**分頁：
-
-   ```sh
-   kubectl -n <namespace> exec deploy/n8n -c n8n -- busybox tar czf - -C /home/node/.n8n binaryData > n8n-binary-data.tgz
-   ```
-
-   要放回新的 `n8n`，執行 `kubectl -n <namespace> exec -i deploy/n8n -c n8n -- busybox tar xzf - -C /home/node/.n8n < n8n-binary-data.tgz`。詳見 n8n 文件的 [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/)。
-
-要搬到另一個 n8n，先在新 `n8n` 服務的**檔案**分頁上傳這兩個資料夾，再用**終端機**匯入：
+到**檔案**分頁下載這兩個資料夾，每個資料夾會下載成一個 `.tar` 檔。解壓縮後，到新 `n8n` 服務的**檔案**分頁建立兩個資料夾，把檔案分別上傳進去。接著在終端機執行：
 
 ```sh
 n8n import:workflow --separate --input=<workflows folder>
@@ -77,6 +72,10 @@ n8n import:credentials --separate --input=<credentials folder>
 新的 n8n 必須用同一把加密金鑰，否則讀不了憑證。做不到時，在 `n8n export:credentials` 加上 `--decrypted`。這個檔案裡的憑證是明文，匯入後要刪掉。匯出的內容不含使用者、執行紀錄、變數和實例設定。
 
 詳見 n8n 文件的 [Back up and restore](https://docs.n8n.io/deploy/host-n8n/keep-n8n-running/backup-and-restore) 和 [Use the command line](https://docs.n8n.io/deploy/host-n8n/configure-n8n/use-the-command-line)。
+
+還原後核對一筆執行紀錄，用儲存的測試憑證跑一次工作流程。
+
+[範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
 ## 疑難排解
 

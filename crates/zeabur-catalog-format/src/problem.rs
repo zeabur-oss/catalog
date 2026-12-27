@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use crate::check::StrictProblem;
 use crate::common::{Architecture, PodSecurity};
+use crate::input::Target;
 use crate::order::OrderError;
 
 /// One problem of one file.
@@ -1092,6 +1093,14 @@ pub enum TemplateProblem {
         /// Why.
         error: OrderError,
     },
+    /// Another template has an object of the same name, and no input renames this one, so a
+    /// project cannot hold both.
+    SharedName {
+        /// The other template.
+        other: String,
+        /// The object.
+        object: Target,
+    },
 }
 
 impl fmt::Display for TemplateProblem {
@@ -1110,6 +1119,10 @@ impl fmt::Display for TemplateProblem {
                 "must be the tag of {image} in manifests.yaml, pinned with a digest"
             ),
             Self::Requires { error } => error.fmt(f),
+            Self::SharedName { other, object } => write!(
+                f,
+                "{other} also has {object}: give it a unique name, or an input that names it"
+            ),
         }
     }
 }

@@ -47,6 +47,21 @@ inputs:
       - target: {group: networking.k8s.io, kind: Ingress, name: searxng}
         patch:
           - {op: replace, path: /metadata/annotations/cert-manager.io~1cluster-issuer, value: $value}
+  - name: secretName
+    label: Secret name
+    description: The Secret with the app's generated passwords or keys. Each app in a project needs its own.
+    locales:
+      zh-TW: {label: 機密變數名稱, description: "存放自動產生的密碼或金鑰。同一個專案裡，每個應用程式要用不同的名稱。"}
+      zh-CN: {label: 机密变量名称, description: "存放自动生成的密码或密钥。同一个项目里，每个应用要用不同的名称。"}
+    required: false
+    schema: {type: string, maxLength: 253, pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$', default: app-secrets}
+    patches:
+      - target: {kind: Secret, name: app-secrets}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value}
+      - target: {group: apps, kind: Deployment, name: searxng}
+        patch:
+          - {op: replace, path: /spec/template/spec/containers/0/env/2/valueFrom/secretKeyRef/name, value: $value}
   - name: signingKey
     description: Persistent server signing key; generated at installation.
     generate: {type: random, bytes: 32, encoding: base64url}

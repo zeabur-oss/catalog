@@ -6,6 +6,8 @@ This template runs LibreChat behind your domain, with MongoDB for data, Meilisea
 
 ## Getting started
 
+If you set **Secret name**, replace `app-secrets` with that name throughout this guide, including in the commands.
+
 1. In Zeabur OSS, open the `librechat` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**, for example `chat.example.com`.
 2. The template creates the administrator account at deploy time, from the administrator email you entered in the install form. Get its password. Open **Variables** and click the eye icon next to `BOOTSTRAP_PASSWORD`. Without Zeabur OSS, read Secret `app-secrets`, key `admin-password`, with kubectl:
 
@@ -31,21 +33,22 @@ See [OpenAI](https://www.librechat.ai/docs/configuration/pre_configured_ai/opena
 - `rag-db` — Document embeddings.
 - Volume `librechat-data` at `/app/data`, `/app/uploads`, `/app/client/public/images`, `/app/skill` — App data, uploads, images and skills.
 - Volume `data-meilisearch-0` at `/meili_data` — Search index.
-- Secret `app-secrets` — `creds-key` and `creds-iv` decrypt saved credentials. Search needs `meili-key`.
+- Secret selected by `secretName` (default `app-secrets`) — `creds-key` and `creds-iv` decrypt saved credentials. Search needs `meili-key`.
 - Secret selected by `providerSecret` — Model calls need `OPENAI_API_KEY`.
 
-1. Stop `librechat` and `rag-api`.
-2. Save a Meilisearch dump outside the cluster.
-3. Stop `meilisearch` before copying its disk. A live index can change mid-copy.
+Stop LibreChat during the backup so the files and databases match:
 
-For an extra copy of `/app/uploads`, use **Files** on `librechat` while it is running. For a large folder, use kubectl instead.
+1. On `librechat` and `meilisearch`, open **Settings** → **Backups**. Click **Back up this disk** for each disk. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Run `kubectl -n <namespace> scale deployment librechat rag-api --replicas=0`. You can also set **Replicas** to 0 for each of these services under **Settings** → **Replicas and resources**. Wait for all listed services to stop.
+3. Save a Meilisearch dump outside the cluster.
+4. Run `kubectl -n <namespace> scale statefulset/meilisearch --replicas=0` and wait for Meilisearch to stop before backing up its disk so the index cannot change mid-copy.
+5. Open `mongodb` and `rag-db` in turn. Click **More** → **Export** for each database.
+6. Click **Back up now** for each disk. Review and apply the changes. Wait for both disks to show **Succeeded**.
+7. When everything is backed up, set **Replicas** back to 1 for each service.
 
-```sh
-kubectl -n <namespace> get pods
-kubectl -n <namespace> cp <replica>:/app/uploads ./librechat-uploads
-```
+Scheduled backups of the databases and disks run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
 
-Search an old chat and retrieve a document with a saved credential.
+After restoring, search an old chat and retrieve a document with a saved credential.
 
 [How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 

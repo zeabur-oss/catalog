@@ -6,6 +6,8 @@
 
 ## 开始使用
 
+如果你填写了其他**机密变量名称**，下文中的 `app-secrets` 都要换成你填的名称，命令里也一样。
+
 1. 在 Zeabur 开源版打开 `n8n` 服务。**概览**显示副本已就绪，服务就启动好了。域名在**网络**标签页的**公开域名**中，就是你在安装表单填的域名，例如 `n8n.example.com`。
 2. 用你在安装表单填的所有者邮箱登录。密码从 `n8n` 服务获取：打开**变量**，点击 `OWNER_PASSWORD` 旁的眼睛图标。不用 Zeabur 开源版时，用 kubectl 读取机密变量 `app-secrets` 的 `owner-password`：
 
@@ -42,7 +44,7 @@ Webhook 节点有两个 URL。测试 URL 在你选 Listen for Test Event 时有�
 
 - `n8n-db`：工作流、凭据和执行历史。
 - 卷 `n8n-data`（`/home/node/.n8n`）：配置和保存在本地的工作流文件。
-- Secret `app-secrets`：解密凭据需要 `encryption-key`，更换 `jwt-key` 会使会话失效。
+- `secretName` 指定的 Secret（默认为 `app-secrets`）：解密凭据需要 `encryption-key`，更换 `jwt-key` 会使会话失效。
 
 恢复后查看一条历史执行记录，用已保存的测试凭据运行工作流。
 

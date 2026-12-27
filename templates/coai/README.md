@@ -34,15 +34,23 @@ The template sets `root-password` once, on the first start. A later change to th
 ### Back up and restore
 
 - `coai-mysql` — Database `coai` with users, conversations and quotas.
-- Volume `coai-data` at `/config`, `/storage` — `config.yaml` with channel keys, plus uploads.
+- Volume `coai-data` — Admin settings and channel keys in `/config/config.yaml`, uploads under `/storage`.
 - Secret `coai-secrets` — Changing `secret` invalidates sign-in tokens.
 - Secret `coai-mysql-app` — `password` must match the `coai` database user.
 
 Skip the `coai-dragonfly` cache.
 
-For an extra copy, download `/config` and `/storage` from **Files** while `coai` is running. Encrypt the copy to protect the channel keys.
+Stop CoAI during the backup so the files and database match:
 
-Open an old conversation and download an attachment.
+1. On `coai`, open **Settings** → **Backups**. Click **Back up this disk**. You do this once, and it needs K8up. See [Set up disk backups](https://oss.zeabur.com/docs/zeabur/configure/volumes/#set-up-disk-backups).
+2. Under **Settings** → **Replicas and resources**, set **Replicas** to 0 for the service, or run `kubectl -n <namespace> scale statefulset/coai --replicas=0`. Wait for the service to stop.
+3. Open `coai-mysql` and click **More** → **Export**.
+4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
+5. When everything is backed up, set **Replicas** back to 1.
+
+`config.yaml` contains your channels' API keys. Keep the backup safe. Scheduled backups of the database and the disk run at different times, so they may not match.
+
+After restoring, open an old conversation and download an attachment.
 
 [How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 

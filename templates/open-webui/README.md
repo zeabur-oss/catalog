@@ -6,6 +6,8 @@ This template runs Open WebUI behind your domain, with a `pipeline` service for 
 
 ## Getting started
 
+If you set **Secret name**, replace `app-secrets` with that name throughout this guide, including in the commands.
+
 1. In Zeabur OSS, open the `open-webui` service. When **Overview** shows its replica as ready, the service is up. Its domain is on the **Networking** tab under **Public domains**. It is the domain you entered in the install form, for example `chat.example.com`.
 2. Sign in with the administrator email you entered in the install form. Get the password from the `open-webui` service: open **Variables** and click the eye icon next to `WEBUI_ADMIN_PASSWORD`. Without Zeabur OSS, read Secret `app-secrets`, key `admin-password`, with kubectl:
 
@@ -35,7 +37,7 @@ The template starts Open WebUI with `ENABLE_PERSISTENT_CONFIG` set to `false`. S
 
 - Volume `open-webui-data` at `/app/backend/data` — SQLite database, chats and uploads.
 - Volume `pipeline-data` at `/app/pipelines` — Pipeline code and settings.
-- Secret `app-secrets` — Changing `session-key` ends sessions. `pipeline-key` must match the pipeline service.
+- Secret selected by `secretName` (default `app-secrets`) — Changing `session-key` ends sessions. `pipeline-key` must match the pipeline service.
 
 Stop `open-webui` and `pipeline` first. Copying an active SQLite database can give inconsistent results.
 

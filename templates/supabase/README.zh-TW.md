@@ -64,17 +64,17 @@ psql 'postgres://postgres@127.0.0.1:5432/postgres'
 - 磁碟區 `supabase-studio`（`/app/snippets`）：已儲存的 SQL 片段。
 - Secret `supabase-secrets`：驗證權杖需要 `jwt-secret`。請保留 `realtime-db-enc-key`、`secret-key-base` 和 `pg-meta-crypto-key`，讓 Realtime 和 Postgres Meta 能讀到受保護的資料。
 
-若要另存資料夾，請在停機前從各服務的**檔案**分頁下載上傳檔和 SQL 片段。還原時上傳到相同路徑。
+備份期間先停止 Supabase，讓檔案和資料庫的內容一致：
 
-1. 暫停用戶端連線。只讓 `supabase-db` 繼續執行。
-2. 另存自訂設定。請勿直接複製執行中的 PostgreSQL 資料目錄。這個 PostgreSQL 以 Deployment 執行，沒有資料庫的**備份**分頁。
-3. 透過上一節轉送的連接埠匯出 `postgres`。其他資料庫和角色要另存。
+1. 到 `supabase-storage` 和 `supabase-studio` 的**設定** → **備份**，分別為兩個磁碟按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
+2. 暫停用戶端連線，讓 `supabase-db` 繼續執行。執行 `kubectl -n <namespace> scale deployment supabase supabase-auth supabase-rest supabase-realtime supabase-storage supabase-meta supabase-studio --replicas=0`。也可以到這些服務的**設定** → **副本與資源**，分別把**副本數**設為 0。等服務都停止後再繼續。
+3. 另存自訂設定。請勿直接複製執行中的 PostgreSQL 資料目錄。這個 PostgreSQL 以 Deployment 執行，沒有資料庫的**備份**分頁。照上面的做法轉發連接埠，再執行 `pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump`。把傾印檔存在叢集外。其他資料庫和角色也要另外備份。
+4. 分別在兩個磁碟旁按**立即備份**。檢查並套用變更。等兩個磁碟都顯示**成功**。
+5. 全部備份完成後，把各服務的**副本數**調回 1。
 
-```sh
-pg_dump 'postgres://postgres@127.0.0.1:5432/postgres' --format=custom --file=supabase.dump
-```
+在新環境備妥相同的角色和擴充套件，把資料還原到空資料庫後再啟動其他服務。
 
-在新環境備妥相同的角色和擴充套件。用 `pg_restore` 匯入空資料庫後，再啟動其他服務。詳見 [Supabase 備份說明](https://supabase.com/docs/guides/self-hosting/docker#backups)。
+要在同一個專案還原，先用 `pg_restore` 還原資料庫，再到**備份**還原兩個磁碟。在另一個專案重新安裝時，不會列出這些磁碟備份。要把磁碟還原到新專案，需要原本專案的機密變數 `supabase-storage-backup` 和 `supabase-studio-backup`。裡面有 S3 金鑰和備份密碼，刪除原本的專案之前請先另存一份。接著照 [K8up 的還原說明](https://docs.k8up.io/k8up/2.16/how-tos/restore.html)操作。詳見 Supabase 文件的 [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups)。
 
 還原後登入，核對一筆資料、一個上傳檔和一段 SQL。
 

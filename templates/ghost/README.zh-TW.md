@@ -33,13 +33,15 @@ SMTP 只負責系統信件。要把文章寄成電子報，Ghost 需要大量寄
 - Secret `ghost-secrets`：`admin-password` 是初始密碼。改過密碼後，請另存目前的管理員密碼。
 - `smtpSecret` 選用的 Secret：若有設定，請保留 `username` 和 `password`，否則寄不出系統信。
 
-也可在後台的 **Settings** → **Advanced** → **Import/Export** [匯出 JSON](https://ghost.org/help/exports/)，保留文章和設定。圖片要另存。
+備份期間先停止 Ghost，讓檔案和資料庫的內容一致：
 
-想另存 `/var/lib/ghost/content`，趁 `ghost` 還在執行時從**檔案**分頁下載。資料夾太大時可改用 kubectl。
+1. 到 `ghost` 的**設定** → **備份**，按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
+2. 到服務的**設定** → **副本與資源**，把**副本數**設為 0，或執行 `kubectl -n <namespace> scale statefulset/ghost --replicas=0`。等服務停止後再繼續。
+3. 打開 `ghost-mysql`，按**更多** → **匯出**。
+4. 在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
+5. 全部備份完成後，把**副本數**調回 1。
 
-```sh
-kubectl -n <namespace> cp ghost-0:/var/lib/ghost/content ./ghost-content
-```
+Ghost 匯出的 JSON 有文章和設定。自架網站的圖片不包含在裡面。資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[建立、備份與還原資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和 Ghost 文件的 [Exporting content and data](https://ghost.org/help/exports/)。
 
 還原後開啟舊文章，確認圖片和佈景主題都正常。
 

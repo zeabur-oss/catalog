@@ -6,6 +6,8 @@
 
 ## 開始使用
 
+如果改過**機密變數名稱**，請把下文和指令中的 `app-secrets` 換成你填的名稱。
+
 1. 在 Zeabur 開源版打開 `cliproxyapi` 服務。**概覽**顯示副本已就緒，服務就啟動好了。網域在**網路**分頁的**公開網域**，例如 `cliproxyapi.example.com`。
 2. 取得 API 金鑰。打開**變數**，按 `API_KEY` 旁的眼睛圖示。不用 Zeabur 開源版時，用 kubectl 讀取機密變數 `app-secrets` 的 `api-key`：
 
@@ -52,7 +54,7 @@ curl -X POST -H 'Authorization: Bearer <管理金鑰>' \
 ### 備份與還原
 
 - 磁碟區 `cliproxyapi-data`（`/data`）：供應商的授權檔放在 `/data/auth`。
-- Secret `app-secrets`：用戶端靠 `api-key` 連線，管理介面要用 `management-key`。
+- `secretName` 指定的 Secret（預設為 `app-secrets`）：用戶端靠 `api-key` 連線，管理介面要用 `management-key`。
 
 重啟前另存透過 `/config` 改過的設定，否則會遺失。
 
