@@ -193,22 +193,26 @@ impl Trial<'_> {
                 BTreeSet::new()
             };
             self.installed.push(id.clone());
-            install(
-                self.ctx.cluster,
-                &Run {
-                    snapshot: self.snapshot,
-                    given: &values,
-                    manifests: &|download| manifest(self.cache, false, &download.url),
-                    deadline: deadline(900),
-                    health: fixture.health,
-                    // An e2e run does not wait for Let's Encrypt.
-                    acme_registration: false,
-                    on_step: None,
-                },
-                id,
-            )
-            .await
-            .map_err(|error| format!("installing {id}: {error}"))?;
+            let run = Run {
+                snapshot: self.snapshot,
+                given: &values,
+                manifests: &|download| manifest(self.cache, false, &download.url),
+                deadline: deadline(900),
+                health: fixture.health,
+                // An e2e run does not wait for Let's Encrypt.
+                acme_registration: false,
+                on_step: None,
+            };
+            if self.observation.is_none()
+                && matches!(subject, Subject::Component("metrics-server"))
+                && id == "metrics-server"
+            {
+                Box::pin(components::metrics_server::upgrade(&self.ctx, &run)).await?;
+            } else {
+                install(self.ctx.cluster, &run, id)
+                    .await
+                    .map_err(|error| format!("installing {id}: {error}"))?;
+            }
             if measure && let Some(observation) = &mut self.observation {
                 let component = &self
                     .snapshot

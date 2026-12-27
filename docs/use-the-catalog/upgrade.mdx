@@ -23,6 +23,10 @@ The certificate authorities `zot-ca` and `crowdsec-ca` keep their P-256 keys. Do
 
 When Zeabur Catalog tests a newer version than the installed one, the component's card shows both versions and an **Update to** button. Click **Manage**, check the steps and install again. See [Check what's in the cluster](https://oss.zeabur.com/docs/zeabur/cluster/components/#check-whats-in-the-cluster).
 
+Upgrade a release with the same installer, Helm name and target namespace. If another tool now owns the chart or its settings, resolve ownership before retrying. Switching installers or moving a release requires a separate migration.
+
+Helm replaces a list as a whole. If the reported input path points to a different named item in your saved list, compare the list in `HelmChartConfig.spec.values` with the new chart values. Keep your edits and put the items in the new order before retrying.
+
 ## By hand
 
 <Steps>
@@ -82,6 +86,8 @@ A CRD that Helm created has Helm as its field manager. When the catalog installe
 To roll back a component, print the objects of a catalog release you verified before and apply them, as above. Check the data first: an upgrade may have migrated a database, and a downgrade usually needs a restore. The catalog refuses to write a CRD that drops a version that stored objects still use.
 
 ## Templates
+
+Use the same project, instance name and saved inputs. The renderer cannot recover changes from live objects. Compare any manual edits and check which named item each list position now selects.
 
 An application you deployed from a template doesn't move to a newer template by itself: export it from the newer `zeaburctl`, compare it with the cluster and apply it. The export generates new passwords each time, so don't apply a new export over a running application. Delete the generated Secrets from the new export, then apply the rest.
 

@@ -17,7 +17,7 @@ use serde_json::{Map, Value};
 use zeabur_catalog_format::common::{Encoding, Generate, SecretRef};
 use zeabur_catalog_format::component::Release;
 use zeabur_catalog_format::input::{Input, InputValue, Scalar, ValueProblem};
-use zeabur_catalog_format::values::{merge as merge_values, set_input};
+use zeabur_catalog_format::values::{check_targets, merge as merge_values, set_input};
 
 use crate::snapshot::{ComponentFile, Snapshot};
 
@@ -316,15 +316,21 @@ pub fn resolve(
         let fields = file.declaration.release_inputs(&release.name);
         let mut made = Vec::new();
         for input in &fields {
+            let invalid = |message| InputError {
+                component: file.id.clone(),
+                message,
+            };
             let Some((value, fresh)) = generated.get(&input.name) else {
+                check_targets(&layer, &release.values, input).map_err(invalid)?;
                 continue;
             };
-            set_input(&mut layer, &release.values, input, Some(value)).map_err(|message| {
-                InputError {
-                    component: file.id.clone(),
-                    message,
-                }
-            })?;
+            // Generated values can come from the kept layer even when the caller replaces it.
+            if let Some(source) = kept_layer
+                && given.and_then(|s| held(s, input)).is_none()
+            {
+                check_targets(source, &release.values, input).map_err(invalid)?;
+            }
+            set_input(&mut layer, &release.values, input, Some(value)).map_err(invalid)?;
             if *fresh {
                 made.extend(
                     input

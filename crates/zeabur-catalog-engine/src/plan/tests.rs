@@ -1444,6 +1444,7 @@ fn plan_velero_crds(
             object(json!({
                 "apiVersion": "helm.cattle.io/v1", "kind": "HelmChart",
                 "metadata": {"name": "velero", "namespace": CHART_NAMESPACE, "labels": labels},
+                "spec": {"targetNamespace": "velero"},
             })),
         );
     }
@@ -1518,3 +1519,5 @@ fn a_crd_that_another_manager_made_is_refused() {
         Err(PlanError::Foreign { .. })
     ));
 }
+
+mod upgrade;

@@ -1,0 +1,41 @@
+apiVersion: catalog.zeabur.com/v4
+kind: Template
+metadata:
+  name: Dragonfly
+  version: "2"
+  summary: A Redis-compatible Dragonfly store whose image follows the Dragonfly Operator component, under a licence that is not open source.
+  locales: {}
+  license: BUSL-1.1 AND Apache-2.0
+  homepage: https://www.dragonflydb.io/
+  docs: https://www.dragonflydb.io/docs
+inputs:
+  - name: name
+    label: Database name
+    description: Name of the database in the project. Apps connect to the Service with this name.
+    required: false
+    schema: {type: string, pattern: '^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$', default: dragonfly}
+    patches:
+      - target: {group: dragonflydb.io, kind: Dragonfly, name: dragonfly}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value}
+          - {op: replace, path: /spec/serviceAccountName, value: $value}
+          - {op: replace, path: /spec/authentication/passwordFromSecret/name, value: $value-auth}
+      - target: {kind: Secret, name: dragonfly-auth}
+        patch:
+          - {op: replace, path: /metadata/name, value: $value-auth}
+  - name: maxMemory
+    label: Data limit per member
+    description: The most data each member keeps, in megabytes, such as 256mb. Dragonfly needs at least 256mb for each CPU.
+    required: false
+    schema: {type: string, pattern: '^[1-9][0-9]{2,6}mb$', default: 256mb}
+    patches:
+      - target: {group: dragonflydb.io, kind: Dragonfly, name: dragonfly}
+        patch:
+          - {op: replace, path: /spec/env/1/value, value: $value}
+  - name: password
+    description: Password of the Dragonfly database.
+    generate: {type: random, bytes: 24, encoding: base64url}
+    secretRef: {name: dragonfly-auth, key: password}
+    schema: {type: string, pattern: '^[A-Za-z0-9_-]{32}$'}
+security: {summary: The database uses a password., risks: []}
+services: []
