@@ -46,7 +46,7 @@ Stop Paperless-ngx during the backup so the files and database match:
 4. Click **Back up now** for each disk. Review and apply the changes. Wait for both disks to show **Succeeded**.
 5. When everything is backed up, set **Replicas** back to 1.
 
-The temporary folders `consume` and `export` are empty after a restart. Do not leave files there. Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
+The temporary folders `consume` and `export` are empty after a restart. Do not leave files there. Scheduled backups of the database and the disks run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) and [Download a database dump](https://oss.zeabur.com/docs/zeabur/deploy/databases/#download-a-database-dump) in the Zeabur OSS docs.
 
 ## Troubleshooting
 

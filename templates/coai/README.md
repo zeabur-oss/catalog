@@ -43,7 +43,7 @@ Stop CoAI during the backup so the files and database match:
 4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
 5. When everything is backed up, set **Replicas** back to 1.
 
-`config.yaml` contains your channels’ API keys. Keep the backup safe. Scheduled backups of the database and the disk run at different times, so they may not match.
+`config.yaml` contains your channels' API keys. Keep the backup safe. Scheduled backups of the database and the disk run at different times, so they may not match.
 
 ## Troubleshooting
 

@@ -59,7 +59,7 @@ psql 'postgres://postgres@127.0.0.1:5432/postgres'
 
 ### 备份数据
 
-PostgreSQL 运行在普通的 Deployment 中。Zeabur 开源版的数据库备份不覆盖这个 Deployment。上传的文件在 `supabase-storage` 卷的 `/var/lib/storage` 下。Studio 保存的 SQL 片段在 `supabase-studio` 卷的 `/app/snippets` 下。
+PostgreSQL 运行在普通的 Deployment 中，所以 Zeabur 开源版的数据库备份不会备份它。上传的文件在 `supabase-storage` 卷的 `/var/lib/storage` 下。Studio 保存的 SQL 片段在 `supabase-studio` 卷的 `/app/snippets` 下。
 
 备份期间先停止 Supabase，确保文件和数据库的内容一致：
 
@@ -69,7 +69,7 @@ PostgreSQL 运行在普通的 Deployment 中。Zeabur 开源版的数据库备�
 4. 分别在两个磁盘旁点击**立即备份**。检查并应用更改。等两个磁盘都显示**成功**。
 5. 全部备份完成后，将各服务的**副本数**改回 1。
 
-在新环境中用 `pg_restore` 恢复数据库。将两个磁盘还原到原来的路径。详见 Supabase 文档的 [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups)。
+在原来的项目中恢复时，用 `pg_restore` 恢复数据库，再在**备份**中还原两个磁盘。装在另一个项目的 Supabase 不会列出这些磁盘备份。要在那里还原，请保管原项目的机密变量 `<磁盘>-backup`，里面有备份的密码，并按 [K8up 的还原说明](https://docs.k8up.io/k8up/2.16/how-tos/restore.html)操作。详见 Supabase 文档的 [Backup and restore](https://supabase.com/docs/guides/self-hosting/docker#backups)。
 
 ### 数据、删除与回滚
 

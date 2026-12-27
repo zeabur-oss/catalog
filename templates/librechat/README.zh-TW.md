@@ -37,7 +37,7 @@ LibreChat 把使用者和對話存在 `mongodb` 資料庫。文件的嵌入向�
 4. 在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
 5. 全部備份完成後，把各服務的**副本數**調回 1。
 
-如開始使用所說，備份時一併保管機密變數 `app-secrets`。資料庫和磁碟的排程備份在不同時間執行，內容可能對不起來。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+如「開始使用」所說，備份時一併保管機密變數 `app-secrets`。資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
 
 ## 疑難排解
 

@@ -37,7 +37,7 @@ LibreChat 把用户和对话存在 `mongodb` 数据库。文档的嵌入向量�
 4. 在磁盘旁点击**立即备份**。检查并应用更改。等磁盘显示**成功**。
 5. 全部备份完成后，将各服务的**副本数**改回 1。
 
-如开始使用所说，备份时一并保管机密变量 `app-secrets`。数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
+如“开始使用”所说，备份时一并保管机密变量 `app-secrets`。数据库和磁盘的定时备份在不同时间运行，内容可能对不上。详见 Zeabur 开源版文档的[配置 S3 备份](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#配置-s3-备份)和[下载数据库转储文件](https://oss.zeabur.com/zh-CN/docs/zeabur/deploy/databases/#下载数据库转储文件)。
 
 ## 故障排除
 

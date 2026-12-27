@@ -35,7 +35,7 @@ Stop Ghost during the backup so the files and database match:
 4. Click **Back up now** for the disk. Review and apply the changes. Wait for the disk to show **Succeeded**.
 5. When everything is backed up, set **Replicas** back to 1.
 
-Ghost’s JSON export includes posts and settings. It omits images on self-hosted sites. Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) in the Zeabur OSS docs and [Exporting content and data](https://ghost.org/help/exports/) in the Ghost docs.
+Ghost's JSON export includes posts and settings. It omits images on self-hosted sites. Scheduled backups of the database and the disk run at different times, so they may not match. See [Create, back up, and restore databases](https://oss.zeabur.com/docs/zeabur/deploy/databases/#set-up-s3-backups) in the Zeabur OSS docs and [Exporting content and data](https://ghost.org/help/exports/) in the Ghost docs.
 
 ### Change the database password
 

@@ -60,9 +60,7 @@ n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/
 n8n export:credentials --backup --output=/home/node/.n8n/backups/credentials/
 ```
 
-在**文件**标签页下载这两个文件夹。
-
-解压后，将两个文件夹复制到新的 `n8n` 服务。然后在终端运行：
+在**文件**标签页下载这两个文件夹，每个文件夹会下载为一个 `.tar` 文件。解压后，在新 `n8n` 服务的**文件**标签页创建两个文件夹，把文件分别上传进去。然后在终端运行：
 
 ```sh
 n8n import:workflow --separate --input=<workflows folder>

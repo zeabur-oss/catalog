@@ -53,16 +53,14 @@ Keep the encryption key from Getting started. Without it, n8n cannot read the sa
 
 To recover `binaryData`, restore the `n8n-data` disk under **Backups**. See [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/) in the n8n docs.
 
-Only export workflows and credentials when moving to another n8n. Run these commands in the `n8n` terminal:
+You need to export workflows and credentials only when you move to another n8n. Start `n8n`, then run these commands in its terminal:
 
 ```sh
 n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/
 n8n export:credentials --backup --output=/home/node/.n8n/backups/credentials/
 ```
 
-Download both folders from the **Files** tab.
-
-Extract the archives. Copy both folders to the new `n8n` service and run these commands in its terminal:
+On the **Files** tab, download both folders. Each one downloads as a `.tar` file. Extract both. On the **Files** tab of the new `n8n` service, create the two folders and upload the files into them. Then run these commands in its terminal:
 
 ```sh
 n8n import:workflow --separate --input=<workflows folder>

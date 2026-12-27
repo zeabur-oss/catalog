@@ -35,7 +35,7 @@ Ghost 把文章、會員和設定存在 `ghost-mysql` 資料庫。圖片、佈�
 4. 在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
 5. 全部備份完成後，把**副本數**調回 1。
 
-Ghost 匯出的 JSON 有文章和設定。自架網站的圖片不包含在裡面。資料庫和磁碟的排程備份在不同時間執行，內容可能對不起來。詳見 Zeabur 開源版文件的[建立、備份與還原資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和 Ghost 文件的 [Exporting content and data](https://ghost.org/help/exports/)。
+Ghost 匯出的 JSON 有文章和設定。自架網站的圖片不包含在裡面。資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[建立、備份與還原資料庫](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和 Ghost 文件的 [Exporting content and data](https://ghost.org/help/exports/)。
 
 ### 更換資料庫密碼
 

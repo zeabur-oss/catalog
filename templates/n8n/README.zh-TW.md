@@ -49,7 +49,7 @@ n8n 把工作流程、憑證和執行紀錄存在 `n8n-db` 資料庫。`n8n-data
 4. 在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
 5. 全部備份完成後，把各服務的**副本數**調回 1。
 
-留好「開始使用」裡的加密金鑰。沒有它，n8n 讀不了已儲存的憑證。資料庫和磁碟的排程備份在不同時間執行，內容可能對不起來。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
+留好「開始使用」裡的加密金鑰。沒有它，n8n 讀不了已儲存的憑證。資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和[下載資料庫傾印檔](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#下載資料庫傾印檔)。
 
 要找回 `binaryData`，請到**備份**還原 `n8n-data` 磁碟。詳見 n8n 文件的 [Binary data environment variables](https://docs.n8n.io/hosting/configuration/environment-variables/binary-data/)。
 
@@ -60,9 +60,7 @@ n8n export:workflow --backup --output=/home/node/.n8n/backups/workflows/
 n8n export:credentials --backup --output=/home/node/.n8n/backups/credentials/
 ```
 
-到**檔案**分頁下載這兩個資料夾。
-
-解壓縮後，把兩個資料夾複製到新的 `n8n` 服務。接著在終端機執行：
+到**檔案**分頁下載這兩個資料夾，每個資料夾會下載成一個 `.tar` 檔。解壓縮後，到新 `n8n` 服務的**檔案**分頁建立兩個資料夾，把檔案分別上傳進去。接著在終端機執行：
 
 ```sh
 n8n import:workflow --separate --input=<workflows folder>

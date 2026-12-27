@@ -26,17 +26,17 @@
 
 ### 備份資料
 
-Dify 把帳號、應用和設定存在 `dify-db` 叢集。裡面有 `dify` 和 `dify_plugin` 兩個資料庫。文件和上傳的檔案放在安裝時指定的 S3 儲存貯體。API 把 `dify-api-storage` 掛載在 `/app/api/storage`。安裝的外掛放在磁碟區 `dify-plugin-storage`，掛載在 `/app/storage`。
+Dify 把帳號、應用和設定存在 `dify-db`，裡面有 `dify` 和 `dify_plugin` 兩個資料庫。文件和上傳的檔案放在安裝時指定的 S3 儲存貯體。安裝的外掛放在磁碟區 `dify-plugin-storage`，掛載在 `/app/storage`。
 
 備份期間先停止 Dify，讓檔案和資料庫的內容一致：
 
-1. 到 `dify-api` 和 `dify-plugin` 的**設定** → **備份**，分別為兩個磁碟按**備份這個磁碟**。這要先裝 K8up，設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
+1. 打開 `dify-db`，到**備份**設定 S3 備份。資料庫可能會重新啟動。再到 `dify-plugin` 的**設定** → **備份**，按**備份這個磁碟**。備份磁碟要先裝 K8up。這些設定一次就好。詳見[設定磁碟備份](https://oss.zeabur.com/zh-TW/docs/zeabur/configure/volumes/#設定磁碟備份)。
 2. 執行 `kubectl -n <namespace> scale deployment dify-api dify-worker dify-beat dify-plugin --replicas=0`。也可以到這些服務的**設定** → **副本與資源**，分別把**副本數**設為 0。等服務都停止後再繼續。
-3. 先為 `dify-db` 設定 S3 備份。到**備份**按**立即備份**並套用。這樣會備份兩個資料庫。同時複製存放上傳檔案的 S3 儲存貯體。
-4. 分別在兩個磁碟旁按**立即備份**。檢查並套用變更。等兩個磁碟都顯示**成功**。
+3. 到 `dify-db` 的**備份**按**立即備份**並套用，兩個資料庫都會備份。也複製存放上傳檔案的 S3 儲存貯體。等資料庫備份完成後再繼續。
+4. 到 `dify-plugin`，在磁碟旁按**立即備份**。檢查並套用變更。等磁碟顯示**成功**。
 5. 全部備份完成後，把各服務的**副本數**調回 1。
 
-備份時一併保管機密變數 `dify-secrets`。Dify 用 `app-key` 簽署權杖和檔案網址，並加密 OAuth 用戶端憑證。資料庫和磁碟的排程備份在不同時間執行，內容可能對不起來。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和 Dify 文件的 [SECRET_KEY](https://docs.dify.ai/en/self-host/configuration/environments)。
+備份時一併保管機密變數 `dify-secrets`。Dify 用 `app-key` 簽署權杖和檔案網址，並加密 OAuth 用戶端憑證。資料庫和磁碟的排程備份在不同時間執行，內容可能對不上。詳見 Zeabur 開源版文件的[設定 S3 備份](https://oss.zeabur.com/zh-TW/docs/zeabur/deploy/databases/#設定-s3-備份)和 Dify 文件的 [SECRET_KEY](https://docs.dify.ai/en/self-host/configuration/environments)。
 
 ## 疑難排解
 
