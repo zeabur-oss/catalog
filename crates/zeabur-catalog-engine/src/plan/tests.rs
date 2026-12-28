@@ -702,6 +702,26 @@ fn an_installed_component_gets_the_policy_that_keeps_a_failed_release() {
     }
 }
 
+/// Given a `HelmChart` with another failure policy than its `HelmChartConfig`, which decides, when
+/// the component is planned again, then nothing is left to write: helm-controller would start no
+/// Job for it. A new chart version is still written.
+#[test]
+fn a_policy_that_the_config_overrides_is_not_written() {
+    let cluster = k3s_accepting(&["abort", "reinstall", "retry"]);
+    let first = plan(&cluster, Action::Install, "velero", &velero_given()).unwrap();
+    write(&cluster, &first, &["velero"]);
+    let charts = erase::<HelmChart>();
+    let progress_with = |field: &str, value: &str| {
+        let mut chart = (cluster.object(&charts, Some(CHART_NAMESPACE), "velero")).unwrap();
+        chart.data["spec"][field] = json!(value);
+        cluster.put(&charts, chart);
+        let again = plan(&cluster, Action::Install, "velero", &Values::new()).unwrap();
+        release_progress(&again, "velero", "velero")
+    };
+    assert_eq!(progress_with("failurePolicy", "reinstall"), Progress::Ready);
+    assert_eq!(progress_with("version", "0.0.1"), Progress::Pending);
+}
+
 /// Given a complete Helm Job, when the newest record of the release is `failed`, then the step is
 /// a failure, and once a later record is `deployed` it is ready.
 #[test]
