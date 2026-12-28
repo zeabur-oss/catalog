@@ -1046,6 +1046,20 @@ fn a_namespace_whose_pods_break_the_declared_level_keeps_its_level() {
     assert_eq!(enforce(&write), Some("privileged"));
 }
 
+/// Given a shared namespace that is `privileged` in every mode and whose Pods break `restricted`,
+/// when a component that declares `restricted` is written, then the namespace keeps every mode, so
+/// the component that needs `privileged` is not written again.
+#[test]
+fn a_namespace_that_keeps_its_level_keeps_it_in_every_mode() {
+    let labels = POD_SECURITY_MODES.map(|mode| (mode.to_owned(), "privileged".to_owned()));
+    let write =
+        cert_manager_namespace(&json!(BTreeMap::from(labels.clone())), &[BREAKS_RESTRICTED]);
+    let written = write.object.metadata.labels.unwrap();
+    for (mode, level) in labels {
+        assert_eq!(written.get(&mode), Some(&level), "{mode}");
+    }
+}
+
 /// Given a namespace whose `enforce` label another manager owns, when cert-manager's install is
 /// planned, then the namespace's warning dry run is forced, so a field conflict does not hide the
 /// warnings that keep its level.
