@@ -61,7 +61,7 @@ use k8s_openapi::jiff::Timestamp;
 use k8s_openapi::{ByteString, Resource as _};
 use kube_core::params::Preconditions;
 use kube_core::{ApiResource, DynamicObject};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use zeabur_catalog_format::common::{Distribution, Generate};
 use zeabur_catalog_format::component::{Health, LabelSelector, Release, SelectorOperator};
 
@@ -953,7 +953,14 @@ impl<'a> World<'a> {
                 .find(|d| self.place(d).as_ref() == Some(&place));
             let pending = match &found {
                 Some(_) if moved && kind == HelmChart::KIND => true,
-                Some(found) => lacks(&body, again.map(|d| &d.object), found)?,
+                Some(found) => {
+                    let again = again.map(|d| &d.object);
+                    lacks(&body, again, found)?
+                        && match self.with_policy_in_effect(cluster, &place, found).await? {
+                            Some(found) => lacks(&body, again, &found)?,
+                            None => true,
+                        }
+                }
                 None => false,
             };
             progress.push(if pending {
@@ -1396,6 +1403,48 @@ impl<'a> World<'a> {
             namespace: namespace.filter(|n| !n.is_empty()),
             name,
         })
+    }
+
+    /// The `HelmChart` `found` with the failure policy of its `HelmChartConfig`, when that is the
+    /// one the engine writes. helm-controller takes the policy of the config over the chart's, and
+    /// starts no Job when nothing else of the chart changes [helm-controller], so a write of the
+    /// chart's own policy would wait for a Job that never comes.
+    ///
+    /// [helm-controller]: https://github.com/k3s-io/helm-controller/blob/v0.17.13/pkg/controllers/chart/chart.go
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the spec of a chart may hold fields that the partial type would drop"
+    )]
+    async fn with_policy_in_effect(
+        &self,
+        cluster: &impl Cluster,
+        place: &Place,
+        found: &DynamicObject,
+    ) -> Result<Option<DynamicObject>, PlanError> {
+        if place.resource.kind != HelmChart::KIND {
+            return Ok(None);
+        }
+        let what = format!("HelmChartConfig {}", place.name);
+        let config = cluster
+            .get(
+                &erase::<HelmChartConfig>(),
+                Some(CHART_NAMESPACE),
+                &place.name,
+            )
+            .await
+            .map_err(read_error(what.clone()))?
+            .map(|o| parse::<HelmChartConfig>(&o))
+            .transpose()
+            .map_err(read_error(what))?;
+        let policy = self.facts.failure_policy;
+        if config.and_then(|c| c.spec.failure_policy) != Some(policy) {
+            return Ok(None);
+        }
+        let mut found = found.clone();
+        if let Some(Value::Object(spec)) = found.data.get_mut("spec") {
+            spec.insert("failurePolicy".to_owned(), json!(policy));
+        }
+        Ok(Some(found))
     }
 
     async fn progress(
