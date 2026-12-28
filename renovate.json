@@ -325,6 +325,21 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "A major of these apps asks people to do something: Verdaccio 7 refuses the npm passwords that scripts use, and Gitea 29 signs everyone out and stops tokens in URLs. PostgREST 18 turns off features that need a setting. Check each one by hand",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "docker.gitea.com/gitea",
+        "docker.io/postgrest/postgrest",
+        "docker.io/verdaccio/verdaccio"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
       "description": "The images of the PostgreSQL ClusterImageCatalog in the CloudNativePG component follow CloudNativePG's own catalog (scripts/ci/image-catalog.sh), and the rollout test names fixed older builds",
       "matchFileNames": [
         "components/cloudnative-pg/component.yaml",
