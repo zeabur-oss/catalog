@@ -84,8 +84,8 @@ use crate::progress::{
 use crate::readiness::Reason;
 use crate::snapshot::{ComponentFile, Snapshot, needed_by};
 use crate::steps::{
-    Desired, Download, Manifests, Step, downloads, input_holders, removal_steps_of,
-    set_failure_policy,
+    Desired, Download, Manifests, POD_SECURITY_MODES, Step, downloads, input_holders,
+    removal_steps_of, set_failure_policy,
 };
 
 mod holds;
@@ -1975,18 +1975,21 @@ fn breaks_level(warning: &str) -> bool {
     warning.contains("violate the new PodSecurity enforce level")
 }
 
-/// Keeps the namespace's `enforce` label as it is found, or leaves it out when there is none:
-/// Pods in the namespace break the level the component declares, and Pod Security admission would
-/// refuse them once they are made again.
+/// Keeps the namespace's Pod Security labels as they are found, and leaves `enforce` out when there
+/// is none: Pods in the namespace break the level the component declares, and Pod Security
+/// admission would refuse them once they are made again. `audit` and `warn` stay with `enforce`, as
+/// another component of the namespace that needs the level declares it for every mode.
 fn keep_level(desired: &mut ObjectMeta, found: &ObjectMeta) {
-    let current = found.labels.as_ref().and_then(|l| l.get(Level::ENFORCE));
     let labels = desired.labels.get_or_insert_default();
-    match current {
-        Some(level) => {
-            labels.insert(Level::ENFORCE.to_owned(), level.clone());
-        }
-        None => {
-            labels.remove(Level::ENFORCE);
+    for mode in POD_SECURITY_MODES {
+        match found.labels.as_ref().and_then(|l| l.get(mode)) {
+            Some(level) => {
+                labels.insert(mode.to_owned(), level.clone());
+            }
+            None if mode == Level::ENFORCE => {
+                labels.remove(mode);
+            }
+            None => {}
         }
     }
 }
