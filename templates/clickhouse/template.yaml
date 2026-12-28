@@ -4,7 +4,7 @@ kind: Template
 metadata:
   name: ClickHouse
   # renovate: depName=docker.io/clickhouse/clickhouse-server
-  version: "26.8.74.6"
+  version: "26.12.3.7"
   summary: A SQL database for analytics on large tables, reachable only inside the project.
   locales:
     zh-TW:
