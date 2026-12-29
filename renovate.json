@@ -417,6 +417,16 @@
         "/^(docker\\.io/)?(library/)?mariadb$/"
       ],
       "allowedVersions": "/^12\\.3\\./"
+    },
+    {
+      "description": "ClickHouse LTS series only (26.8 today); other series such as 26.12 are stable releases with a short support window. Move to the next LTS by hand",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "/^(docker\\.io/)?clickhouse/clickhouse-server$/"
+      ],
+      "allowedVersions": "/^26\\.8\\./"
     }
   ]
 }
