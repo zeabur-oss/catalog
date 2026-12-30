@@ -136,6 +136,15 @@ releases:
         # Its histograms are ~half of all series; its alert rules go with it.
         enabled: false
       kubelet:
+        vmScrapes:
+          # On k3s one read carries the whole server process, about 40 times what is kept.
+          # What is kept, such as volume usage, changes slowly.
+          kubelet:
+            spec:
+              interval: 60s
+          # No page, rule or dashboard reads the probe counters.
+          probes:
+            enabled: false
         vmScrape:
           spec:
             metricRelabelConfigs:
@@ -147,7 +156,11 @@ releases:
               # The kubelet also exports API server and storage histograms (~45% of series on k3s).
               - action: drop
                 source_labels: [__name__]
-                regex: .+_bucket|(apiserver|etcd|kine|rest_client|workqueue|scheduler|authentication|authorization|aggregator|admission|watch_cache|storage)_.+
+                regex: .+_bucket|(apiserver|apiextensions|etcd|kine|rest_client|workqueue|scheduler|authentication|authorization|aggregator|admission|watch_cache|storage)_.+
+              # cAdvisor metrics that no page, default rule or upstream dashboard reads.
+              - action: drop
+                source_labels: [__name__]
+                regex: container_(blkio_device_usage_total|cpu_(system|user)_seconds_total|creation_time_seconds|file_descriptors|health_state|memory_(events_(high|max)_total|failcnt|failures_total|file_(dirty|writeback)_bytes|kernel_usage|mapped_file|max_usage_bytes|pgscan_total|pgsteal_total|total_(active|inactive)_file_bytes|workingset_refault_(anon|file)_total)|processes|sockets|spec_.+|threads|threads_max|ulimits_soft)
       syncJob:
         # Pinned by digest; a tag alone can move.
         image:
@@ -165,6 +178,26 @@ releases:
       kube-state-metrics:
         # Maps pods to workloads and exposes requests, limits and object state.
         enabled: true
+        # vmagent asks for gzip, but the exporter ignores that by default.
+        enableGzipEncoding: true
+        # The exporter, vmagent, vmalert and vmsingle talk to each other all the time,
+        # so each prefers the node of vmsingle, whose volume may tie it to one. The
+        # second term keeps them together when vmsingle starts last: the scheduler
+        # also counts the terms of the pods that already run.
+        affinity: &beside-vmsingle
+          podAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                podAffinityTerm:
+                  topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels: {app.kubernetes.io/name: vmsingle}
+              - weight: 1
+                podAffinityTerm:
+                  topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchExpressions:
+                      - {key: app.kubernetes.io/name, operator: In, values: [vmagent, vmalert, kube-state-metrics]}
         # Only the objects needed to map pods to workloads. Idles near 40Mi.
         resources:
           requests: {cpu: 10m, memory: 64Mi}
@@ -366,6 +399,9 @@ releases:
           ruleSelector:
             matchExpressions:
               - {key: oss-catalog.zeabur.com/datasource, operator: NotIn, values: [victoria-logs]}
+          affinity: *beside-vmsingle
+          # As often as new samples arrive; the chart's default is 20s.
+          evaluationInterval: 30s
           # Evaluates the default alert rules. Idles near 40Mi.
           resources:
             requests: {cpu: 10m, memory: 64Mi}
@@ -378,6 +414,9 @@ releases:
             deleteAuthKey: file:///etc/vm/secrets/vmsingle-admin-key/key
             metricNamesStatsResetAuthKey: file:///etc/vm/secrets/vmsingle-admin-key/key
             search.resetCacheAuthKey: file:///etc/vm/secrets/vmsingle-admin-key/key
+            # Every flush writes new files. The default of 5s writes the disk all day.
+            # Only a crash loses what is not flushed yet, at most the last minute.
+            inmemoryDataFlushInterval: 1m
           # local-path ignores the size.
           storage:
             resources:
@@ -392,6 +431,12 @@ releases:
         spec:
           # 30s cuts scrape cost by a third versus the chart's 20s.
           scrapeInterval: 30s
+          affinity: *beside-vmsingle
+          # Every VictoriaMetrics process exports about 300 flags. The upstream dashboards
+          # show only those that are set.
+          inlineRelabelConfig:
+            - action: drop
+              if: 'flag{is_set="false"}'
           # Small scrape set on one node. Idles near 85Mi.
           resources:
             requests: {cpu: 20m, memory: 128Mi}
