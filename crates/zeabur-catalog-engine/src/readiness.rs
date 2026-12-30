@@ -27,10 +27,12 @@ use k8s_openapi::api::core::v1::Pod;
 use k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::CustomResourceDefinition;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use k8s_openapi::jiff::{SignedDuration, Timestamp};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// The kstatus status of an object.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema), schema(as = ReadinessStatus))]
+#[serde(rename_all = "camelCase")]
 pub enum Status {
     /// The object has reached the state its spec asks for.
     Current,
@@ -42,7 +44,9 @@ pub enum Status {
 
 /// Why an object has its [`Status`]. The names are the kstatus reasons; the reasons of a
 /// `Current` result are names for the kstatus messages.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema), schema(as = ReadinessReason))]
+#[serde(rename_all = "camelCase")]
 pub enum Reason {
     /// `status.observedGeneration` is not `metadata.generation`.
     LatestGenerationNotObserved,
@@ -112,6 +116,8 @@ pub enum Reason {
     Reconciling,
     /// The `Stalled` condition is `True`.
     Stalled,
+    /// A condition is `True` with reason `Failed`, as K8up's `Completed` is when a run failed.
+    ConditionFailed,
     /// The `Ready` condition is `False` or `Unknown`.
     NotReady,
     /// The `Ready` condition is `True`.
@@ -136,7 +142,8 @@ impl fmt::Display for Reason {
 }
 
 /// The [`Status`] of an object and why.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema), schema(as = ObjectReadiness))]
 pub struct Readiness {
     /// The status.
     pub status: Status,
@@ -174,7 +181,9 @@ impl Readiness {
 }
 
 /// A status condition, with the fields [`generic`] reads.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
 pub struct Condition {
     /// Its type, such as `Ready`.
     #[serde(rename = "type")]
@@ -187,6 +196,9 @@ pub struct Condition {
     /// Why, in words.
     #[serde(default)]
     pub message: Option<String>,
+    /// When `status` last changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_transition_time: Option<Timestamp>,
 }
 
 /// The fields of `status` that [`generic`] reads; a custom resource's view embeds it with
@@ -350,11 +362,11 @@ pub fn deployment(deployment: &Deployment) -> Readiness {
 
 /// A StatefulSet, by kstatus `stsConditions`.
 ///
-/// With `OnDelete` it is current at once: its pods change only when someone deletes them. With
-/// a partition, it is current once the replicas at or above the partition run the update
-/// revision. Otherwise it is current once every replica is current and `status.currentRevision`
-/// is `status.updateRevision`. In all cases it first needs exactly `spec.replicas` replicas, all
-/// ready.
+/// In all cases it first needs exactly `spec.replicas` replicas, all ready; kstatus skips this
+/// with `OnDelete`. With `OnDelete` it is then current: its pods take a new template only when
+/// someone deletes them. With a partition, it is current once the replicas at or above the
+/// partition run the update revision. Otherwise it is current once every replica is current and
+/// `status.currentRevision` is `status.updateRevision`.
 #[must_use]
 pub fn stateful_set(stateful_set: &StatefulSet) -> Readiness {
     if let Some(terminating) = terminating(&stateful_set.metadata) {
@@ -369,9 +381,6 @@ pub fn stateful_set(stateful_set: &StatefulSet) -> Readiness {
     }
     let spec = stateful_set.spec.as_ref();
     let strategy = spec.and_then(|spec| spec.update_strategy.as_ref());
-    if strategy.and_then(|strategy| strategy.type_.as_deref()) == Some("OnDelete") {
-        return Readiness::current(Reason::OnDelete);
-    }
     let wanted = spec.and_then(|spec| spec.replicas).unwrap_or(1);
     let count = |field: Option<i32>| field.unwrap_or_default();
     let replicas = status.map_or(0, |status| status.replicas);
@@ -389,6 +398,9 @@ pub fn stateful_set(stateful_set: &StatefulSet) -> Readiness {
     }
     if replicas > wanted {
         return Readiness::in_progress(Reason::ExtraPods);
+    }
+    if strategy.and_then(|strategy| strategy.type_.as_deref()) == Some("OnDelete") {
+        return Readiness::current(Reason::OnDelete);
     }
     if let Some(partition) = partition {
         if updated < wanted - partition {
@@ -538,7 +550,8 @@ pub fn job(job: &Job) -> Readiness {
 /// In order: an object with `metadata.deletionTimestamp` is in progress ([`Reason::Terminating`]).
 /// An object whose `status.observedGeneration` is present and differs from `metadata.generation`
 /// is in progress. A `Reconciling` condition that is `True` makes it in progress, and a `Stalled`
-/// condition that is `True` fails it. Then a `Ready` condition decides: `True` is current, `False`
+/// condition that is `True` fails it, and so does any condition that is `True` with reason
+/// `Failed` (K8up's `Completed`). Then a `Ready` condition decides: `True` is current, `False`
 /// or `Unknown` in progress. With none of these, kstatus counts the object as current
 /// ([`Reason::NoReadyCondition`]); a caller that knows its controller sets `Ready` reads that
 /// reason as "not observed yet".
@@ -567,6 +580,9 @@ pub fn generic<'a>(metadata: &ObjectMeta, status: &'a GenericStatus) -> Explaine
         }
         if condition.type_ == "Stalled" {
             return because(Readiness::failed(Reason::Stalled), condition);
+        }
+        if condition.reason.as_deref() == Some("Failed") {
+            return because(Readiness::failed(Reason::ConditionFailed), condition);
         }
     }
     for condition in &status.conditions {
@@ -642,6 +658,22 @@ mod tests {
 
     fn of(status: Status, reason: Reason) -> Readiness {
         Readiness { status, reason }
+    }
+
+    #[test]
+    fn an_on_delete_stateful_set_is_current_only_with_every_replica_ready() {
+        let with_ready = |ready: i32| {
+            stateful_set(&typed(json!({
+                "metadata": {"name": "db", "generation": 1},
+                "spec": {"replicas": 2, "selector": {}, "serviceName": "db", "template": {},
+                         "updateStrategy": {"type": "OnDelete"}},
+                "status": {"observedGeneration": 1, "replicas": 2, "readyReplicas": ready,
+                           "currentRevision": "a", "updateRevision": "b"},
+            })))
+        };
+        assert_eq!(with_ready(0), of(Status::InProgress, Reason::LessReady));
+        assert_eq!(with_ready(1), of(Status::InProgress, Reason::LessReady));
+        assert_eq!(with_ready(2), of(Status::Current, Reason::OnDelete));
     }
 
     #[test]
@@ -899,6 +931,17 @@ mod tests {
                 ),
                 of(Status::Failed, Reason::Stalled),
                 Some("BadSpec"),
+            ),
+            (
+                "a completed run that failed",
+                object(
+                    current.clone(),
+                    json!({"conditions": [
+                        {"type": "Completed", "status": "True", "reason": "Failed",
+                         "message": "unable to open repository"}]}),
+                ),
+                of(Status::Failed, Reason::ConditionFailed),
+                Some("Failed"),
             ),
             (
                 "ready",
