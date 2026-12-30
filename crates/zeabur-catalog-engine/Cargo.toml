@@ -11,6 +11,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Derives `utoipa::ToSchema` for the types that an API answers with, such as Zeabur's.
+openapi = ["dep:utoipa"]
+
 [dependencies]
 base64.workspace = true
 k8s-openapi.workspace = true
@@ -23,6 +27,7 @@ serde-saphyr = { workspace = true, features = ["serialize"] }
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
+utoipa = { workspace = true, optional = true }
 zeabur-catalog-format.workspace = true
 
 [dev-dependencies]

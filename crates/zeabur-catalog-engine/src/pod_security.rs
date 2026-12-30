@@ -13,8 +13,8 @@ use k8s_openapi::api::core::v1::{
     Container, LifecycleHandler, Pod, PodSpec, PodTemplateSpec, Probe, SecurityContext, Volume,
 };
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use zeabur_catalog_format::common::PodSecurity;
 
 /// One failed check: the reason and what to change.
@@ -890,7 +890,9 @@ fn windows_host_process(_: &ObjectMeta, spec: &PodSpec) -> Option<Forbidden> {
 ///
 /// [`PodSecurity`] lists the levels in the files' order, the most restrictive first; this type
 /// orders them so that `<` means "less restrictive".
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema), schema(as = PodSecurityLevel))]
+#[serde(rename_all = "camelCase")]
 pub enum Level {
     /// No restrictions.
     Privileged,
