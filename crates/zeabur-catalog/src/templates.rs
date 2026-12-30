@@ -11,6 +11,7 @@ use zeabur_catalog_format::problem::{FieldPath, Problem, Problems, TemplateProbl
 use zeabur_catalog_format::{Catalog, TemplateDir, order};
 
 use crate::check::{is_id, template_file};
+use crate::render::image::split;
 use crate::render::pinned;
 
 /// Adds the problems of the template `id`, whose `template.yaml` reads `text`.
@@ -165,11 +166,7 @@ fn names_major_of_component_dragonfly(catalog: &Catalog, dir: &TemplateDir) -> b
             Release::Manifest(_) | Release::Inline(_) | Release::Unknown => None,
         });
     image.is_some_and(|image| {
-        let tag = image
-            .split_once('@')
-            .map_or(image, |(named, _)| named)
-            .rsplit_once(':')
-            .map(|(_, tag)| tag.trim_start_matches('v'));
+        let tag = split(image).1.map(|tag| tag.trim_start_matches('v'));
         let major = tag.and_then(|tag| tag.split('.').next());
         pinned(image) && major == Some(dir.template.metadata.version.as_str())
     })

@@ -7,6 +7,7 @@
 
 mod architectures;
 mod crd_releases;
+pub(crate) mod image;
 mod registry;
 pub(crate) mod template;
 
