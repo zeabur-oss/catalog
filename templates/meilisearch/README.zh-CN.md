@@ -48,6 +48,10 @@ Meilisearch 会把转储文件写到卷上的 `/meili_data/dumps`。详见 [Dump
 
 [模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
+### 更新到新版本
+
+更新模板换成新版 Meilisearch 后，首次启动时会升级卷上的数据库。升级在极少数情况下会中途失败并损坏数据库，所以更新前先[备份](#备份与恢复)。旧版打不开升级过的数据库，要换回旧版就得恢复这份备份。
+
 ## 故障排除
 
 ### 请求返回 502 或超时

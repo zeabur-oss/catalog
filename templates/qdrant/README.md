@@ -51,6 +51,10 @@ Use the saved key to fetch a known point and compare its payload.
 
 [How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
+### Update to a new version
+
+Update Qdrant one minor version at a time, and go through the latest patch release of each one in between, so that it applies every data migration. See [Upgrading Qdrant](https://qdrant.tech/documentation/upgrades/).
+
 ## Troubleshooting
 
 ### The page shows 502 or does not load

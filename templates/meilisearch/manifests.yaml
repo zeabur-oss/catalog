@@ -70,6 +70,10 @@ spec:
           value: /meili_data/dumps
         - name: MEILI_SNAPSHOT_DIR
           value: /meili_data/snapshots
+        # Meilisearch opens a database of another version, even a patch release,
+        # only after this upgrade.
+        - name: MEILI_UPGRADE_DB
+          value: 'true'
         - name: MEILI_MAX_INDEXING_MEMORY
           value: '1073741824'
         volumeMounts:

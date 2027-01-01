@@ -48,6 +48,10 @@ Meilisearch 會把傾印檔寫到磁碟區上的 `/meili_data/dumps`。詳見 [D
 
 [範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
+### 更新到新版本
+
+更新範本換成新版 Meilisearch 後，第一次啟動時會升級磁碟區上的資料庫。升級在極少數情況下會中途失敗並損壞資料庫，所以更新前先[備份](#備份與還原)。舊版打不開升級過的資料庫，要換回舊版就得還原這份備份。
+
 ## 疑難排解
 
 ### 請求回應 502 或逾時

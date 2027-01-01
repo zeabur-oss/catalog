@@ -48,6 +48,10 @@ Search for a known document using an existing API key.
 
 [How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
+### Update to a new version
+
+When an update brings a new Meilisearch version, Meilisearch upgrades the database on the volume at its first start. In rare cases the upgrade fails partway and damages the database, so [make a backup](#back-up-and-restore) before you update. The older version can't open an upgraded database, so going back to it means restoring that backup.
+
 ## Troubleshooting
 
 ### Requests return 502 or time out
