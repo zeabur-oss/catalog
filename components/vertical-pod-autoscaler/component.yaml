@@ -42,6 +42,12 @@ releases:
         image:
           repository: registry.k8s.io/autoscaling/vpa-recommender
           tag: 1.8.1@sha256:edf874b830984d1df9d60f839874eba42de3465051922b929754edc42ea0f69b
+        # Renew the leader record every 10 seconds, not every 2. Suggestions change once a minute,
+        # so the longer wait after a crash does no harm.
+        leaderElection:
+          leaseDuration: 30s
+          renewDeadline: 20s
+          retryPeriod: 10s
       updater:
         # Evicts pods to apply suggestions; keep changes manual.
         enabled: false
