@@ -58,6 +58,10 @@ Compare a queue’s ready message count before reconnecting clients.
 
 [How to back up and restore a template](https://oss.zeabur.com/docs/catalog/use-the-catalog/back-up-and-restore/)
 
+### Update to a new version
+
+Before you update to a new minor version, enable all stable feature flags under **Admin** → **Feature Flags** in the RabbitMQ management UI, because the new version doesn't start while a flag it requires is off. See [Feature Flags](https://www.rabbitmq.com/docs/feature-flags).
+
 ## Troubleshooting
 
 ### Apps can connect but cannot publish

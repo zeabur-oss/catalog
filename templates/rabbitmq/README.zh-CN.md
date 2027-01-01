@@ -58,6 +58,10 @@
 
 [模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
+### 更新到新版本
+
+更新到新的次版本前，先在 RabbitMQ 管理页面的 **Admin** → **Feature Flags** 启用所有稳定的功能标志；新版本必需的标志没有启用时，RabbitMQ 会无法启动。详见 [Feature Flags](https://www.rabbitmq.com/docs/feature-flags)。
+
 ## 故障排除
 
 ### 应用能连接，但发不出消息

@@ -51,6 +51,10 @@ client = QdrantClient(url="https://<你的域名>:443", api_key="<api-key>")
 
 [模板数据的备份和还原步骤](https://oss.zeabur.com/zh-CN/docs/catalog/use-the-catalog/back-up-and-restore/)
 
+### 更新到新版本
+
+Qdrant 要逐个更新每个次版本，中间的次版本都先换到最新的补丁版本，数据迁移才会完整。详见 [Upgrading Qdrant](https://qdrant.tech/documentation/upgrades/)。
+
 ## 故障排除
 
 ### 页面显示 502 或打不开

@@ -58,6 +58,10 @@
 
 [範本資料的備份與還原步驟](https://oss.zeabur.com/zh-TW/docs/catalog/use-the-catalog/back-up-and-restore/)
 
+### 更新到新版本
+
+更新到新的次版本前，先在 RabbitMQ 管理頁面的 **Admin** → **Feature Flags** 啟用所有穩定的功能旗標；新版本必要的旗標沒有啟用時，RabbitMQ 會無法啟動。詳見 [Feature Flags](https://www.rabbitmq.com/docs/feature-flags)。
+
 ## 疑難排解
 
 ### 應用程式連得上，但送不出訊息
