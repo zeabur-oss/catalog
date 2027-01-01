@@ -46,6 +46,12 @@ releases:
           registry: ""
           repository: ghcr.io/kedacore/keda-admission-webhooks
           tag: 2.21.2@sha256:6cdf87de6a64d0822bc575d6a630d77256ebc5ec64a8e4de3b3d021192ab8804
+      operator:
+        env:
+          # Renew the leader record every 4 seconds, not every 2. The lease keeps its 15 seconds,
+          # because nothing scales from zero until a new operator holds it.
+          - name: KEDA_OPERATOR_LEADER_ELECTION_RETRY_PERIOD
+            value: 4s
       resources:
         # Chart defaults (100Mi/1000Mi) far exceed idle use.
         operator:
