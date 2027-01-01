@@ -108,6 +108,10 @@ releases:
         # Pod Security restricted, for the provisioner container only.
         allowPrivilegeEscalation: false
         capabilities: {drop: [ALL]}
+      health:
+        readinessProbe:
+          # Each probe sends five list requests to the API server. The chart probes every 5 seconds.
+          periodSeconds: 30
       resources:
         # It watches claims and volumes and holds little state.
         requests: {cpu: 10m, memory: 32Mi}

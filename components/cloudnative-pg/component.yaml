@@ -61,6 +61,9 @@ releases:
         repository: cloudnative-pg/plugin-barman-cloud
         registry: ghcr.io
         tag: v0.16.0@sha256:6404a416718bd7aad943c67a25a7bb20d0558b43edfeab0bf167f013ca435882
+      additionalArgs:
+        # The chart runs one Pod and replaces it with Recreate, so two never run at a time.
+        - --leader-elect=false
       certificate:
         # Self-signed issuer for the operator-plugin mTLS, made by the chart.
         createIssuer: true
