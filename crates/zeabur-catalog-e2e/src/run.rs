@@ -4,7 +4,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use futures_util::{TryStreamExt as _, stream};
-use k8s_openapi::api::core::v1::{Container, Node, Pod, PodSpec, SecurityContext};
+use k8s_openapi::api::core::v1::{
+    Container, Event, Node, Pod, PodSpec, PodStatus, SecurityContext,
+};
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use kube::api::{ListParams, LogParams};
 use kube::runtime::wait::await_condition;
@@ -313,7 +315,7 @@ spec: {selfSigned: {}}
         if fixture.s3 {
             setup.push(self.ctx.store.credential_secret()?);
         }
-        self.ctx.namespace = format!("templates-e2e-{id}");
+        self.ctx.namespace = template_namespace(id);
         let inputs = fixture.inputs(
             &declaration.inputs,
             &format!("{id}.example.test"),
@@ -487,24 +489,26 @@ async fn node_setup(ctx: &mut Context<'_>, script: &str) -> Result {
 /// How many lines of each container's log a failed trial prints.
 const LOG_LINES: i64 = 50;
 
-/// When a component's trial failed, the last lines of each container's log in its namespaces,
-/// init containers first, so that the failure shows what the component did.
+/// When a trial failed, the last lines of each container's log in the subject's namespaces, init
+/// containers first. A Pod that is not ready adds its status and the events of its namespace.
 async fn failure_logs(
     cluster: &KubeCluster,
     snapshot: &Snapshot,
     subject: Subject<'_>,
     errors: &[String],
 ) -> Option<String> {
-    let Subject::Component(id) = subject else {
+    if errors.is_empty() {
         return None;
+    }
+    let namespaces: BTreeSet<String> = match subject {
+        Subject::Component(id) => (snapshot.components.get(id)?.declaration.releases.iter())
+            .filter_map(|release| release.namespace().map(str::to_owned))
+            .collect(),
+        Subject::Template(id) => [template_namespace(id)].into(),
     };
-    let file = snapshot.components.get(id).filter(|_| !errors.is_empty())?;
-    let namespaces: BTreeSet<&str> = (file.declaration.releases.iter())
-        .filter_map(|release| release.namespace())
-        .collect();
     let mut out = Vec::new();
     for namespace in namespaces {
-        let api = Api::<Pod>::namespaced(cluster.client().clone(), namespace);
+        let api = Api::<Pod>::namespaced(cluster.client().clone(), &namespace);
         let pods = match api.list(&ListParams::default()).await {
             Ok(pods) => pods,
             Err(error) => {
@@ -512,8 +516,20 @@ async fn failure_logs(
                 continue;
             }
         };
+        let mut waiting = false;
         for pod in pods {
             let name = pod.name_any();
+            if let Some(status) = pod
+                .status
+                .as_ref()
+                .filter(|status| !finished_or_ready(status))
+            {
+                waiting = true;
+                out.push(format!(
+                    "status of {namespace}/{name}: {}",
+                    serde_json::to_string(status).unwrap_or_else(|error| error.to_string())
+                ));
+            }
             let containers = pod
                 .spec
                 .iter()
@@ -534,8 +550,35 @@ async fn failure_logs(
                 ));
             }
         }
+        if waiting {
+            let api = Api::<Event>::namespaced(cluster.client().clone(), &namespace);
+            match api.list(&ListParams::default()).await {
+                Ok(events) => out.extend(events.into_iter().map(|event| {
+                    format!(
+                        "event in {namespace}: {} {}: {}: {}",
+                        event.involved_object.kind.unwrap_or_default(),
+                        event.involved_object.name.unwrap_or_default(),
+                        event.reason.unwrap_or_default(),
+                        event.message.unwrap_or_default()
+                    )
+                })),
+                Err(error) => out.push(format!("listing the events in {namespace}: {error}")),
+            }
+        }
     }
     Some(out.join("\n"))
+}
+
+/// Whether a Pod is done or ready, so that its status explains no failure.
+fn finished_or_ready(status: &PodStatus) -> bool {
+    status.phase.as_deref() == Some("Succeeded")
+        || (status.conditions.iter().flatten())
+            .any(|condition| condition.type_ == "Ready" && condition.status == "True")
+}
+
+/// The namespace that a template's trial installs into.
+fn template_namespace(id: &str) -> String {
+    format!("templates-e2e-{id}")
 }
 
 /// The phase of a node setup Pod.

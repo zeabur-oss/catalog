@@ -80,7 +80,7 @@ spec:
           type: RuntimeDefault
       initContainers:
       - name: first-user
-        image: quay.io/hedgedoc/hedgedoc:1.12.3@sha256:32f8b20bf88a156b0b45a82943d532ee2b09586bb3b06b49e67d95489caa4335
+        image: quay.io/hedgedoc/hedgedoc:1.12.3@sha256:f25066ac700801f96a8e73c7bcb963ade377ca93e0fd958b98a6b336991504bf
         command: [node, /config/first-user.js]
         securityContext:
           runAsNonRoot: true
@@ -133,7 +133,7 @@ spec:
           mountPath: /tmp
       containers:
       - name: hedgedoc
-        image: quay.io/hedgedoc/hedgedoc:1.12.3@sha256:32f8b20bf88a156b0b45a82943d532ee2b09586bb3b06b49e67d95489caa4335
+        image: quay.io/hedgedoc/hedgedoc:1.12.3@sha256:f25066ac700801f96a8e73c7bcb963ade377ca93e0fd958b98a6b336991504bf
         # The image's entrypoint only changes file owners as root and sleeps.
         command: [node, app.js]
         ports:
