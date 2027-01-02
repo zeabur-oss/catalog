@@ -4,7 +4,10 @@ use std::fmt::Write as _;
 
 use k8s_openapi::api::apps::v1::Deployment;
 use k8s_openapi::api::core::v1::Service;
-use k8s_openapi::api::networking::v1::{Ingress, NetworkPolicy};
+use k8s_openapi::api::networking::v1::Ingress;
+use kube::Api;
+use kube::api::{ApiResource, DynamicObject, GroupVersionKind, Patch, PatchParams};
+use serde_json::json;
 
 use super::ComponentTest;
 use crate::checks::{Context, Http};
@@ -47,7 +50,7 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     // A served request without a Service leaves a gap. A redirect alone does not.
     let minute = time::OffsetDateTime::now_utc().unix_timestamp() / 60 * 60;
     for (at, status) in [(minute + 30, 200), (minute + 90, 308)] {
-        let line = serde_json::json!({
+        let line = json!({
             "_time": at,
             "kubernetes.pod_namespace": "traefik",
             "kubernetes.container_name": "traefik",
@@ -130,38 +133,39 @@ async fn check(ctx: &mut Context<'_>) -> Result {
     metric(ctx, "catalog_e2e_own_rule", r#","7"]"#).await
 }
 
-/// Stop only the reads of the access logs, on port 9428. A gap must not become a zero, and a zero
-/// could still be written.
+/// Stop only the reads of the access logs. A gap must not become a zero, and a zero could still be
+/// written. Not every distribution enforces a `NetworkPolicy`, so the reads go to a closed port.
 async fn outage(ctx: &mut Context<'_>) -> Result {
-    let policy = |egress: &str| {
-        format!(
-            "apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata: {{name: e2e-logs, namespace: observability}}
-spec:
-  podSelector:
-    matchLabels: {{app.kubernetes.io/name: vmalert, app.kubernetes.io/instance: request-metrics}}
-  policyTypes: [Egress]
-  egress: [{egress}]
-"
-        )
+    let kind = GroupVersionKind::gvk("operator.victoriametrics.com", "v1beta1", "VMAlert");
+    let alerts = Api::<DynamicObject>::namespaced_with(
+        ctx.cluster.client().clone(),
+        "observability",
+        &ApiResource::from_gvk(&kind),
+    );
+    let read_from = async |url: &str| {
+        let spec = json!({"spec": {"datasource": {"url": url}}});
+        alerts
+            .patch(
+                "request-metrics",
+                &PatchParams::default(),
+                &Patch::Merge(spec),
+            )
+            .await
     };
-    let but_logs = "{ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 1, endPort: 9427}, \
-                    {protocol: TCP, port: 9429, endPort: 65535}]}";
     metric(
         ctx,
         "last_over_time(request_metrics_log_lines[2m]) >= bool 0",
         r#","1"]"#,
     )
     .await?;
-    ctx.apply::<NetworkPolicy>(&policy(but_logs)).await?;
+    read_from("http://127.0.0.1:1").await?;
     metric(
         ctx,
         "absent_over_time(request_metrics_log_lines[3m])",
         r#","1"]"#,
     )
     .await?;
-    ctx.apply::<NetworkPolicy>(&policy("{}")).await?;
+    read_from("http://vlsingle-victoria-logs.observability.svc:9428").await?;
     metric(
         ctx,
         "last_over_time(request_metrics_log_lines[2m]) >= bool 0",
