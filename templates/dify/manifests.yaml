@@ -1593,7 +1593,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: dify-proxy
-        image: docker.io/ubuntu/squid:6.6-24.04_beta@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
+        image: docker.io/ubuntu/squid:7.2-26.04_stable@sha256:d7071432c0d1966bbae3ca2663a26392acbd98d7472a3fbc6147d9da5e5e652f
         ports:
         - name: http
           containerPort: 3128
@@ -1618,7 +1618,7 @@ spec:
           mountPath: /config
           readOnly: true
         command:
-        - /usr/sbin/squid
+        - /usr/sbin/squid-gnutls
         - -N
         - -f
         - /config/squid.conf

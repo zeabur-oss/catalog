@@ -1891,7 +1891,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: rest
-        image: docker.io/postgrest/postgrest:v16.8@sha256:ffef8afee67c1496cf617f21720073295ea5cf8809e8b9b9c1adbb58853f68fe
+        image: docker.io/postgrest/postgrest:v18.0@sha256:69ce4e101755c94fd8381ba9a1fc69793a1853fb53dc3482a0771da98205dcaa
         command:
         - postgrest
         ports:
@@ -1924,6 +1924,11 @@ spec:
               key: jwt-secret
         - name: PGRST_APP_SETTINGS_JWT_EXP
           value: '3600'
+        # PostgREST 18 turns both off by default, and apps use them.
+        - name: PGRST_DB_COUNT_ALLOWED
+          value: 'exact, planned, estimated'
+        - name: PGRST_URL_USE_LEGACY_TARGET_NAMES
+          value: 'true'
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
