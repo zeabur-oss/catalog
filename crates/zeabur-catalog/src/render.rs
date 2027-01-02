@@ -897,6 +897,17 @@ pub(crate) fn pinned(image: &str) -> bool {
     })
 }
 
+/// Whether `image` is `HedgeDoc`'s at a version tag, the one image a template names without a
+/// digest: quay.io deletes the old digest each time `HedgeDoc` rebuilds the tag.
+pub(crate) fn hedgedoc_version(image: &str) -> bool {
+    image
+        .strip_prefix("quay.io/hedgedoc/hedgedoc:")
+        .is_some_and(|tag| {
+            tag.starts_with(|c: char| c.is_ascii_digit())
+                && tag.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+        })
+}
+
 /// The image without its tag: `ghcr.io/a/b:1` is `ghcr.io/a/b`, and a registry port stays.
 fn without_tag(image: &str) -> &str {
     match (image.rfind(':'), image.rfind('/')) {

@@ -23,7 +23,7 @@ use zeabur_catalog_format::template::Service as TemplateService;
 
 use super::view::{Head, has_key, view};
 use super::{Found, Subject, operators};
-use crate::render::pinned;
+use crate::render::{hedgedoc_version, pinned};
 
 /// The kinds of Kubernetes and cert-manager that a template may render, by API version.
 const CORE_KINDS: [(&str, &str); 17] = [
@@ -447,7 +447,8 @@ fn check_pod(spec: &PodSpec, at: &str, probes: bool, found: &mut Found) {
         .chain(ephemeral);
     for (regular, container) in containers {
         let at = &format!("{at}/{}", container.name);
-        if !pinned(container.image.as_deref().unwrap_or_default()) {
+        let image = container.image.as_deref().unwrap_or_default();
+        if !pinned(image) && !hedgedoc_version(image) {
             found.push(at, LintRule::ImageDigest);
         }
         let mounts = container.volume_mounts.iter().flatten();
@@ -492,6 +493,23 @@ mod tests {
     use zeabur_catalog_format::problem::LintRule;
 
     use super::super::tests::{SAFE, allow, assert_breaks, digest, replace, safety, template};
+
+    #[test]
+    fn only_the_hedgedoc_image_may_have_a_version_tag_without_a_digest() {
+        let app = template(&[]);
+        let with_image =
+            |image: &str| replace(SAFE, &format!("example.test/app{}", digest()), image);
+        for image in [
+            "example.test/app:latest",
+            "quay.io/hedgedoc/other:1.12.3",
+            "quay.io/hedgedoc/hedgedoc:latest",
+            "quay.io/hedgedoc/hedgedoc",
+        ] {
+            assert_breaks!(safety(&app, &with_image(image)), LintRule::ImageDigest);
+        }
+        let hedgedoc = with_image("quay.io/hedgedoc/hedgedoc:1.12.3");
+        assert_eq!(safety(&app, &hedgedoc), []);
+    }
 
     #[test]
     fn privilege_and_network_escapes_break_rules() {
@@ -559,12 +577,6 @@ mod tests {
             assert!(want, "{name}: {rules:?}");
         }
 
-        let tag = replace(
-            SAFE,
-            &format!("example.test/app{}", digest()),
-            "example.test/app:latest",
-        );
-        assert_breaks!(safety(&app, &tag), LintRule::ImageDigest);
         let namespace = replace(
             SAFE,
             "  name: app\n",

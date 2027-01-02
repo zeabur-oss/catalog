@@ -291,6 +291,13 @@
       "pinDigests": true
     },
     {
+      "description": "quay.io deletes the old digest each time HedgeDoc rebuilds its version tag, so the template names the tag alone",
+      "matchPackageNames": [
+        "quay.io/hedgedoc/hedgedoc"
+      ],
+      "pinDigests": false
+    },
+    {
       "description": "metadata.version is a tag alone; its digest is on the image in manifests.yaml",
       "matchFileNames": [
         "templates/*/template.yaml"
