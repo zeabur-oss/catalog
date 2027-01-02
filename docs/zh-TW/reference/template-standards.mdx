@@ -18,7 +18,7 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 ## 授權與映像檔
 
 - 必須列出應用程式與映像檔的授權。如果軟體採用來源可用授權，必須使用確切的授權名稱，例如 `BUSL-1.1` 或 `SSPL-1.0`，沒有 SPDX 識別碼時用 `LicenseRef-<名稱>`，並在 `template.yaml` 開頭的註解附上授權連結。不得新增要求使用者輸入接受授權字串的輸入欄位。
-- 每個映像檔都必須固定到 digest，並在旁邊保留可讀的 tag。這項規則也適用於初始化、遷移與備份映像檔。
+- 每個映像檔都必須固定到 digest，並在旁邊保留可讀的 tag。這項規則也適用於初始化、遷移與備份映像檔。唯一的例外是 `quay.io/hedgedoc/hedgedoc`，只寫版本 tag，因為 HedgeDoc 每次重建這個 tag，quay.io 就會刪掉舊的 digest。
 - CloudNativePG 的 `Cluster` 可以用 `imageCatalogRef`，從 `cloudnative-pg` 元件的 `ClusterImageCatalog` 取得映像檔，取代 `imageName`。元件用 digest 固定目錄裡的映像檔，所以升級元件時，新的小版本會跟著到達資料庫。lint 只接受 `ClusterImageCatalog`，這時 `metadata.version` 是輸入 `version` 的 `default`，而 `version` 設定參照的 `major`。
 - `Dragonfly` 可以不寫 `spec.image`。這時 Dragonfly Operator 會用 `dragonfly-operator` 元件的 `dragonflyImage`，元件用 digest 固定它，所以升級元件時，新的 Dragonfly 映像檔會跟著到達資料庫。這時 manifests 不寫任何映像檔，`metadata.version` 是那個 `dragonflyImage` 的主版本。
 - 執行期間不得安裝任何東西，包括使用套件管理工具、下載內容可能變動的程式碼，或在應用程式範本內執行叢集層級的安裝程式。
@@ -66,7 +66,7 @@ Zeabur Catalog 的每個範本都必須符合以下規則。新增或修改範�
 
 ## 標籤
 
-- 除了[授權與映像檔](#授權與映像檔)提到的兩種情況，`metadata.version` 必須設為應用程式主要映像檔的 tag，且該映像檔在 `manifests.yaml` 裡，或在修補映像檔的輸入欄位的預設值裡，要用 digest 固定。`metadata.version` 的上一行要寫 `# renovate: depName=<image>` 指出是哪個映像檔，Renovate 才會在同一個 pull request 裡一起更新版本和映像檔。渲染器會在每個渲染後的物件，以及自動產生輸入值的 Secret 上，加上 `app.kubernetes.io/instance: <instance>`、`app.kubernetes.io/version: <version>` 與 `templates.zeabur.com/template: <id>`。`<instance>` 是輸入 `name` 的值，沒有這個值時就是範本 ID。因此，使用 `kubectl delete <kinds> -l app.kubernetes.io/instance=<instance>,templates.zeabur.com/template=<id>` 就能從 Namespace 中移除單次安裝的資源。
+- 除了[授權與映像檔](#授權與映像檔)提到的情況，`metadata.version` 必須設為應用程式主要映像檔的 tag，且該映像檔在 `manifests.yaml` 裡，或在修補映像檔的輸入欄位的預設值裡，要用 digest 固定。`metadata.version` 的上一行要寫 `# renovate: depName=<image>` 指出是哪個映像檔，Renovate 才會在同一個 pull request 裡一起更新版本和映像檔。渲染器會在每個渲染後的物件，以及自動產生輸入值的 Secret 上，加上 `app.kubernetes.io/instance: <instance>`、`app.kubernetes.io/version: <version>` 與 `templates.zeabur.com/template: <id>`。`<instance>` 是輸入 `name` 的值，沒有這個值時就是範本 ID。因此，使用 `kubectl delete <kinds> -l app.kubernetes.io/instance=<instance>,templates.zeabur.com/template=<id>` 就能從 Namespace 中移除單次安裝的資源。
 - 每個工作負載（Deployment、StatefulSet、DaemonSet、ReplicaSet、Job、CronJob 或 Pod）都要有 `org.opencontainers.image.documentation` 註解，值是範本說明文件的 https 網址，通常是 `https://oss.zeabur.com/catalog/templates/<id>/`。這個鍵沿用 [OCI 映像檔註解](https://github.com/opencontainers/image-spec/blob/main/annotations.md)為說明文件定義的鍵。
 
 ## 資料與備份

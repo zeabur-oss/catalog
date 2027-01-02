@@ -11,7 +11,7 @@ use zeabur_catalog_format::problem::{FieldPath, Problem, Problems, TemplateProbl
 use zeabur_catalog_format::{Catalog, TemplateDir, order};
 
 use crate::check::{is_id, template_file};
-use crate::render::pinned;
+use crate::render::{hedgedoc_version, pinned};
 
 /// Adds the problems of the template `id`, whose `template.yaml` reads `text`.
 pub(crate) fn problems(
@@ -102,8 +102,9 @@ fn pinned_text(dir: &TemplateDir) -> String {
 }
 
 /// Checks that `metadata.version` names, on the line above it, an image of the manifests pinned at
-/// that tag with a digest, so that Renovate moves the version with the image. `manifests` is the
-/// [`pinned_text`] of the template, so the default of an input counts.
+/// that tag with a digest, so that Renovate moves the version with the image. `HedgeDoc`'s image
+/// has its tag alone ([`hedgedoc_version`]). `manifests` is the [`pinned_text`] of the template, so
+/// the default of an input counts.
 fn version(text: &str, manifests: &str, version: &str) -> Result<(), TemplateProblem> {
     // The pattern is a constant that compiles; were it not to, no version would match.
     let above = Regex::new(r#"(?m)^  # renovate: depName=(\S+)\n  version: "?([^"\s]+)"?$"#).ok();
@@ -119,8 +120,13 @@ fn version(text: &str, manifests: &str, version: &str) -> Result<(), TemplatePro
     // An escaped literal compiles; were it not to, the version would not count as pinned. The
     // VictoriaMetrics operator takes the repository and the tag as two fields.
     let (name, tag) = (regex::escape(&image), regex::escape(version));
+    let end = if hedgedoc_version(&format!("{image}:{version}")) {
+        r#"(["'\s]|$)"#
+    } else {
+        "@sha256:"
+    };
     let pinned = Regex::new(&format!(
-        r#"(^|[\s"']){name}(:|["']?\n\s+tag: ["']?){tag}@sha256:"#
+        r#"(^|[\s"']){name}(:|["']?\n\s+tag: ["']?){tag}{end}"#
     ))
     .ok();
     if is_label_value(version) && pinned.is_some_and(|p| p.is_match(manifests)) {
@@ -256,6 +262,10 @@ mod tests {
             version(TEXT, "image: ghcr.io/a/bc:1.2@sha256:00", "1.2"),
             not_pinned
         );
+        let hedgedoc = TEXT.replace("ghcr.io/a/b", "quay.io/hedgedoc/hedgedoc");
+        let image = "image: quay.io/hedgedoc/hedgedoc:1.2\n";
+        assert_eq!(version(&hedgedoc, image, "1.2"), Ok(()));
+        assert!(version(&hedgedoc, "image: quay.io/hedgedoc/hedgedoc:1.2.1\n", "1.2").is_err());
         assert_eq!(
             version(TEXT, pinned, "1.3"),
             Err(TemplateProblem::VersionWithoutImage)
